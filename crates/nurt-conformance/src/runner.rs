@@ -149,6 +149,7 @@ pub fn run(options: &RunOptions) -> Result<ConformanceReport, Error> {
     })
 }
 
+/// Converts the duration into milliseconds.
 fn millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
@@ -229,6 +230,7 @@ impl Sandbox {
         })
     }
 
+    /// Returns the workspace of the run.
     fn workspace(&self) -> Workspace<'_> {
         Workspace {
             work: &self.work,
@@ -275,6 +277,7 @@ fn toml_escape(text: &str) -> String {
     out
 }
 
+/// Initialises the connection to the program.
 fn initialize(connection: &mut ProcessConnection) -> Result<Value, String> {
     let params = protocol::initialize_params(CLIENT, env!("CARGO_PKG_VERSION"), true);
     let result = connection
@@ -292,6 +295,7 @@ fn initialize(connection: &mut ProcessConnection) -> Result<Value, String> {
     Ok(result)
 }
 
+/// Probes the program within the time limits.
 fn probe(command: &CommandLine, startup: Duration, timeout: Duration) -> Result<Probe, Error> {
     let sandbox = Sandbox::new(None, None).map_err(Error::Invalid)?;
     let mut connection = ProcessConnection::spawn(command, &sandbox.env, Instant::now() + startup)
@@ -337,6 +341,7 @@ struct Shared<'a> {
     timeout: Duration,
 }
 
+/// Runs the cases in parallel with the number of jobs.
 fn run_parallel(cases: &[&Case], shared: &Shared<'_>, jobs: usize) -> Vec<CaseResult> {
     let next = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<CaseResult>>> = Mutex::new(vec![None; cases.len()]);
@@ -390,6 +395,7 @@ fn skip_reason(case: &Case, probe: &Probe, fixtures: &[Fixture]) -> Option<Strin
     }
 }
 
+/// Runs the case and measures its time.
 fn run_case(case: &Case, shared: &Shared<'_>) -> CaseResult {
     let clock = Instant::now();
     let mut result = CaseResult {
@@ -418,6 +424,7 @@ fn run_case(case: &Case, shared: &Shared<'_>) -> CaseResult {
     result
 }
 
+/// Executes the case and returns its outcome.
 fn execute_case(case: &Case, shared: &Shared<'_>) -> Outcome {
     let failed = |message: String| Outcome {
         failures: vec![Failure::new(message)],
@@ -460,6 +467,7 @@ fn execute_case(case: &Case, shared: &Shared<'_>) -> Outcome {
 /// assert_eq!(parse_duration("2h")?, Duration::from_secs(7200));
 /// # Ok::<(), nurt_conformance::Error>(())
 /// ```
+/// The example shows the use of `parse_duration`.
 pub fn parse_duration(text: &str) -> Result<Duration, Error> {
     let digits = text
         .find(|c: char| !c.is_ascii_digit())
@@ -521,6 +529,7 @@ mod tests {
     use crate::snapshot::Snapshot;
     use serde_json::json;
 
+    /// Creates a case for the tests.
     fn case(class: Class, requires: Vec<Condition>, language: &str) -> Case {
         Case {
             id: "c".to_owned(),
@@ -541,6 +550,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cases are skipped by language conditions and features.
     #[test]
     fn cases_are_skipped_by_language_conditions_and_features() {
         let probe = Probe {
@@ -598,6 +608,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sandboxes hold the configuration and the environment.
     #[test]
     fn sandboxes_hold_the_configuration_and_the_environment() {
         let case = case(Class::Mandatory, Vec::new(), "1.0");
@@ -675,6 +686,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: configuration values are escaped for toml.
     #[test]
     fn configuration_values_are_escaped_for_toml() {
         assert_eq!(
@@ -686,6 +698,7 @@ mod tests {
         assert!(expand_config("x = \"${work_mount}\"", Path::new("/no/such/dir"), None).is_err());
     }
 
+    /// Covers the case: durations are parsed.
     #[test]
     fn durations_are_parsed() {
         assert_eq!(parse_duration("30s").unwrap(), Duration::from_secs(30));
@@ -704,6 +717,7 @@ mod tests {
         assert_eq!(millis(Duration::from_millis(3)), 3);
     }
 
+    /// Covers the case: implementations that do not start are errors.
     #[test]
     fn implementations_that_do_not_start_are_errors() {
         let options = RunOptions {
@@ -734,6 +748,7 @@ mod tests {
         assert!(run(&bad).is_err());
     }
 
+    /// Covers the case: reports are written as json.
     #[test]
     fn reports_are_written_as_json() {
         let dir = tempfile::tempdir().unwrap();

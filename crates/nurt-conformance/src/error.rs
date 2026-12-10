@@ -38,6 +38,7 @@ pub enum Error {
 }
 
 impl Error {
+    /// Creates the error of an input and output failure at the path.
     pub(crate) fn io(path: impl Into<PathBuf>, source: std::io::Error) -> Self {
         Self::Io {
             path: path.into(),
@@ -45,6 +46,7 @@ impl Error {
         }
     }
 
+    /// Creates the error of an invalid format at the path.
     pub(crate) fn format(path: impl Into<PathBuf>, message: impl Into<String>) -> Self {
         Self::Format {
             path: path.into(),

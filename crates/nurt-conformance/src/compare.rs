@@ -75,6 +75,7 @@ pub struct Difference {
 /// assert!(compare(&expected, &actual, Match::Subset).is_empty());
 /// assert_eq!(compare(&expected, &actual, Match::Exact).len(), 1);
 /// ```
+/// The example shows the use of `compare`.
 #[must_use]
 pub fn compare(expected: &Value, actual: &Value, mode: Match) -> Vec<Difference> {
     let mut differences = Vec::new();
@@ -93,6 +94,7 @@ pub fn compare(expected: &Value, actual: &Value, mode: Match) -> Vec<Difference>
     differences
 }
 
+/// Compares the values recursively and records the differences.
 fn walk(
     expected: &Value,
     actual: &Value,
@@ -202,6 +204,7 @@ fn walk_unordered(
 /// integer for the exact comparison; it is below the range of `i128`.
 const EXACT_FLOAT_LIMIT: f64 = 1.0e38;
 
+/// Returns the integer of the number, if it is one.
 fn integer_of(number: &serde_json::Number) -> Option<i128> {
     number
         .as_i64()
@@ -228,6 +231,7 @@ fn numbers_equal(a: &serde_json::Number, b: &serde_json::Number) -> bool {
     }
 }
 
+/// Creates a difference at the path.
 fn difference(
     path: &[String],
     message: &str,
@@ -262,6 +266,7 @@ fn difference(
 /// assert_eq!(ast_hash(&a)?, ast_hash(&b)?);
 /// # Ok::<(), String>(())
 /// ```
+/// The example shows the use of `ast_hash`.
 pub fn ast_hash(tree: &Value) -> Result<String, String> {
     let canonical =
         serde_json_canonicalizer::to_vec(&strip_for_hash(tree)).map_err(|e| e.to_string())?;
@@ -283,6 +288,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Covers the case: subset ignores unlisted members but not array lengths.
     #[test]
     fn subset_ignores_unlisted_members_but_not_array_lengths() {
         let expected = json!({"a": [1, {"b": 2}]});
@@ -299,6 +305,7 @@ mod tests {
         assert_eq!(short[0].message, "1 items instead of 2");
     }
 
+    /// Covers the case: missing and unexpected members are named.
     #[test]
     fn missing_and_unexpected_members_are_named() {
         let missing = compare(&json!({"x": {"y": 1}}), &json!({"x": {}}), Match::Subset);
@@ -309,6 +316,7 @@ mod tests {
         assert_eq!(extra[0].message, "unexpected member");
     }
 
+    /// Covers the case: numbers compare by value.
     #[test]
     fn numbers_compare_by_value() {
         assert!(compare(&json!(1), &json!(1.0), Match::Exact).is_empty());
@@ -317,6 +325,7 @@ mod tests {
         assert_eq!(compare(&json!("1"), &json!(1), Match::Exact).len(), 1);
     }
 
+    /// Covers the case: tree mode ignores spans and meta.
     #[test]
     fn tree_mode_ignores_spans_and_meta() {
         let a = json!({"nurt": "1.0", "meta": {"x": 1}, "program": {"statements": [{"t": "pipeline", "span": [1, 1, 1, 5]}]}});
@@ -325,6 +334,7 @@ mod tests {
         assert!(!compare(&a, &b, Match::Exact).is_empty());
     }
 
+    /// Covers the case: an expected null does not match a missing member.
     #[test]
     fn an_expected_null_does_not_match_a_missing_member() {
         let missing = compare(&json!({"a": null}), &json!({}), Match::Subset);
@@ -334,6 +344,7 @@ mod tests {
         assert!(compare(&json!({"a": null}), &json!({"a": null}), Match::Exact).is_empty());
     }
 
+    /// Covers the case: values of another kind differ in every mode.
     #[test]
     fn values_of_another_kind_differ_in_every_mode() {
         for mode in [Match::Subset, Match::Exact] {
@@ -344,6 +355,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: integers beyond two to the fifty third are compared exactly.
     #[test]
     fn integers_beyond_two_to_the_fifty_third_are_compared_exactly() {
         assert_eq!(
@@ -367,6 +379,7 @@ mod tests {
         assert_eq!(compare(&json!(1), &json!(1.5), Match::Exact).len(), 1);
     }
 
+    /// Covers the case: number of differences is limited.
     #[test]
     fn number_of_differences_is_limited() {
         let expected: Value = (0..50)
@@ -379,6 +392,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: mode names are parsed.
     #[test]
     fn mode_names_are_parsed() {
         assert_eq!(Match::from_name("tree"), Some(Match::Tree));
@@ -387,6 +401,7 @@ mod tests {
         assert_eq!(Match::from_name("fuzzy"), None);
     }
 
+    /// Covers the case: numbers are compared exactly beyond 2 pow 53.
     #[test]
     fn numbers_are_compared_exactly_beyond_2_pow_53() {
         let same = |a: Value, b: Value| compare(&a, &b, Match::Exact).is_empty();
@@ -411,6 +426,7 @@ mod tests {
         assert!(same(json!(0.1), json!(0.1)));
     }
 
+    /// Covers the case: ast hash matches a golden value.
     #[test]
     fn ast_hash_matches_a_golden_value() {
         let tree = json!({"nurt": "1.0", "program": {"statements": []}});
