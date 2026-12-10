@@ -46,6 +46,7 @@ use crate::common::notable::{at_path, counted};
 use crate::common::params::{EncodingParam, LineEndingParam, encoding_param, line_ending_param};
 use crate::common::path::{path_list_arg_for_change, record_path};
 use crate::common::text::{TextFile, read_text, record_line_ending};
+use crate::common::text_diff::TextDiff;
 
 /// Name of the command in the catalog.
 const COMMAND: &str = "convert";
@@ -92,6 +93,8 @@ impl EffectStage for Convert {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let settings = Settings::from_args(args)?;
+        let max_hunks =
+            usize::try_from(ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
         let sources = sources(args, input, ctx)?;
         let mut plan = EffectPlan::new();
         if sources.is_empty() {
@@ -114,7 +117,7 @@ impl EffectStage for Convert {
                 plan.notable.push(at_path(Notable::Unchanged, &file.path));
                 continue;
             };
-            let change = file_change(&file, &converted);
+            let change = file_change(&file, &converted, max_hunks);
             plan.notable.extend(change_notables(&change, &file.path));
             plan.changes.push(change.clone());
             files.push(PlannedFile {
@@ -257,7 +260,11 @@ impl Settings {
         }
         let bytes = encode(&text, &encoding)
             .map_err(|error| error.into_error(Some(&file.path.to_language_string())))?;
-        Ok(Some(Converted { bytes, encoding }))
+        Ok(Some(Converted {
+            text: text.into_owned(),
+            bytes,
+            encoding,
+        }))
     }
 
     /// Reads a planned file again and builds its write; fails with
@@ -279,6 +286,7 @@ impl Settings {
 
 /// Converted content of one file.
 struct Converted {
+    text: String,
     bytes: Vec<u8>,
     encoding: TextEncoding,
 }
@@ -376,10 +384,11 @@ fn read_source(ctx: &ExecCtx, target: &Target) -> Result<Source> {
     }
 }
 
-/// Planned `change` record of a converted file.
-fn file_change(file: &TextFile, converted: &Converted) -> Change {
+/// Planned `change` record of a converted file, with the difference of its
+/// text (the same one that `edit` shows) when the conversion changes the text.
+fn file_change(file: &TextFile, converted: &Converted, max_hunks: usize) -> Change {
     let written = u64::try_from(converted.bytes.len()).unwrap_or(u64::MAX);
-    Change {
+    let mut change = Change {
         size_after: Some(Size::from_bytes(written)),
         encoding_before: Some(file.encoding.label.clone()),
         encoding_after: Some(converted.encoding.label.clone()),
@@ -391,7 +400,12 @@ fn file_change(file: &TextFile, converted: &Converted) -> Change {
         bom_before: Some(file.encoding.bom),
         bom_after: Some(converted.encoding.bom),
         ..planned_change(&file.target())
+    };
+    if converted.text != file.text {
+        TextDiff::between(&file.path, &file.text, &converted.text, max_hunks)
+            .write_into(&mut change);
     }
+    change
 }
 
 /// Applied `change` record with the text details of the plan.
@@ -403,6 +417,9 @@ fn merged_change(applied: Change, planned: &Change) -> Change {
         line_ending_after: planned.line_ending_after,
         bom_before: planned.bom_before,
         bom_after: planned.bom_after,
+        added: planned.added,
+        removed: planned.removed,
+        diff: planned.diff.clone(),
         ..applied
     }
 }

@@ -30,14 +30,13 @@ use std::sync::Arc;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{Mutation, MutationTx, TargetSpec};
-use nurt_contracts::record::{self, Change, Effect, EffectStatus};
+use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{self, Fields, Range, Record, Value};
-use nurt_text::diff::unified_diff;
 use nurt_text::edit_plan::{
     self, EditError, EditOptions, InsertChange, Pattern, Position, ReplaceChange,
 };
@@ -51,8 +50,9 @@ use crate::common::etag::{Observed, check_expectation, parse_etag, stale_error};
 use crate::common::mutation::applied_change;
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{self, EncodingParam, IfMatch};
-use crate::common::path::{path_arg_for_change, path_field};
+use crate::common::path::path_arg_for_change;
 use crate::common::text::{TextFile, encode_preserving, read_text, text_change};
+use crate::common::text_diff::TextDiff;
 
 const COMMAND: &str = "edit";
 const PATH: &str = "path";
@@ -91,9 +91,6 @@ const DELETE_KEYS: [&str; 1] = [DELETE_LINES];
 const WHITESPACE_VALUES: [&str; 4] = ["exact", "trailing", "indent", "normalize"];
 const POSITION_VALUES: [&str; 4] = ["before", "after", "start", "end"];
 const ON_MISSING_VALUES: [&str; 2] = ["skip", "error"];
-
-/// Lines of context around every hunk of the difference of a change.
-const DIFF_CONTEXT: usize = 3;
 
 /// The `edit` command.
 pub(crate) struct Edit;
@@ -390,33 +387,13 @@ pub(crate) fn effect_plan(
 }
 
 fn planned_text_change(edit: &FileEdit, bytes: &[u8], max_hunks: usize) -> Change {
-    let hunks = unified_diff(&edit.file.text, &edit.text, DIFF_CONTEXT, false);
-    let (added, removed) = hunks.iter().fold((0, 0), |(added, removed), hunk| {
-        let (plus, minus) = hunk.counts();
-        (added + plus, removed + minus)
-    });
-    let path = path_field(&edit.file.path);
-    let diff = hunks
-        .iter()
-        .take(max_hunks)
-        .map(|hunk| record::Hunk {
-            path: path.clone(),
-            old_start: count_u64(hunk.old_start),
-            old_len: count_u64(hunk.old_len),
-            new_start: count_u64(hunk.new_start),
-            new_len: count_u64(hunk.new_len),
-            lines: hunk.prefixed_lines(),
-            header: hunk.header.clone(),
-            ..record::Hunk::default()
-        })
-        .collect();
-    Change {
+    let mut change = Change {
         replacements: edit.replacements,
-        added: Some(count_u64(added)),
-        removed: Some(count_u64(removed)),
-        diff: Some(diff),
         ..text_change(&edit.file, bytes)
-    }
+    };
+    TextDiff::between(&edit.file.path, &edit.file.text, &edit.text, max_hunks)
+        .write_into(&mut change);
+    change
 }
 
 /// Writes the edits of a plan made by [`effect_plan`] and checks the result.
