@@ -12,15 +12,17 @@
 //! The one-sentence conclusion of a result that lists changes or groups.
 //!
 //! The first line of a result that holds the changes of a comparison
-//! (`git.diff`, a comparison of directories) or the groups of `group` and
-//! `summarize` ends with a sentence that answers the question before the
-//! records do: how many files changed and how, or how many groups there are
-//! and which is the largest. The sentence is a function of the rows alone and
+//! (`git.diff`, a comparison of directories), the hunks of `diff`, the groups
+//! of `group` and `summarize` or the statistics of a field ends with a
+//! sentence that answers the question before the records do: how many files
+//! changed and how, how many lines were added and removed, how many groups
+//! there are and which is the largest, or the total, the range and the average
+//! of a field. The sentence is a function of the rows alone and
 //! is written only when the page holds the whole result, because the sum of a
 //! page that was cut says nothing true about the result.
 
 use nurt_contracts::report::RecordsPage;
-use nurt_contracts::value::{Record, RecordKind};
+use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::facts::{field_str, field_u64, value_text};
 use crate::units::{format_count, plural};
@@ -42,8 +44,90 @@ pub(crate) fn of(page: &RecordsPage) -> Option<String> {
     }
     match page.record_type {
         RecordKind::Change => changes(&page.rows),
-        RecordKind::Group | RecordKind::Summary => groups(&page.rows),
+        RecordKind::Group | RecordKind::Summary => {
+            groups(&page.rows).or_else(|| statistics(&page.rows))
+        }
+        RecordKind::Hunk => hunks(&page.rows),
         _ => None,
+    }
+}
+
+/// `3 hunks in 2 files: +12 −3 lines`: the hunks of a text comparison, the
+/// files they belong to and the lines they add and remove.
+fn hunks(rows: &[Record]) -> Option<String> {
+    let mut files: Vec<&str> = Vec::new();
+    let (mut added, mut removed) = (0_u64, 0_u64);
+    for row in rows {
+        let path = field_str(row, "path")?;
+        if !files.contains(&path) {
+            files.push(path);
+        }
+        if let Some(Value::List(lines)) = row.get("lines") {
+            for line in lines {
+                match line {
+                    Value::Text(text) if text.starts_with('+') => added += 1,
+                    Value::Text(text) if text.starts_with('-') => removed += 1,
+                    _ => {}
+                }
+            }
+        }
+    }
+    Some(format!(
+        "{} in {}: +{} {MINUS}{} lines",
+        plural(rows.len() as u64, "hunk", "hunks"),
+        plural(files.len() as u64, "file", "files"),
+        format_count(added),
+        format_count(removed)
+    ))
+}
+
+/// `size: 12 values, 3.2mib in total, 10b to 1.1mib, 270.5kib on average`: the
+/// statistics of the fields that `summarize` gave without groups, one clause
+/// for each field. A row that starts with the value of a group has none.
+fn statistics(rows: &[Record]) -> Option<String> {
+    let mut clauses = Vec::with_capacity(rows.len());
+    for row in rows {
+        if row.fields.keys().next().map(String::as_str) != Some("field") {
+            return None;
+        }
+        clauses.push(statistic(row)?);
+    }
+    Some(clauses.join("; "))
+}
+
+/// The clause of one field: its number of values and, when the values have
+/// them, the total, the range and the average.
+fn statistic(row: &Record) -> Option<String> {
+    let known = |name: &str| {
+        row.get(name)
+            .filter(|value| !matches!(value, Value::Null))
+            .map(shown)
+    };
+    let mut text = format!(
+        "{}: {}",
+        field_str(row, "field")?,
+        plural(field_u64(row, COUNT)?, "value", "values")
+    );
+    if let Some(sum) = known("sum") {
+        text.push_str(&format!(", {sum} in total"));
+    }
+    if let (Some(min), Some(max)) = (known("min"), known("max")) {
+        text.push_str(&format!(", {min} to {max}"));
+    }
+    if let Some(average) = known("average") {
+        text.push_str(&format!(", {average} on average"));
+    }
+    Some(text)
+}
+
+/// A value as a statistic shows it: a number with at most two decimals.
+fn shown(value: &Value) -> String {
+    match value {
+        Value::Number(number) => {
+            let text = format!("{number:.2}");
+            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+        }
+        other => value_text(other),
     }
 }
 
@@ -186,6 +270,65 @@ mod tests {
     fn a_page_that_was_cut_has_no_conclusion() {
         let rows = vec![group("src", 7), group("docs", 2)];
         assert_eq!(of(&page(RecordKind::Group, Some(40), rows)), None);
+    }
+
+    /// A hunk of a text comparison with the lines it holds.
+    fn hunk(path: &str, lines: &[&str]) -> Record {
+        let lines = lines.iter().map(|line| Value::from(*line)).collect();
+        Record::new(RecordKind::Hunk)
+            .with("path", Value::Path(path.to_owned()))
+            .with("lines", Value::List(lines))
+    }
+
+    /// The statistics of one field as `summarize` gives them without groups.
+    fn statistic_row(field: &str, count: i64, sum: Value) -> Record {
+        Record::new(RecordKind::Summary)
+            .with("field", Value::from(field))
+            .with(COUNT, Value::Int(count))
+            .with("sum", sum)
+            .with("min", Value::Int(5))
+            .with("max", Value::Int(15))
+            .with("average", Value::Number(10.0))
+    }
+
+    /// The hunks of a comparison are counted with their files and lines.
+    #[test]
+    fn hunks_are_counted_with_the_files_and_the_lines() {
+        let rows = vec![
+            hunk("a.rs", &[" same", "+one", "+two", "-old"]),
+            hunk("a.rs", &["+three", "\\ No newline at end of file"]),
+            hunk("b.rs", &["-gone"]),
+        ];
+        assert_eq!(
+            of(&page(RecordKind::Hunk, None, rows)).as_deref(),
+            Some("3 hunks in 2 files: +3 \u{2212}2 lines")
+        );
+    }
+
+    /// The statistics of a field give the total, the range and the average.
+    #[test]
+    fn statistics_of_fields_give_the_total_the_range_and_the_average() {
+        let rows = vec![
+            statistic_row("size", 3, Value::Int(30)),
+            statistic_row("lines", 1, Value::Null),
+        ];
+        assert_eq!(
+            of(&page(RecordKind::Summary, None, rows)).as_deref(),
+            Some(
+                "size: 3 values, 30 in total, 5 to 15, 10 on average; lines: 1 value, 5 to 15, 10 on average"
+            )
+        );
+    }
+
+    /// The statistics of groups, which start with the value of the group, have
+    /// no sentence of their own.
+    #[test]
+    fn statistics_of_groups_have_no_statistics_sentence() {
+        let row = Record::new(RecordKind::Summary)
+            .with("extension", Value::from("rs"))
+            .with("field", Value::from("size"))
+            .with(COUNT, Value::Int(2));
+        assert_eq!(of(&page(RecordKind::Summary, None, vec![row])), None);
     }
 
     #[test]
