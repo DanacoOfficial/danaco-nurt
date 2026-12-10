@@ -293,7 +293,7 @@ impl Binder<'_> {
             ScalarType::Any => Ok(self.literal(expr)?),
             ScalarType::Expression => Ok(self.expression(expr)?),
             ScalarType::Pipeline => self.pipeline_value(expr),
-            ScalarType::Field => self.field(expr),
+            ScalarType::Field => self.field(expr, place),
             ScalarType::NamedExpression => self.named_expression(expr),
             ScalarType::Text | ScalarType::Bytes => text(expr),
             ScalarType::Int => integer(expr),
@@ -530,8 +530,15 @@ impl Binder<'_> {
         Ok(BoundExpr::Sub { p: pipeline })
     }
 
-    fn field(&mut self, expr: &Expr) -> CastResult {
+    /// Binds a field of the input records. The field `directory` of the
+    /// grouping of `group` and `summarize` (`by: directory`) is the directory
+    /// of the `path` of a record, so it is known when the records have a `path`.
+    fn field(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         match expr {
+            Expr::Ident { v, .. } if self.groups_by_directory(v, place) => Ok(BoundExpr::Field {
+                name: v.clone(),
+                of: None,
+            }),
             Expr::Ident { v, span } => Ok(BoundExpr::Field {
                 name: self.field_name(v, *span)?,
                 of: None,
