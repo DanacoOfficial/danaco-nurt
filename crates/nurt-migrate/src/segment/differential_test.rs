@@ -51,6 +51,7 @@ const COMMON_SETS: [(&str, ScriptLanguage); 2] = [
 
 type Start = (u32, u32);
 
+/// Returns the directory of the test data.
 fn data_directory() -> PathBuf {
     Path::new(
         std::env::var("CARGO_MANIFEST_DIR")
@@ -215,6 +216,7 @@ fn differences(name: &str, source: &str, language: ScriptLanguage) -> Vec<String
     only_grammar.chain(only_lexer).collect()
 }
 
+/// Returns the paths of the scripts with the extension in the directory.
 fn scripts(directory: &str, extension: &str) -> Vec<PathBuf> {
     let mut paths: Vec<PathBuf> = fs::read_dir(data_directory().join(directory))
         .unwrap()
@@ -226,6 +228,7 @@ fn scripts(directory: &str, extension: &str) -> Vec<PathBuf> {
     paths
 }
 
+/// Covers the case: grammar and lexer divide test scripts alike.
 #[test]
 fn grammar_and_lexer_divide_test_scripts_alike() {
     let mut found = Vec::new();
@@ -242,6 +245,7 @@ fn grammar_and_lexer_divide_test_scripts_alike() {
     assert!(found.is_empty(), "divisions differ:\n{}", found.join("\n"));
 }
 
+/// Covers the case: grammar and lexer divide common commands alike.
 #[test]
 fn grammar_and_lexer_divide_common_commands_alike() {
     let mut found = Vec::new();
@@ -255,6 +259,7 @@ fn grammar_and_lexer_divide_common_commands_alike() {
     assert!(found.is_empty(), "divisions differ:\n{}", found.join("\n"));
 }
 
+/// Covers the case: lexer starts skip nested script blocks.
 #[test]
 fn lexer_starts_skip_nested_script_blocks() {
     let starts =
@@ -262,6 +267,7 @@ fn lexer_starts_skip_nested_script_blocks() {
     assert_eq!(starts, Some(vec![(1, 1), (2, 1)]));
 }
 
+/// Covers the case: lexer starts split lists.
 #[test]
 fn lexer_starts_split_lists() {
     let starts = bash_starts("mkdir /a && cp /b /a; ls /a || echo x\n");

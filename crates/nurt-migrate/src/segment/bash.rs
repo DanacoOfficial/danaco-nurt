@@ -18,6 +18,7 @@ use super::{Analysis, Builder, Join, Part, Statement, contains_kind, line_commen
 /// Commands that change the current directory.
 const DIRECTORY_COMMANDS: &[&str] = &["cd", "pushd"];
 
+/// Divides the syntax tree of a Bash script into segments.
 pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     let mut cursor = root.walk();
     for child in root.children(&mut cursor) {
@@ -37,6 +38,7 @@ pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     }
 }
 
+/// Analyzes the node and returns the analysis of the statement it holds.
 fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     if node.is_error() {
         return builder.invalid(node);
@@ -52,6 +54,7 @@ fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     Analysis::Statement(statement)
 }
 
+/// Flattens the node into the parts of the statement.
 fn flatten(builder: &Builder<'_>, node: Node<'_>, statement: &mut Statement) {
     // The grammar attaches a redirection written after a list to the whole
     // list; the shell applies it to the last command of the list.
@@ -82,6 +85,7 @@ fn flatten(builder: &Builder<'_>, node: Node<'_>, statement: &mut Statement) {
     }
 }
 
+/// Builds the part of the statement from the node, with its variable and directory.
 fn part(builder: &Builder<'_>, node: Node<'_>) -> Part {
     let source = builder.source();
     let mut part = builder.part(node);
@@ -94,6 +98,7 @@ fn part(builder: &Builder<'_>, node: Node<'_>) -> Part {
     part
 }
 
+/// Returns the name of the variable that the node assigns.
 fn assigned_variable(source: &str, node: Node<'_>) -> Option<String> {
     let mut cursor = node.walk();
     let name = node
@@ -102,6 +107,7 @@ fn assigned_variable(source: &str, node: Node<'_>) -> Option<String> {
     Some(super::node_text(source, name).to_owned())
 }
 
+/// Returns the name of the command of the node.
 fn command_name<'s>(source: &'s str, node: Node<'_>) -> Option<&'s str> {
     let name = node.child_by_field_name("name")?;
     Some(super::node_text(source, name))
@@ -125,6 +131,7 @@ fn directory(source: &str, node: Node<'_>) -> Option<String> {
     literal(source, target)
 }
 
+/// Returns the text of the node when it is a literal without expansions.
 fn literal(source: &str, node: Node<'_>) -> Option<String> {
     let text = super::node_text(source, node);
     match node.kind() {
