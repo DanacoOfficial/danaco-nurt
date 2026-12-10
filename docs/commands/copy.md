@@ -46,7 +46,8 @@ never copied over a file.
 
 `on_conflict` decides what happens to an existing file or link at the
 destination: `overwrite` replaces it, `skip` keeps it and leaves the source
-out, `error` fails before anything changes. A symbolic link is copied as a
+out, `error` (the default, as in `move` and `rename`) fails before anything
+changes. A symbolic link is copied as a
 link with the same target; its target is not copied.
 
 A copied file has the permission bits of the source, whatever the umask of the
@@ -83,7 +84,7 @@ reports `nothing_matched`.
 | `from` | `list<path>` | required | Files and directories to copy in the source form. |
 | `to` | `path` | one of `destination` | Target path; an existing directory receives the copy. |
 | `into` | `path` | one of `destination` | Target directory, created when missing. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Behaviour when the target file exists. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Behaviour when the target file exists. |
 | `preserve` | `bool` | `true` | Keep times, permissions and attributes. |
 | `clone` | `enum(auto\|always\|never)` | `auto` | Use file system clones when available, always or never. |
 
