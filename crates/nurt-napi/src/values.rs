@@ -44,6 +44,7 @@ pub(crate) fn expect_object(scope: &mut dyn Scope, value: Value) -> Outcome {
     }
 }
 
+/// Creates a value and writes it to the result.
 fn create(
     env: napi_env,
     result: *mut napi_value,
@@ -127,6 +128,7 @@ pub extern "C" fn napi_create_double(
     create(env, result, |scope| Ok(scope.number(value)))
 }
 
+/// Reads the number of the value and passes it to `write`.
 fn number_of(env: napi_env, value: napi_value, write: impl FnOnce(f64) -> Outcome) -> napi_status {
     entry(env, |_env_ref, scope| {
         let value = arg(value)?;
@@ -263,6 +265,7 @@ pub extern "C" fn napi_create_bigint_words(
     })
 }
 
+/// Returns the sign and the words of the big integer of the value.
 fn bigint_parts(scope: &mut dyn Scope, value: napi_value) -> Result<(bool, Vec<u64>), napi_status> {
     let value = arg(value)?;
     scope.bigint_words(value).ok_or(status::BIGINT_EXPECTED)
@@ -383,6 +386,7 @@ pub extern "C" fn node_api_create_property_key_latin1(
     napi_create_string_latin1(env, text, length, result)
 }
 
+/// Reads the UTF-16 code units that the add-on passed, measuring a NUL-terminated string when the length is automatic.
 fn units_arg<'a>(text: *const u16, length: usize) -> Result<&'a [u16], napi_status> {
     if text.is_null() {
         return if length == 0 || length == crate::types::NAPI_AUTO_LENGTH {
@@ -610,6 +614,7 @@ pub extern "C" fn napi_typeof(env: napi_env, value: napi_value, result: *mut c_i
     })
 }
 
+/// Checks the class of the object of the value with `test` and writes the verdict.
 fn class_check(
     env: napi_env,
     value: napi_value,
@@ -807,6 +812,7 @@ pub extern "C" fn napi_coerce_to_object(
 
 // The section holds the errors and the exceptions.
 
+/// Creates an error of the kind with the message and the optional code and writes it to the result.
 fn create_error(
     env: napi_env,
     kind: ErrorKind,
@@ -870,6 +876,7 @@ pub extern "C" fn node_api_create_syntax_error(
     create_error(env, ErrorKind::SyntaxError, code, msg, result)
 }
 
+/// Throws an error of the kind with the message and the optional code.
 fn throw_error(
     env: napi_env,
     kind: ErrorKind,

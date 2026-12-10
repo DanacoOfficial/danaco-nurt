@@ -45,10 +45,12 @@ pub extern "C" fn napi_module_register(module: *mut napi_module) {
 type RegisterFn = unsafe extern "C" fn(napi_env, napi_value) -> napi_value;
 type VersionFn = unsafe extern "C" fn() -> i32;
 
+/// Builds the `ERR_DLOPEN_FAILED` error with the message.
 fn dlopen_failed(message: impl Into<String>) -> Thrown {
     nurt_node_bindings::errors::node_error(ErrorKind::Error, "ERR_DLOPEN_FAILED", message)
 }
 
+/// Opens the shared library with immediate binding and local symbols.
 #[cfg(unix)]
 fn open_library(filename: &str) -> Result<libloading::Library, libloading::Error> {
     use libloading::os::unix::{Library, RTLD_LOCAL, RTLD_NOW};
@@ -58,6 +60,7 @@ fn open_library(filename: &str) -> Result<libloading::Library, libloading::Error
     Ok(library.into())
 }
 
+/// Opens the shared library with the altered search path of the loader.
 #[cfg(windows)]
 fn open_library(filename: &str) -> Result<libloading::Library, libloading::Error> {
     use libloading::os::windows::{LOAD_WITH_ALTERED_SEARCH_PATH, Library};
