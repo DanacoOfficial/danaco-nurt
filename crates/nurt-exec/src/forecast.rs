@@ -82,6 +82,7 @@ mod tests {
         change
     }
 
+    /// Checks that only the changes of existing content are forecast.
     #[test]
     fn only_changes_of_existing_content_are_forecast() {
         let changes = [
@@ -98,6 +99,8 @@ mod tests {
         assert!(found.iter().all(|target| target.keeps_previous));
     }
 
+    /// Checks that a directory that a build recreates is not forecast, and
+    /// that another directory is.
     #[test]
     fn a_reproducible_directory_is_not_a_target() {
         let test = nurt_testkit::ctx::TestContext::new();
@@ -115,6 +118,7 @@ mod tests {
         assert_eq!(targets(&changes, None).len(), 2);
     }
 
+    /// Checks that a relative path is not a target.
     #[test]
     fn a_relative_path_is_not_a_target() {
         let mut relative = change(ChangeAction::Modify, Some(1));
