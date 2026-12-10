@@ -154,6 +154,13 @@ their own version numbers, described in the specification.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
+- The fix of `E_PROGRAM_NOT_FOUND` keeps the absolute path of an existing
+  program with a space in one argument (`"/opt/My App/bin/app"`) and offers a
+  list of words only to a command whose first positional parameter takes a list.
+- A syntax error offers the programs that write one token of its `expected`
+  before `found` and compile (`[1, 2 3]` offers `[1, 2 ,3]`), and a type error
+  of an integer or a boolean in a place of text offers the program that writes
+  it as a text (`write "/a.txt" 42` offers `write "/a.txt" "42"`).
 
 ### Changed
 
