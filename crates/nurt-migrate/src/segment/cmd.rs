@@ -27,6 +27,7 @@ use nurt_cmd::parse::{ParseOptions, parse_line};
 use nurt_cmd::reader::{LogicalLine, read_text};
 
 use super::{Part, Position, Segment, SegmentKind, Statement};
+use crate::cmd::directory_target;
 use crate::report::Reason;
 
 /// Names of the commands that jump inside the script or end it, in lower case.
@@ -126,6 +127,13 @@ fn command_kind(command: &Command, part: Part) -> SegmentKind {
         {
             SegmentKind::Construct(Reason::Control)
         }
+        CommandKind::Simple(simple) => SegmentKind::Statement(Statement {
+            parts: vec![Part {
+                directory: directory_target(simple),
+                ..part
+            }],
+            joins: Vec::new(),
+        }),
         _ => SegmentKind::Statement(Statement {
             parts: vec![part],
             joins: Vec::new(),

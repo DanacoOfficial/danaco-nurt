@@ -20,6 +20,7 @@
 
 mod directories;
 mod files;
+mod location;
 mod rules;
 mod words;
 
@@ -33,6 +34,8 @@ use nurt_syntax::parse::{ParseOptions as ProgramOptions, Variant, parse};
 
 use crate::translate::Translation;
 use words::no_rule;
+
+pub(crate) use location::target as directory_target;
 
 /// Assumption added to a statement that follows `&`.
 const SEQUENCE_ASSUMPTION: &str = "the script stops on the first error; cmd runs the command after `&` even when the previous one fails";

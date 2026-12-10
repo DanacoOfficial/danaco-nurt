@@ -49,3 +49,29 @@ fn divides_a_batch_file_into_comments_constructs_and_statements() {
         SegmentKind::Comment(vec!["# build".to_owned()])
     );
 }
+
+#[test]
+fn records_the_directory_that_a_change_of_directory_names() {
+    let source = "cd /d \"D:\\proj\\app\"\npushd D:\\x\ncd ..\ncd work\necho hi\n";
+    let directories: Vec<Option<String>> = segment(source)
+        .iter()
+        .map(|segment| match &segment.kind {
+            SegmentKind::Statement(statement) => statement.parts[0].directory.clone(),
+            _ => Some("not a statement".to_owned()),
+        })
+        .collect();
+    assert_eq!(
+        directories,
+        [
+            Some("D:/proj/app".to_owned()),
+            Some("D:/x".to_owned()),
+            None,
+            None,
+            None
+        ]
+    );
+    let error = crate::cmd::translate("cd /d D:\\x")
+        .err()
+        .map(|error| error.code());
+    assert_eq!(error, Some(nurt_contracts::error::ErrorCode::Uncorrectable));
+}

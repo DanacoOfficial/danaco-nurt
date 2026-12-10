@@ -21,8 +21,8 @@
 //! A redirection that only discards output (`>nul`, `2>nul`, `2>&1`) is left
 //! out of every other command, with an assumption.
 //!
-//! The rules of the other commands are in [`directories`](super::directories)
-//! and [`files`](super::files).
+//! The rules of the other commands are in [`directories`](super::directories),
+//! [`files`](super::files) and [`location`](super::location).
 
 use nurt_cmd::parse::ast::{Redirection, RedirectionKind, SimpleCommand};
 use nurt_contracts::error::Error;
@@ -30,14 +30,18 @@ use nurt_contracts::error::Error;
 use super::words::{
     Arguments, arguments, no_rule, path, quote, redirection_word, reject_variables,
 };
-use super::{Output, directories, files};
+use super::{Output, directories, files, location};
 
 /// Rule set of a group of commands: translates the command of the given name
 /// or returns `None` when the set has no rule for it.
 type RuleSet = fn(&str, &Arguments, &mut Output) -> Option<Result<(), Error>>;
 
 /// Rule sets of the groups of commands, tried in order.
-const RULE_SETS: &[RuleSet] = &[directories::translate, files::translate];
+const RULE_SETS: &[RuleSet] = &[
+    directories::translate,
+    files::translate,
+    location::translate,
+];
 
 /// Commands that set a state of the batch file and have no effect on a program.
 const STATE_COMMANDS: &[&str] = &["setlocal", "endlocal"];
