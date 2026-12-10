@@ -36,12 +36,16 @@ Usage:
   session_bench.py validate [--nurt PATH]
   session_bench.py run --scenario NAME --condition bash|nurt --out FILE [--nurt PATH]
   session_bench.py compare FILE FILE...
+  session_bench.py goal BASH_FILE NURT_FILE [--reduction PERCENT]
 
   list      the scenarios with their steps
   validate  check the form of every scenario, the bash commands with `bash -n` and, with
             --nurt, every program of Nurt on a fresh project with `--preview` (nothing runs)
   run       run one scenario in one condition and write the measures as JSON
   compare   print a Markdown table of the totals and of the phases of the runs
+  goal      check the goal of the release on a run with bash and a run with Nurt of the same
+            scenario: at least PERCENT fewer calls (default 40, that is 5 calls become 3) and
+            fewer characters of results than bash; the exit code is 1 when the goal is missed
 
 The exit code is 0 on success, 1 when a check fails and 2 on a usage error.
 """
@@ -218,6 +222,31 @@ def compare(results):
     return "\n\n".join(parts) + "\n"
 
 
+def goal_verdict(bash, nurt, reduction):
+    """Return (met, text): whether the run with Nurt reaches the goal against the run with bash, and the lines that show the numbers."""
+    calls_limit = bash["totals"]["calls"] * (100 - reduction) / 100
+    calls_ok = nurt["totals"]["calls"] <= calls_limit
+    chars_ok = nurt["totals"]["chars"] < bash["totals"]["chars"]
+    cut = 100 * (1 - nurt["totals"]["calls"] / bash["totals"]["calls"]) if bash["totals"]["calls"] else 0.0
+    lines = [
+        f"scenario {bash['scenario']}: calls {bash['totals']['calls']} -> {nurt['totals']['calls']} ({cut:.0f}% fewer, goal {reduction:g}%): {'met' if calls_ok else 'MISSED'}",
+        f"characters of results {bash['totals']['chars']} -> {nurt['totals']['chars']}: {'fewer' if chars_ok else 'NOT FEWER'}",
+    ]
+    return calls_ok and chars_ok, "\n".join(lines) + "\n"
+
+
+def command_goal(rest, options):
+    """Print the verdict of the goal for the runs of the two files and return the exit code."""
+    if len(rest) != 2:
+        raise UsageError("goal needs the run with bash and the run with Nurt")
+    bash, nurt = (json.loads(Path(name).read_text(encoding="utf-8")) for name in rest)
+    if bash["scenario"] != nurt["scenario"] or (bash["condition"], nurt["condition"]) != ("bash", "nurt"):
+        raise UsageError("goal compares a run with bash and a run with Nurt of the same scenario")
+    met, text = goal_verdict(bash, nurt, float(options.get("reduction", 40)))
+    sys.stdout.write(text)
+    return 0 if met else 1
+
+
 def command_list():
     """Print the scenarios with the number of their steps and calls."""
     for path in scenario_paths():
@@ -285,10 +314,12 @@ def main(argv):
             return command_validate(options.get("nurt"))
         if command == "run":
             return command_run(options)
+        if command == "goal":
+            return command_goal(rest, options)
         if command == "compare" and len(rest) >= 2:
             sys.stdout.write(compare([json.loads(Path(name).read_text(encoding="utf-8")) for name in rest]))
             return 0
-        raise UsageError("expected list, validate, run or compare FILE FILE")
+        raise UsageError("expected list, validate, run, compare or goal")
     except UsageError as error:
         print(f"session_bench.py: {error}", file=sys.stderr)
         print(__doc__.split("Usage:")[1].split("The exit code")[0].rstrip(), file=sys.stderr)

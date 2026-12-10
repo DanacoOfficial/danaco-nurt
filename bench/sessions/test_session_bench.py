@@ -111,6 +111,20 @@ class MeasureTest(unittest.TestCase):
         self.assertIn("| s | nurt | 6 | 0.60 | 500 | 0.50 |", text)
         self.assertIn("### s, nurt: phases", text)
 
+    def test_the_goal_needs_40_percent_fewer_calls_and_fewer_characters(self):
+        def run(condition, calls, chars):
+            return {"scenario": "s", "condition": condition, "steps": [], "totals": {"calls": calls, "chars": chars, "seconds": 0.0, "errors": 0, "repeats": 0, "disk": 0}}
+
+        met, text = bench.goal_verdict(run("bash", 50, 1000), run("nurt", 30, 900), 40)
+        self.assertTrue(met)
+        self.assertIn("calls 50 -> 30 (40% fewer, goal 40%): met", text)
+        missed, text = bench.goal_verdict(run("bash", 50, 1000), run("nurt", 31, 900), 40)
+        self.assertFalse(missed)
+        self.assertIn("MISSED", text)
+        longer, text = bench.goal_verdict(run("bash", 50, 1000), run("nurt", 20, 1000), 40)
+        self.assertFalse(longer)
+        self.assertIn("NOT FEWER", text)
+
     def test_the_command_line_lists_and_refuses_a_missing_command(self):
         done = subprocess.run([sys.executable, "-I", str(HERE / "session_bench.py"), "list"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 0, done.stderr)

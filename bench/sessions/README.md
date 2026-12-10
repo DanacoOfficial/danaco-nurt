@@ -39,7 +39,10 @@ python3 -I bench/sessions/session_bench.py validate --nurt target/release/nurt
 python3 -I bench/sessions/session_bench.py run --scenario change-and-release --condition bash --out bash.json
 python3 -I bench/sessions/session_bench.py run --scenario change-and-release --condition nurt --nurt target/release/nurt --out nurt.json
 python3 -I bench/sessions/session_bench.py compare bash.json nurt.json
+python3 -I bench/sessions/session_bench.py goal bash.json nurt.json
 ```
+
+The goal of the release is measured on the runs of one scenario: `session_bench.py goal bash.json nurt.json` prints the calls and the characters of both runs and exits with 1 unless the run with Nurt has at least 40% fewer calls than the run with bash (five calls become three; `--reduction` changes the percent) and fewer characters of results. The goal is a condition of the release together with the measures of the shell replacement (`docs/conventions/shell-replacement-measures.md`); the tasks of the benchmark of the single tasks and the tasks that are replayed from the transcripts join the scenarios in the same format.
 
 `validate` checks the form of the scenarios, the syntax of every bash command (`bash -n`) and, with `--nurt`, runs every program of Nurt on a fresh project with `--preview`, so nothing changes. A run takes seconds, because the calls are those of the scenario and no model takes part; the choice of the commands by a model is measured from its transcript with [`../activity/`](../activity/).
 
