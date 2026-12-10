@@ -115,6 +115,58 @@ impl Default for Tracker {
     }
 }
 
+/// How the changes of a run are detected for a tracking mode: not at all when
+/// the mode is `none` and no exact path is named.
+fn detection_of(mode: TrackMode, has_exact: bool) -> Detection {
+    match mode {
+        TrackMode::None if !has_exact => Detection::None,
+        TrackMode::None | TrackMode::Scan => Detection::Scan,
+        TrackMode::Auto | TrackMode::Events => Detection::Events,
+    }
+}
+
+/// The result of a scan before the run that stopped: a cancelled run or an
+/// exhausted time limit is an error, and an exhausted budget or number of
+/// entries of the automatic detection skips the detection with a note.
+fn scan_stopped(
+    ctx: &ExecCtx,
+    stop: Stop,
+    reported: Vec<PathBuf>,
+    scan_limits: ScanLimits,
+) -> Result<Prepared> {
+    match stop {
+        Stop::Cancelled => Err(cancelled(ctx)),
+        Stop::TimeLimit => Err(timed_out("before the program started")),
+        Stop::Budget => Ok(skipped(
+            reported,
+            format!(
+                "automatic change detection skipped: scanning the watched directories \
+                 took longer than {} s; name the directories the program changes in \
+                 `watch` or use `track_changes: scan`",
+                scan_limits.budget.unwrap_or_default().as_secs()
+            ),
+        )),
+        Stop::Entries => Ok(skipped(
+            reported,
+            format!(
+                "automatic change detection skipped: the watched directories hold more \
+                 than {} entries; name the directories the program changes in `watch` \
+                 or use `track_changes: scan`",
+                scan_limits.max_entries
+            ),
+        )),
+    }
+}
+
+/// Fails when the listing of the files to keep was stopped.
+fn listing_finished(ctx: &ExecCtx, listing: &Bound) -> Result<()> {
+    match listing.stopped() {
+        Some(Stop::Cancelled) => Err(cancelled(ctx)),
+        Some(_) => Err(timed_out("while the files to keep were listed")),
+        None => Ok(()),
+    }
+}
+
 impl ChangeTracker for Tracker {
     fn prepare(
         &self,
@@ -144,11 +196,7 @@ impl Tracker {
             .iter()
             .map(|path| path.as_path().to_path_buf())
             .collect();
-        let detection = match spec.mode {
-            TrackMode::None if exact.is_none() => Detection::None,
-            TrackMode::None | TrackMode::Scan => Detection::Scan,
-            TrackMode::Auto | TrackMode::Events => Detection::Events,
-        };
+        let detection = detection_of(spec.mode, exact.is_some());
         if detection == Detection::None {
             return Ok(Prepared {
                 state: State::inactive(reported),
@@ -195,32 +243,8 @@ impl Tracker {
             bound: Some(&bound),
         };
         let scanned = scan(fs, scope);
-        match scanned.stop {
-            None => {}
-            Some(Stop::Cancelled) => return Err(cancelled(ctx)),
-            Some(Stop::TimeLimit) => return Err(timed_out("before the program started")),
-            Some(Stop::Budget) => {
-                return Ok(skipped(
-                    reported,
-                    format!(
-                        "automatic change detection skipped: scanning the watched directories \
-                         took longer than {} s; name the directories the program changes in \
-                         `watch` or use `track_changes: scan`",
-                        scan_limits.budget.unwrap_or_default().as_secs()
-                    ),
-                ));
-            }
-            Some(Stop::Entries) => {
-                return Ok(skipped(
-                    reported,
-                    format!(
-                        "automatic change detection skipped: the watched directories hold more \
-                         than {} entries; name the directories the program changes in `watch` \
-                         or use `track_changes: scan`",
-                        scan_limits.max_entries
-                    ),
-                ));
-            }
+        if let Some(stop) = scanned.stop {
+            return scan_stopped(ctx, stop, reported, scan_limits);
         }
         let preimage_enabled =
             spec.preimage && run.preimage == PreimageMode::Auto && exact.is_none();
@@ -228,11 +252,7 @@ impl Tracker {
         explicit_paths.extend(exact.iter().flatten().cloned());
         let listing = Bound::new(ScanLimits::UNLIMITED, deadline, ctx.cancel().clone());
         let explicit = files_under(fs, &explicit_paths, &ignore, &listing);
-        match listing.stopped() {
-            Some(Stop::Cancelled) => return Err(cancelled(ctx)),
-            Some(_) => return Err(timed_out("while the files to keep were listed")),
-            None => {}
-        }
+        listing_finished(ctx, &listing)?;
         let watched = if preimage_enabled {
             watched_files(&scanned.entries, scope, &run.preimage_exclude)
         } else {
