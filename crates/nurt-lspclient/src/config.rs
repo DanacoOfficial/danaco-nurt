@@ -133,6 +133,7 @@ pub struct ClientSettings {
 }
 
 impl Default for ClientSettings {
+    /// Creates the configuration from the default code configuration.
     fn default() -> Self {
         Self::from_config(&CodeConfig::default())
     }
@@ -232,6 +233,7 @@ pub fn normalize_language(name: &str) -> String {
         .map_or(lower, |(_, canonical)| (*canonical).to_owned())
 }
 
+/// Returns the extension of the path as text.
 fn extension(path: &Path) -> Option<String> {
     path.extension()
         .map(|extension| extension.to_string_lossy().to_ascii_lowercase())
@@ -465,6 +467,7 @@ fn script_of_line(line: &str) -> Option<String> {
         .last()
 }
 
+/// Joins the relative path with Windows separators to the directory.
 fn join_windows_relative(directory: &Path, relative: &str) -> PathBuf {
     let parts: Vec<&str> = relative
         .split(['\\', '/'])
@@ -505,6 +508,7 @@ pub fn init_options(
     host_tsserver_library(&found).map(|library| json!({"tsserver": {"path": library}}))
 }
 
+/// Reports whether the root or one of its ancestors has its own TypeScript server.
 fn has_own_typescript(root: &Path) -> bool {
     root.ancestors()
         .any(|directory| directory.join(TSSERVER_LIBRARY).exists())

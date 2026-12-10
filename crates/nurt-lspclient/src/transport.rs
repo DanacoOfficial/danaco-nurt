@@ -146,6 +146,7 @@ impl<R: Read> FrameReader<R> {
         }))
     }
 
+    /// Reads one header line, or `None` at the end of the stream.
     fn header_line(&mut self) -> io::Result<Option<Header>> {
         let mut line = Vec::new();
         let limit = u64::try_from(HEADER_LINE_MAX).unwrap_or(u64::MAX);
@@ -181,6 +182,7 @@ impl<R: Read> FrameReader<R> {
         Ok(())
     }
 
+    /// Skips the rest of the current line.
     fn skip_line(&mut self) -> io::Result<()> {
         loop {
             let buffer = self.reader.fill_buf()?;
@@ -227,6 +229,7 @@ mod tests {
 
     use super::*;
 
+    /// Reads all frames from the bytes.
     fn frames(bytes: &[u8]) -> Vec<Frame> {
         let mut reader = FrameReader::new(bytes);
         let mut out = Vec::new();
@@ -240,6 +243,7 @@ mod tests {
     struct Trickle<'a>(&'a [u8]);
 
     impl Read for Trickle<'_> {
+        /// Reads the bytes in the chunks that the reader was given.
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             let (Some((first, rest)), Some(slot)) = (self.0.split_first(), buf.first_mut()) else {
                 return Ok(0);
@@ -250,6 +254,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: skips the body of a frame with an overlong header line.
     #[test]
     fn skips_the_body_of_a_frame_with_an_overlong_header_line() {
         let mut bytes = format!(
@@ -264,6 +269,7 @@ mod tests {
         assert!(matches!(out[1], Frame::Message(_)));
     }
 
+    /// Covers the case: counts the length in bytes not in characters.
     #[test]
     fn counts_the_length_in_bytes_not_in_characters() {
         let message = json!({"text": "za\u{17c}\u{f3}\u{142}\u{107} \u{1f600}"});
@@ -274,6 +280,7 @@ mod tests {
         assert_eq!(frames(&bytes), vec![Frame::Message(message)]);
     }
 
+    /// Covers the case: reads frames delivered one byte at a time.
     #[test]
     fn reads_frames_delivered_one_byte_at_a_time() {
         let first = json!({"id": 1});
@@ -292,6 +299,7 @@ mod tests {
         assert_eq!(reader.next_frame().expect("read"), None);
     }
 
+    /// Covers the case: accepts header names in any case and extra headers.
     #[test]
     fn accepts_header_names_in_any_case_and_extra_headers() {
         let bytes =
@@ -299,6 +307,7 @@ mod tests {
         assert_eq!(frames(bytes), vec![Frame::Message(json!({}))]);
     }
 
+    /// Covers the case: rejects missing length and bodies that are not objects.
     #[test]
     fn rejects_missing_length_and_bodies_that_are_not_objects() {
         assert_eq!(
@@ -315,6 +324,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ends at a stream cut inside a header or a body.
     #[test]
     fn ends_at_a_stream_cut_inside_a_header_or_a_body() {
         assert!(frames(b"Content-Length: 10\r\n\r\n{}").is_empty());
@@ -322,6 +332,7 @@ mod tests {
         assert!(frames(b"").is_empty());
     }
 
+    /// Covers the case: writer sends a flushed frame.
     #[test]
     fn writer_sends_a_flushed_frame() {
         let mut writer = FrameWriter::new(Vec::new());
