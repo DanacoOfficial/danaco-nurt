@@ -45,6 +45,7 @@ func checkDocument(check, diagnostics []byte) (json.RawMessage, error) {
 	return withDiagnostics("check", fields, diagnostics)
 }
 
+// withDiagnostics adds the diagnostics to the fields of the document.
 func withDiagnostics(kind string, fields map[string]json.RawMessage, diagnostics []byte) (json.RawMessage, error) {
 	var rest struct {
 		Diagnostics json.RawMessage `json:"diagnostics"`

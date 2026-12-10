@@ -87,6 +87,7 @@ export function locateExecutable(options: LocateOptions): string {
   throw notFound(checked);
 }
 
+// Resolves the executable given explicitly.
 function explicitExecutable(
   value: string,
   source: string,
@@ -109,6 +110,7 @@ function explicitExecutable(
   throw notFound([`${source} names ${value}, which is not in PATH`]);
 }
 
+// Builds the error for the executable that was not found.
 function notFound(checked: readonly string[]): NurtError {
   return new NurtError(
     "NURT_E_IO",
@@ -143,11 +145,13 @@ function searchPath(
   return undefined;
 }
 
+// Returns whether the directory is the directory of the launcher.
 function isLauncherDirectory(directory: string, paths: typeof posix): boolean {
   const normalized = paths.normalize(directory).split(paths.sep).filter((part) => part !== "");
   return normalized.length >= 2 && normalized[normalized.length - 2] === "node_modules" && normalized[normalized.length - 1] === ".bin";
 }
 
+// Returns whether the file is executable on the platform.
 function isExecutableFile(file: string, host: HostPlatform): boolean {
   try {
     if (!statSync(file).isFile()) {
@@ -162,6 +166,7 @@ function isExecutableFile(file: string, host: HostPlatform): boolean {
   }
 }
 
+// Returns the directory of the package or undefined.
 function resolvePackageDirectory(name: string): string | undefined {
   try {
     return dirname(require.resolve(`${name}/package.json`));

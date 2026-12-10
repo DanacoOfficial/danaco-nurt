@@ -59,6 +59,7 @@ func findExecutable(explicit string, h host) (string, error) {
 	return "", notFound("ClientOptions.Executable (empty)", ExecutableEnv+" (unset)", "PATH")
 }
 
+// notFound builds the error for the executable that was not found.
 func notFound(checked ...string) *Error {
 	e := newError(StatusIO, "cannot find the nurt executable; set ClientOptions.Executable or "+ExecutableEnv+", or add nurt to PATH", nil)
 	e.Checked = checked

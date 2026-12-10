@@ -79,10 +79,12 @@ export function renderModule(schema, options) {
   return `${banner}\n${declarations.join("\n\n")}\n`;
 }
 
+// Renders the declaration of the named type.
 function declaration(name, schema, context) {
   return `${docComment(schema, "")}export type ${name} = ${typeExpression(schema, context, "")};`;
 }
 
+// Renders the type expression of the schema.
 function typeExpression(schema, context, indent) {
   if (schema === true) {
     return "unknown";
@@ -121,6 +123,7 @@ function typeExpression(schema, context, indent) {
   return parts.join(" & ");
 }
 
+// Renders the base expression of the schema.
 function baseExpression(schema, context, indent) {
   if (typeof schema.$ref === "string") {
     return reference(schema.$ref, context);
@@ -144,6 +147,7 @@ function baseExpression(schema, context, indent) {
   return undefined;
 }
 
+// Renders the expression of the primitive type.
 function primitive(type, schema, context, indent) {
   switch (type) {
     case "string":
@@ -164,6 +168,7 @@ function primitive(type, schema, context, indent) {
   }
 }
 
+// Renders the expression of the array type.
 function arrayExpression(schema, context, indent) {
   if (schema.prefixItems !== undefined) {
     throw new Error(`${context.source}: prefixItems is not supported`);
@@ -175,6 +180,7 @@ function arrayExpression(schema, context, indent) {
   return IDENTIFIER.test(element) ? `${element}[]` : `Array<${element}>`;
 }
 
+// Renders the expression of the object type.
 function objectExpression(schema, context, indent) {
   const properties = isPlainObject(schema.properties) ? schema.properties : {};
   const required = new Set(Array.isArray(schema.required) ? schema.required : []);
@@ -199,6 +205,7 @@ function objectExpression(schema, context, indent) {
   return `{\n${lines.join("\n")}\n${indent}}`;
 }
 
+// Renders the reference to the definition.
 function reference(target, context) {
   const match = DEFINITION_REFERENCE.exec(target);
   if (match === null) {
@@ -212,6 +219,7 @@ function reference(target, context) {
   return name;
 }
 
+// Renders the literal type of the value.
 function literal(value, context) {
   if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value === null) {
     return JSON.stringify(value);
@@ -219,16 +227,19 @@ function literal(value, context) {
   throw new Error(`${context.source}: unsupported constant ${JSON.stringify(value)}`);
 }
 
+// Returns whether the schema carries a type.
 function carriesType(schema) {
   return typeof schema === "boolean" || (isPlainObject(schema) && TYPE_KEYWORDS.some((keyword) => Object.hasOwn(schema, keyword)));
 }
 
+// Removes the outer parentheses of the expression when they enclose all of it.
 function unwrap(expression) {
   return expression.startsWith("(") && expression.endsWith(")") && balanced(expression.slice(1, -1))
     ? expression.slice(1, -1)
     : expression;
 }
 
+// Returns whether the parentheses of the text are balanced.
 function balanced(text) {
   let depth = 0;
   for (const character of text) {
@@ -244,10 +255,12 @@ function balanced(text) {
   return depth === 0;
 }
 
+// Returns the key of the property, quoted when it is not an identifier.
 function propertyKey(key) {
   return IDENTIFIER.test(key) ? key : JSON.stringify(key);
 }
 
+// Converts the key to the Pascal case.
 function pascalCase(key) {
   return key
     .split(/[^A-Za-z0-9]+/)
@@ -256,6 +269,7 @@ function pascalCase(key) {
     .join("");
 }
 
+// Renders the documentation comment of the schema.
 function docComment(schema, indent) {
   if (!isPlainObject(schema) || typeof schema.description !== "string" || schema.description.trim() === "") {
     return "";
@@ -277,6 +291,7 @@ function isPlainObject(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+// Generates the type files of all schemas.
 function main() {
   mkdirSync(outputDirectory, { recursive: true });
   for (const entry of SCHEMAS) {

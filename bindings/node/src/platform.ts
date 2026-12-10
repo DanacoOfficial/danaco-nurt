@@ -90,6 +90,7 @@ const LOADER_DIRECTORY = "/lib";
 /** File name prefix of the dynamic loader of musl. */
 const MUSL_LOADER_PREFIX = "ld-musl-";
 
+// Detects the C library of the platform.
 function detectLibc(): Libc {
   try {
     return readdirSync(LOADER_DIRECTORY).some((name) => name.startsWith(MUSL_LOADER_PREFIX)) ? "musl" : "glibc";

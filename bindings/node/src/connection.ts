@@ -454,6 +454,7 @@ interface Referable {
 
 const utf8 = new TextEncoder();
 
+// Builds the error of the cancelled call.
 function cancelled(signal: AbortSignal | undefined): NurtError {
   return new NurtError("NURT_E_CANCELLED", "the call was cancelled", { cause: signal?.reason });
 }

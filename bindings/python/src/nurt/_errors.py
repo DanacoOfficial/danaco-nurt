@@ -48,6 +48,7 @@ class NurtError(Exception):
     """
 
     def __init__(self, status: str, message: str, *, detail: Any = None) -> None:
+        """Creates the error with the status and the message."""
         super().__init__(message)
         self.status = status
         self.code: Optional[int] = STATUS_CODES.get(status)
@@ -72,6 +73,7 @@ class NurtCancelledError(NurtError):
     def __init__(
         self, status: str, message: str, *, detail: Any = None, response: Any = None
     ) -> None:
+        """Creates the error of the failed call."""
         super().__init__(status, message, detail=detail)
         self.response = response
 
@@ -84,6 +86,7 @@ class NurtLanguageError(Exception):
     """
 
     def __init__(self, response: Any) -> None:
+        """Creates the language error from the response."""
         error: Mapping[str, Any] = response.error or {}
         self.response = response
         self.error = error

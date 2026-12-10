@@ -74,6 +74,7 @@ func scalarText(raw json.RawMessage) string {
 	return ""
 }
 
+// decodeEvent decodes the raw bytes into the event and reports whether they were valid.
 func decodeEvent(raw []byte) (Event, bool) {
 	var ev Event
 	if err := json.Unmarshal(raw, &ev); err != nil {
@@ -92,10 +93,12 @@ type eventQueue struct {
 	signal chan struct{}
 }
 
+// newEventQueue creates the empty queue of events.
 func newEventQueue() *eventQueue {
 	return &eventQueue{signal: make(chan struct{}, 1)}
 }
 
+// push appends the event to the queue unless the queue is closed.
 func (q *eventQueue) push(ev Event) {
 	q.mu.Lock()
 	if q.closed {
@@ -110,6 +113,7 @@ func (q *eventQueue) push(ev Event) {
 	q.wake()
 }
 
+// close closes the queue and wakes the waiting readers.
 func (q *eventQueue) close() {
 	q.mu.Lock()
 	q.closed = true
@@ -117,6 +121,7 @@ func (q *eventQueue) close() {
 	q.wake()
 }
 
+// wake signals the waiting reader without blocking.
 func (q *eventQueue) wake() {
 	select {
 	case q.signal <- struct{}{}:
@@ -124,6 +129,7 @@ func (q *eventQueue) wake() {
 	}
 }
 
+// pop returns the next event and reports whether the queue is still open.
 func (q *eventQueue) pop() (Event, bool) {
 	for {
 		q.mu.Lock()

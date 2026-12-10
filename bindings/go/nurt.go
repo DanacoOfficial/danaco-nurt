@@ -127,6 +127,7 @@ func New(ctx context.Context, opts ClientOptions) (*Client, error) {
 	return &Client{opts: opts, b: b}, nil
 }
 
+// usable returns the error when the client cannot be used.
 func (c *Client) usable() error {
 	if c.closed.Load() {
 		return newError(StatusArg, "client is closed", nil)
@@ -307,6 +308,7 @@ func (c *Client) Close() error {
 	return c.b.close()
 }
 
+// variantOrDefault returns the variant or the default one.
 func variantOrDefault(v Variant) Variant {
 	if v == "" {
 		return VariantA

@@ -198,12 +198,14 @@ export class NativeChannel implements Channel {
     this.#events = events;
   }
 
+  // Returns whether the connection can be used.
   get usable(): boolean {
     return !this.#closed;
   }
 
   setLimits(_limits: ConnectionLimits): void {}
 
+  // Calls the method of the engine with the parameters.
   async call(method: string, params: unknown, hooks: CallHooks = {}): Promise<unknown> {
     if (this.#closed) {
       throw new NurtError("NURT_E_CANCELLED", "the client is closing");
@@ -224,11 +226,13 @@ export class NativeChannel implements Channel {
     }
   }
 
+  // Closes the connection and cancels the running calls.
   close(_graceMs: number): Promise<void> {
     this.terminate(new NurtError("NURT_E_CANCELLED", "the client was closed"));
     return Promise.resolve();
   }
 
+  // Terminates the running calls with the error.
   terminate(error: NurtError): void {
     this.#closed = true;
     for (const running of Array.from(this.#running)) {
@@ -341,6 +345,7 @@ export class NativeChannel implements Channel {
         },
         cancel: () => execution?.cancel(),
       };
+      // Handles the abort signal of the call.
       const onAbort = (): void => {
         if (hooks.awaitCancel === true) {
           // The response of the cancelled execution ends the call.
@@ -350,10 +355,12 @@ export class NativeChannel implements Channel {
         running.reject(cancelled(signal));
         running.cancel();
       };
+      // Releases the running call and its abort listener.
       const release = (): void => {
         signal?.removeEventListener("abort", onAbort);
         this.#running.delete(running);
       };
+      // Handles the delivery of the message of the engine.
       const onMessage = (delivery: NativeDelivery): void => {
         if (!this.#running.has(running)) {
           return;
@@ -391,10 +398,12 @@ export class NativeChannel implements Channel {
   }
 }
 
+// Builds the error of the cancelled call.
 function cancelled(signal: AbortSignal | undefined): NurtError {
   return new NurtError("NURT_E_CANCELLED", "the call was cancelled", { cause: signal?.reason });
 }
 
+// Parses the text as JSON.
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -403,10 +412,12 @@ function parseJson(text: string): unknown {
   }
 }
 
+// Returns the value or undefined when it is empty.
 function nonEmpty(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
 }
 
+// Returns whether the path is a file.
 function isFile(path: string): boolean {
   try {
     if (!statSync(path).isFile()) {
@@ -419,6 +430,7 @@ function isFile(path: string): boolean {
   }
 }
 
+// Returns the directory of the package or undefined.
 function resolvePackageDirectory(name: string): string | undefined {
   try {
     return dirname(require.resolve(`${name}/package.json`));
