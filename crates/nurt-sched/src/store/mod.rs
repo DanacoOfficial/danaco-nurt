@@ -283,14 +283,17 @@ pub fn check_id(id: &str) -> Result<(), Error> {
     }
 }
 
+/// Returns the number of the identifier.
 fn id_number(id: &str) -> Option<u64> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 
+/// Returns the key that orders the identifiers by number.
 fn id_order(id: &str) -> (u64, String) {
     (id_number(id).unwrap_or(u64::MAX), id.to_owned())
 }
 
+/// Reads the definition from the file.
 fn read_definition(path: &Path) -> Result<Definition, Error> {
     let bytes = fs::read(path).map_err(|error| io(path, &error))?;
     let definition: Definition =
@@ -308,6 +311,7 @@ fn read_definition(path: &Path) -> Result<Definition, Error> {
     Ok(definition)
 }
 
+/// Opens the lock file, creating it when needed.
 fn open_lock(path: &Path) -> Result<File, Error> {
     OpenOptions::new()
         .create(true)
@@ -317,6 +321,7 @@ fn open_lock(path: &Path) -> Result<File, Error> {
         .map_err(|error| io(path, &error))
 }
 
+/// Writes the bytes to the file and flushes them to the disk.
 fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = File::create(path)?;
     file.write_all(bytes)?;

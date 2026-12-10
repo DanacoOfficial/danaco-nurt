@@ -62,20 +62,24 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     ]
 }
 
+/// Returns the store of the state directory.
 fn store(ctx: &ExecCtx) -> Result<Store, Error> {
     ctx.state_dir()
         .map(Store::new)
         .ok_or_else(|| failed("the execution context has no state directory for schedules"))
 }
 
+/// Returns the link to the service, if any.
 fn link(ctx: &ExecCtx) -> Option<Arc<dyn ServiceLink>> {
     ctx.extensions().get::<dyn ServiceLink>()
 }
 
+/// Returns the link to the service when it is running.
 fn running_link(ctx: &ExecCtx) -> Option<Arc<dyn ServiceLink>> {
     link(ctx).filter(|link| link.running())
 }
 
+/// Returns the current instant of the context.
 fn now(ctx: &ExecCtx) -> Instant {
     instant_from_wall(ctx.clock().now())
 }
@@ -93,6 +97,7 @@ fn notify_changed(ctx: &ExecCtx) {
     }
 }
 
+/// Returns the text of the argument, or `None` when it is absent.
 fn text_arg(args: &BoundArgs, name: &str) -> Result<Option<String>, Error> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -101,6 +106,7 @@ fn text_arg(args: &BoundArgs, name: &str) -> Result<Option<String>, Error> {
     }
 }
 
+/// Returns the duration of the argument, or `None` when it is absent.
 fn duration_arg(args: &BoundArgs, name: &str) -> Result<Option<std::time::Duration>, Error> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -110,6 +116,7 @@ fn duration_arg(args: &BoundArgs, name: &str) -> Result<Option<std::time::Durati
     }
 }
 
+/// Returns the Boolean of the argument or the default.
 fn bool_arg(args: &BoundArgs, name: &str, default: bool) -> Result<bool, Error> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -118,6 +125,7 @@ fn bool_arg(args: &BoundArgs, name: &str, default: bool) -> Result<bool, Error> 
     }
 }
 
+/// Returns the identifiers of the schedules named by the argument.
 fn ids_arg(args: &BoundArgs) -> Result<Vec<String>, Error> {
     match args.value("id") {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -133,6 +141,7 @@ fn ids_arg(args: &BoundArgs) -> Result<Vec<String>, Error> {
     }
 }
 
+/// Builds the error for an argument of the wrong type.
 fn type_error(args: &BoundArgs, name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -144,6 +153,7 @@ fn type_error(args: &BoundArgs, name: &str, expected: &str, found: &Value) -> Er
     )
 }
 
+/// Returns the name of the only argument given among the names.
 fn exactly_one(args: &BoundArgs, names: &[&str]) -> Result<String, Error> {
     let given: Vec<&str> = names
         .iter()
@@ -184,6 +194,7 @@ fn missing_dirs(path: &std::path::Path) -> Vec<std::path::PathBuf> {
     missing
 }
 
+/// Builds the target of the action on the path.
 fn target(
     path: &std::path::Path,
     action: TargetAction,
@@ -215,6 +226,7 @@ fn shown_state(definition: &Definition, entry: Option<&Entry>) -> ScheduleState 
     }
 }
 
+/// Builds the record that describes the schedule.
 fn schedule_record(
     definition: &Definition,
     entry: Option<&Entry>,
@@ -272,6 +284,7 @@ fn schedule_record(
     Record::from(record)
 }
 
+/// Converts the state of the run to the state shown.
 fn run_state(state: RunState, reason: Option<SkipReason>) -> ScheduleRunState {
     match state {
         RunState::Ok => ScheduleRunState::Ok,
@@ -285,6 +298,7 @@ fn run_state(state: RunState, reason: Option<SkipReason>) -> ScheduleRunState {
     }
 }
 
+/// Builds the record that describes the run.
 fn run_record(run: &RunRecord) -> Record {
     let mut message = format!(
         "#{} {} {}",

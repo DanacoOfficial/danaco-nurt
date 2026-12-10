@@ -40,6 +40,7 @@ enum Op {
 }
 
 impl Op {
+    /// Returns the name of the command of the operation.
     const fn command(self) -> &'static str {
         match self {
             Self::Remove => "schedule.remove",
@@ -48,6 +49,7 @@ impl Op {
         }
     }
 
+    /// Returns the name of the action of the operation.
     const fn action(self) -> &'static str {
         match self {
             Self::Remove => "remove",
@@ -95,6 +97,7 @@ impl ChangeStage {
         Self { op: Op::Resume }
     }
 
+    /// Returns the state of the schedule after the operation.
     fn after(self, planned: &Planned) -> &'static str {
         if !planned.change {
             return UNCHANGED;
@@ -108,6 +111,7 @@ impl ChangeStage {
 }
 
 impl StageImpl for ChangeStage {
+    /// Describes the stage of the operation.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.op.command().to_owned(),
@@ -116,12 +120,14 @@ impl StageImpl for ChangeStage {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ChangeStage {
+    /// Plans the operation for the selected schedules.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -168,6 +174,7 @@ impl EffectStage for ChangeStage {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned operation.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -248,6 +255,7 @@ impl EffectStage for ChangeStage {
 }
 
 impl ChangeStage {
+    /// Builds the record of the effect of the operation on the schedule.
     fn effect(&self, item: &Planned, stopped: &[String]) -> Record {
         let after = self.after(item);
         let mut details = IndexMap::new();
@@ -288,6 +296,7 @@ impl ChangeStage {
     }
 }
 
+/// Selects the schedules named by the arguments.
 fn select(args: &BoundArgs, store: &Store) -> Result<Vec<Definition>, Error> {
     let ids = ids_arg(args)?;
     let all = bool_arg(args, "all", false)?;
@@ -330,6 +339,7 @@ fn select(args: &BoundArgs, store: &Store) -> Result<Vec<Definition>, Error> {
         .collect())
 }
 
+/// Stops the runs of the schedule and returns their identifiers.
 fn stop_runs(ctx: &ExecCtx, id: &str) -> Result<Vec<String>, Error> {
     let Some(link) = running_link(ctx) else {
         return Ok(Vec::new());

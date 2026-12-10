@@ -61,6 +61,7 @@ pub(crate) fn std_duration(duration: nurt_contracts::value::Duration) -> Duratio
     duration.to_std().unwrap_or(Duration::ZERO)
 }
 
+/// Converts the nanoseconds to `i64`, saturating at the limits.
 fn saturate(nanos: i128) -> i64 {
     i64::try_from(nanos).unwrap_or(if nanos < 0 { i64::MIN } else { i64::MAX })
 }

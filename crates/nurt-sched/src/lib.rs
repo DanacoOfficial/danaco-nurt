@@ -55,6 +55,8 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "schedule.create");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+///
+/// The registered stages are the seven commands of the schedule group.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages::stages()
         .into_iter()
@@ -91,6 +93,7 @@ mod tests {
         names
     }
 
+    /// Covers the case: registers one stage per catalog command.
     #[test]
     fn registers_one_stage_per_catalog_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
