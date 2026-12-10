@@ -37,8 +37,46 @@ impl Engine {
         sink: Option<&ContinuationSink>,
         pipelines: &[Report],
     ) -> Response {
+        self.guide_errors(&mut report, prepared, program);
+        if !prepared.options.preview() {
+            self.keep_inverse(&mut report);
+            self.keep_facts(&mut report, prepared, program);
+        }
+        if prepared.options.verbosity == Some(Verbosity::Detailed) {
+            let elapsed = self.inner.clock.monotonic().saturating_sub(started);
+            report.timing.get_or_insert_with(|| Timing {
+                parse_ms: Some(millis(elapsed)),
+                ..Timing::default()
+            });
+        }
+        self.save_report_file(&mut report, prepared);
+        let read = sink.and_then(ContinuationSink::take_read);
+        let limit = first_page_limit(&report, prepared);
+        let advanced = self.advance_continuation(&mut report, prepared, program, sink, limit);
+        if let (Some(program), false) = (program, advanced) {
+            report = self
+                .inner
+                .cursors
+                .first_page(report, limit, program, self.now());
+        }
+        let mut response = respond_first(&report, prepared, limit, advanced);
+        let mut pipelines = pipelines.to_vec();
+        if !prepared.options.preview() {
+            for pipeline in &mut pipelines {
+                self.keep_inverse(pipeline);
+            }
+        }
+        attach_pipelines(&mut response, &pipelines, &prepared.options);
+        let mut response = self.fit_text(response, read, prepared, program);
+        self.add_answer(&mut response, prepared);
+        crate::recipe::expand::tag_response(&mut response, &prepared.recipes);
+        response
+    }
+
+    /// Guides the error of a report: the mark of an elevation, the backends that refused a privilege and the fix of an approval that the program text gives.
+    fn guide_errors(&self, report: &mut Report, prepared: &Prepared, program: Option<&ProgramRef>) {
         if let Some(mark) = &prepared.elevation {
-            mark.apply(&mut report);
+            mark.apply(report);
         } else if report
             .error
             .as_ref()
@@ -65,26 +103,19 @@ impl Engine {
             // `approve: true`, named in `details.approve`.
             report.error = Some(error.with_fix(text));
         }
-        if !prepared.options.preview() {
-            self.keep_inverse(&mut report);
-            self.keep_facts(&mut report, prepared, program);
-        }
-        if prepared.options.verbosity == Some(Verbosity::Detailed) {
-            let elapsed = self.inner.clock.monotonic().saturating_sub(started);
-            report.timing.get_or_insert_with(|| Timing {
-                parse_ms: Some(millis(elapsed)),
-                ..Timing::default()
-            });
-        }
+    }
+
+    /// Saves the whole report to the file of the result, before the first page is cut, and leaves the path in the report; a failed save becomes the error of a report that has none.
+    fn save_report_file(&self, report: &mut Report, prepared: &Prepared) {
         // The file receives the report as it is here: whole, before the first
         // page is cut and before the text is given in parts. A `save_to` of
         // the call is written even when the report has no items.
-        if (has_items(&report) || prepared.asked_save_to)
+        if (has_items(report) || prepared.asked_save_to)
             && let Some(path) = self.result_path(prepared)
         {
-            match save_result(&path, &report) {
+            match save_result(&path, report) {
                 Ok(()) => {
-                    strip_items(&mut report);
+                    strip_items(report);
                     report.result_file = Some(path);
                 }
                 Err(error) if report.error.is_none() => {
@@ -99,9 +130,60 @@ impl Engine {
                 Err(_) => {}
             }
         }
-        let read = sink.and_then(ContinuationSink::take_read);
-        let limit = first_page_limit(&report, prepared);
-        let advanced = sink.is_some_and(|sink| {
+    }
+
+    /// Registers the continuation of the chosen request and notes it in the report: the notes of a cut text point to it, or a note says that no continuation is kept.
+    fn register_continuation(
+        &self,
+        report: &mut Report,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+        request: ContinuationRequest,
+    ) {
+        let registration = Registration {
+            program: program.and_then(|program| program.text.clone()),
+            session: self.continuation_session(prepared),
+            part: default_part(&request, prepared),
+            options: serde_json::to_value(&prepared.options).ok(),
+        };
+        match self.inner.continuations.register(
+            request,
+            &registration,
+            &prepared.config.config().continuation,
+            self.now(),
+        ) {
+            Ok(continuation) => {
+                for entry in &mut report.notable {
+                    if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached)
+                    {
+                        entry.continuation = Some(continuation.id.clone());
+                    }
+                }
+                report.continuation = Some(continuation);
+            }
+            Err(NotKept(reason)) => {
+                let mut entry = NotableEntry::new(Notable::LimitReached);
+                entry.detail = Some(format!(
+                    "no continuation is kept: {reason}; the rest cannot be read with \
+                     `next`; fix: narrow the query (a narrower `path` or `glob`, \
+                     `filter`, `first N`, or fewer fields with `select`) or raise \
+                     `continuation.max_size`"
+                ));
+                report.notable.push(entry);
+            }
+        }
+    }
+
+    /// Registers the continuation that the stages of the execution asked for, from the existing one, the records or the lines that were cut, and notes it in the report; returns whether the first page was advanced by a continuation that already existed.
+    fn advance_continuation(
+        &self,
+        report: &mut Report,
+        prepared: &Prepared,
+        program: Option<&ProgramRef>,
+        sink: Option<&ContinuationSink>,
+        limit: u32,
+    ) -> bool {
+        sink.is_some_and(|sink| {
             let requests = sink.take();
             let existing = requests
                 .iter()
@@ -128,7 +210,7 @@ impl Engine {
                     .rev()
                     .find(|request| matches!(request.source, ContinuationSource::Existing))
             } else {
-                records_request(&report, limit, resume, &cuts).or_else(|| {
+                records_request(report, limit, resume, &cuts).or_else(|| {
                     // Several stages of one program (for example two `run`):
                     // the first whose output was cut, in program order.
                     requests.into_iter().find(|request| {
@@ -138,70 +220,10 @@ impl Engine {
                 })
             };
             if let Some(request) = chosen {
-                let registration = Registration {
-                    program: program.and_then(|program| program.text.clone()),
-                    session: self.continuation_session(prepared),
-                    part: default_part(&request, prepared),
-                    options: serde_json::to_value(&prepared.options).ok(),
-                };
-                match self.inner.continuations.register(
-                    request,
-                    &registration,
-                    &prepared.config.config().continuation,
-                    self.now(),
-                ) {
-                    Ok(continuation) => {
-                        for entry in &mut report.notable {
-                            if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached)
-                            {
-                                entry.continuation = Some(continuation.id.clone());
-                            }
-                        }
-                        report.continuation = Some(continuation);
-                    }
-                    Err(NotKept(reason)) => {
-                        let mut entry = NotableEntry::new(Notable::LimitReached);
-                        entry.detail = Some(format!(
-                            "no continuation is kept: {reason}; the rest cannot be read with \
-                             `next`; fix: narrow the query (a narrower `path` or `glob`, \
-                             `filter`, `first N`, or fewer fields with `select`) or raise \
-                             `continuation.max_size`"
-                        ));
-                        report.notable.push(entry);
-                    }
-                }
+                self.register_continuation(report, prepared, program, request);
             }
             existing
-        });
-        if let (Some(program), false) = (program, advanced) {
-            report = self
-                .inner
-                .cursors
-                .first_page(report, limit, program, self.now());
-        }
-        let mut response = if advanced {
-            let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
-            options.budget_chars = None;
-            respond_with(&report, &options)
-        } else {
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit);
-            options.budget_chars = None;
-            respond_with(&report, &options)
-        };
-        let mut pipelines = pipelines.to_vec();
-        if !prepared.options.preview() {
-            for pipeline in &mut pipelines {
-                self.keep_inverse(pipeline);
-            }
-        }
-        attach_pipelines(&mut response, &pipelines, &prepared.options);
-        let mut response = self.fit_text(response, read, prepared, program);
-        self.add_answer(&mut response, prepared);
-        crate::recipe::expand::tag_response(&mut response, &prepared.recipes);
-        response
+        })
     }
 
     /// Gives the text of a response in parts. A part of an earlier text that
@@ -677,6 +699,22 @@ impl Engine {
         }
         builder.build()
     }
+}
+
+/// The response for the first page of a report, with the limit of the page kept or raised to the rows that a continuation already shows.
+fn respond_first(report: &Report, prepared: &Prepared, limit: u32, advanced: bool) -> Response {
+        if advanced {
+            let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
+            let mut options = prepared.options.clone();
+            options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
+            options.budget_chars = None;
+            respond_with(report, &options)
+        } else {
+            let mut options = prepared.options.clone();
+            options.limit = Some(limit);
+            options.budget_chars = None;
+            respond_with(report, &options)
+        }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

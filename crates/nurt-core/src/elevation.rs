@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation: the choice of backends and the errors of an elevation that did not happen.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_proc, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation: the choice of backends and the errors of an elevation
@@ -199,6 +199,21 @@ pub(crate) fn as_user_unsupported() -> Error {
     .with_next_step("use `privilege: elevated` to run the operation as the administrator")
 }
 
+/// The message of an `E_PRIVILEGE`: no backend is allowed, or the backends that refused with their reasons.
+fn refusal_message(attempts: &[(Backend, Refusal)]) -> String {
+    if attempts.is_empty() {
+        return "no elevation backend is allowed by `privilege.backends`".to_owned();
+    }
+    let names: Vec<String> = attempts
+        .iter()
+        .map(|(backend, refusal)| format!("{backend}: {}", refusal.message()))
+        .collect();
+    format!(
+        "no elevation backend ran the operation ({})",
+        names.join("; ")
+    )
+}
+
 /// `E_PRIVILEGE` listing the backends that refused and what to do.
 pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&str>) -> Error {
     let listed: Vec<serde_json::Value> = attempts
@@ -211,18 +226,7 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
             entry
         })
         .collect();
-    let message = if attempts.is_empty() {
-        "no elevation backend is allowed by `privilege.backends`".to_owned()
-    } else {
-        let names: Vec<String> = attempts
-            .iter()
-            .map(|(backend, refusal)| format!("{backend}: {}", refusal.message()))
-            .collect();
-        format!(
-            "no elevation backend ran the operation ({})",
-            names.join("; ")
-        )
-    };
+    let message = refusal_message(attempts);
     let mut error = Error::new(ErrorCode::Privilege, message).with_detail("backend", json!(listed));
     let target = as_user.map_or_else(
         || "the administrator".to_owned(),
