@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Packs the directory `src` of `project` into the Zstandard tar archive
+# `archive`; the paths in the archive start at `project`.
+#
+#   nurt run archive-sources.nurt project: "/home/user/app" archive: "/home/user/out/app-src.tar.zst"
+params {
+    project: path
+    archive: path
+}
+find @project glob: "src/**" type: file |> archive.create @archive format: tar_zst base: @project
