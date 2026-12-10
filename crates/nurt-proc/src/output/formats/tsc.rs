@@ -71,6 +71,7 @@ pub(super) fn observe(tally: &mut Tally, line: &str) -> bool {
 mod tests {
     use super::super::tests::collect;
 
+    /// Covers the case: reads errors with locations and the closing count.
     #[test]
     fn reads_errors_with_locations_and_the_closing_count() {
         let found = collect(
@@ -86,6 +87,7 @@ mod tests {
         assert_eq!(first.code.as_deref(), Some("TS2322"));
     }
 
+    /// Covers the case: the closing count alone is a recognised result.
     #[test]
     fn the_closing_count_alone_is_a_recognised_result() {
         let found = collect("Found 1 error.\n");

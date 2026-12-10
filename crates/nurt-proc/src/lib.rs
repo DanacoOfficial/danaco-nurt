@@ -87,6 +87,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(registered.len(), nurt_proc::stages().len());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages()
         .into_iter()

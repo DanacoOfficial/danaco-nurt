@@ -127,6 +127,7 @@ impl Rule {
         })
     }
 
+    /// Builds the rule from the table entry.
     fn from_entry(entry: RuleEntry) -> Result<Self, String> {
         let script = match (&entry.script_option, entry.script_rest) {
             (None, false) => None,
@@ -230,6 +231,7 @@ impl Tables {
         Ok(tables)
     }
 
+    /// Adds the rules of the document text to the table.
     fn add(&mut self, text: &str, classes: bool) -> Result<(), String> {
         let document: Document = toml::from_str(text).map_err(|error| error.to_string())?;
         if document.format != FORMAT {
@@ -266,6 +268,7 @@ impl Tables {
     }
 }
 
+/// Builds the wrapper from the table entry.
 fn wrapper(entry: WrapperEntry) -> Result<Wrapper, String> {
     Ok(Wrapper {
         program: Words::parse(&entry.program)?,

@@ -151,6 +151,7 @@ pub(super) fn run(
     })
 }
 
+/// Returns a unique name of the spool.
 fn spool_name() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

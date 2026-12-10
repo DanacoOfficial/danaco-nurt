@@ -107,6 +107,7 @@ struct Entry {
 
 type Registry = Mutex<HashMap<String, Arc<Entry>>>;
 
+/// Returns the registry of the coprocesses.
 fn registry() -> &'static Registry {
     static REGISTRY: OnceLock<Registry> = OnceLock::new();
     REGISTRY.get_or_init(Registry::default)
@@ -183,6 +184,7 @@ pub(super) fn plan(
     Ok(plan.with_state(Plan { request, launch }))
 }
 
+/// Reads the coprocess request from the arguments.
 fn read(args: &BoundArgs, ctx: &ExecCtx, settings: &Settings) -> Result<Request> {
     let name = match args.eval("coproc", None, ctx)? {
         Some(Value::Text(name)) if !name.is_empty() => name,
@@ -540,10 +542,12 @@ fn close(ctx: &ExecCtx, live: &mut Live, request: &Request, found: &mut Found) -
     }
 }
 
+/// Builds the input and output error with the description of the operation.
 fn io_error(what: &str, error: &std::io::Error) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {error}"))
 }
 
+/// Converts the count to a 64-bit number.
 fn len(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }

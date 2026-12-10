@@ -74,6 +74,7 @@ impl Feed {
 }
 
 impl PartialEq for Feed {
+    /// Compares two feeds by identity.
     fn eq(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.0, &other.0)
     }
@@ -82,6 +83,7 @@ impl PartialEq for Feed {
 impl Eq for Feed {}
 
 impl fmt::Debug for Feed {
+    /// Writes the name of the feed to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Feed")
     }

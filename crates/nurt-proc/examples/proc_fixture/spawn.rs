@@ -58,6 +58,7 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     Some(code)
 }
 
+/// Prints the text to the standard output.
 fn print(text: &str) -> ExitCode {
     let mut stdout = std::io::stdout().lock();
     match writeln!(stdout, "{text}").and_then(|()| stdout.flush()) {
@@ -66,6 +67,7 @@ fn print(text: &str) -> ExitCode {
     }
 }
 
+/// Counts the bytes of the standard input and prints the number.
 fn count_input() -> ExitCode {
     let mut buffer = Vec::new();
     match std::io::stdin().lock().read_to_end(&mut buffer) {
@@ -74,6 +76,7 @@ fn count_input() -> ExitCode {
     }
 }
 
+/// Exits with the code given in the arguments.
 fn exit_with(args: &[String]) -> ExitCode {
     let Some(code) = args.first().and_then(|code| code.parse::<u8>().ok()) else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -85,6 +88,7 @@ fn exit_with(args: &[String]) -> ExitCode {
     ExitCode::from(code)
 }
 
+/// Writes the text to the file given in the arguments.
 fn write_file(args: &[String]) -> ExitCode {
     let (Some(path), Some(text)) = (args.first(), args.get(1)) else {
         return ExitCode::from(BAD_ARGUMENTS);

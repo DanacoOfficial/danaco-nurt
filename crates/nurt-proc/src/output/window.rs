@@ -60,6 +60,7 @@ pub(super) struct HeadTail {
 }
 
 impl HeadTail {
+    /// Creates the window with the limits of the head and the tail.
     pub(super) fn new(head_limit: usize, tail_limit: usize) -> Self {
         Self {
             head_limit,
@@ -79,6 +80,7 @@ impl HeadTail {
         self
     }
 
+    /// Adds the line to the window.
     pub(super) fn push(&mut self, line: ShownLine) {
         self.total += 1;
         let bytes = line.text.len() + 1;
@@ -106,6 +108,7 @@ impl HeadTail {
         }
     }
 
+    /// Finishes the collection and returns the window.
     pub(super) fn finish(self, grouped: bool) -> Window {
         Window {
             head: self.head,
@@ -136,6 +139,7 @@ pub(super) struct Window {
 }
 
 impl Window {
+    /// Returns the number of omitted lines.
     pub(super) fn omitted(&self) -> u64 {
         self.total - (self.head.len() + self.tail.len()) as u64
     }
@@ -241,6 +245,7 @@ fn clip_to_bytes(text: &str, limit: usize) -> String {
     format!("{}\u{2026} [+{left} characters]", &text[..end])
 }
 
+/// Returns the size of the separator between two parts.
 fn separator_bytes(grouped: bool, earlier: u64, later: u64) -> usize {
     if grouped && later > earlier + 1 {
         GROUP_SEPARATOR_BYTES
@@ -264,6 +269,7 @@ struct Share {
 }
 
 impl Share {
+    /// Creates the trimming of the windows to the budget.
     fn new(windows: &mut [Window], budget: usize) -> Self {
         let mut lines = Vec::new();
         let mut gaps = Vec::new();
@@ -414,6 +420,7 @@ pub(super) fn allocate(windows: &mut [Window], budget: usize, tails: &[usize], h
 mod tests {
     use super::*;
 
+    /// Builds the shown line with the index and the text.
     fn line(index: u64, text: &str) -> ShownLine {
         ShownLine {
             index,
@@ -423,6 +430,7 @@ mod tests {
         }
     }
 
+    /// Builds the window from the texts with the head size.
     fn window(texts: &[&str], head: usize) -> Window {
         let lines: Vec<ShownLine> = texts
             .iter()
@@ -439,6 +447,7 @@ mod tests {
         window
     }
 
+    /// Covers the case: cuts long lines and counts the characters left.
     #[test]
     fn cuts_long_lines_and_counts_the_characters_left() {
         let text = "a".repeat(MAX_LINE_CHARS + 25);
@@ -450,6 +459,7 @@ mod tests {
         assert!(cut_line(&wide).unwrap().ends_with("[+1 characters]"));
     }
 
+    /// Covers the case: a window within the budget is unchanged.
     #[test]
     fn a_window_within_the_budget_is_unchanged() {
         let mut windows = [window(&["aa", "bb", "cc"], 1)];
@@ -458,6 +468,7 @@ mod tests {
         assert_eq!(windows[0].head.len(), 1);
     }
 
+    /// Covers the case: the end wins over the beginning.
     #[test]
     fn the_end_wins_over_the_beginning() {
         let texts = ["11111", "22222", "33333", "44444", "55555"];
@@ -467,6 +478,7 @@ mod tests {
         assert_eq!(windows[0].omitted(), 3);
     }
 
+    /// Covers the case: leftover budget goes to the beginning with a marker.
     #[test]
     fn leftover_budget_goes_to_the_beginning_with_a_marker() {
         let mut windows = [window(&["11", "22", "55", "66"], 2)];
@@ -477,6 +489,7 @@ mod tests {
         assert_eq!(windows[0].text(), "11\n...\n55\n66");
     }
 
+    /// Covers the case: stderr is served before stdout and both stay in the budget.
     #[test]
     fn stderr_is_served_before_stdout_and_both_stay_in_the_budget() {
         let mut windows = [
@@ -490,6 +503,7 @@ mod tests {
         assert!(windows[0].text().len() < "out1\nout2\nout3".len());
     }
 
+    /// Covers the case: a last line longer than the budget is clipped.
     #[test]
     fn a_last_line_longer_than_the_budget_is_clipped() {
         let long = "x".repeat(300);
@@ -501,6 +515,7 @@ mod tests {
         assert_eq!(windows[0].cut_lines, 1);
     }
 
+    /// Covers the case: unseen range names the lines of the file left out.
     #[test]
     fn unseen_range_names_the_lines_of_the_file_left_out() {
         let texts = ["a", "b", "c", "d", "e", "f"];
@@ -511,6 +526,7 @@ mod tests {
         assert_eq!(windows[0].unseen_range(), Some((3, 4)));
     }
 
+    /// Covers the case: keep last drops the head.
     #[test]
     fn keep_last_drops_the_head() {
         let mut window = window(&["a", "b", "c", "d"], 2);

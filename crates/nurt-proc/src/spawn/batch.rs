@@ -81,10 +81,12 @@ mod tests {
 
     use super::{run_ordered, split};
 
+    /// Converts the items to owned strings.
     fn texts(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: splits arguments into batches of the given size.
     #[test]
     fn splits_arguments_into_batches_of_the_given_size() {
         let args = texts(&["a", "b", "c", "d", "e"]);
@@ -96,6 +98,7 @@ mod tests {
         assert!(split(&[], 3).is_empty());
     }
 
+    /// Covers the case: keeps batch order when later batches finish first.
     #[test]
     fn keeps_batch_order_when_later_batches_finish_first() {
         let items: Vec<u64> = vec![40, 30, 20, 10, 0];
@@ -109,6 +112,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: limits concurrent batches to parallel.
     #[test]
     fn limits_concurrent_batches_to_parallel() {
         let running = AtomicUsize::new(0);
@@ -125,6 +129,7 @@ mod tests {
         assert!(peak.load(Ordering::SeqCst) >= 2);
     }
 
+    /// Covers the case: bail starts no batch after a failure.
     #[test]
     fn bail_starts_no_batch_after_a_failure() {
         let started = Mutex::new(Vec::new());
@@ -137,6 +142,7 @@ mod tests {
         assert_eq!(*started.lock().unwrap(), vec![0, 1]);
     }
 
+    /// Covers the case: runs every batch after a failure without bail.
     #[test]
     fn runs_every_batch_after_a_failure_without_bail() {
         let items: Vec<usize> = (0..4).collect();

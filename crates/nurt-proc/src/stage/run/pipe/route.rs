@@ -95,6 +95,7 @@ impl FileOut {
         }))
     }
 
+    /// Writes the bytes to the file.
     fn write(&self, bytes: &[u8]) -> Result<()> {
         self.file
             .lock()
@@ -108,6 +109,7 @@ impl FileOut {
             })
     }
 
+    /// Flushes the file.
     fn flush(&self) {
         self.file
             .lock()
@@ -209,6 +211,7 @@ pub(super) struct Redirects {
 }
 
 impl Redirects {
+    /// Flushes all files of the redirects.
     fn flush(&self) {
         for file in self.stdout.iter().chain(&self.stderr).chain(&self.tee) {
             file.flush();
@@ -230,6 +233,7 @@ pub(super) struct Activity {
 }
 
 impl Activity {
+    /// Creates the activity tracker that starts now.
     pub(super) fn new() -> Self {
         Self {
             origin: Instant::now(),
@@ -237,11 +241,13 @@ impl Activity {
         }
     }
 
+    /// Records the time of the last activity.
     fn touch(&self) {
         let nanos = u64::try_from(self.origin.elapsed().as_nanos()).unwrap_or(u64::MAX);
         self.last.store(nanos.saturating_add(1), Ordering::Relaxed);
     }
 
+    /// Returns the time of the last activity.
     fn last(&self) -> Option<Duration> {
         match self.last.load(Ordering::Relaxed) {
             0 => None,
@@ -314,6 +320,7 @@ impl Capture {
         }
     }
 
+    /// Writes the bytes of the stream to the redirects.
     fn write(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         let stream = if self.merged {
             OutputStream::Stdout
@@ -323,6 +330,7 @@ impl Capture {
         self.store.write(stream, bytes)
     }
 
+    /// Closes the stream of the redirects.
     fn finish(&self, stream: OutputStream) -> Result<()> {
         let (stream, writers) = if self.merged || stream == OutputStream::Stdout {
             (OutputStream::Stdout, &self.stdout_writers)
@@ -363,6 +371,7 @@ pub(super) struct StageSink {
 }
 
 impl StageSink {
+    /// Creates the route of the output with the capture and the redirects.
     pub(super) fn new(
         output: Output,
         capture: Arc<Capture>,
@@ -379,6 +388,7 @@ impl StageSink {
         }
     }
 
+    /// Writes the bytes to the last files of the stream.
     fn write_last(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         for file in &self.redirects.tee {
             file.write(bytes)?;
@@ -390,6 +400,7 @@ impl StageSink {
     }
 }
 
+/// Adds the number of bytes to the counter.
 fn counted(counter: &AtomicU64, bytes: &[u8]) {
     counter.fetch_add(
         u64::try_from(bytes.len()).unwrap_or(u64::MAX),
@@ -398,6 +409,7 @@ fn counted(counter: &AtomicU64, bytes: &[u8]) {
 }
 
 impl OutputSink for StageSink {
+    /// Writes the bytes of the stream to the destination.
     fn write(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         if bytes.is_empty() {
             return Ok(());
@@ -433,6 +445,7 @@ impl OutputSink for StageSink {
         }
     }
 
+    /// Closes the stream of the destination.
     fn finish(&self, stream: OutputStream) -> Result<()> {
         match (stream, &self.output) {
             (OutputStream::Stdout, Output::Next(sender)) => {
@@ -451,10 +464,12 @@ impl OutputSink for StageSink {
         }
     }
 
+    /// Returns the time of the last activity of the output.
     fn last_activity(&self) -> Option<Duration> {
         self.activity.last()
     }
 
+    /// Returns whether the consumer of the output has closed the pipe.
     fn consumer_gone(&self) -> bool {
         self.stats.next_closed()
     }

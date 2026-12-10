@@ -238,6 +238,7 @@ mod tests {
         assert_eq!((tally.errors, tally.listed.len()), (30, 10));
     }
 
+    /// Covers the case: collapses the same error reported in many places.
     #[test]
     fn collapses_the_same_error_reported_in_many_places() {
         let mut tally = Tally::default();
@@ -302,6 +303,7 @@ mod tests {
         assert_eq!(few.distinct_errors, None);
     }
 
+    /// Covers the case: long messages stay on one line and are marked.
     #[test]
     fn long_messages_stay_on_one_line_and_are_marked() {
         let mut tally = Tally::default();
@@ -314,6 +316,7 @@ mod tests {
         assert!(text.chars().count() < 230);
     }
 
+    /// Covers the case: plain text is not recognised.
     #[test]
     fn plain_text_is_not_recognised() {
         let mut collector = Collector::default();

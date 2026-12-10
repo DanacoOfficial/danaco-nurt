@@ -84,6 +84,7 @@ impl RunStage {
         Self { host: Some(host) }
     }
 
+    /// Returns the run host of the stage or the default host of the context.
     fn host(&self, ctx: &ExecCtx) -> Arc<dyn RunHost> {
         self.host
             .clone()
@@ -124,6 +125,7 @@ struct RunPlan {
 }
 
 impl StageImpl for RunStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "run".to_owned(),
@@ -132,6 +134,7 @@ impl StageImpl for RunStage {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let expanded = line::expand(args)?;
         let args = expanded.as_ref().unwrap_or(args);
@@ -142,12 +145,14 @@ impl StageImpl for RunStage {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RunStage {
+    /// Plans the run of the program for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -314,6 +319,7 @@ impl EffectStage for RunStage {
         }))
     }
 
+    /// Applies the planned run and returns the results.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -452,6 +458,7 @@ fn env_defaults(ctx: &ExecCtx) -> impl Iterator<Item = (&str, &str)> {
     clippy::type_complexity,
     reason = "pairs of a command and its batch arguments are used only here"
 )]
+/// Returns the processes that the run starts for the input.
 fn processes(
     args: &BoundArgs,
     input: StageInput<'_>,
@@ -509,6 +516,7 @@ struct LaunchEnv {
 }
 
 impl LaunchEnv {
+    /// Creates the launch environment from the environment of the child.
     fn new(child: ChildEnv) -> Self {
         let shared = child.shared_vars();
         Self { child, shared }
@@ -533,6 +541,7 @@ fn names_an_editor(env: &[(OsString, OsString)]) -> bool {
     clippy::too_many_arguments,
     reason = "the plan of one process takes the whole context of the stage"
 )]
+/// Plans the launch of the program from the settings and the environment.
 fn plan_launch(
     ctx: &ExecCtx,
     settings: &Settings,
@@ -676,10 +685,12 @@ fn resolve_shell(ctx: &ExecCtx, settings: &Settings, given: &[String]) -> Result
     })
 }
 
+/// Builds a list value from the texts.
 fn texts(items: &[String]) -> Value {
     Value::List(items.iter().map(|item| Value::Text(item.clone())).collect())
 }
 
+/// Returns the name of the track mode.
 fn track_mode_name(mode: TrackMode) -> &'static str {
     match mode {
         TrackMode::Auto => "auto",
@@ -746,6 +757,7 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
     preview
 }
 
+/// Wraps the record as the single record outcome of the effect.
 fn one_record<'a>(record: Record) -> EffectOutcome<'a> {
     EffectOutcome::new(StageOutput::records(RecordStream::once(record)))
 }
@@ -922,6 +934,7 @@ fn finished(wait: RunWait) -> Result<Box<RunResult>> {
     }
 }
 
+/// Runs the batches of the plan with the host.
 fn run_batches<'a>(
     host: &dyn RunHost,
     ctx: &ExecCtx,

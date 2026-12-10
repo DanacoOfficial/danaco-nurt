@@ -264,6 +264,7 @@ impl Subscription {
 }
 
 impl Drop for Subscription {
+    /// Removes the registration from the hub when the value is dropped.
     fn drop(&mut self) {
         if let Some(Some(hub)) = HUB.get() {
             hub.registry

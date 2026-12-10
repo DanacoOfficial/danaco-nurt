@@ -116,6 +116,7 @@ pub(crate) struct JobRenice {
 }
 
 impl StageImpl for JobRenice {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: RENICE.to_owned(),
@@ -124,17 +125,20 @@ impl StageImpl for JobRenice {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         priorities(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for JobRenice {
+    /// Plans the priority change for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -166,6 +170,7 @@ impl EffectStage for JobRenice {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned priority change.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -203,6 +208,7 @@ pub(crate) struct Disown {
 }
 
 impl StageImpl for Disown {
+    /// Returns the descriptor of the disown stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: DISOWN.to_owned(),
@@ -211,16 +217,19 @@ impl StageImpl for Disown {
         }
     }
 
+    /// Checks the arguments of the disown stage, which has none.
     fn check(&self, _args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Disown {
+    /// Plans the release of the jobs for the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -246,6 +255,7 @@ impl EffectStage for Disown {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned release of the jobs.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -307,6 +317,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of the stage from the items.
     fn bound(items: Vec<(&str, Value)>) -> BoundArgs {
         let mut args = BoundArgs::new(RENICE);
         for (name, value) in items {
@@ -315,6 +326,7 @@ mod tests {
         args
     }
 
+    /// Covers the case: a priority is a name or a niceness.
     #[test]
     fn a_priority_is_a_name_or_a_niceness() {
         let by_name = priorities(&bound(vec![("priority", Value::Enum("low".into()))])).unwrap();
@@ -325,6 +337,7 @@ mod tests {
         assert_eq!(negative, (Some(Priority::Nice(-5)), None));
     }
 
+    /// Covers the case: the input and output priority is read by name.
     #[test]
     fn the_input_and_output_priority_is_read_by_name() {
         let both = priorities(&bound(vec![
@@ -337,6 +350,7 @@ mod tests {
         assert_eq!(only, (None, Some(IoPriority::High)));
     }
 
+    /// Covers the case: missing wrong and out of range priorities are errors with their codes.
     #[test]
     fn missing_wrong_and_out_of_range_priorities_are_errors_with_their_codes() {
         let missing = priorities(&bound(Vec::new())).unwrap_err();
@@ -356,6 +370,7 @@ mod tests {
         assert_eq!(io.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: the marker names the target.
     #[test]
     fn the_marker_names_the_target() {
         let entry = marker("job j7");

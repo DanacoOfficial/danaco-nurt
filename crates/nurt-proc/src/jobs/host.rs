@@ -89,6 +89,7 @@ impl LocalHost {
 }
 
 impl RunHost for LocalHost {
+    /// Runs the request and waits for it up to the given time.
     fn run(&self, ctx: &ExecCtx, request: RunRequest, wait: Option<Duration>) -> Result<RunWait> {
         let wait = if self.background {
             wait
@@ -104,6 +105,7 @@ impl RunHost for LocalHost {
     }
 }
 
+/// Builds the error for the missing supervisor.
 fn no_supervisor() -> Error {
     Error::new(
         ErrorCode::Unsupported,
@@ -195,6 +197,7 @@ impl DetachedHost {
         }
     }
 
+    /// Submits the launch to the job table and returns the identifier of the job.
     fn submit(&self, ctx: &ExecCtx, table: &JobTable, launch: Launch) -> Result<String> {
         let name = request_name();
         let request_path = table.inbox().join(format!("{name}{REQUEST_SUFFIX}"));
@@ -267,6 +270,7 @@ impl DetachedHost {
         }
     }
 
+    /// Starts the supervisor process that owns the background jobs.
     fn launch_supervisor(&self) -> Result<()> {
         let mut command = Command::new(&self.command.program);
         command
@@ -329,6 +333,7 @@ impl DetachedHost {
 }
 
 impl RunHost for DetachedHost {
+    /// Runs the request and waits for it up to the given time.
     fn run(&self, ctx: &ExecCtx, request: RunRequest, wait: Option<Duration>) -> Result<RunWait> {
         if wait.is_none() {
             return LocalHost::new(self.components.clone(), false).run(ctx, request, None);
@@ -358,6 +363,7 @@ fn detach(command: &mut Command) {
     }
 }
 
+/// Detaches the command from the console of the parent.
 #[cfg(windows)]
 fn detach(command: &mut Command) {
     const DETACHED_PROCESS: u32 = 0x0000_0008;

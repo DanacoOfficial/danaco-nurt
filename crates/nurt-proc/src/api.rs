@@ -188,6 +188,7 @@ impl JobFinishers {
     }
 }
 
+/// Builds the set of components of the process subsystem.
 pub(crate) fn components() -> Components {
     Components {
         control: crate::control::system(),
@@ -196,6 +197,7 @@ pub(crate) fn components() -> Components {
     }
 }
 
+/// Returns the run host built from the components for the execution context.
 pub(crate) fn run_host(ctx: &ExecCtx) -> Arc<dyn RunHost> {
     crate::jobs::run_host(ctx, components())
 }

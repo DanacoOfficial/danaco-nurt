@@ -201,6 +201,7 @@ impl Membership {
         }
     }
 
+    /// Converts the clock ticks to a duration.
     fn ticks(&self, ticks: u64) -> Duration {
         if self.clock_ticks == 0 {
             return Duration::ZERO;
@@ -262,6 +263,7 @@ struct Cgroup {
 }
 
 impl Cgroup {
+    /// Creates the control group with the memory limit.
     fn create(max_memory: u64) -> Option<Self> {
         let parent = delegated_parent()?;
         let name = format!(
@@ -278,6 +280,7 @@ impl Cgroup {
         cgroup
     }
 
+    /// Writes the memory limit to the control group directory.
     fn configure(dir: &Path, max_memory: u64) -> Option<Self> {
         fs::write(dir.join("memory.max"), max_memory.to_string()).ok()?;
         // The whole tree ends at the limit, as with the measured limit.
@@ -295,6 +298,7 @@ impl Cgroup {
         })
     }
 
+    /// Kills all processes of the control group.
     fn kill(&self) {
         if let Ok(mut file) = OpenOptions::new()
             .write(true)
@@ -304,6 +308,7 @@ impl Cgroup {
         }
     }
 
+    /// Returns whether the control group recorded an out-of-memory kill.
     fn out_of_memory(&self) -> bool {
         let Ok(events) = fs::read_to_string(self.dir.join("memory.events")) else {
             return false;
@@ -313,11 +318,13 @@ impl Cgroup {
             .any(|key| keyed_value(&events, key).is_some_and(|count| count > 0))
     }
 
+    /// Returns the CPU time used by the control group.
     fn cpu_time(&self) -> Option<Duration> {
         let stat = fs::read_to_string(self.dir.join("cpu.stat")).ok()?;
         keyed_value(&stat, "usage_usec").map(Duration::from_micros)
     }
 
+    /// Removes the control group after its processes have ended.
     fn remove(&self) {
         let deadline = Instant::now() + CGROUP_RELEASE_WAIT;
         loop {

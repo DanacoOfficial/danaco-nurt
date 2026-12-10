@@ -86,6 +86,7 @@ pub(super) struct Bound {
 }
 
 impl fmt::Debug for Bound {
+    /// Writes the debug form of the value to the formatter.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("Bound")
@@ -121,6 +122,7 @@ impl Bound {
         self.foreign.load(Ordering::Relaxed)
     }
 
+    /// Stops the scan for the reason.
     fn halt(&self, reason: Stop) {
         self.stop
             .lock()
@@ -290,6 +292,7 @@ pub(super) struct Scanned {
 }
 
 impl Scanned {
+    /// Merges the other result into this result.
     fn merge(&mut self, other: Self) {
         self.entries.extend(other.entries);
         self.denied += other.denied;
@@ -369,6 +372,7 @@ struct ActiveDirectory<'w, 'a> {
 }
 
 impl Drop for ActiveDirectory<'_, '_> {
+    /// Marks the work item as done when the guard is dropped before listing.
     fn drop(&mut self) {
         if !self.listed {
             self.work.done(Vec::new());
@@ -384,6 +388,7 @@ struct Work<'a> {
 }
 
 impl Work<'_> {
+    /// Takes the next directory of the queue.
     fn next(&self) -> Option<(AbsPath, u64)> {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         loop {
@@ -402,6 +407,7 @@ impl Work<'_> {
         }
     }
 
+    /// Adds the found directories to the queue and marks the item as done.
     fn done(&self, found: Vec<(AbsPath, u64)>) {
         let mut queue = self.queue.lock().unwrap_or_else(PoisonError::into_inner);
         queue.pending.extend(found);
@@ -409,6 +415,7 @@ impl Work<'_> {
         self.ready.notify_all();
     }
 
+    /// Scans the directories of the queue and returns the result.
     fn run(&self) -> Scanned {
         let mut scanned = Scanned::default();
         while let Some((dir, volume)) = self.next() {

@@ -185,6 +185,7 @@ pub(super) fn finish(state: &mut State, tally: &mut Tally) {
 mod tests {
     use super::super::tests::collect;
 
+    /// Covers the case: reads failures with the traceback line and counts warnings.
     #[test]
     fn reads_failures_with_the_traceback_line_and_counts_warnings() {
         let found = collect(
@@ -202,6 +203,7 @@ mod tests {
         assert_eq!(found.failed, Some(1));
     }
 
+    /// Covers the case: the place of a failure is the frame that raised the exception.
     #[test]
     fn the_place_of_a_failure_is_the_frame_that_raised_the_exception() {
         let found = collect(concat!(
@@ -218,6 +220,7 @@ mod tests {
         assert_eq!(first.code.as_deref(), Some("ZeroDivisionError"));
     }
 
+    /// Covers the case: a call frame without an exception is the place when there is no other.
     #[test]
     fn a_call_frame_without_an_exception_is_the_place_when_there_is_no_other() {
         let found = collect(
@@ -228,6 +231,7 @@ mod tests {
         assert_eq!(first.line, Some(7));
     }
 
+    /// Covers the case: failed tests and errors outside a test are counted apart.
     #[test]
     fn failed_tests_and_errors_outside_a_test_are_counted_apart() {
         let found = collect(
@@ -236,6 +240,7 @@ mod tests {
         assert_eq!((found.errors, found.failed), (2, Some(1)));
     }
 
+    /// Covers the case: an error of collection alone is not a failed test.
     #[test]
     fn an_error_of_collection_alone_is_not_a_failed_test() {
         let found = collect("ERROR t.py - ImportError: no module\n1 error in 0.1s\n");
@@ -257,12 +262,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: the closing line alone gives the failed tests.
     #[test]
     fn the_closing_line_alone_gives_the_failed_tests() {
         let found = collect("2 failed, 1 passed in 0.2s\n");
         assert_eq!((found.errors, found.failed), (2, Some(2)));
     }
 
+    /// Covers the case: takes the message from the detail line when the summary has none.
     #[test]
     fn takes_the_message_from_the_detail_line_when_the_summary_has_none() {
         let found = collect(
@@ -271,12 +278,14 @@ mod tests {
         assert_eq!(found.first[0].message, "ValueError: boom");
     }
 
+    /// Covers the case: the closing line covers failures the summary did not list.
     #[test]
     fn the_closing_line_covers_failures_the_summary_did_not_list() {
         let found = collect("FAILED t.py::a - x\n3 failed, 1 passed in 0.2s\n");
         assert_eq!((found.errors, found.first.len()), (3, 1));
     }
 
+    /// Covers the case: a passing run is recognised with its warnings.
     #[test]
     fn a_passing_run_is_recognised_with_its_warnings() {
         let found = collect("31 passed, 4 warnings in 0.3s\n");

@@ -198,6 +198,7 @@ impl Handle {
         self.send(libc::SIGCONT)
     }
 
+    /// Sends the signal to the process.
     fn send(&self, number: c_int) -> Result<()> {
         #[cfg(target_os = "linux")]
         {
@@ -300,6 +301,7 @@ fn exited(descriptor: &OwnedFd) -> bool {
 #[cfg(target_os = "linux")]
 const START_TICKS_FIELD: usize = 19;
 
+/// Returns the description of the process read from the process table.
 #[cfg(target_os = "linux")]
 fn look(pid: pid_t) -> Option<Look> {
     let bytes = std::fs::read(format!("/proc/{pid}/stat")).ok()?;
@@ -342,6 +344,7 @@ const STATUS_STOP: u32 = 4;
 #[cfg(target_os = "macos")]
 const STATUS_ZOMBIE: u32 = 5;
 
+/// Returns the description of the process queried from the system.
 #[cfg(target_os = "macos")]
 fn look(pid: pid_t) -> Option<Look> {
     let mut info = std::mem::MaybeUninit::<libc::proc_bsdinfo>::zeroed();
@@ -376,6 +379,7 @@ fn look(pid: pid_t) -> Option<Look> {
     })
 }
 
+/// Returns the description of the process when it exists.
 #[cfg(not(any(target_os = "linux", target_os = "macos")))]
 fn look(pid: pid_t) -> Option<Look> {
     // SAFETY: signal number 0 only checks that the process exists and may be

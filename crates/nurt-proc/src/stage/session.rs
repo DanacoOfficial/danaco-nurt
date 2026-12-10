@@ -40,6 +40,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 pub(crate) struct Session;
 
 impl StageImpl for Session {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "session".to_owned(),
@@ -48,6 +49,7 @@ impl StageImpl for Session {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         path_of(args, "base")?;
         path_of(args, "venv")?;
@@ -57,12 +59,14 @@ impl StageImpl for Session {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Session {
+    /// Executes the stage and returns the state of the session.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -293,6 +297,7 @@ fn limit_list(limits: &SessionLimits) -> Value {
     Value::List(items.into_iter().map(Value::Text).collect())
 }
 
+/// Builds the error for the argument of the wrong type.
 fn wrong(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -303,6 +308,7 @@ fn wrong(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Builds the error for the argument out of range.
 fn out_of_range(name: &str, reason: &str) -> Error {
     Error::new(ErrorCode::InvalidValue, format!("`{name}` {reason}"))
 }

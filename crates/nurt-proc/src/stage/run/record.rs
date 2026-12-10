@@ -347,6 +347,7 @@ fn exec_details(exec: &Exec) -> Vec<(&'static str, serde_json::Value)> {
     details
 }
 
+/// Returns the text of the time limit.
 fn limit_text(limit: Option<Duration>) -> String {
     limit.map_or_else(String::new, |limit| {
         if limit.subsec_millis() == 0 {

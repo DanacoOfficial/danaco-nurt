@@ -95,6 +95,7 @@ impl Remembered {
 mod tests {
     use super::*;
 
+    /// Builds the child lookup from the list of edges.
     fn table(edges: &[(i32, &[i32])]) -> impl FnMut(i32) -> Vec<i32> + use<> {
         let map: HashMap<i32, Vec<i32>> = edges
             .iter()
@@ -103,22 +104,26 @@ mod tests {
         move |pid| map.get(&pid).cloned().unwrap_or_default()
     }
 
+    /// Covers the case: the tree lists every descendant once.
     #[test]
     fn the_tree_lists_every_descendant_once() {
         let children = table(&[(10, &[11, 12]), (11, &[13]), (12, &[13, 14]), (14, &[10])]);
         assert_eq!(tree_of(10, children), [10, 11, 12, 13, 14]);
     }
 
+    /// Covers the case: a process without children is its own tree.
     #[test]
     fn a_process_without_children_is_its_own_tree() {
         assert_eq!(tree_of(7, table(&[])), [7]);
     }
 
+    /// Covers the case: invalid identifiers are not part of the tree.
     #[test]
     fn invalid_identifiers_are_not_part_of_the_tree() {
         assert_eq!(tree_of(7, table(&[(7, &[0, -1, 8])])), [7, 8]);
     }
 
+    /// Covers the case: the walk stops at its limit.
     #[test]
     fn the_walk_stops_at_its_limit() {
         let wide = |pid: i32| -> Vec<i32> {
@@ -131,6 +136,7 @@ mod tests {
         assert_eq!(tree_of(1, wide).len(), WALK_LIMIT);
     }
 
+    /// Covers the case: a remembered process is found again only with its start time.
     #[test]
     fn a_remembered_process_is_found_again_only_with_its_start_time() {
         let mut remembered = Remembered::default();
@@ -145,6 +151,7 @@ mod tests {
         assert_eq!(remembered.alive(|pid| later.get(&pid).copied()), [6]);
     }
 
+    /// Covers the case: a process is counted once.
     #[test]
     fn a_process_is_counted_once() {
         let mut remembered = Remembered::default();

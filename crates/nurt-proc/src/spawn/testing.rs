@@ -77,6 +77,7 @@ pub(crate) struct TestClock {
 }
 
 impl TestClock {
+    /// Creates the test clock that starts now.
     pub(crate) fn new() -> Self {
         Self {
             origin: Instant::now(),
@@ -85,14 +86,17 @@ impl TestClock {
 }
 
 impl Clock for TestClock {
+    /// Returns the current wall clock time.
     fn now(&self) -> WallTime {
         wall_now()
     }
 
+    /// Returns the time elapsed since the creation of the clock.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
 
+    /// Returns the stamp of the current time.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.now(),
@@ -102,6 +106,7 @@ impl Clock for TestClock {
         }
     }
 
+    /// Sleeps for the duration unless the token is cancelled.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         cancel.wait_timeout(duration).map_or(Ok(()), Err)
     }
@@ -114,6 +119,7 @@ pub(crate) struct TestHost {
 }
 
 impl TestHost {
+    /// Creates the test host of the operating system with the variables.
     pub(crate) fn new(os: Os, vars: &[(&str, &str)]) -> Self {
         let windows = os == Os::Windows;
         Self {
@@ -164,10 +170,12 @@ impl TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable.
     fn env_var(&self, name: &str) -> Option<OsString> {
         self.vars
             .iter()
@@ -175,6 +183,7 @@ impl Host for TestHost {
             .map(|(_, value)| value.clone())
     }
 
+    /// Returns all environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         self.vars.clone()
     }
@@ -195,6 +204,7 @@ pub(crate) struct MemorySink {
 }
 
 impl MemorySink {
+    /// Returns the collected standard output.
     pub(crate) fn stdout(&self) -> Vec<u8> {
         self.streams
             .lock()
@@ -202,6 +212,7 @@ impl MemorySink {
             .unwrap_or_default()
     }
 
+    /// Returns the collected standard error.
     pub(crate) fn stderr(&self) -> Vec<u8> {
         self.streams
             .lock()
@@ -211,6 +222,7 @@ impl MemorySink {
 }
 
 impl OutputSink for MemorySink {
+    /// Appends the bytes to the collected stream.
     fn write(&self, stream: OutputStream, bytes: &[u8]) -> Result<()> {
         let mut streams = self.streams.lock().map_err(|_| poisoned())?;
         match stream {
@@ -220,15 +232,18 @@ impl OutputSink for MemorySink {
         Ok(())
     }
 
+    /// Marks the end of the stream.
     fn finish(&self, _stream: OutputStream) -> Result<()> {
         Ok(())
     }
 
+    /// Returns none because the test sink records no activity.
     fn last_activity(&self) -> Option<Duration> {
         None
     }
 }
 
+/// Builds the error for a poisoned lock.
 fn poisoned() -> Error {
     Error::new(ErrorCode::StageFailed, "a test lock was poisoned")
 }
@@ -237,6 +252,7 @@ fn poisoned() -> Error {
 pub(crate) struct StdControl;
 
 impl ProcessControl for StdControl {
+    /// Starts the process of the request and sends its output to the sink.
     fn spawn(
         &self,
         request: SpawnRequest,
@@ -327,6 +343,7 @@ impl StdControl {
     }
 }
 
+/// Adds the arguments to the command with the Windows quoting.
 #[cfg(windows)]
 fn add_arguments(command: &mut Command, request: &SpawnRequest) {
     use std::os::windows::process::CommandExt;
@@ -341,11 +358,13 @@ fn add_arguments(command: &mut Command, request: &SpawnRequest) {
     }
 }
 
+/// Adds the arguments to the command.
 #[cfg(not(windows))]
 fn add_arguments(command: &mut Command, request: &SpawnRequest) {
     command.args(&request.args);
 }
 
+/// Copies the output of the reader to the sink on a thread.
 fn pump(
     mut reader: impl Read + Send + 'static,
     stream: OutputStream,
@@ -376,6 +395,7 @@ impl StdProcess {
         self.closed_early.load(Ordering::SeqCst)
     }
 
+    /// Joins the threads and returns the end of the process.
     fn end(&mut self, status: std::process::ExitStatus) -> ProcessEnd {
         for thread in self.threads.drain(..) {
             thread.join().ok();
@@ -395,30 +415,36 @@ impl StdProcess {
     }
 }
 
+/// Returns the signal that ended the process.
 #[cfg(unix)]
 fn signal_number(status: std::process::ExitStatus) -> Option<i32> {
     use std::os::unix::process::ExitStatusExt;
     status.signal()
 }
 
+/// Returns none because signals are not available on this platform.
 #[cfg(not(unix))]
 fn signal_number(_status: std::process::ExitStatus) -> Option<i32> {
     None
 }
 
+/// Converts the input and output error to an error of the subsystem.
 fn io_error(error: &std::io::Error) -> Error {
     Error::new(ErrorCode::Io, error.to_string())
 }
 
 impl RunningProcess for StdProcess {
+    /// Returns the identifier of the process.
     fn pid(&self) -> u32 {
         self.child.id()
     }
 
+    /// Returns the start time of the process.
     fn started(&self) -> WallTime {
         self.started
     }
 
+    /// Waits for the end of the process up to the timeout.
     fn wait(&mut self, timeout: Option<Duration>) -> Result<Option<ProcessEnd>> {
         let Some(timeout) = timeout else {
             let status = self.child.wait().map_err(|error| io_error(&error))?;
@@ -436,6 +462,7 @@ impl RunningProcess for StdProcess {
         }
     }
 
+    /// Stops the process.
     fn stop(&mut self, _signal: Signal, _grace: Duration) -> Result<ProcessEnd> {
         self.child.kill().map_err(|error| io_error(&error))?;
         let status = self.child.wait().map_err(|error| io_error(&error))?;
@@ -444,6 +471,7 @@ impl RunningProcess for StdProcess {
         Ok(end)
     }
 
+    /// Reports that suspending is not supported by the test process.
     fn suspend(&mut self) -> Result<()> {
         Err(Error::new(
             ErrorCode::Unsupported,
@@ -451,6 +479,7 @@ impl RunningProcess for StdProcess {
         ))
     }
 
+    /// Reports that resuming is not supported by the test process.
     fn resume(&mut self) -> Result<()> {
         Err(Error::new(
             ErrorCode::Unsupported,
@@ -516,6 +545,7 @@ pub(crate) struct DirectRunHost {
 }
 
 impl DirectRunHost {
+    /// Creates the test host that works in the mode.
     pub(crate) fn new(mode: HostMode) -> Arc<Self> {
         Arc::new(Self {
             mode,
@@ -533,6 +563,7 @@ impl DirectRunHost {
         })
     }
 
+    /// Builds the result of the finished run for the request.
     fn finished(&self, request: &RunRequest) -> Result<RunResult> {
         let mut result = run_direct(request)?.0;
         if self.scanned {
@@ -545,6 +576,7 @@ impl DirectRunHost {
         Ok(result)
     }
 
+    /// Returns the recorded requests with their wait times.
     pub(crate) fn recorded(&self) -> Vec<(RunRequest, Option<Duration>)> {
         self.requests
             .lock()
@@ -554,6 +586,7 @@ impl DirectRunHost {
 }
 
 impl RunHost for DirectRunHost {
+    /// Records the request and returns the prepared result.
     fn run(&self, _ctx: &ExecCtx, request: RunRequest, wait: Option<Duration>) -> Result<RunWait> {
         self.requests
             .lock()
@@ -585,41 +618,50 @@ pub(crate) struct NullTx {
     pub(crate) markers: Vec<IrreversibleEntry>,
 }
 
+/// Builds the error for a change that the test does not expect.
 fn not_expected() -> Error {
     Error::new(ErrorCode::StageFailed, "the stage changed files directly")
 }
 
 impl MutationTx for NullTx {
+    /// Returns none because the transaction has no identifier.
     fn op(&self) -> Option<OpId> {
         None
     }
 
+    /// Rejects the preservation because the test does not expect changes.
     fn preserve(&mut self, _targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         Err(not_expected())
     }
 
+    /// Rejects staging because the test does not expect changes.
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         Err(not_expected())
     }
 
+    /// Rejects the mutation because the test does not expect changes.
     fn apply(&mut self, _target: TargetIndex, _mutation: Mutation) -> Result<Applied> {
         Err(not_expected())
     }
 
+    /// Rejects the external changes because the test does not expect changes.
     fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         Err(not_expected())
     }
 
+    /// Adds the marker of an irreversible change.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.markers.push(marker);
     }
 
     fn record_exempt(&mut self, _write: ExemptWrite) {}
 
+    /// Rejects the commit because the test does not expect changes.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Err(not_expected())
     }
 
+    /// Rejects the rollback because the test does not expect changes.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         Err(not_expected())
     }

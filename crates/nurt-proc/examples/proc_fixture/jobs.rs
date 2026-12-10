@@ -32,6 +32,7 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     }
 }
 
+/// Fails until the counter file reaches the requested number of attempts.
 fn flaky(args: &[String]) -> Option<ExitCode> {
     let counter = args.first()?;
     let failures: u32 = args.get(1)?.parse().ok()?;

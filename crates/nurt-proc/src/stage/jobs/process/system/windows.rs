@@ -194,6 +194,7 @@ impl Handle {
         }
     }
 
+    /// Terminates the process.
     fn terminate(&self) -> Result<()> {
         // SAFETY: the handle is open with the right to end the process.
         let ended = unsafe { TerminateProcess(self.process.as_raw_handle(), TERMINATED_EXIT_CODE) };
@@ -282,6 +283,7 @@ fn checked(status: NTSTATUS, action: &str) -> Result<()> {
     ))
 }
 
+/// Converts the file time to a number of ticks.
 fn filetime(time: &FILETIME) -> u64 {
     (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
 }

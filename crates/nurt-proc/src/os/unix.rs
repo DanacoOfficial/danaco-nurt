@@ -132,6 +132,7 @@ struct ChildSetup {
 }
 
 impl ChildSetup {
+    /// Creates the launch settings from the limits and the membership.
     fn new(limits: &ProcessLimits, membership: &Membership, controlling_terminal: bool) -> Self {
         let niceness = niceness_of(limits.priority);
         let rlimits = &limits.rlimits;
@@ -360,6 +361,7 @@ pub(crate) fn niceness_of(priority: Priority) -> Option<c_int> {
     }
 }
 
+/// Converts the limit to the resource limit type.
 fn to_rlim(value: u64) -> rlim_t {
     rlim_t::try_from(value).unwrap_or(libc::RLIM_INFINITY)
 }
@@ -494,6 +496,7 @@ fn place_descriptors(list: &[ExtraDescriptor], program: &Path) -> Result<Vec<Pla
     Ok(placed)
 }
 
+/// Opens the file of the extra descriptor.
 fn open_descriptor_file(descriptor: &ExtraDescriptor) -> io::Result<File> {
     let mut options = OpenOptions::new();
     match descriptor.access {
@@ -931,6 +934,7 @@ impl Tree {
         }
     }
 
+    /// Sends the signal to the process unless it was already collected.
     fn send(&self, number: c_int) -> Result<()> {
         if self.collected.load(Ordering::Acquire) {
             return Ok(());
@@ -1036,6 +1040,7 @@ pub(crate) fn priority_error(error: &io::Error) -> nurt_contracts::error::Error 
     }
 }
 
+/// Builds the standard input of the child from the source.
 fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     match source {
         StdinSource::Null => Ok(Stdio::null()),
@@ -1052,6 +1057,7 @@ fn stdin(source: &StdinSource, program: &std::path::Path) -> Result<Stdio> {
     }
 }
 
+/// Creates the output pipes of the command and optionally merges the standard error.
 fn output_pipes(
     command: &mut Command,
     merge_stderr: bool,
@@ -1069,6 +1075,7 @@ fn output_pipes(
     Ok((stdout, stderr))
 }
 
+/// Decodes the wait status into the exit of the process.
 fn decode_status(status: c_int) -> Exit {
     if libc::WIFSIGNALED(status) {
         let number = libc::WTERMSIG(status);
@@ -1081,6 +1088,7 @@ fn decode_status(status: c_int) -> Exit {
     }
 }
 
+/// Converts the time value to a duration.
 fn timeval(value: libc::timeval) -> Duration {
     let seconds = u64::try_from(value.tv_sec).unwrap_or(0);
     let micros = u64::try_from(value.tv_usec).unwrap_or(0);
@@ -1128,6 +1136,7 @@ fn stopped_in_process_table(pid: libc::pid_t) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: signal names round trip through numbers.
     #[test]
     fn signal_names_round_trip_through_numbers() {
         for (signal, number) in SIGNALS {
@@ -1136,12 +1145,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: signals without common name are other.
     #[test]
     fn signals_without_common_name_are_other() {
         assert_eq!(signal_name(libc::SIGUSR1), Signal::Other);
         assert_eq!(signal_name(libc::SIGXCPU), Signal::Other);
     }
 
+    /// Covers the case: signal other cannot be sent.
     #[test]
     fn signal_other_cannot_be_sent() {
         let error = signal_number(Signal::Other).err();
@@ -1151,6 +1162,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exit status decodes code and signal.
     #[test]
     fn exit_status_decodes_code_and_signal() {
         assert_eq!(decode_status(3 << 8), Exit::Code(3));
@@ -1163,6 +1175,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: priority maps to niceness.
     #[test]
     fn priority_maps_to_niceness() {
         let limits = |priority| ProcessLimits {
@@ -1184,6 +1197,7 @@ mod tests {
         assert_eq!(niceness(Priority::Nice(7)), Some(7));
     }
 
+    /// Covers the case: processor limit rounds up and adds grace.
     #[test]
     fn processor_limit_rounds_up_and_adds_grace() {
         let limits = ProcessLimits {
@@ -1200,6 +1214,7 @@ mod tests {
         assert_eq!(setup.cpu_seconds, Some((1, 3)));
     }
 
+    /// Covers the case: processor limit of zero still allows one second and the grace time.
     #[test]
     fn processor_limit_of_zero_still_allows_one_second_and_the_grace_time() {
         let limits = ProcessLimits {
@@ -1216,6 +1231,7 @@ mod tests {
         assert_eq!(setup.cpu_seconds, Some((1, 2)));
     }
 
+    /// Covers the case: the address space limit saturates.
     #[test]
     fn the_address_space_limit_saturates() {
         let limits = ProcessLimits {
@@ -1236,6 +1252,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: resource values of the system are converted without overflow.
     #[test]
     fn resource_values_of_the_system_are_converted_without_overflow() {
         let time = |tv_sec, tv_usec| timeval(libc::timeval { tv_sec, tv_usec });
@@ -1252,6 +1269,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: exit status decodes largest codes and signals without a common name.
     #[test]
     fn exit_status_decodes_largest_codes_and_signals_without_a_common_name() {
         assert_eq!(decode_status(0), Exit::Code(0));

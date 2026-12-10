@@ -153,11 +153,13 @@ impl PseudoConsole {
 }
 
 impl Drop for PseudoConsole {
+    /// Closes the pseudoconsole when it is dropped.
     fn drop(&mut self) {
         self.close();
     }
 }
 
+/// Converts the terminal size to console coordinates.
 fn coordinates(size: TerminalSize) -> COORD {
     COORD {
         X: i16::try_from(size.columns).unwrap_or(i16::MAX),
@@ -265,6 +267,7 @@ pub(crate) struct Screen {
 }
 
 impl Read for Screen {
+    /// Reads bytes from the pseudoconsole into the buffer.
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let count = self.file.read(buffer)?;
         self.received
@@ -281,6 +284,7 @@ pub(crate) struct ConsoleInput {
 }
 
 impl Write for ConsoleInput {
+    /// Writes the buffer to the pseudoconsole.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let written = self.file.write(buffer)?;
         if let Some(last) = buffer.get(..written).and_then(<[u8]>::last) {
@@ -289,12 +293,14 @@ impl Write for ConsoleInput {
         Ok(written)
     }
 
+    /// Flushes the pseudoconsole.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Drop for ConsoleInput {
+    /// Sends the end of input mark when the writer is dropped.
     fn drop(&mut self) {
         let end = if self.line_open {
             END_OF_INPUT
@@ -306,6 +312,7 @@ impl Drop for ConsoleInput {
     }
 }
 
+/// Returns the standard handle of the console.
 fn std_handle(which: u32) -> HANDLE {
     // SAFETY: `GetStdHandle` only reads the standard handle of the process.
     unsafe { GetStdHandle(which) }
@@ -341,6 +348,7 @@ struct RawConsole {
 }
 
 impl RawConsole {
+    /// Switches the console to the raw mode and remembers the previous state.
     fn enter() -> io::Result<Self> {
         let input = std_handle(STD_INPUT_HANDLE);
         let output = std_handle(STD_OUTPUT_HANDLE);
@@ -390,6 +398,7 @@ impl RawConsole {
 }
 
 impl Drop for RawConsole {
+    /// Restores the console state when the guard is dropped.
     fn drop(&mut self) {
         // SAFETY: restores the state read by `enter`; a console that has gone
         // makes the calls fail, and there is nothing left to restore then.
@@ -559,6 +568,7 @@ pub(crate) fn run(parts: PumpParts) {
     sink.finish(OutputStream::Stdout).ok();
 }
 
+/// Locks the mode tracker.
 fn lock(modes: &Mutex<ModeTracker>) -> std::sync::MutexGuard<'_, ModeTracker> {
     modes.lock().unwrap_or_else(PoisonError::into_inner)
 }

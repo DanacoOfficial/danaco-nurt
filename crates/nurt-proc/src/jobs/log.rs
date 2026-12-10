@@ -122,6 +122,7 @@ impl Unlogged {
         }
     }
 
+    /// Records the path whose previous content is not kept.
     fn not_kept(&mut self, path: String) {
         self.irreversible.push(IrreversibleEntry {
             path: Some(path),
@@ -131,10 +132,12 @@ impl Unlogged {
 }
 
 impl MutationTx for Unlogged {
+    /// Returns none because the transaction has no identifier.
     fn op(&self) -> Option<OpId> {
         None
     }
 
+    /// Reports the targets as preserved without copying them.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         let mut preserved = Vec::with_capacity(targets.len());
         for _ in targets {
@@ -152,14 +155,17 @@ impl MutationTx for Unlogged {
         Ok(preserved)
     }
 
+    /// Rejects staging because a run does not write directly.
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         Err(direct_writes())
     }
 
+    /// Rejects the mutation because a run does not write directly.
     fn apply(&mut self, _target: TargetIndex, _mutation: Mutation) -> Result<Applied> {
         Err(direct_writes())
     }
 
+    /// Records the external changes observed during the run.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         let mut applied = Vec::with_capacity(changes.len());
         for change in changes {
@@ -178,12 +184,14 @@ impl MutationTx for Unlogged {
         Ok(applied)
     }
 
+    /// Adds the marker of an irreversible change.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.irreversible.push(marker);
     }
 
     fn record_exempt(&mut self, _write: ExemptWrite) {}
 
+    /// Commits the transaction and returns the handle of the operation.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Ok(OpHandle {
             op: None,
@@ -196,6 +204,7 @@ impl MutationTx for Unlogged {
         })
     }
 
+    /// Rolls the transaction back and returns the report.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         Ok(RollbackReport {
             op: None,
@@ -205,6 +214,7 @@ impl MutationTx for Unlogged {
     }
 }
 
+/// Returns the state after the external change.
 fn after_state(change: &ExternalChange) -> AfterState {
     if change.kind == ExternalChangeKind::Deleted {
         return AfterState::default();
@@ -234,6 +244,7 @@ fn after_state(change: &ExternalChange) -> AfterState {
     }
 }
 
+/// Builds the error for direct writes during a run.
 fn direct_writes() -> Error {
     Error::new(
         ErrorCode::StageFailed,

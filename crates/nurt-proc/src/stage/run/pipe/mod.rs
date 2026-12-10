@@ -82,6 +82,7 @@ pub(super) fn input_text(input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<u8>
     Ok(bytes)
 }
 
+/// Returns the text of the record as a line.
 fn record_line(record: &Record) -> Result<String> {
     let value = ["text", "path"]
         .into_iter()

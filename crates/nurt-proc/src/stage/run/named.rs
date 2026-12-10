@@ -66,6 +66,7 @@ impl Named {
     }
 }
 
+/// Returns the file name of the word.
 fn base_name(word: &str) -> Option<&str> {
     Path::new(word).file_name().and_then(|name| name.to_str())
 }
