@@ -69,6 +69,21 @@ their own version numbers, described in the specification.
   program that the rules of intents give, with no language model; `ran` names
   the program. A sentence with several meanings is an error whose `candidates`
   are the programs, and `accept` runs the chosen one.
+- A call of one stage that omits only `path` runs with the file that the
+  session changed last, and the text of the result starts with the line
+  `ran: info path: "/src/a.rs"`. The same line names the program that a
+  sentence gave when no correction applied.
+- The error of a failed call carries conclusions from the facts of its session:
+  the detail `conclusions` holds the sentences (the same error as an earlier
+  call, a file of the error that the session changed, a change that precedes the
+  failure of a run, a test or a build) and `next_steps` the programs to send.
+  A file that the errors of a known tool name in `exec.diagnostics.first[].file`
+  (a failed test or a failed build, also as a path relative to the project)
+  counts as a file of the error, so `test X failed` is tied to the file that the
+  session changed.
+- The text of the result of a sentence in natural language starts with a short
+  answer in the language of the sentence, at most 300 characters (`Liczba
+  wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -86,6 +101,12 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `code.rename` written with a path first (`code.rename "/src" "newName"`) is
+  refused with `E_ARITY` as before, and the error now holds in `fix` the
+  program with the new name first and the named `path:`, the order of `rename`.
+- `write` over the text of an existing file and `convert` show the difference
+  of the text in the `change` record (`diff`, `added`, `removed`) as `edit`
+  does; the three commands share one function for it.
 - The messages of `run` about a missing or unusable working directory name it
   as the working directory of the program (`cwd`) and say that the console has
   no current directory; the codes are unchanged.

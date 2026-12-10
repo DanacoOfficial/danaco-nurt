@@ -39,6 +39,7 @@ wartości, nie występuje. Pola:
 |---|---|
 | `session` | identyfikator sesji wywołania |
 | `base` | katalog bazowy wywołania |
+| `project` | rodzaj projektu w katalogu bazowym, nazwany przez jego manifest (`rust` dla `Cargo.toml`, `node`, `go`, `python`, `java`); pełny profil daje `code.profile` |
 | `last` | program ostatniego wywołania zwracającego rekordy |
 | `last_failure` | kod i komunikat ostatniego nieudanego wywołania, jako `E_NOT_FOUND: komunikat` |
 | `calls` | liczba wywołań zapisanych w sesji |

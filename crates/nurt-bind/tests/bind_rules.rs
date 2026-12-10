@@ -540,6 +540,21 @@ fn limit_written_as_a_parameter_names_the_call_option_and_gives_the_program_with
 }
 
 #[test]
+fn code_rename_written_with_the_path_first_gives_the_program_in_the_order_of_rename() {
+    let error = failed(&parsed("code.rename \"/src\" \"newName\" symbol: \"oldName\""));
+    assert_eq!(error.code(), ErrorCode::Arity);
+    assert_eq!(
+        error.error().fix,
+        ["code.rename \"newName\" symbol: \"oldName\" path: \"/src\""]
+    );
+
+    // Two names are no path and the order of the arguments is not guessed.
+    let names = failed(&parsed("code.rename \"foo\" \"baz\" path: \"/src\""));
+    assert_eq!(names.code(), ErrorCode::Arity);
+    assert!(names.error().fix.is_empty());
+}
+
+#[test]
 fn reference_needs_a_named_result() {
     let document = program(vec![Statement::Pipeline(ref_pipeline(
         "recent",

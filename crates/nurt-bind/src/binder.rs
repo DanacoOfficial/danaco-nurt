@@ -440,6 +440,27 @@ impl<'a> Binder<'a> {
         })
     }
 
+    /// Returns the program with the positional argument written at `span` in
+    /// the stage being bound turned into the named argument `name`, printed in
+    /// variant A; `None` inside a sub-pipeline or when no positional argument
+    /// has that span.
+    pub(crate) fn program_naming(&self, span: Option<Span>, name: &str) -> Option<String> {
+        let span = span?;
+        self.program_edited(|stage| {
+            let Some(index) = stage
+                .args
+                .iter()
+                .position(|arg| arg.name.is_none() && arg.span == Some(span))
+            else {
+                return false;
+            };
+            let mut arg = stage.args.remove(index);
+            arg.name = Some(name.to_owned());
+            stage.args.push(arg);
+            true
+        })
+    }
+
     /// Returns the program without the named argument `param` of the stage
     /// being bound, printed in variant A; `None` inside a sub-pipeline or when
     /// the stage has no such argument.
