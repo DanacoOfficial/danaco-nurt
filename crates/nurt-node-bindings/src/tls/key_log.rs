@@ -67,6 +67,7 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::{KeyLog, LineLog};
 
+    /// Checks that a secret is kept as one line and that `take` empties the log.
     #[test]
     fn a_secret_is_one_line_of_the_nss_key_log_format() {
         let log = LineLog::default();
