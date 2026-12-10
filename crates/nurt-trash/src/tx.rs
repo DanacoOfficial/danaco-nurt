@@ -81,6 +81,7 @@ use crate::overwrite::{self, Exchange, Plan, Switch};
 use crate::rescue;
 use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
+use crate::staging;
 use crate::store::{self, Fault, LogCtx, TrashLocation};
 
 /// Permission bits of directories created inside a log.
@@ -2741,33 +2742,15 @@ impl Tx<'_> {
                 if table_at(&self.targets, position)?.staged.as_ref() != Some(staged) {
                     return Err(misuse("no staged file was opened for the target"));
                 }
-                let (handle, restore) = blob::open_staged(fs, &scope, staged).map_err(as_target)?;
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
                 restore_mode = restore;
                 handle
             }
             Content::Copy { source, clone } => {
                 blob::discard(fs, &scope, staged).ok();
-                // A copy by `copy_file` keeps the holes of a sparse file and
-                // does not pass the data through the process.
-                let shared = if *clone == CloneMode::Never {
-                    Err(FsError::new(FsErrorKind::Unsupported, "clone_file", None))
-                } else {
-                    fs.clone_file(&scope, source, staged)
-                };
-                match shared {
-                    Ok(()) => {}
-                    Err(error)
-                        if matches!(
-                            error.kind,
-                            FsErrorKind::Unsupported | FsErrorKind::CrossDevice
-                        ) && *clone != CloneMode::Always =>
-                    {
-                        fs.copy_file(&scope, source, staged).map_err(as_target)?;
-                    }
-                    Err(error) => return Err(as_target(error)),
-                }
+                staging::copy_into_staged(fs, &scope, source, staged, *clone).map_err(as_target)?;
                 cloned = true;
-                let (handle, restore) = blob::open_staged(fs, &scope, staged).map_err(as_target)?;
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
                 restore_mode = restore;
                 handle
             }
@@ -2775,7 +2758,7 @@ impl Tx<'_> {
                 blob::discard(fs, &scope, staged).ok();
                 fs.copy_file(&scope, &path, staged).map_err(as_target)?;
                 cloned = true;
-                let (handle, restore) = blob::open_staged(fs, &scope, staged).map_err(as_target)?;
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
                 restore_mode = restore;
                 handle
             }
@@ -4588,6 +4571,9 @@ impl Tx<'_> {
         }
     }
 
+    /// Builds the handle of the operation `op`: the outcome of every target
+    /// and the irreversible and notable entries of the report, with the alert
+    /// text that names why a target was not kept.
     fn handle(&self, op: Option<OpId>) -> OpHandle {
         let mut irreversible = Vec::new();
         let mut notable = Vec::new();
