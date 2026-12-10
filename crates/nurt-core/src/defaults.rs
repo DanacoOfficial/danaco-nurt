@@ -42,6 +42,7 @@ impl Engine {
         found
     }
 
+    /// Collects the parameters of the stage that took their default value.
     fn defaulted_in(&self, stage: &BoundStage, found: &mut Vec<DefaultedParam>) {
         if stage.effect == EffectKind::Read {
             return;

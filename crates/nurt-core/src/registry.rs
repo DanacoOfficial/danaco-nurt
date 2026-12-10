@@ -49,6 +49,7 @@ use nurt_ext::locations::ExtLocations;
 /// assert!(registry.implementations("filter").next().is_some());
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `standard_registry`.
 pub fn standard_registry() -> Result<Registry, Error> {
     standard_registry_with(&[])
 }
@@ -85,6 +86,7 @@ struct Precedence<'a> {
 }
 
 impl StageRegistrar for Precedence<'_> {
+    /// Registers the stage.
     fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
         let descriptor = stage.descriptor();
         if self
@@ -163,6 +165,7 @@ pub(crate) fn registry_with(
 mod tests {
     use super::*;
 
+    /// Covers the case: record stages are registered with the catalog.
     #[test]
     fn record_stages_are_registered_with_the_catalog() {
         let registry = standard_registry().unwrap();

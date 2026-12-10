@@ -44,6 +44,7 @@ pub struct LanguageFrontend {
     tables: Tables,
 }
 
+/// Builds the internal error with the cause.
 fn internal(what: &str, error: impl std::fmt::Display) -> Error {
     Error::new(ErrorCode::Internal, format!("{what}: {error}"))
 }
@@ -72,6 +73,7 @@ impl LanguageFrontend {
         HelpCatalog::embedded().map_err(|error| internal("embedded help", error))
     }
 
+    /// Builds the outcome of the text for the variant.
     fn outcome(
         &self,
         text: &str,
@@ -130,6 +132,7 @@ pub fn decode_ast(value: serde_json::Value) -> Result<AstDocument, Error> {
 }
 
 impl Frontend for LanguageFrontend {
+    /// Binds the given parameters to the declared ones.
     fn bind_params(
         &self,
         declared: &[nurt_contracts::bound::BoundParam],
@@ -140,6 +143,7 @@ impl Frontend for LanguageFrontend {
             .map_err(nurt_bind::BindError::into_error)
     }
 
+    /// Parses the text into a syntax tree.
     fn parse(
         &self,
         text: &str,
@@ -154,6 +158,7 @@ impl Frontend for LanguageFrontend {
         .map_err(Error::from)
     }
 
+    /// Corrects the text and returns the syntax tree.
     fn correct(
         &self,
         text: &str,
@@ -169,6 +174,7 @@ impl Frontend for LanguageFrontend {
         })
     }
 
+    /// Binds the syntax tree into a bound document.
     fn bind(&self, ast: &AstDocument, config: &Config) -> Result<BoundDocument, Error> {
         // A tree given by the caller is checked as a decoded document is. The
         // version and the rules of the format (flag order, safe integers,
@@ -183,6 +189,7 @@ impl Frontend for LanguageFrontend {
         nurt_bind::bind(ast, &self.bind_catalog, &bind_context(config)).map_err(Error::from)
     }
 
+    /// Prints the syntax tree in the variant.
     fn print(&self, ast: &AstDocument, variant: SyntaxVariant) -> Result<String, Error> {
         if variant != SyntaxVariant::C {
             return print_keys_as_text(ast, variant).map_err(print_error);
@@ -192,6 +199,7 @@ impl Frontend for LanguageFrontend {
         print_keys_as_text(&named, variant).map_err(print_error)
     }
 
+    /// Formats the text in the target variant.
     fn format(
         &self,
         text: &str,
@@ -210,6 +218,7 @@ impl Frontend for LanguageFrontend {
         formatted.map_err(Error::from)
     }
 
+    /// Describes the subject in the language.
     fn describe(&self, subject: &str, language: Language) -> Result<serde_json::Value, Error> {
         let catalog = self.help_catalog()?;
         let (kind, name) = match subject {
@@ -225,10 +234,12 @@ impl Frontend for LanguageFrontend {
         }))
     }
 
+    /// Returns the help for the topic.
     fn help(&self, topic: &str, language: Language) -> Result<String, Error> {
         self.help_query(topic, None, None, language)
     }
 
+    /// Queries the help of the topic and the kind.
     fn help_query(
         &self,
         topic: &str,
@@ -258,6 +269,7 @@ impl Frontend for LanguageFrontend {
         render(&query.with_language(language), &catalog).map(|help| help.body)
     }
 
+    /// Compiles the text into a bound document.
     fn compile(
         &self,
         text: &str,
@@ -280,6 +292,7 @@ impl Frontend for LanguageFrontend {
 mod tests {
     use super::*;
 
+    /// Covers the case: quotes around a help topic are removed.
     #[test]
     fn quotes_around_a_help_topic_are_removed() {
         assert_eq!(unquoted("\"commands\""), "commands");
@@ -288,6 +301,7 @@ mod tests {
         assert_eq!(unquoted("\"\""), "");
     }
 
+    /// Covers the case: format to variant c names bare flags and the arguments of conditions.
     #[test]
     fn format_to_variant_c_names_bare_flags_and_the_arguments_of_conditions() {
         let frontend = LanguageFrontend::new().unwrap();
@@ -311,6 +325,7 @@ mod tests {
         assert!(condition.contains("find path=\"/srv\""), "{condition}");
     }
 
+    /// Covers the case: help answers a quoted topic with the embedded documentation.
     #[test]
     fn help_answers_a_quoted_topic_with_the_embedded_documentation() {
         let frontend = LanguageFrontend::new().unwrap();
@@ -320,6 +335,7 @@ mod tests {
         assert!(page.contains("examples:"));
     }
 
+    /// Covers the case: help query honours the kind and the number of examples.
     #[test]
     fn help_query_honours_the_kind_and_the_number_of_examples() {
         let frontend = LanguageFrontend::new().unwrap();
@@ -348,6 +364,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a relative path binds against the base of the configuration.
     #[test]
     fn a_relative_path_binds_against_the_base_of_the_configuration() {
         let frontend = LanguageFrontend::new().unwrap();
@@ -362,6 +379,7 @@ mod tests {
         assert!(bound.contains("/srv/app/c.toml"), "{bound}");
     }
 
+    /// Covers the case: describe of a group uses the documentation.
     #[test]
     fn describe_of_a_group_uses_the_documentation() {
         let frontend = LanguageFrontend::new().unwrap();

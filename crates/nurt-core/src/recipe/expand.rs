@@ -83,6 +83,7 @@ pub(crate) struct Expanded {
     pub(crate) prepared: Prepared,
 }
 
+/// Reports whether the stage is a run call.
 fn is_run(stage: &BoundStage) -> bool {
     stage.name == COMMAND
         && stage.args.iter().any(|arg| {
@@ -99,6 +100,7 @@ fn runs_in_stage(stage: &BoundStage) -> usize {
     own + nested
 }
 
+/// Counts the run calls in the expression.
 fn runs_in_expr(expr: &BoundExpr) -> usize {
     match expr {
         BoundExpr::Sub { p } => {
@@ -146,10 +148,12 @@ pub(crate) fn find_calls(bound: &BoundDocument) -> Result<Calls, Error> {
     }
 }
 
+/// Returns the argument of the stage with the name.
 fn arg<'s>(stage: &'s BoundStage, name: &str) -> Option<&'s BoundArg> {
     stage.args.iter().find(|arg| arg.name == name)
 }
 
+/// Reads the run call of the stage.
 fn run_call(stage: &BoundStage) -> Result<RunCall, Error> {
     let name = match arg(stage, "name").map(|arg| &arg.value) {
         Some(BoundExpr::Text { v }) => v.clone(),
@@ -252,6 +256,7 @@ fn in_recipe(mut error: Error, found: &Found) -> Error {
         .with_next_step(format!("recipe show \"{}\"", found.recipe.name))
 }
 
+/// Builds the error of a recipe that calls itself.
 fn cycle(trail: &[Used], found: &Found) -> Error {
     let mut chain: Vec<&str> = trail.iter().map(|used| used.name.as_str()).collect();
     chain.push(found.recipe.name.as_str());
@@ -266,6 +271,7 @@ fn cycle(trail: &[Used], found: &Found) -> Error {
     .with_next_step(format!("recipe show \"{}\"", found.recipe.name))
 }
 
+/// Builds the error of recipes nested too deep.
 fn too_deep(trail: &[Used]) -> Error {
     let chain: Vec<&str> = trail.iter().map(|used| used.name.as_str()).collect();
     invalid(format!(

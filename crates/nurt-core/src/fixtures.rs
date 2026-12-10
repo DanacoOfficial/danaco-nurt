@@ -137,6 +137,7 @@ impl FixtureFrontend {
         self.programs.is_empty()
     }
 
+    /// Looks up the document of the program text.
     fn lookup(&self, text: &str) -> Result<(Option<&AstDocument>, &BoundDocument), Error> {
         match self.programs.get(&key(text)) {
             Some(Fixture::Trees(trees)) => Ok((trees.ast.as_ref(), &trees.bound)),
@@ -148,6 +149,7 @@ impl FixtureFrontend {
         }
     }
 
+    /// Returns the program text and the document of the syntax tree.
     fn by_ast(&self, ast: &AstDocument) -> Option<(&str, &BoundDocument)> {
         self.programs
             .iter()
@@ -160,10 +162,12 @@ impl FixtureFrontend {
     }
 }
 
+/// Returns the key of the program text.
 fn key(program: &str) -> String {
     program.trim().to_owned()
 }
 
+/// Builds the error of a file that cannot be read.
 fn io_error(path: &Path, error: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -171,6 +175,7 @@ fn io_error(path: &Path, error: &std::io::Error) -> Error {
     )
 }
 
+/// Reads the tree from the file.
 fn read_tree<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Error> {
     let bytes = fs::read(path).map_err(|error| io_error(path, &error))?;
     serde_json::from_slice(&bytes).map_err(|error| {
@@ -181,11 +186,13 @@ fn read_tree<T: serde::de::DeserializeOwned>(path: &Path) -> Result<T, Error> {
     })
 }
 
+/// Builds the error of a fixture that has no tree.
 fn missing_tree() -> Error {
     Error::new(ErrorCode::Unsupported, "the fixture has no syntax tree")
 }
 
 impl Frontend for FixtureFrontend {
+    /// Returns the syntax tree of the text from the fixtures.
     fn parse(
         &self,
         text: &str,
@@ -196,6 +203,7 @@ impl Frontend for FixtureFrontend {
         ast.cloned().ok_or_else(missing_tree)
     }
 
+    /// Returns the corrected tree of the text from the fixtures.
     fn correct(
         &self,
         text: &str,
@@ -209,26 +217,31 @@ impl Frontend for FixtureFrontend {
         })
     }
 
+    /// Returns the bound document of the tree from the fixtures.
     fn bind(&self, ast: &AstDocument, _config: &Config) -> Result<BoundDocument, Error> {
         self.by_ast(ast)
             .map(|(_, bound)| bound.clone())
             .ok_or_else(|| Error::new(ErrorCode::Unsupported, "the syntax tree has no fixture"))
     }
 
+    /// Reports that the fixtures cannot print.
     fn print(&self, ast: &AstDocument, _variant: SyntaxVariant) -> Result<String, Error> {
         self.by_ast(ast)
             .map(|(text, _)| text.to_owned())
             .ok_or_else(|| Error::new(ErrorCode::Unsupported, "the syntax tree has no fixture"))
     }
 
+    /// Reports that the fixtures cannot describe.
     fn describe(&self, _subject: &str, _language: Language) -> Result<serde_json::Value, Error> {
         Err(unavailable("description"))
     }
 
+    /// Reports that the fixtures have no help.
     fn help(&self, _topic: &str, _language: Language) -> Result<String, Error> {
         Err(unavailable("help"))
     }
 
+    /// Compiles the text from the fixtures.
     fn compile(
         &self,
         text: &str,
@@ -251,11 +264,13 @@ mod tests {
 
     use super::*;
 
+    /// Creates the syntax tree used by the tests.
     fn ast() -> AstDocument {
         serde_json::from_value(serde_json::json!({"nurt": "1.0", "program": {"statements": []}}))
             .unwrap()
     }
 
+    /// Covers the case: programs compile to their bound tree.
     #[test]
     fn programs_compile_to_their_bound_tree() {
         let frontend = FixtureFrontend::new().with_bound("find \"/srv\"\n", empty_program());
@@ -268,6 +283,7 @@ mod tests {
         assert_eq!(missing.code, ErrorCode::Unsupported);
     }
 
+    /// Covers the case: syntax trees parse print and bind.
     #[test]
     fn syntax_trees_parse_print_and_bind() {
         let frontend = FixtureFrontend::new().with_trees("list", ast(), empty_program());
@@ -280,6 +296,7 @@ mod tests {
         assert_eq!(compiled.bound, empty_program());
     }
 
+    /// Covers the case: error fixtures fail.
     #[test]
     fn error_fixtures_fail() {
         let error = Error::new(ErrorCode::Ambiguous, "ambiguous");
@@ -293,6 +310,7 @@ mod tests {
         assert!(frontend.print(&ast(), SyntaxVariant::A).is_err());
     }
 
+    /// Covers the case: directories load program and tree files.
     #[test]
     fn directories_load_program_and_tree_files() {
         let temp = tempfile::tempdir().unwrap();

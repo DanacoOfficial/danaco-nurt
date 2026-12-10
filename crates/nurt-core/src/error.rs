@@ -157,12 +157,14 @@ impl EngineError {
 }
 
 impl fmt::Display for EngineError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
 
 impl std::error::Error for EngineError {
+    /// Returns the configuration error that caused this error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.config
             .as_ref()
@@ -247,6 +249,7 @@ mod tests {
         assert!(std::error::Error::source(&error).is_some());
     }
 
+    /// Covers the case: io error names the path.
     #[test]
     fn io_error_names_the_path() {
         let error = EngineError::io(
@@ -260,12 +263,14 @@ mod tests {
         assert!(error.config_error().is_none());
     }
 
+    /// Covers the case: relative path is path relative.
     #[test]
     fn relative_path_is_path_relative() {
         let error = EngineError::relative_path("state directory", Path::new("state"));
         assert_eq!(error.to_error().code, ErrorCode::PathRelative);
     }
 
+    /// Covers the case: conflicting inputs offer the program as fix.
     #[test]
     fn conflicting_inputs_offer_the_program_as_fix() {
         let mut request = Request::program("find \"/srv/app\"");
@@ -279,6 +284,7 @@ mod tests {
         assert_eq!(error.details["fields"], json!(["program", "cursor"]));
     }
 
+    /// Covers the case: relative option is path relative.
     #[test]
     fn relative_option_is_path_relative() {
         let request = Request::program("find").with_options(RequestOptions {
@@ -294,6 +300,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Covers the case: unexpanded variable in save to names a path in the temp directory.
     #[test]
     fn unexpanded_variable_in_save_to_names_a_path_in_the_temp_directory() {
         let request = Request::program("find").with_options(RequestOptions {
@@ -312,6 +319,7 @@ mod tests {
         assert_eq!(error.fix, vec![expected]);
     }
 
+    /// Covers the case: registry failure is internal and keeps the code.
     #[test]
     fn registry_failure_is_internal_and_keeps_the_code() {
         let error = EngineError::registry(&Error::new(ErrorCode::Catalog, "duplicate command"));
@@ -320,6 +328,7 @@ mod tests {
         assert!(error.message().ends_with("duplicate command"));
     }
 
+    /// Covers the case: unavailable component is unsupported.
     #[test]
     fn unavailable_component_is_unsupported() {
         assert_eq!(unavailable("planner").code, ErrorCode::Unsupported);

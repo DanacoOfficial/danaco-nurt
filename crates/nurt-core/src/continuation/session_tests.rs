@@ -17,10 +17,12 @@ use nurt_contracts::value::{RecordKind, Value};
 
 use super::*;
 
+/// Creates a row with the number for the tests.
 fn row(number: i64) -> Record {
     Record::new(RecordKind::Row).with("n", Value::Int(number))
 }
 
+/// Returns the number of the record for the tests.
 fn number(record: &Record) -> i64 {
     match record.get("n") {
         Some(Value::Int(number)) => *number,
@@ -28,10 +30,12 @@ fn number(record: &Record) -> i64 {
     }
 }
 
+/// Returns the time zero for the tests.
 fn at() -> WallTime {
     WallTime::from_unix_nanos(0)
 }
 
+/// Creates the request for the rows for the tests.
 fn request(rows: std::ops::RangeInclusive<i64>, resume: Option<&str>) -> ContinuationRequest {
     ContinuationRequest {
         id: None,
@@ -47,6 +51,7 @@ fn request(rows: std::ops::RangeInclusive<i64>, resume: Option<&str>) -> Continu
     }
 }
 
+/// Creates the registration of the session for the tests.
 fn registration(session: Option<&str>) -> Registration {
     Registration {
         program: Some("find /data".to_owned()),
@@ -61,6 +66,7 @@ fn registration(session: Option<&str>) -> Registration {
 struct Events(Mutex<Vec<i64>>);
 
 impl ResumeRunner for Events {
+    /// Resumes the program and returns the next part for the tests.
     fn resume(&self, _program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
         let before: i64 = resume.cursor.parse().unwrap();
         let limit = usize::try_from(resume.count.unwrap()).unwrap();
@@ -87,6 +93,7 @@ impl ResumeRunner for Events {
     }
 }
 
+/// Covers the case: kept records are followed by the cursor without gap or overlap.
 #[test]
 fn kept_records_are_followed_by_the_cursor_without_gap_or_overlap() {
     let events = Events(Mutex::new((1..=250).rev().collect()));
@@ -123,6 +130,7 @@ fn kept_records_are_followed_by_the_cursor_without_gap_or_overlap() {
     );
 }
 
+/// Covers the case: a continuation of another session is not read.
 #[test]
 fn a_continuation_of_another_session_is_not_read() {
     let store = ContinuationStore::new(None);
@@ -146,6 +154,7 @@ fn a_continuation_of_another_session_is_not_read() {
     assert!(store.read(&query, Some("a"), None, &config, at()).is_ok());
 }
 
+/// Covers the case: the end of a session removes only its own results.
 #[test]
 fn the_end_of_a_session_removes_only_its_own_results() {
     let store = ContinuationStore::new(None);
@@ -169,6 +178,7 @@ fn the_end_of_a_session_removes_only_its_own_results() {
     assert!(store.read(&query("c3"), None, None, &config, at()).is_ok());
 }
 
+/// Covers the case: registrations of several stores of one directory get distinct identifiers.
 #[test]
 fn registrations_of_several_stores_of_one_directory_get_distinct_identifiers() {
     let dir = tempfile::tempdir().unwrap();
@@ -205,6 +215,7 @@ fn registrations_of_several_stores_of_one_directory_get_distinct_identifiers() {
     assert_eq!(ids.len(), 40);
 }
 
+/// Covers the case: two readers of one continuation never get the same part.
 #[test]
 fn two_readers_of_one_continuation_never_get_the_same_part() {
     let dir = tempfile::tempdir().unwrap();
@@ -243,6 +254,7 @@ fn two_readers_of_one_continuation_never_get_the_same_part() {
     assert_eq!(all, (1..=100).collect::<Vec<_>>());
 }
 
+/// Covers the case: a result above max size is not kept and says why.
 #[test]
 fn a_result_above_max_size_is_not_kept_and_says_why() {
     let store = ContinuationStore::new(None);
@@ -255,6 +267,7 @@ fn a_result_above_max_size_is_not_kept_and_says_why() {
     assert!(store.is_empty());
 }
 
+/// Covers the case: a removed spool file names the original call.
 #[test]
 fn a_removed_spool_file_names_the_original_call() {
     let dir = tempfile::tempdir().unwrap();
@@ -297,6 +310,7 @@ fn a_removed_spool_file_names_the_original_call() {
     assert_eq!(error.next_steps, ["run [\"make\"]"]);
 }
 
+/// Covers the case: the ranges of two streams are read one after the other.
 #[test]
 fn the_ranges_of_two_streams_are_read_one_after_the_other() {
     let dir = tempfile::tempdir().unwrap();

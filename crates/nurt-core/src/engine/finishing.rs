@@ -411,6 +411,7 @@ impl Engine {
         ))
     }
 
+    /// Reads a page of the stored result.
     pub(super) fn read_page(&self, cursor: &str, prepared: &Prepared) -> Response {
         let report = self
             .inner
@@ -525,6 +526,7 @@ impl Engine {
         Ok(Cow::Owned(printed))
     }
 
+    /// Binds the document of the request.
     pub(crate) fn bind(
         &self,
         document: &AstDocument,
@@ -541,6 +543,7 @@ impl Engine {
             })
     }
 
+    /// Accepts the candidate reference for the prepared request.
     pub(crate) fn accept(&self, reference: &str, prepared: &Prepared) -> Result<Compiled, Error> {
         let candidate =
             self.inner
@@ -610,6 +613,7 @@ impl Engine {
         })
     }
 
+    /// Returns the configuration for the base directory.
     pub(super) fn config_for(&self, base: Option<&str>) -> Result<Arc<LoadedConfig>, Error> {
         let project = self.inner.loader.project_for(base);
         let stamp = FileStamp::of(project.as_deref());
@@ -634,6 +638,7 @@ impl Engine {
         Ok(loaded)
     }
 
+    /// Returns the session for the options of the request.
     pub(super) fn session_for(
         &self,
         options: &RequestOptions,

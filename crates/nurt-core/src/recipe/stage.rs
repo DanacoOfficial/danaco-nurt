@@ -78,12 +78,14 @@ impl Action {
         }
     }
 
+    /// Parses the action from the text.
     fn parse(text: &str) -> Option<Self> {
         [Self::Save, Self::List, Self::Show, Self::Run, Self::Remove]
             .into_iter()
             .find(|action| action.as_str() == text)
     }
 
+    /// Reports whether the action only reads.
     const fn is_read(self) -> bool {
         matches!(self, Self::List | Self::Show)
     }
@@ -94,6 +96,7 @@ impl Action {
 pub(crate) struct RecipeCommand;
 
 impl StageImpl for RecipeCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -102,6 +105,7 @@ impl StageImpl for RecipeCommand {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let action = action_of(args)?;
         scope_of(args)?;
@@ -123,10 +127,12 @@ impl StageImpl for RecipeCommand {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -137,6 +143,7 @@ fn given(args: &BoundArgs, name: &str) -> bool {
     args.expr(name).is_some() || args.value(name).is_some_and(|value| !value.is_null())
 }
 
+/// Builds the error of a missing recipe.
 fn missing(action: Action, name: &str) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -148,6 +155,7 @@ fn missing(action: Action, name: &str) -> Error {
     .with_stage(Stage::Bind)
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -158,6 +166,7 @@ fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Returns the action given in the arguments.
 fn action_of(args: &BoundArgs) -> Result<Action> {
     match args.value("action") {
         Some(Value::Enum(text) | Value::Text(text)) => Action::parse(text).ok_or_else(|| {
@@ -177,6 +186,7 @@ fn action_of(args: &BoundArgs) -> Result<Action> {
     }
 }
 
+/// Returns the text of the argument with the name.
 fn text_of(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -185,6 +195,7 @@ fn text_of(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Returns the scope given in the arguments.
 fn scope_of(args: &BoundArgs) -> Result<Option<Scope>> {
     match text_of(args, "scope")? {
         None => Ok(None),
@@ -198,12 +209,14 @@ fn scope_of(args: &BoundArgs) -> Result<Option<Scope>> {
     }
 }
 
+/// Returns the name of the recipe for the action.
 fn name_of(args: &BoundArgs, action: Action) -> Result<String> {
     let name = text_of(args, "name")?.ok_or_else(|| missing(action, "name"))?;
     check_name(&name)?;
     Ok(name)
 }
 
+/// Returns the locations of the recipes.
 fn locations(ctx: &ExecCtx) -> Result<Arc<Locations>> {
     ctx.extensions().get::<Locations>().ok_or_else(|| {
         Error::new(
@@ -214,6 +227,7 @@ fn locations(ctx: &ExecCtx) -> Result<Arc<Locations>> {
 }
 
 impl ReadStage for RecipeCommand {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -235,6 +249,7 @@ impl ReadStage for RecipeCommand {
     }
 }
 
+/// Builds the error of an action that is not a read.
 fn not_a_read(action: Action) -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -267,10 +282,12 @@ fn list(places: &Locations, scope: Option<Scope>) -> Result<Vec<Record>> {
         .collect())
 }
 
+/// Converts the optional text into a value.
 fn optional(text: Option<&str>) -> Value {
     text.map_or(Value::Null, |text| Value::Text(text.to_owned()))
 }
 
+/// Builds the record that shows the recipe.
 fn show(found: &Found) -> Record {
     Record::new(RecordKind::Map)
         .with("name", Value::Text(found.recipe.name.clone()))
@@ -295,6 +312,7 @@ struct FileChange {
 }
 
 impl EffectStage for RecipeCommand {
+    /// Plans the change of the recipe.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -320,6 +338,7 @@ impl EffectStage for RecipeCommand {
         Ok(plan.with_state(change))
     }
 
+    /// Applies the planned change of the recipe.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -362,6 +381,7 @@ impl EffectStage for RecipeCommand {
     }
 }
 
+/// Builds the error of an action that is not a change.
 fn not_a_change(action: Action) -> Error {
     debug_assert!(action.is_read());
     Error::new(
@@ -387,6 +407,7 @@ pub(crate) fn run_inside_program() -> Error {
     .with_fix("recipe run \"<name>\"")
 }
 
+/// Builds the target of the recipe file.
 fn target(path: &Path, action: TargetAction, expect: Expect) -> Result<TargetSpec> {
     let path = AbsPath::new(path).map_err(|_| {
         Error::new(
@@ -493,6 +514,7 @@ fn plan_save(args: &BoundArgs, ctx: &ExecCtx) -> Result<FileChange> {
     })
 }
 
+/// Plans the removal of the recipe.
 fn plan_remove(args: &BoundArgs, ctx: &ExecCtx) -> Result<FileChange> {
     let name = name_of(args, Action::Remove)?;
     let places = locations(ctx)?;
@@ -575,6 +597,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: actions are parsed by name.
     #[test]
     fn actions_are_parsed_by_name() {
         for action in [
@@ -591,6 +614,7 @@ mod tests {
         assert!(!Action::Save.is_read());
     }
 
+    /// Covers the case: missing directories are listed outermost first.
     #[test]
     fn missing_directories_are_listed_outermost_first() {
         let dir = tempfile::tempdir().unwrap();
@@ -600,6 +624,7 @@ mod tests {
         assert!(missing_dirs(&dir.path().join("recipes.toml")).is_empty());
     }
 
+    /// Covers the case: a run inside a program is refused with the repair.
     #[test]
     fn a_run_inside_a_program_is_refused_with_the_repair() {
         let error = run_inside_program();
@@ -607,6 +632,7 @@ mod tests {
         assert!(error.message.contains("whole program"));
     }
 
+    /// Creates the recipe with the program for the tests.
     fn recipe_of(name: &str, program: &str) -> Recipe {
         Recipe {
             name: name.to_owned(),
@@ -615,6 +641,7 @@ mod tests {
         }
     }
 
+    /// Writes the recipes to the file for the tests.
     fn write_file(path: &Path, recipes: Vec<Recipe>) {
         let file = RecipeFile {
             recipes: recipes
@@ -625,12 +652,14 @@ mod tests {
         std::fs::write(path, store::render(&file)).unwrap();
     }
 
+    /// Creates the context with the places for the tests.
     fn context(places: Locations) -> ExecCtx {
         let mut extensions = nurt_contracts::stage::Extensions::new();
         extensions.insert(Arc::new(places));
         TestContext::new().builder().extensions(extensions).build()
     }
 
+    /// Creates the arguments of the call for the tests.
     fn call(action: &str, fields: &[(&str, &str)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND).with(
             "action",
@@ -647,6 +676,7 @@ mod tests {
         args
     }
 
+    /// Returns the rows of the output for the tests.
     fn rows(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             StageData::Records(stream) => stream.collect_bounded(100).unwrap(),
@@ -654,6 +684,7 @@ mod tests {
         }
     }
 
+    /// Creates the locations of the project for the tests.
     fn project(dir: &Path) -> Locations {
         Locations {
             account_dir: None,
@@ -662,6 +693,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: list and show read the files of the project.
     #[test]
     fn list_and_show_read_the_files_of_the_project() {
         let dir = tempfile::tempdir().unwrap();
@@ -722,6 +754,7 @@ mod tests {
         assert_eq!(missing.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: save plans a new file and refuses to replace without overwrite.
     #[test]
     fn save_plans_a_new_file_and_refuses_to_replace_without_overwrite() {
         let dir = tempfile::tempdir().unwrap();
@@ -764,6 +797,7 @@ mod tests {
         assert_eq!(change.effect.action.as_deref(), Some("replace"));
     }
 
+    /// Covers the case: save refuses a bad name an empty program and a missing base.
     #[test]
     fn save_refuses_a_bad_name_an_empty_program_and_a_missing_base() {
         let dir = tempfile::tempdir().unwrap();
@@ -798,6 +832,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: remove deletes the file with its last recipe.
     #[test]
     fn remove_deletes_the_file_with_its_last_recipe() {
         let dir = tempfile::tempdir().unwrap();
@@ -838,6 +873,7 @@ mod tests {
         assert_eq!(missing.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: run that reaches the stage is refused.
     #[test]
     fn run_that_reaches_the_stage_is_refused() {
         let dir = tempfile::tempdir().unwrap();

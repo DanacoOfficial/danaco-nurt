@@ -95,12 +95,14 @@ mod tests {
 
     use super::*;
 
+    /// Completes the services with the defaults for the file system.
     fn complete_with(services: Services, fs: Option<&Arc<dyn Fs>>) -> Services {
         let clock: Arc<dyn Clock> = Arc::new(VirtualClock::new());
         let host: Arc<dyn Host> = Arc::new(TestHost::linux());
         complete(services, fs, &clock, &host, &Config::default())
     }
 
+    /// Covers the case: every group of the build registers its service.
     #[test]
     fn every_group_of_the_build_registers_its_service() {
         let fs: Arc<dyn Fs> = nurt_fs::system_fs();
@@ -119,6 +121,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the file listing needs a file system.
     #[test]
     fn the_file_listing_needs_a_file_system() {
         let services = complete_with(Services::new(), None);
@@ -126,6 +129,7 @@ mod tests {
         assert!(services.has(ServiceKind::Doc));
     }
 
+    /// Covers the case: a service given by the embedding application is kept.
     #[test]
     fn a_service_given_by_the_embedding_application_is_kept() {
         let given = Arc::new(CodeAnalysis::builtin());
