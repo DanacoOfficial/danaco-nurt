@@ -59,6 +59,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `if_match` accepts the first digits of the content hash, at least 8, with or
+  without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
+  refuses them with `E_INVALID_VALUE`.
 - `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
   of the form or every field of the records, the nearest first, and no longer
   only the eight nearest names; the list is the one of `usage` and of the
