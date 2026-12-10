@@ -465,6 +465,8 @@ impl Binder<'_> {
         self.defined.contains(name) || nurt_contracts::bound::SESSION_REFS.contains(&name)
     }
 
+    /// Checks one statement of an example: a compound assignment needs a
+    /// result that exists, and any other statement is checked as a pipeline.
     fn statement(&mut self, tokens: &[Token]) {
         if let Some(name) = compound_target(tokens) {
             if !self.is_defined(name) {
@@ -502,6 +504,9 @@ impl Binder<'_> {
         }
     }
 
+    /// Checks one stage of a pipeline against the catalog and returns the
+    /// kinds of records it outputs; a reference at the head of the pipeline
+    /// must name a known result or one of the facts of the session.
     fn stage(
         &mut self,
         stage: &Stage,

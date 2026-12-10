@@ -35,6 +35,7 @@ const RUNNING_JOBS: &str = "jobs state: running";
 pub(crate) struct Context;
 
 impl StageImpl for Context {
+    /// Describes the command as a source of records that takes no input.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: CONTEXT_COMMAND.to_owned(),
@@ -43,12 +44,16 @@ impl StageImpl for Context {
         }
     }
 
+    /// Returns the command as a stage that only reads.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Context {
+    /// Reads the facts kept for the session of the call and returns the
+    /// summary record; a call without a session or without a state directory
+    /// gets the summary of no facts, and the command never fails.
     fn execute<'a>(
         &'a self,
         _args: &'a BoundArgs,

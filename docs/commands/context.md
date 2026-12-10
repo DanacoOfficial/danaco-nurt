@@ -9,7 +9,7 @@ since: 0.1.10
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/commands/context.md -->
-<!-- Responsibility:   Documents context. -->
+<!-- Responsibility:   Reference of the `context` command: the summary of the facts of the session of the call. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.9, 2026-12-10 -->
