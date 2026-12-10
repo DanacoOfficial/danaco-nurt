@@ -79,7 +79,7 @@ PREFIX_STEPS = (
 RUST_STEPS = ("fmt", "clippy", "build", "test", "doctest")
 
 # Steps that a dependency change needs.
-DEPENDENCY_STEPS = ("deny", "advisories", "unused-dependencies", "duplicate-dependencies")
+DEPENDENCY_STEPS = ("deny", "advisories", "unused-dependencies", "duplicate-dependencies", "size-budget")
 
 # Steps that read the documentation and the generated files.
 DOCUMENTATION_STEPS = ("doc", "docgen-repository")

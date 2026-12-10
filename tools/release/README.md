@@ -254,19 +254,35 @@ To trust the signature on Windows, install the authority as administrator: `copy
 
 At its end `build-release.sh` prints on the standard error the summary of the run: the version and the exit code, the step that failed (the last message of the script) when the exit code is not 0, the seconds of every step (every `build <target>` and `pack <target>` message), the size of every file of the output directory, the content of `checksums.txt` (the sums of the artifacts) and the disk use. The standard error of the script is the log of the run, so the failing command is above the summary. After the summary the script removes the output directory permanently (not to the trash), also after an error, an interrupt or a termination, because the artifacts are read from the summary and published by the release command. `--keep-output` keeps the directory; the release command uses it until the artifacts are published and removes it itself.
 
+## size_budget.py
+
+```sh
+tools/release/size_budget.py archives DIR --version 0.1.10 [--require-all]
+tools/release/size_budget.py dependencies
+tools/release/size_budget.py snapshot
+```
+
+Keeps the size of a release and its dependencies inside the budget of `tools/release/size-budget.json`. `archives` compares the archives `nurt-<version>-<target>` and `nurt-lib-<version>-<target>` of a directory, and the files inside them that the budget names (`libnurt.so.1` of the gnu and Windows targets, `libnurt.a` of the musl targets), with the budget of their target, and prints a markdown table (size, baseline, budget, growth) that belongs in the description of a pull request that changes the size; `build-release.sh` runs it after the checksums and stops on an archive over the budget. `dependencies` counts the packages of the dependency tree (`cargo tree -p <crate> -e normal,build`, the lines without duplicates) of `nurt-ffi` and `nurt-cli` against the budget and checks that every direct external dependency of the workspace is in `baseline_dependencies` or in `added_dependencies` with a reason; it is the step `size-budget` of `tests/run-all.sh`. `snapshot` prints the direct external dependencies. The exit code is 0 inside the budget, 1 over it and 2 on a usage error.
+
+The budget is the baseline of the section below plus about 5%.
+
+### Raising a budget and adding a dependency
+
+A budget rises only in the pull request that states the growth (the table of `archives`) and the reason, and a new direct external dependency is added to `added_dependencies` with the reason in one sentence: what the code needs it for and why the code of the repository or a dependency that is already present does not do it. The step `size-budget` fails without the entry. The share of every dependency in the size of the library (`cargo bloat --crates`) is the item 8.10 and needs the program `cargo-bloat`.
+
 ## Baseline of the size of the release
 
 The sizes of the release 0.1.9 and of the dependency trees of the tree of 0.1.10 at the start of the release. A later release is compared with these values; the figures of 0.1.9 for the trees (636 packages of `nurt-ffi`, 703 of `nurt-cli`) were counted in another way and the figures here come from `cargo tree -p <crate> -e normal,build` with the lines counted once.
 
-| File | Baseline |
-|---|---|
-| `nurt-<version>-<target>` archive, every target | 50 to 55 MiB |
-| `nurt-lib-<version>-<target>` archive, gnu and Windows | 35 to 38 MiB |
-| `nurt-lib-<version>-<target>` archive, musl | 62 to 65 MiB |
-| `libnurt.so.1` without symbols (`.text` 70 MB, `.rodata` 38 MB, 29 functions `nurt_*`) | 117.7 MiB |
-| `libnurt.a` of a musl target | 304.5 MiB |
-| Packages of the tree of `nurt-ffi` (with `wasmtime`, `gix`, `russh`, `rustls`) | 653 |
-| Packages of the tree of `nurt-cli` | 720 |
+| File | Baseline | Budget |
+|---|---|---|
+| `nurt-<version>-<target>` archive, every target | 50 to 55 MiB | 58 MiB |
+| `nurt-lib-<version>-<target>` archive, gnu and Windows | 35 to 38 MiB | 40 MiB |
+| `nurt-lib-<version>-<target>` archive, musl | 62 to 65 MiB | 68 MiB |
+| `libnurt.so.1` without symbols (`.text` 70 MB, `.rodata` 38 MB, 29 functions `nurt_*`) | 117.7 MiB | 124 MiB |
+| `libnurt.a` of a musl target | 304.5 MiB | 320 MiB |
+| Packages of the tree of `nurt-ffi` (with `wasmtime`, `gix`, `russh`, `rustls`) | 653 | 670 |
+| Packages of the tree of `nurt-cli` | 720 | 740 |
 
 The macOS archives are built on a macOS runner by `release.yml` and have no baseline yet; the first release that measures them adds their entries.
 
