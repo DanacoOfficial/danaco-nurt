@@ -66,10 +66,12 @@ pub struct Snapshot {
     pub entries: Vec<Entry>,
 }
 
+/// Returns whether the snapshot is exhaustive by default.
 fn exhaustive_default() -> bool {
     true
 }
 
+/// Reports whether the snapshot lists every entry.
 fn is_exhaustive(value: &bool) -> bool {
     *value
 }
@@ -87,6 +89,7 @@ pub enum EntryType {
 }
 
 impl EntryType {
+    /// Returns the name of the entry kind.
     fn name(self) -> &'static str {
         match self {
             Self::File => "file",
@@ -181,6 +184,7 @@ impl Entry {
         }
     }
 
+    /// Returns the permission bits of the mode text.
     fn mode_bits(&self) -> Result<Option<u32>, SnapshotError> {
         let Some(mode) = &self.mode else {
             return Ok(None);
@@ -194,6 +198,7 @@ impl Entry {
         }
     }
 
+    /// Returns the modification time of the entry.
     fn mtime_value(&self) -> Result<Option<jiff::Timestamp>, SnapshotError> {
         let Some(mtime) = &self.mtime else {
             return Ok(None);
@@ -209,6 +214,7 @@ impl Entry {
         Ok(Some(timestamp))
     }
 
+    /// Creates the error of an invalid snapshot.
     fn invalid(&self, message: String) -> SnapshotError {
         SnapshotError::Invalid {
             path: self.path.clone(),
@@ -216,6 +222,7 @@ impl Entry {
         }
     }
 
+    /// Validates the snapshot.
     fn validate(&self) -> Result<(), SnapshotError> {
         validate_path(&self.path)?;
         let content = self.content_utf8.is_some() as u8 + self.content_base64.is_some() as u8;
@@ -241,6 +248,7 @@ impl Entry {
     }
 }
 
+/// Validates the path of an entry.
 fn validate_path(path: &str) -> Result<(), SnapshotError> {
     let invalid = path.is_empty()
         || path.contains('\\')
@@ -281,6 +289,7 @@ pub enum SnapshotError {
     },
 }
 
+/// Converts the input and output error into an error.
 fn io_error(path: &Path) -> impl FnOnce(std::io::Error) -> SnapshotError + '_ {
     move |source| SnapshotError::Io {
         path: path.to_path_buf(),
@@ -311,6 +320,7 @@ pub enum DifferenceKind {
 }
 
 impl std::fmt::Display for Difference {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let kind = match self.kind {
             DifferenceKind::Missing => "missing",
@@ -463,6 +473,7 @@ impl Snapshot {
         Ok(differences)
     }
 
+    /// Returns the entries that the snapshot does not list.
     fn extra_entries(&self, tree: &BTreeMap<String, Actual>) -> Vec<Difference> {
         let listed: BTreeSet<&str> = self.entries.iter().map(|e| e.path.as_str()).collect();
         tree.iter()
@@ -476,11 +487,13 @@ impl Snapshot {
     }
 }
 
+/// Converts the path into the native form of the platform.
 fn native_path(root: &Path, path: &str) -> PathBuf {
     path.split(SEPARATOR)
         .fold(root.to_path_buf(), |joined, segment| joined.join(segment))
 }
 
+/// Creates the entry on disk.
 fn create_entry(root: &Path, entry: &Entry) -> Result<(), SnapshotError> {
     let path = native_path(root, &entry.path);
     if let Some(parent) = path.parent() {
@@ -507,11 +520,13 @@ fn create_entry(root: &Path, entry: &Entry) -> Result<(), SnapshotError> {
     apply_mode(&path, entry.mode_bits()?)
 }
 
+/// Creates a symbolic link on disk.
 #[cfg(unix)]
 fn create_symlink(path: &Path, target: &str) -> Result<(), SnapshotError> {
     std::os::unix::fs::symlink(target, path).map_err(io_error(path))
 }
 
+/// Creates a symbolic link on disk.
 #[cfg(windows)]
 fn create_symlink(path: &Path, target: &str) -> Result<(), SnapshotError> {
     let native = target.replace(SEPARATOR, "\\");
@@ -523,6 +538,7 @@ fn create_symlink(path: &Path, target: &str) -> Result<(), SnapshotError> {
     }
 }
 
+/// Reports that symbolic links are not supported on the platform.
 #[cfg(not(any(unix, windows)))]
 fn create_symlink(path: &Path, _target: &str) -> Result<(), SnapshotError> {
     Err(SnapshotError::Io {
@@ -531,6 +547,7 @@ fn create_symlink(path: &Path, _target: &str) -> Result<(), SnapshotError> {
     })
 }
 
+/// Applies the mode to the path.
 #[cfg(unix)]
 fn apply_mode(path: &Path, mode: Option<u32>) -> Result<(), SnapshotError> {
     use std::os::unix::fs::PermissionsExt as _;
@@ -540,17 +557,20 @@ fn apply_mode(path: &Path, mode: Option<u32>) -> Result<(), SnapshotError> {
     fs::set_permissions(path, fs::Permissions::from_mode(mode)).map_err(io_error(path))
 }
 
+/// Ignores the mode because the platform has no permission bits.
 #[cfg(not(unix))]
 fn apply_mode(_path: &Path, _mode: Option<u32>) -> Result<(), SnapshotError> {
     Ok(())
 }
 
+/// Reads the mode of the path.
 #[cfg(unix)]
 fn read_mode(metadata: &fs::Metadata) -> Option<u32> {
     use std::os::unix::fs::PermissionsExt as _;
     Some(metadata.permissions().mode() & MODE_MASK)
 }
 
+/// Returns no mode because the platform has no permission bits.
 #[cfg(not(unix))]
 fn read_mode(_metadata: &fs::Metadata) -> Option<u32> {
     None
@@ -567,6 +587,7 @@ struct Actual {
 }
 
 impl Actual {
+    /// Converts the entry into its snapshot form.
     fn into_entry(self, path: String, modes: bool, mtimes: bool) -> Entry {
         let mut entry = match self.kind {
             EntryType::File => Entry::file(path, &self.content),
@@ -582,6 +603,7 @@ impl Actual {
         entry
     }
 
+    /// Describes how the entry differs from the expected one.
     fn differs_from(&self, expected: &Entry) -> Result<Option<String>, SnapshotError> {
         if self.kind != expected.kind {
             return Ok(Some(format!(
@@ -629,6 +651,7 @@ fn timestamp(time: SystemTime) -> Option<jiff::Timestamp> {
     jiff::Timestamp::from_second(i64::try_from(seconds).ok()?).ok()
 }
 
+/// Describes the difference of the content.
 fn content_detail(expected: &[u8], actual: &[u8]) -> String {
     match (std::str::from_utf8(expected), std::str::from_utf8(actual)) {
         (Ok(expected), Ok(actual)) => format!("content {actual:?} instead of {expected:?}"),
@@ -640,6 +663,7 @@ fn content_detail(expected: &[u8], actual: &[u8]) -> String {
     }
 }
 
+/// Reads the tree below the root into a snapshot.
 fn read_tree(root: &Path) -> Result<BTreeMap<String, Actual>, SnapshotError> {
     let mut tree = BTreeMap::new();
     read_dir_into(root, "", &mut tree)?;
@@ -668,6 +692,7 @@ fn name_text(name: &std::ffi::OsStr) -> String {
     }
 }
 
+/// Reads the directory into the snapshot.
 fn read_dir_into(
     dir: &Path,
     prefix: &str,
@@ -691,6 +716,7 @@ fn read_dir_into(
     Ok(empty)
 }
 
+/// Reads one entry of the tree.
 fn read_entry(
     path: &Path,
     relative: &str,
@@ -726,10 +752,12 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Creates a snapshot for the tests.
     fn snapshot(entries: Value) -> Snapshot {
         Snapshot::from_json(&json!({"format": FORMAT, "entries": entries})).unwrap()
     }
 
+    /// Covers the case: materialized snapshot has no differences.
     #[test]
     fn materialized_snapshot_has_no_differences() {
         let root = tempfile::tempdir().unwrap();
@@ -769,6 +797,7 @@ mod tests {
         assert_eq!(paths, vec!["a\u{FFFD}fe", "a\u{FFFD}ff", "\u{17c}.txt"]);
     }
 
+    /// Covers the case: diff reports missing changed and extra entries.
     #[test]
     fn diff_reports_missing_changed_and_extra_entries() {
         let root = tempfile::tempdir().unwrap();
@@ -803,6 +832,7 @@ mod tests {
         assert!(differences[3].to_string().starts_with("extra extra/x.txt"));
     }
 
+    /// Covers the case: non exhaustive snapshot ignores unlisted entries.
     #[test]
     fn non_exhaustive_snapshot_ignores_unlisted_entries() {
         let root = tempfile::tempdir().unwrap();
@@ -823,6 +853,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: binary difference names sizes.
     #[test]
     fn binary_difference_names_sizes() {
         assert_eq!(
@@ -831,6 +862,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: mtime difference is detected.
     #[test]
     fn mtime_difference_is_detected() {
         let root = tempfile::tempdir().unwrap();
@@ -850,6 +882,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: modes and symlinks round trip on unix.
     #[cfg(unix)]
     #[test]
     fn modes_and_symlinks_round_trip_on_unix() {
@@ -883,6 +916,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: directories without write permission still receive their children.
     #[cfg(unix)]
     #[test]
     fn directories_without_write_permission_still_receive_their_children() {
@@ -913,6 +947,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: invalid snapshots are rejected.
     #[test]
     fn invalid_snapshots_are_rejected() {
         let cases = [
@@ -938,6 +973,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: load reads files and reports errors.
     #[test]
     fn load_reads_files_and_reports_errors() {
         let dir = tempfile::tempdir().unwrap();

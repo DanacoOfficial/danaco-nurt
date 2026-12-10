@@ -54,6 +54,7 @@ pub struct SchemaSet {
 }
 
 impl std::fmt::Debug for SchemaSet {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SchemaSet")
             .field("names", &self.documents.keys().collect::<Vec<_>>())
@@ -61,10 +62,12 @@ impl std::fmt::Debug for SchemaSet {
     }
 }
 
+/// Creates the error of an invalid document.
 fn invalid(name: &str, error: impl std::fmt::Display) -> Error {
     Error::Invalid(format!("schema {name}: {error}"))
 }
 
+/// Returns the messages of the validation errors.
 fn messages(validator: &jsonschema::Validator, instance: &Value) -> Result<(), Vec<String>> {
     let errors: Vec<String> = validator
         .iter_errors(instance)
@@ -227,6 +230,7 @@ pub fn validate_metaschema(schema: &Value) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: every schema is a valid 2020 12 schema.
     #[test]
     fn every_schema_is_a_valid_2020_12_schema() {
         let set = SchemaSet::new().unwrap();
@@ -242,6 +246,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: snapshots follow the published schema.
     #[test]
     fn snapshots_follow_the_published_schema() {
         let set = SchemaSet::shared().unwrap();
@@ -261,6 +266,7 @@ mod tests {
         assert!(set.validate("fs-snapshot", &embedded).is_err());
     }
 
+    /// Covers the case: messages and results follow the protocol schema.
     #[test]
     fn messages_and_results_follow_the_protocol_schema() {
         let set = SchemaSet::shared().unwrap();
@@ -288,6 +294,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validation reports messages and unknown names.
     #[test]
     fn validation_reports_messages_and_unknown_names() {
         let set = SchemaSet::new().unwrap();

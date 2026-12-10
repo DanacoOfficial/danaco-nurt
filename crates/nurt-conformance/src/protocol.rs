@@ -259,6 +259,7 @@ mod tests {
     use super::*;
     use crate::schemas::SchemaSet;
 
+    /// Covers the case: status codes follow the status numbers.
     #[test]
     fn status_codes_follow_the_status_numbers() {
         assert_eq!(status_code(AbiStatus::Arg), -32003);
@@ -267,6 +268,7 @@ mod tests {
         assert_eq!(status_by_name("NURT_OK"), None);
     }
 
+    /// Covers the case: status errors are valid replies of the protocol schema.
     #[test]
     fn status_errors_are_valid_replies_of_the_protocol_schema() {
         let schemas = SchemaSet::shared().unwrap();
@@ -287,6 +289,7 @@ mod tests {
         assert_eq!(schemas.validate_message(&no_data), Ok(()));
     }
 
+    /// Covers the case: requests of every method follow the protocol schema.
     #[test]
     fn requests_of_every_method_follow_the_protocol_schema() {
         let schemas = SchemaSet::shared().unwrap();
@@ -316,6 +319,7 @@ mod tests {
         assert!(schemas.validate_message(&unknown).is_err());
     }
 
+    /// Covers the case: request identifiers become event text.
     #[test]
     fn request_identifiers_become_event_text() {
         assert_eq!(request_text(&json!(5)), json!("5"));
@@ -323,6 +327,7 @@ mod tests {
         assert_eq!(request_text(&Value::Null), Value::Null);
     }
 
+    /// Covers the case: program requests omit defaults.
     #[test]
     fn program_requests_omit_defaults() {
         assert_eq!(
@@ -347,6 +352,7 @@ mod tests {
         assert_eq!(scalar, json!(1));
     }
 
+    /// Covers the case: messages have the json rpc shape.
     #[test]
     fn messages_have_the_json_rpc_shape() {
         assert_eq!(request(3, "info", &json!({}))["jsonrpc"], "2.0");

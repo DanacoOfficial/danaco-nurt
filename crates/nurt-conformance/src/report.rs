@@ -175,6 +175,7 @@ pub struct Counts {
 }
 
 impl Counts {
+    /// Adds the status to the counters.
     fn add(&mut self, status: Status) {
         self.total += 1;
         match status {
@@ -298,6 +299,7 @@ impl ConformanceReport {
     }
 }
 
+/// Describes the failure as text.
 fn describe(failure: &Failure) -> String {
     let mut text = String::new();
     if let Some(step) = failure.step {
