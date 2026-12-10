@@ -39,12 +39,22 @@ fn is_job_notice(message: &Value) -> bool {
     message["method"] == "notifications/message" && message["params"]["logger"] == "nurt.job"
 }
 
+/// Text of the notification: the data itself for a start, the field `text`
+/// of the object for an end.
+fn text_of(message: &Value) -> String {
+    let data = &message["params"]["data"];
+    data.as_str()
+        .or_else(|| data["text"].as_str())
+        .unwrap()
+        .to_owned()
+}
+
 /// Texts of the notifications about jobs among the messages.
 fn texts(messages: &[Value]) -> Vec<String> {
     messages
         .iter()
         .filter(|message| is_job_notice(message))
-        .map(|message| message["params"]["data"].as_str().unwrap().to_owned())
+        .map(text_of)
         .collect()
 }
 
@@ -105,11 +115,38 @@ async fn a_job_that_outlives_the_call_is_announced_when_it_starts_and_when_it_fi
     };
     assert_eq!(message["params"]["level"], "notice");
     assert_eq!(message["params"]["logger"], "nurt.job");
-    let text = message["params"]["data"].as_str().unwrap();
+    let text = text_of(&message);
     assert_eq!(text, VERDICT);
     assert!(!text.contains('\n'));
     assert!(!text.contains("SECRET"), "{text}");
     assert!(quiet_notices(&mut client, 2).await.is_empty());
+}
+
+#[tokio::test]
+async fn the_notification_of_the_end_carries_the_result_of_the_job() {
+    let backend = MockBackend::notifying_jobs();
+    let mut client = started(&backend).await;
+    let (_, messages) = client.tool(1, "nurt", json!({"program": "job:j1"})).await;
+    assert_eq!(notices(&mut client, &messages, 1).await, ["j1 started"]);
+
+    backend.release_jobs();
+    let message = loop {
+        let message = client.recv().await;
+        if is_job_notice(&message) {
+            break message;
+        }
+    };
+    let data = &message["params"]["data"];
+    assert_eq!(data["job"], "j1");
+    assert_eq!(data["state"], "failed");
+    assert_eq!(data["exit_code"], 101);
+    assert_eq!(data["stdout_tail"], json!(["build finished"]));
+    assert_eq!(
+        data["stderr_tail"],
+        json!(["error[E0432]: unresolved import"])
+    );
+    assert_eq!(data["changes"], 2);
+    assert_eq!(data["op"], 7);
 }
 
 #[tokio::test]

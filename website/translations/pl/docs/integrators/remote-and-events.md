@@ -57,22 +57,25 @@ Zdalna instancja nie poprawia drzewa ponownie, więc uruchamiany jest program sp
 | `job.started` | `id`, `label`, `command` (lista łańcuchów), `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream` (`stdout`, `stderr`), `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `summary` |
+| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `summary`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 
 `summary` zdarzenia `job.finished` jest opcjonalne i zawiera werdykt zadania w jednym wierszu: identyfikator, końcowy stan zadania (`exited`, `failed`, `stopped`, `timed_out`, `stalled`, `limit` lub `lost`), kod zakończenia (`exit 101`) albo, dla zadania zakończonego sygnałem, sygnał (`signal kill`) oraz, gdy znaleziono wyjście rozpoznanego narzędzia, narzędzie z liczbami błędów i ostrzeżeń. Części są oddzielone ` · `, na przykład `j3 failed · exit 101 · cargo 3 errors, 1 warnings` lub `j4 exited · exit 0`. Klient, który pokazuje koniec zadania w tle, pokazuje ten wiersz zamiast odczytywać zadanie; `id` i `output_file` wskazują zadanie i jego plik wyjściowy. Pola nie ma w zdarzeniach wcześniejszych wersji, więc klient musi przyjmować zdarzenia bez niego.
 
+`stdout_tail` i `stderr_tail` zdarzenia `job.finished` zawierają ostatnie wiersze standardowego wyjścia i standardowego wyjścia błędów zadania (najwyżej 20 wierszy każde, najwyżej 8192 bajty tekstu łącznie); `op` jest numerem operacji dziennika, która zawiera zmiany plików zadania i którą przyjmuje `undo`. Trzech pól nie ma, gdy są puste, więc klient musi przyjmować zdarzenia bez nich.
+
 ### Powiadomienia o zadaniach w serwerze MCP {#notifications-about-jobs-in-the-mcp-server}
 
-Serwer MCP skrzynki `nurt-mcp` wysyła zdarzenia zadania do klienta, który je uruchomił, aby agent, który uruchomił zadanie w tle, dowiedział się o jego zakończeniu bez odpytywania. Włącza je ustawienie `mcp.notify_jobs` (wartość logiczna, domyślnie `false`, nie jest kluczem pliku projektu). Z włączonym ustawieniem:
+Serwer MCP skrzynki `nurt-mcp` wysyła zdarzenia zadania do klienta, który je uruchomił, aby agent, który uruchomił zadanie w tle, dowiedział się o jego zakończeniu bez odpytywania. Włącza je ustawienie `mcp.notify_jobs` (wartość logiczna, domyślnie `true`, nie jest kluczem pliku projektu) je włącza; `false` je wyłącza. Z włączonym ustawieniem:
 
 - `job.started` i `job.finished` zadania, które nadal działa w chwili powrotu wywołania, które je uruchomiło, są wysyłane jako `notifications/message` z rejestratorem `nurt.job` i poziomem `notice`, także po zakończeniu wywołania. Zadanie, które kończy się przed powrotem swojego wywołania, jest częścią wyniku wywołania i nie jest ogłaszane.
-- Tekst jest jednym wierszem o długości najwyżej 200 znaków, bez wyjścia programu: `<id> started` (z ` · <label>`, gdy program ma etykietę) oraz, dla zakończenia zadania, `summary` zdarzenia `job.finished` (`j3 failed · exit 101 · cargo 3 errors, 1 warnings`) albo, gdy zdarzenie go nie ma, identyfikator, końcowy stan i kod zakończenia lub sygnał (`j3 failed · exit 101`). `<id>` jest identyfikatorem zadania Nurt, na przykład `j3`; `jobs "j3" view: result` zwraca pełny wynik.
+- `data` zdarzenia `job.started` jest jednym wierszem o długości najwyżej 200 znaków: `<id> started` (z ` · <label>`, gdy program ma etykietę). `<id>` jest identyfikatorem zadania Nurt, na przykład `j3`.
+- `data` zdarzenia `job.finished` jest obiektem z wynikiem zadania, tak aby agent nie potrzebował kolejnego wywołania: `text` (werdykt o długości najwyżej 200 znaków: `summary` zdarzenia `job.finished`, na przykład `j3 failed · exit 101 · cargo 3 errors, 1 warnings`, albo, gdy zdarzenie go nie ma, identyfikator, końcowy stan i kod zakończenia lub sygnał, `j3 failed · exit 101`), `job` (identyfikator), `state` (`exited`, `failed`, `stopped`, `timed_out` lub `ended`), `exit_code`, `signal`, `stdout_tail` i `stderr_tail` (ostatnie wiersze strumieni: najwyżej 20 wierszy każdy i najwyżej 300 znaków w wierszu; dłuższy wiersz kończy się znakiem `…`), `changes` (liczba wykrytych zmian plików), `op` (numer operacji, który przyjmuje `undo`; `null`, gdy przebieg nie zapisał zmian) i `output_file`. `jobs "j3" view: result` zwraca pełny wynik.
 - Połączenie otrzymuje tylko zadania uruchomione przez nie: jedno połączenie stdio albo jedną sesję HTTP. W transporcie HTTP powiadomienia są wysyłane w strumieniu otwartym przez `GET /mcp`; sesja bez tego strumienia ich nie otrzymuje.
 - Powiadomienia są wysyłane do chwili, gdy klient wybierze poziom przez `logging/setLevel`; poziom wyższy niż `notice` je wtedy zatrzymuje. Zadanie, które kończy się po rozłączeniu klienta albo zamknięciu sesji, nie powoduje błędu ani opóźnienia.
 - Powiadomienie jest kolejkowane bez oczekiwania: klient, który nie czyta swoich powiadomień, traci nadmiarowe, nigdy wyniku wywołania.
 
-To, czy powiadomienie dociera do modelu, zależy od klienta MCP: wielu klientów zapisuje `notifications/message` w koszu dla użytkownika i nie dodaje go do kontekstu modelu. Przepływ, który nie może zależeć od klienta, odczytuje zadanie przez `jobs`.
+To, czy powiadomienie dociera do modelu, zależy od klienta MCP: wielu klientów zapisuje `notifications/message` w dzienniku dla użytkownika i nie dodaje go do kontekstu modelu. Przepływ, który nie może zależeć od klienta, odczytuje zadanie przez `jobs`.
 
 Powiadomienie w strumieniu `nurt serve`:
 

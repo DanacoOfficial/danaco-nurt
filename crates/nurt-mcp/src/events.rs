@@ -25,7 +25,9 @@
 //! `notice`, whether or not a request is in progress. A job that ends before
 //! its request does is part of the result of the request and is not
 //! announced. Only the jobs started through the connection are announced, so
-//! a connection never receives the notifications of another one.
+//! a connection never receives the notifications of another one. The `data`
+//! of the start is one line of text; the `data` of the end is the object of
+//! [`crate::job_result`] that carries the result of the job.
 
 // Logging notifications are deprecated in protocol revisions newer than the
 // ones this server negotiates; the revisions it serves still define them.
@@ -42,8 +44,11 @@ use rmcp::model::{
     LoggingLevel, LoggingMessageNotificationParam, ProgressNotificationParam, ProgressToken,
 };
 use rmcp::{Peer, RoleServer};
+use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
+
+use crate::job_result::finished_data;
 
 /// Number of events buffered between the engine and the client. Progress
 /// and log messages are advisory, so events beyond the buffer are dropped
@@ -151,7 +156,8 @@ impl RequestJobs {
                     return;
                 }
                 drop(state);
-                self.notices.finish(&finished.id, finished_text(finished));
+                let data = finished_data(finished, finished_text(finished));
+                self.notices.finish(&finished.id, data);
             }
             _ => {}
         }
@@ -173,7 +179,7 @@ impl RequestJobs {
 /// never waits and never fails: a notification that cannot be queued is
 /// dropped.
 pub(crate) struct JobNotices {
-    sender: mpsc::Sender<String>,
+    sender: mpsc::Sender<Value>,
     announced: Mutex<HashSet<String>>,
 }
 
@@ -189,24 +195,26 @@ impl JobNotices {
             announced.len() < OWNED_JOBS_LIMIT && announced.insert(id.to_owned())
         };
         if remembered {
-            self.queue(text);
+            self.queue(Value::String(text));
         }
     }
 
-    /// Queues the finish notification of a job that was announced.
-    fn finish(&self, id: &str, text: String) {
+    /// Queues the finish notification of a job that was announced; `data`
+    /// carries the result of the job.
+    fn finish(&self, id: &str, data: Value) {
         let announced = self
             .announced
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(id);
         if announced {
-            self.queue(text);
+            self.queue(data);
         }
     }
 
-    fn queue(&self, text: String) {
-        if self.sender.try_send(text).is_err() {
+    /// Queues the data of a notification without waiting.
+    fn queue(&self, data: Value) {
+        if self.sender.try_send(data).is_err() {
             tracing::debug!("job notification dropped: the buffer is full or the client is gone");
         }
     }
@@ -251,13 +259,13 @@ impl Drop for JobSubscription {
 async fn deliver_notices(
     peer: Peer<RoleServer>,
     threshold: Arc<LogThreshold>,
-    mut receiver: mpsc::Receiver<String>,
+    mut receiver: mpsc::Receiver<Value>,
 ) {
-    while let Some(text) = receiver.recv().await {
+    while let Some(data) = receiver.recv().await {
         if !threshold.admits_job_notice() {
             continue;
         }
-        let param = LoggingMessageNotificationParam::new(LoggingLevel::Notice, text.into())
+        let param = LoggingMessageNotificationParam::new(LoggingLevel::Notice, data)
             .with_logger(JOB_LOGGER);
         if let Err(error) = peer.notify_logging_message(param).await {
             tracing::debug!(%error, "job notification not sent; the client is gone");
@@ -273,7 +281,7 @@ fn one_line(text: &str) -> String {
 }
 
 /// Name of the final state of a job, as the verdict of the engine writes it.
-fn end_name(end: JobEnd) -> &'static str {
+pub(crate) fn end_name(end: JobEnd) -> &'static str {
     match end {
         JobEnd::Exited => "exited",
         JobEnd::Failed => "failed",

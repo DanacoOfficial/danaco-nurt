@@ -34,6 +34,10 @@ const MAX_DETAIL: usize = 120;
 /// Detail of the note when the replacement does not fit in one line.
 const POINTER: &str = "deprecated: shell; see `help skill: \"bash-migration\"`";
 
+/// Detail of the note when the line has no translation: the general
+/// replacement, a program started without a shell or a command of Nurt.
+const UNTRANSLATED: &str = "deprecated: shell; use: run [\"program\", \"argument\"] or a command of Nurt; see `help skill: \"bash-migration\"`";
+
 /// The shell a line is written for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Dialect {
@@ -68,7 +72,7 @@ fn detail_of(replacement: Option<String>) -> String {
                 text
             }
         }
-        None => DETAIL.to_owned(),
+        None => UNTRANSLATED.to_owned(),
     }
 }
 
@@ -214,15 +218,20 @@ fn replacement(dialect: Dialect, line: &str) -> Option<String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Dialect, MAX_DETAIL, POINTER, detail_of, explicit_shell};
+    use super::{Dialect, MAX_DETAIL, POINTER, UNTRANSLATED, detail_of, explicit_shell};
 
+    /// Checks the detail of the note: the program of Nurt when it fits in one
+    /// line, the pointer when it does not, and the general replacement when
+    /// the line has no translation.
     #[test]
     fn the_detail_names_the_replacement_only_when_it_fits_in_one_line() {
         assert_eq!(
             detail_of(Some("list \"/tmp\"".to_owned())),
             "deprecated: shell; use: list \"/tmp\""
         );
-        assert_eq!(detail_of(None), "deprecated: shell");
+        assert_eq!(detail_of(None), UNTRANSLATED);
+        assert!(UNTRANSLATED.starts_with("deprecated: shell; use: "));
+        assert!(UNTRANSLATED.chars().count() <= MAX_DETAIL);
         let long = "x".repeat(MAX_DETAIL);
         assert_eq!(detail_of(Some(long)), POINTER);
         assert_eq!(detail_of(Some("a\nb".to_owned())), POINTER);

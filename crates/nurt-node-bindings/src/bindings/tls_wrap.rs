@@ -364,8 +364,14 @@ class TLSWrap {
     throw notImplemented('TLSWrap.renegotiate');
   }
 
-  exportKeyingMaterial() {
-    throw notImplemented('TLSWrap.exportKeyingMaterial');
+  exportKeyingMaterial(length, label, context) {
+    const material = this._engine.exportKeyingMaterial(length, label, context);
+    if (material === null) {
+      const error = new Error('TLS socket connection must be securely established');
+      error.code = 'ERR_TLS_INVALID_STATE';
+      throw error;
+    }
+    return material;
   }
 
   getALPNNegotiatedProtocol() {
