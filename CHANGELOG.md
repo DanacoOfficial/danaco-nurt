@@ -284,6 +284,9 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- The text of the result of `recipe save` and `recipe remove` names the recipe
+  file by its absolute path, also when the file lies in `base`, instead of a
+  path relative to `base` such as `.nurt.recipes.toml`.
 - `copy` of a file keeps the permission bits of the source whatever the umask
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and

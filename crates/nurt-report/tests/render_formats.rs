@@ -1173,6 +1173,25 @@ fn rows_of_two_kinds_are_written_as_two_tables() {
     assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
 }
 
+/// The file of the recipes keeps its absolute path under `base`, and the file
+/// of another command is written relative to `base`.
+#[test]
+fn the_file_of_the_recipes_is_written_with_its_absolute_path() {
+    let with_base = |kind: &str| {
+        let mut report = Report::new(ReportStatus::Ok, kind);
+        report
+            .changes
+            .push(Change::new("/srv/app/.nurt.recipes.toml", ChangeAction::Create));
+        let options = RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            ..RenderOptions::default()
+        };
+        render(&report, &options)
+    };
+    assert!(with_base("recipe").contains("/srv/app/.nurt.recipes.toml"));
+    assert!(!with_base("write").contains("/srv/app/.nurt.recipes.toml"));
+}
+
 fn read_report(kind: &str, record_type: RecordKind, rows: Vec<Record>) -> Report {
     let mut report = Report::new(ReportStatus::Ok, kind);
     report.records = Some(RecordsPage {
