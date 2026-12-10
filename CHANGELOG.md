@@ -68,6 +68,10 @@ their own version numbers, described in the specification.
   passed in some runs and did not in others, with the numbers of runs) and
   `flaky`. `timeout` limits each run and `wait` the whole call; a run that is
   still going when `wait` ends continues as a job that runs the rest.
+- `diff` has the parameters `stat` and `ignore_moved` of `git.diff`: with
+  `stat: true` it returns one `change` record with the numbers of added and
+  removed lines for each file, and with `ignore_moved: true` it leaves out the
+  hunks that only move blocks of lines within a file.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

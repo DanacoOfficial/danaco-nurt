@@ -20,7 +20,7 @@ reversibility = "read"
 effect = "read"
 implementation = "builtin"
 input = ["none", "entry", "content"]
-output = ["hunk"]
+output = ["hunk", "change"]
 summary = "Compare two files, or the input with a file or named result, and return the differences as hunks."
 
 [[command.param]]
@@ -54,12 +54,24 @@ type = "bool"
 default = "false"
 summary = "Ignore changes in whitespace."
 
+[[command.param]]
+name = "stat"
+type = "bool"
+default = "false"
+summary = "Only the numbers of added and removed lines of each file, as change records."
+
+[[command.param]]
+name = "ignore_moved"
+type = "bool"
+default = "false"
+summary = "Leave out the hunks that only move blocks of lines within a file."
+
 [[command.form]]
 name = "source"
 input = ["none"]
 positional = ["from", "to"]
 required = ["from", "to"]
-params = ["from", "to", "context", "ignore_whitespace"]
+params = ["from", "to", "context", "ignore_whitespace", "stat", "ignore_moved"]
 summary = "Compare the two files given by from and to."
 
 [[command.form]]
@@ -67,7 +79,7 @@ name = "stage"
 input = ["entry", "content"]
 positional = ["against"]
 required = ["against"]
-params = ["against", "context", "ignore_whitespace"]
+params = ["against", "context", "ignore_whitespace", "stat", "ignore_moved"]
 summary = "Compare each input file or content with against."
 
 [[command]]
