@@ -22,6 +22,8 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `effect` record has the field `path`, the path of the target of an effect
+  that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
   sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
   and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
@@ -65,6 +67,13 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `if_match` accepts the first digits of the content hash, at least 8, with or
+  without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
+  refuses them with `E_INVALID_VALUE`.
+- `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
+  of the form or every field of the records, the nearest first, and no longer
+  only the eight nearest names; the list is the one of `usage` and of the
+  message.
 - The library `nurt-archive` has no error `Unsupported` ("archives are not
   supported by this build"): every format of `archive.list`, `archive.extract`
   and `archive.create` is built into every build, so no build could raise it.

@@ -30,6 +30,7 @@ use nurt_contracts::report::{
     Correction, FLAG_DIRECTORY, IrreversibleEntry, NotableEntry, tree_counts,
 };
 use nurt_contracts::stage::{BoundArgs, EffectOutcome, EffectPlan, ElevatedRun, ExecCtx, ExecStep};
+use nurt_contracts::value::{RecordKind, Value};
 use serde_json::json;
 
 use crate::flow::at_step;
@@ -297,10 +298,11 @@ pub(crate) fn apply_effect(
         irreversible,
         detached,
     } = outcome;
-    let records = match ResultData::collect(output.into(), ctx.limits().max_records) {
+    let mut records = match ResultData::collect(output.into(), ctx.limits().max_records) {
         Ok(records) => records,
         Err(error) => return Err(roll_back(tx, error, ctx)),
     };
+    add_target_path(&mut records);
     let handle = tx
         .commit()
         .map_err(|error| at_step(error, ExecStep::Apply))?;
@@ -313,6 +315,28 @@ pub(crate) fn apply_effect(
         detached,
         stopped: None,
     })
+}
+
+/// Gives every `effect` record that holds exactly one change the field `path`
+/// of that change, so that a later stage can select the target of the effect;
+/// a record that already has a `path` and a record of several changes stay as
+/// they are.
+fn add_target_path(records: &mut ResultData) {
+    for record in &mut records.records {
+        if record.kind != RecordKind::Effect || record.get("path").is_some() {
+            continue;
+        }
+        let path = match record.get("changes") {
+            Some(Value::List(changes)) => match changes.as_slice() {
+                [Value::Record(change)] => change.get("path").cloned(),
+                _ => None,
+            },
+            _ => None,
+        };
+        if let Some(path) = path {
+            record.set("path", path);
+        }
+    }
 }
 
 /// Applies an effect in the transaction of a control construct. The
@@ -336,8 +360,9 @@ pub(crate) fn apply_effect_in(
     } = effect
         .apply(args, plan, &mut guard, ctx)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
-    let records = ResultData::collect(output.into(), ctx.limits().max_records)
+    let mut records = ResultData::collect(output.into(), ctx.limits().max_records)
         .map_err(|error| at_step(error, ExecStep::Apply))?;
+    add_target_path(&mut records);
     Ok(AppliedEffect {
         records,
         handle: None,
@@ -529,6 +554,29 @@ mod tests {
         assert!(!facts[1].replaced_existing);
         assert_eq!(facts[2].entry, None);
         assert!(facts[2].replaced_existing);
+    }
+
+    /// Checks that an effect of one change gets the path of that change and an effect of two changes gets none.
+    #[test]
+    fn an_effect_of_one_change_carries_the_path_of_its_target() {
+        let effect = |paths: &[&str]| {
+            let changes = paths
+                .iter()
+                .map(|path| {
+                    let change = Change::new(nurt_testkit::paths::abs(path), ChangeAction::Modify);
+                    Value::Record(nurt_contracts::value::Record::from(change))
+                })
+                .collect();
+            nurt_contracts::value::Record::new(RecordKind::Effect)
+                .with("changes", Value::List(changes))
+        };
+        let mut data = ResultData::from_records(vec![effect(&["/a"]), effect(&["/a", "/b"])]);
+        add_target_path(&mut data);
+        assert_eq!(
+            data.records[0].get("path").and_then(Value::as_str),
+            Some("/a")
+        );
+        assert!(data.records[1].get("path").is_none());
     }
 
     /// Checks that notes give the kind and the content of a directory without a trash target.

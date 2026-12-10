@@ -678,6 +678,9 @@ record_struct! {
         op: Option<u64>,
         /// Number of targets.
         targets: Option<u64>,
+        /// Path of the target; present when the effect changed exactly one
+        /// file, so that a later stage can select it (`select path`).
+        path: Option<Path>,
         /// Counters of the summary, for example `files_modified`.
         summary: Option<IndexMap<String, u64>>,
         /// Changed files.

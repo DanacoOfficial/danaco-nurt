@@ -10683,6 +10683,17 @@
           "minimum": 0,
           "description": "Number of targets."
         },
+        "path": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Path"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Path of the target; present when the effect changed exactly one\nfile, so that a later stage can select it (`select path`)."
+        },
         "summary": {
           "type": [
             "object",
