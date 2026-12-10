@@ -137,10 +137,12 @@ mod tests {
 
     use super::ExtLocations;
 
+    /// Returns the configuration root used by the tests.
     fn root() -> PathBuf {
         std::env::temp_dir().join("nurt-config")
     }
 
+    /// Covers the case: configured directory is resolved against the configuration directory.
     #[test]
     fn configured_directory_is_resolved_against_the_configuration_directory() {
         let mut config = ExtConfig::default();
@@ -156,6 +158,7 @@ mod tests {
         assert_eq!(locations.dir(), absolute);
     }
 
+    /// Covers the case: invalid settings are rejected.
     #[test]
     fn invalid_settings_are_rejected() {
         let mut config = ExtConfig::default();
@@ -166,6 +169,7 @@ mod tests {
         assert_eq!(empty.unwrap_err().code(), ErrorCode::Config);
     }
 
+    /// Covers the case: extension directories stay inside the location.
     #[test]
     fn extension_directories_stay_inside_the_location() {
         let locations = ExtLocations::new(root()).with_native(false);

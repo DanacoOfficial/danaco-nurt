@@ -79,6 +79,7 @@ enum GuestLogLevel {
 }
 
 impl From<GuestLogLevel> for LogLevel {
+    /// Converts the level of a guest log into the severity of an event.
     fn from(level: GuestLogLevel) -> Self {
         match level {
             GuestLogLevel::Error => Self::Error,
@@ -106,6 +107,7 @@ struct HostState {
 }
 
 impl HostState {
+    /// Records the problem and returns the failure reported to the guest.
     fn refuse(&mut self, problem: Error) -> Failure {
         let failure = Failure {
             code: problem.code().as_str().to_owned(),
@@ -117,11 +119,13 @@ impl HostState {
         failure
     }
 
+    /// Reads the file for the guest and reports a refusal as a failure.
     fn read_file(&mut self, path: &str) -> std::result::Result<Vec<u8>, Failure> {
         self.try_read_file(path)
             .map_err(|problem| self.refuse(problem))
     }
 
+    /// Reads the file when the permissions allow it.
     fn try_read_file(&self, path: &str) -> Result<Vec<u8>> {
         let fs = self.ctx.require_fs()?;
         let path = self.policy.check_read(path, fs)?;
@@ -140,11 +144,13 @@ impl HostState {
         Ok(content)
     }
 
+    /// Lists the directory for the guest and reports a refusal as a failure.
     fn list_dir(&mut self, path: &str) -> std::result::Result<Vec<String>, Failure> {
         self.try_list_dir(path)
             .map_err(|problem| self.refuse(problem))
     }
 
+    /// Lists the directory when the permissions allow it.
     fn try_list_dir(&self, path: &str) -> Result<Vec<String>> {
         let fs = self.ctx.require_fs()?;
         let path = self.policy.check_read(path, fs)?;
@@ -156,6 +162,7 @@ impl HostState {
         Ok(names)
     }
 
+    /// Writes the file for the guest and reports a refusal as a failure.
     fn write_file(&mut self, path: &str, content: Vec<u8>) -> std::result::Result<(), Failure> {
         match self.try_write_file(path, content.len()) {
             Ok(path) => {
@@ -169,6 +176,7 @@ impl HostState {
         }
     }
 
+    /// Checks the permissions and the size and returns the target of the write.
     fn try_write_file(&self, path: &str, size: usize) -> Result<nurt_contracts::fs::AbsPath> {
         if !self.writes_allowed {
             return Err(error(
@@ -195,6 +203,7 @@ impl HostState {
         self.policy.check_write(path, self.ctx.require_fs()?)
     }
 
+    /// Emits the log event of the guest.
     fn log(&self, level: GuestLogLevel, message: String) {
         self.ctx.emit(Event::Log(LogEvent {
             level: level.into(),
@@ -204,6 +213,7 @@ impl HostState {
     }
 }
 
+/// Creates the linker with the functions that the host provides to guests.
 fn host_linker(engine: &Engine) -> wasmtime::Result<Linker<HostState>> {
     let mut linker = Linker::new(engine);
     {
@@ -254,6 +264,7 @@ pub struct WasmHost {
 }
 
 impl fmt::Debug for WasmHost {
+    /// Writes the debug form of the host state.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WasmHost")
             .field("fuel", &self.fuel)
@@ -347,6 +358,7 @@ pub struct WasmExtension {
 }
 
 impl fmt::Debug for WasmExtension {
+    /// Writes the debug form of the engine.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("WasmExtension")
             .field("name", &self.name)
@@ -365,6 +377,7 @@ impl WasmExtension {
         &self.name
     }
 
+    /// Creates the error of a guest command that failed.
     fn failure(command: &str, problem: &wasmtime::Error) -> Error {
         if matches!(problem.downcast_ref::<Trap>(), Some(Trap::OutOfFuel)) {
             return error(
@@ -375,6 +388,7 @@ impl WasmExtension {
         stage_failed(command, format!("{problem:#}"))
     }
 
+    /// Creates the error of an export that the guest does not provide.
     fn missing_export(&self, item: &str) -> Error {
         error(
             ErrorCode::Catalog,
@@ -387,6 +401,7 @@ impl WasmExtension {
 }
 
 impl ExtRuntime for WasmExtension {
+    /// Runs the guest command with the arguments of the call.
     fn run(&self, call: GuestCall<'_>, ctx: &ExecCtx) -> Result<GuestOutput> {
         let command = call.command;
         let state = HostState {

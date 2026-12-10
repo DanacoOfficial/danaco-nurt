@@ -46,6 +46,7 @@ pub(crate) fn stage_failed(command: &str, message: impl std::fmt::Display) -> Er
 }
 
 impl From<ManifestError> for Error {
+    /// Converts a manifest problem into a catalog error.
     fn from(problem: ManifestError) -> Self {
         Error::new(ErrorCode::Catalog, problem.to_string())
             .with_detail("file", serde_json::Value::from(MANIFEST_FILE))
