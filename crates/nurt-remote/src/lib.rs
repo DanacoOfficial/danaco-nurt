@@ -26,6 +26,7 @@
 //! | [`protocol`] | the messages of `nurt serve` and the reading of its answer |
 //! | [`ssh`] | the command line of `ssh` and its run |
 //! | [`psrp`] | the messages of the PowerShell remoting protocol |
+//! | [`psrp_run`] | the run of a script in a PowerShell runspace of a host |
 //! | [`winrm`] | the messages of WS-Management and the run of a command |
 //! | [`ntlm`] | NTLM version 2 for the authentication of WinRM |
 //! | [`tls`] | the HTTP connection over TLS that NTLM needs |
@@ -39,6 +40,7 @@ pub mod args;
 pub mod ntlm;
 pub mod protocol;
 pub mod psrp;
+pub mod psrp_run;
 pub mod ssh;
 pub mod stages;
 pub mod tls;

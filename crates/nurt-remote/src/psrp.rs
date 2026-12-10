@@ -224,6 +224,8 @@ impl Reassembler {
     }
 }
 
+/// The text of `text` for the content of an element of CLIXML: the markup
+/// characters are escaped and a line break becomes the escape `_x000D_`.
 fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
