@@ -81,6 +81,7 @@ mod parse;
 mod scope;
 mod session;
 mod streams;
+mod workflow;
 
 pub use crate::cmdlet::{
     BoundParameters, Cmdlet, CmdletContext, CmdletInfo, CmdletInstance, ParameterSpec, Platforms,

@@ -303,8 +303,8 @@ pub enum StatementAst {
     Using(UsingStatementAst),
     /// `data { … }`.
     Data(DataStatementAst),
-    /// A statement block without a keyword: the body of `parallel` or
-    /// `sequence` (workflow only, rejected at run time).
+    /// `parallel`, `sequence` or `InlineScript` with its statement block
+    /// (workflow only).
     Block(BlockStatementAst),
     /// `configuration` (desired state configuration, rejected at run time).
     Configuration(ConfigurationDefinitionAst),
@@ -660,7 +660,7 @@ pub struct ForEachStatementAst {
     pub label: Option<String>,
     /// Loop variable.
     pub variable: VariableExpressionAst,
-    /// `-Parallel` (workflow only, rejected at run time).
+    /// `-Parallel` (workflow only).
     pub parallel: bool,
     /// `-ThrottleLimit` value (workflow only).
     pub throttle_limit: Option<ExpressionAst>,
@@ -798,7 +798,7 @@ pub struct FunctionDefinitionAst {
     pub name: String,
     /// Whether the keyword was `filter`.
     pub is_filter: bool,
-    /// Whether the keyword was `workflow` (rejected at run time).
+    /// Whether the keyword was `workflow`.
     pub is_workflow: bool,
     /// Parameters written in parentheses after the name.
     pub parameters: Vec<ParameterAst>,
@@ -965,9 +965,12 @@ pub enum BlockStatementKind {
     Parallel,
     /// `sequence`.
     Sequence,
+    /// `InlineScript`.
+    InlineScript,
 }
 
-/// `parallel { }` or `sequence { }`: `BlockStatementAst` (workflow only).
+/// `parallel { }`, `sequence { }` or `InlineScript { }`:
+/// `BlockStatementAst` (workflow only).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockStatementAst {
     /// Extent of the statement.

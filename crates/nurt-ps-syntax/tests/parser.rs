@@ -1149,11 +1149,7 @@ const FAILURES: &[Case] = &[
     case!("foo > ", [], ["MissingFileSpecification"]),
     case!("echo 1 | 2", [], ["ExpressionsMustBeFirstInPipeline"]),
     case!("switch ($x) { 1 }", [], ["MissingStatementBlock"]),
-    case!(
-        "workflow w { }",
-        [],
-        ["WorkflowNotSupportedInPowerShellCore"]
-    ),
+    case!("workflow w { parallel { 1 } }", ["BlockStatementAst"], []),
     case!("1 }\n2", [], ["UnexpectedToken"]),
     case!("foo -Name:", [], ["ParameterRequiresArgument"]),
     case!("$x = 1; $y = ", [], ["MissingExpressionAfterOperator"]),
