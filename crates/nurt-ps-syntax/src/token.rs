@@ -296,7 +296,7 @@ pub enum TokenKind {
     Var,
     /// Keyword `while`.
     While,
-    /// Keyword `workflow` (parsed and rejected as in PowerShell 7).
+    /// Keyword `workflow`.
     Workflow,
     /// Keyword `parallel` (workflow only).
     Parallel,
