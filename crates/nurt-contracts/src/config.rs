@@ -982,7 +982,7 @@ fixed_schema!(
     })
 );
 
-/// Handling of an operation larger than the size budget of the log.
+/// Handling of an operation larger than the size budget of the trash.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Oversize {

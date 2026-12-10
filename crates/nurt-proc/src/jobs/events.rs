@@ -151,8 +151,39 @@ pub(crate) fn started(job: &Job) -> Event {
     })
 }
 
-/// Event of a finished job.
-pub(crate) fn finished(job: &Job) -> Event {
+/// Number of the last lines of each stream that the event of a finished job
+/// carries.
+const FINISHED_TAIL_LINES: u32 = 20;
+
+/// Bytes of text that the end of the output in the event of a finished job
+/// holds, both streams together.
+const FINISHED_TAIL_BYTES: u32 = 8192;
+
+/// Last lines of the standard output and of the standard error of a finished
+/// job; both are empty when the output cannot be read.
+fn output_tails(job: &Job, store: Option<&dyn OutputStore>) -> (Vec<String>, Vec<String>) {
+    let Some(store) = store else {
+        return (Vec::new(), Vec::new());
+    };
+    let view = OutputView {
+        show: ShowMode::Both,
+        tail: Some(FINISHED_TAIL_LINES),
+        max_bytes: FINISHED_TAIL_BYTES,
+        ..OutputView::default()
+    };
+    let exit_code = job.exit_code.and_then(|code| i32::try_from(code).ok());
+    match store.render(&view, exit_code) {
+        Ok(output) => (
+            output.stdout.lines().map(str::to_owned).collect(),
+            output.stderr.lines().map(str::to_owned).collect(),
+        ),
+        Err(_) => (Vec::new(), Vec::new()),
+    }
+}
+
+/// Event of a finished job; `store` supplies the end of its output.
+pub(crate) fn finished(job: &Job, store: Option<&dyn OutputStore>) -> Event {
+    let (stdout_tail, stderr_tail) = output_tails(job, store);
     Event::JobFinished(JobFinished {
         id: job.id.clone(),
         state: job_end(job.state),
@@ -168,6 +199,9 @@ pub(crate) fn finished(job: &Job) -> Event {
             u64::try_from(changes.len()).unwrap_or(u64::MAX)
         }),
         summary: Some(verdict(job)),
+        stdout_tail,
+        stderr_tail,
+        op: job.op,
     })
 }
 

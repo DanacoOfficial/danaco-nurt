@@ -64,6 +64,16 @@ their own version numbers, described in the specification.
   entries and the directories of version control (`.git`, `.hg`, `.svn`)
   unless `hidden: true` is given; the default of `hidden` of `rename` is
   `false`.
+- The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call without a
+  setting. `mcp.notify_jobs = false` turns the notifications off.
+- The notification `job.finished` of the MCP server carries the result of the
+  job: its `data` is an object with the verdict (`text`), the state, the exit
+  code, the signal, the last lines of the standard output and of the standard
+  error (`stdout_tail`, `stderr_tail`), the number of the detected changes, the
+  number of the operation that `undo` takes (`op`) and the output file. The event
+  `job.finished` of `nurt serve` has the optional fields `stdout_tail`,
+  `stderr_tail` and `op`.
 - The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
   `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
   `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,

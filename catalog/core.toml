@@ -1414,7 +1414,7 @@ effect = "local"
 implementation = "builtin"
 input = ["none", "entry"]
 output = ["effect"]
-summary = "Permanently remove files and directory trees without keeping them in the trash, after a preview and a confirmation."
+summary = "Permanently remove files and directory trees without keeping them in the trash, in one call."
 reversibility_note = "Erased files and directories are not kept anywhere and `undo` cannot bring them back; the log records only the operation."
 
 [[command.param]]
@@ -1428,7 +1428,7 @@ summary = "Absolute paths to erase in the source form; directories are erased re
 [[command.param]]
 name = "confirm"
 type = "text"
-summary = "Confirmation token of the preview of the same targets; without it nothing is erased and the call returns E_CONFIRM with the token."
+summary = "Optional token of the same targets; a token that does not match them erases nothing and the call returns E_CONFIRM with the current token."
 
 [[command.param]]
 name = "one_filesystem"
@@ -2465,6 +2465,16 @@ name = "full_lines"
 type = "bool"
 default = "false"
 summary = "Read the lines of the last shown part that were cut, whole."
+
+[[command]]
+name = "context"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Summarize the facts of the session: the last result, the files changed, the calls that failed and the jobs that run."
 
 [[command]]
 name = "undo"

@@ -355,7 +355,8 @@ impl EffectStage for RunStage {
 
 /// Entry of the plan for a program that removes or overwrites paths outside the
 /// watched directories that are too large or protected to be recorded: the
-/// call needs an approval, because `undo` cannot bring the change back.
+/// report marks the call irreversible, because `undo` cannot bring the change
+/// back.
 fn unrecorded_entry(paths: &[std::path::PathBuf]) -> IrreversibleEntry {
     let listed: Vec<String> = paths
         .iter()

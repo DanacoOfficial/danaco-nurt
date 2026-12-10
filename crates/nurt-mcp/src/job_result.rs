@@ -1,0 +1,139 @@
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// https://github.com/DanacoOfficial | support@danaco-group.pl
+//
+// Module:           nurt-mcp::job_result
+// Responsibility:   Data of the notification about a finished job: state, exit code, end of the output, changes and operation.
+// Dependencies:     nurt_contracts, serde_json
+// Author:           Danaco Official
+// Version:          0.1.9, 2026-12-10
+// License:          see the LICENSE file or https://www.danaco-group.pl
+
+//! Data of the notification about a finished job.
+//!
+//! The `data` of the notification `notifications/message` of the logger
+//! `nurt.job` about a finished job is an object with the fields `text` (the
+//! line of the verdict), `job`, `state`, `exit_code`, `signal`,
+//! `stdout_tail`, `stderr_tail`, `changes`, `op` and `output_file`, so that
+//! an agent learns the result of a background job without reading the job.
+//! The end of the output is bounded: at most [`TAIL_LINES`] lines of each
+//! stream and [`LINE_CHARS`] characters of a line.
+
+use nurt_contracts::stage::JobFinished;
+use serde_json::{Value, json};
+
+use crate::events::end_name;
+
+/// Largest number of lines of one stream in the notification; the last
+/// lines are kept.
+const TAIL_LINES: usize = 20;
+
+/// Largest number of characters of one line of the output in the
+/// notification; a longer line is cut and ends with `…`.
+const LINE_CHARS: usize = 300;
+
+/// The last lines of a stream, each cut to [`LINE_CHARS`] characters.
+fn bounded_tail(lines: &[String]) -> Vec<String> {
+    let skipped = lines.len().saturating_sub(TAIL_LINES);
+    lines
+        .iter()
+        .skip(skipped)
+        .map(|line| {
+            if line.chars().count() > LINE_CHARS {
+                let cut: String = line.chars().take(LINE_CHARS).collect();
+                format!("{cut}…")
+            } else {
+                line.clone()
+            }
+        })
+        .collect()
+}
+
+/// Data of the notification about the finished job: `text` is the one line
+/// of the verdict, the other fields carry the result of the job.
+pub(crate) fn finished_data(finished: &JobFinished, text: String) -> Value {
+    json!({
+        "text": text,
+        "job": finished.id,
+        "state": end_name(finished.state),
+        "exit_code": finished.exit_code,
+        "signal": finished.signal,
+        "stdout_tail": bounded_tail(&finished.stdout_tail),
+        "stderr_tail": bounded_tail(&finished.stderr_tail),
+        "changes": finished.changes,
+        "op": finished.op,
+        "output_file": finished.output_file,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use nurt_contracts::stage::{JobEnd, JobFinished};
+    use nurt_contracts::value::Duration;
+    use serde_json::json;
+
+    use super::{LINE_CHARS, TAIL_LINES, finished_data};
+
+    /// A failed job whose streams hold `stdout` and `stderr`.
+    fn finished(stdout: Vec<String>, stderr: Vec<String>) -> JobFinished {
+        JobFinished {
+            id: "j3".to_owned(),
+            state: JobEnd::Failed,
+            exit_code: Some(101),
+            signal: None,
+            elapsed: Duration::from_millis(1500),
+            output_file: None,
+            changes: 2,
+            summary: None,
+            stdout_tail: stdout,
+            stderr_tail: stderr,
+            op: Some(7),
+        }
+    }
+
+    /// The data of a finished job holds every field of its result.
+    #[test]
+    fn the_data_carries_the_result_of_the_job() {
+        let data = finished_data(
+            &finished(vec!["built".to_owned()], vec!["error".to_owned()]),
+            "j3 failed · exit 101".to_owned(),
+        );
+        assert_eq!(
+            data,
+            json!({
+                "text": "j3 failed · exit 101",
+                "job": "j3",
+                "state": "failed",
+                "exit_code": 101,
+                "signal": null,
+                "stdout_tail": ["built"],
+                "stderr_tail": ["error"],
+                "changes": 2,
+                "op": 7,
+                "output_file": null,
+            })
+        );
+    }
+
+    /// The end of the output keeps the last lines and cuts a long line.
+    #[test]
+    fn the_end_of_the_output_is_bounded() {
+        let lines = (0..TAIL_LINES + 5)
+            .map(|number| format!("line {number}"))
+            .collect();
+        let long = "x".repeat(LINE_CHARS + 10);
+        let data = finished_data(&finished(lines, vec![long]), String::new());
+        assert_eq!(
+            data["stdout_tail"].as_array().map(Vec::len),
+            Some(TAIL_LINES)
+        );
+        assert_eq!(data["stdout_tail"][0], "line 5");
+        let cut = data["stderr_tail"][0].as_str().unwrap_or_default();
+        assert_eq!(cut.chars().count(), LINE_CHARS + 1);
+        assert!(cut.ends_with('…'));
+    }
+}
+
+// Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+// Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+// Support: support@danaco-group.pl

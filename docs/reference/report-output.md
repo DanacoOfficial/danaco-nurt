@@ -86,7 +86,7 @@ OK remove · nothing matched
 OK git.push · irreversible: remote_ref_updated
 OK remove · 18 402 files · 3.4gib freed · warn: mass_delete · undo 19
 DECISION erase · E_CONFIRM · 30 000 files · confirm: "<token>"
-DECISION git.push · E_APPROVAL_REQUIRED · external effect; irreversible effect · next: approve: true
+DECISION git.push · E_APPROVAL_REQUIRED · critical command `git.push` · next: approve: true
 DECISION replace · 7 repl · 3 files · next: preview: false
 ERROR git.review · 2 errors · 1 warning
 OK git.commit · 4a2da36 "feat: add files" · master · 2 files · lines +6 −0 · undo 5
