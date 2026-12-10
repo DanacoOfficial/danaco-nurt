@@ -15,7 +15,7 @@
 //! little-endian bytes followed by the CRC-32 of those bytes in little-endian
 //! order.
 
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 /// Length of the sequence file.
 const SEQ_LEN: usize = 12;
@@ -46,7 +46,7 @@ pub fn decode(bytes: &[u8]) -> Option<OpId> {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::{decode, encode};
 

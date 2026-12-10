@@ -31,9 +31,9 @@ use nurt_node_bindings::bindings::fs::constants;
 use nurt_node_bindings::bindings::fs::cp::{self, CopyOptions};
 use nurt_node_bindings::bindings::fs::errmap::FsFailure;
 use nurt_node_bindings::bindings::fs::ops::{self, Reply};
-use nurt_node_bindings::bindings::fs::plan::{self, JournalState};
+use nurt_node_bindings::bindings::fs::plan::{self, LogState};
 use nurt_node_bindings::bindings::fs::stat::{self, StatRecord};
-use nurt_testkit::journal::{RecordingJournal, TxState};
+use nurt_testkit::log::{RecordingLog, TxState};
 
 fn serial() -> MutexGuard<'static, ()> {
     static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
@@ -51,7 +51,7 @@ struct Workspace {
 impl Workspace {
     fn new() -> Workspace {
         let lock = serial();
-        plan::override_journal_request(Some(false));
+        plan::override_log_request(Some(false));
         let directory = tempfile::Builder::new()
             .prefix("nurt-fs-binding-")
             .tempdir()
@@ -502,65 +502,65 @@ fn legacy_main_resolve_finds_the_candidate_by_index() {
 
 // ----- the journal ---------------------------------------------------------------
 
-fn recording() -> &'static Arc<RecordingJournal> {
-    static JOURNAL: OnceLock<Arc<RecordingJournal>> = OnceLock::new();
-    JOURNAL.get_or_init(|| {
-        let journal = Arc::new(RecordingJournal::new(nurt_fs::system_fs()));
-        let store: Arc<dyn nurt_contracts::journal::JournalStore> = journal.clone();
-        plan::install_journal_store(store);
-        journal
+fn recording() -> &'static Arc<RecordingLog> {
+    static LOG: OnceLock<Arc<RecordingLog>> = OnceLock::new();
+    LOG.get_or_init(|| {
+        let log = Arc::new(RecordingLog::new(nurt_fs::system_fs()));
+        let store: Arc<dyn nurt_contracts::log::LogStore> = log.clone();
+        plan::install_log_store(store);
+        log
     })
 }
 
 /// Turns the journal on for the test and off again when the test ends.
-struct JournalOn;
+struct LogOn;
 
-impl JournalOn {
-    fn start() -> JournalOn {
-        let journal = recording();
-        journal.clear();
-        plan::override_journal_request(Some(true));
-        JournalOn
+impl LogOn {
+    fn start() -> LogOn {
+        let log = recording();
+        log.clear();
+        plan::override_log_request(Some(true));
+        LogOn
     }
 }
 
-impl Drop for JournalOn {
+impl Drop for LogOn {
     fn drop(&mut self) {
-        plan::override_journal_request(Some(false));
+        plan::override_log_request(Some(false));
     }
 }
 
 #[test]
-fn the_default_is_a_journal_that_is_off() {
+fn the_default_is_a_log_that_is_off() {
     let _space = Workspace::new();
-    assert_eq!(plan::log_state(), JournalState::Off);
-    assert!(!plan::parse_journal_request("off"));
-    assert!(plan::parse_journal_request("on"));
+    assert_eq!(plan::log_state(), LogState::Off);
+    assert!(!plan::parse_log_request("off"));
+    assert!(plan::parse_log_request("on"));
 }
 
 #[test]
-fn with_the_journal_on_a_write_is_one_committed_entry() {
+fn with_the_log_on_a_write_is_one_committed_entry() {
     let space = Workspace::new();
-    let guard = JournalOn::start();
-    assert_eq!(plan::log_state(), JournalState::Active);
+    let guard = LogOn::start();
+    assert_eq!(plan::log_state(), LogState::Active);
     let path = space.path("journaled.txt");
     ops::write_path(&path, b"recorded".to_vec(), write_flags(), 0o644).expect("write");
     assert_eq!(std::fs::read(&path).expect("read"), b"recorded");
     let transactions = recording().transactions();
     assert_eq!(transactions.len(), 1, "{transactions:?}");
-    assert_eq!(transactions[0].kind.command, plan::JOURNAL_COMMAND);
+    assert_eq!(transactions[0].kind.command, plan::LOG_COMMAND);
     assert!(matches!(transactions[0].state, TxState::Committed));
     drop(guard);
 }
 
 #[test]
-fn with_the_journal_on_a_directory_tree_copy_is_one_entry() {
+fn with_the_trash_on_a_directory_tree_copy_is_one_entry() {
     let space = Workspace::new();
     let source = space.path("src");
     std::fs::create_dir_all(source.join("sub")).expect("tree");
     std::fs::write(source.join("a"), b"1").expect("file");
     std::fs::write(source.join("sub").join("b"), b"2").expect("file");
-    let guard = JournalOn::start();
+    let guard = LogOn::start();
     let options = CopyOptions {
         force: true,
         dereference: false,
@@ -582,9 +582,9 @@ fn with_the_journal_on_a_directory_tree_copy_is_one_entry() {
 }
 
 #[test]
-fn with_the_journal_on_an_open_for_writing_is_recorded_at_close() {
+fn with_the_log_on_an_open_for_writing_is_recorded_at_close() {
     let space = Workspace::new();
-    let guard = JournalOn::start();
+    let guard = LogOn::start();
     let path = space.path("streamed.txt");
     let fd = ops::open_file(&path, write_flags(), 0o644).expect("open");
     assert_eq!(plan::open_write_count(), 1);
@@ -605,9 +605,9 @@ fn with_the_journal_on_an_open_for_writing_is_recorded_at_close() {
 }
 
 #[test]
-fn with_the_journal_on_a_failing_operation_still_reports_the_error() {
+fn with_the_log_on_a_failing_operation_still_reports_the_error() {
     let space = Workspace::new();
-    let guard = JournalOn::start();
+    let guard = LogOn::start();
     let missing = space.path("absent");
     let target = space.path("target");
     assert_eq!(code_of(ops::rename_path(&missing, &target)), "ENOENT");

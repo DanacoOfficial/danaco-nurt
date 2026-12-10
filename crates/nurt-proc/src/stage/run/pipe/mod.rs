@@ -32,7 +32,7 @@ mod stages;
 mod tests;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, ExecCtx, ExternalProgram, RecordStream, StageInput,

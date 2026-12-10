@@ -52,7 +52,7 @@ use nurt_contracts::envelope::{
 };
 use nurt_contracts::error::{Error, ErrorCode, USAGE_DETAIL};
 use nurt_contracts::fs::{AbsPath, Fs, RegistryAccess};
-use nurt_contracts::journal::{HistoryQuery, JournalStore, OperationRecord, VolumeSpace};
+use nurt_contracts::log::{HistoryQuery, LogStore, OperationRecord, VolumeSpace};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
 use nurt_contracts::report::{
     ChangeAction, Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart,
@@ -153,15 +153,15 @@ const CALL_FORM_CODES: [ErrorCode; 7] = [
 ///     .with_sources(ConfigSources::isolated())
 ///     .without_state_dir();
 /// let engine = Engine::open(config).unwrap();
-/// assert_eq!(engine.config().journal.max_ops.to_string(), "30");
+/// assert_eq!(engine.config().nurt_log.max_ops.to_string(), "30");
 /// ```
 pub struct EngineConfig {
     clock: Arc<dyn Clock>,
     host: Arc<dyn Host>,
     fs: Option<Arc<dyn Fs>>,
-    journal: Option<Arc<dyn JournalStore>>,
-    system_journal: bool,
-    account: Option<crate::elevation::AccountJournal>,
+    log: Option<Arc<dyn LogStore>>,
+    system_log: bool,
+    account: Option<crate::elevation::AccountLog>,
     process_components: bool,
     system_services: bool,
     registry: Option<Arc<RegistryProvider>>,
@@ -198,8 +198,8 @@ impl EngineConfig {
             clock,
             host,
             fs: None,
-            journal: None,
-            system_journal: false,
+            log: None,
+            system_log: false,
             account: None,
             process_components: false,
             system_services: false,
@@ -218,7 +218,7 @@ impl EngineConfig {
     }
 
     /// Probe of the volumes recorded for the journal, for a journal given
-    /// with [`with_journal`](Self::with_journal): a program that changes a
+    /// with [`with_log`](Self::with_journal): a program that changes a
     /// path on a volume the probe skipped fails with `volume_unavailable`
     /// instead of waiting for the volume. The journal of the process builds
     /// its own probe.
@@ -249,7 +249,7 @@ impl EngineConfig {
     pub fn system() -> Self {
         Self::new(Arc::new(SystemClock::new()), Arc::new(SystemHost::detect()))
             .with_fs(nurt_fs::system_fs())
-            .with_system_journal()
+            .with_system_log()
             .with_process_components()
             .with_system_services()
     }
@@ -266,11 +266,11 @@ impl EngineConfig {
 
     /// The journal of the process is built in the state directory when the
     /// engine opens, unless a journal is given with
-    /// [`with_journal`](Self::with_journal) or the engine has no state
+    /// [`with_log`](Self::with_journal) or the engine has no state
     /// directory.
     #[must_use]
-    pub fn with_system_journal(mut self) -> Self {
-        self.system_journal = true;
+    pub fn with_system_log(mut self) -> Self {
+        self.system_log = true;
         self
     }
 
@@ -292,8 +292,8 @@ impl EngineConfig {
 
     /// Journal of changes.
     #[must_use]
-    pub fn with_journal(mut self, journal: Arc<dyn JournalStore>) -> Self {
-        self.journal = Some(journal);
+    pub fn with_log(mut self, log: Arc<dyn LogStore>) -> Self {
+        self.log = Some(log);
         self
     }
 
@@ -364,9 +364,9 @@ impl EngineConfig {
     /// cache), so a request runs with the same state as the call that sent
     /// it.
     #[must_use]
-    pub fn with_account_journal(mut self, account: crate::elevation::AccountJournal) -> Self {
+    pub fn with_account_log(mut self, account: crate::elevation::AccountLog) -> Self {
         self.account = Some(account);
-        self.system_journal = true;
+        self.system_log = true;
         self.use_state_dir = false;
         self.state_dir = None;
         self
@@ -534,9 +534,9 @@ pub(crate) struct Inner {
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) host: Arc<dyn Host>,
     pub(crate) fs: Option<Arc<dyn Fs>>,
-    pub(crate) journal: Option<Arc<dyn JournalStore>>,
+    pub(crate) log: Option<Arc<dyn LogStore>>,
     /// Error of the start of the journal of the process, when it failed.
-    pub(crate) journal_problem: Option<Error>,
+    pub(crate) log_problem: Option<Error>,
     /// Probe of the volumes recorded for the journal: names the volumes the
     /// session skips because they did not answer.
     pub(crate) volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
@@ -566,7 +566,7 @@ pub(crate) struct Inner {
     pub(crate) inverses: Option<InverseLog>,
     /// Account whose journal and state directory this process writes with the
     /// rights of the administrator.
-    pub(crate) account: Option<crate::elevation::AccountJournal>,
+    pub(crate) account: Option<crate::elevation::AccountLog>,
 }
 
 /// The registry of the system on Windows; elsewhere there is none.
@@ -736,11 +736,11 @@ impl Engine {
             None => root.map(StateDir::open).transpose()?,
         };
         let windows_registry = config.registry.or_else(system_registry);
-        let mut journal_problem = None;
+        let mut log_problem = None;
         let mut volumes = config.volumes;
-        let journal = match config.journal {
-            Some(journal) => Some(journal),
-            None if config.system_journal => {
+        let log = match config.log {
+            Some(log) => Some(log),
+            None if config.system_log => {
                 let root = config
                     .account
                     .as_ref()
@@ -748,7 +748,7 @@ impl Engine {
                     .or_else(|| state.as_ref().map(|state| state.root().to_path_buf()));
                 match root {
                     Some(root) => {
-                        let opened = crate::journal_setup::open_journal(
+                        let opened = crate::log_setup::open_log(
                             loader.layers(),
                             &loaded,
                             false,
@@ -757,9 +757,9 @@ impl Engine {
                             windows_registry.clone(),
                             config.account.as_ref(),
                         )?;
-                        journal_problem = opened.problem;
+                        log_problem = opened.problem;
                         volumes = Some(opened.volumes);
-                        Some(opened.journal)
+                        Some(opened.log)
                     }
                     None => None,
                 }
@@ -819,8 +819,8 @@ impl Engine {
             clock: config.clock,
             host: config.host,
             fs: config.fs,
-            journal,
-            journal_problem,
+            log,
+            log_problem,
             volumes,
             registry_access: windows_registry.map(|registry| registry as Arc<dyn RegistryAccess>),
             supervision: config.supervision.map(Arc::new),
@@ -871,8 +871,8 @@ impl Engine {
     /// runs without preservation and its report names it irreversible, until
     /// a later start of the program recovers the journal.
     #[must_use]
-    pub fn journal_problem(&self) -> Option<&Error> {
-        self.inner.journal_problem.as_ref()
+    pub fn log_problem(&self) -> Option<&Error> {
+        self.inner.log_problem.as_ref()
     }
 
     /// One concise note about the volumes recorded for the journal that did
@@ -1192,7 +1192,7 @@ impl Engine {
     /// Returns `E_UNSUPPORTED` without a journal and the error of the
     /// journal otherwise.
     pub fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
-        self.journal()?.history(query)
+        self.log()?.history(query)
     }
 
     /// Space used by the journal on one volume or on every volume.
@@ -1202,7 +1202,7 @@ impl Engine {
     /// Returns `E_UNSUPPORTED` without a journal and the error of the
     /// journal otherwise.
     pub fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>, Error> {
-        self.journal()?.space(volume)
+        self.log()?.space(volume)
     }
 
     /// Description of the engine.
@@ -1640,8 +1640,8 @@ impl Engine {
         let registry = Arc::clone(&self.inner.registry);
         let clock = Arc::clone(&self.inner.clock);
         let host = Arc::clone(&self.inner.host);
-        let base = match self.inner.journal.clone() {
-            Some(journal) => ExecEnv::new(registry, fs, journal, clock, host),
+        let base = match self.inner.log.clone() {
+            Some(log) => ExecEnv::new(registry, fs, log, clock, host),
             None => ExecEnv::read_only(registry, fs, clock, host),
         };
         let mut env = base
@@ -2260,6 +2260,7 @@ impl Engine {
         config.session.id.clone().map(SessionId::new).transpose()
     }
 
+    /// Builds the execution context of a prepared request from its configuration, options, timeout and limits, adding the services and the optional facilities of the engine.
     fn build_context(&self, prepared: &Prepared, cancel: CancelToken) -> ExecCtx {
         let config = prepared.config.config();
         let mut limits = Limits::default();
@@ -2301,8 +2302,8 @@ impl Engine {
         if let Some(fs) = &self.inner.fs {
             builder = builder.fs(Arc::clone(fs));
         }
-        if let Some(journal) = &self.inner.journal {
-            builder = builder.journal(Arc::clone(journal));
+        if let Some(log) = &self.inner.log {
+            builder = builder.log(Arc::clone(log));
         }
         if let Some(state) = &self.inner.state {
             builder = builder.state_dir(state.root().to_path_buf());
@@ -2310,11 +2311,16 @@ impl Engine {
         builder.build()
     }
 
-    fn journal(&self) -> Result<&dyn JournalStore, Error> {
+    /// Returns the operation log of the engine.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the engine was opened without an operation log.
+    fn log(&self) -> Result<&dyn LogStore, Error> {
         self.inner
-            .journal
+            .log
             .as_deref()
-            .ok_or_else(|| unavailable("journal"))
+            .ok_or_else(|| unavailable("log"))
     }
 
     fn projects(&self) -> MutexGuard<'_, HashMap<Option<PathBuf>, CachedConfig>> {
@@ -3084,7 +3090,7 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     for record in records {
         // `trash.limits` without limits reports the state of the journal: it
         // selects nothing, so an empty selection is not its outcome.
-        if record.kind == RecordKind::JournalState {
+        if record.kind == RecordKind::LogState {
             return false;
         }
         if record.kind != RecordKind::Effect {
@@ -4058,6 +4064,7 @@ mod tests {
         assert_eq!(effect_pipelines(&bound(vec![change(), change()])), 2);
     }
 
+    /// Checks that only an effect that selects targets can match nothing.
     #[test]
     fn only_an_effect_that_selects_targets_can_match_nothing() {
         let effect = |targets: Option<i64>| {
@@ -4085,7 +4092,7 @@ mod tests {
         let other = Record::new(RecordKind::Job);
         assert!(targets_listed(false, [other].iter()));
         // A report of the journal state selects no targets.
-        let state = Record::new(RecordKind::JournalState);
+        let state = Record::new(RecordKind::LogState);
         assert!(!targets_listed(false, [state].iter()));
     }
 

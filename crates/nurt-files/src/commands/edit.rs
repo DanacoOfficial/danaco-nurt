@@ -29,7 +29,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Mutation, MutationTx, TargetSpec};
+use nurt_contracts::log::{Mutation, MutationTx, TargetSpec};
 use nurt_contracts::record::{self, Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -473,13 +473,13 @@ pub(crate) fn apply_edits<'a>(
             ctx.checkpoint()?;
             let bytes = encode_preserving(&edit.text, &edit.file)?;
             let applied = tx.apply(kept.index, Mutation::WriteBytes(bytes))?;
-            let journal = applied_change(target, kept, &applied);
+            let log = applied_change(target, kept, &applied);
             changes.push(Change {
-                size_after: journal.size_after.or(planned_change.size_after),
-                hash_before: journal.hash_before,
-                hash_after: journal.hash_after,
-                store: journal.store,
-                irreversible: journal.irreversible,
+                size_after: log.size_after.or(planned_change.size_after),
+                hash_before: log.hash_before,
+                hash_after: log.hash_after,
+                store: log.store,
+                irreversible: log.irreversible,
                 ..planned_change
             });
         }
@@ -923,12 +923,12 @@ pub(crate) mod fixture {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::RegexFlags;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::edit::fixture::with_file;
@@ -957,10 +957,11 @@ mod tests {
             .with(CHANGES, ArgValue::Value(Value::List(changes)), false)
     }
 
+    /// Plans and applies the edit in a log transaction and returns the changes it made.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = Edit.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Edit.apply(args, plan, tx.as_mut(), &ctx)?;
         tx.commit()?;
         Ok(outcome.changes)
@@ -1111,6 +1112,7 @@ mod tests {
         assert!(changes[0].hash_after.is_some());
     }
 
+    /// Checks that overlapping changes change nothing.
     #[test]
     fn overlapping_changes_change_nothing() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\n");
@@ -1132,13 +1134,14 @@ mod tests {
         assert!(error.message.contains("overlap"));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"one\ntwo\nthree\n");
         assert!(
-            test.journal()
+            test.log()
                 .calls()
                 .iter()
-                .all(|call| !matches!(call, JournalCall::Preserve { .. }))
+                .all(|call| !matches!(call, LogCall::Preserve { .. }))
         );
     }
 
+    /// Checks that lines and occurrences outside the file are out of range.
     #[test]
     fn lines_and_occurrences_outside_the_file_are_out_of_range() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\n");
@@ -1175,10 +1178,10 @@ mod tests {
         assert_eq!(line.actual, Some(Json::from(9)));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"one\ntwo\n");
         assert!(
-            test.journal()
+            test.log()
                 .calls()
                 .iter()
-                .all(|call| !matches!(call, JournalCall::Preserve { .. }))
+                .all(|call| !matches!(call, LogCall::Preserve { .. }))
         );
     }
 
@@ -1319,6 +1322,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Checks that a same size rewrite between the read and the apply fails with stale.
     #[test]
     fn a_same_size_rewrite_between_the_read_and_the_apply_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1332,7 +1336,7 @@ mod tests {
         let plan = Edit.plan(&given, StageInput::none(), &ctx).unwrap();
         test.fs().write_file(&path, b"foo\n").unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Edit.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"foo\n");
@@ -1531,13 +1535,14 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a=2\n");
     }
 
+    /// Checks that binary files fail with binary before any change.
     #[test]
     fn binary_files_fail_with_binary_before_any_change() {
         let (test, path) = with_file("/data/a.bin", b"\x7fELF\x00\x01\x02\x00");
         let change = map(&[(REPLACE, text("a")), (WITH, text("b"))]);
         let error = run(&test, &args(&path, vec![change])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Binary);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 }
 

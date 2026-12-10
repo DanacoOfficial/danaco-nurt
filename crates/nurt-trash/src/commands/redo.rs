@@ -13,7 +13,7 @@
 //! undo entry, as a new journal entry.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, OpId, RedoRequest};
+use nurt_contracts::log::{MutationTx, OpId, RedoRequest};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
     StageImpl, StageInput, StaticInfo,
@@ -146,6 +146,7 @@ mod tests {
         }
     }
 
+    /// Checks that the plan without an entry announces the effect and an unknown entry is refused.
     #[test]
     fn the_plan_without_an_entry_announces_the_effect_and_an_unknown_entry_is_refused() {
         let env = Env::new();
@@ -155,9 +156,10 @@ mod tests {
         assert!(planned.changes.is_empty());
         let unknown = call(NAME, &[("id", Value::Int(9))]);
         let error = plan(&Redo, &unknown, &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
     }
 
+    /// Checks that fails when nothing was undone.
     #[test]
     fn fails_when_nothing_was_undone() {
         let env = Env::new();
@@ -165,7 +167,7 @@ mod tests {
         env.write(&notes, b"final");
         let ctx = env.ctx(NAME);
         let error = apply(&env, &Redo, &call(NAME, &[]), &ctx).err().unwrap();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(env.read(&notes), b"final");
     }
 }

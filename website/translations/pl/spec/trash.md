@@ -22,7 +22,7 @@ odniesienia implementacji testowych.
 1. Pokrycie. Każda zmiana plików, wartości dostawców lub stanu repozytorium
    wykonana przez polecenie przechodzi przez transakcję mutacji i jest
    zapisywana w koszu. Jedyne wyjątki są wymienione w tabeli pokrycia
-   (`tables/journal-coverage.toml`, sekcja 13) i są zawsze raportowane z
+   (`tables/log-coverage.toml`, sekcja 13) i są zawsze raportowane z
    jawnym znacznikiem nieodwracalności.
 2. Kolejność. Poprzednia zawartość każdego celu jest zachowywana, zanim
    cokolwiek zostanie zmienione. W każdej chwili awarii poprzednia zawartość
@@ -80,7 +80,7 @@ jedna zmiana nazwy na wpis i tylko wtedy, gdy w tamtym katalogu nie ma
 otwartej transakcji. Rejestr konta (`volumes.json`) zapisuje wcześniejszy
 katalog, dzięki czemu katalog wskazany w manifeście lub w wierszu indeksu jest
 tłumaczony na bieżący. Pliki `seq` i `ops.jsonl` przechodzą w ten sam sposób do katalogu kosza
-poleceń. Klucz `journal.dir_name` (domyślnie `.nurt`) nazywa
+poleceń. Klucz `nurt-trash.dir_name` (domyślnie `.nurt`) nazywa
 katalog z `nurt.log` i `nurt.trash` używany bez katalogów systemowych; Windows
 używa go zawsze.
 
@@ -534,7 +534,7 @@ odzyskiwanie miejsca może zwolnić część wpisu, który wtedy staje się `par
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
 zakończyła. Sesja się zakończyła, gdy najnowszy wpis sesji jest starszy niż
-`journal.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
+`nurt-log.session_idle` (mierzony tak jak wiek wpisu, zegarem ściennym, który nigdy nie cofa się,
 więc uśpienie i wyłączenie zasilania się liczą, a cofnięty zegar ścienny nigdy nie utrzymuje
 otwartej sesji; domyślnie 4 godziny, `0s`
 kończy sesję natychmiast). Wpisy bez sesji nie należą do żadnej sesji. Budżet
@@ -668,7 +668,7 @@ Testowe dopuszczenie zwraca `eligible`, `keep`, stan `normal` i `alive`, chyba
 
 ## 13. Tabela pokrycia {#13-coverage-table}
 
-`tables/journal-coverage.toml` (format `nurt-coverage/1`) jest źródłem
+`tables/log-coverage.toml` (format `nurt-coverage/1`) jest źródłem
 tabeli pokrycia. Ma jeden wiersz na polecenie, albo na polecenie i akcję,
 kategorii zmiany i uruchamiania oraz poleceń kosza ze skutkiem.
 

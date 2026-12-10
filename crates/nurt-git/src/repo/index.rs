@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use bstr::{BStr, BString, ByteSlice};
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::{Applied, Expect, MutationTx};
+use nurt_contracts::log::{Applied, Expect, MutationTx};
 use sha1::Digest as _;
 
 use super::lock::{LockedWrite, LockedWrites, content_hash};
@@ -626,7 +626,7 @@ pub fn is_index_file(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
     fn open(fixture: &crate::testutil::Fixture) -> GitRepo {
         GitRepo::open(fixture.path(), &test_ctx()).unwrap()
@@ -680,6 +680,7 @@ mod tests {
         assert_eq!(failure.sample, vec!["a.txt".to_owned()]);
     }
 
+    /// Checks that written index round trips and undo restores it.
     #[test]
     fn written_index_round_trips_and_undo_restores_it() {
         let fixture = RepoBuilder::new()
@@ -694,18 +695,19 @@ mod tests {
         index
             .state
             .remove_entries(|position, _, _| removed.contains(&position));
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let reread = repo.read_index().unwrap();
         assert_eq!(reread.state.entries().len(), 1);
         assert_eq!(reread.state.entries()[0].path(&reread.state), "b.txt");
         assert!(!fixture.git_dir().join("index.lock").exists());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that resolve undo records survive a write.
     #[test]
     fn resolve_undo_records_survive_a_write() {
         let fixture = RepoBuilder::new()
@@ -719,8 +721,8 @@ mod tests {
             path: "a.txt".into(),
             stages: [Some((0o100_644, blob)), None, Some((0o100_755, blob))],
         }];
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let reread = repo.read_index().unwrap();
@@ -799,6 +801,7 @@ mod tests {
         );
     }
 
+    /// Checks that existing index lock fails with git locked.
     #[test]
     fn existing_index_lock_fails_with_git_locked() {
         let fixture = RepoBuilder::new()
@@ -808,8 +811,8 @@ mod tests {
         std::fs::write(fixture.git_dir().join("index.lock"), b"").unwrap();
         let repo = open(&fixture);
         let mut index = repo.read_index().unwrap();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let failure = write_index(tx.as_mut(), &mut index).unwrap_err();
         assert_eq!(failure.code, ErrorCode::GitLocked);
     }

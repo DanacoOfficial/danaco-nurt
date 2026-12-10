@@ -12,7 +12,7 @@
 //! The `retry` command: runs the command of a finished job again.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,

@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::fs::{AlternateStream, Follow, Fs, FsErrorKind, ScopePurpose};
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 use super::*;
 use crate::store::{scope, test_support::Fixture};

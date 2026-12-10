@@ -9,9 +9,9 @@
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-use nurt_contracts::config::{JournalConfig, VolumeOverride};
+use nurt_contracts::config::{NurtTrashConfig, VolumeOverride};
 use nurt_contracts::fs::{VolumeInfo, VolumeKind};
-use nurt_contracts::journal::{Eligibility, InactiveReason};
+use nurt_contracts::log::{Eligibility, InactiveReason};
 
 use super::evaluate;
 use crate::volumes::testfs::volume_info;
@@ -20,8 +20,8 @@ fn inactive(reason: InactiveReason) -> Eligibility {
     Eligibility::Inactive(reason)
 }
 
-fn with_override(mount: &str, enabled: bool) -> JournalConfig {
-    let mut config = JournalConfig::default();
+fn with_override(mount: &str, enabled: bool) -> NurtTrashConfig {
+    let mut config = NurtTrashConfig::default();
     let mut settings = VolumeOverride::default();
     settings.enabled = Some(enabled);
     let key = if mount.starts_with('/') {
@@ -39,7 +39,7 @@ fn typed(fs_type: &str) -> VolumeInfo {
 
 #[test]
 fn applies_default_rules_to_every_volume_class() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     let cases = [
         (VolumeKind::Fixed, "ext4", Eligibility::Eligible),
         (VolumeKind::Overlay, "overlay", Eligibility::Eligible),
@@ -67,7 +67,7 @@ fn applies_default_rules_to_every_volume_class() {
 
 #[test]
 fn recognises_classes_by_file_system_type_name() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     for fs_type in ["nfs", "cifs", "smb3", "sshfs", "fuse.sshfs", "9p", "afs"] {
         assert_eq!(
             evaluate(&typed(fs_type), &config),
@@ -98,7 +98,7 @@ fn excludes_volume_without_durable_metadata() {
     let mut volume = volume_info(1, "/mnt/share", "ntfs3", VolumeKind::Fixed);
     volume.features.durable_metadata = false;
     assert_eq!(
-        evaluate(&volume, &JournalConfig::default()),
+        evaluate(&volume, &NurtTrashConfig::default()),
         inactive(InactiveReason::NotDurable)
     );
 }
@@ -108,7 +108,7 @@ fn excludes_read_only_volume_as_without_anchor() {
     let mut volume = volume_info(1, "/mnt/ro", "ext4", VolumeKind::Fixed);
     volume.read_only = true;
     assert_eq!(
-        evaluate(&volume, &JournalConfig::default()),
+        evaluate(&volume, &NurtTrashConfig::default()),
         inactive(InactiveReason::NoAnchor)
     );
     assert_eq!(
@@ -119,7 +119,7 @@ fn excludes_read_only_volume_as_without_anchor() {
 
 #[test]
 fn enables_network_and_removable_volumes_by_class_setting() {
-    let mut config = JournalConfig::default();
+    let mut config = NurtTrashConfig::default();
     config.volumes.network = true;
     config.volumes.removable = true;
     let network = volume_info(1, "/mnt/nfs", "nfs", VolumeKind::Network);
@@ -137,7 +137,7 @@ fn enables_network_and_removable_volumes_by_class_setting() {
 
 #[test]
 fn tmpfs_is_a_memory_volume_whatever_kind_the_back_end_reports() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     for kind in [VolumeKind::Fixed, VolumeKind::Other, VolumeKind::Memory] {
         for fs_type in ["tmpfs", "TMPFS", "Ramfs", "devtmpfs"] {
             let volume = volume_info(1, "/tmp", fs_type, kind);
@@ -152,7 +152,7 @@ fn tmpfs_is_a_memory_volume_whatever_kind_the_back_end_reports() {
 
 #[test]
 fn memory_volumes_stay_inactive_when_network_and_removable_volumes_are_enabled() {
-    let mut config = JournalConfig::default();
+    let mut config = NurtTrashConfig::default();
     config.volumes.network = true;
     config.volumes.removable = true;
     let volume = volume_info(1, "/dev/shm", "tmpfs", VolumeKind::Memory);
@@ -194,7 +194,7 @@ fn disabling_a_volume_wins_over_every_class_rule() {
 
 #[test]
 fn recognises_remote_fuse_and_upper_case_type_names() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     for fs_type in [
         "fuse.rclone",
         "fuse.s3fs",
@@ -222,7 +222,7 @@ fn recognises_remote_fuse_and_upper_case_type_names() {
 
 #[test]
 fn fat_family_volumes_are_not_durable_even_when_they_claim_durable_metadata() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     for fs_type in ["vfat", "msdos", "fat", "exfat", "EXFAT"] {
         let volume = volume_info(1, "/mnt/stick", fs_type, VolumeKind::Fixed);
         assert!(volume.features.durable_metadata);
@@ -236,7 +236,7 @@ fn fat_family_volumes_are_not_durable_even_when_they_claim_durable_metadata() {
 
 #[test]
 fn overlay_volumes_follow_the_read_only_and_durability_rules() {
-    let config = JournalConfig::default();
+    let config = NurtTrashConfig::default();
     let mut volume = volume_info(1, "/", "overlay", VolumeKind::Overlay);
     assert_eq!(evaluate(&volume, &config), Eligibility::Eligible);
     volume.features.durable_metadata = false;
@@ -272,8 +272,8 @@ fn override_keys_match_mount_points_in_language_form() {
 }
 
 #[test]
-fn disables_journal_by_global_setting() {
-    let mut config = JournalConfig::default();
+fn disables_log_by_global_setting() {
+    let mut config = NurtTrashConfig::default();
     config.enabled = false;
     let volume = volume_info(1, "/home", "ext4", VolumeKind::Fixed);
     assert_eq!(

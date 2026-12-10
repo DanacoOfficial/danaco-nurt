@@ -25,7 +25,7 @@ use bstr::{BString, ByteSlice};
 use gix::ObjectId;
 use gix_index::entry::Stage;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     ExemptWrite, Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitInProgress, GitStep};

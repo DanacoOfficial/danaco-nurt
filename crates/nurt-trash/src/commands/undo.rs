@@ -14,7 +14,7 @@
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     MutationTx, OnConflict, OpId, Since, TargetPath, UndoRequest, UndoSelector,
 };
 use nurt_contracts::stage::{

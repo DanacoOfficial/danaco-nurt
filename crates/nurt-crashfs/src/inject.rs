@@ -387,7 +387,7 @@ impl InjectState {
 ///
 /// ```
 /// use nurt_contracts::fs::{AbsPath, FsErrorKind, FsWrite, ScopePurpose, TxScope};
-/// use nurt_contracts::journal::OpId;
+/// use nurt_contracts::log::OpId;
 /// use nurt_crashfs::crash::{CrashFs, CrashProfile, VolumeSpec};
 /// use nurt_crashfs::inject::{Call, InjectFs, InjectPlan, InjectRule};
 ///
@@ -530,8 +530,9 @@ impl<F: FsWrite> Fs for InjectFs<F> {
         self.inner.can_write_dir(dir)
     }
 
-    fn journal_owner(&self) -> Option<u32> {
-        self.inner.journal_owner()
+    /// Returns the owner of the log of the wrapped file system.
+    fn log_owner(&self) -> Option<u32> {
+        self.inner.log_owner()
     }
 }
 
@@ -791,7 +792,7 @@ mod tests {
     use std::collections::HashSet;
 
     use nurt_contracts::fs::{ScopePurpose, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::crash::{CrashFs, CrashProfile, VolumeSpec};
@@ -800,9 +801,10 @@ mod tests {
         AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
     }
 
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }
 
     fn inner() -> CrashFs {

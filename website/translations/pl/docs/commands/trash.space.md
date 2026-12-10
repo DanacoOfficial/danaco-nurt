@@ -68,8 +68,8 @@ Progi określają stan woluminu:
 
 Przed zmianą kosz zachowuje poprzednią zawartość celu tylko wtedy, gdy
 wolumin się kwalifikuje, usługa miejsca działa, operacja mieści się w
-`journal.max_op_size` i `journal.max_size`, a po zapisie spełnione są oba
-warunki `F − extra ≥ R + m` i `bytes_held + extra ≤ journal.max_size`, gdzie
+`nurt-trash.max_op_size` i `nurt-trash.max_size`, a po zapisie spełnione są oba
+warunki `F − extra ≥ R + m` i `bytes_held + extra ≤ nurt-trash.max_size`, gdzie
 `extra` to miejsce, które kosz zajmuje dodatkowo. W przeciwnym razie wpisy
 wygasłe, a następnie stare wpisy są zwalniane w ramach `space.sync_budget_ms`
 (1500 ms); gdy to nie wystarcza, cel jest zmieniany bez zachowania, a wynik

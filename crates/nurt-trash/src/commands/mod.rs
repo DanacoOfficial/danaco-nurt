@@ -12,7 +12,7 @@
 //! Stage implementations of the journal commands.
 //!
 //! Every stage converts the bound arguments of its catalog command into a
-//! request of [`JournalStore`], calls the journal store of the execution
+//! request of [`LogStore`], calls the journal store of the execution
 //! context and returns records of the output kind declared in the catalog.
 //!
 //! | Command | Interface | Journal call | Output |
@@ -42,7 +42,7 @@ use std::sync::Arc;
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, OpId, SessionId};
+use nurt_contracts::log::{LogStore, OpId, SessionId};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, ExecCtx, InputKinds, StageDescriptor, StageImpl, StageRegistrar,
     StaticInfo,
@@ -71,7 +71,7 @@ mod view;
 /// `trash.limits`, `log.status`, `trash.purge`, `trash.space`,
 /// `session.changes` and `session.mark`.
 /// Each of them reads the journal store of the execution context
-/// ([`ExecCtx::journal`]).
+/// ([`ExecCtx::log`]).
 ///
 /// # Errors
 ///
@@ -348,7 +348,7 @@ pub(super) enum Point {
 /// Fails with `E_INVALID_VALUE` when a mark is named and there is no
 /// session, and with `E_NOT_FOUND` when the session has no such mark.
 fn resolve_point(
-    store: &dyn JournalStore,
+    store: &dyn LogStore,
     session: Option<&SessionId>,
     point: &Point,
 ) -> Result<OpId> {
@@ -383,8 +383,8 @@ fn resolve_point(
 }
 
 /// The journal store of the execution context.
-fn store(ctx: &ExecCtx) -> Result<&dyn JournalStore> {
-    ctx.journal().ok_or_else(|| missing(ctx, "journal store"))
+fn store(ctx: &ExecCtx) -> Result<&dyn LogStore> {
+    ctx.log().ok_or_else(|| missing(ctx, "journal store"))
 }
 
 /// Whether the call runs with the rights of an administrator.
@@ -542,8 +542,9 @@ mod tests {
         }
     }
 
+    /// Checks that registers one stage per log command.
     #[test]
-    fn registers_one_stage_per_journal_command() {
+    fn registers_one_stage_per_log_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
         register(&mut stages).unwrap();
         let names: Vec<String> = stages
@@ -654,8 +655,9 @@ mod tests {
         assert_eq!(super::session(&without), None);
     }
 
+    /// Checks that a context without a log store fails.
     #[test]
-    fn a_context_without_a_journal_store_fails() {
+    fn a_context_without_a_log_store_fails() {
         let ctx = testing::bare_ctx("log.status");
         let error = super::store(&ctx).err().unwrap();
         assert_eq!(error.code, ErrorCode::StageFailed);

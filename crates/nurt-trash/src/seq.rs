@@ -22,13 +22,13 @@
 //! a volume can be shared by several state directories of one account.
 
 use nurt_contracts::fs::{Durability, FsErrorKind, RenameMode, ScopePurpose};
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_fs::failpoint::FailPoint;
 pub(crate) use nurt_log::sequence::{decode, encode};
 
 use crate::layout;
 use crate::manifest::{self, ReadError};
-use crate::store::{self, Fault, JournalCtx};
+use crate::store::{self, Fault, LogCtx};
 
 /// Hint of the temporary file name of a sequence update.
 const TEMP_HINT: &str = ".seq";
@@ -37,14 +37,14 @@ const TEMP_HINT: &str = ".seq";
 ///
 /// Fails when the sequence file cannot be read, rebuilt or replaced; the
 /// caller then records the operation without a journal.
-pub(crate) fn allocate(ctx: &JournalCtx) -> Result<OpId, Fault> {
+pub(crate) fn allocate(ctx: &LogCtx) -> Result<OpId, Fault> {
     let path = ctx.state.seq()?;
     let current = match manifest::read_bytes(ctx.fs.as_ref(), &path) {
         // A journal directory is named by the volume, not by the state
         // directory, so entries of another state directory of the account
         // can hold numbers above the recorded one.
         Ok(bytes) => match decode(&bytes) {
-            Some(op) => op.max(journal_highest(ctx)?),
+            Some(op) => op.max(log_highest(ctx)?),
             None => rebuild(ctx)?,
         },
         Err(error) if error.kind == FsErrorKind::NotFound => rebuild(ctx)?,
@@ -80,7 +80,7 @@ pub(crate) fn allocate(ctx: &JournalCtx) -> Result<OpId, Fault> {
 }
 
 /// Largest number named by the account index or by any known journal.
-fn rebuild(ctx: &JournalCtx) -> Result<OpId, Fault> {
+fn rebuild(ctx: &LogCtx) -> Result<OpId, Fault> {
     let index = ctx.state.index()?;
     let rows = manifest::read_index(ctx.fs.as_ref(), &index).map_err(|error| match error {
         ReadError::Fs(error) => Fault::Fs(error),
@@ -91,15 +91,15 @@ fn rebuild(ctx: &JournalCtx) -> Result<OpId, Fault> {
         )),
     })?;
     let highest = rows.iter().map(|row| row.op).max().unwrap_or(OpId(0));
-    Ok(highest.max(journal_highest(ctx)?))
+    Ok(highest.max(log_highest(ctx)?))
 }
 
 /// Largest number named by any known journal directory; zero when they name
 /// none.
-fn journal_highest(ctx: &JournalCtx) -> Result<OpId, Fault> {
+fn log_highest(ctx: &LogCtx) -> Result<OpId, Fault> {
     let mut highest = OpId(0);
-    for journal in ctx.active_journals() {
-        if let Some(op) = layout::highest_number(ctx.fs.as_ref(), &journal)? {
+    for log in ctx.active_logs() {
+        if let Some(op) = layout::highest_number(ctx.fs.as_ref(), &log)? {
             highest = highest.max(op);
         }
     }
@@ -186,21 +186,22 @@ mod tests {
         assert_eq!(decode(&bytes), Some(OpId(2)));
     }
 
+    /// Checks that damaged sequence is rebuilt without reusing numbers.
     #[test]
     fn damaged_sequence_is_rebuilt_without_reusing_numbers() {
         let fixture = Fixture::new();
         let ctx = fixture.ctx();
-        let journal = &ctx.active_journals()[0];
+        let log = &ctx.active_logs()[0];
         let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
         fixture
             .fs
-            .create_dir(&scope, &journal.tomb_dir().unwrap(), 0o700)
+            .create_dir(&scope, &log.tomb_dir().unwrap(), 0o700)
             .unwrap();
-        fixture.write(&journal.tomb(OpId(41)).unwrap(), b"{}");
+        fixture.write(&log.tomb(OpId(41)).unwrap(), b"{}");
         let row = IndexRow {
             op: OpId(39),
             time: nurt_contracts::env::WallTime(0),
-            kind: nurt_contracts::journal::OpKind::command("remove"),
+            kind: nurt_contracts::log::OpKind::command("remove"),
             session: None,
             bulk: false,
             counts_as_step: true,
@@ -213,36 +214,38 @@ mod tests {
         assert_eq!(allocate(&ctx), Ok(OpId(43)));
     }
 
+    /// Checks that numbers named by a shared trash are never assigned.
     #[test]
-    fn numbers_named_by_a_shared_journal_are_never_assigned() {
+    fn numbers_named_by_a_shared_trash_are_never_assigned() {
         let fixture = Fixture::new();
         let ctx = fixture.ctx();
         assert_eq!(allocate(&ctx), Ok(OpId(1)));
-        let journal = &ctx.active_journals()[0];
+        let log = &ctx.active_logs()[0];
         let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
         fixture
             .fs
-            .create_dir(&scope, &journal.ops_dir().unwrap(), 0o700)
+            .create_dir(&scope, &log.ops_dir().unwrap(), 0o700)
             .unwrap();
-        let foreign = journal.entry_tmp(OpId(7)).unwrap();
+        let foreign = log.entry_tmp(OpId(7)).unwrap();
         fixture.fs.create_dir(&scope, foreign.dir(), 0o700).unwrap();
         assert_eq!(allocate(&ctx), Ok(OpId(8)));
         assert_eq!(allocate(&ctx), Ok(OpId(9)));
     }
 
+    /// Checks that every kind of trash name raises the recorded sequence.
     #[test]
-    fn every_kind_of_journal_name_raises_the_recorded_sequence() {
+    fn every_kind_of_trash_name_raises_the_recorded_sequence() {
         for case in 0..4 {
             let fixture = Fixture::new();
             let ctx = fixture.ctx();
             assert_eq!(allocate(&ctx), Ok(OpId(1)));
-            let journal = &ctx.active_journals()[0];
+            let log = &ctx.active_logs()[0];
             let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
             let (dir, name) = match case {
-                0 => (journal.pending_dir().unwrap(), "000000000020"),
-                1 => (journal.reap_dir().unwrap(), "000000000020"),
-                2 => (journal.tomb_dir().unwrap(), "000000000020.json"),
-                _ => (journal.ops_dir().unwrap(), "000000000020.tmp"),
+                0 => (log.pending_dir().unwrap(), "000000000020"),
+                1 => (log.reap_dir().unwrap(), "000000000020"),
+                2 => (log.tomb_dir().unwrap(), "000000000020.json"),
+                _ => (log.ops_dir().unwrap(), "000000000020.tmp"),
             };
             fixture.fs.create_dir(&scope, &dir, 0o700).unwrap();
             fixture.write(&dir.join_name(name).unwrap(), b"x");
@@ -251,14 +254,15 @@ mod tests {
         }
     }
 
+    /// Checks that the tested code names that are not entries do not raise the sequence.
     #[test]
     fn names_that_are_not_entries_do_not_raise_the_sequence() {
         let fixture = Fixture::new();
         let ctx = fixture.ctx();
         assert_eq!(allocate(&ctx), Ok(OpId(1)));
-        let journal = &ctx.active_journals()[0];
+        let log = &ctx.active_logs()[0];
         let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
-        let ops = journal.ops_dir().unwrap();
+        let ops = log.ops_dir().unwrap();
         fixture.fs.create_dir(&scope, &ops, 0o700).unwrap();
         for name in ["99", "0000000000900", "00000000090x", "notes.txt"] {
             fixture.write(&ops.join_name(name).unwrap(), b"x");

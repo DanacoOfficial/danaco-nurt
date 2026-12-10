@@ -19,7 +19,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job, JobState, Signal};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{

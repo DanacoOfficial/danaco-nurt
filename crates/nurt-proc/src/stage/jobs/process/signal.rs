@@ -17,7 +17,7 @@
 //! the process on Unix systems.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::stage::{

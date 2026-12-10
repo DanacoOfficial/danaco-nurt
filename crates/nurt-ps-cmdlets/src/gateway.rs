@@ -131,6 +131,11 @@ fn apply_options(request: &mut Request, options: &GatewayOptions) {
     request.options.timeout = Some(PROGRAM_TIMEOUT.to_owned());
 }
 
+/// Adds the records, the execution data, the job, the number of changes, the log id and the notes of `report` to `result`; the execution data, the job and the counts are taken from the first report only.
+///
+/// # Errors
+///
+/// Returns the mapped error when the report carries one, and an `IOException` when the program failed or was rolled back.
 fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<(), RuntimeError> {
     if let Some(error) = &report.error {
         return Err(map_error(error));
@@ -171,7 +176,7 @@ fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<()
             result.records.push(job.to_plain_json());
         }
         result.changed = report.targets.map(|targets| targets.count).unwrap_or(0);
-        result.journal_id = report.op.map(|op| op.to_string());
+        result.log_id = report.op.map(|op| op.to_string());
         for entry in &report.notable {
             let code = serde_json::to_value(entry.code)
                 .ok()

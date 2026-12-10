@@ -1220,14 +1220,15 @@ fn check_real_path(ctx: &Ctx<'_>) -> Check {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::{Fs, ScopePurpose};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::*;
     use crate::mem::{MemFault, MemFs, VolumeSpec};
 
+    /// Returns the transaction scope of operation 1 with the operation purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+        TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
     }
 
     fn p(text: &str) -> AbsPath {

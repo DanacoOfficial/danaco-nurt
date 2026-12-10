@@ -24,13 +24,13 @@ use std::sync::Arc;
 
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::fs::{AbsPath, Follow, FsWrite, MetaChange, Xattr};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, Mutation, OnConflict, OpId, OpKind, RedoRequest, TargetAction, TargetIndex,
     TargetPath, TargetSpec, UndoRequest, UndoSelector,
 };
 use nurt_fs::account::{AccountFs, AccountIdentity};
 
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 use crate::store::test_support::Fixture;
 use crate::tx::begin;
 use crate::undo::{redo, undo};
@@ -60,18 +60,19 @@ fn request(command: &str) -> BeginRequest {
     }
 }
 
+/// Declares the target `path` with the action `action` and no expectation.
 fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
         action,
-        expect: nurt_contracts::journal::Expect::Unchecked,
+        expect: nurt_contracts::log::Expect::Unchecked,
         size_hint: None,
     }
 }
 
 /// Context whose file system is the descriptor mode of the account that owns
 /// the state directory of the fixture.
-fn account_ctx(fixture: &Fixture) -> JournalCtx {
+fn account_ctx(fixture: &Fixture) -> LogCtx {
     let owner = std::fs::metadata(fixture.state_dir.as_path()).unwrap();
     let identity = AccountIdentity {
         uid: std::os::unix::fs::MetadataExt::uid(&owner),
@@ -114,14 +115,15 @@ fn mark(path: &AbsPath, mode: u32, value: &[u8]) -> bool {
         ..MetaChange::default()
     };
     nurt_fs::system_fs()
-        .set_meta(&journal_scope(), path, &change)
+        .set_meta(&log_scope(), path, &change)
         .is_ok()
 }
 
+/// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
 #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
-fn journal_scope() -> nurt_contracts::fs::TxScope {
-    nurt_contracts::fs::TxScope::new_for_journal(
-        nurt_contracts::journal::OpId(1),
+fn log_scope() -> nurt_contracts::fs::TxScope {
+    nurt_contracts::fs::TxScope::new_for_log(
+        nurt_contracts::log::OpId(1),
         nurt_contracts::fs::ScopePurpose::Maintenance,
     )
 }
@@ -134,7 +136,8 @@ fn expect_attribute(path: &AbsPath, value: &[u8], kept: bool) {
     }
 }
 
-fn undo_entry(ctx: &JournalCtx, op: OpId) -> OpId {
+/// Undoes the operation `op` and returns the entry of the undo; a conflict is reported.
+fn undo_entry(ctx: &LogCtx, op: OpId) -> OpId {
     undo(
         ctx,
         &UndoRequest {
@@ -148,7 +151,8 @@ fn undo_entry(ctx: &JournalCtx, op: OpId) -> OpId {
     .entry
 }
 
-fn redo_entry(ctx: &JournalCtx, undone: OpId) {
+/// Redoes the undo entry `undone`.
+fn redo_entry(ctx: &LogCtx, undone: OpId) {
     redo(
         ctx,
         &RedoRequest {

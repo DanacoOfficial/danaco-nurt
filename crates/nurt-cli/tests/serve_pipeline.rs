@@ -213,14 +213,14 @@ fn counts_the_entries_that_pass_the_filter() {
 fn preview_plans_the_removal_and_keeps_the_files() {
     let world = world();
     let fs = world.fs.clone();
-    let journal = world.journal.clone();
+    let log = world.log.clone();
     let messages = serve(world, &[(REMOVE_ALL, true), (LIST, false)]);
     let planned = report(&messages, 2);
     assert_eq!(planned["status"], "planned", "{planned}");
     assert_eq!(deletions(planned), FILES.len());
     assert!(planned.get("op").is_none());
     assert_eq!(paths(report(&messages, 3)).len(), FILES.len());
-    assert!(journal.committed().is_empty());
+    assert!(log.committed().is_empty());
     for (path, _) in FILES {
         assert!(
             fs.exists(&nurt_testkit::vfs::test_path(path).unwrap()),
@@ -233,7 +233,7 @@ fn preview_plans_the_removal_and_keeps_the_files() {
 fn removal_deletes_the_found_entries_and_reports_the_changes() {
     let world = world();
     let fs = world.fs.clone();
-    let journal = world.journal.clone();
+    let log = world.log.clone();
     let messages = serve(
         world,
         &[(REMOVE_LARGE, false), (LIST, false), (COUNT_LARGE, false)],
@@ -247,7 +247,7 @@ fn removal_deletes_the_found_entries_and_reports_the_changes() {
         [nurt_testkit::paths::abs("/data/a.log")]
     );
     assert_eq!(counted(report(&messages, 4)), [0]);
-    assert_eq!(journal.committed().len(), 1);
+    assert_eq!(log.committed().len(), 1);
     assert!(!fs.exists(&nurt_testkit::vfs::test_path("/data/b.log").unwrap()));
 }
 

@@ -21,7 +21,7 @@
 
 use gix::ObjectId;
 use nurt_contracts::error::{Error, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::record::{GitEffect, GitRefUpdate};
 use nurt_contracts::report::{Change, NotableEntry};
 use nurt_contracts::stage::ExecCtx;

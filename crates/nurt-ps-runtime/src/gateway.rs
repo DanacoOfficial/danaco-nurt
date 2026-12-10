@@ -47,7 +47,7 @@ pub struct GatewayResult {
     /// Number of targets the program changed or would change.
     pub changed: u64,
     /// Identifier of the journal entry of the change, for `nurt undo id:`.
-    pub journal_id: Option<String>,
+    pub log_id: Option<String>,
     /// Exit code of a program started with `run`.
     pub exit_code: Option<i32>,
     /// Standard output of a program started with `run`.

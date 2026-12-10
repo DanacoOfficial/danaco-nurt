@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::config::{Config, DurationSetting, PreimageMode, SizeSetting};
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::record::Preimage;
 use nurt_contracts::report::Irreversible;
 

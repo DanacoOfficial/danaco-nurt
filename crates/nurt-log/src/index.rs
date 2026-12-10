@@ -18,7 +18,7 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, Fs, FsError, FsErrorKind, FsResult, FsWrite, TxScope,
     VolumeId,
 };
-use nurt_contracts::journal::{OpId, OpKind, SessionId};
+use nurt_contracts::log::{OpId, OpKind, SessionId};
 use serde::{Deserialize, Serialize};
 
 use crate::error::{FormatError, ReadError};
@@ -222,7 +222,7 @@ pub fn parse_rows(bytes: &[u8]) -> Result<Vec<IndexRow>, ReadError> {
 mod tests {
     use nurt_contracts::env::WallTime;
     use nurt_contracts::fs::{AbsPath, ContentHash, VolumeId};
-    use nurt_contracts::journal::{OpId, OpKind, SessionId};
+    use nurt_contracts::log::{OpId, OpKind, SessionId};
 
     use super::{IndexPart, IndexRow, parse_rows};
     use crate::error::{FormatError, ReadError};

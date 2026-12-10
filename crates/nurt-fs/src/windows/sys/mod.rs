@@ -56,7 +56,7 @@ use crate::windows::error::codes::{
 };
 use crate::windows::error::{from_io, is_sharing_conflict, is_unsupported_request, os_error};
 use crate::windows::meta::{
-    JOURNAL_DIRECTORY_ATTRIBUTES, attributes_for_mode, basic_info_attributes, classify_kind,
+    TRASH_DIRECTORY_ATTRIBUTES, attributes_for_mode, basic_info_attributes, classify_kind,
     unix_ns_to_filetime, unsettable_attributes,
 };
 use crate::windows::path::{stream_path, strip_verbatim, temp_file_name};
@@ -911,13 +911,18 @@ impl FsWrite for WindowsFs {
         }
     }
 
+    /// Gives the directory `path` the hidden and system attributes of a trash directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the path cannot be converted, when its attributes cannot be read or when they cannot be set.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let wide = WidePath::of(path)?;
         let current = attributes_of(&wide)
             .ok_or_else(|| Self::error(last_error(), "mark_hidden", path, &[]))?;
         ops::set_attributes(
             &wide,
-            basic_info_attributes(current | JOURNAL_DIRECTORY_ATTRIBUTES),
+            basic_info_attributes(current | TRASH_DIRECTORY_ATTRIBUTES),
         )
         .map_err(|code| Self::error(code, "mark_hidden", path, &[]))
     }

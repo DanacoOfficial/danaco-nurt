@@ -121,8 +121,9 @@ mod tests {
         ));
     }
 
+    /// Checks that a change of the configuration is left to the log.
     #[test]
-    fn a_change_of_the_configuration_is_left_to_the_journal() {
+    fn a_change_of_the_configuration_is_left_to_the_log() {
         let site = [change("iis:site:Shop", None, Some("id 2"))];
         assert_eq!(derive("iis.site", &site), Some(Undo::Programs(Vec::new())));
         assert_eq!(derive("iis.list", &site), None);

@@ -29,7 +29,7 @@ use std::time::Duration;
 use nurt_contracts::fs::{AbsPath, Follow, FsErrorKind, FsResult, FsWrite, RenameMode, TxScope};
 
 use super::maintenance_scope;
-use crate::layout::{self, JournalLayout};
+use crate::layout::{self, TrashLayout};
 
 /// Longest wait for the maintenance lock of a journal directory.
 const LOCK_WAIT: Duration = Duration::from_millis(500);
@@ -52,12 +52,12 @@ const DISPOSABLE: [&str; 7] = [
 /// held, and the caller keeps using `from`. The call fails with the error of
 /// the file system for another reason than a busy or refused entry.
 pub(crate) fn move_entries(fs: &dyn FsWrite, from: &AbsPath, to: &AbsPath) -> FsResult<bool> {
-    let old = JournalLayout::new(from.clone());
-    let new = JournalLayout::new(to.clone());
-    let Ok(_old_lock) = fs.lock_exclusive(&old.journal_lock()?, LOCK_WAIT) else {
+    let old = TrashLayout::new(from.clone());
+    let new = TrashLayout::new(to.clone());
+    let Ok(_old_lock) = fs.lock_exclusive(&old.log_lock()?, LOCK_WAIT) else {
         return Ok(false);
     };
-    let Ok(_new_lock) = fs.lock_exclusive(&new.journal_lock()?, LOCK_WAIT) else {
+    let Ok(_new_lock) = fs.lock_exclusive(&new.log_lock()?, LOCK_WAIT) else {
         return Ok(false);
     };
     if !names(fs, &old.pending_dir()?)?.is_empty() {
@@ -122,7 +122,7 @@ fn rename_kept(fs: &dyn FsWrite, scope: &TxScope, from: &AbsPath, to: &AbsPath) 
 /// files recreated in the new directory and the empty directories of its
 /// layout. Whatever cannot be removed, such as an entry that stayed, keeps
 /// the directory and its path in place.
-fn remove_rest(fs: &dyn FsWrite, scope: &TxScope, old: &JournalLayout) {
+fn remove_rest(fs: &dyn FsWrite, scope: &TxScope, old: &TrashLayout) {
     if let Ok(lock_dir) = old.lock_dir() {
         for name in names(fs, &lock_dir).unwrap_or_default() {
             if let Ok(path) = lock_dir.join_name(&name) {
@@ -184,7 +184,7 @@ mod tests {
     use nurt_contracts::fs::{AbsPath, SpaceInfo, VolumeKind};
 
     use super::move_entries;
-    use crate::volumes::anchor::{ensure_journal_dir, select_nested};
+    use crate::volumes::anchor::{ensure_trash_dir, select_nested};
     use crate::volumes::location::{FALLBACK_NAME, TRASH_NAME};
     use crate::volumes::testfs::{TestFs, abs, volume_info};
 
@@ -208,7 +208,7 @@ mod tests {
             .unwrap();
         fs.mkdir_p("/data/.nurt.trash");
         let system =
-            ensure_journal_dir(&fs, &abs("/data/.nurt.trash"), "1000", Os::Linux, &volume).unwrap();
+            ensure_trash_dir(&fs, &abs("/data/.nurt.trash"), "1000", Os::Linux, &volume).unwrap();
         (fs, old, system)
     }
 

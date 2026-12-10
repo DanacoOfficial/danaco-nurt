@@ -1,0 +1,13 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Compresses the log files directly in `dir` that were last changed more
+# than `days` days ago; each file is replaced by its compressed copy.
+#
+#   nurt run compress-old-logs.nurt dir: "/var/log/app" days: 7
+params {
+    dir: path
+    days: int = 7
+}
+find @dir glob: "*.log" depth: 1 |> filter modified < ago(@days * 1d) |> compress

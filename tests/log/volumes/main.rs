@@ -46,8 +46,8 @@ use std::fs;
 
 use nurt_contracts::config::{SizeOrPercent, SizeSetting};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    Expect, InactiveReason, JournalNotable, Mutation, MutationTx, OpHandle, PreserveMode,
+use nurt_contracts::log::{
+    Expect, InactiveReason, LogNotable, Mutation, MutationTx, OpHandle, PreserveMode,
     RescueSite, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;
@@ -80,7 +80,7 @@ fn single(
     action: TargetAction,
     mutation: Mutation,
 ) -> OpHandle {
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(request::begin(command, None));
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(request::begin(command, None));
     tx.preserve(&[TargetSpec {
         path: TargetPath::Fs(path.clone()),
         action,
@@ -112,12 +112,12 @@ fn overwrite_round_trips(fixture: &Fixture, accepted: &[PreserveMode]) -> bool {
     );
     let after = fixture.snapshot();
     let undone = fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("overwrite is undone");
     before.assert_same(&fixture.snapshot(), "after undo");
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(undone.entry)))
         .expect("undo is redone");
     after.assert_same(&fixture.snapshot(), "after redo");
@@ -174,7 +174,7 @@ fn small_ext4_volume_without_space_for_copy_marks_overwrite_irreversible() {
 /// reported with a complete alert.
 fn assert_copy_is_relocated_or_reported(handle: &OpHandle) -> bool {
     let relocated = handle.notable.iter().find_map(|notable| match notable {
-        JournalNotable::PreviousContentRelocated { site, .. } => Some(*site),
+        LogNotable::PreviousContentRelocated { site, .. } => Some(*site),
         _ => None,
     });
     match (handle.targets[0].irreversible, relocated) {
@@ -231,10 +231,10 @@ fn overlay_lower_layer_directory_is_removed_by_copy_and_restored() {
         target
             .notable
             .iter()
-            .any(|notable| matches!(notable, JournalNotable::CrossDeviceCopy { .. }))
+            .any(|notable| matches!(notable, LogNotable::CrossDeviceCopy { .. }))
     );
     fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("removal is undone");
     assert!(lower.as_path().is_dir(), "the directory is restored");
@@ -264,7 +264,7 @@ fn overlay_file_from_lower_layer_round_trips_after_copy_up() {
         Mutation::WriteBytes(b"after\n".to_vec()),
     );
     fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("overwrite is undone");
     assert_eq!(fs::read(&file).expect("file is readable"), original);
@@ -287,7 +287,7 @@ fn overlay_without_space_for_copy_marks_removal_irreversible() {
 
 #[test]
 #[ignore = "requires a file-backed volume"]
-fn tmpfs_volume_has_inactive_journal() {
+fn tmpfs_volume_has_inactive_trash() {
     let fixture = fixture_on("NURT_TEST_TMPFS_DIR");
     assert_eq!(
         fixture.status().inactive,

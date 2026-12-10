@@ -20,7 +20,7 @@ use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{Request, RequestOptions};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::stage::{CancelToken, DeliveredEvent, Event, ExecFinished};
 use nurt_contracts::value::Instant;
@@ -32,9 +32,9 @@ use super::call::{
 };
 use super::protocol::{self, EVENT_METHOD, RpcError};
 
-/// Feature of an engine whose changes are recorded in the journal and can be
+/// Feature of an engine whose changes are recorded in the log and can be
 /// undone.
-const JOURNAL_FEATURE: &str = "journal";
+const LOG_FEATURE: &str = "log";
 
 /// Interval at which a running request checks whether it was cancelled.
 const CANCEL_POLL: Duration = Duration::from_millis(10);
@@ -262,11 +262,13 @@ impl EngineBackend {
 }
 
 impl Backend for EngineBackend {
+    /// Summary of the engine: version, features (with the log feature
+    /// when `nurt-trash.enabled` is set) and service groups.
     fn summary(&self) -> Summary {
         let info = self.engine.info();
         let mut features = info.features;
-        if self.engine.config().journal.enabled {
-            features.push(JOURNAL_FEATURE.to_owned());
+        if self.engine.config().nurt_trash.enabled {
+            features.push(LOG_FEATURE.to_owned());
         }
         Summary {
             version: info.version,

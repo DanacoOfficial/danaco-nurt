@@ -19,7 +19,7 @@ use std::time::Duration;
 use nurt_contracts::bound::{BoundParam, Phase};
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted, ExecStep,
@@ -66,7 +66,7 @@ const EFFECT_OK: &str = "ok";
 /// use nurt_contracts::report::ReportStatus;
 /// use nurt_exec::{ExecEnv, Executor};
 /// use nurt_plan::Plan;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, journal::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopJournal, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
@@ -375,7 +375,7 @@ struct RunState {
     deferred: Option<Error>,
     /// Handle of the last entry committed by an iteration of a loop that is
     /// not atomic.
-    handle: Option<nurt_contracts::journal::OpHandle>,
+    handle: Option<nurt_contracts::log::OpHandle>,
     /// Value given by the `return` that ended the running function.
     returned: Option<Value>,
 }
@@ -526,6 +526,11 @@ impl<'e> Execution<'e> {
         )
     }
 
+    /// Builds an executor of `plan` in `env` that stops on `cancel`, resolving the timeout and the limits and creating the execution context and the runner of the subpipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the environment cannot resolve its timeout.
     #[allow(
         clippy::too_many_arguments,
         reason = "the parts of one execution are given once"
@@ -564,8 +569,8 @@ impl<'e> Execution<'e> {
             .pipelines(Arc::new(runner))
             .services(Arc::clone(&env.services))
             .extensions(extensions);
-        if let Some(journal) = &env.journal {
-            builder = builder.journal(Arc::clone(journal));
+        if let Some(log) = &env.log {
+            builder = builder.log(Arc::clone(log));
         }
         if let Some(timeout) = timeout {
             builder = builder.timeout(timeout);
@@ -990,6 +995,11 @@ impl<'e> Execution<'e> {
         .map_err(|error| at_step(error, ExecStep::Plan))
     }
 
+    /// Applies the effect of one stage, inside the shared transaction when there is one and otherwise through a new request to the log, and returns the applied effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage needs a log and the environment has none, or when the effect fails.
     fn apply(
         &self,
         pipeline: &PipelinePlan,
@@ -1009,7 +1019,7 @@ impl<'e> Execution<'e> {
                 return apply_effect_in(effect, state.args_at(index)?, plan, tx.as_mut(), &ctx);
             }
         }
-        let journal = self.env.journal.as_deref().ok_or_else(|| {
+        let log = self.env.log.as_deref().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("`{}` needs the trash to change the world", stage.command()),
@@ -1029,7 +1039,7 @@ impl<'e> Execution<'e> {
             ..stage.frame()
         });
         let request = program.begin_request(stage.command(), document, &ctx, bulk, budget);
-        apply_effect(effect, state.args_at(index)?, plan, journal, request, &ctx)
+        apply_effect(effect, state.args_at(index)?, plan, log, request, &ctx)
     }
 
     /// Runs the stages after the effect (`5a`) and `verify` (`6`).
@@ -1116,12 +1126,12 @@ impl<'e> Execution<'e> {
             outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
-        let Some(journal) = self.env.journal.as_deref() else {
+        let Some(log) = self.env.log.as_deref() else {
             outcome.status = ReportStatus::RolledBack;
             outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
-        match journal.rollback_committed(op, RollbackReason::VerifyFailed) {
+        match log.rollback_committed(op, RollbackReason::VerifyFailed) {
             Ok(undo) => {
                 if !undo.unavailable.is_empty() {
                     let mut partial = NotableEntry::new(Notable::RollbackPartial);
@@ -1201,9 +1211,10 @@ fn thread_pool(env: &ExecEnv, threads: u32) -> Option<Arc<ThreadPool>> {
         .map(Arc::new)
 }
 
+/// Records the outcome of an applied effect in `report`: the changes with the context limited to `diff_context`, the notable entries, the irreversible marks, the detached flag and the handle.
 fn record_applied(
     report: &mut EffectReport,
-    handle: Option<nurt_contracts::journal::OpHandle>,
+    handle: Option<nurt_contracts::log::OpHandle>,
     applied: &AppliedEffect,
     planned: Vec<nurt_contracts::record::Change>,
     diff_context: u32,

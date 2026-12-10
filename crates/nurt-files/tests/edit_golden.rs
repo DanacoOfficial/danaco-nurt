@@ -24,7 +24,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::record::Change;
 use nurt_contracts::report::Notable;
@@ -36,7 +36,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, Event, StageImpl, StageInput};
 use nurt_contracts::value::{self, Range, Record, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "edit";
@@ -93,7 +93,7 @@ fn run_in(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             let changes = outcome.changes;
@@ -121,10 +121,10 @@ fn with_file(test: TestContext, path: &str, body: &str) -> (TestContext, AbsPath
 fn applied(test: &TestContext) -> (Vec<TargetPath>, Vec<TargetIndex>) {
     let mut declared = Vec::new();
     let mut applied = Vec::new();
-    for call in test.journal().calls() {
+    for call in test.log().calls() {
         match call {
-            JournalCall::Preserve { targets, .. } => declared.extend(targets),
-            JournalCall::Apply {
+            LogCall::Preserve { targets, .. } => declared.extend(targets),
+            LogCall::Apply {
                 index, ok: true, ..
             } => applied.push(index),
             _ => {}

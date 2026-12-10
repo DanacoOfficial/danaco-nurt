@@ -37,7 +37,7 @@ use std::sync::Arc;
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{
@@ -48,7 +48,7 @@ use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_files::common::etag::{etag_text, observe};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use serde_json::{Map, Value as Json};
 
 use self::bind::{BindCx, BindFailure, Bound, Catalog, UNKNOWN_ETAG, bind};
@@ -653,10 +653,10 @@ fn changes(entries: &[Change]) -> Vec<Json> {
 }
 
 fn applied_count(test: &TestContext) -> usize {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count()
 }
 
@@ -693,7 +693,7 @@ fn run_effect<'a>(
         return report;
     }
     let applied_before = applied_count(test);
-    let mut tx = test.journal().begin(begin_request(command));
+    let mut tx = test.log().begin(begin_request(command));
     match effect.apply(args, plan, tx.as_mut(), ctx) {
         Ok(outcome) => {
             report.changes = changes(&outcome.changes);

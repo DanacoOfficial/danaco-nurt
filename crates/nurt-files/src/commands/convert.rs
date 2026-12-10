@@ -28,7 +28,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::TextEncoding;
@@ -454,13 +454,13 @@ fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::config::Config;
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::{ChangeAction, LineEnding};
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
@@ -527,6 +527,7 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the conversion in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn execute(
         ctx: &ExecCtx,
         test: &TestContext,
@@ -536,7 +537,7 @@ mod tests {
         let plan = Convert.plan(args, input, ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Convert.apply(args, plan, tx.as_mut(), ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -559,24 +560,26 @@ mod tests {
         entries.iter().map(|entry| entry.code).collect()
     }
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -794,6 +797,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[
@@ -809,7 +813,7 @@ mod tests {
         let plan = Convert.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
         assert_eq!(plan.changes.len(), 2);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -826,6 +830,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/c.txt")).unwrap(), b"c\n");
     }
 
+    /// Checks that a same size rewrite that kept the modification time fails with stale.
     #[test]
     fn a_same_size_rewrite_that_kept_the_modification_time_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -837,12 +842,13 @@ mod tests {
         let plan = Convert.plan(&given, StageInput::none(), &ctx).unwrap();
         test.fs().write_file(&path, b"b\r\n").unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"b\r\n");
     }
 
+    /// Checks that a file changed after the plan fails with stale.
     #[test]
     fn a_file_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/data/a.txt", b"a\r\n")]);
@@ -852,7 +858,7 @@ mod tests {
         test.fs()
             .write_file(&abs("/data/a.txt"), b"changed\r\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(
@@ -862,6 +868,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that unrepresentable characters fail before any change.
     #[test]
     fn unrepresentable_characters_fail_before_any_change() {
         let test = with_files(&[
@@ -880,7 +887,7 @@ mod tests {
         assert_eq!(location.line, Some(2));
         assert_eq!(location.column, Some(3));
         assert_eq!(error.fix.len(), 1);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(
             test.fs().read_file(&abs("/data/ok.txt")).unwrap(),
             b"plain\n"
@@ -1027,11 +1034,12 @@ mod tests {
         assert_eq!(run.changes[0].line_ending_after, Some(LineEnding::Crlf));
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = TestContext::new();
         let given = args(&["/data/a.txt"], &[("line_ending", choice("lf"))]);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Convert
             .apply(&given, EffectPlan::new(), tx.as_mut(), &test.ctx())
             .unwrap_err();

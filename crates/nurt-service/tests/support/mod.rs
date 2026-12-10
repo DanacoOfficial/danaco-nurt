@@ -13,7 +13,7 @@
 //! independent client that applies the liveness rule of the journal.
 
 pub(crate) mod clock;
-pub(crate) mod d2_client;
+pub(crate) mod log_liveness_client;
 pub(crate) mod modules;
 
 use std::path::Path;

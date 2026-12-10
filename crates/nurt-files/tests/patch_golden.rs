@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason, TargetPath};
+use nurt_contracts::log::{LogStore, RollbackReason, TargetPath};
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::services::{
@@ -40,7 +40,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 /// Diff written by `git diff` for the first example.
@@ -131,7 +131,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<Effect> {
     let ctx = test.ctx();
     let plan = effect_stage.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request("patch"));
+    let mut tx = test.log().begin(begin_request("patch"));
     let outcome = effect_stage.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -147,11 +147,11 @@ fn read(test: &TestContext, path: &str) -> Vec<u8> {
 }
 
 fn declared(test: &TestContext) -> Vec<TargetPath> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -159,10 +159,10 @@ fn declared(test: &TestContext) -> Vec<TargetPath> {
 }
 
 fn applied_ok(test: &TestContext) -> usize {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count()
 }
 
@@ -376,7 +376,7 @@ fn run_checked(test: &TestContext, args: &BoundArgs) -> Result<Effect> {
     let ctx = test.ctx();
     let plan = effect_stage.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request("patch"));
+    let mut tx = test.log().begin(begin_request("patch"));
     match effect_stage.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             support_report::assert_changes_valid(args.command(), &outcome.changes);
@@ -417,11 +417,11 @@ fn a_new_syntax_error_rolls_the_whole_patch_back() {
     // declared or written.
     assert!(declared(&test).is_empty());
     assert_eq!(applied_ok(&test), 0);
-    let calls = test.journal().calls();
+    let calls = test.log().calls();
     assert!(
         !calls
             .iter()
-            .any(|call| matches!(call, JournalCall::Commit { .. }))
+            .any(|call| matches!(call, LogCall::Commit { .. }))
     );
 }
 

@@ -28,7 +28,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use nurt_contracts::fs::{
     Provider, ProviderKey, ProviderSnapshot, ProviderValue, ProviderWrite, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_contracts::record::RegistryView;
 use nurt_sys::registry::RegistryProvider;
 use nurt_sys::registry::path::{KeyPath, RegistryPath};
@@ -38,7 +38,7 @@ use nurt_sys::registry::path::{KeyPath, RegistryPath};
     reason = "the tests act as the journal, which owns transaction scopes"
 )]
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 /// Unique test key below `HKCU\Software\NurtTest`, removed on drop.

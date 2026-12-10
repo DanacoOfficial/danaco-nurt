@@ -48,7 +48,7 @@ use nurt_service::{Backend, Manifest, ScheduleService, ServicePaths, ServiceSetu
 use serde_json::{Value, json};
 
 use support::clock::VirtualClock;
-use support::d2_client::{self, Verdict};
+use support::log_liveness_client::{self, Verdict};
 use support::modules::{Behaviour, MockModule};
 use support::{Options, eventually, launch, next_event};
 
@@ -338,30 +338,12 @@ fn remote_action_without_client_skipped() {
 }
 
 #[test]
-fn client_compat_d2_journal_inactive_rules() {
+fn client_compat_d2_log_inactive_rules() {
     let (space, schedule) = mocks();
     let service = launch(modules(&space, &schedule), Options::default());
     let state_dir = service.paths.state_dir().to_owned();
     let paths = service.paths.clone();
-    // The reference client waits 50 ms for the answer to its ping, so a busy
-    // runner can miss it; the attempts are spaced like those of a console that
-    // asks again.
-    let deadline = Instant::now() + support::PATIENCE;
-    loop {
-        let verdict = d2_client::journal_active(&state_dir, jiff::Timestamp::now());
-        if verdict == Verdict::Active {
-            break;
-        }
-        assert!(
-            Instant::now() < deadline,
-            "the reference client did not see a running service; last verdict {verdict:?}; \
-             ping with 50 ms: {}; ping with 1 s: {}; control client: {:?}",
-            d2_client::diagnose(&state_dir, Duration::from_millis(50)),
-            d2_client::diagnose(&state_dir, Duration::from_secs(1)),
-            client::ping(&paths, Duration::from_secs(1)),
-        );
-        thread::sleep(Duration::from_millis(5));
-    }
+    wait_for_reference_client(&state_dir, &paths);
     let liveness = status::liveness(
         &paths,
         status::wall_now(),
@@ -370,17 +352,46 @@ fn client_compat_d2_journal_inactive_rules() {
     );
     assert!(matches!(liveness, Liveness::Active { .. }));
     let later =
-        jiff::Timestamp::now() + jiff::SignedDuration::from_millis(d2_client::MAX_AGE_MS + 1_500);
+        jiff::Timestamp::now() + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
     assert_eq!(
-        d2_client::journal_active(&state_dir, later),
+        log_liveness_client::log_active(&state_dir, later),
         Verdict::Inactive("stale_heartbeat")
     );
     service.shutdown().unwrap();
 
     assert_eq!(
-        d2_client::journal_active(&state_dir, jiff::Timestamp::now()),
+        log_liveness_client::log_active(&state_dir, jiff::Timestamp::now()),
         Verdict::Inactive("no_heartbeat")
     );
+    check_inactive_heartbeats(&state_dir, &paths);
+}
+
+/// Waits until the reference client of the log liveness rule sees the running service.
+fn wait_for_reference_client(state_dir: &std::path::Path, paths: &ServicePaths) {
+    // The reference client waits 50 ms for the answer to its ping, so a busy
+    // runner can miss it; the attempts are spaced like those of a console that
+    // asks again.
+    let deadline = Instant::now() + support::PATIENCE;
+    loop {
+        let verdict = log_liveness_client::log_active(state_dir, jiff::Timestamp::now());
+        if verdict == Verdict::Active {
+            break;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the reference client did not see a running service; last verdict {verdict:?}; \
+             ping with 50 ms: {}; ping with 1 s: {}; control client: {:?}",
+            log_liveness_client::diagnose(state_dir, Duration::from_millis(50)),
+            log_liveness_client::diagnose(state_dir, Duration::from_secs(1)),
+            client::ping(paths, Duration::from_secs(1)),
+        );
+        thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Writes heartbeats that are stale, unanswered and of a finished process, and checks that the
+/// reference client and the service report the same reason of inactivity.
+fn check_inactive_heartbeats(state_dir: &std::path::Path, paths: &ServicePaths) {
     let cases = [
         (
             std::process::id(),
@@ -413,18 +424,19 @@ fn client_compat_d2_journal_inactive_rules() {
         )
         .unwrap();
         let now_text = heartbeat::format_instant(now);
-        let reference = d2_client::journal_active(&state_dir, now_text.parse().unwrap());
+        let reference = log_liveness_client::log_active(state_dir, now_text.parse().unwrap());
         assert_eq!(
             reference,
             Verdict::Inactive(verdict),
             "age {age_ms} ms, pid {pid}"
         );
-        match status::liveness(&paths, now, Duration::from_millis(2_000), PING_LIMIT) {
+        match status::liveness(paths, now, Duration::from_millis(2_000), PING_LIMIT) {
             Liveness::Inactive { reason: actual, .. } => assert_eq!(actual, reason),
             Liveness::Active { .. } => panic!("the service must be inactive for {verdict}"),
         }
     }
 }
+
 
 #[test]
 fn heartbeat_atomic_reader_never_sees_partial() {

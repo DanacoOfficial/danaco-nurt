@@ -254,7 +254,7 @@ fn removing_found_entries_deletes_them_and_reports_the_changes() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -279,10 +279,10 @@ fn preview_plans_the_changes_without_applying_them() {
     for (path, _) in FILES {
         assert!(exists(&world, path), "{path}");
     }
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
-fn engine_without_journal() -> Engine {
+fn engine_without_log() -> Engine {
     let clock = Arc::new(VirtualClock::new());
     let vfs = Arc::new(VirtualFs::new(clock.clone()));
     vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
@@ -307,8 +307,8 @@ fn engine_without_journal() -> Engine {
 }
 
 #[test]
-fn read_only_program_runs_without_journal() {
-    let response = engine_without_journal().run(&Request::program("find /data"));
+fn read_only_program_runs_without_log() {
+    let response = engine_without_log().run(&Request::program("find /data"));
     response.validate().unwrap();
     assert!(response.report.error.is_none());
     assert!(response.report.records.is_some());
@@ -316,8 +316,8 @@ fn read_only_program_runs_without_journal() {
 }
 
 #[test]
-fn program_with_effects_fails_without_journal() {
-    let response = engine_without_journal().run(&Request::program("find /data |> remove"));
+fn program_with_effects_fails_without_log() {
+    let response = engine_without_log().run(&Request::program("find /data |> remove"));
     response.validate().unwrap();
     let error = response.report.error.as_ref().unwrap();
     assert_eq!(error.code, ErrorCode::StageFailed);
@@ -325,7 +325,7 @@ fn program_with_effects_fails_without_journal() {
 
 #[test]
 fn failed_program_does_not_report_the_planned_changes_as_done() {
-    let response = engine_without_journal().run(&Request::program("find /data |> remove"));
+    let response = engine_without_log().run(&Request::program("find /data |> remove"));
     response.validate().unwrap();
     let report = &response.report;
     assert_eq!(report.status, ReportStatus::Failed);

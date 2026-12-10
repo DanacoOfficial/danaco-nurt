@@ -23,7 +23,7 @@
 mod convert;
 mod error;
 mod guard;
-mod journal;
+mod log;
 mod names;
 mod read;
 mod session;

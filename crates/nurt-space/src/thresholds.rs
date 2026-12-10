@@ -18,7 +18,7 @@
 //! margin `m` is `min(1 % T, 1 GiB)` and the hysteresis `h` is 1 % of `T`.
 
 use nurt_contracts::config::{Percent, SizeOrPercent, SpaceConfig};
-use nurt_contracts::journal::{Thresholds, VolumeState};
+use nurt_contracts::log::{Thresholds, VolumeState};
 
 const GIB: u64 = 1 << 30;
 

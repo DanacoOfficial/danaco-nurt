@@ -13,7 +13,7 @@
 
 use nurt_contracts::ast::AST_VERSION;
 use nurt_contracts::bound::{BOUND_VERSION, BoundDocument};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, OnConflict, OpId, OpKind, RedoRequest, SessionId, UndoRequest, UndoSelector,
 };
 use serde_json::json;

@@ -1059,7 +1059,7 @@ mod tests {
             }),
             ..step("run", json!({"nurt": "1.0", "program": "count"}), None)
         };
-        let mut fake = server(vec![case("journal/clock", Plan::Steps(vec![run]))], None);
+        let mut fake = server(vec![case("log/clock", Plan::Steps(vec![run]))], None);
         fake.handle(&request(
             1,
             "initialize",

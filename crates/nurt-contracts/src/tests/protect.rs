@@ -176,7 +176,7 @@ fn the_home_directory_and_its_parents_are_protected_but_not_what_is_in_it() {
 }
 
 #[test]
-fn the_journal_is_protected_wherever_it_lies() {
+fn the_log_is_protected_wherever_it_lies() {
     for path in [
         "/data/state/nurt",
         "/data/state",

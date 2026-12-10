@@ -243,7 +243,7 @@ fn golden_reports_cover_bulk_notable_irreversible_and_result_file() {
 }
 
 #[test]
-fn golden_reports_never_carry_journal_state() {
+fn golden_reports_never_carry_log_state() {
     for (name, value) in golden_reports() {
         let text = serde_json::to_string(&value).unwrap();
         for word in [

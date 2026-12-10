@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     OpId, SessionChange, SessionChangeKind, SessionMark, SessionReason, SessionReasonKind,
 };
 use nurt_contracts::services::{LanguageId, SymbolInfo};
@@ -636,7 +636,7 @@ pub fn commit_values(summary: &SessionSummary) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::SessionChange;
+    use nurt_contracts::log::SessionChange;
 
     use super::*;
 

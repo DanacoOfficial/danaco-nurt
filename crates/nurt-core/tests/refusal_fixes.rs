@@ -44,7 +44,7 @@ fn engine(dir: &Path, overrides: &str) -> Engine {
             ConfigSources::isolated().with_overrides(toml_table(overrides, "test").unwrap()),
         )
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()
@@ -388,11 +388,11 @@ fn an_unknown_job_offers_the_list_of_jobs() {
 }
 
 #[test]
-fn an_operation_that_is_not_in_the_journal_offers_history() {
+fn an_operation_that_is_not_in_the_log_offers_history() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path(), "");
     let error = refusal(&engine, "undo 999999999");
-    assert_eq!(error.code(), ErrorCode::JournalNoop, "{error:?}");
+    assert_eq!(error.code(), ErrorCode::LogNoop, "{error:?}");
     assert_eq!(error.fix, ["history"], "{error:?}");
 }
 

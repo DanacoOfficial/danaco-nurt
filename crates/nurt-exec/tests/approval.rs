@@ -76,7 +76,7 @@ fn env(world: &World, records: Vec<Record>, host: TestHost, config: Arc<Config>)
             vec![Arc::new(Source::new(LIST, records)), Arc::new(SizedWrite)],
         ),
         world.vfs.clone(),
-        world.journal.clone(),
+        world.log.clone(),
         world.clock.clone(),
         Arc::new(host),
     )
@@ -92,7 +92,7 @@ fn untouched(world: &World, files: &[String]) {
         assert_eq!(world.content(file), ORIGINAL, "{file}");
     }
     assert_eq!(world.begins(), 0, "the journal was not asked to begin");
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]
@@ -289,7 +289,7 @@ fn two_operations(
     let env = ExecEnv::new(
         registry,
         world.vfs.clone(),
-        world.journal.clone(),
+        world.log.clone(),
         world.clock.clone(),
         Arc::new(TestHost::linux()),
     )
@@ -519,7 +519,7 @@ fn nested_env(
     ExecEnv::new(
         registry,
         world.vfs.clone(),
-        world.journal.clone(),
+        world.log.clone(),
         world.clock.clone(),
         Arc::new(TestHost::linux()),
     )

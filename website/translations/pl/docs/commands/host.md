@@ -40,7 +40,7 @@ zaczynają się od litery dysku, na przykład `C:/Users/user`.
 | `uid`, `groups` | identyfikatory użytkownika i grup procesu | jak w systemie Linux | identyfikator zabezpieczeń, grupy lokalne |
 | `locale` | `LC_ALL`, `LC_MESSAGES`, `LANG` | jak w systemie Linux | ustawienia regionalne użytkownika |
 
-`features` wymienia możliwości dostępne dla konsoli: `journal`, `service`,
+`features` wymienia możliwości dostępne dla konsoli: `log`, `service`,
 `reflink`, `hardlink`, `exchange`, `xattr`, `acl` i `case_sensitive`.
 
 `service` to stan usługi działającej w tle dla danej instancji. Ma wartość

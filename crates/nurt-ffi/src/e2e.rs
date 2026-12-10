@@ -26,7 +26,7 @@ use std::sync::Arc;
 use nurt_contracts::bound::BoundDocument;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow};
-use nurt_contracts::journal::{FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -38,7 +38,7 @@ use nurt_core::fixtures::FixtureFrontend;
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 
@@ -79,7 +79,7 @@ pub struct World {
     /// Virtual file system of the engine.
     pub fs: Arc<VirtualFs>,
     /// Journal of the engine.
-    pub journal: Arc<RecordingJournal>,
+    pub log: Arc<RecordingLog>,
     /// Clock of the engine.
     pub clock: Arc<VirtualClock>,
 }
@@ -105,13 +105,13 @@ pub fn world() -> Result<World> {
         let length = usize::try_from(size).map_err(|_| internal("negative file size"))?;
         fs.write_file(&test_path(path)?, &vec![b'x'; length])?;
     }
-    let journal = Arc::new(RecordingJournal::keeping(fs.clone()));
+    let log = Arc::new(RecordingLog::keeping(fs.clone()));
     let engine = Engine::open(
         EngineConfig::new(clock.clone(), Arc::new(TestHost::linux()))
             .with_sources(ConfigSources::isolated())
             .without_state_dir()
             .with_fs(fs.clone())
-            .with_journal(journal.clone())
+            .with_log(log.clone())
             .with_frontend(Arc::new(frontend()?))
             .with_stage(Arc::new(Find))
             .with_stage(Arc::new(Remove)),
@@ -120,7 +120,7 @@ pub fn world() -> Result<World> {
     Ok(World {
         engine,
         fs,
-        journal,
+        log,
         clock,
     })
 }

@@ -38,7 +38,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
@@ -786,7 +786,7 @@ fn run_single<'a>(
         }
         request.track.mode = TrackMode::None;
         request.track.exact = None;
-        run_ctx = ctx.without_journal();
+        run_ctx = ctx.without_log();
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {

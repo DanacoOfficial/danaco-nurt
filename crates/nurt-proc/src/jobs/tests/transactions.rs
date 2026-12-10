@@ -14,12 +14,12 @@
 
 use nurt_contracts::bound::{BoundDocument, BoundExpr, BoundHead, BoundStatement};
 use nurt_contracts::fs::{AbsPath, FileKind};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, ExternalChange, ExternalChangeKind, Mutation, PreserveMode, RollbackReason,
     TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 
-use super::super::journal::{begin, bound_program};
+use super::super::log::{begin, bound_program};
 use super::*;
 
 fn target(path: &Path) -> TargetSpec {
@@ -63,9 +63,9 @@ fn stage_command(document: &BoundDocument) -> (String, Vec<String>) {
 }
 
 #[test]
-fn a_run_without_a_journal_keeps_no_previous_content() {
+fn a_run_without_a_log_keeps_no_previous_content() {
     let dir = tempfile::tempdir().unwrap();
-    let mut tx = Unjournaled::new(OpKind::command("run"));
+    let mut tx = Unlogged::new(OpKind::command("run"));
     assert_eq!(tx.op(), None);
     let preserved = tx
         .preserve(&[target(&dir.path().join("a")), target(&dir.path().join("b"))])
@@ -99,7 +99,7 @@ fn observed_changes_carry_their_state_after_the_run() {
     fs::create_dir(&folder).unwrap();
     let gone = dir.path().join("gone.txt");
     let vanished = dir.path().join("vanished.txt");
-    let mut tx = Unjournaled::new(OpKind::command("run"));
+    let mut tx = Unlogged::new(OpKind::command("run"));
     tx.preserve(&[target(&file)]).unwrap();
     let applied = tx
         .observe_external(&[
@@ -153,7 +153,7 @@ fn an_observed_link_is_reported_as_a_link() {
     let dir = tempfile::tempdir().unwrap();
     let link = dir.path().join("current");
     std::os::unix::fs::symlink(dir.path().join("missing-target"), &link).unwrap();
-    let mut tx = Unjournaled::new(OpKind::command("run"));
+    let mut tx = Unlogged::new(OpKind::command("run"));
     let applied = tx
         .observe_external(&[change(&link, ExternalChangeKind::Created, None)])
         .unwrap();
@@ -162,7 +162,7 @@ fn an_observed_link_is_reported_as_a_link() {
 }
 
 #[test]
-fn the_journal_entry_names_the_command_of_the_run() {
+fn the_trash_entry_names_the_command_of_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
     let request = request(dir.path(), 0, 0, 1);
@@ -173,7 +173,7 @@ fn the_journal_entry_names_the_command_of_the_run() {
 }
 
 #[test]
-fn the_journal_entry_keeps_the_program_given_by_the_executor() {
+fn the_log_entry_keeps_the_program_given_by_the_executor() {
     let dir = tempfile::tempdir().unwrap();
     let (plain, _) = context(dir.path());
     let given = bound_program(&plain, "run", &request(dir.path(), 5, 0, 0));
@@ -196,7 +196,7 @@ fn the_journal_entry_keeps_the_program_given_by_the_executor() {
 }
 
 #[test]
-fn without_a_journal_store_a_run_marks_its_lost_content_irreversible() {
+fn without_a_log_store_a_run_marks_its_lost_content_irreversible() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
     let request = request(dir.path(), 0, 0, 0);

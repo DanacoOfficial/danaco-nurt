@@ -16,7 +16,7 @@ use super::super::testing::{Env, call, read};
 use super::*;
 
 #[test]
-fn reports_the_journal_volume_with_its_limits() {
+fn reports_the_trash_volume_with_its_limits() {
     let env = Env::new();
     env.three_operations();
     let ctx = env.ctx(NAME);
@@ -73,7 +73,7 @@ fn the_scopes_session_and_account_count_the_entries_of_the_account() {
 }
 
 #[test]
-fn a_volume_without_entries_reports_an_empty_journal() {
+fn a_volume_without_entries_reports_an_empty_trash() {
     let env = Env::new();
     let ctx = env.ctx(NAME);
     let args = call(
@@ -123,7 +123,7 @@ fn only_session_limits_name_a_scope_and_a_raised_limit_names_the_floor() {
             source,
             raised_to_floor,
         };
-        journal_limit("steps", Value::Int(1), &sourced, None)
+        log_limit("steps", Value::Int(1), &sourced, None)
     };
     assert_eq!(limit(ConfigLevel::Builtin, false).source, "default");
     assert_eq!(limit(ConfigLevel::Builtin, false).scope, None);
@@ -152,7 +152,7 @@ fn limits_name_their_level_and_floor() {
         source: ConfigLevel::Runtime,
         raised_to_floor: false,
     };
-    let limit = journal_limit(
+    let limit = log_limit(
         "steps",
         step_value(runtime.value),
         &runtime,
@@ -166,7 +166,7 @@ fn limits_name_their_level_and_floor() {
         ..runtime
     };
     assert_eq!(
-        journal_limit("steps", Value::Int(10), &raised, None).source,
+        log_limit("steps", Value::Int(10), &raised, None).source,
         "floor"
     );
     assert_eq!(

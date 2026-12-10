@@ -2340,7 +2340,7 @@ object_struct! {
 
 object_struct! {
     /// Active limit of the log.
-    JournalLimit {
+    LogLimit {
         /// Limit: `steps`, `age` or `size`.
         name: String,
         /// Value, for example an int, a duration or a size; `unlimited` as
@@ -3320,7 +3320,7 @@ record_struct! {
         path_style: String,
         /// Version of this implementation.
         nurt_version: String,
-        /// Features available, for example `reflink` and `journal`.
+        /// Features available, for example `reflink` and `log`.
         features: Vec<String>,
         /// Kernel version.
         kernel: Option<String>,
@@ -3696,7 +3696,7 @@ record_struct! {
         /// Protected from expiry by steps, age and size, but not from the need
         /// for space.
         pinned: bool,
-        /// Earliest time at which the age limit (`journal.max_age`) expires
+        /// Earliest time at which the age limit (`nurt-trash.max_age`) expires
         /// the operation, so that `undo` stops working; absent for an
         /// operation that is not available, for a pinned one and when the age
         /// is unlimited. The step limit, the size budget and the need for
@@ -4241,7 +4241,7 @@ record_struct! {
 
 record_struct! {
     /// State and limits of the operation log.
-    JournalState (JournalState) {
+    LogState (LogState) {
         /// The log is active.
         active: bool,
         /// Number of entries.
@@ -4260,7 +4260,7 @@ record_struct! {
         /// Time without an operation after which a session has ended.
         session_idle: Option<Duration>,
         /// Active limits with their sources.
-        limits: Vec<JournalLimit>,
+        limits: Vec<LogLimit>,
         /// Volume, when one was selected.
         volume: Option<Path>,
         /// Time of the oldest entry.
@@ -5019,7 +5019,7 @@ typed_records! {
     Finding(Finding) = "finding",
     Effect(Effect) = "effect",
     RegistryValue(RegistryValue) = "registry_value",
-    JournalState(JournalState) = "log_state",
+    LogState(LogState) = "log_state",
     Value(Evaluation) = "value",
     Group(Group) = "group",
     Summary(FieldSummary) = "summary",

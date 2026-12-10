@@ -25,7 +25,7 @@ use crate::iface::{Components, RunHost};
 mod control;
 mod events;
 mod host;
-mod journal;
+mod log;
 mod record;
 mod runner;
 mod state;

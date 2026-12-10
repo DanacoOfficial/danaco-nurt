@@ -54,7 +54,7 @@ use nurt_contracts::fs::{
     MetaChange, MetaTransferReport, PathKey, ReadHandle, RemoveStats, RenameMode, ScopePurpose,
     SpaceInfo, SpecialNode, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle, Xattr,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use unicode_normalization::UnicodeNormalization;
 
 use crate::hash::sha256;

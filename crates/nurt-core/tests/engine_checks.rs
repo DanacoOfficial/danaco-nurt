@@ -20,7 +20,7 @@ mod support;
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::report::ReportStatus;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use serde_json::{Value, json};
 use support::{
     FILES, Programs, exists, find_stage, program, remove_stage, run, standard_programs, world_with,
@@ -93,7 +93,7 @@ fn assert_before_the_effect_lets_a_met_condition_pass() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -108,7 +108,7 @@ fn assert_before_the_effect_stops_the_program_without_a_change() {
     for (path, _) in FILES {
         assert!(exists(&world, path), "{path}");
     }
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]
@@ -136,7 +136,7 @@ fn failed_assert_after_the_effect_keeps_the_effect() {
     for (path, _) in FILES {
         assert!(!exists(&world, path), "{path}");
     }
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -171,9 +171,9 @@ fn verify_with_a_failed_check_rolls_the_effect_back() {
         assert!(exists(&world, path), "{path}");
     }
     assert!(
-        world.journal.calls().iter().any(|call| matches!(
+        world.log.calls().iter().any(|call| matches!(
             call,
-            JournalCall::Store {
+            LogCall::Store {
                 method: "rollback_committed"
             }
         )),

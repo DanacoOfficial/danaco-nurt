@@ -54,7 +54,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind, ProviderValue,
     RegistryKind, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, FileOp, Mutation, MutationTx, Preserved, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -1969,7 +1969,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::fs::{ContentHash, Fs};
-    use nurt_contracts::journal::{JournalStore, RollbackReason};
+    use nurt_contracts::log::{LogStore, RollbackReason};
     use nurt_contracts::keypath::KeyPath;
     use nurt_contracts::record::{ChangeAction, LineEnding as RecordLineEnding};
     use nurt_contracts::services::{
@@ -1981,7 +1981,7 @@ mod tests {
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::validate::VALIDATE;
@@ -2031,6 +2031,7 @@ mod tests {
         run_with(test, &test.ctx(), args, StageInput::none())
     }
 
+    /// Plans and applies the command in the context `ctx` on `input` in a log transaction and returns the changes, the planned changes, the notable codes, the irreversible reasons and the bulk flag.
     fn run_with(
         test: &TestContext,
         ctx: &ExecCtx,
@@ -2042,7 +2043,7 @@ mod tests {
         let notable = plan.notable.iter().map(|entry| entry.code).collect();
         let irreversible = plan.irreversible.iter().map(|entry| entry.reason).collect();
         let bulk = plan.bulk;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let changes = Write.apply(args, plan, tx.as_mut(), ctx)?.changes;
         tx.commit()?;
         Ok(Run {
@@ -2058,29 +2059,31 @@ mod tests {
         test.fs().read_file(&abs(path)).unwrap()
     }
 
+    /// Checks that the transaction declared at least one target and that every declared target was applied successfully.
     fn assert_every_change_declared(test: &TestContext) {
-        let calls = test.journal().calls();
+        let calls = test.log().calls();
         let declared: usize = calls
             .iter()
             .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
+                LogCall::Preserve { targets, .. } => targets.len(),
                 _ => 0,
             })
             .sum();
         let applied = calls
             .iter()
-            .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+            .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
             .count();
         assert!(declared > 0);
         assert_eq!(declared, applied);
     }
 
+    /// Returns the names of the mutations that the transaction applied, in order.
     fn mutations(test: &TestContext) -> Vec<&'static str> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply { mutation, .. } => Some(mutation),
+                LogCall::Apply { mutation, .. } => Some(mutation),
                 _ => None,
             })
             .collect()
@@ -2129,13 +2132,14 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that create fails on an existing file without changes.
     #[test]
     fn create_fails_on_an_existing_file_without_changes() {
         let (test, path) = with_file("/data/a.txt", b"old");
         let error = run(&test, &with_text("/data/a.txt", "create", "new")).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Exists);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"old");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2198,6 +2202,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that overwrite rejects text the legacy encoding cannot represent.
     #[test]
     fn overwrite_rejects_text_the_legacy_encoding_cannot_represent() {
         let (test, _) = with_file("/data/legacy.txt", CP1250_CRLF);
@@ -2209,7 +2214,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encoding);
         assert!(error.fix[0].starts_with("convert "));
         assert_eq!(read(&test, "/data/legacy.txt"), CP1250_CRLF);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -2270,6 +2275,7 @@ mod tests {
         assert!(!run.notable.contains(&Notable::FileEmptied));
     }
 
+    /// Checks that identical content is unchanged and declares no target.
     #[test]
     fn identical_content_is_unchanged_and_declares_no_target() {
         let (test, _) = with_file("/data/a.txt", b"same\n");
@@ -2278,10 +2284,10 @@ mod tests {
         assert_eq!(run.notable, [Notable::Unchanged]);
         assert!(
             !test
-                .journal()
+                .log()
                 .calls()
                 .iter()
-                .any(|call| matches!(call, JournalCall::Preserve { .. }))
+                .any(|call| matches!(call, LogCall::Preserve { .. }))
         );
     }
 
@@ -2484,6 +2490,7 @@ mod tests {
         Write.plan(&hosts, StageInput::none(), &ctx).unwrap();
     }
 
+    /// Checks that a plan for a directory that cannot be written fails with permission.
     #[test]
     fn a_plan_for_a_directory_that_cannot_be_written_fails_with_permission() {
         let test = data_dir();
@@ -2494,7 +2501,7 @@ mod tests {
         let error = Write.plan(&given, StageInput::none(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Permission);
         assert_eq!(error.problem.as_deref(), Some("parent_not_writable"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let open = with_text("/data/a.txt", "create", "x\n");
         Write.plan(&open, StageInput::none(), &ctx).unwrap();
@@ -2757,6 +2764,7 @@ mod tests {
         )
     }
 
+    /// Checks that a batch is written in one transaction.
     #[test]
     fn a_batch_is_written_in_one_transaction() {
         let (test, _) = with_file("/data/log.txt", b"one\n");
@@ -2773,15 +2781,16 @@ mod tests {
         assert_eq!(read(&test, "/data/a.txt"), b"a\n");
         assert_eq!(read(&test, "/data/log.txt"), b"one\ntwo\n");
         let preserve_calls = test
-            .journal()
+            .log()
             .calls()
             .iter()
-            .filter(|call| matches!(call, JournalCall::Preserve { .. }))
+            .filter(|call| matches!(call, LogCall::Preserve { .. }))
             .count();
         assert_eq!(preserve_calls, 1);
         assert_every_change_declared(&test);
     }
 
+    /// Checks that a failing batch item changes nothing.
     #[test]
     fn a_failing_batch_item_changes_nothing() {
         let (test, _) = with_file("/data/exists.txt", b"keep");
@@ -2797,9 +2806,10 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
         assert!(!test.fs().exists(&abs("/data/first.txt")));
         assert_eq!(read(&test, "/data/exists.txt"), b"keep");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that batch items are checked.
     #[test]
     fn batch_items_are_checked() {
         let test = data_dir();
@@ -2836,9 +2846,10 @@ mod tests {
 
         let not_map = batch_args(vec![Value::Int(1)], "create");
         assert_eq!(run(&test, &not_map).unwrap_err().code(), ErrorCode::Type);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that if match with an old etag fails with stale without changes.
     #[test]
     fn if_match_with_an_old_etag_fails_with_stale_without_changes() {
         let (test, path) = with_file("/data/a.txt", b"first\n");
@@ -2852,7 +2863,7 @@ mod tests {
         let error = run(&test, &stale).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"second\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let current = observe(test.fs().as_ref(), &path).unwrap().etag().unwrap();
         let fresh = set(
@@ -2864,6 +2875,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
     }
 
+    /// Checks that if match with another content hash and the same stat fails with stale.
     #[test]
     fn if_match_with_another_content_hash_and_the_same_stat_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"first\n");
@@ -2880,7 +2892,7 @@ mod tests {
         let error = run(&test, &stale).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"first\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
 
         let genuine = Etag {
             hash: Some(test.fs().content_hash(&path).unwrap()),
@@ -2895,6 +2907,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"third\n");
     }
 
+    /// Checks that a file changed after the plan is not written.
     #[test]
     fn a_file_changed_after_the_plan_is_not_written() {
         let (test, path) = with_file("/data/a.txt", b"planned\n");
@@ -2903,12 +2916,13 @@ mod tests {
         let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
         test.clock().advance(Duration::from_secs(1));
         test.fs().write_file(&path, b"theirs\n").unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"theirs\n");
     }
 
+    /// Checks that preview plans changes without writing.
     #[test]
     fn preview_plans_changes_without_writing() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -2920,7 +2934,7 @@ mod tests {
         assert_eq!(plan.changes[0].size_before, Some(Size::from_bytes(4)));
         assert_eq!(plan.changes[0].size_after, Some(Size::from_bytes(9)));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"old\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     /// Document service that knows `.json` files and reports one syntax
@@ -2991,6 +3005,7 @@ mod tests {
         )
     }
 
+    /// Checks that validate takes off warn and reject.
     #[test]
     fn validate_takes_off_warn_and_reject() {
         let test = checked();
@@ -2999,29 +3014,30 @@ mod tests {
             run(&test, &unknown).unwrap_err().code(),
             ErrorCode::UnknownValue
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         run(&test, &validated("/data/a.json", "create", "{", "off")).unwrap();
         assert_eq!(read(&test, "/data/a.json"), b"{");
         run(&test, &validated("/data/b.json", "create", "{}", "reject")).unwrap();
         assert_eq!(read(&test, "/data/b.json"), b"{}");
     }
 
+    /// Checks that a new file with a syntax error is rolled back.
     #[test]
     fn a_new_file_with_a_syntax_error_is_rolled_back() {
         let test = checked();
         let ctx = test.ctx();
         let given = with_text("/data/new.json", "create", "{\"a\": 1\n");
         let plan = Write.plan(&given, StageInput::none(), &ctx).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Write.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         tx.rollback(RollbackReason::ValidateFailed).unwrap();
         assert_eq!(error.code(), ErrorCode::RolledBack);
         assert_eq!(error.problem.as_deref(), Some("validate_failed"));
         // The text is checked before it is written: no file is created.
         assert!(!test.fs().exists(&abs("/data/new.json")));
-        assert!(test.journal().calls().iter().any(|call| matches!(
+        assert!(test.log().calls().iter().any(|call| matches!(
             call,
-            JournalCall::Rollback {
+            LogCall::Rollback {
                 reason: Some(RollbackReason::ValidateFailed),
                 ..
             }
@@ -3265,6 +3281,7 @@ mod tests {
         assert_eq!(read(&test, "/data/a.txt"), b"a\r\nb\r\n");
     }
 
+    /// Checks that unknown modes and negative sizes are rejected before any change.
     #[test]
     fn unknown_modes_and_negative_sizes_are_rejected_before_any_change() {
         let (test, _) = with_file("/data/a.bin", b"abc");
@@ -3279,7 +3296,7 @@ mod tests {
             ErrorCode::InvalidValue
         );
         assert_eq!(read(&test, "/data/a.bin"), b"abc");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]

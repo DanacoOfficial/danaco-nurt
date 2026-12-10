@@ -44,7 +44,7 @@ use gix::protocol::fetch::Tags;
 use gix::refs::{FullName, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     ExemptWrite, Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{GitRefStatus, GitRefUpdate};
@@ -502,7 +502,7 @@ pub fn write_fetch(
 fn declare_removal(
     tx: &mut dyn MutationTx,
     path: &Path,
-) -> Result<nurt_contracts::journal::TargetIndex> {
+) -> Result<nurt_contracts::log::TargetIndex> {
     let previous = std::fs::read(path).map_err(|failure| crate::repo::error::io(path, &failure))?;
     let preserved = tx.preserve(&[TargetSpec {
         path: TargetPath::Fs(abs_path(path)?),

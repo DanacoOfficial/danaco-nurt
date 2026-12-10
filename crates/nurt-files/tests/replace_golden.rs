@@ -23,14 +23,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::record::{self, Change};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageImpl, StageInput};
 use nurt_contracts::value::{self, Range, Record, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "replace";
@@ -92,7 +92,7 @@ fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Ou
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
     let notable = plan.notable.clone();
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             let changes = outcome.changes;
@@ -124,13 +124,13 @@ fn with_files(entries: &[(&str, &str)]) -> TestContext {
 }
 
 /// Declared targets and successfully applied target indexes of the journal.
-fn journal(test: &TestContext) -> (Vec<TargetPath>, Vec<TargetIndex>) {
+fn log(test: &TestContext) -> (Vec<TargetPath>, Vec<TargetIndex>) {
     let mut declared = Vec::new();
     let mut applied = Vec::new();
-    for call in test.journal().calls() {
+    for call in test.log().calls() {
         match call {
-            JournalCall::Preserve { targets, .. } => declared.extend(targets),
-            JournalCall::Apply {
+            LogCall::Preserve { targets, .. } => declared.extend(targets),
+            LogCall::Apply {
                 index, ok: true, ..
             } => applied.push(index),
             _ => {}
@@ -140,7 +140,7 @@ fn journal(test: &TestContext) -> (Vec<TargetPath>, Vec<TargetIndex>) {
 }
 
 fn assert_every_change_declared(test: &TestContext, changed: &[&AbsPath]) {
-    let (declared, applied) = journal(test);
+    let (declared, applied) = log(test);
     let expected: Vec<TargetPath> = changed
         .iter()
         .map(|path| TargetPath::Fs((*path).clone()))
@@ -327,7 +327,7 @@ fn example_requires_the_expected_number_of_replacements() {
         content(&test, &abs("/home/user/site/b.html")),
         "http://example.com\n"
     );
-    assert!(journal(&test).0.is_empty());
+    assert!(log(&test).0.is_empty());
 
     source(
         &test,
@@ -645,7 +645,7 @@ fn if_match_with_another_etag_fails_with_stale_and_changes_nothing() {
     .unwrap_err();
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(content(&test, &path), "old\n");
-    assert!(journal(&test).0.is_empty());
+    assert!(log(&test).0.is_empty());
 }
 
 #[test]
@@ -662,7 +662,7 @@ fn a_file_changed_after_the_plan_is_not_overwritten() {
     ]);
     let plan = effect.plan(&given, StageInput::none(), &ctx).unwrap();
     test.fs().write_file(&path, b"changed meanwhile\n").unwrap();
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     let error = effect.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(content(&test, &path), "changed meanwhile\n");

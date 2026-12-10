@@ -178,7 +178,7 @@ impl Engine {
     /// `as_user`; otherwise the response reports `E_PRIVILEGE`. The request
     /// runs in this process, whatever its `privilege`; its entry goes to the
     /// journal that this engine was opened with (the journal of the account
-    /// that sent the request, see [`EngineConfig::with_account_journal`](crate::EngineConfig::with_account_journal)).
+    /// that sent the request, see [`EngineConfig::with_account_log`](crate::EngineConfig::with_account_journal)).
     /// `backend` names the backend that started the process.
     #[must_use]
     pub fn elevated_exec(&self, request: &Request, backend: Option<&str>) -> Response {
@@ -384,8 +384,8 @@ impl Engine {
     /// What the elevated process reads: the request and, for a process that
     /// keeps the journal of this account, the owner. A process that runs as
     /// another account (`as_user`) keeps the journal of that account.
-    fn envelope_bytes(&self, request: &Request, backend: Backend, own_journal: bool) -> Vec<u8> {
-        let owner = if own_journal {
+    fn envelope_bytes(&self, request: &Request, backend: Backend, own_log: bool) -> Vec<u8> {
+        let owner = if own_log {
             self.account_owner(backend)
         } else {
             None
@@ -426,9 +426,9 @@ impl Engine {
             return false;
         };
         let record = |id: u64| {
-            self.history(&nurt_contracts::journal::HistoryQuery {
-                id: Some(nurt_contracts::journal::OpId(id)),
-                ..nurt_contracts::journal::HistoryQuery::default()
+            self.history(&nurt_contracts::log::HistoryQuery {
+                id: Some(nurt_contracts::log::OpId(id)),
+                ..nurt_contracts::log::HistoryQuery::default()
             })
             .ok()
             .and_then(|found| found.into_iter().next())
@@ -454,9 +454,9 @@ impl Engine {
         let compiled = self.compile_early(request, prepared)?.ok()?;
         let id = entry_id(&compiled.bound)?;
         let record = |id: u64| {
-            self.history(&nurt_contracts::journal::HistoryQuery {
-                id: Some(nurt_contracts::journal::OpId(id)),
-                ..nurt_contracts::journal::HistoryQuery::default()
+            self.history(&nurt_contracts::log::HistoryQuery {
+                id: Some(nurt_contracts::log::OpId(id)),
+                ..nurt_contracts::log::HistoryQuery::default()
             })
             .ok()
             .and_then(|found| found.into_iter().next())
@@ -488,7 +488,7 @@ impl Engine {
     ) -> Option<(&'static str, u64)> {
         let name = bare_stage(bound)?;
         let records = self
-            .history(&nurt_contracts::journal::HistoryQuery::default())
+            .history(&nurt_contracts::log::HistoryQuery::default())
             .ok()?;
         let by_id = |id: u64| records.iter().find(|record| record.id == id);
         let elevated = |action: &Option<String>| {
@@ -517,7 +517,7 @@ impl Engine {
             return None;
         }
         let records = self
-            .history(&nurt_contracts::journal::HistoryQuery::default())
+            .history(&nurt_contracts::log::HistoryQuery::default())
             .ok()?;
         bare_choice(&records, "undo", session).map(|record| record.id)
     }
@@ -655,10 +655,10 @@ fn refusal(request: &Request, prepared: &Prepared, error: Error) -> Response {
 /// `name` restores: for `undo` the newest available entry of the session that
 /// is not an undo, for `redo` the newest available undo entry of the session.
 fn bare_choice<'r>(
-    records: &'r [nurt_contracts::journal::OperationRecord],
+    records: &'r [nurt_contracts::log::OperationRecord],
     name: &str,
     session: Option<&crate::session::SessionId>,
-) -> Option<&'r nurt_contracts::journal::OperationRecord> {
+) -> Option<&'r nurt_contracts::log::OperationRecord> {
     records.iter().find(|record| {
         let available = matches!(
             record.state,

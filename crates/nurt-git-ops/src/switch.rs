@@ -21,7 +21,7 @@
 use bstr::{BString, ByteSlice};
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_git::apply::{
     ApplyContext, ApplyPlan, ApplyReport, Notable, RefPlan, RefTarget, ReflogLine, ResetOptions,
     StateFilePlan, apply_plan, plan_reset, plan_two_way,
@@ -500,7 +500,7 @@ fn with_switch_fixes(error: Error, request: &SwitchRequest) -> Error {
 mod tests {
     use super::*;
     use gix::object::tree::EntryKind;
-    use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+    use nurt_git::apply::testlog::{RecordingLog, tree_state};
 
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
@@ -525,7 +525,7 @@ mod tests {
     struct Fixture {
         _dir: tempfile::TempDir,
         repo: gix::Repository,
-        journal: RecordingJournal,
+        log: RecordingLog,
         main: ObjectId,
         side: ObjectId,
     }
@@ -554,6 +554,7 @@ mod tests {
         std::fs::write(path, content).expect("ref");
     }
 
+    /// Creates a temporary repository with the branches `main` and `side` on two commits, with `main` checked out through a recording log, and returns it with the log.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = gix::ThreadSafeRepository::init_opts(
@@ -573,17 +574,17 @@ mod tests {
         write_ref(&repo, "refs/heads/main", &format!("{main}\n"));
         write_ref(&repo, "refs/heads/side", &format!("{side}\n"));
         write_ref(&repo, "HEAD", "ref: refs/heads/main\n");
-        let journal = RecordingJournal::new();
+        let log = RecordingLog::new();
         let ctx = ApplyContext::open(&repo).expect("context");
         let plan = nurt_git::apply::plan_new_tree(&ctx, &tree_of(&repo, main).expect("tree"))
             .expect("plan");
-        let mut tx = journal.begin();
+        let mut tx = log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("apply");
         Box::new(tx).commit().expect("commit");
         Fixture {
             _dir: dir,
             repo,
-            journal,
+            log,
             main,
             side,
         }
@@ -592,7 +593,7 @@ mod tests {
     fn switch(fixture: &Fixture, request: &SwitchRequest) -> Result<SwitchOutcome> {
         let ctx = ApplyContext::open(&fixture.repo)?;
         let plan = plan_switch(&ctx, request)?;
-        let mut tx = fixture.journal.begin();
+        let mut tx = fixture.log.begin();
         let outcome = apply_switch(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(outcome)
@@ -735,13 +736,14 @@ mod tests {
         assert_eq!(config_value("refs/heads/a"), "refs/heads/a");
     }
 
+    /// Checks that undo of switch restores previous state.
     #[test]
     fn undo_of_switch_restores_previous_state() {
         let fixture = fixture();
         let root = fixture.repo.workdir().expect("workdir").to_path_buf();
         let before = tree_state(&root);
         switch(&fixture, &request("side")).expect("switch");
-        fixture.journal.undo_last();
+        fixture.log.undo_last();
         assert_eq!(tree_state(&root), before);
     }
 }

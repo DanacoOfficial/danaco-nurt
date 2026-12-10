@@ -19,7 +19,7 @@ use nurt_contracts::ast::AstDocument;
 use nurt_contracts::envelope::{Language, Request, RequestOptions};
 use nurt_contracts::error::{AbiStatus, Error};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::value::Instant;
 use nurt_core::{DeliveredEvent, Engine, EngineConfig, EngineError, EventListener, ExecHandle};

@@ -62,7 +62,7 @@ trash and the operations of the range that expired, and `after` names the
 session, the first and the last operation and the expired operations. Files
 that expired operations changed are missing from the list, which this record
 makes visible; a session is kept whatever its age while it is active
-(`journal.session_idle`), so operations of an active session do not expire by
+(`nurt-log.session_idle`), so operations of an active session do not expire by
 the step and age limits.
 
 Operations are ordered by number, never by time, so the result does not depend

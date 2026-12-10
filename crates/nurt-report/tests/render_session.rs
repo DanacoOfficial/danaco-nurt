@@ -186,7 +186,7 @@ fn the_line_of_a_mark_names_the_mark_and_the_operation_it_follows() {
 }
 
 #[test]
-fn the_line_of_journal_limits_names_the_limits_and_the_scope() {
+fn the_line_of_trash_limits_names_the_limits_and_the_scope() {
     let mut report = Report::new(ReportStatus::Ok, "trash.limits");
     let row = Record::new(RecordKind::Row)
         .with("age", Value::Text("2h".to_owned()))

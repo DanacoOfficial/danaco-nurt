@@ -30,7 +30,7 @@ use std::time::{Duration, Instant};
 use nurt_contracts::config::{Config, DurationSetting, Supervisor};
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, OpKind};
+use nurt_contracts::log::{MutationTx, OpKind};
 use nurt_contracts::record::{
     Change, ChangeAction, Effect, Exec, ExecShown, Job, JobState, KilledBy, Launcher, Signal,
     Tracking,
@@ -44,7 +44,7 @@ use nurt_contracts::value::{self, Record, RecordKind, Value};
 
 use super::control::{self, ControlAction};
 use super::host::LocalHost;
-use super::journal::Unjournaled;
+use super::log::Unlogged;
 use super::runner::Launch;
 use super::store::JobStore;
 use super::table::{JobFile, JobTable, PROTOCOL};
@@ -573,9 +573,9 @@ impl PreparedScan for FakeScan {
         let mut changes = Vec::new();
         for dir in &self.watch {
             let path = dir.join("result.txt");
-            tx.observe_external(&[nurt_contracts::journal::ExternalChange {
+            tx.observe_external(&[nurt_contracts::log::ExternalChange {
                 path: nurt_contracts::fs::AbsPath::new(path.clone()).unwrap(),
-                kind: nurt_contracts::journal::ExternalChangeKind::Created,
+                kind: nurt_contracts::log::ExternalChangeKind::Created,
                 declared: None,
             }])?;
             changes.push(Change {
@@ -788,7 +788,7 @@ fn effect_on(
         jobs.into_iter().map(Record::from).collect(),
     ));
     let plan = effect.plan(args, input, ctx)?;
-    let mut tx = Unjournaled::new(OpKind::command(command));
+    let mut tx = Unlogged::new(OpKind::command(command));
     let outcome = effect.apply(args, plan, &mut tx, ctx)?;
     let marked: Vec<Irreversible> = Box::new(tx)
         .commit()?
@@ -1066,7 +1066,7 @@ mod jobs_states {
     }
 
     #[test]
-    fn records_changes_without_a_journal_as_irreversible() {
+    fn records_changes_without_a_log_as_irreversible() {
         let dir = tempfile::tempdir().unwrap();
         fs::write(dir.path().join("result.txt"), b"done").unwrap();
         let (ctx, _) = context(dir.path());
@@ -1077,11 +1077,11 @@ mod jobs_states {
         };
         assert_eq!(result.op, None);
         assert_eq!(result.track.changes.len(), 1);
-        let mut tx: Box<dyn MutationTx> = Box::new(Unjournaled::new(OpKind::command("run")));
+        let mut tx: Box<dyn MutationTx> = Box::new(Unlogged::new(OpKind::command("run")));
         let applied = tx
-            .observe_external(&[nurt_contracts::journal::ExternalChange {
+            .observe_external(&[nurt_contracts::log::ExternalChange {
                 path: nurt_contracts::fs::AbsPath::new(dir.path().join("result.txt")).unwrap(),
-                kind: nurt_contracts::journal::ExternalChangeKind::Modified,
+                kind: nurt_contracts::log::ExternalChangeKind::Modified,
                 declared: None,
             }])
             .unwrap();
@@ -1783,7 +1783,7 @@ mod jobs_signal_and_disown {
 
 mod jobs_remove {
     use nurt_contracts::fs::WriteHandle;
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Applied, ExemptWrite, ExternalChange, Mutation, OpHandle, OpId, Preserved, RollbackReason,
         RollbackReport, TargetIndex, TargetSpec,
     };
@@ -1797,7 +1797,7 @@ mod jobs_remove {
         calls: Vec<&'static str>,
     }
 
-    fn journal_refused() -> Error {
+    fn log_refused() -> Error {
         Error::new(ErrorCode::Unsupported, "the journal is not available")
     }
 
@@ -1808,22 +1808,22 @@ mod jobs_remove {
 
         fn preserve(&mut self, _targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
             self.calls.push("preserve");
-            Err(journal_refused())
+            Err(log_refused())
         }
 
         fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
             self.calls.push("stage");
-            Err(journal_refused())
+            Err(log_refused())
         }
 
         fn apply(&mut self, _target: TargetIndex, _mutation: Mutation) -> Result<Applied> {
             self.calls.push("apply");
-            Err(journal_refused())
+            Err(log_refused())
         }
 
         fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
             self.calls.push("observe_external");
-            Err(journal_refused())
+            Err(log_refused())
         }
 
         fn mark_irreversible(&mut self, _marker: IrreversibleEntry) {
@@ -1835,11 +1835,11 @@ mod jobs_remove {
         }
 
         fn commit(self: Box<Self>) -> Result<OpHandle> {
-            Err(journal_refused())
+            Err(log_refused())
         }
 
         fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
-            Err(journal_refused())
+            Err(log_refused())
         }
     }
 
@@ -1851,7 +1851,7 @@ mod jobs_remove {
         planned_changes: usize,
         irreversible: usize,
         changes: usize,
-        journal_calls: Vec<&'static str>,
+        log_calls: Vec<&'static str>,
     }
 
     fn remove(components: &Components, ctx: &ExecCtx, jobs: Vec<Job>) -> Result<Removal> {
@@ -1880,7 +1880,7 @@ mod jobs_remove {
             planned_changes,
             irreversible,
             changes,
-            journal_calls: tx.calls,
+            log_calls: tx.calls,
         })
     }
 
@@ -1890,11 +1890,11 @@ mod jobs_remove {
         job
     }
 
-    fn assert_outside_the_journal(removal: &Removal) {
+    fn assert_outside_the_log(removal: &Removal) {
         assert!(
-            removal.journal_calls.is_empty(),
+            removal.log_calls.is_empty(),
             "{:?}",
-            removal.journal_calls
+            removal.log_calls
         );
         assert_eq!(removal.planned_irreversible, 0);
         assert_eq!(removal.planned_changes, 0);
@@ -1914,7 +1914,7 @@ mod jobs_remove {
     }
 
     #[test]
-    fn removes_a_finished_job_with_its_output_outside_the_journal() {
+    fn removes_a_finished_job_with_its_output_outside_the_log() {
         let dir = tempfile::tempdir().unwrap();
         let (ctx, _) = context(dir.path());
         let components = components();
@@ -1924,7 +1924,7 @@ mod jobs_remove {
         assert!(jobs.join(format!("{}.json", job.id)).exists());
         assert!(stdout.exists());
         let removal = remove(&components, &ctx, vec![job.clone()]).unwrap();
-        assert_outside_the_journal(&removal);
+        assert_outside_the_log(&removal);
         assert!(!removal.bulk);
         let [effect] = removal.records.as_slice() else {
             panic!("expected one effect record");
@@ -1949,9 +1949,9 @@ mod jobs_remove {
         let removal = remove(&components, &ctx, vec![first.clone(), second.clone()]).unwrap();
         assert!(removal.bulk);
         assert!(
-            removal.journal_calls.is_empty(),
+            removal.log_calls.is_empty(),
             "{:?}",
-            removal.journal_calls
+            removal.log_calls
         );
         let targets: Vec<Option<&str>> = removal
             .records

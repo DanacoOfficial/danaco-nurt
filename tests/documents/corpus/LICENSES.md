@@ -60,4 +60,4 @@ Each third-party suite is stored under `third_party/` with the upstream
 |---|---|
 | Upstream | <https://www.w3.org/XML/Test/> (archive `xmlts20130923.tar.gz`) |
 | Reason | the archive has no single open license: the James Clark collection may be redistributed only as the unmodified `xmltest.zip`, and the IBM and Sun collections are published with "All rights reserved" |
-| Use | the ignored test `w3c_suite_classifies_well_formedness` in `crates/nurt-doc/tests/u08_xml_conformance.rs` downloads the archive into a temporary directory, verifies its SHA-256 digest and runs the cases; no file of the suite is stored in the repository |
+| Use | the ignored test `w3c_suite_classifies_well_formedness` in `crates/nurt-doc/tests/xml_conformance.rs` downloads the archive into a temporary directory, verifies its SHA-256 digest and runs the cases; no file of the suite is stored in the repository |

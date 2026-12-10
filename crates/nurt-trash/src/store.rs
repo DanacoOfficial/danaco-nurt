@@ -11,11 +11,11 @@
 
 //! Journal store: construction, shared context and services.
 //!
-//! [`Journal`] is assembled by [`JournalBuilder`] from the file system, the
+//! [`Log`] is assembled by [`LogBuilder`] from the file system, the
 //! admission control of the space service, the clock, the volume journal
 //! locator and the retention limits. Every module of the crate works on the
-//! shared context held by the journal; [`Journal`] implements
-//! [`JournalStore`] by delegating to them, and [`EntryCatalog`] for reclaim
+//! shared context held by the journal; [`Log`] implements
+//! [`LogStore`] by delegating to them, and [`EntryCatalog`] for reclaim
 //! by the space service.
 
 use std::sync::{Arc, OnceLock};
@@ -28,9 +28,9 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, FileLock, Follow, FsError, FsResult, FsWrite, ProviderScheme, ProviderWrite,
     ScopePurpose, TxScope, VolumeId, VolumeInfo,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Admission, BeginRequest, EffectiveRetention, EntryState, ExpiredEntry, ExpiryReason, Forecast,
-    ForecastTarget, HistoryQuery, InactiveReason, JournalState, JournalStore, LimitsOutcome,
+    ForecastTarget, HistoryQuery, InactiveReason, LogState, LogStore, LimitsOutcome,
     LimitsRequest, MarkOutcome, MarkRequest, MutationTx, OpId, OperationDetails, OperationRecord,
     PinOutcome, PinRequest, PurgeCandidate, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport,
     RedoRequest, RollbackReason, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
@@ -38,7 +38,7 @@ use nurt_contracts::journal::{
 };
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints, NoFailpoints};
 
-use crate::layout::{JournalLayout, StateLayout};
+use crate::layout::{TrashLayout, StateLayout};
 use crate::{catalog, history, pin, recovery, retention, session, tx, undo};
 
 /// Time to wait for a journal or account lock before the journal is treated
@@ -47,7 +47,7 @@ pub const DEFAULT_LOCK_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Where the journal of a volume lives.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub enum JournalLocation {
+pub enum TrashLocation {
     /// The journal is active in this directory.
     Active(AbsPath),
     /// The journal is inactive on the volume.
@@ -58,16 +58,16 @@ pub enum JournalLocation {
 ///
 /// Implemented by the volume registry, which chooses the anchor directory,
 /// creates the journal directory and records it in the account state.
-pub trait VolumeJournals: Send + Sync {
+pub trait VolumeTrashes: Send + Sync {
     /// Journal directory of `volume`, or the reason the journal is inactive
     /// there.
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation;
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation;
 
     /// Journal directory of `volume` for an operation that changes `path`
     /// there. An implementation that chooses the anchor of a volume met for
     /// the first time also searches the ancestors of `path`, so a volume
     /// whose mount point the account cannot write still gets a journal.
-    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> JournalLocation {
+    fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> TrashLocation {
         let _ = path;
         self.locate(volume)
     }
@@ -83,7 +83,7 @@ pub trait VolumeJournals: Send + Sync {
     }
 
     /// Every trash that can keep the previous content of changes on `volume`,
-    /// in the order of preference: [`VolumeJournals::fallback`] first, then the
+    /// in the order of preference: [`VolumeTrashes::fallback`] first, then the
     /// trash of every other volume of the account. The transaction takes the
     /// first one that is eligible, so a state volume that is full or read-only
     /// does not leave the volume without undo.
@@ -131,7 +131,7 @@ pub trait RetentionLimits: Send + Sync {
     /// User configuration file written by `trash.limits` with
     /// `scope: user`; `None` when the journal has none.
     ///
-    /// The default implementation has no file; [`JournalBuilder::user_config`]
+    /// The default implementation has no file; [`LogBuilder::user_config`]
     /// sets one for a journal.
     fn user_config(&self) -> Option<AbsPath> {
         None
@@ -139,7 +139,7 @@ pub trait RetentionLimits: Send + Sync {
 }
 
 /// Retention limits extended with the user configuration file set by
-/// [`JournalBuilder::user_config`].
+/// [`LogBuilder::user_config`].
 struct UserConfigLimits {
     limits: Arc<dyn RetentionLimits>,
     path: AbsPath,
@@ -294,21 +294,21 @@ pub trait EntryCatalog: Send + Sync {
 /// Settings of the journal store that are not retention limits.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Settings {
-    /// Strategy of keeping overwritten files (`journal.overwrite`).
+    /// Strategy of keeping overwritten files (`nurt-trash.overwrite`).
     pub(crate) overwrite: OverwriteStrategy,
     /// Longest wait for a lock.
     pub(crate) lock_timeout: Duration,
     /// Provider schemes whose values are repository references and index
     /// (preserve mode `ref`); every other provider uses `value`.
     pub(crate) reference_schemes: Vec<ProviderScheme>,
-    /// Time during which the expiry review of [`JournalStore::recover`] is
-    /// skipped after a review (see [`JournalBuilder::review_interval`]); zero
+    /// Time during which the expiry review of [`LogStore::recover`] is
+    /// skipped after a review (see [`LogBuilder::review_interval`]); zero
     /// reviews at every call.
     pub(crate) review_interval: Duration,
 }
 
 /// Context shared by all modules of the journal store.
-pub(crate) struct JournalCtx {
+pub(crate) struct LogCtx {
     /// File system holding the targets and the journal directories.
     pub(crate) fs: Arc<dyn FsWrite>,
     /// Writable providers of path-like resources.
@@ -320,7 +320,7 @@ pub(crate) struct JournalCtx {
     /// Source of time.
     pub(crate) clock: Arc<dyn Clock>,
     /// Volume journal locator.
-    pub(crate) journals: Arc<dyn VolumeJournals>,
+    pub(crate) logs: Arc<dyn VolumeTrashes>,
     /// Account state directory.
     pub(crate) state: StateLayout,
     /// Fault injection registry; disabled in production builds.
@@ -338,14 +338,14 @@ pub(crate) struct JournalCtx {
     pub(crate) rescue: crate::rescue::Rescue,
 }
 
-impl JournalCtx {
+impl LogCtx {
     /// Layouts of the journal directories of all volumes with an active
     /// journal.
-    pub(crate) fn active_journals(&self) -> Vec<JournalLayout> {
-        self.journals
+    pub(crate) fn active_logs(&self) -> Vec<TrashLayout> {
+        self.logs
             .active()
             .into_iter()
-            .map(JournalLayout::new)
+            .map(TrashLayout::new)
             .collect()
     }
 
@@ -399,15 +399,15 @@ impl From<FsError> for Fault {
     reason = "the operation store is the component entitled to create scopes"
 )]
 pub(crate) fn scope(op: OpId, purpose: ScopePurpose) -> TxScope {
-    TxScope::new_for_journal(op, purpose)
+    TxScope::new_for_log(op, purpose)
 }
 
-/// Builder of a [`Journal`].
-pub struct JournalBuilder {
-    ctx: JournalCtx,
+/// Builder of a [`Log`].
+pub struct LogBuilder {
+    ctx: LogCtx,
 }
 
-impl JournalBuilder {
+impl LogBuilder {
     /// Builder with the required services.
     ///
     /// `state_dir` is the account state directory (`seq`, `ops.jsonl`); it
@@ -419,7 +419,7 @@ impl JournalBuilder {
         fs: Arc<dyn FsWrite>,
         admission: Arc<dyn Admission>,
         clock: Arc<dyn Clock>,
-        journals: Arc<dyn VolumeJournals>,
+        logs: Arc<dyn VolumeTrashes>,
         limits: Arc<dyn RetentionLimits>,
         state_dir: AbsPath,
     ) -> Self {
@@ -429,13 +429,13 @@ impl JournalBuilder {
             &state_dir,
         ));
         Self {
-            ctx: JournalCtx {
+            ctx: LogCtx {
                 fs,
                 providers: Vec::new(),
                 admission,
                 limits,
                 clock,
-                journals,
+                logs,
                 state: StateLayout::new(state_dir),
                 failpoints: Arc::new(NoFailpoints),
                 settings: Settings {
@@ -480,7 +480,7 @@ impl JournalBuilder {
         self
     }
 
-    /// Sets the time during which [`JournalStore::recover`] does not repeat
+    /// Sets the time during which [`LogStore::recover`] does not repeat
     /// the expiry review after a review ended. The review reads every entry of
     /// every journal volume, so a program that starts often sets an interval
     /// to avoid its cost at every start.
@@ -521,7 +521,7 @@ impl JournalBuilder {
     ///
     /// # Errors
     ///
-    /// Setting the path does not fail. Without it, [`JournalStore::limits`]
+    /// Setting the path does not fail. Without it, [`LogStore::limits`]
     /// with `scope: user` and new values fails with `E_UNSUPPORTED`; with it,
     /// the call fails with `E_CONFIG` when the file is not valid TOML or
     /// UTF-8 and with `E_IO` when the file cannot be written.
@@ -568,14 +568,14 @@ impl JournalBuilder {
     /// Builds the journal.
     ///
     /// No journal file is read or written here; crash recovery runs before
-    /// the first transaction or when [`JournalStore::recover`] is called.
+    /// the first transaction or when [`LogStore::recover`] is called.
     ///
     /// # Errors
     ///
     /// Fails with `E_NOT_FOUND` when the account state directory does not
     /// exist and with `E_IO` when it is not a directory or cannot be
     /// inspected.
-    pub fn build(self) -> Result<Journal> {
+    pub fn build(self) -> Result<Log> {
         let state_dir = self.ctx.state.root();
         let meta = self.ctx.fs.metadata(state_dir, Follow::Follow)?;
         if meta.kind != FileKind::Directory {
@@ -586,15 +586,15 @@ impl JournalBuilder {
                 ),
             ));
         }
-        Ok(Journal { ctx: self.ctx })
+        Ok(Log { ctx: self.ctx })
     }
 }
 
 /// Operation journal of an account.
 ///
-/// Assembled by [`JournalBuilder`] from injected services: the file system
+/// Assembled by [`LogBuilder`] from injected services: the file system
 /// ([`FsWrite`]), admission control of the space service ([`Admission`]), the
-/// clock, the volume journal locator ([`VolumeJournals`], implemented by
+/// clock, the volume journal locator ([`VolumeTrashes`], implemented by
 /// [`JournalDirectories`](crate::volumes::JournalDirectories)), the retention
 /// limits ([`RetentionLimits`], implemented by
 /// [`ConfiguredLimits`](crate::ConfiguredLimits)) and optionally the space
@@ -605,13 +605,13 @@ impl JournalBuilder {
 /// or redo; when it fails, every target of the process is changed without
 /// preservation and carries the irreversible reason `trash_error`. That
 /// recovery does not expire entries: the expiry pass reads every entry, so
-/// overdue entries expire in [`JournalStore::recover`], called by the space
-/// service at start, and in [`JournalStore::sweep`].
-pub struct Journal {
-    ctx: JournalCtx,
+/// overdue entries expire in [`LogStore::recover`], called by the space
+/// service at start, and in [`LogStore::sweep`].
+pub struct Log {
+    ctx: LogCtx,
 }
 
-impl Journal {
+impl Log {
     /// Removes the session limits set by `trash.limits` with
     /// `scope: session` for `session`.
     ///
@@ -654,7 +654,7 @@ impl Journal {
     }
 }
 
-impl JournalStore for Journal {
+impl LogStore for Log {
     /// Completes or reverts interrupted entries, then expires entries over
     /// the retention limits.
     ///
@@ -761,7 +761,12 @@ impl JournalStore for Journal {
         Ok(PurgePlan { candidates })
     }
 
-    fn status_for(&self, request: &StatusRequest) -> Result<Vec<JournalState>> {
+    /// Returns the states of the log by delegating to the retention status.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the status query.
+    fn status_for(&self, request: &StatusRequest) -> Result<Vec<LogState>> {
         retention::limits::status(&self.ctx, request)
     }
 
@@ -820,7 +825,7 @@ impl JournalStore for Journal {
     }
 }
 
-impl EntryCatalog for Journal {
+impl EntryCatalog for Log {
     fn lock_entry(&self, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
         catalog::lock_entry(&self.ctx, volume, op)
     }
@@ -1072,7 +1077,7 @@ pub(crate) mod test_support {
         ProviderKey, ProviderScheme, ProviderSnapshot, ProviderValue, ProviderWrite, ReadHandle,
         RemoveStats, RenameMode, SpaceInfo, TxScope, VolumeId, VolumeInfo, VolumeKind, WriteHandle,
     };
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Admission, AdmissionDecision, AdmissionRequest, EffectiveRetention, Eligibility,
         ServiceLiveness, Sourced, Thresholds, VolumeState, VolumeStatus,
     };
@@ -1080,7 +1085,7 @@ pub(crate) mod test_support {
     use sha2::{Digest, Sha256};
 
     use super::{
-        JournalBuilder, JournalCtx, JournalLocation, RetentionLimits, Settings, VolumeJournals,
+        LogBuilder, LogCtx, TrashLocation, RetentionLimits, Settings, VolumeTrashes,
     };
     use crate::layout::{self, StateLayout};
 
@@ -2098,20 +2103,22 @@ pub(crate) mod test_support {
     }
 
     /// Journal locations keyed by device number.
-    pub(crate) struct TestJournals(pub(crate) Mutex<HashMap<u64, JournalLocation>>);
+    pub(crate) struct TestLogs(pub(crate) Mutex<HashMap<u64, TrashLocation>>);
 
-    impl VolumeJournals for TestJournals {
-        fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+    impl VolumeTrashes for TestLogs {
+        /// Returns the location that is registered for the device of the volume, or an inactive location without an anchor.
+        fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             self.0
                 .lock()
                 .unwrap()
                 .get(&volume.id.dev)
                 .cloned()
-                .unwrap_or(JournalLocation::Inactive(
-                    nurt_contracts::journal::InactiveReason::NoAnchor,
+                .unwrap_or(TrashLocation::Inactive(
+                    nurt_contracts::log::InactiveReason::NoAnchor,
                 ))
         }
 
+        /// Returns the active trash directories, which are those of the active locations.
         fn active(&self) -> Vec<AbsPath> {
             let mut dirs: Vec<AbsPath> = self
                 .0
@@ -2119,8 +2126,8 @@ pub(crate) mod test_support {
                 .unwrap()
                 .values()
                 .filter_map(|location| match location {
-                    JournalLocation::Active(dir) => Some(dir.clone()),
-                    JournalLocation::Inactive(_) => None,
+                    TrashLocation::Active(dir) => Some(dir.clone()),
+                    TrashLocation::Inactive(_) => None,
                 })
                 .collect();
             dirs.sort();
@@ -2228,7 +2235,7 @@ pub(crate) mod test_support {
         pub(crate) fs: SharedFs,
         pub(crate) admission: Arc<TestAdmission>,
         pub(crate) limits: Arc<TestLimits>,
-        pub(crate) journals: Arc<TestJournals>,
+        pub(crate) logs: Arc<TestLogs>,
         pub(crate) clock: Arc<VirtualClock>,
         pub(crate) registry: Arc<MemProvider>,
         pub(crate) state_dir: AbsPath,
@@ -2238,6 +2245,7 @@ pub(crate) mod test_support {
     // the fixture; they use the temporary directory, not the fixture state.
     #[allow(clippy::unused_self)]
     impl Fixture {
+        /// Creates the fixture over a disk file system with a state directory and an active trash directory on each test volume.
         pub(crate) fn new() -> Self {
             let fs = SharedFs(Arc::new(DiskFs::new()));
             let state_dir = fs.path("vol-a/state");
@@ -2246,13 +2254,13 @@ pub(crate) mod test_support {
             for (index, name) in VOLUMES.iter().enumerate() {
                 let dir = fs.path(&format!("{name}/nurt.trash"));
                 std::fs::create_dir(dir.as_path()).unwrap();
-                locations.insert(fs.volume_at(index).id.dev, JournalLocation::Active(dir));
+                locations.insert(fs.volume_at(index).id.dev, TrashLocation::Active(dir));
             }
             Self {
                 fs,
                 admission: Arc::new(TestAdmission::default()),
                 limits: Arc::new(TestLimits(Mutex::new(default_retention()))),
-                journals: Arc::new(TestJournals(Mutex::new(locations))),
+                logs: Arc::new(TestLogs(Mutex::new(locations))),
                 clock: Arc::new(VirtualClock::new(VirtualClock::DEFAULT_START)),
                 registry: Arc::new(MemProvider::new("registry")),
                 state_dir,
@@ -2260,14 +2268,14 @@ pub(crate) mod test_support {
         }
 
         /// Shared context over the fixture services.
-        pub(crate) fn ctx(&self) -> JournalCtx {
-            JournalCtx {
+        pub(crate) fn ctx(&self) -> LogCtx {
+            LogCtx {
                 fs: Arc::new(self.fs.clone()),
                 providers: vec![self.registry.clone()],
                 admission: self.admission.clone(),
                 limits: self.limits.clone(),
                 clock: self.clock.clone(),
-                journals: self.journals.clone(),
+                logs: self.logs.clone(),
                 state: StateLayout::new(self.state_dir.clone()),
                 failpoints: Arc::new(nurt_fs::failpoint::NoFailpoints),
                 settings: Settings {
@@ -2284,15 +2292,15 @@ pub(crate) mod test_support {
 
         /// Shared context whose file system is wrapped by the mutation audit;
         /// the state oracle reads the `STATE` file of the entry.
-        pub(crate) fn audited_ctx(&self) -> JournalCtx {
+        pub(crate) fn audited_ctx(&self) -> LogCtx {
             let inner: Arc<dyn nurt_contracts::fs::FsWrite> = Arc::new(self.fs.clone());
-            let dirs = self.journals.active();
+            let dirs = self.logs.active();
             let reader = inner.clone();
             let oracle_dirs = dirs.clone();
             let oracle: Arc<dyn nurt_fs::audit::StateOracle> =
-                Arc::new(move |op: nurt_contracts::journal::OpId| {
+                Arc::new(move |op: nurt_contracts::log::OpId| {
                     oracle_dirs.iter().find_map(|dir| {
-                        let entry = layout::JournalLayout::new(dir.clone()).entry(op).ok()?;
+                        let entry = layout::TrashLayout::new(dir.clone()).entry(op).ok()?;
                         crate::manifest::read_state(reader.as_ref(), &entry.state().ok()?)
                             .ok()
                             .map(|record| record.state)
@@ -2309,12 +2317,12 @@ pub(crate) mod test_support {
         }
 
         /// Journal over the fixture services.
-        pub(crate) fn journal(&self) -> super::Journal {
-            JournalBuilder { ctx: self.ctx() }.build().unwrap()
+        pub(crate) fn log(&self) -> super::Log {
+            LogBuilder { ctx: self.ctx() }.build().unwrap()
         }
 
         /// Journal directory of test volume `index`.
-        pub(crate) fn journal_dir(&self, index: usize) -> AbsPath {
+        pub(crate) fn trash_dir(&self, index: usize) -> AbsPath {
             self.fs.path(&format!("{}/nurt.trash", VOLUMES[index]))
         }
 

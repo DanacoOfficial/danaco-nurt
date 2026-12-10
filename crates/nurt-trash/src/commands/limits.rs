@@ -14,7 +14,7 @@
 
 use nurt_contracts::config::{AgeLimit, SettingParseError, SizeLimit, SizeSetting, StepLimit};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{LimitsOutcome, LimitsRequest, LimitsScope, MutationTx};
+use nurt_contracts::log::{LimitsOutcome, LimitsRequest, LimitsScope, MutationTx};
 use nurt_contracts::record::{Effect, EffectStatus, FieldValue};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::{
@@ -144,7 +144,7 @@ fn effect(result: &LimitsOutcome) -> Effect {
                 "volume".to_owned(),
                 Value::Path(volume.volume.to_language_string()),
             );
-            let limits = status::journal_limits(&volume.limits, None)
+            let limits = status::log_limits(&volume.limits, None)
                 .into_iter()
                 .filter_map(FieldValue::to_field)
                 .collect();

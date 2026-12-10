@@ -25,7 +25,7 @@ use nurt_contracts::value::{Fields, Record, Value};
 use super::markers::{self, Choice, MarkerError, Side};
 use super::*;
 use crate::diff::fixture::Fixture;
-use crate::testutil::{RecordingJournal, test_ctx};
+use crate::testutil::{RecordingLog, test_ctx};
 
 const BASE: &str = "top\nbase one\nmiddle\nbase two\nbottom\n";
 
@@ -112,7 +112,7 @@ fn records(output: StageOutput<'_>) -> Vec<Record> {
 
 fn resolve(
     fixture: &Fixture,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
     pairs: &[(&str, Value)],
 ) -> Result<GitEffect, Error> {
     let ctx = test_ctx();
@@ -120,7 +120,7 @@ fn resolve(
     all.extend(pairs.iter().cloned());
     let bound = args(fixture.root(), &all);
     let effect = GitResolveCommand.plan(&bound, StageInput::none(), &ctx)?;
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     let outcome = GitResolveCommand.apply(&bound, effect, tx.as_mut(), &ctx)?;
     tx.commit()?;
     Ok(GitEffect::try_from(records(outcome.output).remove(0)).unwrap())
@@ -214,10 +214,10 @@ fn list_marks_binary_content_and_deleted_sides() {
 #[test]
 fn hunks_chosen_by_side_resolve_the_file_and_stage_it() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let effect = resolve(
         &fixture,
-        &journal,
+        &log,
         &[
             text("path", "f.txt"),
             hunks(&[("1", "ours"), ("2", "theirs")]),
@@ -256,8 +256,8 @@ fn the_report_gives_the_next_step_of_the_operation_in_progress() {
         format!("{head}\n"),
     )
     .unwrap();
-    let journal = RecordingJournal::new();
-    let effect = resolve(&fixture, &journal, &[text("path", "f.txt"), take("theirs")]).unwrap();
+    let log = RecordingLog::new();
+    let effect = resolve(&fixture, &log, &[text("path", "f.txt"), take("theirs")]).unwrap();
     assert_eq!(effect.in_progress, Some(GitInProgress::Merge));
     let next = effect.next_step.unwrap();
     assert!(next.starts_with("git.merge "), "{next}");
@@ -271,10 +271,10 @@ fn the_report_gives_the_next_step_of_the_operation_in_progress() {
 #[test]
 fn one_hunk_leaves_the_other_marked_and_the_file_unmerged() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let effect = resolve(
         &fixture,
-        &journal,
+        &log,
         &[text("path", "f.txt"), hunks(&[("1", "ours")])],
     )
     .unwrap();
@@ -293,10 +293,10 @@ fn one_hunk_leaves_the_other_marked_and_the_file_unmerged() {
 #[test]
 fn take_applies_a_side_to_every_hunk_and_hunks_override_it() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     resolve(
         &fixture,
-        &journal,
+        &log,
         &[
             text("path", "f.txt"),
             take("theirs"),
@@ -314,10 +314,10 @@ fn take_applies_a_side_to_every_hunk_and_hunks_override_it() {
 #[test]
 fn content_replaces_one_hunk() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     resolve(
         &fixture,
-        &journal,
+        &log,
         &[
             text("path", "f.txt"),
             hunks(&[("2", "ours")]),
@@ -336,11 +336,11 @@ fn content_replaces_one_hunk() {
 #[test]
 fn base_is_chosen_where_the_markers_carry_it() {
     let fixture = conflicted(DIFF3);
-    let journal = RecordingJournal::new();
-    resolve(&fixture, &journal, &[text("path", "f.txt"), take("base")]).unwrap();
+    let log = RecordingLog::new();
+    resolve(&fixture, &log, &[text("path", "f.txt"), take("base")]).unwrap();
     assert_eq!(read(&fixture, "f.txt"), "top\nbase one\nbottom\n");
     let plain = conflicted(TWO_HUNKS);
-    let error = resolve(&plain, &journal, &[text("path", "f.txt"), take("base")]).unwrap_err();
+    let error = resolve(&plain, &log, &[text("path", "f.txt"), take("base")]).unwrap_err();
     assert_eq!(error_problem(&error), Some("base_unavailable"));
     assert_eq!(read(&plain, "f.txt"), TWO_HUNKS);
 }
@@ -348,10 +348,10 @@ fn base_is_chosen_where_the_markers_carry_it() {
 #[test]
 fn undo_restores_the_markers_and_the_conflict_stages() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     resolve(
         &fixture,
-        &journal,
+        &log,
         &[
             text("path", "f.txt"),
             hunks(&[("1", "ours"), ("2", "theirs")]),
@@ -359,7 +359,7 @@ fn undo_restores_the_markers_and_the_conflict_stages() {
     )
     .unwrap();
     assert_eq!(stage_count(&fixture), 0);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(read(&fixture, "f.txt"), TWO_HUNKS);
     assert_eq!(stage_count(&fixture), 1);
     let stages: Vec<_> = repo(&fixture)
@@ -384,14 +384,14 @@ fn a_binary_file_takes_the_blob_of_a_side() {
         [Some(b"x"), Some(b"\0ours"), Some(b"\0theirs")],
     );
     fixture.write_bytes("a.bin", b"\0ours");
-    let journal = RecordingJournal::new();
-    resolve(&fixture, &journal, &[text("path", "a.bin"), take("theirs")]).unwrap();
+    let log = RecordingLog::new();
+    resolve(&fixture, &log, &[text("path", "a.bin"), take("theirs")]).unwrap();
     assert_eq!(
         std::fs::read(fixture.root().join("a.bin")).unwrap(),
         b"\0theirs"
     );
     assert_eq!(stage_count(&fixture), 0);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(
         std::fs::read(fixture.root().join("a.bin")).unwrap(),
         b"\0ours"
@@ -409,21 +409,21 @@ fn a_deletion_on_the_chosen_side_removes_the_file() {
         [Some(b"g\n"), Some(b"g ours\n"), None],
     );
     fixture.write("gone.txt", "g ours\n");
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let effect = resolve(
         &fixture,
-        &journal,
+        &log,
         &[text("path", "gone.txt"), take("theirs")],
     )
     .unwrap();
     assert!(!fixture.root().join("gone.txt").exists());
     assert_eq!(effect.conflicts_left, Some(0));
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(read(&fixture, "gone.txt"), "g ours\n");
     assert_eq!(stage_count(&fixture), 1);
     resolve(
         &fixture,
-        &journal,
+        &log,
         &[text("path", "gone.txt"), take("ours")],
     )
     .unwrap();
@@ -434,7 +434,7 @@ fn a_deletion_on_the_chosen_side_removes_the_file() {
 #[test]
 fn unsupported_and_invalid_requests_fail_with_a_next_step() {
     let fixture = conflicted(TWO_HUNKS);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let cases: [(&[(&str, Value)], &str); 5] = [
         (&[], "missing"),
         (&[text("path", "other.txt"), take("ours")], "not_conflicted"),
@@ -446,7 +446,7 @@ fn unsupported_and_invalid_requests_fail_with_a_next_step() {
         (&[text("path", "../f.txt"), take("ours")], "invalid_path"),
     ];
     for (pairs, problem) in cases {
-        let error = resolve(&fixture, &journal, pairs).unwrap_err();
+        let error = resolve(&fixture, &log, pairs).unwrap_err();
         if problem == "missing" {
             assert_eq!(error.code, ErrorCode::MissingParam);
             continue;
@@ -461,11 +461,11 @@ fn unsupported_and_invalid_requests_fail_with_a_next_step() {
     binary.commit(&[("a.bin", "x")]);
     conflict(&binary, "a.bin", [Some(b"x"), Some(b"\0o"), Some(b"\0t")]);
     binary.write_bytes("a.bin", b"\0o");
-    let error = resolve(&binary, &journal, &[text("path", "a.bin"), take("both")]).unwrap_err();
+    let error = resolve(&binary, &log, &[text("path", "a.bin"), take("both")]).unwrap_err();
     assert_eq!(error_problem(&error), Some("both_unsupported"));
     let error = resolve(
         &binary,
-        &journal,
+        &log,
         &[text("path", "a.bin"), hunks(&[("1", "ours")])],
     )
     .unwrap_err();
@@ -484,7 +484,7 @@ fn several_paths_are_resolved_in_one_operation_with_take() {
         "other.txt",
         "<<<<<<< HEAD\no ours\n=======\no theirs\n>>>>>>> topic\n",
     );
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let paths = || {
         (
             "path",
@@ -494,11 +494,11 @@ fn several_paths_are_resolved_in_one_operation_with_take() {
             ]),
         )
     };
-    let error = resolve(&fixture, &journal, &[paths(), hunks(&[("1", "ours")])]).unwrap_err();
+    let error = resolve(&fixture, &log, &[paths(), hunks(&[("1", "ours")])]).unwrap_err();
     assert_eq!(error_problem(&error), Some("one_path_only"), "{error:?}");
     assert_eq!(read(&fixture, "f.txt"), TWO_HUNKS);
 
-    let effect = resolve(&fixture, &journal, &[paths(), take("ours")]).unwrap();
+    let effect = resolve(&fixture, &log, &[paths(), take("ours")]).unwrap();
     assert_eq!(
         read(&fixture, "f.txt"),
         "top\nours one\nmiddle\nours two\nbottom\n"
@@ -514,8 +514,8 @@ fn the_hints_name_the_files_by_absolute_paths() {
     binary.commit(&[("a.bin", "x")]);
     conflict(&binary, "a.bin", [Some(b"x"), Some(b"\0o"), Some(b"\0t")]);
     binary.write_bytes("a.bin", b"\0o");
-    let journal = RecordingJournal::new();
-    let error = resolve(&binary, &journal, &[text("path", "a.bin")]).unwrap_err();
+    let log = RecordingLog::new();
+    let error = resolve(&binary, &log, &[text("path", "a.bin")]).unwrap_err();
     let absolute = format!(
         "\"{}/a.bin\"",
         binary.root().to_string_lossy().replace('\\', "/")
@@ -541,8 +541,8 @@ fn the_hints_name_the_files_by_absolute_paths() {
 #[test]
 fn malformed_markers_are_reported_with_the_line() {
     let fixture = conflicted("top\n<<<<<<< HEAD\nours\n=======\ntheirs\n");
-    let journal = RecordingJournal::new();
-    let error = resolve(&fixture, &journal, &[text("path", "f.txt"), take("ours")]).unwrap_err();
+    let log = RecordingLog::new();
+    let error = resolve(&fixture, &log, &[text("path", "f.txt"), take("ours")]).unwrap_err();
     assert_eq!(error_problem(&error), Some("malformed_markers"));
     assert!(error.message.contains("line 2"), "{}", error.message);
 }

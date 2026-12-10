@@ -16,7 +16,7 @@
 //! memory of a process; the file is removed after `session.ttl` without
 //! calls of the session or when the session ends. The limits of all live
 //! sessions form the run-time level; when sessions set the same limit, the
-//! most recent change wins. `scope: user` writes the `[journal]` section of
+//! most recent change wins. `scope: user` writes the `[nurt-log]` and `[nurt-trash]` sections of
 //! the user configuration file through a transaction that does not count as
 //! a step.
 //!
@@ -31,8 +31,8 @@ use nurt_contracts::config::{
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    EffectiveRetention, EntryState, JournalScope, JournalState, LimitsOutcome, LimitsRequest,
+use nurt_contracts::log::{
+    EffectiveRetention, EntryState, LogScope, LogState, LimitsOutcome, LimitsRequest,
     LimitsScope, OldestEntry, OpId, SessionId, StatusRequest, VolumeRetention,
 };
 use serde::{Deserialize, Serialize};
@@ -41,11 +41,11 @@ use sha2::{Digest, Sha256};
 use toml_edit::{DocumentMut, Item, TableLike};
 
 use super::ctx::CtxStore;
-use super::expiry::{Snapshot, expirable, grouped, in_journal_scope, select_volumes};
+use super::expiry::{Snapshot, expirable, grouped, in_log_scope, select_volumes};
 use super::port::{Area, EntryFacts, RetentionStore, VolumeFacts};
 use super::resolve::{LimitValues, RuntimeLimits, validate};
 use super::tomb;
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Directory of session limit files in the state directory.
 pub(crate) const SESSION_DIR: &str = "journal-limits";
@@ -296,8 +296,9 @@ fn apply_user(
     Ok(())
 }
 
-/// Sets limits in the `[journal]` section of the user configuration file,
-/// or in `[journal.volume."<mount>"]`, keeping comments and layout.
+/// Sets limits in the sections `[nurt-log]` (step limit) and `[nurt-trash]`
+/// (age limit and size budget) of the user configuration file, or in
+/// `[nurt-trash.volume."<mount>"]`, keeping comments and layout.
 ///
 /// # Errors
 ///
@@ -314,20 +315,23 @@ fn edit_user_config(
             format!("the user configuration file is not valid TOML; correct it first: {error}"),
         )
     })?;
-    let journal = child_table(document.as_table_mut(), "journal")?;
-    let target = match mount {
-        Some(mount) => child_table(child_table(journal, "volume")?, mount)?,
-        None => journal,
-    };
-    for (key, value) in setting_texts(values) {
+    for (section, key, value) in setting_texts(values) {
         let item = match value {
             Value::Number(number) => number.as_i64().map(toml_edit::value),
             Value::String(text) => Some(toml_edit::value(text)),
             _ => None,
         };
-        if let Some(item) = item {
-            target.insert(key, item);
-        }
+        let Some(item) = item else {
+            continue;
+        };
+        let target = match mount {
+            Some(mount) => child_table(
+                child_table(child_table(document.as_table_mut(), TRASH_SECTION)?, "volume")?,
+                mount,
+            )?,
+            None => child_table(document.as_table_mut(), section)?,
+        };
+        target.insert(key, item);
     }
     Ok(document.to_string())
 }
@@ -345,11 +349,18 @@ fn child_table<'t>(parent: &'t mut dyn TableLike, key: &str) -> Result<&'t mut d
         })
 }
 
-/// Keys and configuration values of the set limits.
-fn setting_texts(values: &LimitValues) -> Vec<(&'static str, Value)> {
+/// Section of the step limit in the configuration file.
+const LOG_SECTION: &str = "nurt-log";
+
+/// Section of the age limit, the size budget and the volume settings.
+const TRASH_SECTION: &str = "nurt-trash";
+
+/// Sections, keys and configuration values of the set limits.
+fn setting_texts(values: &LimitValues) -> Vec<(&'static str, &'static str, Value)> {
     let mut settings = Vec::new();
     if let Some(steps) = values.steps {
         settings.push((
+            LOG_SECTION,
             "max_ops",
             match steps {
                 StepLimit::Limited(count) => Value::from(count),
@@ -358,10 +369,10 @@ fn setting_texts(values: &LimitValues) -> Vec<(&'static str, Value)> {
         ));
     }
     if let Some(age) = values.age {
-        settings.push(("max_age", Value::from(AgeLimit::to_string(&age))));
+        settings.push((TRASH_SECTION, "max_age", Value::from(AgeLimit::to_string(&age))));
     }
     if let Some(size) = values.size {
-        settings.push(("max_size", Value::from(SizeLimit::to_string(&size))));
+        settings.push((TRASH_SECTION, "max_size", Value::from(SizeLimit::to_string(&size))));
     }
     settings
 }
@@ -382,29 +393,29 @@ fn with_user_values(
             layers.len() - 1
         }
     };
-    let mut path = vec!["journal".to_owned()];
-    if let Some(mount) = mount {
-        path.extend(["volume".to_owned(), mount.to_owned()]);
-    }
     let Some(layer) = layers.get_mut(index) else {
         return Err(Error::new(
             ErrorCode::Config,
             "the user configuration layer is missing",
         ));
     };
-    let mut table = &mut layer.values;
-    for name in &path {
-        let slot = table
-            .entry(name.clone())
-            .or_insert_with(|| Value::Object(Map::new()));
-        table = slot.as_object_mut().ok_or_else(|| {
-            Error::new(
-                ErrorCode::Config,
-                format!("{name} in the user configuration is not a table; correct it first"),
-            )
-        })?;
-    }
-    for (key, value) in setting_texts(values) {
+    for (section, key, value) in setting_texts(values) {
+        let path: Vec<&str> = match mount {
+            Some(mount) => vec![TRASH_SECTION, "volume", mount],
+            None => vec![section],
+        };
+        let mut table = &mut layer.values;
+        for name in path {
+            let slot = table
+                .entry(name.to_owned())
+                .or_insert_with(|| Value::Object(Map::new()));
+            table = slot.as_object_mut().ok_or_else(|| {
+                Error::new(
+                    ErrorCode::Config,
+                    format!("{name} in the user configuration is not a table; correct it first"),
+                )
+            })?;
+        }
         table.insert(key.to_owned(), value);
     }
     Ok(layers)
@@ -446,7 +457,7 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
 pub(crate) fn status_store(
     store: &dyn RetentionStore,
     request: &StatusRequest,
-) -> Result<Vec<JournalState>> {
+) -> Result<Vec<LogState>> {
     let volume = request.volume.as_ref();
     let mut snapshot = Snapshot::load(store)?;
     let mut unused = None;
@@ -474,7 +485,7 @@ pub(crate) fn status_store(
     let account = snapshot.account.as_deref();
     let in_scope = |op: OpId| {
         groups.get(&op).is_some_and(|parts| {
-            in_journal_scope(request.scope, request.session.as_ref(), parts, account)
+            in_log_scope(request.scope, request.session.as_ref(), parts, account)
         })
     };
     let mut states = Vec::new();
@@ -495,7 +506,7 @@ pub(crate) fn status_store(
             for op in &tombstones {
                 // A tombstone of another account is not counted; one that
                 // cannot be read is counted as before.
-                let own = request.scope == JournalScope::AllAccounts
+                let own = request.scope == LogScope::AllAccounts
                     || match (account, tomb::read(store, &volume.mount, *op)) {
                         (Some(account), Ok(Some(tombstone))) => tombstone
                             .account
@@ -515,7 +526,7 @@ pub(crate) fn status_store(
                 || (effective.max_age.raised_to_floor && effective.max_age.source == floor.source);
             floor
         });
-        states.push(JournalState {
+        states.push(LogState {
             volume: volume.mount.clone(),
             entries_total: count(parts.len()).saturating_add(expired),
             entries_available: count(parts.iter().filter(available).count()),
@@ -572,7 +583,7 @@ pub(crate) fn status_store(
 /// Returns `E_NOT_FOUND` when no volume contains `volume`,
 /// `E_CONFIG` for an invalid configuration and `E_IO` when a journal
 /// directory cannot be read.
-pub(crate) fn status(ctx: &JournalCtx, request: &StatusRequest) -> Result<Vec<JournalState>> {
+pub(crate) fn status(ctx: &LogCtx, request: &StatusRequest) -> Result<Vec<LogState>> {
     status_store(&CtxStore(ctx), request)
 }
 
@@ -583,14 +594,14 @@ pub(crate) fn status(ctx: &JournalCtx, request: &StatusRequest) -> Result<Vec<Jo
 /// # Errors
 ///
 /// Returns `E_IO` when the session file cannot be removed.
-pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
+pub(crate) fn end_session(ctx: &LogCtx, session: &SessionId) -> Result<()> {
     end_session_store(&CtxStore(ctx), session)
 }
 
 /// Shows or changes the limits of the journal store (`trash.limits`).
 ///
 /// `scope: user` writes the user configuration file set by
-/// [`JournalBuilder::user_config`](crate::JournalBuilder::user_config)
+/// [`LogBuilder::user_config`](crate::JournalBuilder::user_config)
 /// through a transaction of kind `trash.limits` that does not count as a
 /// step and can be undone.
 ///
@@ -598,7 +609,7 @@ pub(crate) fn end_session(ctx: &JournalCtx, session: &SessionId) -> Result<()> {
 ///
 /// As [`limits_store`]; `scope: user` with values fails with
 /// `E_UNSUPPORTED` when the journal has no user configuration file.
-pub(crate) fn limits(ctx: &JournalCtx, request: &LimitsRequest) -> Result<LimitsOutcome> {
+pub(crate) fn limits(ctx: &LogCtx, request: &LimitsRequest) -> Result<LimitsOutcome> {
     limits_store(&CtxStore(ctx), request)
 }
 
@@ -627,8 +638,8 @@ fn held(parts: &[&EntryFacts], bytes: impl Fn(&EntryFacts) -> u64) -> u64 {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::config::DurationSetting;
-    use nurt_contracts::journal::{
-        ExpiryReason, JournalNotable, PurgeOutcome, PurgeRequest, PurgeSelector,
+    use nurt_contracts::log::{
+        ExpiryReason, LogNotable, PurgeOutcome, PurgeRequest, PurgeSelector,
     };
     use serde_json::json;
 
@@ -739,12 +750,13 @@ mod tests {
         );
     }
 
+    /// Checks that the status of a session counts only its entries.
     #[test]
     fn the_status_of_a_session_counts_only_its_entries() {
         let store = shared_store();
         let request = StatusRequest {
             volume: None,
-            scope: JournalScope::Session,
+            scope: LogScope::Session,
             session: Some(SessionId("s2".to_owned())),
         };
         assert_eq!(counted(&store, &request), (1, MIB));
@@ -922,10 +934,11 @@ mod tests {
         );
     }
 
+    /// Checks that user scope writes the configuration file without a step.
     #[test]
     fn user_scope_writes_the_configuration_file_without_a_step() {
         let store = store();
-        store.set_user_config("# limits of the account\n[journal]\nmax_age = \"1h\"\n");
+        store.set_user_config("# limits of the account\n[nurt-trash]\nmax_age = \"1h\"\n");
         store.commit("/home", 1..=12);
         let outcome = limits_store(&store, &steps(10, LimitsScope::User, false)).unwrap();
         assert_eq!(ops(&outcome.expiring), [1, 2]);
@@ -934,7 +947,7 @@ mod tests {
             ConfigLevel::User
         );
         let written = store.user_config().unwrap();
-        assert!(written.starts_with("# limits of the account\n[journal]\n"));
+        assert!(written.starts_with("# limits of the account\n[nurt-trash]\n"));
         assert!(written.contains("max_age = \"1h\""));
         assert!(written.contains("max_ops = 10"));
         let writes = store.user_writes();
@@ -964,6 +977,7 @@ mod tests {
         assert!(store.user_writes().is_empty());
     }
 
+    /// Checks that user scope writes volume settings in their table.
     #[test]
     fn user_scope_writes_volume_settings_in_their_table() {
         let store = store();
@@ -972,7 +986,7 @@ mod tests {
         request.age = Some(AgeLimit::Limited(DurationSetting::from_secs(2 * HOUR)));
         limits_store(&store, &request).unwrap();
         let written = store.user_config().unwrap();
-        let table = format!("[journal.volume.\"{}\"]", nurt_testkit::paths::abs("/home"));
+        let table = format!("[nurt-trash.volume.\"{}\"]", nurt_testkit::paths::abs("/home"));
         assert!(written.contains(&table), "{written}");
         assert!(written.contains("max_ops = 15"));
         assert!(written.contains("max_age = \"2h\""));
@@ -988,22 +1002,24 @@ mod tests {
         assert_eq!(home.limits.max_size.source, ConfigLevel::User);
     }
 
+    /// Checks that user scope refuses an invalid configuration file.
     #[test]
     fn user_scope_refuses_an_invalid_configuration_file() {
         let store = store();
-        store.set_user_config("[journal\n");
+        store.set_user_config("[nurt-log\n");
         let error = limits_store(&store, &steps(10, LimitsScope::User, false)).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Config);
-        store.set_user_config("journal = 5\n");
+        store.set_user_config("nurt-log = 5\n");
         let error = limits_store(&store, &steps(10, LimitsScope::User, false)).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Config);
         assert!(store.user_writes().is_empty());
     }
 
+    /// Checks that the status reports entries, space and limits.
     #[test]
     fn status_reports_entries_space_and_limits() {
         let store = store();
-        store.layer(ConfigLevel::User, json!({ "journal": { "max_ops": 2 } }));
+        store.layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 2 } }));
         store.commit("/home", [1]);
         let mut partial = entry(2, "/home");
         partial.state = EntryState::Partial;
@@ -1070,17 +1086,18 @@ mod tests {
         );
     }
 
+    /// Checks that status notes ignored project settings and raised limits.
     #[test]
     fn status_notes_ignored_project_settings_and_raised_limits() {
         let store = store();
         store.layer(
             ConfigLevel::System,
-            json!({ "journal": { "floor": { "max_ops": 20 } } }),
+            json!({ "nurt-log": { "floor": { "max_ops": 20 } } }),
         );
-        store.layer(ConfigLevel::User, json!({ "journal": { "max_ops": 5 } }));
+        store.layer(ConfigLevel::User, json!({ "nurt-log": { "max_ops": 5 } }));
         store.layer(
             ConfigLevel::Project,
-            json!({ "journal": { "max_ops": 1, "max_age": "10s" } }),
+            json!({ "nurt-log": { "max_ops": 1 }, "nurt-trash": { "max_age": "10s" } }),
         );
         let state = status_store(&store, &StatusRequest::account(Some(mount("/home/user"))))
             .unwrap()
@@ -1092,16 +1109,17 @@ mod tests {
         assert_eq!(
             state.notes,
             [
-                JournalNotable::TrashConfigIgnored {
+                LogNotable::TrashConfigIgnored {
                     file: "project.toml".to_owned()
                 },
-                JournalNotable::RaisedToFloor {
-                    setting: "journal.max_ops".to_owned()
+                LogNotable::RaisedToFloor {
+                    setting: "nurt-log.max_ops".to_owned()
                 },
             ]
         );
     }
 
+    /// Checks that results carry no expiry time.
     #[test]
     fn results_carry_no_expiry_time() {
         let store = store();
@@ -1112,7 +1130,7 @@ mod tests {
             &PurgeRequest {
                 volume: None,
                 selector: PurgeSelector::All,
-                scope: nurt_contracts::journal::JournalScope::AllAccounts,
+                scope: nurt_contracts::log::LogScope::AllAccounts,
                 session: None,
             },
         )
@@ -1176,6 +1194,7 @@ mod tests {
         assert!(sessions_from_contents(&[empty]).is_none());
     }
 
+    /// Checks that user configuration edits keep comments and replace values.
     #[test]
     fn user_configuration_edits_keep_comments_and_replace_values() {
         let values = LimitValues {
@@ -1184,12 +1203,12 @@ mod tests {
             size: Some(SizeLimit::Unlimited),
         };
         let fresh = edit_user_config(None, None, &values).unwrap();
-        assert!(fresh.contains("[journal]"), "{fresh}");
+        assert!(fresh.contains("[nurt-trash]"), "{fresh}");
         assert!(fresh.contains("max_ops = 10"), "{fresh}");
         assert!(fresh.contains("max_age = \"2h\""), "{fresh}");
         assert!(fresh.contains("max_size = \"unlimited\""), "{fresh}");
 
-        let current = "# limits\n[journal]\nmax_ops = 5\nother = true\n";
+        let current = "# limits\n[nurt-trash]\nother = true\n\n[nurt-log]\nmax_ops = 5\n";
         let edited = edit_user_config(Some(current), None, &values).unwrap();
         assert!(edited.starts_with("# limits\n"), "{edited}");
         assert!(edited.contains("other = true"), "{edited}");
@@ -1198,7 +1217,7 @@ mod tests {
 
         let volume = edit_user_config(None, Some("/mnt/zażółć"), &values).unwrap();
         assert!(
-            volume.contains("[journal.volume.\"/mnt/zażółć\"]"),
+            volume.contains("[nurt-trash.volume.\"/mnt/zażółć\"]"),
             "{volume}"
         );
 
@@ -1210,18 +1229,20 @@ mod tests {
         assert!(text.contains("max_ops = \"unlimited\""), "{text}");
     }
 
+    /// Checks that user configuration edits refuse files that are not tables.
     #[test]
     fn user_configuration_edits_refuse_files_that_are_not_tables() {
         let values = LimitValues {
             steps: Some(StepLimit::Limited(10)),
             ..LimitValues::default()
         };
-        for current in ["[journal", "journal = 5\n", "[journal]\nvolume = 1\n"] {
+        for current in ["[nurt-log", "nurt-trash = 5\n", "[nurt-trash]\nvolume = 1\n"] {
             let error = edit_user_config(Some(current), Some("/mnt/data"), &values).unwrap_err();
             assert_eq!(error.code(), ErrorCode::Config, "{current:?}");
         }
     }
 
+    /// Checks that the tested code limits are added to the user layer in their tables.
     #[test]
     fn limits_are_added_to_the_user_layer_in_their_tables() {
         let values = LimitValues {
@@ -1231,17 +1252,17 @@ mod tests {
         let layers = with_user_values(Vec::new(), None, &values).unwrap();
         assert_eq!(layers.len(), 1);
         assert_eq!(layers[0].level, ConfigLevel::User);
-        assert_eq!(layers[0].values["journal"]["max_ops"], 10);
+        assert_eq!(layers[0].values["nurt-log"]["max_ops"], 10);
         let layers = with_user_values(layers, Some("/mnt/data"), &values).unwrap();
         assert_eq!(layers.len(), 1);
         assert_eq!(
-            layers[0].values["journal"]["volume"]["/mnt/data"]["max_ops"],
+            layers[0].values["nurt-trash"]["volume"]["/mnt/data"]["max_ops"],
             10
         );
         let broken = ConfigLayer::new(
             ConfigLevel::User,
             "user",
-            json!({ "journal": 5 }).as_object().cloned().unwrap(),
+            json!({ "nurt-log": 5 }).as_object().cloned().unwrap(),
         );
         let error = with_user_values(vec![broken], None, &values).err().unwrap();
         assert_eq!(error.code(), ErrorCode::Config);

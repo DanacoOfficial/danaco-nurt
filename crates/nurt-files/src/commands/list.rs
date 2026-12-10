@@ -1202,7 +1202,7 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::fs::{FsWrite, ScopePurpose, SpecialKind, SpecialNode, TxScope};
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
     use nurt_contracts::record::LinkType;
     use nurt_contracts::stage::{ArgValue, Limits};
     use nurt_testkit::ctx::TestContext;
@@ -1433,7 +1433,7 @@ mod tests {
         let fs = test.fs();
         fs.write_file(&abs("/data/one/a.bin"), &[0; 40]).unwrap();
         fs.create_dir_all(&abs("/data/two")).unwrap();
-        let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Operation);
+        let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Operation);
         fs.hard_link(&scope, &abs("/data/one/a.bin"), &abs("/data/two/a.bin"))
             .unwrap();
         let listed = run(&test, &args("/data", &[(VIEW, choice_value("sizes"))])).unwrap();

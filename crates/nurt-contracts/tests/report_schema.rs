@@ -276,7 +276,7 @@ fn result_file_is_an_optional_string() {
 }
 
 #[test]
-fn schemas_have_no_field_about_undo_or_journal_state() {
+fn schemas_have_no_field_about_undo_or_log_state() {
     for (name, schema) in [("published", published()), ("generated", generated())] {
         let mut names = BTreeSet::new();
         property_names(&schema, &mut names);

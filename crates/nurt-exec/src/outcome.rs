@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
-use nurt_contracts::journal::{OpHandle, UndoOutcome};
+use nurt_contracts::log::{OpHandle, UndoOutcome};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{IrreversibleEntry, NotableEntry, ReportStatus};
 use nurt_contracts::stage::{

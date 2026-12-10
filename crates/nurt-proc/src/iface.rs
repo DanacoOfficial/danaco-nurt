@@ -27,7 +27,7 @@ use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Change, ExecDiagnostics, ExecShown, Job, KilledBy, Launcher, LimitHit, Preimage, Progress,
     Signal, Tracking,

@@ -31,7 +31,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, Etag, FileMeta, Follow, Fs};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Cell, CellType, Change, Effect, EffectStatus};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, ExecCtx, RecordStream, StageImpl, StageOutput, StaticInfo,

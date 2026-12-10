@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{FileOp, MutationTx, TargetPath};
+use nurt_contracts::log::{FileOp, MutationTx, TargetPath};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -214,14 +214,15 @@ fn state_change(state: &StateChange) -> Change {
     change
 }
 
+/// Builds the change that stands for the file operation `op`: a create, a delete or otherwise a modification of its path.
 fn file_change(op: &FileOp) -> Change {
     let path = match &op.target.path {
         TargetPath::Fs(path) => path.to_language_string(),
         TargetPath::Provider(_) => String::new(),
     };
     let action = match op.target.action {
-        nurt_contracts::journal::TargetAction::Delete => ChangeAction::Delete,
-        nurt_contracts::journal::TargetAction::Create => ChangeAction::Create,
+        nurt_contracts::log::TargetAction::Delete => ChangeAction::Delete,
+        nurt_contracts::log::TargetAction::Create => ChangeAction::Create,
         _ => ChangeAction::Modify,
     };
     Change::new(path, action)

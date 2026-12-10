@@ -18,7 +18,7 @@
 //! instances; any other method is marked irreversible.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::EffectStatus;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, ExecCtx, RecordStream, StageOutput,

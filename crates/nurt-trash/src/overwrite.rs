@@ -30,7 +30,7 @@ use nurt_contracts::config::OverwriteStrategy;
 use nurt_contracts::fs::{
     AbsPath, ExtendedMeta, FsFeatures, FsResult, FsWrite, RenameMode, TxScope,
 };
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 
 /// Variant keeping the previous file itself.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

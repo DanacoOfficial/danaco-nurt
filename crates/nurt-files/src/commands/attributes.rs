@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsError, FsErrorKind, MetaChange, Xattr,
 };
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetAction};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetAction};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -849,14 +849,14 @@ fn unknown_account(parameter: &str, name: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::VolumeKind;
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Fields;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::{VolumeConfig, test_path};
 
     use super::*;
@@ -891,12 +891,13 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the command on `input` in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Outcome> {
         let ctx = test.ctx();
         let plan = Attributes.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Attributes.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(mut records) = outcome.output.data else {
             panic!("`attributes` returns an effect record");
@@ -924,6 +925,7 @@ mod tests {
         notable.iter().map(|entry| entry.code).collect()
     }
 
+    /// Checks that every change goes through the transaction.
     #[test]
     fn every_change_goes_through_the_transaction() {
         let test = TestContext::with_host(TestHost::linux());
@@ -932,23 +934,23 @@ mod tests {
         let call = args(&["/data/a.txt", "/data/b.txt"], &[(MODE, text("0600"))]);
         let outcome = run(&test, &call, StageInput::none()).unwrap();
         let declared: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect();
         let applied: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter(|call| {
                 matches!(
                     call,
-                    JournalCall::Apply {
+                    LogCall::Apply {
                         ok: true,
                         mutation: "set_meta",
                         ..
@@ -976,6 +978,7 @@ mod tests {
         );
     }
 
+    /// Checks that values equal to the current ones change nothing.
     #[test]
     fn values_equal_to_the_current_ones_change_nothing() {
         let test = TestContext::with_host(TestHost::linux());
@@ -986,10 +989,10 @@ mod tests {
         assert_eq!(codes(&outcome.notable), [Notable::Unchanged]);
         assert!(
             !test
-                .journal()
+                .log()
                 .calls()
                 .iter()
-                .any(|call| matches!(call, JournalCall::Apply { .. }))
+                .any(|call| matches!(call, LogCall::Apply { .. }))
         );
     }
 

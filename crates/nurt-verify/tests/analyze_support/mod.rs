@@ -29,7 +29,7 @@ use std::time::{Duration, Instant};
 use nurt_contracts::env::{BootId, Clock, ClockStamp, WallTime};
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::services::Services;
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, CancelReason, CancelToken, EffectOutcome, EffectStage, Event, EventSink,
@@ -38,7 +38,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::VirtualFs;
 
 /// Wall time reported by the clock of the tests, as nanoseconds since the epoch.
@@ -248,15 +248,15 @@ impl Workspace {
     }
 
     /// Context that has a recording journal store.
-    pub(crate) fn journaled(&self) -> (ExecCtx, Arc<RecordingJournal>) {
+    pub(crate) fn logged(&self) -> (ExecCtx, Arc<RecordingLog>) {
         let clock = Arc::new(VirtualClock::new());
-        let journal = Arc::new(RecordingJournal::new(Arc::new(VirtualFs::new(clock))));
-        let store: Arc<dyn JournalStore> = journal.clone();
+        let log = Arc::new(RecordingLog::new(Arc::new(VirtualFs::new(clock))));
+        let store: Arc<dyn LogStore> = log.clone();
         (
             self.builder(self.bin.path().as_os_str())
-                .journal(store)
+                .log(store)
                 .build(),
-            journal,
+            log,
         )
     }
 
@@ -387,9 +387,9 @@ pub(crate) fn apply(
     let effect: &dyn EffectStage = stage.as_effect().unwrap();
     let plan = effect.plan(args, StageInput::none(), ctx)?;
     let clock = Arc::new(VirtualClock::new());
-    let journal = RecordingJournal::new(Arc::new(VirtualFs::new(clock)));
-    let mut tx = journal.begin(nurt_contracts::journal::BeginRequest {
-        kind: nurt_contracts::journal::OpKind::command(command),
+    let log = RecordingLog::new(Arc::new(VirtualFs::new(clock)));
+    let mut tx = log.begin(nurt_contracts::log::BeginRequest {
+        kind: nurt_contracts::log::OpKind::command(command),
         session: None,
         program: nurt_contracts::bound::BoundDocument::new(
             String::new(),

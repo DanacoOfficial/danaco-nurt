@@ -802,6 +802,7 @@ mod tests {
         assert_eq!(statuses.len(), 3);
     }
 
+    /// Checks that an untracked file keeps the staged deletion of its path.
     #[test]
     fn an_untracked_file_keeps_the_staged_deletion_of_its_path() {
         let fixture = fixture();
@@ -810,8 +811,8 @@ mod tests {
         index
             .state
             .remove_entries(|_, path, _| path == BStr::new("a.txt"));
-        let journal = crate::testutil::RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = crate::testutil::RecordingLog::new();
+        let mut tx = log.begin();
         crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let statuses = queries().status(fixture.path(), &[]).unwrap();

@@ -48,7 +48,7 @@ use gix::protocol::transport::client::TransportWithoutIO;
 use gix::protocol::transport::client::blocking_io::Transport;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{ExemptWrite, MutationTx};
+use nurt_contracts::log::{ExemptWrite, MutationTx};
 use nurt_contracts::record::{
     Change, ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState, GitRefStatus,
     GitRefUpdate,

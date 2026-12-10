@@ -76,8 +76,8 @@ absent = ["/report/error", "/report/irreversible"]
 
 # Test clock of the feature testkit.
 [[case]]
-id = "journal/clock"
-kind = "journal"
+id = "log/clock"
+kind = "log"
 class = "optional:testkit"
 summary = "The test clock moves between two calls."
 
@@ -120,7 +120,7 @@ second_volume_after = { entries = [
 "#;
 
 /// Configuration of `exec/absent`; the runner replaces the placeholder.
-const MOUNT_CONFIG: &str = "[journal.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n";
+const MOUNT_CONFIG: &str = "[nurt-trash.volume.\"${work_mount}\"]\nmax_size = \"1mib\"\n";
 
 fn suite() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
@@ -201,7 +201,7 @@ fn check_conforming(plain: &ConformanceReport) {
             ("exec/events", Pass),
             ("exec/http", Pass),
             ("exec/second-volume", Skip),
-            ("journal/clock", Pass),
+            ("log/clock", Pass),
         ],
         "{:?}",
         plain.results
@@ -248,7 +248,7 @@ fn check_deviations(
     let clock = no_clock
         .results
         .iter()
-        .find(|result| result.id == "journal/clock")
+        .find(|result| result.id == "log/clock")
         .unwrap();
     assert_eq!(clock.status, Status::Skip, "{clock:?}");
     assert_eq!(

@@ -27,12 +27,12 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use nurt_contracts::config::{JournalConfig, SpaceConfig};
+use nurt_contracts::config::{NurtTrashConfig, SpaceConfig};
 use nurt_contracts::env::{BootId, Clock};
 use nurt_contracts::error::{Error, Result};
 use nurt_contracts::fs::{AbsPath, Fs, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
-use nurt_contracts::journal::{
-    Admission, Eligibility, JournalStore, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
+use nurt_contracts::log::{
+    Admission, Eligibility, LogStore, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
 };
 use nurt_contracts::stage::CancelToken;
 use nurt_trash::layout::TMP_SUFFIX;
@@ -82,32 +82,42 @@ pub trait SpaceService: Send {
     fn stop(&mut self);
 }
 
-/// Journal operations the space module drives. Every [`JournalStore`]
+/// Journal operations the space module drives. Every [`LogStore`]
 /// implements them.
-pub trait JournalMaintenance: Send + Sync {
+pub trait LogMaintenance: Send + Sync {
     /// Runs recovery with the synchronous expiry review, as the method
-    /// [`JournalStore::recover`] does.
+    /// [`LogStore::recover`] does.
     ///
     /// # Errors
     ///
-    /// Fails as the method [`JournalStore::recover`] fails.
+    /// Fails as the method [`LogStore::recover`] fails.
     fn recover(&self) -> Result<RecoveryReport>;
 
-    /// Expires entries by limits, as the method [`JournalStore::sweep`] does.
+    /// Expires entries by limits, as the method [`LogStore::sweep`] does.
     ///
     /// # Errors
     ///
-    /// Fails as the method [`JournalStore::sweep`] fails.
+    /// Fails as the method [`LogStore::sweep`] fails.
     fn sweep(&self) -> Result<SweepReport>;
 }
 
-impl<T: JournalStore + ?Sized> JournalMaintenance for T {
+impl<T: LogStore + ?Sized> LogMaintenance for T {
+    /// Recovers the log by delegating to the method [`LogStore::recover`].
+    ///
+    /// # Errors
+    ///
+    /// Fails as the method [`LogStore::recover`] fails.
     fn recover(&self) -> Result<RecoveryReport> {
-        JournalStore::recover(self)
+        LogStore::recover(self)
     }
 
+    /// Sweeps the log by delegating to the method [`LogStore::sweep`].
+    ///
+    /// # Errors
+    ///
+    /// Fails as the method [`LogStore::sweep`] fails.
     fn sweep(&self) -> Result<SweepReport> {
-        JournalStore::sweep(self)
+        LogStore::sweep(self)
     }
 }
 
@@ -155,7 +165,7 @@ impl SpaceWorker for SpaceAdmission {
 pub struct SpaceModule<J: ?Sized> {
     fs: Arc<dyn FsWrite>,
     clock: Arc<dyn Clock>,
-    journal: Arc<J>,
+    log: Arc<J>,
     worker: Arc<dyn SpaceWorker>,
     registry: Registry,
     config: SpaceConfig,
@@ -168,7 +178,7 @@ pub struct SpaceModule<J: ?Sized> {
     calibrated: Vec<VolumeId>,
 }
 
-impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
+impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
     /// Space module over a file system, a clock, the journal, the
     /// measurement and reclaim worker, the registry of the account and the
     /// `[space]` configuration.
@@ -176,7 +186,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     pub fn new(
         fs: Arc<dyn FsWrite>,
         clock: Arc<dyn Clock>,
-        journal: Arc<J>,
+        log: Arc<J>,
         worker: Arc<dyn SpaceWorker>,
         registry: Registry,
         config: SpaceConfig,
@@ -186,7 +196,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         Self {
             fs,
             clock,
-            journal,
+            log,
             worker,
             registry,
             config,
@@ -272,8 +282,9 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
         })
     }
 
+    /// Sweeps the log and keeps the error of a failed sweep as the last error of the module.
     fn sweep(&mut self) {
-        if let Err(error) = self.journal.sweep() {
+        if let Err(error) = self.log.sweep() {
             self.last_error = Some(error);
         }
     }
@@ -314,7 +325,12 @@ impl<J: JournalMaintenance + ?Sized> SpaceModule<J> {
     }
 }
 
-impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
+impl<J: LogMaintenance + ?Sized> SpaceService for SpaceModule<J> {
+    /// Starts the service unless it runs: probes the volumes, recovers the log, marks the service as running and writes the first heartbeat.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the log recovery.
     fn start(&mut self) -> Result<()> {
         if self.running {
             return Ok(());
@@ -323,7 +339,7 @@ impl<J: JournalMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         // not answer, so it does not wait for them. A volume that did not
         // answer is not asked again at once, so the second round is quick.
         self.volumes();
-        self.journal.recover()?;
+        self.log.recover()?;
         let volumes = self.volumes();
         self.running = true;
         self.beat(&volumes, RunState::Running);
@@ -414,7 +430,7 @@ pub fn run(service: &mut dyn SpaceService, clock: &dyn Clock, cancel: &CancelTok
 pub struct RegistryLink {
     fs: Arc<dyn Fs>,
     clock: Arc<dyn Clock>,
-    journal: JournalConfig,
+    trash: NurtTrashConfig,
     space: SpaceConfig,
     registry: Registry,
     probe: Arc<dyn ServiceProbe>,
@@ -422,14 +438,14 @@ pub struct RegistryLink {
 }
 
 impl RegistryLink {
-    /// Link over a file system, a clock, the `[journal]` and `[space]`
+    /// Link over a file system, a clock, the `[nurt-trash]` and `[space]`
     /// configuration, the registry of the account and the transport to the
     /// service.
     #[must_use]
     pub fn new(
         fs: Arc<dyn Fs>,
         clock: Arc<dyn Clock>,
-        journal: JournalConfig,
+        trash: NurtTrashConfig,
         space: SpaceConfig,
         registry: Registry,
         probe: Arc<dyn ServiceProbe>,
@@ -438,7 +454,7 @@ impl RegistryLink {
         Self {
             fs,
             clock,
-            journal,
+            trash,
             space,
             registry,
             probe,
@@ -460,15 +476,17 @@ impl RegistryLink {
 }
 
 impl ServiceLink for RegistryLink {
+    /// Returns whether the volume is eligible for the service, judged from the state of its trash directory.
     fn eligibility(&self, volume: &VolumeInfo) -> Eligibility {
-        evaluate_eligibility(volume, &self.journal)
+        evaluate_eligibility(volume, &self.trash)
     }
 
+    /// Returns the liveness of the service, judged from the heartbeats in the log directories of the registered volumes.
     fn liveness(&self) -> ServiceLiveness {
         let dirs: Vec<AbsPath> = self
             .records()
             .into_iter()
-            .map(|record| record.journal)
+            .map(|record| record.log)
             .collect();
         liveness(
             self.fs.as_ref(),
@@ -500,20 +518,20 @@ mod tests {
     use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use nurt_contracts::config::{JournalConfig, SpaceConfig};
+    use nurt_contracts::config::{NurtTrashConfig, SpaceConfig};
     use nurt_contracts::env::Clock;
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::{AbsPath, Fs, FsError, FsErrorKind, FsWrite, VolumeId, VolumeInfo};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Eligibility, InactiveReason, RecoveryReport, ServiceLiveness, SweepReport, VolumeState,
     };
     use nurt_contracts::stage::{CancelReason, CancelToken};
     use nurt_fs::clock::VirtualClock;
     use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
-    use nurt_trash::volumes::{JournalPlace, Registry, resolve};
+    use nurt_trash::volumes::{TrashPlace, Registry, resolve};
 
     use super::{
-        JournalMaintenance, RegistryLink, SpaceModule, SpaceService, SpaceWorker, liveness, run,
+        LogMaintenance, RegistryLink, SpaceModule, SpaceService, SpaceWorker, liveness, run,
     };
     use crate::admission::ServiceLink;
     use crate::heartbeat::{self, RunState, testing::TestProbe};
@@ -539,6 +557,7 @@ mod tests {
     }
 
     impl World {
+        /// Creates the two volumes, the registry and the journal directories.
         fn new() -> Self {
             let clock = Arc::new(VirtualClock::default());
             let fs = MemFs::builder()
@@ -549,7 +568,7 @@ mod tests {
                 .unwrap();
             fs.seed_dir(&abs("/home/user")).unwrap();
             let registry = Registry::new(abs("/home/user/.local/state/nurt"));
-            let config = JournalConfig::default();
+            let config = NurtTrashConfig::default();
             let dirs = ["/home/user/notes.txt", "/mnt/data/file"]
                 .into_iter()
                 .map(|target| {
@@ -557,8 +576,8 @@ mod tests {
                         .unwrap()
                         .place
                     {
-                        JournalPlace::Active { dir, .. } => dir,
-                        JournalPlace::Inactive(reason) => panic!("{}", reason.as_str()),
+                        TrashPlace::Active { dir, .. } => dir,
+                        TrashPlace::Inactive(reason) => panic!("{}", reason.as_str()),
                     }
                 })
                 .collect();
@@ -581,15 +600,16 @@ mod tests {
             )
         }
 
+        /// Creates a space module over the world with the test log `log` and the worker `worker`, using the default space configuration.
         fn module(
             &self,
-            journal: Arc<TestJournal>,
+            log: Arc<TestLog>,
             worker: Arc<TestWorker>,
-        ) -> SpaceModule<TestJournal> {
+        ) -> SpaceModule<TestLog> {
             SpaceModule::new(
                 Arc::new(self.fs.clone()),
                 self.clock.clone(),
-                journal,
+                log,
                 worker,
                 self.registry.clone(),
                 SpaceConfig::default(),
@@ -603,14 +623,14 @@ mod tests {
 
     /// Journal that records its calls together with what a caller saw at
     /// that moment.
-    struct TestJournal {
+    struct TestLog {
         events: Events,
         view: Box<dyn Fn() -> ServiceLiveness + Send + Sync>,
         fail_recover: AtomicBool,
         fail_sweep: AtomicBool,
     }
 
-    impl TestJournal {
+    impl TestLog {
         fn new(world: &World, events: &Events) -> Arc<Self> {
             let fs = world.fs.clone();
             let clock = world.clock.clone();
@@ -635,7 +655,7 @@ mod tests {
         }
     }
 
-    impl JournalMaintenance for TestJournal {
+    impl LogMaintenance for TestLog {
         fn recover(&self) -> Result<RecoveryReport> {
             self.note("recover");
             if self.fail_recover.load(Ordering::SeqCst) {
@@ -719,12 +739,13 @@ mod tests {
         std::mem::take(&mut *events.lock().unwrap())
     }
 
+    /// Checks that start recovers before the first heartbeat and calibrates nothing.
     #[test]
     fn start_recovers_before_the_first_heartbeat_and_calibrates_nothing() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         assert_eq!(module.ping(), ServiceLiveness::Down);
@@ -740,13 +761,14 @@ mod tests {
         assert_eq!(world.seq(), Some(1));
     }
 
+    /// Checks that failed recovery keeps the module stopped without heartbeat.
     #[test]
     fn failed_recovery_keeps_the_module_stopped_without_heartbeat() {
         let world = World::new();
         let events = Events::default();
-        let journal = TestJournal::new(&world, &events);
-        journal.fail_recover.store(true, Ordering::SeqCst);
-        let mut module = world.module(journal, TestWorker::new(&events, &[]));
+        let log = TestLog::new(&world, &events);
+        log.fail_recover.store(true, Ordering::SeqCst);
+        let mut module = world.module(log, TestWorker::new(&events, &[]));
         assert_eq!(module.start().unwrap_err().code(), ErrorCode::Io);
         assert_eq!(world.seq(), None);
         assert_eq!(module.ping(), ServiceLiveness::Down);
@@ -756,12 +778,13 @@ mod tests {
         assert_eq!(world.seq(), None);
     }
 
+    /// Checks that restart after forty minutes expires before new data is kept.
     #[test]
     fn restart_after_forty_minutes_expires_before_new_data_is_kept() {
         let world = World::new();
         let events = Events::default();
         let mut first = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         first.start().unwrap();
@@ -771,7 +794,7 @@ mod tests {
         events_of(&events);
 
         let mut second = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         second.start().unwrap();
@@ -779,12 +802,13 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that heartbeat round runs every heartbeat period and sweeps first.
     #[test]
     fn heartbeat_round_runs_every_heartbeat_period_and_sweeps_first() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         module.start().unwrap();
@@ -800,6 +824,7 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that tick interval follows the state of the volumes.
     #[test]
     fn tick_interval_follows_the_state_of_the_volumes() {
         let world = World::new();
@@ -815,7 +840,7 @@ mod tests {
             VolumeState::Normal,
         ];
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &states),
         );
         module.start().unwrap();
@@ -832,6 +857,7 @@ mod tests {
         );
     }
 
+    /// Checks that tick delay is never shorter than the minimum period.
     #[test]
     fn tick_delay_is_never_shorter_than_the_minimum_period() {
         let world = World::new();
@@ -842,7 +868,7 @@ mod tests {
         let mut module = SpaceModule::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[VolumeState::Hard]),
             world.registry.clone(),
             config,
@@ -853,12 +879,13 @@ mod tests {
         assert_eq!(module.tick(), MIN_POLL_PERIOD);
     }
 
+    /// Checks that resume after two hours of suspend expires before the fresh heartbeat.
     #[test]
     fn resume_after_two_hours_of_suspend_expires_before_the_fresh_heartbeat() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         module.start().unwrap();
@@ -872,12 +899,13 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Alive);
     }
 
+    /// Checks that heartbeat round starts again after reboot.
     #[test]
     fn heartbeat_round_starts_again_after_reboot() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         module.start().unwrap();
@@ -888,12 +916,13 @@ mod tests {
         assert_eq!(world.seq(), Some(2));
     }
 
+    /// Checks that stop runs after the reclaim step and marks the heartbeat stopped.
     #[test]
     fn stop_runs_after_the_reclaim_step_and_marks_the_heartbeat_stopped() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[VolumeState::Hard]),
         );
         module.start().unwrap();
@@ -923,12 +952,13 @@ mod tests {
         assert_eq!(world.seq(), Some(last.seq));
     }
 
+    /// Checks that a pressed volume is calibrated once before its first reclaim.
     #[test]
     fn a_pressed_volume_is_calibrated_once_before_its_first_reclaim() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[VolumeState::Soft; 4]),
         );
         module.start().unwrap();
@@ -955,15 +985,16 @@ mod tests {
         );
     }
 
+    /// Checks that the tested code keeps errors of steps without stopping.
     #[test]
     fn keeps_errors_of_steps_without_stopping() {
         let world = World::new();
         let events = Events::default();
-        let journal = TestJournal::new(&world, &events);
+        let log = TestLog::new(&world, &events);
         let worker = TestWorker::new(&events, &[VolumeState::Soft]);
         worker.fail.store(true, Ordering::SeqCst);
-        journal.fail_sweep.store(true, Ordering::SeqCst);
-        let mut module = world.module(journal, worker);
+        log.fail_sweep.store(true, Ordering::SeqCst);
+        let mut module = world.module(log, worker);
         module.start().unwrap();
         assert!(module.last_error().is_none());
         module.tick();
@@ -991,12 +1022,13 @@ mod tests {
         assert_eq!(world.caller_view(), ServiceLiveness::Alive);
     }
 
+    /// Checks that the tested code ignores trash directories of volumes that are gone.
     #[test]
-    fn ignores_journal_directories_of_volumes_that_are_gone() {
+    fn ignores_trash_directories_of_volumes_that_are_gone() {
         let world = World::new();
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         world
@@ -1023,6 +1055,7 @@ mod tests {
         assert_eq!(module.last_error().unwrap().code(), ErrorCode::Io);
     }
 
+    /// Checks that host loop runs until cancelled and stops the module.
     #[test]
     fn host_loop_runs_until_cancelled_and_stops_the_module() {
         let world = World::new();
@@ -1035,7 +1068,7 @@ mod tests {
             cancel: Some((cancel.clone(), 8)),
             queries: Mutex::new(0),
         });
-        let mut module = world.module(TestJournal::new(&world, &events), worker);
+        let mut module = world.module(TestLog::new(&world, &events), worker);
         let started = world.clock.monotonic();
         run(&mut module, &*world.clock, &cancel).unwrap();
         assert_eq!(
@@ -1046,19 +1079,20 @@ mod tests {
         assert_eq!(last.state, RunState::Stopped);
         assert_eq!(module.ping(), ServiceLiveness::Down);
 
-        let failing = TestJournal::new(&world, &events);
+        let failing = TestLog::new(&world, &events);
         failing.fail_recover.store(true, Ordering::SeqCst);
         let mut module = world.module(failing, TestWorker::new(&events, &[]));
         assert!(run(&mut module, &*world.clock, &CancelToken::new()).is_err());
     }
 
+    /// Checks that the registry link reports volumes, eligibility and liveness, and wakes the service.
     #[test]
     fn registry_link_reports_volumes_eligibility_liveness_and_wakes() {
         let world = World::new();
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             SpaceConfig::default(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1080,7 +1114,7 @@ mod tests {
 
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         module.start().unwrap();
@@ -1093,13 +1127,14 @@ mod tests {
         );
     }
 
+    /// Checks that liveness down means no preservation through the link.
     #[test]
     fn liveness_down_means_no_preservation_through_the_link() {
         let world = World::new();
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             SpaceConfig::default(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1110,7 +1145,7 @@ mod tests {
         world.probe.answers.store(false, Ordering::SeqCst);
         let events = Events::default();
         let mut module = world.module(
-            TestJournal::new(&world, &events),
+            TestLog::new(&world, &events),
             TestWorker::new(&events, &[]),
         );
         module.start().unwrap();
@@ -1151,15 +1186,16 @@ mod tests {
         ))
     }
 
+    /// Creates a space module over the world with the given volume probe, a new test log and a worker without volumes, using the probing configuration.
     fn module_with(
         world: &World,
         probe: Arc<VolumeProbe>,
         events: &Events,
-    ) -> SpaceModule<TestJournal> {
+    ) -> SpaceModule<TestLog> {
         SpaceModule::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            TestJournal::new(world, events),
+            TestLog::new(world, events),
             TestWorker::new(events, &[]),
             world.registry.clone(),
             probing_config(),
@@ -1266,6 +1302,7 @@ mod tests {
         assert_eq!(module.ping(), ServiceLiveness::Alive);
     }
 
+    /// Checks that link lists only the volumes that answer.
     #[test]
     fn link_lists_only_the_volumes_that_answer() {
         let world = World::new();
@@ -1275,7 +1312,7 @@ mod tests {
         let link = RegistryLink::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            JournalConfig::default(),
+            NurtTrashConfig::default(),
             probing_config(),
             world.registry.clone(),
             world.probe.clone(),
@@ -1289,12 +1326,12 @@ mod tests {
     }
 
     /// Journal that records how many volumes were skipped when recovery ran.
-    struct ProbeAwareJournal {
+    struct ProbeAwareLog {
         probe: Arc<VolumeProbe>,
         seen: Mutex<Option<usize>>,
     }
 
-    impl JournalMaintenance for ProbeAwareJournal {
+    impl LogMaintenance for ProbeAwareLog {
         fn recover(&self) -> Result<RecoveryReport> {
             *self.seen.lock().unwrap() = Some(self.probe.skipped().len());
             Ok(RecoveryReport::default())
@@ -1305,6 +1342,7 @@ mod tests {
         }
     }
 
+    /// Checks that recovery runs after the probe so it can leave out silent volumes.
     #[test]
     fn recovery_runs_after_the_probe_so_it_can_leave_out_silent_volumes() {
         let world = World::new();
@@ -1312,14 +1350,14 @@ mod tests {
         let hang = Arc::new(AtomicBool::new(true));
         let calls = Arc::new(AtomicUsize::new(0));
         let probe = hanging_probe(&world, &hang, &calls);
-        let journal = Arc::new(ProbeAwareJournal {
+        let log = Arc::new(ProbeAwareLog {
             probe: probe.clone(),
             seen: Mutex::new(None),
         });
         let mut module = SpaceModule::new(
             Arc::new(world.fs.clone()),
             world.clock.clone(),
-            journal.clone(),
+            log.clone(),
             TestWorker::new(&events, &[]),
             world.registry.clone(),
             probing_config(),
@@ -1328,9 +1366,10 @@ mod tests {
         let began = Instant::now();
         module.start().unwrap();
         assert!(began.elapsed() < Duration::from_secs(2));
-        assert_eq!(*journal.seen.lock().unwrap(), Some(1));
+        assert_eq!(*log.seen.lock().unwrap(), Some(1));
     }
 
+    /// Checks that a volume mounted below a silent one is not refused.
     #[test]
     fn a_volume_mounted_below_a_silent_one_is_not_refused() {
         let clock = Arc::new(VirtualClock::default());
@@ -1344,7 +1383,7 @@ mod tests {
         fs.seed_dir(&abs("/home/user")).unwrap();
         let registry = Registry::new(abs("/home/user/.local/state/nurt"));
         for target in ["/home/user/a", "/mnt/data/a", "/mnt/data/sub/b"] {
-            resolve(&fs, &JournalConfig::default(), &registry, &abs(target)).unwrap();
+            resolve(&fs, &NurtTrashConfig::default(), &registry, &abs(target)).unwrap();
         }
         let records = registry.load(&fs).unwrap();
         assert_eq!(records.len(), 3);

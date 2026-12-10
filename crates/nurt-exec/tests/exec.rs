@@ -33,7 +33,7 @@ use nurt_contracts::config::Config;
 use nurt_contracts::envelope::RequestOptions;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetPath, apply_ops};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::report::{Notable, ReportStatus};
@@ -47,7 +47,7 @@ use nurt_exec::{ExecEnv, Executor, Outcome, SequencedEvents, ordered_filter_map}
 use nurt_plan::{LetPlan, OperationPlan, PipelinePlan, Plan, PlanStatement, PlannedStage};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::{JournalCall, RecordingJournal, TxState};
+use nurt_testkit::log::{LogCall, RecordingLog, TxState};
 use nurt_testkit::vfs::{VirtualFs, test_path};
 
 const LIST: &str = "mock.list";
@@ -331,7 +331,7 @@ impl ReadStage for Stopper {
 struct World {
     clock: Arc<VirtualClock>,
     vfs: Arc<VirtualFs>,
-    journal: Arc<RecordingJournal>,
+    log: Arc<RecordingLog>,
 }
 
 impl World {
@@ -339,11 +339,11 @@ impl World {
         let clock = Arc::new(VirtualClock::new());
         let vfs = Arc::new(VirtualFs::new(clock.clone()));
         vfs.create_dir_all(&test_path("/data").unwrap()).unwrap();
-        let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+        let log = Arc::new(RecordingLog::keeping(vfs.clone()));
         Self {
             clock,
             vfs,
-            journal,
+            log,
         }
     }
 
@@ -363,17 +363,17 @@ impl World {
         ExecEnv::new(
             registry(stages),
             self.vfs.clone(),
-            self.journal.clone(),
+            self.log.clone(),
             self.clock.clone(),
             Arc::new(TestHost::linux()),
         )
     }
 
     fn begins(&self) -> usize {
-        self.journal
+        self.log
             .calls()
             .iter()
-            .filter(|call| matches!(call, JournalCall::Begin { .. }))
+            .filter(|call| matches!(call, LogCall::Begin { .. }))
             .count()
     }
 }
@@ -581,7 +581,7 @@ fn failed_check_before_the_effect_changes_nothing() {
     assert!(error.expected.is_some() && error.actual.is_some());
     assert_eq!(outcome.status, ReportStatus::Failed);
     assert_eq!(world.begins(), 0);
-    assert!(world.journal.transactions().is_empty());
+    assert!(world.log.transactions().is_empty());
     assert_eq!(world.content(&file), ORIGINAL);
 }
 
@@ -637,7 +637,7 @@ fn writes_many_targets_in_one_transaction() {
         &env,
     );
     assert!(outcome.is_ok(), "{:?}", outcome.error);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
     assert_eq!(transactions[0].applied.len(), 3);
@@ -681,7 +681,7 @@ fn stale_target_rolls_back_the_whole_operation() {
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(error.stage(), Some(ExecStep::Apply));
     assert_eq!(outcome.status, ReportStatus::Failed);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::RolledBack);
     assert_eq!(world.content(&files[0]), ORIGINAL);
@@ -710,7 +710,7 @@ fn failed_assertion_after_a_run_keeps_the_effect() {
     let operation = outcome.last().unwrap();
     assert!(operation.effect.as_ref().unwrap().applied);
     assert_eq!(operation.result.records[0].kind, RecordKind::Exec);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
 }
@@ -768,7 +768,7 @@ fn failed_verification_rolls_the_operation_back() {
     assert_eq!(world.content(&file), ORIGINAL);
     let effect = outcome.last().unwrap().effect.as_ref().unwrap();
     assert!(effect.rollback.is_some());
-    assert_eq!(world.journal.transactions()[0].state, TxState::RolledBack);
+    assert_eq!(world.log.transactions()[0].state, TxState::RolledBack);
 }
 
 /// The result of a failed `cargo build` that a known tool left errors in.
@@ -907,7 +907,7 @@ fn verification_runs_a_program_as_an_operation_of_its_own() {
         &env,
     );
     assert!(outcome.is_ok(), "{:?}", outcome.error);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 2);
     assert!(transactions.iter().all(|tx| tx.state == TxState::Committed));
 }
@@ -917,7 +917,7 @@ fn failed_rollback_lists_the_targets() {
     let world = World::new();
     let file = world.file("a.txt");
     world
-        .journal
+        .log
         .fail_rollback_of(TargetPath::Fs(test_path(&file).unwrap()));
     let env = world.env(vec![
         Arc::new(Source::default()),
@@ -1076,7 +1076,7 @@ fn stop_after_the_effect_fails_the_program_and_keeps_the_effect() {
     let operation = outcome.last().unwrap();
     assert!(operation.effect.as_ref().unwrap().applied);
     assert_eq!(operation.result.records[0].kind, RecordKind::Exec);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 1);
     assert_eq!(transactions[0].state, TxState::Committed);
 }
@@ -1196,10 +1196,10 @@ fn script_runs_each_operation_as_a_transaction_of_its_own() {
     let outcome = Executor::new().run(&program, &env);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(outcome.operations.len(), 2);
-    let transactions = world.journal.transactions();
+    let transactions = world.log.transactions();
     assert_eq!(transactions.len(), 2);
     assert_ne!(transactions[0].op, transactions[1].op);
-    assert_eq!(world.journal.committed().len(), 2);
+    assert_eq!(world.log.committed().len(), 2);
 }
 
 #[test]
@@ -1248,7 +1248,7 @@ fn script_outcome_lists_operations_in_source_order_with_effects_of_their_own() {
     }
     assert!(ops.windows(2).all(|pair| pair[0] < pair[1]), "{ops:?}");
     let committed: Vec<_> = world
-        .journal
+        .log
         .transactions()
         .iter()
         .map(|transaction| transaction.applied.len())

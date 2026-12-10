@@ -259,6 +259,7 @@ impl VolumeProbe {
         self.settle(records, slots, &previous, now)
     }
 
+    /// Turns the answers of the volume probes into a scan: volumes that did not answer are skipped and remembered as silent, answered volumes whose mount and subvolume still match are mounted, and failed probes are skipped with their message.
     fn settle(
         &self,
         records: Vec<VolumeRecord>,
@@ -281,7 +282,7 @@ impl VolumeProbe {
                 }
                 Slot::Done(Ok(volume)) => {
                     if volume.mount == record.mount && volume.id.subvolume == record.id.subvolume {
-                        scan.mounted.push((volume, record.journal));
+                        scan.mounted.push((volume, record.log));
                     }
                 }
                 Slot::Done(Err(error)) => scan.skipped.push(SkippedVolume {

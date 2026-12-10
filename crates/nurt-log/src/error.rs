@@ -90,7 +90,7 @@ impl From<ReadError> for Error {
     fn from(error: ReadError) -> Self {
         match error {
             ReadError::Fs(error) => error.into(),
-            ReadError::Format(error) => Error::new(ErrorCode::JournalCorrupt, error.to_string()),
+            ReadError::Format(error) => Error::new(ErrorCode::LogCorrupt, error.to_string()),
         }
     }
 }
@@ -141,14 +141,15 @@ mod tests {
         assert_eq!(ReadError::from(fs.clone()).to_string(), fs.to_string());
     }
 
+    /// Checks that malformed content is a corrupt log and a file system error keeps its code.
     #[test]
-    fn malformed_content_is_a_corrupt_journal_and_a_file_system_error_keeps_its_code() {
+    fn malformed_content_is_a_corrupt_log_and_a_file_system_error_keeps_its_code() {
         let corrupt = Error::from(ReadError::Format(FormatError::Checksum));
-        assert_eq!(corrupt.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(corrupt.code(), ErrorCode::LogCorrupt);
         let fs = FsError::new(FsErrorKind::NotFound, "read", None);
         let kept = Error::from(ReadError::Fs(fs.clone()));
         assert_eq!(kept.code(), Error::from(fs).code());
-        assert_ne!(kept.code(), ErrorCode::JournalCorrupt);
+        assert_ne!(kept.code(), ErrorCode::LogCorrupt);
     }
 }
 

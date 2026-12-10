@@ -17,7 +17,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result as ContractResult};
-use nurt_contracts::journal::{MutationTx, OpId, OpKind, RollbackReason};
+use nurt_contracts::log::{MutationTx, OpId, OpKind, RollbackReason};
 use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::spec::StageSpec;
 use nurt_contracts::stage::{
@@ -26,7 +26,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, Value};
 
-use crate::journal::RecordingJournal;
+use crate::log::RecordingLog;
 
 /// Stage implementations available to the scenarios, by command name.
 #[derive(Clone, Default)]
@@ -135,7 +135,7 @@ pub fn run_stage(
     spec: &StageSpec,
     args: &BoundArgs,
     ctx: &ExecCtx,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) -> StageResult {
     let check = CheckCtx::new(spec, ctx.host(), ctx.config());
     let wants_effect = effect_of(spec, args) != EffectKind::Read || stage.as_read().is_none();
@@ -143,7 +143,7 @@ pub fn run_stage(
         return StageResult::failed(&error, None, wants_effect);
     }
     if wants_effect && let Some(effect) = stage.as_effect() {
-        return run_effect(effect, spec, args, ctx, journal);
+        return run_effect(effect, spec, args, ctx, log);
     }
     let Some(read) = stage.as_read() else {
         let error = Error::new(
@@ -161,18 +161,19 @@ pub fn run_stage(
     }
 }
 
+/// Plans and applies an effect stage in a transaction of the recording log, committing it when the effect was applied and rolling it back otherwise, and returns the result of the stage.
 fn run_effect(
     effect: &dyn EffectStage,
     spec: &StageSpec,
     args: &BoundArgs,
     ctx: &ExecCtx,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) -> StageResult {
     let plan = match effect.plan(args, StageInput::none(), ctx) {
         Ok(plan) => plan,
         Err(error) => return StageResult::failed(&error, None, true),
     };
-    let mut tx: Box<dyn MutationTx + '_> = Box::new(journal.begin(op_kind(spec, args)));
+    let mut tx: Box<dyn MutationTx + '_> = Box::new(log.begin(op_kind(spec, args)));
     match effect.apply(args, plan, tx.as_mut(), ctx) {
         Ok(outcome) => {
             let output = collect(outcome.output);

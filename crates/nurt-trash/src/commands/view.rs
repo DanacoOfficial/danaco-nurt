@@ -22,8 +22,8 @@
 use globset::{Glob, GlobBuilder, GlobMatcher};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    JournalStore, OpId, SessionChange, SessionChangeKind, SessionChangesQuery, SessionId,
+use nurt_contracts::log::{
+    LogStore, OpId, SessionChange, SessionChangeKind, SessionChangesQuery, SessionId,
 };
 use nurt_contracts::record::{Hunk, HunkStatus, NO_NEWLINE_MARKER};
 use nurt_contracts::value::{Bytes, Path};
@@ -235,9 +235,9 @@ pub(super) fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
 ///
 /// Fails with `E_NOT_FOUND` for a mark the session does not have, with
 /// `E_INVALID_VALUE` for a pattern that is not valid, and with the errors of
-/// [`JournalStore::session_changes`].
+/// [`LogStore::session_changes`].
 pub(super) fn load(
-    store: &dyn JournalStore,
+    store: &dyn LogStore,
     session: &SessionId,
     selection: &Selection,
 ) -> Result<SessionView> {

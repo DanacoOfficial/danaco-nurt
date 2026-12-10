@@ -38,7 +38,7 @@ use std::time::Duration;
 use nurt_contracts::config::{AgeLimit, DurationSetting, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, LimitsRequest, LimitsScope, Mutation, MutationTx, OpId, OpState, SessionId,
     TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -86,7 +86,7 @@ fn actions() -> impl Strategy<Value = Vec<Action>> {
     prop::collection::vec(action(), 1..MAX_ACTIONS)
 }
 
-/// Options with sessions that end at once (`journal.session_idle = 0s`): the
+/// Options with sessions that end at once (`nurt-log.session_idle = 0s`): the
 /// step and age limits apply to every entry.
 fn options() -> FixtureOptions {
     options_with_idle(0)
@@ -95,9 +95,9 @@ fn options() -> FixtureOptions {
 /// Options with sessions that end after `idle` seconds without an operation.
 fn options_with_idle(idle: u64) -> FixtureOptions {
     let mut options = FixtureOptions::default();
-    options.journal.session_idle = DurationSetting::from_secs(idle);
-    options.journal.max_ops = StepLimit::Limited(STEPS);
-    options.journal.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
+    options.nurt_log.session_idle = DurationSetting::from_secs(idle);
+    options.nurt_log.max_ops = StepLimit::Limited(STEPS);
+    options.nurt_trash.max_age = "30m".parse::<AgeLimit>().expect("age limit is valid");
     options
 }
 
@@ -114,7 +114,7 @@ fn seed(fixture: &Fixture) {
 fn write(fixture: &Fixture, index: u8, round: usize) -> OpId {
     let path = file(fixture, index);
     let mut tx: Box<dyn MutationTx + '_> = fixture
-        .journal
+        .log
         .begin(request::begin("write", Some("overwrite")));
     tx.preserve(&[TargetSpec {
         path: TargetPath::Fs(path),
@@ -161,7 +161,7 @@ fn step(fixture: &mut Fixture, model: &mut Model, trace: &mut Trace, round: usiz
             Action::UndoLast => {
                 if let Some(index) = model.newest_available(undo_entries) {
                     let outcome = fixture
-                        .journal
+                        .log
                         .undo(&request::undo_op(ops[index]))
                         .expect("an available entry is undone");
                     ops.push(outcome.entry);
@@ -169,7 +169,7 @@ fn step(fixture: &mut Fixture, model: &mut Model, trace: &mut Trace, round: usiz
             }
             Action::Limit(steps) => {
                 fixture
-                    .journal
+                    .log
                     .limits(&LimitsRequest {
                         steps: Some(StepLimit::Limited(steps)),
                         age: None,
@@ -189,11 +189,11 @@ fn step(fixture: &mut Fixture, model: &mut Model, trace: &mut Trace, round: usiz
             Action::Restart(minutes) => {
                 fixture.clock.reboot(MINUTE * u32::from(minutes));
                 fixture.restart();
-                fixture.journal.recover().expect("recovery runs");
+                fixture.log.recover().expect("recovery runs");
             }
         }
         model.apply(action, undo_entries);
-        fixture.journal.sweep().expect("sweep runs");
+        fixture.log.sweep().expect("sweep runs");
     }
 }
 
@@ -275,7 +275,7 @@ proptest! {
     #![proptest_config(config())]
 
     #[test]
-    fn journal_states_match_reference_model_with_a_session_idle_time(actions in actions()) {
+    fn log_states_match_reference_model_with_a_session_idle_time(actions in actions()) {
         let mut fixture = Fixture::open(options_with_idle(IDLE.as_secs()));
         seed(&fixture);
         let mut model = Model::new(STEPS, AGE).with_idle(IDLE);
@@ -290,7 +290,7 @@ proptest! {
     }
 
     #[test]
-    fn journal_states_match_reference_model(actions in actions()) {
+    fn log_states_match_reference_model(actions in actions()) {
         let mut fixture = Fixture::open(options());
         seed(&fixture);
         let mut model = Model::new(STEPS, AGE);
@@ -325,7 +325,7 @@ proptest! {
         for (round, action) in actions.iter().enumerate() {
             step(&mut fixture, &mut model, &mut trace, round, *action);
             let current = fixture
-                .journal
+                .log
                 .status(Some(fixture.volume(0)))
                 .ok()
                 .and_then(|mut states| states.pop())
@@ -356,9 +356,9 @@ proptest! {
         for (round, index) in writes.iter().enumerate() {
             let before = fixture.snapshot();
             write(&fixture, *index, round);
-            fixture.journal.undo(&request::undo_last()).expect("entry is undone");
+            fixture.log.undo(&request::undo_last()).expect("entry is undone");
             before.assert_same(&fixture.snapshot(), "after undo");
-            fixture.journal.redo(&request::redo(None)).expect("undo is redone");
+            fixture.log.redo(&request::redo(None)).expect("undo is redone");
         }
     }
 
@@ -370,8 +370,8 @@ proptest! {
         fixture.write_outside(&file(&fixture, index), foreign.as_bytes());
         let before = fixture.snapshot();
         let entries = fixture.history();
-        let error = fixture.journal.undo(&request::undo_op(op)).expect_err("the undo conflicts");
-        prop_assert_eq!(error.code(), ErrorCode::JournalConflict);
+        let error = fixture.log.undo(&request::undo_op(op)).expect_err("the undo conflicts");
+        prop_assert_eq!(error.code(), ErrorCode::LogConflict);
         before.assert_same(&fixture.snapshot(), "after a conflict report");
         prop_assert_eq!(fixture.history(), entries);
     }
@@ -384,7 +384,7 @@ proptest! {
         seed(&fixture);
         fn try_write(fixture: &Fixture, index: u8, round: usize) -> nurt_contracts::error::Result<()> {
             let mut tx: Box<dyn MutationTx + '_> =
-                fixture.journal.begin(request::begin("write", Some("overwrite")));
+                fixture.log.begin(request::begin("write", Some("overwrite")));
             tx.preserve(&[TargetSpec {
                 path: TargetPath::Fs(file(fixture, index)),
                 action: TargetAction::Modify,
@@ -405,7 +405,7 @@ proptest! {
             committed.push((*index, round));
         }
         fixture.restart();
-        fixture.journal.recover().expect("recovery completes");
+        fixture.log.recover().expect("recovery completes");
         for index in 0..FILES {
             let content = fixture.read(&file(&fixture, index));
             let previous = committed

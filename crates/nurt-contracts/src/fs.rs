@@ -20,7 +20,7 @@
 //!   [`TxScope`], a proof that a mutation transaction is active. Scopes are
 //!   created only by journal implementations, so command implementations never
 //!   change data directly: they change data only through
-//!   [`MutationTx`](crate::journal::MutationTx).
+//!   [`MutationTx`](crate::log::MutationTx).
 //!
 //! Non-file resources addressed like paths (for example `registry:` or `env:`)
 //! are served by a [`Provider`]; writable providers implement
@@ -49,7 +49,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
-use crate::journal::OpId;
+use crate::log::OpId;
 use crate::value::Bytes;
 
 /// Result alias of the file system layer.
@@ -1191,7 +1191,7 @@ pub trait ReadHandle: io::Read + io::Seek + Send + Sync {
 
 /// Open file for writing, created by [`FsWrite::create_temp_in`],
 /// [`FsWrite::open_in_place`] or
-/// [`MutationTx::stage`](crate::journal::MutationTx::stage).
+/// [`MutationTx::stage`](crate::log::MutationTx::stage).
 pub trait WriteHandle: io::Write + io::Seek + Send + Sync {
     /// Path of the file.
     fn path(&self) -> &AbsPath;
@@ -1260,7 +1260,7 @@ pub enum ScopePurpose {
 
 impl TxScope {
     /// Creates a scope. Reserved for journal and space implementations.
-    pub fn new_for_journal(op: OpId, purpose: ScopePurpose) -> Self {
+    pub fn new_for_log(op: OpId, purpose: ScopePurpose) -> Self {
         Self { op, purpose }
     }
 
@@ -1422,7 +1422,7 @@ pub trait Fs: Send + Sync {
     /// that a process of the administrator never writes files of its own into
     /// the journal of an account. `None` where ownership is not compared
     /// (Windows, file systems of tests).
-    fn journal_owner(&self) -> Option<u32> {
+    fn log_owner(&self) -> Option<u32> {
         None
     }
 
@@ -1450,7 +1450,7 @@ pub trait Fs: Send + Sync {
 /// Implemented by platform back ends and by test wrappers (fault injection,
 /// crash simulation, mutation audit). Held only by journal and space
 /// implementations; command implementations change data through
-/// [`MutationTx`](crate::journal::MutationTx).
+/// [`MutationTx`](crate::log::MutationTx).
 ///
 /// A method documented as atomic leaves, after a crash, either the previous
 /// or the new state of the names it changes, never a mixture. Other methods

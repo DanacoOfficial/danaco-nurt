@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs, LinkKind};
-use nurt_contracts::journal::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
+use nurt_contracts::log::{CloneMode, Expect, FileOp, Mutation, MutationTx, TargetAction};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -476,7 +476,7 @@ mod tests {
     use nurt_testkit::vfs::VolumeConfig;
 
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, paths_arg,
         run,
     };
     use super::super::conflict::{INTO, ON_CONFLICT as ON_CONFLICT_PARAM};
@@ -507,6 +507,7 @@ mod tests {
         assert!(Copy.as_effect().is_some());
     }
 
+    /// Checks that the tested code copies a file to a new path through the transaction.
     #[test]
     fn copies_a_file_to_a_new_path_through_the_transaction() {
         let test = TestContext::new();
@@ -526,7 +527,7 @@ mod tests {
         );
         assert_eq!(run.planned.len(), 1);
         assert_eq!(run.summary("files"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -612,6 +613,7 @@ mod tests {
         assert!(test.fs().exists(&blocker));
     }
 
+    /// Checks that several sources need a directory.
     #[test]
     fn several_sources_need_a_directory() {
         let test = TestContext::new();
@@ -636,7 +638,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/out/new/b.txt")));
         let created: Vec<ChangeAction> = run.changes.iter().map(|change| change.action).collect();
         assert_eq!(created.len(), 4);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -657,6 +659,7 @@ mod tests {
         assert_eq!(outcome("/out-link"), direct);
     }
 
+    /// Checks that the tested code copies a tree with links and merges into an existing directory.
     #[test]
     fn copies_a_tree_with_links_and_merges_into_an_existing_directory() {
         let test = TestContext::new();
@@ -676,7 +679,7 @@ mod tests {
         assert_eq!(run.summary("links"), Some(1));
         assert_eq!(run.summary("directories"), Some(1));
         assert_eq!(run.summary("files"), Some(2));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -827,6 +830,7 @@ mod tests {
         assert_eq!(plain.mode & PERMISSION_BITS, NEW_DIR_MODE);
     }
 
+    /// Checks that a directory without user write is created writable and reported.
     #[test]
     fn a_directory_without_user_write_is_created_writable_and_reported() {
         let test = TestContext::new();
@@ -838,9 +842,10 @@ mod tests {
         assert_eq!(kept.mode & PERMISSION_BITS, 0o755);
         assert_eq!(test.fs().read_file(&abs("/kept/a.txt")).unwrap(), b"a");
         assert_eq!(run.codes(), [Notable::AttributesChanged]);
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Checks that a source named twice is copied once.
     #[test]
     fn a_source_named_twice_is_copied_once() {
         let test = TestContext::new();
@@ -854,7 +859,7 @@ mod tests {
         .unwrap();
         assert_eq!(run.summary("files"), Some(1));
         assert_eq!(test.fs().read_file(&abs("/out/x.txt")).unwrap(), b"1");
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -943,6 +948,7 @@ mod tests {
         assert_eq!(run.codes(), [Notable::NothingMatched]);
     }
 
+    /// Checks that a link over an existing file replaces the entry.
     #[test]
     fn a_link_over_an_existing_file_replaces_the_entry() {
         let test = TestContext::new();
@@ -955,9 +961,10 @@ mod tests {
             std::path::PathBuf::from("target")
         );
         assert_eq!(run.summary("overwritten"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Checks that the tested code copies ten thousand files as one operation.
     #[test]
     fn copies_ten_thousand_files_as_one_operation() {
         let test = TestContext::new();
@@ -984,7 +991,7 @@ mod tests {
         assert_eq!(run.summary("directories"), Some(directories + 1));
         assert_eq!(run.changes.len(), run.planned.len());
         assert!(test.fs().exists(&abs("/copy/d99/f99")));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 }
 

@@ -14,7 +14,7 @@
 //! through the journal store.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::VolumeSpace;
+use nurt_contracts::log::VolumeSpace;
 use nurt_contracts::record::Volume;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, ExecCtx, ReadStage, RecordStream, StageDescriptor, StageImpl, StageInput,
@@ -97,7 +97,7 @@ impl ReadStage for Space {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::InactiveReason;
+    use nurt_contracts::log::InactiveReason;
     use nurt_contracts::value::Value;
 
     use super::super::testing::{Env, call, read};

@@ -66,7 +66,7 @@ pub(crate) struct Command {
 impl Command {
     /// Whether the table must describe how the command is journaled: it
     /// changes data, runs a program, or is a journal command with an effect.
-    pub(crate) fn is_journaled(&self) -> bool {
+    pub(crate) fn is_logged(&self) -> bool {
         match self.category {
             Category::Change | Category::Run => true,
             Category::Log => self.reversibility != Reversibility::Read,

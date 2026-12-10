@@ -37,7 +37,7 @@ use nurt_archive::create::{CreateOptions, Input, create};
 use nurt_archive::list::Format;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetSpec};
 use nurt_contracts::record::EntryType;
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -519,7 +519,7 @@ mod tests {
 
     use nurt_archive::codec::Algorithm;
     use nurt_archive::list::list;
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::stage::{ArgValue, RecordStream};
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
@@ -545,11 +545,12 @@ mod tests {
         Record::new(RecordKind::Entry).with("path", Value::Path(abs(path).to_language_string()))
     }
 
+    /// Plans and applies the archive creation for `records` in a log transaction and returns the member names of the archive that results.
     fn run(test: &TestContext, args: &BoundArgs, records: Vec<Record>) -> Result<Vec<String>> {
         let ctx = test.ctx();
         let input = StageInput::records(RecordStream::from_records(records));
         let plan = ArchiveCreate.plan(args, input, &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         ArchiveCreate.apply(args, plan, tx.as_mut(), &ctx)?;
         tx.commit()?;
         let to = path_arg(args, TO, &ctx)?.unwrap_or_else(|| abs("/"));

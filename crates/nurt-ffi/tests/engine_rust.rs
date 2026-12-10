@@ -397,7 +397,7 @@ fn documents_of_the_language_front_end_carry_its_errors() {
 }
 
 #[test]
-fn documents_of_the_journal_and_the_session_carry_their_errors() {
+fn documents_of_the_log_and_the_session_carry_their_errors() {
     let engine = Open::new();
     let e = engine.engine;
     let mut out = Buf::new();

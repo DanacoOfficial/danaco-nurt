@@ -1912,7 +1912,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         // Programs that need a terminal get the terminal of the user, and a
         // program that stops becomes a job of the session.
         let _terminal = tty::enter_interactive_session(true);
-        if let Some(problem) = context.engine.journal_problem() {
+        if let Some(problem) = context.engine.log_problem() {
             // The session runs, but nothing a change replaces is kept until
             // the journal starts again, so the person is told at once.
             writeln!(
@@ -2018,8 +2018,9 @@ mod tests {
         assert!(interrupt.take());
     }
 
+    /// Checks that causes of a log problem are listed once and bounded.
     #[test]
-    fn causes_of_a_journal_problem_are_listed_once_and_bounded() {
+    fn causes_of_a_log_problem_are_listed_once_and_bounded() {
         use nurt_contracts::error::{Error, ErrorCode};
         let problem = Error::new(ErrorCode::Io, "entries could not be recovered")
             .with_detail("causes", json!(["a", "a", "b", "c", "d", "e", "f"]));

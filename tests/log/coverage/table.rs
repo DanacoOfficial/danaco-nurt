@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/table.rs
-// Responsibility:   Model of the journal coverage table `tables/journal-coverage.toml`.
+// Responsibility:   Model of the journal coverage table `tables/log-coverage.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Model of the journal coverage table `tables/journal-coverage.toml`.
+//! Model of the journal coverage table `tables/log-coverage.toml`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
@@ -111,7 +111,7 @@ pub(crate) fn repository_root() -> PathBuf {
 
 /// Reads and parses the table.
 pub(crate) fn load() -> CoverageTable {
-    let path = repository_root().join("tables/journal-coverage.toml");
+    let path = repository_root().join("tables/log-coverage.toml");
     let text = fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
     toml::from_str(&text).unwrap_or_else(|error| panic!("{}: {error}", path.display()))

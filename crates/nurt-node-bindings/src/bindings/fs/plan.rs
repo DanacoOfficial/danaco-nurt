@@ -17,7 +17,7 @@
 //! to [`execute`]. The list is the unit of one journal entry.
 //!
 //! * With `NURT_NODE_UNDO=on` and a journal store installed with
-//!   [`install_journal_store`], the steps become one transaction of the
+//!   [`install_log_store`], the steps become one transaction of the
 //!   journal: the previous state of every target is kept, the changes are
 //!   applied by `nurt-fs` and the entry is committed, so `nurt undo` can
 //!   revert the call.
@@ -54,27 +54,27 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, FileMeta, Follow, FsError, FsErrorKind, FsWrite, LinkKind, MetaChange,
     RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::{
-    BeginRequest, CloneMode, Expect, ExternalChange, ExternalChangeKind, FileOp, JournalStore,
+use nurt_contracts::log::{
+    BeginRequest, CloneMode, Expect, ExternalChange, ExternalChangeKind, FileOp, LogStore,
     MutationTx, OpId, OpKind, RollbackReason, TargetAction, TargetIndex, TargetPath, TargetSpec,
     apply_ops,
 };
 use nurt_contracts::kinds::EffectKind;
 
-use super::errmap::{contract_errno, fs_errno, is_journal_failure, named};
+use super::errmap::{contract_errno, fs_errno, is_log_failure, named};
 use super::fdio::{self, flags};
 use crate::uv;
 
 /// Name of the variable that turns the journal on for the file system
 /// binding: `on` (or `1`, `true`, `yes`) records every change in the journal.
-pub const JOURNAL_VARIABLE: &str = "NURT_NODE_UNDO";
+pub const LOG_VARIABLE: &str = "NURT_NODE_UNDO";
 
 /// Command name under which the entries of the binding appear in the journal.
-pub const JOURNAL_COMMAND: &str = "node";
+pub const LOG_COMMAND: &str = "node";
 
 /// State of the journal as the binding sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum JournalState {
+pub enum LogState {
     /// The journal is not requested: changes run directly on `nurt-fs`.
     Off,
     /// The journal is requested and a store is installed: changes are
@@ -86,7 +86,7 @@ pub enum JournalState {
     Unavailable,
 }
 
-static STORE: OnceLock<&'static dyn JournalStore> = OnceLock::new();
+static STORE: OnceLock<&'static dyn LogStore> = OnceLock::new();
 static OVERRIDE: AtomicU8 = AtomicU8::new(0);
 
 /// Installs the journal store of the process. Returns `false` when a store was
@@ -94,15 +94,15 @@ static OVERRIDE: AtomicU8 = AtomicU8::new(0);
 ///
 /// The store lives as long as the process: the binding keeps transactions of
 /// files that stay open, and they borrow the store.
-pub fn install_journal_store(store: Arc<dyn JournalStore>) -> bool {
-    let leaked: &'static Arc<dyn JournalStore> = Box::leak(Box::new(store));
-    let reference: &'static dyn JournalStore = &**leaked;
+pub fn install_log_store(store: Arc<dyn LogStore>) -> bool {
+    let leaked: &'static Arc<dyn LogStore> = Box::leak(Box::new(store));
+    let reference: &'static dyn LogStore = &**leaked;
     STORE.set(reference).is_ok()
 }
 
 /// Overrides the value of `NURT_NODE_UNDO`: `Some(true)` requests the
 /// journal, `Some(false)` turns it off, `None` returns to the variable.
-pub fn override_journal_request(request: Option<bool>) {
+pub fn override_log_request(request: Option<bool>) {
     let value = match request {
         None => 0,
         Some(false) => 1,
@@ -112,34 +112,36 @@ pub fn override_journal_request(request: Option<bool>) {
 }
 
 /// `true` for the values of `NURT_NODE_UNDO` that request the journal.
-pub fn parse_journal_request(value: &str) -> bool {
+pub fn parse_log_request(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
         "on" | "1" | "true" | "yes"
     )
 }
 
-fn journal_requested() -> bool {
+/// Tells whether the log is requested, by the override when one is set and otherwise by the environment variable.
+fn log_requested() -> bool {
     match OVERRIDE.load(Ordering::SeqCst) {
         1 => false,
         2 => true,
-        _ => std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| parse_journal_request(&value)),
+        _ => std::env::var(LOG_VARIABLE).is_ok_and(|value| parse_log_request(&value)),
     }
 }
 
 /// State of the journal for the next change.
-pub fn log_state() -> JournalState {
-    if !journal_requested() {
-        JournalState::Off
+pub fn log_state() -> LogState {
+    if !log_requested() {
+        LogState::Off
     } else if STORE.get().is_some() {
-        JournalState::Active
+        LogState::Active
     } else {
-        JournalState::Unavailable
+        LogState::Unavailable
     }
 }
 
-fn active_store() -> Option<&'static dyn JournalStore> {
-    if journal_requested() {
+/// Returns the log store when the log is requested and one is installed, and none otherwise.
+fn active_store() -> Option<&'static dyn LogStore> {
+    if log_requested() {
         STORE.get().copied()
     } else {
         None
@@ -305,12 +307,13 @@ fn effective_mode(mode: u32) -> u32 {
     (mode & 0o7777) & !fdio::process_umask()
 }
 
+/// Returns the transaction scope for the direct changes that need no transaction, with operation 0 and the operation purpose.
 #[allow(
     clippy::disallowed_methods,
     reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
 fn direct_scope() -> TxScope {
-    TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(0), ScopePurpose::Operation)
 }
 
 fn io_errno(error: &std::io::Error) -> i32 {
@@ -339,13 +342,13 @@ pub fn execute(action: &str, steps: Vec<Step>) -> Result<(), i32> {
     }
     let created = files_to_create(&steps);
     if let Some(store) = active_store() {
-        match run_journaled(store, action, &steps) {
+        match run_logged(store, action, &steps) {
             Ok(()) => {
                 apply_created_modes(&created);
                 return Ok(());
             }
             Err(Outcome::Target(errno)) => return Err(errno),
-            Err(Outcome::JournalUnavailable) => {}
+            Err(Outcome::LogUnavailable) => {}
         }
     }
     run_direct(&steps)?;
@@ -355,11 +358,12 @@ pub fn execute(action: &str, steps: Vec<Step>) -> Result<(), i32> {
 
 enum Outcome {
     Target(i32),
-    JournalUnavailable,
+    LogUnavailable,
 }
 
+/// Builds the bound program that stands for the action `action` in the history of the log.
 fn bound_program(action: &str) -> BoundDocument {
-    let words = [JOURNAL_COMMAND.to_owned(), format!("fs.{action}")];
+    let words = [LOG_COMMAND.to_owned(), format!("fs.{action}")];
     let command = BoundExpr::List {
         items: words
             .iter()
@@ -367,7 +371,7 @@ fn bound_program(action: &str) -> BoundDocument {
             .collect(),
     };
     let stage = BoundStage {
-        name: JOURNAL_COMMAND.to_owned(),
+        name: LOG_COMMAND.to_owned(),
         effect: EffectKind::Local,
         phase: Phase::Run,
         waits: true,
@@ -388,9 +392,10 @@ fn bound_program(action: &str) -> BoundDocument {
     )
 }
 
+/// Builds the request that opens the transaction of the action `action`, marking it as bulk when `bulk` is set.
 fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     BeginRequest {
-        kind: OpKind::with_action(JOURNAL_COMMAND, action),
+        kind: OpKind::with_action(LOG_COMMAND, action),
         session: None,
         program: bound_program(action),
         corrections: Vec::new(),
@@ -400,8 +405,13 @@ fn begin_request(action: &str, bulk: bool) -> BeginRequest {
     }
 }
 
-fn run_journaled(
-    store: &'static dyn JournalStore,
+/// Runs the steps as one transaction of `store` and returns nothing on success.
+///
+/// # Errors
+///
+/// Returns the libuv code of the first failing step as the target error, or `LogUnavailable` when the log cannot take the change.
+fn run_logged(
+    store: &'static dyn LogStore,
     action: &str,
     steps: &[Step],
 ) -> Result<(), Outcome> {
@@ -419,7 +429,7 @@ fn run_journaled(
             Ok(_) => Ok(()),
             Err(error) => Err(Outcome::Target(contract_errno(&error))),
         },
-        Err(error) if is_journal_failure(&error) => Err(Outcome::JournalUnavailable),
+        Err(error) if is_log_failure(&error) => Err(Outcome::LogUnavailable),
         Err(error) => Err(Outcome::Target(contract_errno(&error))),
     }
 }
@@ -895,22 +905,24 @@ pub fn open_write_count() -> usize {
 
 #[cfg(test)]
 mod tests {
-    use super::{JournalState, parse_journal_request};
+    use super::{LogState, parse_log_request};
 
+    /// Checks that the variable accepts the usual spellings of on.
     #[test]
     fn the_variable_accepts_the_usual_spellings_of_on() {
         for value in ["on", "ON", " 1 ", "true", "Yes"] {
-            assert!(parse_journal_request(value), "{value}");
+            assert!(parse_log_request(value), "{value}");
         }
         for value in ["", "off", "0", "maybe"] {
-            assert!(!parse_journal_request(value), "{value}");
+            assert!(!parse_log_request(value), "{value}");
         }
     }
 
+    /// Checks that states are distinct.
     #[test]
     fn states_are_distinct() {
-        assert_ne!(JournalState::Off, JournalState::Active);
-        assert_ne!(JournalState::Active, JournalState::Unavailable);
+        assert_ne!(LogState::Off, LogState::Active);
+        assert_ne!(LogState::Active, LogState::Unavailable);
     }
 }
 

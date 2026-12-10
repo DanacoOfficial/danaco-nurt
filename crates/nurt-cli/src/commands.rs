@@ -56,7 +56,7 @@ pub fn run_subcommand(
         "schema" => schema(args, io, source),
         "catalog" => catalog(args, io, source),
         "help" => help(args, io, source),
-        "history" | "undo" | "redo" => journal_shortcut(name, args, io, source),
+        "history" | "undo" | "redo" => log_shortcut(name, args, io, source),
         "ext" => integrations::ext::run_with_engine(args, io, source),
         "doctor" => doctor::run(args, io, source),
         "setup" => setup::run(args, io),
@@ -579,7 +579,12 @@ fn help(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u
     Ok(exit::SUCCESS)
 }
 
-fn journal_shortcut(
+/// Runs the command `name` with the words in `args` as a program request, applying the execution flags.
+///
+/// # Errors
+///
+/// Returns the error of flag parsing or of the request execution.
+fn log_shortcut(
     name: &str,
     args: &[String],
     io: &mut Io<'_>,

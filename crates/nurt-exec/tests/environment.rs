@@ -53,7 +53,7 @@ fn read_only(world: &World, mocks: &[&str], stages: Vec<Arc<dyn StageImpl>>) -> 
 }
 
 #[test]
-fn runs_a_program_that_only_reads_without_a_journal() {
+fn runs_a_program_that_only_reads_without_a_log() {
     let world = World::new();
     let source = Source::new(LIST, vec![entry("/data/a", 1), entry("/data/b", 2)]);
     let env = read_only(&world, &[LIST], vec![Arc::new(source)]);
@@ -69,7 +69,7 @@ fn runs_a_program_that_only_reads_without_a_journal() {
 }
 
 #[test]
-fn refuses_an_effect_without_a_journal() {
+fn refuses_an_effect_without_a_log() {
     let world = World::new();
     let file = world.file("a.txt");
     let stages: Vec<Arc<dyn StageImpl>> = vec![
@@ -94,7 +94,7 @@ fn refuses_an_effect_without_a_journal() {
 }
 
 #[test]
-fn previews_an_effect_without_a_journal() {
+fn previews_an_effect_without_a_log() {
     let world = World::new();
     let file = world.file("a.txt");
     let stages: Vec<Arc<dyn StageImpl>> = vec![

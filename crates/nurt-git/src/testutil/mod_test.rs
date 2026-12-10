@@ -16,7 +16,7 @@
 //! references, annotated tags and configuration. [`test_ctx`] gives an
 //! execution context with a fixed clock and an environment that never
 //! reaches the configuration of the machine running the tests.
-//! [`RecordingJournal`] is a journal for tests that applies changes to the
+//! [`RecordingLog`] is a journal for tests that applies changes to the
 //! real file system, panics on any change of an undeclared target, and
 //! undoes committed operations byte for byte.
 
@@ -36,7 +36,7 @@ use std::time::Duration;
 use bstr::ByteSlice;
 use nurt_contracts::env::{BootId, Clock, ClockStamp, Host, HostInfo, Os, PathStyle, WallTime};
 use nurt_contracts::fs::{AbsPath, WriteHandle};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, Expect, ExternalChange, Mutation, MutationTx, OpHandle, OpId, Preserved,
     RollbackReason, RollbackReport, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
@@ -707,7 +707,7 @@ struct Commit {
 }
 
 #[derive(Debug, Default)]
-struct JournalState {
+struct LogState {
     commits: Vec<Commit>,
     exempt: Vec<ExemptWrite>,
 }
@@ -717,16 +717,16 @@ struct JournalState {
 /// commit.
 ///
 /// The journal follows the rules of the reference journal through
-/// [`crate::apply::testjournal::RecordingJournal`]: a change of a target that
+/// [`crate::apply::testjournal::RecordingLog`]: a change of a target that
 /// was not declared, or a mutation that does not match the declared action,
 /// panics.
 #[derive(Debug, Clone, Default)]
-pub struct RecordingJournal {
-    inner: Arc<crate::apply::testjournal::RecordingJournal>,
-    state: Arc<Mutex<JournalState>>,
+pub struct RecordingLog {
+    inner: Arc<crate::apply::testlog::RecordingLog>,
+    state: Arc<Mutex<LogState>>,
 }
 
-impl RecordingJournal {
+impl RecordingLog {
     /// Empty journal.
     #[must_use]
     pub fn new() -> Self {
@@ -737,13 +737,14 @@ impl RecordingJournal {
     #[must_use]
     pub fn begin(&self) -> Box<dyn MutationTx + '_> {
         Box::new(RecordingTx {
-            journal: self,
+            log: self,
             inner: self.inner.begin(),
             declared: Vec::new(),
         })
     }
 
-    fn lock(&self) -> MutexGuard<'_, JournalState> {
+    /// Locks the state of the log and returns the guard, also when another thread panicked while holding it.
+    fn lock(&self) -> MutexGuard<'_, LogState> {
         self.state
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
@@ -788,8 +789,8 @@ impl RecordingJournal {
 }
 
 struct RecordingTx<'j> {
-    journal: &'j RecordingJournal,
-    inner: crate::apply::testjournal::RecordingTx<'j>,
+    log: &'j RecordingLog,
+    inner: crate::apply::testlog::RecordingTx<'j>,
     declared: Vec<PathBuf>,
 }
 
@@ -844,19 +845,24 @@ impl MutationTx for RecordingTx<'_> {
         self.inner.record_exempt(write);
     }
 
+    /// Commits the inner transaction, adds its exempt writes to the log and records whether it changed anything, and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the inner commit.
     fn commit(self: Box<Self>) -> nurt_contracts::error::Result<OpHandle> {
         let Self {
-            journal,
+            log,
             inner,
             declared,
         } = *self;
-        let before = journal.inner.len();
+        let before = log.inner.len();
         let handle = Box::new(inner).commit()?;
-        let mut state = journal.lock();
+        let mut state = log.lock();
         state.exempt.extend(handle.exempt.iter().cloned());
         state.commits.push(Commit {
             targets: declared,
-            changed: journal.inner.len() > before,
+            changed: log.inner.len() > before,
         });
         Ok(handle)
     }
@@ -935,15 +941,16 @@ mod tests {
         assert_eq!(fixture.git_dir(), fixture.path());
     }
 
+    /// Checks that recording log undoes writes byte for byte.
     #[test]
-    fn recording_journal_undoes_writes_byte_for_byte() {
+    fn recording_log_undoes_writes_byte_for_byte() {
         let fixture = RepoBuilder::new()
             .file("a.txt", "1\n")
             .commit("one")
             .build();
         let before = fixture.snapshot();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let file = fixture.path().join("a.txt");
         let created = fixture.path().join("new.txt");
         tx.preserve(&[
@@ -957,26 +964,28 @@ mod tests {
             .unwrap();
         tx.commit().unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"2\n");
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that change of an undeclared target panics.
     #[test]
     #[should_panic(expected = "was not declared")]
     fn change_of_an_undeclared_target_panics() {
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         tx.apply(TargetIndex(0), Mutation::Remove).ok();
     }
 
+    /// Checks that create of an existing target fails with exists.
     #[test]
     fn create_of_an_existing_target_fails_with_exists() {
         let fixture = RepoBuilder::new()
             .file("a.txt", "1\n")
             .commit("one")
             .build();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let error = tx
             .preserve(&[target(&fixture.path().join("a.txt"), TargetAction::Create)])
             .unwrap_err();

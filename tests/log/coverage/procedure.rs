@@ -23,8 +23,8 @@
 use nurt_contracts::fs::{
     AbsPath, LinkKind, MetaChange, ProviderKey, ProviderScheme, ProviderValue,
 };
-use nurt_contracts::journal::{
-    Expect, ExternalChange, ExternalChangeKind, JournalNotable, Mutation, MutationTx, OpHandle,
+use nurt_contracts::log::{
+    Expect, ExternalChange, ExternalChangeKind, LogNotable, Mutation, MutationTx, OpHandle,
     OpState, PreserveMode, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -300,7 +300,7 @@ fn rename_step(fixture: &Fixture, row: &Row, variant: Variant) -> Step {
 fn execute(fixture: &Fixture, row: &Row, steps: Vec<Step>, markers: &[Irreversible]) -> OpHandle {
     let mut begin = request::begin(&row.command, row.action.as_deref());
     begin.bulk = steps.len() > 1;
-    let mut tx: Box<dyn MutationTx + '_> = fixture.journal.begin(begin);
+    let mut tx: Box<dyn MutationTx + '_> = fixture.log.begin(begin);
     let specs: Vec<TargetSpec> = steps.iter().map(|step| step.spec.clone()).collect();
     let preserved = tx.preserve(&specs).expect("targets are preserved");
     assert_eq!(
@@ -418,7 +418,7 @@ fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, varia
                 && outcome
                     .notable
                     .iter()
-                    .any(|notable| matches!(notable, JournalNotable::CrossDeviceCopy { .. }))
+                    .any(|notable| matches!(notable, LogNotable::CrossDeviceCopy { .. }))
         });
         assert!(
             copied,
@@ -467,7 +467,7 @@ fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, varia
         return;
     }
     let undone = fixture
-        .journal
+        .log
         .undo(&request::undo_last())
         .expect("operation is undone");
     assert_eq!(
@@ -484,7 +484,7 @@ fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, varia
         before.assert_same(&restored, &format!("{} after undo", row.label()));
     }
     fixture
-        .journal
+        .log
         .redo(&request::redo(Some(undone.entry)))
         .expect("undo is redone");
     let redone = fixture.snapshot();

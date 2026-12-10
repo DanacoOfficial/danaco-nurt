@@ -12,7 +12,7 @@
 //! `schedule.run`.
 
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageData, StageDescriptor, StageImpl, StageInput, StageOutput,

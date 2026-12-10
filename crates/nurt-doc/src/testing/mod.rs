@@ -24,7 +24,7 @@
 //!
 //! The module also provides a minimal `key = value` format
 //! ([`KeyValueFormat`]) for tests of the shared layers and an in-memory
-//! journal ([`MemoryJournal`]) for tests of commands that change documents.
+//! journal ([`MemoryLog`]) for tests of commands that change documents.
 //!
 //! ```
 //! use nurt_contracts::services::DocFormatId;
@@ -39,14 +39,14 @@
 //! ```
 
 mod harness;
-mod journal;
+mod log;
 mod kv;
 
 pub use harness::{
     FileFilter, Guard, HarnessOperation, HarnessOptions, Summary, Violation, first_change_outside,
     run_corpus, run_document,
 };
-pub use journal::{MemoryJournal, MemoryTx};
+pub use log::{MemoryLog, MemoryTx};
 pub use kv::{KeyValueFormat, KeyValueReference};
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

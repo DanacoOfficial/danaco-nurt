@@ -70,7 +70,7 @@ const REFUSALS: [ErrorCode; 14] = [
     ErrorCode::ProgramNotFound,
     ErrorCode::OneEffect,
     ErrorCode::UnknownJob,
-    ErrorCode::JournalNoop,
+    ErrorCode::LogNoop,
     ErrorCode::GitSign,
     ErrorCode::InvalidValue,
 ];
@@ -213,7 +213,7 @@ impl Engine {
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
             ErrorCode::OneEffect => self.steps_fix(document),
             ErrorCode::UnknownJob => self.job_fixes(document, error),
-            ErrorCode::JournalNoop => {
+            ErrorCode::LogNoop => {
                 if error.message.contains("history") {
                     Fixed::program("history".to_owned())
                 } else {

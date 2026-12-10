@@ -280,10 +280,10 @@ fn abi_mapping_follows_the_c_interface() {
     assert_eq!(ErrorCode::Syntax.abi(), AbiStatus::Arg);
     assert_eq!(ErrorCode::AstVersion.abi(), AbiStatus::Arg);
     assert_eq!(ErrorCode::Io.abi(), AbiStatus::Io);
-    assert_eq!(ErrorCode::JournalCorrupt.abi(), AbiStatus::Io);
+    assert_eq!(ErrorCode::LogCorrupt.abi(), AbiStatus::Io);
     assert_eq!(ErrorCode::Internal.abi(), AbiStatus::Internal);
     assert_eq!(ErrorCode::Stale.abi(), AbiStatus::Ok);
-    assert_eq!(ErrorCode::JournalPartial.abi(), AbiStatus::Ok);
+    assert_eq!(ErrorCode::LogPartial.abi(), AbiStatus::Ok);
     let numbers: Vec<u32> = AbiStatus::ALL.iter().map(|status| status.code()).collect();
     assert_eq!(numbers, [0, 1, 2, 3, 4, 5, 6]);
     assert_eq!(AbiStatus::Io.name(), "NURT_E_IO");
@@ -306,9 +306,9 @@ fn stages_round_trip() {
 }
 
 #[test]
-fn journal_partial_is_listed() {
-    assert!(ErrorCode::ALL.contains(&ErrorCode::JournalPartial));
-    assert_eq!(ErrorCode::JournalPartial.stages(), [Stage::Plan]);
+fn log_partial_is_listed() {
+    assert!(ErrorCode::ALL.contains(&ErrorCode::LogPartial));
+    assert_eq!(ErrorCode::LogPartial.stages(), [Stage::Plan]);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

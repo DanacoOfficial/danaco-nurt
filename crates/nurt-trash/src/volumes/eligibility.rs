@@ -17,9 +17,9 @@
 
 use std::path::PathBuf;
 
-use nurt_contracts::config::JournalConfig;
+use nurt_contracts::config::NurtTrashConfig;
 use nurt_contracts::fs::{AbsPath, VolumeInfo, VolumeKind};
-use nurt_contracts::journal::{Eligibility, InactiveReason};
+use nurt_contracts::log::{Eligibility, InactiveReason};
 
 /// File system types of network volumes (Linux and macOS names).
 const NETWORK_TYPES: &[&str] = &[
@@ -75,12 +75,12 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 ///
 /// Rules, in order:
 ///
-/// 1. `journal.volume."<mount point>".enabled` decides when set, in both
+/// 1. `nurt-trash.volume."<mount point>".enabled` decides when set, in both
 ///    directions; an explicitly enabled volume is eligible whatever its class.
-/// 2. `journal.enabled = false` disables the journal ([`InactiveReason::Disabled`]).
+/// 2. `nurt-trash.enabled = false` disables the journal ([`InactiveReason::Disabled`]).
 /// 3. A read-only volume has no writable anchor ([`InactiveReason::NoAnchor`]).
-/// 4. Network volumes need `journal.volumes.network`, removable volumes need
-///    `journal.volumes.removable`; memory-backed volumes are excluded.
+/// 4. Network volumes need `nurt-trash.volumes.network`, removable volumes need
+///    `nurt-trash.volumes.removable`; memory-backed volumes are excluded.
 /// 5. A file system without durable metadata (FAT, exFAT, some network
 ///    shares) is excluded ([`InactiveReason::NotDurable`]).
 ///
@@ -90,9 +90,9 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::config::JournalConfig;
+/// use nurt_contracts::config::NurtTrashConfig;
 /// use nurt_contracts::fs::{AbsPath, FsFeatures, VolumeId, VolumeInfo, VolumeKind};
-/// use nurt_contracts::journal::{Eligibility, InactiveReason};
+/// use nurt_contracts::log::{Eligibility, InactiveReason};
 /// use nurt_trash::volumes::evaluate_eligibility;
 ///
 /// let volume = VolumeInfo {
@@ -104,14 +104,16 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 ///     rotational: false,
 ///     read_only: false,
 /// };
-/// let config = JournalConfig::default();
+/// let config = NurtTrashConfig::default();
 /// assert_eq!(
 ///     evaluate_eligibility(&volume, &config),
 ///     Eligibility::Inactive(InactiveReason::MemoryVolume)
 /// );
 /// ```
+///
+/// The example evaluates a memory-backed volume, which is never eligible.
 #[must_use]
-pub fn evaluate(volume: &VolumeInfo, config: &JournalConfig) -> Eligibility {
+pub fn evaluate(volume: &VolumeInfo, config: &NurtTrashConfig) -> Eligibility {
     match volume_override(volume, config) {
         Some(false) => return Eligibility::Inactive(InactiveReason::Disabled),
         Some(true) => return writability(volume),
@@ -156,7 +158,7 @@ fn durability(volume: &VolumeInfo) -> Eligibility {
 }
 
 /// Per-volume `enabled` setting whose key names the mount point of the volume.
-fn volume_override(volume: &VolumeInfo, config: &JournalConfig) -> Option<bool> {
+fn volume_override(volume: &VolumeInfo, config: &NurtTrashConfig) -> Option<bool> {
     let mount = volume.mount.to_language_string();
     config
         .volume

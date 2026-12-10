@@ -11,7 +11,7 @@
 
 //! Journal coverage tests of catalog commands.
 //!
-//! The coverage table `tables/journal-coverage.toml` states for every command
+//! The coverage table `tables/log-coverage.toml` states for every command
 //! and action of the catalog how the journal preserves the previous state.
 //! These tests check the table against the catalog and run the undo and redo
 //! round trip of every row.
@@ -31,7 +31,7 @@ mod consistency;
     reason = "the harness is shared by several test targets, each of which uses a subset"
 )]
 mod harness;
-mod journal_rows;
+mod log_rows;
 mod procedure;
 mod table;
 

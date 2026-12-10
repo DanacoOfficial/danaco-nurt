@@ -1,7 +1,7 @@
 # CSV and TSV corpus
 
-Delimited files used by `crates/nurt-doc/tests/u04_csv.rs` and
-`crates/nurt-doc/tests/u04_corpus.rs`. Every file is written byte for byte;
+Delimited files used by `crates/nurt-doc/tests/csv.rs` and
+`crates/nurt-doc/tests/corpus.rs`. Every file is written byte for byte;
 the name states the construct it holds.
 
 | Files | Construct |

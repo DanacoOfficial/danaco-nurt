@@ -34,7 +34,7 @@ use bstr::{BStr, BString, ByteSlice};
 use gix::index::entry::{Flags, Mode as EntryMode, Stage, Stat};
 use gix_hash::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 
 pub use command::GitStageCommand;
 pub(crate) use resolved::{FileEdit, Resolved, plan_resolved};
@@ -715,7 +715,7 @@ fn read_error(error: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
     fn open(fixture: &crate::testutil::Fixture) -> GitRepo {
         GitRepo::open(fixture.path(), &test_ctx()).unwrap()
@@ -748,8 +748,8 @@ mod tests {
         let repo = open(fixture);
         let index_path = repo.index_path();
         let before = std::fs::read(&index_path).ok();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let changes = plan(&repo, action, request)
             .unwrap()
             .apply(&repo, tx.as_mut())
@@ -760,7 +760,7 @@ mod tests {
             return changes;
         }
         let after = std::fs::read(&index_path).unwrap();
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(
             std::fs::read(&index_path).ok(),
             before,

@@ -12,7 +12,7 @@
 //! The `test.failed` command.
 
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{TestResult, TestStatus};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,

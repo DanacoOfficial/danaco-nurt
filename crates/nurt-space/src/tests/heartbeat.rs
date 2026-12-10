@@ -16,7 +16,7 @@ use std::time::Duration;
 use nurt_contracts::config::SpaceConfig;
 use nurt_contracts::env::Clock;
 use nurt_contracts::fs::{AbsPath, FsErrorKind};
-use nurt_contracts::journal::ServiceLiveness;
+use nurt_contracts::log::ServiceLiveness;
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::mem::{MemFault, MemFs, VolumeSpec};
 

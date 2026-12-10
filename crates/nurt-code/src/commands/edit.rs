@@ -38,7 +38,7 @@ use std::path::Path;
 use indexmap::IndexMap;
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{Effect, EffectStatus, Hunk, NO_NEWLINE_MARKER};

@@ -12,16 +12,16 @@
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::RollbackReason;
+use nurt_contracts::log::RollbackReason;
 
 use super::*;
-use crate::testutil::{RecordingJournal, TestHost, open_isolated, test_ctx, test_ctx_with};
+use crate::testutil::{RecordingLog, TestHost, open_isolated, test_ctx, test_ctx_with};
 
 /// Runs the command in a transaction that commits on success and rolls back
 /// on failure.
 fn run_with(request: &InitRequest, ctx: &ExecCtx) -> Result<InitOutcome, Error> {
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let result = init(request, &mut *tx, ctx);
     match &result {
         Ok(_) => {
@@ -40,8 +40,8 @@ fn run(request: &InitRequest) -> Result<InitOutcome, Error> {
 
 /// Runs the command and rolls the transaction back, as undo does.
 fn run_and_roll_back(request: &InitRequest) -> InitOutcome {
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let outcome = init(request, &mut *tx, &test_ctx()).expect("initialization succeeds");
     tx.rollback(RollbackReason::TargetFailed).expect("rollback");
     outcome

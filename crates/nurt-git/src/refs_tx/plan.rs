@@ -20,7 +20,7 @@ use gix_ref::{Category, FullName, FullNameRef, Target};
 use indexmap::IndexMap;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 use super::read::{Loose, Packed, is_missing, loose_content, parse_loose, read_loose};
 use super::reflog::format_reflog_entry;

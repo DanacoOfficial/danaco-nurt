@@ -11,10 +11,10 @@
 
 //! Test support for `git.reset` and `git.stash`.
 //!
-//! [`Journal`] runs a transaction against the real file system and fails
+//! [`Log`] runs a transaction against the real file system and fails
 //! when anything below the test directory changed without being declared;
 //! the object store is exempt. Committed operations are undone byte for
-//! byte with [`Journal::undo_last`]. The remaining helpers build
+//! byte with [`Log::undo_last`]. The remaining helpers build
 //! repositories with staged and unstaged changes and read their state.
 
 use std::collections::BTreeMap;
@@ -25,9 +25,9 @@ use gix::bstr::{BStr, ByteSlice};
 use gix::hash::ObjectId;
 use gix::index::entry::{Flags, Mode, Stat};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::stage::{ExecCtx, StageFrame};
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, assert_declared, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, assert_declared, tree_state};
 use nurt_git::testutil::{FixedClock, TestHost};
 pub(crate) use nurt_git::testutil::{Fixture, RepoBuilder};
 
@@ -58,11 +58,11 @@ pub(crate) fn ctx() -> ExecCtx {
 /// Journal for tests: runs a transaction on the real file system and
 /// checks that every change below the test directory was declared.
 #[derive(Debug, Default)]
-pub(crate) struct Journal {
-    inner: RecordingJournal,
+pub(crate) struct Log {
+    inner: RecordingLog,
 }
 
-impl Journal {
+impl Log {
     /// Empty journal.
     pub(crate) fn new() -> Self {
         Self::default()

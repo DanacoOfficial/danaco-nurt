@@ -65,7 +65,7 @@ mod tests {
     use crate::key::{name_key, path_key};
 
     /// Journal directory name used on macOS volumes.
-    const JOURNAL_DIR: &str = ".nurt.noindex";
+    const TRASH_DIR: &str = ".nurt.noindex";
 
     #[test]
     fn derives_unique_names_from_hint_pid_and_counter() {
@@ -94,15 +94,16 @@ mod tests {
         assert!(stem.chars().all(|c| c == '\u{e9}'));
     }
 
+    /// Checks that the tested code keeps noindex suffix in trash directory name.
     #[test]
-    fn keeps_noindex_suffix_in_journal_directory_name() {
-        assert!(JOURNAL_DIR.ends_with(NOINDEX_SUFFIX));
+    fn keeps_noindex_suffix_in_trash_directory_name() {
+        assert!(TRASH_DIR.ends_with(NOINDEX_SUFFIX));
         let root = AbsPath::for_test("/Volumes/data");
-        let journal = root.join_name(JOURNAL_DIR).unwrap();
-        assert_eq!(journal.file_name(), Some(OsStr::new(JOURNAL_DIR)));
-        let temp = temp_name(JOURNAL_DIR, 1, 1).unwrap();
-        assert!(temp.starts_with(JOURNAL_DIR));
-        assert!(journal.parent().unwrap().join_name(&temp).is_ok());
+        let log = root.join_name(TRASH_DIR).unwrap();
+        assert_eq!(log.file_name(), Some(OsStr::new(TRASH_DIR)));
+        let temp = temp_name(TRASH_DIR, 1, 1).unwrap();
+        assert!(temp.starts_with(TRASH_DIR));
+        assert!(log.parent().unwrap().join_name(&temp).is_ok());
     }
 
     #[test]

@@ -732,7 +732,7 @@ record_kinds! {
     RegistryValue = "registry_value",
     /// State and limits of the operation log (`log.status`,
     /// `trash.limits`).
-    JournalState = "log_state",
+    LogState = "log_state",
     /// Result of an expression (`evaluate`).
     Value = "value",
     /// Group of records (`group`).

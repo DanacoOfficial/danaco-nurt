@@ -24,7 +24,7 @@ use nurt_contracts::config::{
 };
 use nurt_contracts::env::{BootId, ClockStamp, WallTime};
 use nurt_contracts::fs::{AbsPath, Follow, Fs, FsFeatures, VolumeId, VolumeInfo};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, EffectiveRetention, Eligibility, EntryState,
     OpId, OpKind, PreserveMode, ServiceLiveness, Sourced, TargetAction, TargetIndex, TargetPath,
     Thresholds, VolumeState, VolumeStatus,
@@ -33,12 +33,12 @@ use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::NoFailpoints;
 use nurt_fs::mem::{MemFs, VolumeSpec};
 
-use crate::layout::{BlobId, BlobRole, JournalLayout, StateLayout};
+use crate::layout::{BlobId, BlobRole, TrashLayout, StateLayout};
 use crate::manifest::{
     self, FORMAT_VERSION, Integrity, Manifest, PartRef, StateRecord, TargetRecord, TargetRole,
 };
 use crate::recovery::recover;
-use crate::store::{JournalCtx, JournalLocation, RetentionLimits, Settings, VolumeJournals};
+use crate::store::{LogCtx, TrashLocation, RetentionLimits, Settings, VolumeTrashes};
 
 const OLD: &[u8] = b"previous content";
 const NEW: &[u8] = b"new content of the operation";
@@ -99,24 +99,26 @@ impl RetentionLimits for Limits {
     }
 }
 
-struct Journals(HashMap<u64, JournalLocation>);
+struct Logs(HashMap<u64, TrashLocation>);
 
-impl VolumeJournals for Journals {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for Logs {
+    /// Returns the registered location of the device of the volume, or an inactive location without an anchor.
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         self.0
             .get(&volume.id.dev)
             .cloned()
-            .unwrap_or(JournalLocation::Inactive(
-                nurt_contracts::journal::InactiveReason::NoAnchor,
+            .unwrap_or(TrashLocation::Inactive(
+                nurt_contracts::log::InactiveReason::NoAnchor,
             ))
     }
 
+    /// Returns the active trash directories of the registered locations.
     fn active(&self) -> Vec<AbsPath> {
         self.0
             .values()
             .filter_map(|location| match location {
-                JournalLocation::Active(dir) => Some(dir.clone()),
-                JournalLocation::Inactive(_) => None,
+                TrashLocation::Active(dir) => Some(dir.clone()),
+                TrashLocation::Inactive(_) => None,
             })
             .collect()
     }
@@ -152,22 +154,22 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
             .build()
             .expect("the volume is valid"),
     );
-    let journal = JournalLayout::new(abs("/a/nurt.trash"));
-    for dir in journal.structure().expect("the layout has a structure") {
+    let log = TrashLayout::new(abs("/a/nurt.trash"));
+    for dir in log.structure().expect("the layout has a structure") {
         fs.seed_dir(&dir).expect("the directory is seeded");
     }
     fs.seed_dir(&abs("/a/state"))
         .expect("the directory is seeded");
     let volume = fs.volume(&abs("/a")).expect("the volume exists").id;
     let mut locations = HashMap::new();
-    locations.insert(volume.dev, JournalLocation::Active(journal.root().clone()));
-    let ctx = JournalCtx {
+    locations.insert(volume.dev, TrashLocation::Active(log.root().clone()));
+    let ctx = LogCtx {
         fs: fs.clone(),
         providers: Vec::new(),
         admission: Arc::new(Admit),
         limits: Arc::new(Limits),
         clock: Arc::new(VirtualClock::new(VirtualClock::DEFAULT_START)),
-        journals: Arc::new(Journals(locations)),
+        logs: Arc::new(Logs(locations)),
         state: StateLayout::new(abs("/a/state")),
         failpoints: Arc::new(NoFailpoints),
         settings: Settings {
@@ -181,10 +183,10 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
         rescue: crate::rescue::Rescue::default(),
     };
     for op in 10..10 + empty_entries {
-        fs.seed_dir(journal.entry(OpId(op)).expect("the entry has a path").dir())
+        fs.seed_dir(log.entry(OpId(op)).expect("the entry has a path").dir())
             .expect("the directory is seeded");
     }
-    seed_prepared_entry(&fs, &journal, volume);
+    seed_prepared_entry(&fs, &log, volume);
     let started = Instant::now();
     recover(&ctx).expect("the recovery succeeds");
     let elapsed = started.elapsed();
@@ -193,7 +195,8 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
     elapsed
 }
 
-fn seed_prepared_entry(fs: &MemFs, journal: &JournalLayout, volume: VolumeId) {
+/// Seeds the file `/a/f` and an entry in the log `log` on `volume` that is prepared but not committed, with the file preserved by exchange.
+fn seed_prepared_entry(fs: &MemFs, log: &TrashLayout, volume: VolumeId) {
     fs.seed_file(&abs("/a/f"), OLD).expect("the file is seeded");
     let meta = fs
         .metadata(&abs("/a/f"), Follow::NoFollow)
@@ -250,7 +253,7 @@ fn seed_prepared_entry(fs: &MemFs, journal: &JournalLayout, volume: VolumeId) {
         }],
         parts: vec![PartRef {
             vol: volume,
-            dir: journal.root().clone(),
+            dir: log.root().clone(),
         }],
         bytes_held: 0,
         irreversible: Vec::new(),
@@ -263,7 +266,7 @@ fn seed_prepared_entry(fs: &MemFs, journal: &JournalLayout, volume: VolumeId) {
         items: Vec::new(),
         integrity: Integrity::default(),
     };
-    let digest_dir = journal.entry(entry.op).expect("the entry has a path");
+    let digest_dir = log.entry(entry.op).expect("the entry has a path");
     entry.seal().expect("the manifest is sealed");
     fs.seed_file(
         &digest_dir.manifest().expect("the manifest has a path"),
@@ -278,7 +281,7 @@ fn seed_prepared_entry(fs: &MemFs, journal: &JournalLayout, volume: VolumeId) {
     fs.seed_dir(&digest_dir.blobs().expect("the blobs have a path"))
         .ok();
     fs.seed_file(
-        &journal.pending(entry.op).expect("the marker has a path"),
+        &log.pending(entry.op).expect("the marker has a path"),
         b"",
     )
     .expect("the marker is seeded");

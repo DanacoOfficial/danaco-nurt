@@ -20,7 +20,7 @@ use bstr::BString;
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{ExemptWrite, MutationTx};
+use nurt_contracts::log::{ExemptWrite, MutationTx};
 use nurt_contracts::record::{GitEffect, GitEffectState};
 use nurt_contracts::report::{Notable as NotableCode, NotableEntry};
 use nurt_contracts::stage::{

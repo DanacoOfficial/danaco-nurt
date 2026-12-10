@@ -3,7 +3,7 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 # Differences from yq
 
-The differential tests in `crates/nurt-doc/tests/u08_differential.rs`
+The differential tests in `crates/nurt-doc/tests/differential.rs`
 compare the value that Nurt reads from every corpus file of a format with the
 output of `yq` 4.53.6 for the same file. A difference is accepted only when
 an entry of `known-differences.toml` covers it; an entry that covers no

@@ -20,6 +20,14 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Changed
+
+- The feature `journal` is `log`: in the member `features` of the answer to
+  `initialize` of `nurt serve` and in the record of `host`. A client that
+  looks for `journal` no longer finds it. The conformance collection
+  `journal/` is `log/`, the case kind `journal` is `log` and the class
+  `optional:journal` is `optional:log`.
+
 ## [0.1.9] - 2026-12-09
 
 The version 0.1.8 was not published on GitHub; its changes are released with

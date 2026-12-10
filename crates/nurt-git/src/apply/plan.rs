@@ -13,7 +13,7 @@
 
 use bstr::BString;
 use gix::ObjectId;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 /// Change of one working tree entry, in the vocabulary of the report.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

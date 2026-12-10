@@ -220,7 +220,7 @@ fn crashfs_model_btrfs_never_tears_writes() {
 }
 
 #[test]
-fn crashfs_model_journaled_profiles_keep_metadata_order() {
+fn crashfs_model_logged_profiles_keep_metadata_order() {
     for profile in [
         CrashProfile::Ext4Ordered,
         CrashProfile::Xfs,
@@ -246,7 +246,7 @@ fn crashfs_model_journaled_profiles_keep_metadata_order() {
 }
 
 #[test]
-fn crashfs_model_file_flush_commits_metadata_on_journaled_profiles() {
+fn crashfs_model_file_flush_commits_metadata_on_logged_profiles() {
     let seen = outcomes(CrashProfile::Ext4Ordered, |fs| {
         let mut file = fs.create_new(&scope(), &at("f")).unwrap();
         file.write_all(OLD).unwrap();

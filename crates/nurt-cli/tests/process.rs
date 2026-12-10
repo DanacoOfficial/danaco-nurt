@@ -922,13 +922,13 @@ fn json_rows(home: &std::path::Path, program: &str) -> Vec<serde_json::Value> {
 /// it as well. Declare the guard after the temporary directories, so that it
 /// is dropped before them.
 #[cfg(unix)]
-struct PrivateJournal {
+struct PrivateLog {
     name: String,
     roots: Vec<std::path::PathBuf>,
 }
 
 #[cfg(unix)]
-impl PrivateJournal {
+impl PrivateLog {
     /// A new unique name; `roots` are the directories the test works in.
     fn new(roots: &[&std::path::Path]) -> Self {
         let name = format!(
@@ -944,14 +944,14 @@ impl PrivateJournal {
         }
     }
 
-    /// The directory name to write in `[journal] dir_name`.
+    /// The directory name to write in `[nurt-trash] dir_name`.
     fn name(&self) -> &str {
         &self.name
     }
 }
 
 #[cfg(unix)]
-impl Drop for PrivateJournal {
+impl Drop for PrivateLog {
     fn drop(&mut self) {
         for root in &self.roots {
             for ancestor in root.ancestors() {
@@ -978,11 +978,11 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     // directory and removes it at the end. The space reserve is small, so that
     // a disk filled below the default 15 % by other work does not make the
     // journal skip the preservation of the file.
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let dir = work.path().to_str().unwrap().to_owned();
@@ -1032,12 +1032,12 @@ fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     // The journal keeps its own directory, removed at the end, and the space
     // reserve is small, as in the test of a name that is not valid UTF-8.
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\napprove_targets = 3\nproject_roots = [\"{}\"]\n",
             work.path().display()
         ),
     )
@@ -1141,11 +1141,11 @@ fn assert_task_undone(undone: &str, work: &std::path::Path) {
 fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal = PrivateJournal::new(&[work.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[work.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
-        format!("[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n"),
+        format!("[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n"),
     )
     .unwrap();
     let run = |program: &str| -> String {
@@ -1191,12 +1191,12 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    let journal = PrivateJournal::new(&[project.path(), outside.path(), home.path()]);
-    let journal_name = journal.name();
+    let log = PrivateLog::new(&[project.path(), outside.path(), home.path()]);
+    let trash_name = log.name();
     std::fs::write(
         user_config_file(home.path()),
         format!(
-            "[journal]\ndir_name = \"{journal_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
+            "[nurt-trash]\ndir_name = \"{trash_name}\"\n[space]\nreserve = \"1mib\"\n[scope]\nproject_roots = [\"{}\"]\n",
             project.path().display()
         ),
     )

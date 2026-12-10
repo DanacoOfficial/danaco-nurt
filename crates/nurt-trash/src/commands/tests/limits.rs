@@ -26,7 +26,7 @@ fn reports_the_limits_without_parameters() {
     assert_eq!(done.records.len(), 1);
     assert_eq!(
         done.records[0].kind,
-        nurt_contracts::value::RecordKind::JournalState
+        nurt_contracts::value::RecordKind::LogState
     );
     assert!(done.irreversible.is_empty());
 }

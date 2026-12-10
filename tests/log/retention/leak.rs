@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::fs::{AbsPath, ContentHash};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, BeforeState, ItemDetail, OpHandle, OpId, OpKind, OpState, OperationDetails,
     OperationRecord, PinOutcome, PreserveMode, PurgeOutcome, RollbackReport, SessionId,
     SkippedEntry, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoOutcome, UndoScope,
@@ -193,7 +193,7 @@ pub(crate) fn history_carries_no_expiry(fixture: &Fixture) {
     let deadlines = deadlines(fixture);
     assert_no_expiry("history", &without_age_deadline(json(&records)), &deadlines);
     for record in &records {
-        if let Ok(details) = fixture.journal.details(OpId(record.id)) {
+        if let Ok(details) = fixture.log.details(OpId(record.id)) {
             assert_no_expiry(
                 "history details",
                 &without_age_deadline(json(&details)),
@@ -369,18 +369,18 @@ fn operation_results_carry_no_expiry_time() {
     let deadlines = deadlines(&fixture);
     assert_no_expiry("operation handle", &json(&first), &deadlines);
     let undone = fixture
-        .journal
+        .log
         .undo(&crate::harness::request::undo_op(second))
         .expect("entry is undone");
     assert_no_expiry("undo outcome", &json(&undone), &deadlines);
     let redone = fixture
-        .journal
+        .log
         .redo(&crate::harness::request::redo(Some(undone.entry)))
         .expect("undo is redone");
     assert_no_expiry("redo outcome", &json(&redone), &deadlines);
     let pinned = fixture
-        .journal
-        .pin(&nurt_contracts::journal::PinRequest {
+        .log
+        .pin(&nurt_contracts::log::PinRequest {
             ids: vec![second],
             release: false,
             until: None,
@@ -388,11 +388,11 @@ fn operation_results_carry_no_expiry_time() {
         .expect("entry is pinned");
     assert_no_expiry("pin outcome", &json(&pinned), &deadlines);
     let purged = fixture
-        .journal
-        .purge(&nurt_contracts::journal::PurgeRequest {
+        .log
+        .purge(&nurt_contracts::log::PurgeRequest {
             volume: None,
-            selector: nurt_contracts::journal::PurgeSelector::Ids(vec![second]),
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            selector: nurt_contracts::log::PurgeSelector::Ids(vec![second]),
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         })
         .expect("entry is purged");
@@ -406,15 +406,15 @@ fn channel_carries_no_expiry(channel: Channel) -> bool {
         support::small_write(&fixture, index);
     }
     fixture.clock.advance(AGE + support::MINUTE);
-    fixture.journal.sweep().expect("expired entries are swept");
+    fixture.log.sweep().expect("expired entries are swept");
     // A purge is the event that writes the audit log of retention.
     let purged = support::small_write(&fixture, 3);
     fixture
-        .journal
-        .purge(&nurt_contracts::journal::PurgeRequest {
+        .log
+        .purge(&nurt_contracts::log::PurgeRequest {
             volume: None,
-            selector: nurt_contracts::journal::PurgeSelector::Ids(vec![purged]),
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            selector: nurt_contracts::log::PurgeSelector::Ids(vec![purged]),
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         })
         .expect("entry is purged");

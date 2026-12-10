@@ -9,13 +9,13 @@
 # Version:          0.1.9, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Checks of the execution, journal, correction and parity cases.
+"""Checks of the execution, log, correction and parity cases.
 
 The checks need no implementation of the language. They validate the case
 files against the case format, the command catalog and the registries of the
 specification, check that the expected name corrections follow the name rules,
 and check the coverage the suite promises: every command, every row of the
-journal coverage table and every correction rule.
+log coverage table and every correction rule.
 
 Run from the repository root:
     python3 conformance/tools/test_suite.py
@@ -36,7 +36,7 @@ from unittest import mock
 
 import generate_cases
 import generate_correction
-import journal_cases
+import log_cases
 import parity_files
 import parity_model
 import suite
@@ -50,7 +50,7 @@ STEP_KEYS = {
     "expect_at", "match", "expect_error", "validate", "fs_after", "absent", "events",
     "events_match", "second_volume_after", "setup_only",
 }
-DIRECTORIES = {"exec": "exec", "journal": "journal", "correction": "correction", "parity": "parity"}
+DIRECTORIES = {"exec": "exec", "log": "log", "correction": "correction", "parity": "parity"}
 
 RULES = (
     [f"L{n:02d}" for n in range(1, 25)]
@@ -67,12 +67,12 @@ EXEC_TOPICS = (
     "bulk", "notable", "irreversible", "out-of-range", "link-loop", "named-params",
     "rows-changed", "events",
 )
-JOURNAL_TOPICS = (
+LOG_TOPICS = (
     "undo-last", "redo", "undo-to", "conflict-report", "conflict-force",
     "conflict-include-later", "conflict-partial", "conflict-abort", "history",
     "no-expiry", "expiry-size", "pin-protects-from-limits", "pin-release-within-limits",
-    "journal-below-reserve", "journal-op-too-large", "journal-oversize-skip",
-    "journal-oversize-keep", "volume-max-size", "expiry-age-pinned",
+    "log-below-reserve", "log-op-too-large", "log-oversize-skip",
+    "log-oversize-keep", "volume-max-size", "expiry-age-pinned",
 )
 FIELD_NAME = re.compile(r"^[a-z_][a-z0-9_]*$")
 PARITY_MINIMUM = {"files": 250, "safety": 90}
@@ -353,10 +353,10 @@ class CatalogConsistency(unittest.TestCase):
                     with self.subTest(case=case.id):
                         self.assertEqual(step.get("fs_after"), "unchanged")
 
-    def test_inactive_journal_reasons_follow_the_contract(self) -> None:
+    def test_inactive_log_reasons_follow_the_contract(self) -> None:
         by_id = {c.id: c for c in CASES}
         self.assertLessEqual(set(suite.INACTIVE_IRREVERSIBLE.values()), IRREVERSIBLE)
-        for case_id, inactive in journal_cases.INACTIVE_CASES.items():
+        for case_id, inactive in log_cases.INACTIVE_CASES.items():
             with self.subTest(case=case_id):
                 self.assertIn(case_id, by_id)
                 case = by_id[case_id]
@@ -546,34 +546,34 @@ class Coverage(unittest.TestCase):
         for topic in EXEC_TOPICS:
             self.assertIn(topic, joined)
 
-    def test_every_journal_coverage_row_has_an_undo_case(self) -> None:
-        present = set(ids("journal"))
-        for row in suite.journal_coverage():
+    def test_every_log_coverage_row_has_an_undo_case(self) -> None:
+        present = set(ids("log"))
+        for row in suite.log_coverage():
             key = suite.coverage_key(row)
-            if row["group"] == "git" or key in journal_cases.PENDING_ROWS:
+            if row["group"] == "git" or key in log_cases.PENDING_ROWS:
                 continue
             with self.subTest(row=key):
-                self.assertIn(f"journal/coverage/{key}", present)
+                self.assertIn(f"log/coverage/{key}", present)
 
-    def test_pending_journal_rows_exist_and_have_no_case(self) -> None:
-        keys = {suite.coverage_key(r) for r in suite.journal_coverage() if r["group"] != "git"}
-        present = set(ids("journal"))
-        for key in journal_cases.PENDING_ROWS:
+    def test_pending_log_rows_exist_and_have_no_case(self) -> None:
+        keys = {suite.coverage_key(r) for r in suite.log_coverage() if r["group"] != "git"}
+        present = set(ids("log"))
+        for key in log_cases.PENDING_ROWS:
             with self.subTest(row=key):
                 self.assertIn(key, keys)
-                self.assertNotIn(f"journal/coverage/{key}", present)
+                self.assertNotIn(f"log/coverage/{key}", present)
 
-    def test_journal_cases_require_the_journal(self) -> None:
+    def test_log_cases_require_the_log(self) -> None:
         for case in CASES:
-            if case.data["kind"] != "journal":
+            if case.data["kind"] != "log":
                 continue
             with self.subTest(case=case.id):
-                declared = case.data.get("class") == "optional:journal"
-                self.assertTrue(declared or "feature:journal" in case.data.get("requires", []))
+                declared = case.data.get("class") == "optional:log"
+                self.assertTrue(declared or "feature:log" in case.data.get("requires", []))
 
     def test_undo_restores_a_stated_tree(self) -> None:
         for case in CASES:
-            if case.data["kind"] != "journal":
+            if case.data["kind"] != "log":
                 continue
             for step in case.steps():
                 report = step.get("expect", {}).get("report", {}) if isinstance(step.get("expect"), dict) else {}
@@ -581,12 +581,12 @@ class Coverage(unittest.TestCase):
                     with self.subTest(case=case.id):
                         self.assertNotEqual(step["fs_after"], "unchanged")
 
-    def test_generated_parity_and_journal_files_are_up_to_date(self) -> None:
+    def test_generated_parity_and_log_files_are_up_to_date(self) -> None:
         self.assertEqual(generate_cases.main(["--check"]), 0)
 
-    def test_journal_topics_are_covered(self) -> None:
-        joined = "\n".join(ids("journal"))
-        for topic in JOURNAL_TOPICS:
+    def test_log_topics_are_covered(self) -> None:
+        joined = "\n".join(ids("log"))
+        for topic in LOG_TOPICS:
             self.assertIn(topic, joined)
 
     def test_every_correction_rule_has_cases(self) -> None:

@@ -12,7 +12,7 @@
 //! Entry age evaluation.
 //!
 //! The age of an entry is measured by the clock selected by
-//! `journal.age_clock`:
+//! `nurt-trash.age_clock`:
 //!
 //! * `wall`: real elapsed time, including suspend, hibernation and
 //!   power-off. The effective wall time never moves backwards: it is the

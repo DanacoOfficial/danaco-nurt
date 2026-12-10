@@ -32,7 +32,7 @@ które by go wygasiły. Przypięcie nigdy nie chroni wpisu przed odzyskaniem
 miejsca, gdy wolumin potrzebuje miejsca dla użytkownika: wolne miejsce dla
 użytkownika zawsze ma priorytet.
 
-Bez `until` przypięcie trwa `journal.pin_max_age` (domyślnie 24 godziny).
+Bez `until` przypięcie trwa `nurt-trash.pin_max_age` (domyślnie 24 godziny).
 Ponowne przypięcie przypiętego wpisu zastępuje jego przypięcie. `release: true`
 usuwa przypięcia; zwolnione wpisy, które w tej chwili przekraczają limit,
 wygasają od razu i są wymienione w `expired`.

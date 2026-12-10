@@ -32,7 +32,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
@@ -717,7 +717,7 @@ mod tests {
 
     use super::super::conflict::ON_CONFLICT;
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
         text_arg,
     };
     use super::*;
@@ -738,6 +738,7 @@ mod tests {
         Value::Regex(Regex::new(source, "").unwrap())
     }
 
+    /// Checks that renames an entry to a new name.
     #[test]
     fn renames_an_entry_to_a_new_name() {
         let test = TestContext::new();
@@ -747,7 +748,7 @@ mod tests {
         assert!(!test.fs().exists(&source));
         assert_eq!(run.changes[0].action, ChangeAction::Rename);
         assert_eq!(run.summary("renamed"), Some(1));
-        assert_journaled(&test);
+        assert_logged(&test);
         assert!(Rename.descriptor().input.accepts(RecordKind::Entry));
     }
 
@@ -859,6 +860,7 @@ mod tests {
         );
     }
 
+    /// Checks that a rename onto the old name of another rename waits for it.
     #[test]
     fn a_rename_onto_the_old_name_of_another_rename_waits_for_it() {
         let test = TestContext::new();
@@ -885,7 +887,7 @@ mod tests {
                 .map(|from| from.as_str().to_owned()),
             Some(long.to_language_string())
         );
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -907,6 +909,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that letter case changes and collisions on insensitive volumes.
     #[test]
     fn letter_case_changes_and_collisions_on_insensitive_volumes() {
         let test = TestContext::new();
@@ -922,7 +925,7 @@ mod tests {
             .map(|item| item.unwrap().name.to_string_lossy().into_owned())
             .collect();
         assert_eq!(names, ["README.md"]);
-        assert_journaled(&test);
+        assert_logged(&test);
 
         let other = file(&test, "/ci/notes.md", b"n");
         let error = run(&Rename, &test, &named(&other, "readme.MD"), None).unwrap_err();

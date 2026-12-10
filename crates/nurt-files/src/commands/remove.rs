@@ -25,7 +25,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Fs};
-use nurt_contracts::journal::{Expect, FileOp, Mutation, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, Mutation, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry, tree_flags};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -630,7 +630,7 @@ mod tests {
     use nurt_testkit::vfs::Fault;
 
     use super::super::conflict::testing::{
-        abs, assert_journaled, assert_untouched, choice_arg, dir, entry, file, paths_arg, run,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, paths_arg, run,
         text_arg,
     };
     use super::*;
@@ -789,15 +789,17 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that a file inside a system directory follows the ordinary rules.
     #[test]
     fn a_file_inside_a_system_directory_follows_the_ordinary_rules() {
         let test = TestContext::new();
         let hosts = file(&test, "/etc/hosts", b"h");
         run(&Remove, &test, &args(&[&hosts]), None).unwrap();
         assert!(!test.fs().exists(&hosts));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
+    /// Checks that the tested code removes files and directories each as one target.
     #[test]
     fn removes_files_and_directories_each_as_one_target() {
         let test = TestContext::new();
@@ -831,7 +833,7 @@ mod tests {
         assert_eq!(run.summary("files"), Some(3));
         assert_eq!(run.summary("directories"), Some(2));
         assert_eq!(run.summary("bytes"), Some(9));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -890,6 +892,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that the tested code removes lines and keeps line endings.
     #[test]
     fn removes_lines_and_keeps_line_endings() {
         let test = TestContext::new();
@@ -900,7 +903,7 @@ mod tests {
         assert_eq!(run.changes[0].removed, Some(2));
         assert_eq!(run.changes[0].action, ChangeAction::Modify);
         assert_eq!(run.summary("lines"), Some(2));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[test]
@@ -1054,6 +1057,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Checks that a record of a path that is not valid unicode removes that entry.
     #[cfg(unix)]
     #[test]
     fn a_record_of_a_path_that_is_not_valid_unicode_removes_that_entry() {
@@ -1070,7 +1074,7 @@ mod tests {
         assert_eq!(run.changes.len(), 1);
         assert_eq!(run.changes[0].path.as_str(), "/data/bad\u{fffd}name.txt");
         assert_eq!(run.changes[0].raw_path, path.raw_bytes());
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 
     #[cfg(unix)]
@@ -1150,6 +1154,7 @@ mod tests {
         assert!(test.fs().exists(&path));
     }
 
+    /// Checks that the tested code removes ten thousand entries with one target each.
     #[test]
     fn removes_ten_thousand_entries_with_one_target_each() {
         let test = TestContext::new();
@@ -1165,7 +1170,7 @@ mod tests {
         assert_eq!(run.changes.len(), total);
         assert_eq!(run.summary("removed"), Some(i64::try_from(total).unwrap()));
         assert!(!test.fs().exists(&abs("/many/f9999")));
-        assert_journaled(&test);
+        assert_logged(&test);
     }
 }
 

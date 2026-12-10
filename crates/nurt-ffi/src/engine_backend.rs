@@ -34,7 +34,7 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::envelope::{Language, Request, RequestOptions, Response};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::spec::CORE_GROUP;
 use nurt_core::config::ConfigSources;
@@ -643,8 +643,9 @@ mod tests {
         }
     }
 
+    /// Checks that log queries report the missing log in the result.
     #[test]
-    fn journal_queries_report_the_missing_journal_in_the_result() {
+    fn log_queries_report_the_missing_log_in_the_result() {
         let backend = listing();
         for (function, input) in [
             (Function::History, Value::Null),
@@ -665,13 +666,14 @@ mod tests {
         }
     }
 
+    /// Checks that ending a session clears its settings.
     #[test]
     fn ending_a_session_clears_its_settings() {
         let backend = listing();
         let id = SessionId::new("s-1").unwrap();
         let now = backend.clock.now();
         let mut settings = Map::new();
-        settings.insert("journal.max_ops".to_owned(), json!(5));
+        settings.insert("nurt-log.max_ops".to_owned(), json!(5));
         backend.engine.sessions().set_settings(&id, settings, now);
         assert!(call(&backend, Function::SessionEnd, json!("s-1")).is_empty());
         let session = backend.engine.sessions().get(&id, now).unwrap();
@@ -681,11 +683,12 @@ mod tests {
         assert_eq!(invalid.status(), NurtStatus::Arg);
     }
 
+    /// Checks that configuration and extensions are reported.
     #[test]
     fn configuration_and_extensions_are_reported() {
         let backend = listing();
         let outputs = call(&backend, Function::EngineConfigGet, Value::Null);
-        assert!(outputs[0]["journal"].is_object());
+        assert!(outputs[0]["nurt-trash"].is_object());
         let outputs = call(&backend, Function::ExtList, Value::Null);
         assert_eq!(outputs[0], json!({"extensions": []}));
         let error = failed(

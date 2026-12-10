@@ -35,7 +35,7 @@ ast/c/example-33-archives.json	nurt-ast/1	sha256:9d58c4b563d8d99bad7797432a25b17
 ast/c/example-34-sqlite-query.json	nurt-ast/1	sha256:0d35e5389d915b4d7f5bd7d667e8ee3d667383a70930699553097596e02f0ac5
 ast/c/example-35-undo-with-conflict.json	nurt-ast/1	sha256:4ff9462108e149815d24e2bf339926cd255e2a00ea25cec0f5c60f2099fe2036
 ast/c/example-36-operation-history.json	nurt-ast/1	sha256:28cb766d5acbdf983da969f60dfca33e27ef37c095424ee57c1df1cc80432326
-ast/c/example-37-journal-space.json	nurt-ast/1	sha256:4beef1b7563461649d55c3b78b7f55ae64dcdd0e8f8113745e4ccca2531b3117
+ast/c/example-37-trash-space.json	nurt-ast/1	sha256:4beef1b7563461649d55c3b78b7f55ae64dcdd0e8f8113745e4ccca2531b3117
 ast/c/example-38-windows-reserved-name.json	nurt-ast/1	sha256:9d7302c48ef72e52f286ba1e31ff474f019cd7cc135301f8fc1f5cac55ec4c14
 ast/c/example-39-windows-symbolic-link.json	nurt-ast/1	sha256:0af8d52cd9f55adeea1090a0825066f6e2e8adc88d8b5b25130a8e81975baa5e
 ast/c/example-40-windows-file-in-use.json	nurt-ast/1	sha256:7938d555d58bfc92d27f85f5027c78a2604cc0c7d0544d279aef4ff515823852
@@ -97,7 +97,7 @@ bound/a/example-33-archives.json	nurt-bound/1	sha256:af985af3c1ac7fca68f8fb6c6e4
 bound/a/example-34-sqlite-query.json	nurt-bound/1	sha256:4ceb291845b852359fda04d516a1f8da3d3175b8ce346005f677de57156f334c
 bound/a/example-35-undo-with-conflict.json	nurt-bound/1	sha256:390147c48d42ec68cf72a7f2d1ac7abed000d35cc892d998380537fe246a8996
 bound/a/example-36-operation-history.json	nurt-bound/1	sha256:d41474caa8d2964610d24539aaef6c830668ef87b029663b8af9978002086f79
-bound/a/example-37-journal-space.json	nurt-bound/1	sha256:9cade5aae866b0150ae2c41112bf6bf6398b41a6fef8254c5dd94445f0ebb49b
+bound/a/example-37-trash-space.json	nurt-bound/1	sha256:9cade5aae866b0150ae2c41112bf6bf6398b41a6fef8254c5dd94445f0ebb49b
 bound/a/example-39-windows-symbolic-link.json	nurt-bound/1	sha256:a2e2debd0fdf91dde4603fc6fb8c0a01cc513606435db489be05ede6d3453582
 bound/a/example-40-windows-file-in-use.json	nurt-bound/1	sha256:73b202b092f3589b771d55f6b011ff65f657008e75109aa76d67a4645900a3f5
 bound/a/example-42-service-restart.json	nurt-bound/1	sha256:4d8cc90c6af478ec182dc7d3ccd802d4dbc8266fc2e4ba0502bb1573c0c0394a

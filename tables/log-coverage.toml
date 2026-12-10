@@ -1,0 +1,2651 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           tables/log-coverage.toml
+# Responsibility:   Configuration or catalog data of tables/log-coverage.toml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.9, 2026-12-05
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+# Coverage table of what the trash preserves. Every command and every catalog action of the
+# categories change and run, and every command of the log and trash groups with an effect, has a
+# row that states how the previous content is preserved or why it is not.
+# Commands and actions that only read have a row with the coverage no_effect;
+# a row without an action covers the default form of the command and every
+# form without a row of its own.
+# Fields and rules: spec/trash.md, section 13.
+#
+# The overwrite modes exchange, replace_backup and hardlink keep the old
+# content without copying; when they are not possible the trash falls back
+# to clone, then copy, then none with an irreversible marker.
+
+format = "nurt-coverage/1"
+
+# These reasons may degrade any row: the trash is inactive on the volume,
+# the volume is a network or removable volume, there is no space for the
+# copy, the operation exceeds the size limits, or the trash fails while
+# recording. The operation is then performed and the target is marked
+# irreversible.
+generic_irreversible = [
+  "trash_inactive",
+  "network_volume",
+  "removable_volume",
+  "no_space_for_copy",
+  "too_large_for_trash",
+  "trash_error",
+]
+
+# Group core.
+
+[[row]]
+command = "list"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "find"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "info"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "read"
+group = "core"
+changes = "Nothing; the read cache is internal state of the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "lines"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "search"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "filter"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "select"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "sort"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "first"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "last"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "skip"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "count"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "assert"
+group = "core"
+changes = "Nothing; a failed assertion after an effect does not roll the effect back."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "verify"
+group = "core"
+changes = "Targets of the checked operation, restored when the check fails."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+note = "A failed check after commit undoes the operation as an undo entry; the current content of the targets is kept in that entry."
+
+[[row]]
+command = "write"
+action = "create"
+group = "core"
+changes = "A new file and missing parent directories."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "write"
+action = "overwrite"
+group = "core"
+changes = "Content of an existing file."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "A file with several hard links is written in place and its previous content is kept by clone or copy."
+
+[[row]]
+command = "write"
+action = "append"
+group = "core"
+changes = "Content appended to the end of a file."
+preserve = ["append"]
+coverage = "full"
+note = "The previous length and the hash of the prefix are recorded; undo truncates."
+
+[[row]]
+command = "write"
+action = "prepend"
+group = "core"
+changes = "Content inserted at the start of a file."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "write"
+action = "files"
+group = "core"
+changes = "Several files written in one transaction."
+preserve = ["created", "append", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "One operation; every file is preserved as for its mode."
+
+[[row]]
+command = "write"
+action = "truncate"
+group = "core"
+changes = "Length of a file reduced by the size parameter."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Truncation is preserved as an overwrite."
+
+[[row]]
+command = "write"
+action = "extend"
+group = "core"
+changes = "Length of a file extended with zero bytes by the size parameter."
+preserve = ["append"]
+coverage = "full"
+note = "Extension is recorded as an append."
+
+[[row]]
+command = "write"
+action = "data"
+group = "core"
+changes = "Bytes written at an offset of a file."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The whole file is preserved as for an overwrite."
+
+[[row]]
+command = "write"
+action = "registry"
+group = "core"
+changes = "Keys and values of the registry provider."
+preserve = ["value", "created"]
+coverage = "full"
+note = "The previous type and data of a value, or the subtree of a key, are recorded; a new value is recorded as created."
+
+[[row]]
+command = "write"
+action = "special_file"
+group = "core"
+changes = "Data written to a device, FIFO, socket or kernel interface."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["special_file"]
+exception = "Writing to a special file is not a change of file content and cannot be preserved; the report also shows the notable effect special_file."
+
+[[row]]
+command = "replace"
+group = "core"
+changes = "Content of files: matches, lines, whole content or syntax nodes."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "replace"
+action = "item"
+group = "core"
+changes = "Values of keys in structured documents."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "insert"
+group = "core"
+changes = "Content of a file before or after a record, or at its start."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "insert"
+action = "end"
+group = "core"
+changes = "Content appended to the end of a file."
+preserve = ["append"]
+coverage = "full"
+note = "Insertion at the end of a file is recorded as an append."
+
+[[row]]
+command = "edit"
+group = "core"
+changes = "Content of a file, all changes or none."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "copy"
+group = "core"
+changes = "New files and directories."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "copy"
+action = "overwrite"
+group = "core"
+changes = "Content of existing destination files."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "copy"
+action = "registry"
+group = "core"
+changes = "Keys and values of the registry provider."
+preserve = ["value", "created"]
+coverage = "full"
+
+[[row]]
+command = "move"
+group = "core"
+changes = "Name and location of entries within one volume."
+preserve = ["rename"]
+coverage = "full"
+
+[[row]]
+command = "move"
+action = "overwrite"
+group = "core"
+changes = "Name and location of entries and an overwritten destination."
+preserve = ["rename", "moved"]
+coverage = "full"
+note = "An overwritten destination is moved into the trash."
+
+[[row]]
+command = "move"
+action = "cross_volume"
+group = "core"
+changes = "Entries copied to another volume or out of a lower overlay layer and removed from the source."
+preserve = ["created", "moved", "copy"]
+coverage = "full"
+note = "The destination is recorded as created and the source is moved into the trash of its own volume; a directory of a lower overlay layer is copied before removal."
+
+[[row]]
+command = "move"
+action = "registry"
+group = "core"
+changes = "Keys and values of the registry provider."
+preserve = ["value"]
+coverage = "full"
+
+[[row]]
+command = "remove"
+group = "core"
+changes = "Files and directories, recursively, as one operation."
+preserve = ["moved", "copy"]
+coverage = "full"
+note = "One rename into the trash per target, also for a directory with millions of files; a directory of a lower overlay layer is copied before removal."
+
+[[row]]
+command = "remove"
+action = "records"
+group = "core"
+changes = "Lines, matches or syntax nodes removed from files."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "remove"
+action = "item"
+group = "core"
+changes = "Keys removed from structured documents."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "remove"
+action = "job"
+group = "core"
+changes = "Nothing the user can restore: only the entry of a finished job in the job table and its output buffer in the data directory of Nurt are deleted."
+preserve = []
+coverage = "no_effect"
+note = "The state belongs to the console, not to the user, so the removal is not a change and is not logged."
+
+[[row]]
+command = "remove"
+action = "registry"
+group = "core"
+changes = "Keys and values of the registry provider."
+preserve = ["value"]
+coverage = "full"
+
+[[row]]
+command = "erase"
+group = "core"
+changes = "Files, links and directory trees, recursively, removed permanently."
+preserve = ["none"]
+coverage = "none"
+irreversible = ["previous_content_not_kept"]
+exception = "The command exists to free disk space at once: the content of its targets is deliberately not kept anywhere, so every target is marked previous_content_not_kept with the complete description, and `undo` of the entry fails with E_LOG_NOOP and the problem not_kept_on_request. The log records only the operation: the command, the targets, the counters and the session."
+note = "Each directory tree is one target removed directly, without a rename into the trash and without hashes; a target that cannot be removed is left out of the entry."
+
+[[row]]
+command = "rename"
+group = "core"
+changes = "Names of entries."
+preserve = ["rename"]
+coverage = "full"
+
+[[row]]
+command = "rename"
+action = "overwrite"
+group = "core"
+changes = "Names of entries and an overwritten destination."
+preserve = ["rename", "moved"]
+coverage = "full"
+note = "An overwritten destination is moved into the trash."
+
+[[row]]
+command = "create"
+group = "core"
+changes = "A new file or directory."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "create"
+action = "link"
+group = "core"
+changes = "A new symbolic link, hard link or junction."
+preserve = ["created"]
+coverage = "full"
+note = "The link target is recorded with the entry."
+
+[[row]]
+command = "create"
+action = "temporary"
+group = "core"
+changes = "A new temporary file or directory."
+preserve = ["created"]
+coverage = "full"
+note = "Temporary directories are often on memory-backed volumes, where the trash is inactive."
+
+[[row]]
+command = "create"
+action = "touch"
+group = "core"
+changes = "Timestamps of an existing entry."
+preserve = ["meta"]
+coverage = "full"
+
+[[row]]
+command = "attributes"
+group = "core"
+changes = "Metadata: mode, account and group of the file, POSIX ACL, extended attributes, timestamps."
+preserve = ["meta"]
+coverage = "full"
+note = "The complete previous metadata is recorded; extended attributes are kept with the entry."
+
+[[row]]
+command = "attributes"
+action = "system_attributes"
+group = "core"
+changes = "Metadata specific to NTFS and APFS: DACL, read-only and hidden flags, creation time."
+preserve = ["meta"]
+coverage = "full"
+
+[[row]]
+command = "run"
+group = "core"
+changes = "Files inside the watched scope, changed by a program in the foreground."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "Changes are detected by scanning the watched scope; files in that scope are cloned or copied before the start within the configured size limits and time budget. Files changed without a preserved copy are marked previous_content_not_kept, and changes outside the watched scope are shown as the notable effect detection_scope."
+
+[[row]]
+command = "run"
+action = "background"
+group = "core"
+changes = "Files inside the watched scope, changed by a background job or batch until it ends."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "Changes are detected by scanning the watched scope; files in that scope are cloned or copied before the start within the configured size limits and time budget. Files changed without a preserved copy are marked previous_content_not_kept, and changes outside the watched scope are shown as the notable effect detection_scope."
+
+[[row]]
+command = "run"
+action = "external"
+group = "core"
+changes = "State outside the file system: network services, databases, published artifacts."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect", "network", "database"]
+exception = "Effects of a launched program outside the file system cannot be preserved."
+
+[[row]]
+command = "jobs"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "stop"
+group = "core"
+changes = "State of processes and jobs."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["process_stopped"]
+exception = "Stopping a process or job has an effect outside the file system."
+
+[[row]]
+command = "stop"
+action = "service"
+group = "core"
+changes = "State of a service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["service_changed"]
+exception = "Service state is outside the file system."
+
+[[row]]
+command = "retry"
+group = "core"
+changes = "As the command that is run again."
+preserve = ["clone", "copy", "created", "none", "external"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect", "network", "database"]
+exception = "Covered as run: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
+
+[[row]]
+command = "session"
+group = "core"
+changes = "Nothing in the log; the command shows the state of the session or changes it in memory, outside the file system."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "recipe"
+action = "save"
+group = "core"
+changes = "A recipe file: created with its missing directories, or replaced with the new recipe added."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the log entry; undo restores it or removes the new file."
+
+[[row]]
+command = "recipe"
+action = "remove"
+group = "core"
+changes = "A recipe file: replaced without the recipe, or deleted with its last recipe."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The previous file is kept in the log entry; undo restores it."
+
+[[row]]
+command = "recipe"
+action = "run"
+group = "core"
+changes = "As the program of the recipe, which runs in place of the call."
+preserve = ["clone", "copy", "created", "none", "external"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect", "network", "database"]
+exception = "Covered as the program of the recipe: files in the watched scope are preserved within the configured limits, other effects are marked irreversible."
+
+[[row]]
+command = "history"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "next"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "undo"
+group = "core"
+changes = "Items of the last or of a selected entry, restored."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+note = "The current state of every restored item is kept in the undo entry, so the undo can be redone."
+
+[[row]]
+command = "undo"
+action = "to"
+group = "core"
+changes = "Items of all entries newer than the selected one, restored as one entry."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+
+[[row]]
+command = "undo"
+action = "file"
+group = "core"
+changes = "One file restored across entries; the source entries become partial."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+
+[[row]]
+command = "undo"
+action = "paths"
+group = "core"
+changes = "Selected items of one entry; the entry becomes partial."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+
+[[row]]
+command = "undo"
+action = "on_conflict"
+group = "core"
+changes = "Items changed after the entry, restored by force or together with later entries."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+note = "The diverging current content is kept in the undo entry."
+
+[[row]]
+command = "undo"
+action = "partial"
+group = "core"
+changes = "Remaining items of a partial entry."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+note = "Items released for space are not available and are reported with released_for_space."
+
+[[row]]
+command = "redo"
+group = "core"
+changes = "Items changed again from an undo entry."
+preserve = ["moved", "exchange", "replace_backup", "hardlink", "clone", "copy", "created", "meta", "ref", "value", "append", "rename"]
+coverage = "full"
+note = "The current state of the items is kept in the redo entry, so it can be undone."
+
+[[row]]
+command = "help"
+group = "core"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+# Group documents.
+
+[[row]]
+command = "set"
+group = "documents"
+changes = "Values at key paths of an existing structured document, layout preserved."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "set"
+action = "create"
+group = "documents"
+changes = "A new structured document."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "query"
+group = "documents"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "sql"
+group = "documents"
+changes = "Nothing; the database is opened read-only and no file is created."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "sql"
+action = "write"
+group = "documents"
+changes = "SQLite database file and its side files."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["database"]
+exception = "The database engine writes the file itself; the database file and its side files (-wal, -shm, -journal) are cloned or copied before the change. Without space for the copy the change is performed unpreserved and marked database."
+
+# Group text.
+
+[[row]]
+command = "diff"
+group = "text"
+changes = "Nothing; the result is written to a file only through save_to."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "patch"
+group = "text"
+changes = "Content of files changed by hunks."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "patch"
+action = "create"
+group = "text"
+changes = "New files added by the patch."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "patch"
+action = "delete"
+group = "text"
+changes = "Files deleted by the patch."
+preserve = ["moved"]
+coverage = "full"
+
+[[row]]
+command = "patch"
+action = "rename"
+group = "text"
+changes = "Names of files renamed by the patch."
+preserve = ["rename"]
+coverage = "full"
+
+[[row]]
+command = "patch"
+action = "mode"
+group = "text"
+changes = "Modes of files changed by the patch."
+preserve = ["meta"]
+coverage = "full"
+
+[[row]]
+command = "hash"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "convert"
+group = "text"
+changes = "Encoding, line endings or byte order mark of files."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "evaluate"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "eval"
+group = "text"
+changes = "Nothing; the program of the text only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "ask"
+group = "text"
+changes = "Nothing; the command reads the answer of the user."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "group"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "summarize"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "distinct"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "describe"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "parse"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "split"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+# Group code.
+
+[[row]]
+command = "code.symbols"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.outline"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.read"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.definition"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.references"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.hover"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.diagnostics"
+group = "code"
+changes = "Nothing; files written by language servers are outside the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.rename"
+group = "code"
+changes = "Content of many files, as one bulk operation."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "One bulk operation, undone as a whole."
+
+[[row]]
+command = "code.rename"
+action = "file_operations"
+group = "code"
+changes = "Files renamed, created or deleted by the language server edit."
+preserve = ["rename", "created", "moved"]
+coverage = "full"
+
+[[row]]
+command = "code.edit"
+group = "code"
+changes = "Content of one file, the definition of a symbol."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Written in one operation, as edit writes a file, and undone as a whole."
+
+[[row]]
+command = "code.languages"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.implementations"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.type_definition"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.call_hierarchy"
+group = "code"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.actions"
+group = "code"
+changes = "Nothing; actions are listed, not applied."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "code.profile"
+group = "code"
+changes = "Nothing; the profile cache is internal state of the console."
+preserve = []
+coverage = "no_effect"
+
+# Group notebook.
+
+[[row]]
+command = "notebook.cells"
+group = "notebook"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "notebook.insert"
+group = "notebook"
+changes = "Cells of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.replace"
+group = "notebook"
+changes = "Cells of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.move"
+group = "notebook"
+changes = "Order of cells of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.copy"
+group = "notebook"
+changes = "Cells of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.normalize"
+group = "notebook"
+changes = "Cell identifiers and format fields of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.ops"
+group = "notebook"
+changes = "Cells of a notebook, several operations in one write."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.remove"
+group = "notebook"
+changes = "Cells of a notebook."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.clear_outputs"
+group = "notebook"
+changes = "Outputs of notebook cells."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "notebook.export"
+group = "notebook"
+changes = "A new exported file."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "notebook.export"
+action = "overwrite"
+group = "notebook"
+changes = "Content of an existing exported file."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+# Group git. Every write of the repository goes through the transaction:
+# references are recorded with their previous value, reference logs as
+# appends, the index and other files with their exact previous content.
+# Objects are added to the object store outside the trash and stay in the
+# repository.
+
+[[row]]
+command = "git.status"
+group = "git"
+changes = "Nothing; the refreshed index is not written."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.diff"
+group = "git"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.log"
+group = "git"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.show"
+group = "git"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.blame"
+group = "git"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.branch"
+action = "create"
+group = "git"
+changes = "A new branch reference, or an existing one moved with force."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.branch"
+action = "purge"
+group = "git"
+changes = "Kept copies of deleted branches: their references, reference logs and configuration."
+preserve = ["ref", "moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.branch"
+action = "switch"
+group = "git"
+changes = "A new branch and the working tree, index and HEAD switched to it."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+note = "With a checkpoint the checkpoint reference is recorded as well."
+
+[[row]]
+command = "git.branch"
+action = "rename"
+group = "git"
+changes = "Name of a branch reference, its reference log and configuration."
+preserve = ["ref", "rename", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.branch"
+action = "delete"
+group = "git"
+changes = "A branch reference, its reference log and configuration."
+preserve = ["ref", "moved", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Packed references are preserved as a file."
+
+[[row]]
+command = "git.branch"
+group = "git"
+changes = "Nothing; branches are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.stage"
+action = "add"
+group = "git"
+changes = "Index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The index file is preserved as a file."
+
+[[row]]
+command = "git.stage"
+action = "unstage"
+group = "git"
+changes = "Index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.stage"
+action = "list"
+group = "git"
+changes = "Nothing; staged changes are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.resolve"
+action = "resolve"
+group = "git"
+changes = "The conflicted file of the working tree and the index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The file and the index are preserved together; one undo restores the markers and the conflict stages."
+
+[[row]]
+command = "git.resolve"
+action = "list"
+group = "git"
+changes = "Nothing; the conflicts are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.checkpoint"
+action = "create"
+group = "git"
+changes = "A checkpoint reference outside the branches."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.checkpoint"
+action = "keep"
+group = "git"
+changes = "References of checkpoints beyond the number to keep."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.checkpoint"
+action = "restore"
+group = "git"
+changes = "Working tree and optionally the index, restored from a checkpoint."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+note = "Every file the restore changes or removes is preserved exactly before the change."
+
+[[row]]
+command = "git.checkpoint"
+action = "delete"
+group = "git"
+changes = "A checkpoint reference."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.checkpoint"
+action = "list"
+group = "git"
+changes = "Nothing; checkpoints are listed or compared."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.review"
+group = "git"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.worktree"
+action = "add"
+group = "git"
+changes = "A new worktree directory, its registration and branch."
+preserve = ["created", "ref"]
+coverage = "full"
+note = "The new directory is one target created as a tree."
+
+[[row]]
+command = "git.worktree"
+action = "remove"
+group = "git"
+changes = "A worktree directory and its registration."
+preserve = ["moved", "copy"]
+coverage = "full"
+note = "Both directories are moved into the trash of their own volumes before the registration is removed; a directory of a lower overlay layer is copied."
+
+[[row]]
+command = "git.worktree"
+action = "list"
+group = "git"
+changes = "Nothing; worktrees are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.commit"
+group = "git"
+changes = "Branch reference, reference log and index."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "Undo moves the reference back; working tree files are not changed and objects stay in the repository."
+
+[[row]]
+command = "git.commit"
+action = "amend"
+group = "git"
+changes = "Branch reference and reference log."
+preserve = ["ref", "append"]
+coverage = "full"
+
+[[row]]
+command = "git.commit"
+action = "hooks"
+group = "git"
+changes = "Files changed by client hooks run before the commit."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "Client hooks are user programs and are covered as run, with the working tree as the watched scope."
+
+[[row]]
+command = "git.tag"
+action = "name"
+group = "git"
+changes = "A new tag reference."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.tag"
+action = "delete"
+group = "git"
+changes = "A tag reference."
+preserve = ["ref"]
+coverage = "full"
+
+[[row]]
+command = "git.tag"
+group = "git"
+changes = "Nothing; tags are listed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.fetch"
+group = "git"
+changes = "Remote-tracking references, FETCH_HEAD and objects transferred over the network."
+preserve = ["ref", "created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "partial"
+irreversible = ["remote_ref_updated"]
+exception = "Local references and files are preserved; the network transfer cannot be undone."
+
+[[row]]
+command = "git.fetch"
+action = "prune"
+group = "git"
+changes = "Remote-tracking references removed after the fetch."
+preserve = ["ref"]
+coverage = "partial"
+irreversible = ["remote_ref_updated"]
+exception = "Local references and files are preserved; the network transfer cannot be undone."
+
+[[row]]
+command = "git.clone"
+group = "git"
+changes = "A new repository directory."
+preserve = ["created"]
+coverage = "partial"
+irreversible = ["remote_ref_updated"]
+exception = "The new directory is recorded as created and undo moves it into the trash; the network transfer cannot be undone."
+
+[[row]]
+command = "git.init"
+group = "git"
+changes = "A new repository directory, or .git in an existing directory."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "git.switch"
+group = "git"
+changes = "Working tree, index and HEAD."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+note = "Every file the operation changes or removes is preserved exactly; no scanning is needed."
+
+[[row]]
+command = "git.switch"
+action = "create"
+group = "git"
+changes = "A new branch reference, then the working tree, index and HEAD."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.restore"
+group = "git"
+changes = "Working tree files."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.restore"
+action = "hunks"
+group = "git"
+changes = "Selected hunks of working tree files."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.restore"
+action = "staged"
+group = "git"
+changes = "Index of the repository."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.reset"
+group = "git"
+changes = "Branch reference, ORIG_HEAD, reference log and index."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.reset"
+action = "soft"
+group = "git"
+changes = "Branch reference, ORIG_HEAD and reference log."
+preserve = ["ref", "append"]
+coverage = "full"
+
+[[row]]
+command = "git.reset"
+action = "hard"
+group = "git"
+changes = "Branch reference, reference log, index and tracked files of the working tree."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.merge"
+group = "git"
+changes = "Working tree, index, references and merge state files."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+note = "A merge with conflicts is recorded in the log; undo restores the state before the merge."
+
+[[row]]
+command = "git.rebase"
+group = "git"
+changes = "Working tree, index, references and rebase state files."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.stash"
+action = "push"
+group = "git"
+changes = "Working tree, index, the stash reference and its log."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+note = "The changes removed from the working tree, including untracked files when requested, are kept in the log entry."
+
+[[row]]
+command = "git.stash"
+action = "pop"
+group = "git"
+changes = "Working tree, index, the stash reference and its log."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.stash"
+action = "apply"
+group = "git"
+changes = "Working tree and index."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "full"
+
+[[row]]
+command = "git.stash"
+action = "drop"
+group = "git"
+changes = "A stash entry and the stash log."
+preserve = ["ref", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "git.stash"
+action = "clear"
+group = "git"
+changes = "All stash entries and the stash log."
+preserve = ["ref", "moved"]
+coverage = "full"
+
+[[row]]
+command = "git.stash"
+action = "list"
+group = "git"
+changes = "Nothing; stash entries are listed or shown."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "git.pull"
+group = "git"
+changes = "Remote-tracking references, then the working tree, index and references of the merge."
+preserve = ["ref", "append", "exchange", "replace_backup", "hardlink", "clone", "copy", "moved", "created", "meta"]
+coverage = "partial"
+irreversible = ["remote_ref_updated"]
+exception = "The local part is preserved exactly as for a fetch and a merge, in one entry; the network transfer cannot be undone."
+
+[[row]]
+command = "git.push"
+group = "git"
+changes = "References and objects of a remote repository, and the local remote-tracking reference."
+preserve = ["external", "ref"]
+coverage = "none"
+irreversible = ["remote_ref_updated"]
+exception = "The change happens in a remote repository outside the local file system; only the local remote-tracking reference is recorded."
+
+# Group archive.
+
+[[row]]
+command = "archive.list"
+group = "archive"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "archive.extract"
+group = "archive"
+changes = "New files and directories extracted from an archive."
+preserve = ["created"]
+coverage = "full"
+note = "Modes and timestamps from the archive are recorded as the state after the change."
+
+[[row]]
+command = "archive.extract"
+action = "overwrite"
+group = "archive"
+changes = "Content of existing files overwritten from an archive."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "archive.create"
+group = "archive"
+changes = "A new archive."
+preserve = ["created"]
+coverage = "full"
+
+[[row]]
+command = "archive.create"
+action = "overwrite"
+group = "archive"
+changes = "Content of an existing archive."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "compress"
+group = "archive"
+changes = "A new compressed file, or an existing one overwritten."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "compress"
+action = "remove_source"
+group = "archive"
+changes = "Source files removed when they are not kept."
+preserve = ["moved"]
+coverage = "full"
+
+[[row]]
+command = "decompress"
+group = "archive"
+changes = "A new decompressed file, or an existing one overwritten."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "decompress"
+action = "remove_source"
+group = "archive"
+changes = "Source files removed when they are not kept."
+preserve = ["moved"]
+coverage = "full"
+
+# Group system.
+
+[[row]]
+command = "processes"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "ports"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "disks"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "host"
+group = "system"
+changes = "Nothing; programs run for their version are outside the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "environment"
+group = "system"
+changes = "Nothing; variables of every scope are only read."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "environment.set"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, a line of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the operation; undo restores the previous content of the file or the previous registry value."
+
+[[row]]
+command = "environment.unset"
+group = "system"
+changes = "A persistent variable: a registry value of Windows, the lines of a profile file or of /etc/environment."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy", "value"]
+coverage = "full"
+note = "One target of the operation; undo sets the variable again."
+
+[[row]]
+command = "open_files"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "accounts"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "stdin"
+group = "system"
+changes = "Nothing; the command only reads the standard input."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "watch"
+group = "system"
+changes = "Nothing; the command only reads the events of the file system."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "sleep"
+group = "system"
+changes = "Nothing; the program waits."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "signals"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "limits"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "suspend"
+group = "system"
+changes = "State of a process or job."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["process_state_changed"]
+exception = "Suspending a process changes process state outside the file system."
+
+[[row]]
+command = "resume"
+group = "system"
+changes = "State of a process or job."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["process_state_changed"]
+exception = "Resuming a process changes process state outside the file system."
+
+[[row]]
+command = "logs"
+group = "system"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "signal"
+group = "system"
+changes = "State of a process that receives a signal."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A signal that was delivered cannot be taken back."
+
+[[row]]
+command = "renice"
+group = "system"
+changes = "Scheduling priority of a process."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous priority of the process is not kept."
+
+[[row]]
+command = "disown"
+group = "system"
+changes = "Ownership of a job by the session."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A job that the session released is no longer controlled by it."
+
+[[row]]
+command = "exec"
+group = "system"
+changes = "The process of the session, which the program replaces."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The replacement cannot be undone, and the changes of the replacing program are not detected."
+
+# Group administration.
+
+[[row]]
+command = "services"
+group = "administration"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "start"
+group = "administration"
+changes = "State of a service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["service_changed"]
+exception = "Service state is outside the file system; the state before is recorded as the states of the report and undone by the opposite command."
+
+[[row]]
+command = "restart"
+group = "administration"
+changes = "State of a service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["service_changed"]
+exception = "Service state is outside the file system."
+
+[[row]]
+command = "enable"
+group = "administration"
+changes = "Start-up configuration of a service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["service_changed"]
+exception = "The service manager changes its configuration itself; the start type before is recorded as the states of the report and undone by the opposite command."
+
+[[row]]
+command = "disable"
+group = "administration"
+changes = "Start-up configuration of a service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["service_changed"]
+exception = "The service manager changes its configuration itself; the start type before is recorded as the states of the report and undone by the opposite command."
+
+[[row]]
+command = "windows.cim"
+group = "administration"
+changes = "Nothing for a query; the effect of a method called with `invoke`."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A method call changes the state of the system outside the file system; a method with a documented opposite is undone by that method."
+
+# Group package.
+
+[[row]]
+command = "package.list"
+group = "package"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "package.search"
+group = "package"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "package.install"
+group = "package"
+changes = "Packages of the system package manager."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["package_changed"]
+exception = "The package manager changes the system itself; the versions before are recorded as the states of the report and undone by the inverse operation while the repository still offers them."
+
+[[row]]
+command = "package.remove"
+group = "package"
+changes = "Packages of the system package manager."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["package_changed"]
+exception = "The package manager changes the system itself; the versions before are recorded as the states of the report and undone by the inverse operation while the repository still offers them."
+
+[[row]]
+command = "package.upgrade"
+group = "package"
+changes = "Packages of the system package manager."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["package_changed"]
+exception = "The package manager changes the system itself; the versions before are recorded as the states of the report and undone by the inverse operation while the repository still offers them."
+
+# Group network.
+
+[[row]]
+command = "http.request"
+group = "network"
+changes = "Nothing; get and head requests without save only read, and the response cache is internal state of the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "http.request"
+action = "save"
+group = "network"
+changes = "A saved response file."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The file is written as by write; with a method other than get or head the request itself is covered by the row of the method."
+
+[[row]]
+command = "http.request"
+action = "post"
+group = "network"
+changes = "State of a remote service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A request with side effects changes a remote system."
+
+[[row]]
+command = "http.request"
+action = "put"
+group = "network"
+changes = "State of a remote service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A request with side effects changes a remote system."
+
+[[row]]
+command = "http.request"
+action = "patch"
+group = "network"
+changes = "State of a remote service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A request with side effects changes a remote system."
+
+[[row]]
+command = "http.request"
+action = "delete"
+group = "network"
+changes = "State of a remote service."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A request with side effects changes a remote system."
+
+[[row]]
+command = "http.request"
+action = "options"
+group = "network"
+changes = "State of a remote service, when the service treats the request as a change."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "Only get and head are treated as reads; any other method may change a remote system."
+
+[[row]]
+command = "http.download"
+group = "network"
+changes = "A new downloaded file."
+preserve = ["created"]
+coverage = "full"
+note = "The file is streamed to a staged file and switched in atomically."
+
+[[row]]
+command = "http.download"
+action = "overwrite"
+group = "network"
+changes = "Content of an existing file replaced by a complete download."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+
+[[row]]
+command = "http.download"
+action = "resume"
+group = "network"
+changes = "Content appended to a partially downloaded file."
+preserve = ["append"]
+coverage = "full"
+
+[[row]]
+command = "network.ping"
+group = "network"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "network.resolve"
+group = "network"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "network.interfaces"
+group = "network"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "http.serve"
+group = "network"
+changes = "Responses sent to the clients of the server; files below the root are only read."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A server answers remote systems, and a response that was sent cannot be taken back."
+
+[[row]]
+command = "ws.connect"
+group = "network"
+changes = "Messages sent to a remote WebSocket server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A message that was sent to a remote system cannot be taken back."
+
+[[row]]
+command = "net.tcp"
+group = "network"
+changes = "Bytes sent to a remote system over a TCP connection."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "Bytes that were sent to a remote system cannot be taken back."
+
+[[row]]
+command = "net.udp"
+group = "network"
+changes = "Datagrams sent to a remote system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["network"]
+exception = "A datagram that was sent to a remote system cannot be taken back."
+
+# Group schedule. Schedule definitions are records of the schedule store in
+# the state directory of the user; each change records the previous record.
+
+[[row]]
+command = "schedule.create"
+group = "schedule"
+changes = "A new schedule record."
+preserve = ["value"]
+coverage = "full"
+note = "Undo removes the record."
+
+[[row]]
+command = "schedule.create"
+action = "run_now"
+group = "schedule"
+changes = "A new schedule record and the effects of its action run at once."
+preserve = ["value"]
+coverage = "full"
+note = "The action is covered by the rows of its commands."
+
+[[row]]
+command = "schedule.list"
+group = "schedule"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "schedule.remove"
+group = "schedule"
+changes = "Schedule records, one or all."
+preserve = ["value"]
+coverage = "full"
+note = "The complete previous record is kept."
+
+[[row]]
+command = "schedule.pause"
+group = "schedule"
+changes = "State of schedule records."
+preserve = ["value"]
+coverage = "full"
+
+[[row]]
+command = "schedule.resume"
+group = "schedule"
+changes = "State of schedule records."
+preserve = ["value"]
+coverage = "full"
+
+[[row]]
+command = "schedule.run"
+group = "schedule"
+changes = "As the commands of the schedule action."
+preserve = ["clone", "copy", "none", "external"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The action runs as an ordinary program; each of its commands is covered by its own row, launched programs as run."
+
+[[row]]
+command = "schedule.history"
+group = "schedule"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+# Groups log and trash. These commands change the state of the log and the trash, not user
+# data, and do not count as steps.
+
+[[row]]
+command = "trash.purge"
+group = "trash"
+changes = "Trash entries up to an operation or of whole volumes, released immediately."
+preserve = ["none"]
+coverage = "none"
+irreversible = ["purged"]
+exception = "Released entries can no longer be undone; a tombstone remains for history."
+
+[[row]]
+command = "trash.purge"
+action = "id"
+group = "trash"
+changes = "Selected trash entries, released immediately without older ones."
+preserve = ["none"]
+coverage = "none"
+irreversible = ["purged"]
+exception = "Released entries can no longer be undone; a tombstone remains for history."
+
+[[row]]
+command = "trash.space"
+group = "trash"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "log.status"
+group = "log"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "trash.pin"
+group = "trash"
+changes = "Pin marker of trash entries."
+preserve = ["meta"]
+coverage = "full"
+note = "The previous pin state is recorded outside the entry manifest; pinning does not protect entries from reclaim for space."
+
+[[row]]
+command = "trash.pin"
+action = "release"
+group = "trash"
+changes = "Pin marker of trash entries; entries over the limits expire at once."
+preserve = ["meta", "none"]
+coverage = "partial"
+irreversible = ["trash_entries_expired"]
+exception = "Entries that expire after a release are not restored by pinning them again."
+
+[[row]]
+command = "trash.limits"
+group = "trash"
+changes = "Nothing; the effective limits are reported or previewed."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "trash.limits"
+action = "session"
+group = "trash"
+changes = "Retention limits of the session; entries over a lowered limit expire."
+preserve = ["value", "none"]
+coverage = "partial"
+irreversible = ["trash_entries_expired"]
+exception = "A changed limit is reversed by setting it again; entries expired by lowered limits are not restored when the limits are raised."
+
+[[row]]
+command = "trash.limits"
+action = "user"
+group = "trash"
+changes = "Retention limits in the user configuration file; entries over a lowered limit expire."
+preserve = ["created", "exchange", "replace_backup", "hardlink", "clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["trash_entries_expired"]
+exception = "The configuration file is preserved as for an overwrite; entries expired by lowered limits are not restored when the limits are raised."
+
+[[row]]
+command = "session.changes"
+group = "session"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.summary"
+group = "session"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "session.mark"
+group = "session"
+changes = "Mark file of the session in the state directory, outside the entry manifest."
+preserve = ["value"]
+coverage = "full"
+note = "A mark takes no operation number; the previous mark of the same name is returned by the command and set again by repeating it."
+
+# Group program.
+
+[[row]]
+command = "program.find"
+group = "program"
+changes = "Nothing; programs run for their version are outside the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "program.search"
+group = "program"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "program.describe"
+group = "program"
+changes = "Nothing; programs run for their help text are outside the console."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "program.catalog"
+group = "program"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+# Group verify.
+
+[[row]]
+command = "test.run"
+group = "verify"
+changes = "Files written by test frameworks: reports, coverage data, caches."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The framework is a user program and is covered as run, with the project directory as the watched scope."
+
+[[row]]
+command = "test.failed"
+group = "verify"
+changes = "Files written by test frameworks: reports, coverage data, caches."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The framework is a user program and is covered as run, with the project directory as the watched scope."
+
+[[row]]
+command = "test.show"
+group = "verify"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "test.list"
+group = "verify"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "analyze.check"
+group = "verify"
+changes = "Cache and report files of type checkers, linters and format checkers."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The analyzers are user programs and are covered as run."
+
+[[row]]
+command = "analyze.check"
+action = "complexity"
+group = "verify"
+changes = "Nothing; the complexity and duplication checks only read sources."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "analyze.show"
+group = "verify"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "analyze.format"
+group = "verify"
+changes = "Source files rewritten by formatters."
+preserve = ["exchange", "replace_backup", "hardlink", "clone", "copy"]
+coverage = "full"
+note = "The formatter reads the source and writes the result to its output; the console writes each changed file through the transaction."
+
+[[row]]
+command = "analyze.format"
+action = "in_place"
+group = "verify"
+changes = "Source files rewritten in place by formatters without a stream mode."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The files to format are known before the formatter runs and are cloned or copied within the configured limits; files beyond the limits are marked irreversible."
+
+[[row]]
+command = "project.check"
+group = "verify"
+changes = "Source files rewritten by formatters, and files written by the build, the linters and the test frameworks: reports, caches, build output."
+preserve = ["clone", "copy", "created", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept", "external_effect"]
+exception = "The formatters, the build program, the analyzers and the test frameworks are user programs and are covered as run, with the project directory as the watched scope; the formatter step keeps the files it rewrites."
+
+[[row]]
+command = "analyze.tools"
+group = "verify"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+# Group administration: firewall, network and clock commands.
+
+[[row]]
+command = "firewall.rules"
+group = "administration"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "firewall.allow"
+group = "administration"
+changes = "Rules of the firewall."
+preserve = ["value"]
+coverage = "full"
+note = "The rule is recorded in the entry and removed by the inverse command, not restored from a copy."
+
+[[row]]
+command = "firewall.deny"
+group = "administration"
+changes = "Rules of the firewall."
+preserve = ["value"]
+coverage = "full"
+note = "The rule is recorded in the entry and removed by the inverse command, not restored from a copy."
+
+[[row]]
+command = "firewall.remove"
+group = "administration"
+changes = "Rules of the firewall."
+preserve = ["value"]
+coverage = "full"
+note = "The removed rules are recorded in the entry and added again by the inverse command, not restored from a copy."
+
+[[row]]
+command = "network.route_add"
+group = "administration"
+changes = "Routes of the routing table."
+preserve = ["value"]
+coverage = "full"
+note = "The route is recorded in the entry and removed by the inverse command, not restored from a copy."
+
+[[row]]
+command = "network.route_remove"
+group = "administration"
+changes = "Routes of the routing table."
+preserve = ["value"]
+coverage = "full"
+note = "The removed routes are recorded in the entry and added again by the inverse command, not restored from a copy."
+
+[[row]]
+command = "network.dns_set"
+group = "administration"
+changes = "Name servers and search domains of an interface."
+preserve = ["value"]
+coverage = "full"
+note = "The previous servers and domains are recorded in the entry and set again by the inverse command; a changed `/etc/resolv.conf` is also a file target of the trash."
+
+[[row]]
+command = "clock.timezone_set"
+group = "administration"
+changes = "Time zone of the system."
+preserve = ["value"]
+coverage = "full"
+note = "The previous time zone is recorded in the entry and set again by the inverse command."
+
+[[row]]
+command = "clock.ntp"
+group = "administration"
+changes = "State of network time synchronization."
+preserve = ["value"]
+coverage = "full"
+note = "The previous state is recorded in the entry and set again by the inverse command."
+
+[[row]]
+command = "clock.set"
+group = "administration"
+changes = "Time of the system clock."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous reading of the clock cannot be restored."
+# Administration commands of accounts, groups, mounts, kernel, power and disks.
+
+[[row]]
+command = "accounts.create"
+group = "administration"
+changes = "State of a user account of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The account database is changed by the system programs; the previous state is recorded as the states of the report and undone by accounts.remove."
+
+[[row]]
+command = "accounts.modify"
+group = "administration"
+changes = "State of a user account of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The account database is changed by the system programs; the recorded values are restored by accounts.modify."
+
+[[row]]
+command = "accounts.remove"
+group = "administration"
+changes = "State of a user account and its home directory."
+preserve = ["external", "clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["external_effect", "previous_content_not_kept"]
+exception = "The account is recreated by accounts.create from the recorded values; the home directory is removed through the trash and restored by undo."
+
+[[row]]
+command = "accounts.password"
+group = "administration"
+changes = "Password of a user account."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous password is not recorded and cannot be restored."
+
+[[row]]
+command = "groups.create"
+group = "administration"
+changes = "State of a group of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The group database is changed by the system programs; the previous state is recorded and undone by groups.remove."
+
+[[row]]
+command = "groups.remove"
+group = "administration"
+changes = "State of a group of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The group is recreated by groups.create and groups.add_member from the recorded members."
+
+[[row]]
+command = "groups.add_member"
+group = "administration"
+changes = "Members of a group of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The group database is changed by the system programs; undone by groups.remove_member."
+
+[[row]]
+command = "groups.remove_member"
+group = "administration"
+changes = "Members of a group of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The group database is changed by the system programs; undone by groups.add_member."
+
+[[row]]
+command = "mount"
+group = "administration"
+changes = "Mount table of the system and, with persistent, /etc/fstab."
+preserve = ["external", "clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["external_effect", "previous_content_not_kept"]
+exception = "The mount is undone by unmount; the edit of /etc/fstab goes through the trash and is restored by undo."
+
+[[row]]
+command = "unmount"
+group = "administration"
+changes = "Mount table of the system and, with persistent, /etc/fstab."
+preserve = ["external", "clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["external_effect", "previous_content_not_kept"]
+exception = "The mount is restored by mount from the recorded device, type and options; the edit of /etc/fstab goes through the trash."
+
+[[row]]
+command = "sysctl.set"
+group = "administration"
+changes = "Kernel parameter and, with persistent, /etc/sysctl.d/90-nurt.conf."
+preserve = ["external", "clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["external_effect", "previous_content_not_kept"]
+exception = "The value is restored by sysctl.set from the recorded value; the edit of the file goes through the trash."
+
+[[row]]
+command = "modules.load"
+group = "administration"
+changes = "Kernel modules loaded in the running system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The kernel is changed by modprobe; undone by modules.unload."
+
+[[row]]
+command = "modules.unload"
+group = "administration"
+changes = "Kernel modules loaded in the running system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The kernel is changed by modprobe; undone by modules.load."
+
+[[row]]
+command = "power.restart"
+group = "administration"
+changes = "Power state of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A scheduled restart is undone by power.cancel; an immediate restart cannot be undone."
+
+[[row]]
+command = "power.shutdown"
+group = "administration"
+changes = "Power state of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A scheduled shutdown is undone by power.cancel; an immediate shutdown cannot be undone."
+
+[[row]]
+command = "power.cancel"
+group = "administration"
+changes = "Scheduled restart or shutdown of the system."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A cancelled schedule is not restored."
+
+[[row]]
+command = "disks.partition"
+group = "administration"
+changes = "Partition table of a disk."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The data of a changed partition is not preserved; the preview lists the data that is lost."
+
+[[row]]
+command = "disks.format"
+group = "administration"
+changes = "File system of a device."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The data of the device is not preserved; the preview lists the data that is lost."
+
+[[row]]
+command = "directory.find"
+group = "directory"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "directory.create"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The directory server holds the objects; the entry records the created object and undo removes it."
+
+[[row]]
+command = "directory.modify"
+group = "directory"
+changes = "Attributes, name and container of an object of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The directory server holds the objects; the entry records the values before and after and undo sets the recorded values, name and container again."
+
+[[row]]
+command = "directory.remove"
+group = "directory"
+changes = "Objects of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A deleted object returns with a new SID and GUID, without its password and memberships; the preview names the object and the number of objects below it."
+
+[[row]]
+command = "directory.member"
+group = "directory"
+changes = "Members of a group of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "The entry records every member that was added or removed; undo applies the opposite action to them."
+
+[[row]]
+command = "directory.password"
+group = "directory"
+changes = "Password of an account of the directory server."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous password is not stored in the directory and cannot be restored."
+
+[[row]]
+command = "directory.account"
+group = "directory"
+changes = "Sign-in state of an account of the directory server."
+preserve = ["value"]
+coverage = "full"
+note = "Enable and disable are undone by the opposite action; a lifted lockout is not restored."
+
+[[row]]
+command = "vm.list"
+group = "hyperv"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "vm.power"
+group = "hyperv"
+changes = "Power state of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the states before and after and undo makes the opposite change. A reset discards the memory of the machine and is irreversible."
+
+[[row]]
+command = "vm.checkpoint"
+group = "hyperv"
+changes = "Checkpoints of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "A checkpoint that was taken is removed by undo. Applying a checkpoint discards the changes made since it was taken and removing one merges it into the disks; the preview names both."
+
+[[row]]
+command = "vm.create"
+group = "hyperv"
+changes = "Definition of a virtual machine or the file of a virtual hard disk."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the created machine or disk and undo removes it."
+
+[[row]]
+command = "vm.modify"
+group = "hyperv"
+changes = "Name, startup memory and number of processors of a virtual machine."
+preserve = ["value"]
+coverage = "full"
+note = "Hyper-V holds the machine; the entry records the settings before and after and undo writes the previous ones."
+
+[[row]]
+command = "vm.remove"
+group = "hyperv"
+changes = "Definition of a virtual machine."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The definition, the checkpoints and the settings of the machine are destroyed; the preview names the machine and its state, and the files of the disks stay."
+
+[[row]]
+command = "iis.list"
+group = "iis"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "iis.site"
+group = "iis"
+changes = "Sites in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the trash and undo restores it; the directories of a site are not touched."
+
+[[row]]
+command = "iis.pool"
+group = "iis"
+changes = "Application pools in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the trash and undo restores it."
+
+[[row]]
+command = "iis.binding"
+group = "iis"
+changes = "Bindings of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the trash and undo restores it."
+
+[[row]]
+command = "iis.app"
+group = "iis"
+changes = "Applications and virtual directories of a site in applicationHost.config."
+preserve = ["clone", "copy", "none"]
+coverage = "partial"
+irreversible = ["previous_content_not_kept"]
+exception = "The edit of the file goes through the trash and undo restores it; the directories on disk are not touched."
+
+[[row]]
+command = "iis.state"
+group = "iis"
+changes = "Running state of a site or an application pool."
+preserve = ["value"]
+coverage = "full"
+note = "IIS holds the state; the entry records the states before and after and undo makes the opposite change. A recycle ends the worker processes of the pool and is irreversible."
+
+[[row]]
+command = "remote.run"
+group = "remote"
+changes = "Whatever the program changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The remote engine records its own changes in its own log; they are undone on that host. With dry the remote engine only previews the program."
+
+[[row]]
+command = "remote.exec"
+group = "remote"
+changes = "Whatever the command changes on the remote host."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "Nurt does not know what the command changes on the remote host."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
+
+# Group defender.
+
+[[row]]
+command = "defender.status"
+group = "defender"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
+[[row]]
+command = "defender.scan"
+group = "defender"
+changes = "Threats that the scan quarantines."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "A scan changes no setting that undo could restore; quarantined items are managed by Microsoft Defender."
+
+[[row]]
+command = "defender.update"
+group = "defender"
+changes = "Signatures of Microsoft Defender."
+preserve = ["external"]
+coverage = "none"
+irreversible = ["external_effect"]
+exception = "The previous signatures are not kept."
+
+[[row]]
+command = "defender.exclusion"
+group = "defender"
+changes = "Exclusions of Microsoft Defender."
+preserve = ["value"]
+coverage = "full"
+note = "The exclusion is recorded in the entry and undo makes the opposite change, not a restore from a copy."
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

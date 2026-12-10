@@ -9,10 +9,10 @@
 # Version:          0.1.9, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Data model of the conformance cases for execution, journal, correction and parity.
+"""Data model of the conformance cases for execution, log, correction and parity.
 
 The module reads the command catalog, the registries of the specification
-(error codes, unusual effects, irreversible reasons, journal coverage) and the
+(error codes, unusual effects, irreversible reasons, log coverage) and the
 case files of the suite. It also models the name correction rules that the
 generated correction corpus relies on: the edit distance, the thresholds and
 the uniqueness condition.
@@ -32,13 +32,13 @@ CASES_FORMAT = "nurt-conformance-cases/1"
 SNAPSHOT_FORMAT = "nurt-fs-snapshot/1"
 LANGUAGE = "1.0"
 
-KINDS = ("exec", "journal", "correction", "parity")
+KINDS = ("exec", "log", "correction", "parity")
 METHODS = (
     "run", "check", "correct", "page", "parse", "history", "cancel", "testkit.clock.advance",
     "testkit.failpoint.set",
 )
 STATUSES = ("ok", "planned", "running", "partial", "rolled_back", "failed")
-FEATURES = ("journal", "testkit")
+FEATURES = ("log", "testkit")
 REQUIREMENTS = re.compile(r"^(os:(linux|macos|windows|unix)|feature:[a-z0-9-]+|fixture:(http|second-volume))$")
 CLASS = re.compile(r"^(mandatory|optional:[a-z0-9-]+)$")
 CASE_ID = re.compile(r"^[a-z0-9._/-]+$")
@@ -74,7 +74,7 @@ SYNONYMS = _command_synonyms()
 HABITS = _habit_words()
 """First words of shell statements that are read as shell habits."""
 
-JOURNAL_CHANGING = ("undo", "redo", "trash.purge", "trash.pin", "trash.limits")
+LOG_CHANGING = ("undo", "redo", "trash.purge", "trash.pin", "trash.limits")
 
 INACTIVE_IRREVERSIBLE = {
     "network_volume": "network_volume",
@@ -86,7 +86,7 @@ INACTIVE_IRREVERSIBLE = {
     "disabled": "trash_inactive",
     "not_durable": "trash_inactive",
 }
-"""Irreversible reason reported for a change on a volume where the journal is inactive, by inactive reason."""
+"""Irreversible reason reported for a change on a volume where the log is inactive, by inactive reason."""
 
 OS_CONDITIONS = {
     "linux": {"os:linux", "os:unix"},
@@ -134,7 +134,7 @@ class Command:
             self.category in ("change", "run")
             or self.effect != "read"
             or any(effect != "read" for effect in self.action_effects)
-            or self.name in JOURNAL_CHANGING
+            or self.name in LOG_CHANGING
         )
 
 
@@ -203,9 +203,9 @@ def irreversible_reasons() -> set[str]:
     return set(_table_codes(text, "Irreversible effects"))
 
 
-def journal_coverage() -> list[dict]:
-    """Returns the rows of the journal coverage table."""
-    data = tomllib.loads((REPO / "tables" / "journal-coverage.toml").read_text(encoding="utf-8"))
+def log_coverage() -> list[dict]:
+    """Returns the rows of the log coverage table."""
+    data = tomllib.loads((REPO / "tables" / "log-coverage.toml").read_text(encoding="utf-8"))
     return data["row"]
 
 

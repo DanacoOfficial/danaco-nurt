@@ -406,15 +406,16 @@ fn push_line(out: &mut Vec<String>, prefix: char, line: &[u8]) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_journal::{Fixture, RecordingJournal, test_ctx};
+    use super::super::test_log::{Fixture, RecordingLog, test_ctx};
     use super::super::{CreateRequest, apply_create, plan_create};
     use super::*;
 
-    fn checkpoint(fixture: &Fixture, journal: &RecordingJournal) {
+    /// Creates a checkpoint of the fixture with the default request, in a transaction of `log`.
+    fn checkpoint(fixture: &Fixture, log: &RecordingLog) {
         let plan = plan_create(&fixture.root, &CreateRequest::default(), &test_ctx()).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_create(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
     }
 
     fn request(against: Option<&str>, stat: bool, paths: &[&str]) -> CompareRequest {
@@ -438,11 +439,12 @@ mod tests {
             .collect()
     }
 
+    /// Checks that compare with working tree produces unified hunks.
     #[test]
     fn compare_with_working_tree_produces_unified_hunks() {
         let fixture = Fixture::new(&[("src/a.ts", "export const a = 2;\nexport const b = 1;\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("src/a.ts", "export const a = 3;\nexport const b = 1;\n");
         let Comparison::Hunks(hunks) = compare(&fixture.root, &request(None, false, &[])).unwrap()
         else {
@@ -466,12 +468,13 @@ mod tests {
         assert_eq!(hunk.status, Some(HunkStatus::Modified));
     }
 
+    /// Checks that distant changes form separate hunks with context.
     #[test]
     fn distant_changes_form_separate_hunks_with_context() {
         let original = numbered(30, &[]);
         let fixture = Fixture::new(&[("long.txt", original.as_str())]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write(
             "long.txt",
             &numbered(30, &[(2, "two"), (29, "twenty-nine")]),
@@ -490,6 +493,7 @@ mod tests {
         assert_eq!(hunks[1].lines[3], "-line 29");
     }
 
+    /// Checks that stat lists created deleted and modified files within paths.
     #[test]
     fn stat_lists_created_deleted_and_modified_files_within_paths() {
         let fixture = Fixture::new(&[
@@ -497,8 +501,8 @@ mod tests {
             ("src/b.txt", "gone\n"),
             ("c.txt", "c\n"),
         ]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("src/a.txt", "one\ntwo\n");
         fixture.remove("src/b.txt");
         fixture.write("src/new.txt", "new\n");
@@ -544,13 +548,14 @@ mod tests {
         );
     }
 
+    /// Checks that compare against checkpoint and revision.
     #[test]
     fn compare_against_checkpoint_and_revision() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("a.txt", "two\n");
-        checkpoint(&fixture, &journal);
+        checkpoint(&fixture, &log);
         let Comparison::Changes(changes) =
             compare(&fixture.root, &request(Some("cp-2"), true, &[])).unwrap()
         else {
@@ -569,11 +574,12 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitRef);
     }
 
+    /// Checks that missing final newline and binary content are marked.
     #[test]
     fn missing_final_newline_and_binary_content_are_marked() {
         let fixture = Fixture::new(&[("t.txt", "a\nb"), ("bin.dat", "x")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("t.txt", "a\nc");
         fixture.write_bytes("bin.dat", b"\0\x01");
         let Comparison::Hunks(hunks) = compare(&fixture.root, &request(None, false, &[])).unwrap()

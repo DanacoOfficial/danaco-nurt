@@ -21,8 +21,8 @@ use nurt_contracts::bound::{
 };
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
-use nurt_contracts::journal::{
-    BeginRequest, JournalStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
+use nurt_contracts::log::{
+    BeginRequest, LogStore, MutationTx, OpHandle, OpKind, RollbackReason, SessionId,
     TargetAction, TargetOutcome, TargetPath,
 };
 use nurt_contracts::record::Change;
@@ -271,12 +271,12 @@ pub(crate) fn apply_effect(
     effect: &Effect,
     args: &BoundArgs,
     plan: EffectPlan,
-    journal: &dyn JournalStore,
+    log: &dyn LogStore,
     request: BeginRequest,
     ctx: &ExecCtx,
 ) -> Result<AppliedEffect> {
     crate::space::check(ctx, &plan.changes).map_err(|error| at_step(error, ExecStep::Apply))?;
-    let mut tx = journal.begin(request);
+    let mut tx = log.begin(request);
     let planned_changes = plan.changes.clone();
     let applied = {
         let mut guard = GuardTx::new(tx.as_mut(), ctx, &plan.changes);
@@ -440,7 +440,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == OVERWROTE_EXISTING));
             let target = by_text.get(change.path.as_str()).copied();
-            let journaled = target.and_then(|target| {
+            let logged = target.and_then(|target| {
                 if target.before.exists {
                     target.before.kind
                 } else {
@@ -451,7 +451,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
                 .flags
                 .as_ref()
                 .is_some_and(|flags| flags.iter().any(|flag| flag == FLAG_DIRECTORY));
-            let entry = journaled.or_else(|| noted_directory.then_some(FileKind::Directory));
+            let entry = logged.or_else(|| noted_directory.then_some(FileKind::Directory));
             let inside = change.flags.as_deref().and_then(tree_counts);
             let replaced = target.is_some_and(|target| {
                 target.before.exists && matches!(target.action, TargetAction::Replace)
@@ -470,7 +470,7 @@ pub(crate) fn change_facts(changes: Vec<Change>, handle: Option<&OpHandle>) -> V
 mod tests {
     use nurt_contracts::bound::{BoundArg, Phase};
     use nurt_contracts::fs::{AbsPath, FileKind};
-    use nurt_contracts::journal::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
+    use nurt_contracts::log::{BeforeState, PreserveMode, TargetIndex, TargetOutcome};
     use nurt_contracts::kinds::EffectKind;
     use nurt_contracts::record::ChangeAction;
 
@@ -506,8 +506,9 @@ mod tests {
         }
     }
 
+    /// Checks that facts come from the log targets.
     #[test]
-    fn facts_come_from_the_journal_targets() {
+    fn facts_come_from_the_log_targets() {
         let handle = handle(vec![
             outcome("/a", TargetAction::Replace, FileKind::Directory),
             outcome("/b", TargetAction::Modify, FileKind::File),
@@ -530,8 +531,9 @@ mod tests {
         assert!(facts[2].replaced_existing);
     }
 
+    /// Checks that notes give the kind and the content of a directory without a trash target.
     #[test]
-    fn notes_give_the_kind_and_the_content_of_a_directory_without_a_journal_target() {
+    fn notes_give_the_kind_and_the_content_of_a_directory_without_a_trash_target() {
         let mut tree = Change::new(nurt_testkit::paths::abs("/tree"), ChangeAction::Delete);
         tree.flags = Some(
             ["recursive".to_owned()]

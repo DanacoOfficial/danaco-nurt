@@ -36,7 +36,7 @@ pub(crate) fn fixtures() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/system/u02")
+    .join("../../tests/system/sysroot")
 }
 
 /// Clock fixed at one wall time.

@@ -122,6 +122,7 @@ fn features(engine: &[String]) -> String {
     }
 }
 
+/// Runs the engine checks and returns them as a list of named results.
 fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
     let engine = &context.engine;
     let info = engine.info();
@@ -165,7 +166,7 @@ fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
             info.services.join(", ")
         },
     ));
-    checks.push(match engine.journal_problem() {
+    checks.push(match engine.log_problem() {
         Some(problem) => {
             let mut detail = format!("the trash did not start: {problem}");
             let causes = crate::repl::recovery_causes(problem);

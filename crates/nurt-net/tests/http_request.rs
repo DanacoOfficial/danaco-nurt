@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FsResult, MetaTransferReport, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath,
     TargetSpec,

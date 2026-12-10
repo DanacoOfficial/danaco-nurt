@@ -31,7 +31,7 @@ use nurt_contracts::envelope::Request;
 use nurt_core::{Engine, EngineConfig, Frontend, LanguageFrontend, UnavailableFrontend};
 
 /// The variable that turns the journal of the interpreter off.
-pub const JOURNAL_VARIABLE: &str = "NURT_CMD_JOURNAL";
+pub const LOG_VARIABLE: &str = "NURT_CMD_JOURNAL";
 
 /// File changes made by programs of an engine of Nurt.
 pub struct EngineChanges {
@@ -153,9 +153,9 @@ impl FileChanges for EngineChanges {
 /// The journaled changes for the interpreter, unless `NURT_CMD_JOURNAL` is
 /// `off` or the engine cannot be opened; `None` keeps the direct changes.
 #[must_use]
-pub fn journaled_changes() -> Option<Arc<dyn FileChanges>> {
+pub fn logged_changes() -> Option<Arc<dyn FileChanges>> {
     let switched_off =
-        std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"));
+        std::env::var(LOG_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"));
     if switched_off {
         return None;
     }

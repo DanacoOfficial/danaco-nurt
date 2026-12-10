@@ -820,16 +820,16 @@ fn cancellation_stops_a_pending_connection() {
 #[test]
 fn record_host_key_creates_the_file_and_its_directory() {
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::JournalStore as _;
+    use nurt_contracts::log::LogStore as _;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::RecordingJournal;
+    use nurt_testkit::log::RecordingLog;
     use nurt_testkit::vfs::VirtualFs;
 
     let dir = tempfile::tempdir().unwrap();
     let vfs = Arc::new(VirtualFs::default());
     vfs.create_dir_all(&AbsPath::new(dir.path()).unwrap())
         .unwrap();
-    let journal = RecordingJournal::new(vfs.clone());
+    let log = RecordingLog::new(vfs.clone());
     let file = dir.path().join("nurt").join("known_hosts");
     let addition = HostKeyAddition {
         file: file.clone(),
@@ -837,7 +837,7 @@ fn record_host_key_creates_the_file_and_its_directory() {
         host: "[git.example.com]:2222".to_owned(),
         fingerprint: "SHA256:test".to_owned(),
     };
-    let mut tx = journal.begin(begin_request("git.fetch"));
+    let mut tx = log.begin(begin_request("git.fetch"));
     record_host_key(tx.as_mut(), &addition).unwrap();
     tx.commit().unwrap();
     let written = vfs.read_file(&AbsPath::new(&file).unwrap()).unwrap();
@@ -847,9 +847,9 @@ fn record_host_key_creates_the_file_and_its_directory() {
 #[test]
 fn record_host_key_appends_after_an_unterminated_line() {
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::JournalStore as _;
+    use nurt_contracts::log::LogStore as _;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::RecordingJournal;
+    use nurt_testkit::log::RecordingLog;
     use nurt_testkit::vfs::VirtualFs;
 
     let dir = tempfile::tempdir().unwrap();
@@ -863,14 +863,14 @@ fn record_host_key_appends_after_an_unterminated_line() {
         b"old.example.com ssh-ed25519 AAAA",
     )
     .unwrap();
-    let journal = RecordingJournal::new(vfs.clone());
+    let log = RecordingLog::new(vfs.clone());
     let addition = HostKeyAddition {
         file: file.clone(),
         line: "new.example.com ssh-ed25519 BBBB".to_owned(),
         host: "new.example.com".to_owned(),
         fingerprint: "SHA256:test".to_owned(),
     };
-    let mut tx = journal.begin(begin_request("git.fetch"));
+    let mut tx = log.begin(begin_request("git.fetch"));
     record_host_key(tx.as_mut(), &addition).unwrap();
     tx.commit().unwrap();
     let written = vfs.read_file(&AbsPath::new(&file).unwrap()).unwrap();

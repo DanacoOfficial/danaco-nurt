@@ -34,7 +34,7 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, FileMeta, Follow, Fs, FsErrorKind, LinkKind, MetaChange, SpecialKind,
     SpecialNode,
 };
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -698,14 +698,14 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::env::Clock;
-    use nurt_contracts::journal::{JournalStore, Mutation, TargetAction};
+    use nurt_contracts::log::{LogStore, Mutation, TargetAction};
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::write::Work;
@@ -746,11 +746,12 @@ mod tests {
         run_in(test, &test.ctx(), args)
     }
 
+    /// Plans and applies the command in the context `ctx` in a log transaction and returns the changes, the notable codes and the bulk flag.
     fn run_in(test: &TestContext, ctx: &ExecCtx, args: &BoundArgs) -> Result<Run> {
         let plan = Create.plan(args, StageInput::none(), ctx)?;
         let notable = plan.notable.iter().map(|entry| entry.code).collect();
         let bulk = plan.bulk;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let changes = Create.apply(args, plan, tx.as_mut(), ctx)?.changes;
         tx.commit()?;
         Ok(Run {
@@ -767,18 +768,19 @@ mod tests {
             .kind
     }
 
+    /// Checks that the transaction declared at least one target and that every declared target was applied successfully.
     fn assert_every_change_declared(test: &TestContext) {
-        let calls = test.journal().calls();
+        let calls = test.log().calls();
         let declared: usize = calls
             .iter()
             .map(|call| match call {
-                JournalCall::Preserve { targets, .. } => targets.len(),
+                LogCall::Preserve { targets, .. } => targets.len(),
                 _ => 0,
             })
             .sum();
         let applied = calls
             .iter()
-            .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+            .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
             .count();
         assert!(declared > 0);
         assert_eq!(declared, applied);
@@ -804,13 +806,14 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Checks that missing parents fail without parents.
     #[test]
     fn missing_parents_fail_without_parents() {
         let test = TestContext::new();
         let given = set(args(&["/data/a"], "directory"), PARENTS, Value::Bool(false));
         let error = run(&test, &given).unwrap_err();
         assert_eq!(error.code(), ErrorCode::NotFound);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -833,6 +836,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&abs("/data/a.txt")).unwrap(), b"kept");
     }
 
+    /// Checks that existing entries fail with on exists error or another kind.
     #[test]
     fn existing_entries_fail_with_on_exists_error_or_another_kind() {
         let (test, _) = with_file("/data/a.txt", b"kept");
@@ -848,7 +852,7 @@ mod tests {
         let other_kind = run(&test, &args(&["/data/a.txt"], "directory")).unwrap_err();
         assert_eq!(other_kind.code(), ErrorCode::Exists);
         assert!(other_kind.message.contains("is a file"));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]
@@ -887,6 +891,7 @@ mod tests {
         assert_eq!(kind_of(&test, "/data/link"), FileKind::Symlink);
     }
 
+    /// Checks that a path given twice with a unicode name is rejected.
     #[test]
     fn a_path_given_twice_with_a_unicode_name_is_rejected() {
         let test = TestContext::new();
@@ -896,7 +901,7 @@ mod tests {
             run(&test, &given).unwrap_err().code(),
             ErrorCode::ParamConflict
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         let once = run(&test, &args(&[name], "directory")).unwrap();
         assert_eq!(once.changes.len(), 2);
     }
@@ -1044,6 +1049,7 @@ mod tests {
         assert_eq!(last.action, ChangeAction::Create);
     }
 
+    /// Checks that invalid combinations are rejected.
     #[test]
     fn invalid_combinations_are_rejected() {
         let test = TestContext::new();
@@ -1086,7 +1092,7 @@ mod tests {
             plan(&args(&["/data/a", "/data/a"], "file")),
             ErrorCode::ParamConflict
         );
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
     #[test]

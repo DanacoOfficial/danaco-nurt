@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, Fs};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, MutationTx, PreserveMode, TargetAction, TargetPath, TargetSpec,
 };
 use nurt_contracts::report::Irreversible;

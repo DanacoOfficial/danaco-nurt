@@ -36,7 +36,7 @@ use nurt_contracts::stage::{ExecStep, StageImpl};
 use nurt_contracts::value::{Instant, Record, RecordKind, Value};
 use nurt_exec::{Executor, Outcome};
 use nurt_plan::Plan;
-use nurt_testkit::journal::TxState;
+use nurt_testkit::log::TxState;
 
 const MEGABYTE: u64 = 1_000_000;
 const NANOS_PER_SECOND: i64 = 1_000_000_000;
@@ -149,7 +149,7 @@ fn removes_the_listed_files_in_one_operation() {
     let outcome = run(&plan, &env);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(world.begins(), 1);
-    assert_eq!(world.journal.transactions()[0].state, TxState::Committed);
+    assert_eq!(world.log.transactions()[0].state, TxState::Committed);
     for name in ["a.tmp", "b.tmp", "c.tmp"] {
         assert!(!world.exists(&format!("/data/{name}")));
     }
@@ -180,7 +180,7 @@ fn previews_the_removal_without_changing_files() {
 
 fn committed_transactions(world: &World) -> usize {
     world
-        .journal
+        .log
         .transactions()
         .iter()
         .filter(|transaction| transaction.state == TxState::Committed)

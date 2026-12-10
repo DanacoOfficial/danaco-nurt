@@ -22,7 +22,7 @@ use std::time::Duration;
 use nurt_contracts::envelope as contract;
 use nurt_contracts::error::AbiStatus;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_core::config::ConfigSources;
 use nurt_core::events::{DeliveredEvent, EventListener};
@@ -306,7 +306,7 @@ impl fmt::Debug for Embedded {
 ///
 /// let embedded = Embedded::builder()
 ///     .isolated_configuration()
-///     .config(json!({"journal": {"max_ops": 50}}))
+///     .config(json!({"nurt-log": {"max_ops": 50}}))
 ///     .session("review-42")
 ///     .without_state_dir()
 ///     .open()?;

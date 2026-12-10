@@ -23,9 +23,9 @@ use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::config::{ConfigLayer, ConfigLevel, StepLimit};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, Fs as _, FsWrite as _, RenameMode, ScopePurpose, VolumeInfo};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, EntryState, ExpiredEntry, ExpiryReason, FileOp, HistoryQuery, InactiveReason,
-    JournalStore, LimitsRequest, LimitsScope, OnConflict, OpHandle, OpId, OpKind, OpState,
+    LogStore, LimitsRequest, LimitsScope, OnConflict, OpHandle, OpId, OpKind, OpState,
     PinRequest, PurgeRequest, PurgeSelector, RedoRequest, SessionId, UndoRequest, UndoSelector,
     apply_ops,
 };
@@ -35,9 +35,9 @@ use nurt_fs::mem::{MemFs, VolumeSpec};
 use serde_json::{Value, json};
 
 use super::test_support::TestAdmission;
-use super::{EntryCatalog, Journal, JournalBuilder, JournalLocation, VolumeJournals, scope};
+use super::{EntryCatalog, Log, LogBuilder, TrashLocation, VolumeTrashes, scope};
 use crate::ConfiguredLimits;
-use crate::layout::{self, JournalLayout, StateLayout};
+use crate::layout::{self, TrashLayout, StateLayout};
 use crate::manifest::{self, IndexRow, StateRecord};
 
 const HOME: &str = "/home";
@@ -57,28 +57,28 @@ fn path(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
 
-fn journal_root() -> AbsPath {
+fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
 
-fn journal_layout() -> JournalLayout {
-    JournalLayout::new(journal_root())
+fn trash_layout() -> TrashLayout {
+    TrashLayout::new(trash_root())
 }
 
 /// Journal directory of the volume `/home` only.
-struct HomeJournal;
+struct HomeTrash;
 
-impl VolumeJournals for HomeJournal {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for HomeTrash {
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == path(HOME) {
-            JournalLocation::Active(journal_root())
+            TrashLocation::Active(trash_root())
         } else {
-            JournalLocation::Inactive(InactiveReason::NoAnchor)
+            TrashLocation::Inactive(InactiveReason::NoAnchor)
         }
     }
 
     fn active(&self) -> Vec<AbsPath> {
-        vec![journal_root()]
+        vec![trash_root()]
     }
 }
 
@@ -86,17 +86,17 @@ impl VolumeJournals for HomeJournal {
 /// previous content of the volumes that hold no trash.
 struct HomeTrashWithFallback(VolumeInfo);
 
-impl VolumeJournals for HomeTrashWithFallback {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
-        HomeJournal.locate(volume)
+impl VolumeTrashes for HomeTrashWithFallback {
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
+        HomeTrash.locate(volume)
     }
 
     fn fallback(&self, _volume: &VolumeInfo) -> Option<(VolumeInfo, AbsPath)> {
-        Some((self.0.clone(), journal_root()))
+        Some((self.0.clone(), trash_root()))
     }
 
     fn active(&self) -> Vec<AbsPath> {
-        HomeJournal.active()
+        HomeTrash.active()
     }
 }
 
@@ -179,12 +179,12 @@ impl Env {
             .volume(VolumeSpec::posix(path(HOME)))
             .build()
             .unwrap();
-        for dir in journal_layout().structure().unwrap() {
+        for dir in trash_layout().structure().unwrap() {
             fs.seed_dir(&dir).unwrap();
         }
         fs.seed_dir(&path(STATE_DIR)).unwrap();
         fs.seed_dir(&path("/home/user/docs")).unwrap();
-        let values = json!({ "journal": settings });
+        let values = crate::retention::resolve::config_sections(settings.clone());
         Self {
             fs: Arc::new(fs),
             clock,
@@ -197,20 +197,20 @@ impl Env {
         }
     }
 
-    fn builder(&self) -> JournalBuilder {
+    fn builder(&self) -> LogBuilder {
         self.builder_in(STATE_DIR)
     }
 
     /// Builder of the journal of the account whose state directory is
     /// `state_dir`; the journal directory of the volume is shared.
-    fn builder_in(&self, state_dir: &str) -> JournalBuilder {
+    fn builder_in(&self, state_dir: &str) -> LogBuilder {
         let limits =
             ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &path(state_dir)).unwrap();
-        JournalBuilder::new(
+        LogBuilder::new(
             self.fs.clone(),
             self.admission.clone(),
             self.clock.clone(),
-            Arc::new(HomeJournal),
+            Arc::new(HomeTrash),
             Arc::new(limits),
             path(state_dir),
         )
@@ -218,22 +218,22 @@ impl Env {
     }
 
     /// Journal of a second account that works on the same volume.
-    fn other_account(&self) -> Journal {
+    fn other_account(&self) -> Log {
         self.fs.seed_dir(&path(OTHER_STATE_DIR)).unwrap();
         self.builder_in(OTHER_STATE_DIR).build().unwrap()
     }
 
-    fn journal(&self) -> Journal {
+    fn log(&self) -> Log {
         self.builder().build().unwrap()
     }
 
     /// Store whose volumes without a trash keep their previous content in
     /// the trash of `/home`.
-    fn trash_with_fallback(&self) -> Journal {
+    fn trash_with_fallback(&self) -> Log {
         let home = self.fs.volume(&path(HOME)).unwrap();
         let limits =
             ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &path(STATE_DIR)).unwrap();
-        JournalBuilder::new(
+        LogBuilder::new(
             self.fs.clone(),
             self.admission.clone(),
             self.clock.clone(),
@@ -247,12 +247,12 @@ impl Env {
     }
 
     /// Journal whose process stops at the first pass of `point`.
-    fn crashing_at(&self, point: FailPoint) -> Journal {
+    fn crashing_at(&self, point: FailPoint) -> Log {
         self.crashing_at_target(point, None)
     }
 
     /// Journal that crashes when `point` is reached for the target `n`.
-    fn crashing_at_target(&self, point: FailPoint, n: Option<u32>) -> Journal {
+    fn crashing_at_target(&self, point: FailPoint, n: Option<u32>) -> Log {
         let rule = FailRule {
             point,
             n,
@@ -281,14 +281,14 @@ impl Env {
     }
 
     fn state(&self, op: u64) -> EntryState {
-        let entry = journal_layout().entry(OpId(op)).unwrap();
+        let entry = trash_layout().entry(OpId(op)).unwrap();
         manifest::read_state(self.fs.as_ref(), &entry.state().unwrap())
             .unwrap()
             .state
     }
 
     fn set_state(&self, op: u64, state: EntryState) {
-        let entry = journal_layout().entry(OpId(op)).unwrap();
+        let entry = trash_layout().entry(OpId(op)).unwrap();
         manifest::write_state(
             self.fs.as_ref(),
             &scope(OpId(op), ScopePurpose::Maintenance),
@@ -304,7 +304,7 @@ impl Env {
     }
 
     /// Journal that writes the user configuration file [`USER_CONFIG`].
-    fn journal_with_user_config(&self) -> Journal {
+    fn log_with_user_config(&self) -> Log {
         self.builder()
             .user_config(path(USER_CONFIG))
             .build()
@@ -336,8 +336,8 @@ impl Env {
     }
 }
 
-fn write(journal: &Journal, target: &AbsPath, content: &[u8]) -> OpHandle {
-    let mut tx = journal.begin(request("write"));
+fn write(log: &Log, target: &AbsPath, content: &[u8]) -> OpHandle {
+    let mut tx = log.begin(request("write"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::write(target.clone(), content.to_vec())],
@@ -351,11 +351,11 @@ fn build_fails_without_the_state_directory() {
     let env = Env::new(&json!({}));
     let limits =
         ConfiguredLimits::new(&env.layers, false, env.fs.clone(), &path(STATE_DIR)).unwrap();
-    let error = JournalBuilder::new(
+    let error = LogBuilder::new(
         env.fs.clone(),
         env.admission.clone(),
         env.clock.clone(),
-        Arc::new(HomeJournal),
+        Arc::new(HomeTrash),
         Arc::new(limits),
         path("/home/user/missing"),
     )
@@ -370,9 +370,9 @@ fn an_incremental_transaction_preserves_after_its_first_change_and_is_one_entry(
     let env = Env::new(&json!({}));
     let first = env.seed(NOTES, b"one");
     let second = env.seed(OTHER_FILE, b"two");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     apply_ops(
         tx.as_mut(),
@@ -389,9 +389,9 @@ fn an_incremental_transaction_preserves_after_its_first_change_and_is_one_entry(
     assert_eq!(env.read(&first), b"ONE");
     assert_eq!(env.read(&second), b"TWO");
     assert_eq!(handle.targets.len(), 2);
-    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+    assert_eq!(log.history(&HistoryQuery::default()).unwrap().len(), 1);
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&first), b"one");
     assert_eq!(env.read(&second), b"two");
 }
@@ -401,9 +401,9 @@ fn rolling_back_an_incremental_transaction_restores_every_target() {
     let env = Env::new(&json!({}));
     let first = env.seed(NOTES, b"one");
     let second = env.seed(OTHER_FILE, b"two");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     apply_ops(
         tx.as_mut(),
@@ -416,13 +416,13 @@ fn rolling_back_an_incremental_transaction_restores_every_target() {
     )
     .unwrap();
     let report = tx
-        .rollback(nurt_contracts::journal::RollbackReason::TargetFailed)
+        .rollback(nurt_contracts::log::RollbackReason::TargetFailed)
         .unwrap();
     assert!(report.failed.is_empty());
     assert_eq!(env.read(&first), b"one");
     assert_eq!(env.read(&second), b"two");
     assert!(
-        journal
+        log
             .history(&HistoryQuery::default())
             .unwrap()
             .is_empty()
@@ -434,9 +434,9 @@ fn a_transaction_that_is_not_incremental_refuses_to_preserve_after_a_change() {
     let env = Env::new(&json!({}));
     let first = env.seed(NOTES, b"one");
     let second = env.seed(OTHER_FILE, b"two");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("write"));
+    let mut tx = log.begin(request("write"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::write(first.clone(), b"ONE".to_vec())],
@@ -479,12 +479,12 @@ fn an_incremental_transaction_interrupted_at_each_point_is_rolled_back_by_recove
         assert!(outcome.is_err(), "{point:?} {occurrence:?}");
         drop(crashed);
 
-        let journal = env.journal();
-        journal.recover().unwrap();
+        let log = env.log();
+        log.recover().unwrap();
         assert_eq!(env.read(&first), b"one", "{point:?} {occurrence:?}");
         assert_eq!(env.read(&second), b"two", "{point:?} {occurrence:?}");
         assert!(
-            layout::pending_entries(env.fs.as_ref(), &journal_layout())
+            layout::pending_entries(env.fs.as_ref(), &trash_layout())
                 .unwrap()
                 .is_empty(),
             "{point:?} {occurrence:?}"
@@ -493,7 +493,7 @@ fn an_incremental_transaction_interrupted_at_each_point_is_rolled_back_by_recove
 }
 
 /// Writes `content` to `target` in the open transaction.
-fn put(tx: &mut dyn nurt_contracts::journal::MutationTx, target: &AbsPath, content: &[u8]) {
+fn put(tx: &mut dyn nurt_contracts::log::MutationTx, target: &AbsPath, content: &[u8]) {
     apply_ops(tx, vec![FileOp::write(target.clone(), content.to_vec())]).unwrap();
 }
 
@@ -503,9 +503,9 @@ fn savepoints_nest_and_each_rollback_restores_only_its_own_changes() {
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
     let c = env.seed("/home/user/docs/third.txt", b"c0");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     put(tx.as_mut(), &a, b"a1");
     tx.savepoint();
@@ -520,7 +520,7 @@ fn savepoints_nest_and_each_rollback_restores_only_its_own_changes() {
     assert_eq!(env.read(&a), b"a1");
     let handle = tx.commit().unwrap();
     assert_eq!(handle.op, Some(OpId(1)));
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&a), b"a0");
     assert_eq!(env.read(&b), b"b0");
     assert_eq!(env.read(&c), b"c0");
@@ -531,9 +531,9 @@ fn releasing_an_inner_savepoint_keeps_the_outer_one() {
     let env = Env::new(&json!({}));
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     tx.savepoint();
     put(tx.as_mut(), &a, b"a1");
@@ -551,9 +551,9 @@ fn a_rolled_back_rename_is_not_restored_twice() {
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
     let moved = path("/home/user/docs/moved.txt");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     put(tx.as_mut(), &a, b"a1");
     tx.savepoint();
@@ -568,7 +568,7 @@ fn a_rolled_back_rename_is_not_restored_twice() {
     assert!(!env.exists(&moved));
     // A later rollback of the whole transaction does not touch it again.
     let report = tx
-        .rollback(nurt_contracts::journal::RollbackReason::TargetFailed)
+        .rollback(nurt_contracts::log::RollbackReason::TargetFailed)
         .unwrap();
     assert!(report.failed.is_empty(), "{:?}", report.failed);
     assert_eq!(env.read(&a), b"a0");
@@ -581,9 +581,9 @@ fn a_committed_entry_with_a_rolled_back_rename_undoes_cleanly() {
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
     let moved = path("/home/user/docs/moved.txt");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("steps"));
+    let mut tx = log.begin(request("steps"));
     tx.allow_incremental();
     put(tx.as_mut(), &a, b"a1");
     tx.savepoint();
@@ -594,7 +594,7 @@ fn a_committed_entry_with_a_rolled_back_rename_undoes_cleanly() {
     .unwrap();
     tx.rollback_to_savepoint().unwrap();
     tx.commit().unwrap();
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&a), b"a0");
     assert_eq!(env.read(&b), b"b0");
     assert!(!env.exists(&moved));
@@ -604,28 +604,28 @@ fn a_committed_entry_with_a_rolled_back_rename_undoes_cleanly() {
 fn write_is_listed_undone_and_redone() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let journal = env.journal();
+    let log = env.log();
 
-    let handle = write(&journal, &notes, b"final");
+    let handle = write(&log, &notes, b"final");
     assert_eq!(handle.op, Some(OpId(1)));
     assert_eq!(env.read(&notes), b"final");
-    let history = journal.history(&HistoryQuery::default()).unwrap();
+    let history = log.history(&HistoryQuery::default()).unwrap();
     assert_eq!(
         history.iter().map(|record| record.id).collect::<Vec<_>>(),
         [1]
     );
-    assert_eq!(journal.details(OpId(1)).unwrap().items.len(), 1);
+    assert_eq!(log.details(OpId(1)).unwrap().items.len(), 1);
 
-    let undone = journal.undo(&undo_last()).unwrap();
+    let undone = log.undo(&undo_last()).unwrap();
     assert_eq!(undone.sources, [OpId(1)]);
     assert_eq!(env.read(&notes), b"draft");
     let source = HistoryQuery {
         id: Some(OpId(1)),
         ..HistoryQuery::default()
     };
-    assert_eq!(journal.history(&source).unwrap()[0].state, OpState::Undone);
+    assert_eq!(log.history(&source).unwrap()[0].state, OpState::Undone);
 
-    let redone = journal
+    let redone = log
         .redo(&RedoRequest {
             undo_entry: Some(undone.entry),
             session: None,
@@ -634,7 +634,7 @@ fn write_is_listed_undone_and_redone() {
         .unwrap();
     assert!(redone.entry > undone.entry);
     assert_eq!(env.read(&notes), b"final");
-    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 3);
+    assert_eq!(log.history(&HistoryQuery::default()).unwrap().len(), 3);
 }
 
 #[test]
@@ -651,16 +651,16 @@ fn recover_rolls_back_an_operation_interrupted_by_a_crash() {
     drop(tx);
     drop(crashed);
 
-    let journal = env.journal();
-    let report = journal.recover().unwrap();
+    let log = env.log();
+    let report = log.recover().unwrap();
     assert_eq!(report.rolled_back, [OpId(1)]);
     assert_eq!(env.read(&notes), b"draft");
     assert!(
-        layout::pending_entries(env.fs.as_ref(), &journal_layout())
+        layout::pending_entries(env.fs.as_ref(), &trash_layout())
             .unwrap()
             .is_empty()
     );
-    assert!(write(&journal, &notes, b"again").op.is_some());
+    assert!(write(&log, &notes, b"again").op.is_some());
     assert_eq!(env.read(&notes), b"again");
 }
 
@@ -680,9 +680,9 @@ fn first_transaction_recovers_interrupted_entries() {
     drop(tx);
     drop(crashed);
 
-    let journal = env.journal();
+    let log = env.log();
     let other = env.seed("/home/user/docs/other.txt", b"other");
-    assert!(write(&journal, &other, b"changed").op.is_some());
+    assert!(write(&log, &other, b"changed").op.is_some());
     assert_eq!(env.read(&notes), b"draft");
     assert_eq!(env.state(1), EntryState::Undone);
 }
@@ -691,44 +691,44 @@ fn first_transaction_recovers_interrupted_entries() {
 fn recover_completes_the_source_update_of_an_interrupted_undo() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let journal = env.journal();
-    write(&journal, &notes, b"final");
-    let undone = journal.undo(&undo_last()).unwrap();
+    let log = env.log();
+    write(&log, &notes, b"final");
+    let undone = log.undo(&undo_last()).unwrap();
     assert_eq!(env.state(1), EntryState::Undone);
-    drop(journal);
+    drop(log);
 
     env.set_state(1, EntryState::Committed);
-    let marker = journal_layout().pending(undone.entry).unwrap();
+    let marker = trash_layout().pending(undone.entry).unwrap();
     env.fs.seed_file(&marker, b"").unwrap();
 
-    let journal = env.journal();
-    journal.recover().unwrap();
+    let log = env.log();
+    log.recover().unwrap();
     assert_eq!(env.state(1), EntryState::Undone);
     assert!(!env.exists(&marker));
     assert_eq!(env.read(&notes), b"draft");
 }
 
 /// Journal with the operations 1, 2 and 3, each writing its own file.
-fn three_operations(env: &Env) -> Journal {
-    let journal = env.journal();
+fn three_operations(env: &Env) -> Log {
+    let log = env.log();
     for (n, name) in ["a", "b", "c"].into_iter().enumerate() {
         let target = env.seed(&format!("/home/user/docs/{name}.txt"), name.as_bytes());
         assert_eq!(
-            write(&journal, &target, b"new").op,
+            write(&log, &target, b"new").op,
             Some(OpId(u64::try_from(n).unwrap() + 1))
         );
     }
-    journal
+    log
 }
 
 #[test]
 fn status_and_limits_follow_the_retention_limits() {
     let env = Env::new(&json!({}));
-    let journal = three_operations(&env);
-    let state = journal.status(None).unwrap().remove(0);
+    let log = three_operations(&env);
+    let state = log.status(None).unwrap().remove(0);
     assert_eq!(state.volume, path(HOME));
     assert_eq!((state.entries_total, state.entries_available), (3, 3));
-    let unused = journal.status(Some(&path("/srv"))).unwrap();
+    let unused = log.status(Some(&path("/srv"))).unwrap();
     assert_eq!(unused.len(), 1);
     assert_eq!(unused[0].volume, path("/"));
     assert_eq!(
@@ -736,31 +736,31 @@ fn status_and_limits_follow_the_retention_limits() {
         (0, 0)
     );
 
-    let preview = journal.limits(&steps(2, true)).unwrap();
+    let preview = log.limits(&steps(2, true)).unwrap();
     assert!(!preview.applied);
     assert_eq!(ids(&preview.expiring), [1]);
-    assert_eq!(journal.status(None).unwrap()[0].entries_available, 3);
-    let lowered = journal.limits(&steps(2, false)).unwrap();
+    assert_eq!(log.status(None).unwrap()[0].entries_available, 3);
+    let lowered = log.limits(&steps(2, false)).unwrap();
     assert!(lowered.applied);
     assert_eq!(ids(&lowered.expiring), [1]);
-    assert_eq!(journal.status(None).unwrap()[0].entries_available, 2);
+    assert_eq!(log.status(None).unwrap()[0].entries_available, 2);
 }
 
 #[test]
 fn purge_releases_selected_entries_and_sweep_finds_nothing_more() {
     let env = Env::new(&json!({}));
-    let journal = three_operations(&env);
-    let purged = journal
+    let log = three_operations(&env);
+    let purged = log
         .purge(&PurgeRequest {
             volume: None,
             selector: PurgeSelector::Ids(vec![OpId(2)]),
-            scope: nurt_contracts::journal::JournalScope::AllAccounts,
+            scope: nurt_contracts::log::LogScope::AllAccounts,
             session: None,
         })
         .unwrap();
     assert_eq!(ids(&purged.released), [2]);
-    assert!(journal.sweep().unwrap().expired.is_empty());
-    let state = journal.status(None).unwrap().remove(0);
+    assert!(log.sweep().unwrap().expired.is_empty());
+    let state = log.status(None).unwrap().remove(0);
     assert_eq!(state.entries_available, 2);
     assert_eq!(state.oldest.map(|oldest| oldest.op), Some(OpId(1)));
 }
@@ -769,9 +769,9 @@ fn purge_releases_selected_entries_and_sweep_finds_nothing_more() {
 fn pin_reports_changed_and_unavailable_entries() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let journal = env.journal();
-    write(&journal, &notes, b"final");
-    let pinned = journal
+    let log = env.log();
+    write(&log, &notes, b"final");
+    let pinned = log
         .pin(&PinRequest {
             ids: vec![OpId(1), OpId(9)],
             release: false,
@@ -782,7 +782,7 @@ fn pin_reports_changed_and_unavailable_entries() {
         (ids(&pinned.changed), ids(&pinned.not_available)),
         (vec![1], vec![9])
     );
-    let record = journal
+    let record = log
         .history(&HistoryQuery {
             id: Some(OpId(1)),
             ..HistoryQuery::default()
@@ -790,7 +790,7 @@ fn pin_reports_changed_and_unavailable_entries() {
         .unwrap()
         .remove(0);
     assert!(record.pinned);
-    let released = journal
+    let released = log
         .pin(&PinRequest {
             ids: vec![OpId(1)],
             release: true,
@@ -803,20 +803,20 @@ fn pin_reports_changed_and_unavailable_entries() {
 #[test]
 fn space_requires_a_space_reporter() {
     let env = Env::new(&json!({}));
-    let error = env.journal().space(None).unwrap_err();
+    let error = env.log().space(None).unwrap_err();
     assert_eq!(error.code, ErrorCode::ServiceNotRunning);
 }
 
 #[test]
 fn catalog_lists_entries_with_held_bytes_and_overdue_limits() {
     let env = Env::new(&json!({ "max_ops": 1 }));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"aaaa");
     let b = env.seed("/home/user/docs/b.txt", b"bbbbbb");
-    write(&journal, &a, b"A");
-    write(&journal, &b, b"B");
+    write(&log, &a, b"A");
+    write(&log, &b, b"B");
 
-    let mut entries = journal.entries(&env.home()).unwrap();
+    let mut entries = log.entries(&env.home()).unwrap();
     entries.sort_by_key(|entry| entry.op);
     assert_eq!(
         entries.iter().map(|entry| entry.op.0).collect::<Vec<_>>(),
@@ -831,12 +831,12 @@ fn catalog_lists_entries_with_held_bytes_and_overdue_limits() {
     assert_eq!(entries[0].overdue, Some(ExpiryReason::Ops));
     assert_eq!(entries[1].overdue, None);
 
-    let items = journal.held_items(&env.home(), OpId(1)).unwrap();
+    let items = log.held_items(&env.home(), OpId(1)).unwrap();
     assert_eq!(items.len(), 1);
     assert!(env.exists(&items[0].data));
-    let error = journal.held_items(&env.home(), OpId(7)).unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
-    let error = journal
+    let error = log.held_items(&env.home(), OpId(7)).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogNoop);
+    let error = log
         .entries(&env.fs.volume(&path("/")).unwrap().id)
         .unwrap_err();
     assert_eq!(error.code, ErrorCode::NotFound);
@@ -845,57 +845,57 @@ fn catalog_lists_entries_with_held_bytes_and_overdue_limits() {
 #[test]
 fn catalog_releases_items_under_the_entry_lock() {
     let env = Env::new(&json!({}));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"aaaa");
-    write(&journal, &a, b"A");
+    write(&log, &a, b"A");
     let home = env.home();
 
-    let lock = journal.lock_entry(&home, OpId(1)).unwrap();
-    let error = journal.lock_entry(&home, OpId(1)).err().unwrap();
+    let lock = log.lock_entry(&home, OpId(1)).unwrap();
+    let error = log.lock_entry(&home, OpId(1)).err().unwrap();
     assert_eq!(error.code, ErrorCode::InUse);
-    let item = journal.held_items(&home, OpId(1)).unwrap().remove(0);
-    journal
+    let item = log.held_items(&home, OpId(1)).unwrap().remove(0);
+    log
         .mark_released(&home, OpId(1), &[item.index])
         .unwrap();
-    let marker = journal_layout().pending(OpId(1)).unwrap();
+    let marker = trash_layout().pending(OpId(1)).unwrap();
     assert!(env.exists(&marker));
     assert_eq!(env.state(1), EntryState::Partial);
     env.fs
         .remove_file(&scope(OpId(1), ScopePurpose::Reclaim), &item.data)
         .unwrap();
-    journal.finish_release(&home, OpId(1)).unwrap();
+    log.finish_release(&home, OpId(1)).unwrap();
     assert!(!env.exists(&marker));
     drop(lock);
 
-    let entry = journal.entries(&home).unwrap().remove(0);
+    let entry = log.entries(&home).unwrap().remove(0);
     assert_eq!((entry.state, entry.bytes), (EntryState::Partial, 0));
-    assert!(journal.held_items(&home, OpId(1)).unwrap().is_empty());
-    journal.recover().unwrap();
+    assert!(log.held_items(&home, OpId(1)).unwrap().is_empty());
+    log.recover().unwrap();
     assert_eq!(env.state(1), EntryState::Partial);
 }
 
 #[test]
 fn catalog_reclaims_a_whole_entry_and_leaves_a_tombstone() {
     let env = Env::new(&json!({}));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"aaaa");
-    write(&journal, &a, b"A");
+    write(&log, &a, b"A");
     let home = env.home();
 
-    let lock = journal.lock_entry(&home, OpId(1)).unwrap();
-    let paths = journal
+    let lock = log.lock_entry(&home, OpId(1)).unwrap();
+    let paths = log
         .begin_reclaim(&home, OpId(1), ExpiryReason::Space)
         .unwrap();
-    assert_eq!(paths.entry, *journal_layout().entry(OpId(1)).unwrap().dir());
+    assert_eq!(paths.entry, *trash_layout().entry(OpId(1)).unwrap().dir());
     assert!(!env.exists(&paths.reap));
     let reclaim = scope(OpId(1), ScopePurpose::Reclaim);
     env.fs
         .rename(&reclaim, &paths.entry, &paths.reap, RenameMode::NoReplace)
         .unwrap();
-    let reaped = journal.entries(&home).unwrap().remove(0);
+    let reaped = log.entries(&home).unwrap().remove(0);
     assert_eq!(reaped.state, EntryState::Expiring);
     env.fs.remove_tree(&reclaim, &paths.reap, 1).unwrap();
-    let expired = journal.complete_reclaim(&home, OpId(1)).unwrap();
+    let expired = log.complete_reclaim(&home, OpId(1)).unwrap();
     drop(lock);
 
     assert_eq!(
@@ -905,14 +905,14 @@ fn catalog_reclaims_a_whole_entry_and_leaves_a_tombstone() {
             reason: ExpiryReason::Space
         }
     );
-    assert!(env.exists(&journal_layout().tomb(OpId(1)).unwrap()));
-    assert!(journal.entries(&home).unwrap().is_empty());
-    assert_eq!(journal.complete_reclaim(&home, OpId(1)).unwrap(), expired);
-    let error = journal
+    assert!(env.exists(&trash_layout().tomb(OpId(1)).unwrap()));
+    assert!(log.entries(&home).unwrap().is_empty());
+    assert_eq!(log.complete_reclaim(&home, OpId(1)).unwrap(), expired);
+    let error = log
         .begin_reclaim(&home, OpId(1), ExpiryReason::Space)
         .unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
-    let record = journal.history(&HistoryQuery::default()).unwrap().remove(0);
+    assert_eq!(error.code, ErrorCode::LogNoop);
+    let record = log.history(&HistoryQuery::default()).unwrap().remove(0);
     assert_eq!(record.state, OpState::Expired);
 }
 
@@ -924,15 +924,15 @@ fn recover_expires_overdue_entries_after_the_recovery() {
     let notes = env.seed(NOTES, b"draft");
     env.interrupt(&notes);
 
-    let journal = env.journal();
-    let report = journal.recover().unwrap();
+    let log = env.log();
+    let report = log.recover().unwrap();
     assert_eq!(report.rolled_back, [OpId(4)]);
     assert_eq!(ids(&report.expired), [1, 2, 3]);
     assert_eq!(env.read(&notes), b"draft");
     for op in 1..=3 {
-        assert!(env.exists(&journal_layout().tomb(OpId(op)).unwrap()));
+        assert!(env.exists(&trash_layout().tomb(OpId(op)).unwrap()));
     }
-    let again = journal.recover().unwrap();
+    let again = log.recover().unwrap();
     assert!(again.rolled_back.is_empty() && again.expired.is_empty());
 }
 
@@ -940,55 +940,55 @@ fn recover_expires_overdue_entries_after_the_recovery() {
 fn first_transaction_recovers_without_expiring_overdue_entries() {
     let env = Env::new(&json!({}));
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&env.journal(), &a, b"A");
+    write(&env.log(), &a, b"A");
     env.clock.advance(PAST_AGE_LIMIT);
     let notes = env.seed(NOTES, b"draft");
     env.interrupt(&notes);
 
-    let journal = env.journal();
+    let log = env.log();
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    assert_eq!(write(&journal, &b, b"B").op, Some(OpId(3)));
+    assert_eq!(write(&log, &b, b"B").op, Some(OpId(3)));
     assert_eq!(env.read(&notes), b"draft");
     assert_eq!(env.state(1), EntryState::Committed);
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
 }
 
 #[test]
 fn recover_reports_the_recovery_when_the_expiry_pass_fails() {
     let env = Env::new(&json!({}));
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&env.journal(), &a, b"A");
+    write(&env.log(), &a, b"A");
     env.clock.advance(PAST_AGE_LIMIT);
 
     let crashed = env.crashing_at(FailPoint::ReclaimMoved);
     let error = crashed.recover().unwrap_err();
     assert!(error.details.contains_key("recovered"), "{error:?}");
     drop(crashed);
-    env.journal().recover().unwrap();
+    env.log().recover().unwrap();
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    assert!(write(&env.journal(), &b, b"B").op.is_some());
+    assert!(write(&env.log(), &b, b"B").op.is_some());
 }
 
 #[test]
 fn recover_leaves_an_overdue_entry_to_a_later_pass_while_its_lock_is_held() {
     let env = Env::new(&json!({}));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
+    write(&log, &a, b"A");
     env.clock.advance(PAST_AGE_LIMIT);
 
-    let lock = journal.lock_entry(&env.home(), OpId(1)).unwrap();
-    assert!(journal.recover().unwrap().expired.is_empty());
+    let lock = log.lock_entry(&env.home(), OpId(1)).unwrap();
+    assert!(log.recover().unwrap().expired.is_empty());
     assert_eq!(env.state(1), EntryState::Committed);
     drop(lock);
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    assert_eq!(write(&journal, &b, b"B").op, Some(OpId(2)));
+    assert_eq!(write(&log, &b, b"B").op, Some(OpId(2)));
 }
 
 /// Journal that repeats the expiry review of `recover` at most once per
 /// [`REVIEW_INTERVAL`].
-fn reviewing_journal(env: &Env) -> Journal {
+fn reviewing_log(env: &Env) -> Log {
     env.builder()
         .review_interval(REVIEW_INTERVAL)
         .build()
@@ -998,68 +998,68 @@ fn reviewing_journal(env: &Env) -> Journal {
 #[test]
 fn recover_does_not_repeat_the_review_within_the_review_interval() {
     let env = Env::new(&json!({}));
-    let journal = reviewing_journal(&env);
+    let log = reviewing_log(&env);
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
-    assert!(journal.recover().unwrap().expired.is_empty());
+    write(&log, &a, b"A");
+    assert!(log.recover().unwrap().expired.is_empty());
     assert!(env.exists(&path(STATE_DIR).join_name("review-stamp.json").unwrap()));
 
     env.clock.advance(PAST_AGE_LIMIT);
-    assert!(journal.recover().unwrap().expired.is_empty());
+    assert!(log.recover().unwrap().expired.is_empty());
     assert_eq!(env.state(1), EntryState::Committed);
 
     env.clock.advance(REVIEW_INTERVAL);
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
-    assert!(journal.recover().unwrap().expired.is_empty());
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
+    assert!(log.recover().unwrap().expired.is_empty());
 }
 
 #[test]
 fn recover_repeats_the_review_after_an_operation_of_the_account() {
     let env = Env::new(&json!({}));
-    let journal = reviewing_journal(&env);
+    let log = reviewing_log(&env);
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
-    journal.recover().unwrap();
+    write(&log, &a, b"A");
+    log.recover().unwrap();
     env.clock.advance(PAST_AGE_LIMIT);
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    write(&journal, &b, b"B");
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    write(&log, &b, b"B");
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
 }
 
 #[test]
 fn recover_repeats_the_review_after_a_reboot() {
     let env = Env::new(&json!({}));
-    let journal = reviewing_journal(&env);
+    let log = reviewing_log(&env);
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
-    journal.recover().unwrap();
+    write(&log, &a, b"A");
+    log.recover().unwrap();
     env.clock.advance(PAST_AGE_LIMIT);
-    assert!(journal.recover().unwrap().expired.is_empty());
+    assert!(log.recover().unwrap().expired.is_empty());
     env.clock.reboot(Duration::from_secs(1));
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
 }
 
 #[test]
 fn recover_reviews_at_every_call_without_a_review_interval() {
     let env = Env::new(&json!({}));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
-    assert!(journal.recover().unwrap().expired.is_empty());
+    write(&log, &a, b"A");
+    assert!(log.recover().unwrap().expired.is_empty());
     env.clock.advance(PAST_AGE_LIMIT);
-    assert_eq!(ids(&journal.recover().unwrap().expired), [1]);
+    assert_eq!(ids(&log.recover().unwrap().expired), [1]);
     assert!(!env.exists(&path(STATE_DIR).join_name("review-stamp.json").unwrap()));
 }
 
 #[test]
 fn sweep_does_not_consult_the_review_interval() {
     let env = Env::new(&json!({}));
-    let journal = reviewing_journal(&env);
+    let log = reviewing_log(&env);
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
-    journal.recover().unwrap();
+    write(&log, &a, b"A");
+    log.recover().unwrap();
     env.clock.advance(PAST_AGE_LIMIT);
-    let swept: Vec<OpId> = journal
+    let swept: Vec<OpId> = log
         .sweep()
         .unwrap()
         .expired
@@ -1072,29 +1072,29 @@ fn sweep_does_not_consult_the_review_interval() {
 #[test]
 fn a_commit_applies_the_limits_once_the_review_interval_has_passed() {
     let env = Env::new(&json!({}));
-    let journal = reviewing_journal(&env);
+    let log = reviewing_log(&env);
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
+    write(&log, &a, b"A");
     env.clock.advance(PAST_AGE_LIMIT);
     env.clock.advance(REVIEW_INTERVAL);
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    write(&journal, &b, b"B");
+    write(&log, &b, b"B");
     // The commit of the second change reviewed the first entry, which is
     // older than the age limit, so nothing is left for the sweep.
-    assert!(journal.sweep().unwrap().expired.is_empty());
+    assert!(log.sweep().unwrap().expired.is_empty());
 }
 
 #[test]
 fn a_commit_without_a_review_interval_leaves_the_limits_to_the_sweep() {
     let env = Env::new(&json!({}));
-    let journal = env.journal();
+    let log = env.log();
     let a = env.seed("/home/user/docs/a.txt", b"a");
-    write(&journal, &a, b"A");
+    write(&log, &a, b"A");
     env.clock.advance(PAST_AGE_LIMIT);
     let b = env.seed("/home/user/docs/b.txt", b"b");
-    write(&journal, &b, b"B");
+    write(&log, &b, b"B");
     assert_eq!(
-        ids(&journal
+        ids(&log
             .sweep()
             .unwrap()
             .expired
@@ -1108,15 +1108,15 @@ fn a_commit_without_a_review_interval_leaves_the_limits_to_the_sweep() {
 #[test]
 fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     let env = Env::new(&json!({}));
-    let original = "# account settings\n[journal]\nmax_age = \"1h\"\n";
+    let original = "# account settings\n[nurt-trash]\nmax_age = \"1h\"\n";
     let config = env.seed(USER_CONFIG, original.as_bytes());
-    let journal = env.journal_with_user_config();
+    let log = env.log_with_user_config();
     for name in ["a", "b", "c"] {
         let target = env.seed(&format!("/home/user/docs/{name}.txt"), name.as_bytes());
-        write(&journal, &target, b"new");
+        write(&log, &target, b"new");
     }
 
-    let outcome = journal.limits(&user_steps(2)).unwrap();
+    let outcome = log.limits(&user_steps(2)).unwrap();
     assert!(outcome.applied);
     assert_eq!(ids(&outcome.expiring), [1]);
     let limits = &outcome.effective[0].limits;
@@ -1124,7 +1124,7 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     assert_eq!(limits.max_ops.source, ConfigLevel::User);
     let written = String::from_utf8(env.read(&config)).unwrap();
     assert!(
-        written.starts_with("# account settings\n[journal]\n"),
+        written.starts_with("# account settings\n[nurt-trash]\n"),
         "{written}"
     );
     assert!(written.contains("max_age = \"1h\""), "{written}");
@@ -1133,7 +1133,7 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
     let row = env.index_row(OpId(4));
     assert_eq!(row.kind, OpKind::command("trash.limits"));
     assert!(!row.counts_as_step);
-    let undone = journal
+    let undone = log
         .undo(&UndoRequest {
             selector: UndoSelector::Op(OpId(4)),
             ..undo_last()
@@ -1146,15 +1146,15 @@ fn user_scope_writes_the_configuration_file_in_an_undoable_entry() {
 #[test]
 fn user_scope_creates_the_missing_configuration_directories() {
     let env = Env::new(&json!({}));
-    let journal = env.journal_with_user_config();
-    let outcome = journal.limits(&user_steps(5)).unwrap();
+    let log = env.log_with_user_config();
+    let outcome = log.limits(&user_steps(5)).unwrap();
     assert!(outcome.applied && outcome.expiring.is_empty());
     let written = String::from_utf8(env.read(&path(USER_CONFIG))).unwrap();
-    assert!(written.contains("[journal]"), "{written}");
+    assert!(written.contains("[nurt-log]"), "{written}");
     assert!(written.contains("max_ops = 5"), "{written}");
     assert!(!env.index_row(OpId(1)).counts_as_step);
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert!(!env.exists(&path(USER_CONFIG)));
     assert!(!env.exists(&path("/home/user/.config")));
 }
@@ -1162,7 +1162,7 @@ fn user_scope_creates_the_missing_configuration_directories() {
 #[test]
 fn user_scope_without_a_configuration_file_is_unsupported() {
     let env = Env::new(&json!({}));
-    let journal = three_operations(&env);
+    let log = three_operations(&env);
     for request in [
         user_steps(1),
         LimitsRequest {
@@ -1170,15 +1170,15 @@ fn user_scope_without_a_configuration_file_is_unsupported() {
             ..user_steps(1)
         },
     ] {
-        let error = journal.limits(&request).unwrap_err();
+        let error = log.limits(&request).unwrap_err();
         assert_eq!(error.code, ErrorCode::Unsupported);
         assert_eq!(
             error.message,
             "the trash has no user configuration file; configure its path or use scope: session"
         );
     }
-    assert_eq!(journal.status(None).unwrap()[0].entries_available, 3);
-    let report = journal
+    assert_eq!(log.status(None).unwrap()[0].entries_available, 3);
+    let report = log
         .limits(&LimitsRequest {
             steps: None,
             ..user_steps(1)
@@ -1195,15 +1195,15 @@ fn user_scope_without_a_configuration_file_is_unsupported() {
 fn undo_of_another_session_finds_nothing_to_undo() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let journal = env.journal();
-    write(&journal, &notes, b"final");
-    let error = journal
+    let log = env.log();
+    write(&log, &notes, b"final");
+    let error = log
         .undo(&UndoRequest {
             session: Some(SessionId("other".to_owned())),
             ..undo_last()
         })
         .unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
     assert_eq!(env.read(&notes), b"final");
     assert_eq!(env.state(1), EntryState::Committed);
 }
@@ -1212,13 +1212,13 @@ fn undo_of_another_session_finds_nothing_to_undo() {
 fn undo_is_redone_by_another_process_of_the_account() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let first = env.journal();
+    let first = env.log();
     write(&first, &notes, b"final");
     let undone = first.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&notes), b"draft");
     drop(first);
 
-    let second = env.journal();
+    let second = env.log();
     let redone = second
         .redo(&RedoRequest {
             undo_entry: None,
@@ -1240,7 +1240,7 @@ fn undo_interrupted_at_each_point_is_rolled_back_by_recovery_and_can_be_repeated
     ] {
         let env = Env::new(&json!({}));
         let notes = env.seed(NOTES, b"draft");
-        let first = env.journal();
+        let first = env.log();
         write(&first, &notes, b"final");
         drop(first);
 
@@ -1248,15 +1248,15 @@ fn undo_interrupted_at_each_point_is_rolled_back_by_recovery_and_can_be_repeated
         assert!(crashed.undo(&undo_last()).is_err(), "{point:?}");
         drop(crashed);
 
-        let journal = env.journal();
-        journal.recover().unwrap();
+        let log = env.log();
+        log.recover().unwrap();
         assert_eq!(env.read(&notes), b"final", "{point:?}");
         assert_eq!(env.state(1), EntryState::Committed, "{point:?}");
-        let interrupted = journal_layout().entry(OpId(2)).unwrap();
+        let interrupted = trash_layout().entry(OpId(2)).unwrap();
         if env.exists(&interrupted.state().unwrap()) {
             assert_eq!(env.state(2), EntryState::Undone, "{point:?}");
         }
-        let undone = journal.undo(&undo_last()).unwrap();
+        let undone = log.undo(&undo_last()).unwrap();
         assert_eq!(undone.sources, [OpId(1)], "{point:?}");
         assert_eq!(env.read(&notes), b"draft", "{point:?}");
     }
@@ -1266,9 +1266,9 @@ fn undo_interrupted_at_each_point_is_rolled_back_by_recovery_and_can_be_repeated
 fn undo_of_an_entry_with_a_damaged_manifest_reports_corruption_and_changes_nothing() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
-    let journal = env.journal();
-    write(&journal, &notes, b"final");
-    let entry = journal_layout().entry(OpId(1)).unwrap();
+    let log = env.log();
+    write(&log, &notes, b"final");
+    let entry = trash_layout().entry(OpId(1)).unwrap();
     manifest::write_atomic(
         env.fs.as_ref(),
         &scope(OpId(1), ScopePurpose::Maintenance),
@@ -1277,13 +1277,13 @@ fn undo_of_an_entry_with_a_damaged_manifest_reports_corruption_and_changes_nothi
         b"damaged",
     )
     .unwrap();
-    let error = journal
+    let error = log
         .undo(&UndoRequest {
             selector: UndoSelector::Op(OpId(1)),
             ..undo_last()
         })
         .unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalCorrupt);
+    assert_eq!(error.code, ErrorCode::LogCorrupt);
     assert_eq!(env.read(&notes), b"final");
 }
 
@@ -1292,7 +1292,7 @@ fn undo_without_a_number_leaves_the_entries_of_another_account_alone() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
     let other_file = env.seed(OTHER_FILE, b"theirs");
-    let mine = env.journal();
+    let mine = env.log();
     let theirs = env.other_account();
     write(&mine, &notes, b"final");
     let foreign = write(&theirs, &other_file, b"changed").op.unwrap();
@@ -1303,7 +1303,7 @@ fn undo_without_a_number_leaves_the_entries_of_another_account_alone() {
     assert_eq!(env.read(&notes), b"draft");
     assert_eq!(env.read(&other_file), b"changed");
     let error = mine.undo(&undo_last()).unwrap_err();
-    assert_eq!(error.code, ErrorCode::JournalNoop);
+    assert_eq!(error.code, ErrorCode::LogNoop);
     assert_eq!(env.read(&other_file), b"changed");
     assert_eq!(env.state(foreign.0), EntryState::Committed);
 }
@@ -1313,13 +1313,13 @@ fn history_and_undo_by_number_see_the_entries_of_the_account_only() {
     let env = Env::new(&json!({}));
     let notes = env.seed(NOTES, b"draft");
     let other_file = env.seed(OTHER_FILE, b"theirs");
-    let mine = env.journal();
+    let mine = env.log();
     let theirs = env.other_account();
     write(&mine, &notes, b"final");
     let foreign = write(&theirs, &other_file, b"changed").op.unwrap();
 
-    let listed = |journal: &Journal| {
-        journal
+    let listed = |log: &Log| {
+        log
             .history(&HistoryQuery::default())
             .unwrap()
             .iter()
@@ -1339,15 +1339,15 @@ fn history_and_undo_by_number_see_the_entries_of_the_account_only() {
 #[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
 #[test]
 fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
-    use nurt_contracts::journal::PreserveMode;
+    use nurt_contracts::log::PreserveMode;
     use nurt_contracts::report::Irreversible;
 
     let env = Env::new(&json!({}));
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("erase"));
+    let mut tx = log.begin(request("erase"));
     tx.allow_incremental();
     for target in [&a, &b] {
         let op = FileOp::remove(target.clone());
@@ -1391,8 +1391,8 @@ fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
         selector: UndoSelector::Op(op),
         ..undo_last()
     };
-    let error = journal.undo(&by_number).unwrap_err();
-    assert_eq!(error.code(), ErrorCode::JournalNoop);
+    let error = log.undo(&by_number).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::LogNoop);
     assert_eq!(
         error.problem.as_deref(),
         Some("not_kept_on_request"),
@@ -1404,8 +1404,8 @@ fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
         error.message
     );
     // The entry has nothing to restore, so the plain `undo` does not select it.
-    let error = journal.undo(&undo_last()).unwrap_err();
-    assert_eq!(error.code(), ErrorCode::JournalNoop);
+    let error = log.undo(&undo_last()).unwrap_err();
+    assert_eq!(error.code(), ErrorCode::LogNoop);
     assert!(!env.exists(&a));
     assert!(!env.exists(&b));
 }
@@ -1413,15 +1413,15 @@ fn an_erase_entry_keeps_nothing_marks_every_target_and_refuses_undo() {
 #[test]
 fn an_erase_unit_that_fails_is_dropped_and_the_others_stay_in_the_entry() {
     use nurt_contracts::fs::{Etag, FileId};
-    use nurt_contracts::journal::{Expect, PreserveMode};
+    use nurt_contracts::log::{Expect, PreserveMode};
 
     let env = Env::new(&json!({}));
     let a = env.seed(NOTES, b"a0");
     let b = env.seed(OTHER_FILE, b"b0");
     let c = env.seed("/home/user/docs/third.txt", b"c0");
-    let journal = env.journal();
+    let log = env.log();
 
-    let mut tx = journal.begin(request("erase"));
+    let mut tx = log.begin(request("erase"));
     tx.allow_incremental();
     let wrong = Etag {
         size: 99,
@@ -1471,11 +1471,11 @@ fn an_erase_unit_that_fails_is_dropped_and_the_others_stay_in_the_entry() {
 }
 
 #[test]
-fn only_the_erase_command_asks_the_journal_to_keep_nothing() {
+fn only_the_erase_command_asks_the_log_to_keep_nothing() {
     let env = Env::new(&json!({}));
     let a = env.seed(NOTES, b"a0");
-    let journal = env.journal();
-    let mut tx = journal.begin(request("remove"));
+    let log = env.log();
+    let mut tx = log.begin(request("remove"));
     let op = FileOp::remove(a.clone());
     let kept = tx.preserve(std::slice::from_ref(&op.target)).unwrap();
     assert!(kept[0].mode.is_preserved());
@@ -1483,7 +1483,7 @@ fn only_the_erase_command_asks_the_journal_to_keep_nothing() {
     tx.apply(kept[0].index, op.mutation).unwrap();
     let handle = tx.commit().unwrap();
     assert!(!handle.kind.is_erase());
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&a), b"a0");
 }
 
@@ -1496,15 +1496,15 @@ fn undo_restores_a_file_changed_on_a_volume_without_a_trash() {
     let env = Env::new(&json!({}));
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let target = env.seed("/scratch/a.txt", b"old");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let handle = write(&journal, &target, b"new");
+    let handle = write(&log, &target, b"new");
     assert_eq!(handle.op, Some(OpId(1)));
     assert!(handle.irreversible.iter().all(|entry| entry.path.is_none()));
     assert_eq!(env.read(&target), b"new");
-    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+    assert_eq!(log.history(&HistoryQuery::default()).unwrap().len(), 1);
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&target), b"old");
 }
 
@@ -1513,9 +1513,9 @@ fn undo_removes_a_file_created_on_a_volume_without_a_trash() {
     let env = Env::new(&json!({}));
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let target = path("/scratch/new.txt");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let mut tx = journal.begin(request("write"));
+    let mut tx = log.begin(request("write"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::create(target.clone(), b"created".to_vec())],
@@ -1523,9 +1523,9 @@ fn undo_removes_a_file_created_on_a_volume_without_a_trash() {
     .unwrap();
     tx.commit().unwrap();
     assert!(env.exists(&target));
-    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+    assert_eq!(log.history(&HistoryQuery::default()).unwrap().len(), 1);
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert!(!env.exists(&target));
 }
 
@@ -1534,14 +1534,14 @@ fn undo_restores_a_file_removed_on_a_volume_without_a_trash() {
     let env = Env::new(&json!({}));
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let target = env.seed("/scratch/gone.txt", b"kept");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let mut tx = journal.begin(request("remove"));
+    let mut tx = log.begin(request("remove"));
     apply_ops(tx.as_mut(), vec![FileOp::remove(target.clone())]).unwrap();
     tx.commit().unwrap();
     assert!(!env.exists(&target));
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&target), b"kept");
 }
 
@@ -1553,13 +1553,13 @@ fn a_volume_without_a_trash_and_without_a_fallback_is_kept_by_the_cascade() {
     let env = Env::new(&json!({}));
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let target = env.seed("/scratch/a.txt", b"old");
-    let journal = env.journal();
+    let log = env.log();
 
-    let handle = write(&journal, &target, b"new");
+    let handle = write(&log, &target, b"new");
     assert!(handle.irreversible.is_empty(), "{handle:?}");
-    assert_eq!(journal.history(&HistoryQuery::default()).unwrap().len(), 1);
+    assert_eq!(log.history(&HistoryQuery::default()).unwrap().len(), 1);
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&target), b"old");
 }
 
@@ -1569,9 +1569,9 @@ fn undo_restores_a_rename_over_a_file_on_a_volume_without_a_trash() {
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let from = env.seed("/scratch/a.txt", b"a");
     let to = env.seed("/scratch/b.txt", b"b");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let mut tx = journal.begin(request("move"));
+    let mut tx = log.begin(request("move"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::rename(from.clone(), to.clone(), true)],
@@ -1582,7 +1582,7 @@ fn undo_restores_a_rename_over_a_file_on_a_volume_without_a_trash() {
     assert!(!env.exists(&from));
     assert_eq!(env.read(&to), b"a");
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert_eq!(env.read(&to), b"b");
 }
@@ -1593,24 +1593,24 @@ fn redo_repeats_a_rename_over_a_file_on_a_volume_without_a_trash() {
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let from = env.seed("/scratch/a.txt", b"a");
     let to = env.seed("/scratch/b.txt", b"b");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let mut tx = journal.begin(request("move"));
+    let mut tx = log.begin(request("move"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::rename(from.clone(), to.clone(), true)],
     )
     .unwrap();
     tx.commit().unwrap();
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert_eq!(env.read(&to), b"b");
 
-    journal.redo(&redo_last()).unwrap();
+    log.redo(&redo_last()).unwrap();
     assert!(!env.exists(&from));
     assert_eq!(env.read(&to), b"a");
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert_eq!(env.read(&to), b"b");
 }
@@ -1621,9 +1621,9 @@ fn undo_restores_a_move_from_a_volume_without_a_trash() {
     env.fs.seed_dir(&path("/scratch")).unwrap();
     let from = env.seed("/scratch/a.txt", b"a");
     let to = path("/home/user/docs/a.txt");
-    let journal = env.trash_with_fallback();
+    let log = env.trash_with_fallback();
 
-    let mut tx = journal.begin(request("move"));
+    let mut tx = log.begin(request("move"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::rename(from.clone(), to.clone(), false)],
@@ -1633,7 +1633,7 @@ fn undo_restores_a_move_from_a_volume_without_a_trash() {
     assert!(!env.exists(&from));
     assert_eq!(env.read(&to), b"a");
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert!(!env.exists(&to));
 }
@@ -1641,24 +1641,24 @@ fn undo_restores_a_move_from_a_volume_without_a_trash() {
 /// Trash directories of both volumes, `/` and `/home`.
 struct BothTrashes;
 
-impl VolumeJournals for BothTrashes {
-    fn locate(&self, volume: &VolumeInfo) -> JournalLocation {
+impl VolumeTrashes for BothTrashes {
+    fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         if volume.mount == path(HOME) {
-            JournalLocation::Active(journal_root())
+            TrashLocation::Active(trash_root())
         } else {
-            JournalLocation::Active(path("/nurt.trash"))
+            TrashLocation::Active(path("/nurt.trash"))
         }
     }
 
     fn active(&self) -> Vec<AbsPath> {
-        vec![path("/nurt.trash"), journal_root()]
+        vec![path("/nurt.trash"), trash_root()]
     }
 }
 
 #[test]
 fn undo_restores_a_move_across_two_volumes_with_a_trash() {
     let env = Env::new(&json!({}));
-    for dir in JournalLayout::new(path("/nurt.trash")).structure().unwrap() {
+    for dir in TrashLayout::new(path("/nurt.trash")).structure().unwrap() {
         env.fs.seed_dir(&dir).unwrap();
     }
     env.fs.seed_dir(&path("/scratch")).unwrap();
@@ -1666,7 +1666,7 @@ fn undo_restores_a_move_across_two_volumes_with_a_trash() {
     let to = path("/home/user/docs/a.txt");
     let limits =
         ConfiguredLimits::new(&env.layers, false, env.fs.clone(), &path(STATE_DIR)).unwrap();
-    let journal = JournalBuilder::new(
+    let log = LogBuilder::new(
         env.fs.clone(),
         env.admission.clone(),
         env.clock.clone(),
@@ -1678,7 +1678,7 @@ fn undo_restores_a_move_across_two_volumes_with_a_trash() {
     .build()
     .unwrap();
 
-    let mut tx = journal.begin(request("move"));
+    let mut tx = log.begin(request("move"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::rename(from.clone(), to.clone(), false)],
@@ -1687,7 +1687,7 @@ fn undo_restores_a_move_across_two_volumes_with_a_trash() {
     tx.commit().unwrap();
     assert!(!env.exists(&from));
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"a");
     assert!(!env.exists(&to));
 }
@@ -1695,7 +1695,7 @@ fn undo_restores_a_move_across_two_volumes_with_a_trash() {
 #[test]
 fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_address() {
     let env = Env::new(&json!({}));
-    for dir in JournalLayout::new(path("/nurt.trash")).structure().unwrap() {
+    for dir in TrashLayout::new(path("/nurt.trash")).structure().unwrap() {
         env.fs.seed_dir(&dir).unwrap();
     }
     env.fs.seed_dir(&path("/scratch")).unwrap();
@@ -1703,7 +1703,7 @@ fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_a
     let to = env.seed("/home/user/docs/a.txt", b"displaced content");
     let limits =
         ConfiguredLimits::new(&env.layers, false, env.fs.clone(), &path(STATE_DIR)).unwrap();
-    let journal = JournalBuilder::new(
+    let log = LogBuilder::new(
         env.fs.clone(),
         env.admission.clone(),
         env.clock.clone(),
@@ -1715,7 +1715,7 @@ fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_a
     .build()
     .unwrap();
 
-    let mut tx = journal.begin(request("move"));
+    let mut tx = log.begin(request("move"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::rename(from.clone(), to.clone(), true)],
@@ -1725,7 +1725,7 @@ fn undo_of_a_move_over_a_file_across_two_volumes_keeps_each_content_at_its_own_a
     assert!(!env.exists(&from));
     assert_eq!(env.read(&to), b"moved content");
 
-    journal.undo(&undo_last()).unwrap();
+    log.undo(&undo_last()).unwrap();
     assert_eq!(env.read(&from), b"moved content");
     assert_eq!(env.read(&to), b"displaced content");
 }

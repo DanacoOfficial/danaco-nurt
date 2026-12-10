@@ -21,14 +21,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileMeta, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{Change, ChangeAction, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Instant, Record, RecordKind, Value};
 use nurt_files::common::etag::etag_text;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 fn abs(text: &str) -> AbsPath {
@@ -87,7 +87,7 @@ fn run(
     let ctx = test.ctx();
     let plan = effect_stage.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request("attributes"));
+    let mut tx = test.log().begin(begin_request("attributes"));
     let outcome = effect_stage.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(mut records) = outcome.output.data else {
@@ -202,28 +202,28 @@ fn every_change_is_declared_before_it_is_applied() {
         &[("mode", text("0700"))],
     );
     run(&test, &args, StageInput::none()).unwrap();
-    let calls = test.journal().calls();
+    let calls = test.log().calls();
     let declared: Vec<_> = calls
         .iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets.clone()),
+            LogCall::Preserve { targets, .. } => Some(targets.clone()),
             _ => None,
         })
         .flatten()
         .collect();
     let applied = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count();
     assert_eq!(declared.len(), 2);
     assert_eq!(applied, declared.len());
     let first_apply = calls
         .iter()
-        .position(|call| matches!(call, JournalCall::Apply { .. }))
+        .position(|call| matches!(call, LogCall::Apply { .. }))
         .unwrap();
     let last_preserve = calls
         .iter()
-        .rposition(|call| matches!(call, JournalCall::Preserve { .. }))
+        .rposition(|call| matches!(call, LogCall::Preserve { .. }))
         .unwrap();
     assert!(last_preserve < first_apply);
 }
@@ -249,10 +249,10 @@ fn a_changed_input_entry_fails_with_stale_and_changes_nothing() {
     assert_eq!(meta(&test, "/home/user/notes.txt").mode, 0o644);
     assert!(
         !test
-            .journal()
+            .log()
             .calls()
             .iter()
-            .any(|call| matches!(call, JournalCall::Apply { .. }))
+            .any(|call| matches!(call, LogCall::Apply { .. }))
     );
 }
 

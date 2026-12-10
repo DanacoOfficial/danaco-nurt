@@ -282,14 +282,14 @@
     },
     {
       "id": "history.entries",
-      "summary": "History returns the journal entries.",
+      "summary": "History returns the log entries.",
       "steps": [
         { "call": "history", "args": { "query": "{\"limit\": 5}" }, "expect": { "outcome": "ok", "present": ["/value/operations"] } }
       ]
     },
     {
       "id": "space.volumes",
-      "summary": "Space returns the state of the journal volumes.",
+      "summary": "Space returns the state of the trash volumes.",
       "steps": [
         { "call": "space", "expect": { "outcome": "ok", "present": ["/value/volumes"] } }
       ]

@@ -24,7 +24,7 @@ use bstr::{BString, ByteSlice};
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::ContentHash;
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 use sha2::{Digest, Sha256};
 
 use super::file_plan::FilePlan;

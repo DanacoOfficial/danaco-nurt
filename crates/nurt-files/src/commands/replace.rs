@@ -39,7 +39,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record;
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::{CodeService, LanguageId, SpanClass};
@@ -1330,7 +1330,7 @@ mod tests {
     use std::any::Any;
     use std::path::Path;
 
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::services::{
         ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services,
         SymbolInfo, SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken,
@@ -1379,10 +1379,11 @@ mod tests {
         Replace.plan(args, input, &ctx)
     }
 
+    /// Plans the replacement, applies its edits in a log transaction and returns the outcome of the effect.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<EffectOutcome<'static>> {
         let ctx = test.ctx();
         let plan = Replace.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = apply_edits(plan, tx.as_mut(), &ctx)?;
         tx.commit()?;
         Ok(EffectOutcome {
@@ -1983,6 +1984,7 @@ mod tests {
         })
     }
 
+    /// Checks that line records limit the replacement to their lines.
     #[test]
     fn line_records_limit_the_replacement_to_their_lines() {
         let (test, path) = with_file("/data/a.txt", b"a\na\na\n");
@@ -1996,7 +1998,7 @@ mod tests {
                 &ctx,
             )
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a\nb\nb\n");
@@ -2031,6 +2033,7 @@ mod tests {
         assert_eq!(plan.changes[0].replacements, Some(4));
     }
 
+    /// Checks that match records are replaced with their groups.
     #[test]
     fn match_records_are_replaced_with_their_groups() {
         let (test, path) = with_file("/data/a.txt", b"key=1\nname=ann\n");
@@ -2062,7 +2065,7 @@ mod tests {
         )
         .unwrap();
         let ctx = test.ctx();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(test.fs().read_file(&path).unwrap(), b"key=1\nname:ann\n");
@@ -2319,6 +2322,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"\xef\xbb\xbfnew line");
     }
 
+    /// Checks that match records locate columns in characters not bytes.
     #[test]
     fn match_records_locate_columns_in_characters_not_bytes() {
         let (test, path) = with_file("/data/a.txt", "\u{17c}\u{f3}\u{142}w x\n".as_bytes());
@@ -2339,7 +2343,7 @@ mod tests {
         )
         .unwrap();
         let ctx = test.ctx();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         apply_edits(plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         assert_eq!(

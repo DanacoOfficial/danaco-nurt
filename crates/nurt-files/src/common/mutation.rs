@@ -22,7 +22,7 @@
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, Expect, FileOp, MutationTx, Preserved, TargetAction, TargetIndex, TargetPath,
     TargetSpec, apply_ops,
 };
@@ -156,34 +156,36 @@ fn target_field(path: &TargetPath) -> value::Path {
 mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::fs::{ContentHash, ProviderKey, ProviderScheme};
-    use nurt_contracts::journal::{AfterState, BeforeState, JournalStore, PreserveMode};
+    use nurt_contracts::log::{AfterState, BeforeState, LogStore, PreserveMode};
     use nurt_contracts::report::Irreversible;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::common::etag::observe;
     use crate::common::fixture::abs;
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -191,6 +193,7 @@ mod tests {
             .collect()
     }
 
+    /// Checks that every change goes through the transaction.
     #[test]
     fn every_change_goes_through_the_transaction() {
         let test = TestContext::new();
@@ -206,7 +209,7 @@ mod tests {
             FileOp::remove(gone.clone()),
             FileOp::create(created.clone(), b"n".to_vec()),
         ];
-        let mut tx = test.journal().begin(begin_request("write"));
+        let mut tx = test.log().begin(begin_request("write"));
         let changes = apply_changes(tx.as_mut(), ops).unwrap();
         tx.commit().unwrap();
 
@@ -237,6 +240,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&created).unwrap(), b"n");
     }
 
+    /// Checks that a target changed after the plan fails with stale.
     #[test]
     fn a_target_changed_after_the_plan_fails_with_stale() {
         let test = TestContext::new();
@@ -247,13 +251,14 @@ mod tests {
 
         let ops =
             vec![FileOp::write(path.clone(), b"new".to_vec()).expecting(observed.expectation())];
-        let mut tx = test.journal().begin(begin_request("write"));
+        let mut tx = test.log().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"changed");
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Checks that a target created after the plan fails with stale.
     #[test]
     fn a_target_created_after_the_plan_fails_with_stale() {
         let test = TestContext::new();
@@ -262,19 +267,20 @@ mod tests {
         test.fs().write_file(&path, b"other").unwrap();
         let ops =
             vec![FileOp::write(path.clone(), b"mine".to_vec()).expecting(observed.expectation())];
-        let mut tx = test.journal().begin(begin_request("write"));
+        let mut tx = test.log().begin(begin_request("write"));
         let error = apply_changes(tx.as_mut(), ops).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"other");
     }
 
+    /// Checks that preserved targets are returned in order.
     #[test]
     fn preserved_targets_are_returned_in_order() {
         let test = TestContext::new();
         let first = abs("/data/a.txt");
         let second = abs("/data/b.txt");
         test.fs().write_file(&first, b"a").unwrap();
-        let mut tx = test.journal().begin(begin_request("copy"));
+        let mut tx = test.log().begin(begin_request("copy"));
         let indexes = preserve_targets(
             tx.as_mut(),
             &[

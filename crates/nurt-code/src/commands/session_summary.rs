@@ -13,7 +13,7 @@
 //! session, composed from data only, and its structured form.
 //!
 //! The stage reads the net changes of the files of the session from the
-//! journal ([`JournalStore::session_changes`]), the marks of the session, and
+//! journal ([`LogStore::session_changes`]), the marks of the session, and
 //! the reasons that the recorded programs state; the symbols of the files are
 //! compared with the built-in grammars of this crate. The command belongs to
 //! the group `journal` of the catalog and lives here because the analysis of
@@ -21,7 +21,7 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, OpId, SessionChangesQuery, SessionId};
+use nurt_contracts::log::{LogStore, OpId, SessionChangesQuery, SessionId};
 use nurt_contracts::record::Group;
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -150,7 +150,7 @@ fn matcher(pattern: &str) -> Result<globset::GlobMatcher> {
 }
 
 /// Operation number that a mark of the session was set at.
-fn mark_op(store: &dyn JournalStore, session: &SessionId, name: &str) -> Result<OpId> {
+fn mark_op(store: &dyn LogStore, session: &SessionId, name: &str) -> Result<OpId> {
     let marks = store.session_marks(session)?;
     match marks.iter().find(|mark| mark.name == name) {
         Some(mark) => Ok(mark.op),
@@ -213,6 +213,11 @@ impl StageImpl for SessionSummary {
 }
 
 impl ReadStage for SessionSummary {
+    /// Summarises the file changes a session made, limited by the optional mark or operation, path and glob, and returns the summary as a stream of records.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context has no operation store, when no session is given, when the `since` mark is unknown, when `path` is not absolute, when the glob is invalid or when the store cannot be read.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -220,7 +225,7 @@ impl ReadStage for SessionSummary {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let parsed = parse(args)?;
-        let store = ctx.journal().ok_or_else(|| {
+        let store = ctx.log().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("the execution context of `{COMMAND}` has no operation store"),

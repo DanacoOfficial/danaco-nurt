@@ -22,7 +22,7 @@ use archive_support::{
     abs, applied_ok, args, declared, entry, indexes, list_archive, path, run_effect, stage,
 };
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::{JournalStore, TargetPath};
+use nurt_contracts::log::{LogStore, TargetPath};
 use nurt_contracts::record::{ChangeAction, EntryType};
 use nurt_contracts::stage::{BoundArgs, RecordStream, StageInput};
 use nurt_contracts::value::{Record, Value};
@@ -207,7 +207,7 @@ fn a_source_changed_after_the_plan_fails_with_stale() {
         .write_file(&abs("/srv/app/src/main.go"), b"package main // changed\n")
         .expect("another program writes the file");
 
-    let mut tx = test.journal().begin(begin_request("archive.create"));
+    let mut tx = test.log().begin(begin_request("archive.create"));
     let error = effect
         .apply(&args, plan, tx.as_mut(), &ctx)
         .expect_err("the source changed");
@@ -229,7 +229,7 @@ fn an_archive_created_meanwhile_is_not_replaced() {
         .write_file(&abs("/srv/out/app.zip"), b"other")
         .expect("another program writes the archive");
 
-    let mut tx = test.journal().begin(begin_request("archive.create"));
+    let mut tx = test.log().begin(begin_request("archive.create"));
     let error = effect
         .apply(&args, plan, tx.as_mut(), &ctx)
         .expect_err("the archive exists");

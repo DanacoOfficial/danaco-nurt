@@ -22,7 +22,7 @@ use std::net::IpAddr;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::{Change, ChangeAction, EffectStatus};
 use nurt_contracts::stage::{

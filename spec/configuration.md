@@ -94,7 +94,7 @@ The rule is available to implementations as the pure function
 
 ## 4. Protection floors
 
-`journal.floor.max_ops` and `journal.floor.max_age` are the lowest step and
+`nurt-log.floor.max_ops` and `nurt-trash.floor.max_age` are the lowest step and
 age limits of the trash. A lower effective value, from any level, is raised
 to the floor and the change is noted in `log.status`; `unlimited` is
 above every floor. Values that come from a project file are raised to at
@@ -133,15 +133,15 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 | `NURT_BASE` | `scope.base` | text |
 | `NURT_PROJECT_ROOTS` | `scope.project_roots` | list |
 | `NURT_TRUSTED_PROJECTS` | `scope.trusted_projects` | list |
-| `NURT_JOURNAL` | `journal.enabled` | boolean |
-| `NURT_JOURNAL_MAX_OPS` | `journal.max_ops` | text |
-| `NURT_JOURNAL_MAX_AGE` | `journal.max_age` | text |
-| `NURT_JOURNAL_MAX_SIZE` | `journal.max_size` | text |
-| `NURT_JOURNAL_MAX_OP_SIZE` | `journal.max_op_size` | text |
-| `NURT_JOURNAL_OVERSIZE` | `journal.oversize` | text |
-| `NURT_JOURNAL_OVERWRITE` | `journal.overwrite` | text |
-| `NURT_JOURNAL_NETWORK` | `journal.volumes.network` | boolean |
-| `NURT_JOURNAL_REMOVABLE` | `journal.volumes.removable` | boolean |
+| `NURT_TRASH` | `nurt-trash.enabled` | boolean |
+| `NURT_LOG_MAX_OPS` | `nurt-log.max_ops` | text |
+| `NURT_TRASH_MAX_AGE` | `nurt-trash.max_age` | text |
+| `NURT_TRASH_MAX_SIZE` | `nurt-trash.max_size` | text |
+| `NURT_TRASH_MAX_OP_SIZE` | `nurt-trash.max_op_size` | text |
+| `NURT_TRASH_OVERSIZE` | `nurt-trash.oversize` | text |
+| `NURT_TRASH_OVERWRITE` | `nurt-trash.overwrite` | text |
+| `NURT_TRASH_NETWORK` | `nurt-trash.volumes.network` | boolean |
+| `NURT_TRASH_REMOVABLE` | `nurt-trash.volumes.removable` | boolean |
 | `NURT_SPACE_RESERVE` | `space.reserve` | text |
 | `NURT_SPACE_SOFT` | `space.soft` | text |
 | `NURT_SPACE_POLL_MS` | `space.poll_ms` | integer |
@@ -161,8 +161,8 @@ unit that represents the value exactly: `"120s"` is written as `"2m"`,
 
 Booleans are `1`, `true`, `yes`, `on`, `0`, `false`, `no` or `off` (in any
 case). Lists are separated by `:` (`;` on Windows); empty items are skipped.
-Text is converted by the type of the key, so `NURT_JOURNAL_MAX_OPS=unlimited`
-and `NURT_JOURNAL_MAX_OPS=30` are both valid. The HTTP client also honours
+Text is converted by the type of the key, so `NURT_LOG_MAX_OPS=unlimited`
+and `NURT_LOG_MAX_OPS=30` are both valid. The HTTP client also honours
 the standard variables `HTTP_PROXY`, `HTTPS_PROXY` and `NO_PROXY`. Other
 variables are ignored.
 
@@ -217,31 +217,33 @@ A call that declares no project, no `scope.free_dirs` and no `base` has no bound
 
 Without the approval the answer is the same as for a threshold: the status `planned`, the plan of the effect and the error `E_APPROVAL_REQUIRED` with a `fix` that holds the same program. `error.message` states the zone and the reason in one line, for example ``git.push needs approval (zone: approval): external effect; irreversible effect``, and `error.details` holds `zone` (`free` for a threshold in the free zone, `approval` for the rule of the zones), `reason` (the same line without the command), `outside` (the number of changes outside the free zone) and the fields of the thresholds. A project file cannot set `scope.zones` or `scope.free_dirs`: a repository cannot widen the free zone or switch the rule off.
 
-### 7.4 `[journal]`
+### 7.4 `[nurt-trash]` and `[nurt-log]`
+
+`[nurt-trash]` holds the keeping of previous content in the trash (`nurt.trash`): retention by age and size, the age floor and the volumes. `[nurt-log]` holds the steps of the operation log (`nurt.log`) that `undo` can reverse: the step limit, its floor and the sessions. Release 0.1.9 and earlier used one section `[journal]` for both; a key of that section is a configuration error whose message names the new key (for example `journal.max_ops` → `nurt-log.max_ops`, `journal.max_age` → `nurt-trash.max_age`). The variables `NURT_JOURNAL_*` became `NURT_TRASH_*` and `NURT_LOG_MAX_OPS`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `journal.enabled` | boolean | `true` | record changes in the trash |
-| `journal.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
-| `journal.max_age` | age limit | `30m` | how long previous content is kept |
-| `journal.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
-| `journal.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
-| `journal.max_size_max` | size | `50gib` | upper clamp of percentage budgets |
-| `journal.max_size_total` | byte limit | `unlimited` | budget summed over all volumes |
-| `journal.max_op_size` | byte limit | `unlimited` | limit of a single operation |
-| `journal.oversize` | `skip`, `keep` | `skip` | operation larger than the budget: done without keeping previous content (reported as irreversible), or kept above the budget |
-| `journal.age_clock` | `wall`, `active` | `wall` | entries age in wall-clock time, or only while the computer runs |
-| `journal.floor.max_ops` | step limit | none | lowest step limit (section 4) |
-| `journal.floor.max_age` | age limit | none | lowest age limit (section 4) |
-| `journal.pin_max_age` | duration | `24h` | default duration of `trash.pin` |
-| `journal.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `journal.max_ops` and `journal.max_age` |
-| `journal.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
-| `journal.count_undo_as_op` | boolean | `true` | an undo counts as a step |
-| `journal.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
-| `journal.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
-| `journal.volumes.network` | boolean | `false` | keep a trash on network volumes |
-| `journal.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
-| `journal.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
+| `nurt-trash.enabled` | boolean | `true` | record changes in the trash |
+| `nurt-log.max_ops` | step limit | `30` | number of recent changing operations that can be undone |
+| `nurt-trash.max_age` | age limit | `30m` | how long previous content is kept |
+| `nurt-trash.max_size` | size budget | `unlimited` | size budget per volume; the space reserve always applies |
+| `nurt-trash.max_size_min` | size | `2gib` | lower clamp of percentage budgets |
+| `nurt-trash.max_size_max` | size | `50gib` | upper clamp of percentage budgets |
+| `nurt-trash.max_size_total` | byte limit | `unlimited` | budget summed over all volumes |
+| `nurt-trash.max_op_size` | byte limit | `unlimited` | limit of a single operation |
+| `nurt-trash.oversize` | `skip`, `keep` | `skip` | operation larger than the budget: done without keeping previous content (reported as irreversible), or kept above the budget |
+| `nurt-trash.age_clock` | `wall`, `active` | `wall` | entries age in wall-clock time, or only while the computer runs |
+| `nurt-log.floor.max_ops` | step limit | none | lowest step limit (section 4) |
+| `nurt-trash.floor.max_age` | age limit | none | lowest age limit (section 4) |
+| `nurt-trash.pin_max_age` | duration | `24h` | default duration of `trash.pin` |
+| `nurt-log.session_idle` | duration | `4h` | time without an operation after which a session counts as ended; the entries of a session that has not ended are exempt from `nurt-log.max_ops` and `nurt-trash.max_age` |
+| `nurt-trash.overwrite` | `exchange`, `clone_or_copy` | `exchange` | keeping overwritten files |
+| `nurt-log.count_undo_as_op` | boolean | `true` | an undo counts as a step |
+| `nurt-log.history_keep` | integer | `1000` | expired entries whose metrics are kept for `history` |
+| `nurt-trash.dir_name` | text | `.nurt` | directory that holds `nurt.log` and `nurt.trash` on a volume without the system directories of `nurt setup` |
+| `nurt-trash.volumes.network` | boolean | `false` | keep a trash on network volumes |
+| `nurt-trash.volumes.removable` | boolean | `false` | keep a trash on removable volumes |
+| `nurt-trash.volume` | table by mount point | empty | settings of one volume: `enabled`, `reserve`, `soft`, `max_ops`, `max_age`, `max_size`; absent keys are inherited |
 
 ### 7.5 `[space]`
 

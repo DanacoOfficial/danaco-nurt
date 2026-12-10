@@ -128,7 +128,7 @@ impl StateDir {
     /// Returns [`EngineError`] when the directory is not absolute, is not a
     /// directory of the account or an area cannot be created.
     pub fn open_for_account(
-        account: &crate::elevation::AccountJournal,
+        account: &crate::elevation::AccountLog,
     ) -> Result<Self, EngineError> {
         #[cfg(unix)]
         {
@@ -155,7 +155,7 @@ impl StateDir {
     /// account or a system call fails.
     pub fn hand_over_to_account(
         &self,
-        account: &crate::elevation::AccountJournal,
+        account: &crate::elevation::AccountLog,
     ) -> Result<u64, EngineError> {
         #[cfg(unix)]
         {
@@ -184,9 +184,14 @@ impl StateDir {
     }
 }
 
+/// Converts the description of the account log into the identity under which the file system of the account writes.
+///
+/// # Errors
+///
+/// Returns an error when the state directory of the account is not an absolute path.
 #[cfg(unix)]
 fn account_identity(
-    account: &crate::elevation::AccountJournal,
+    account: &crate::elevation::AccountLog,
 ) -> Result<nurt_fs::account::AccountIdentity, EngineError> {
     let state_dir = nurt_contracts::fs::AbsPath::new(account.state_dir.clone())
         .map_err(|_| EngineError::relative_path("state directory", &account.state_dir))?;

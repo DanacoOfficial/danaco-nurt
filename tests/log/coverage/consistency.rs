@@ -155,7 +155,7 @@ fn every_catalog_command_and_changing_action_has_a_row() {
                 command.name
             ));
         }
-        if !read_only && !changes_data && !command.is_journaled() {
+        if !read_only && !changes_data && !command.is_logged() {
             problems.push(format!(
                 "{}: only reads in the catalog, changes data in the table",
                 command.name

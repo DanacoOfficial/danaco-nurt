@@ -11,7 +11,7 @@
 
 //! Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 //!
-//! [`JournalEntry`] joins the immutable manifest of an entry with its mutable
+//! [`LogEntry`] joins the immutable manifest of an entry with its mutable
 //! state (`STATE`, the item state file `ITEMS`) or, for an expired entry, with
 //! its tombstone. A record of `history` carries the time at which the age
 //! limit expires an available entry and the reason why an expired entry
@@ -27,7 +27,7 @@ use nurt_contracts::config::AgeLimit;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, ContentHash, Follow, FsErrorKind, VolumeId};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     EntryState, ExpiryReason, HistoryQuery, ItemDetail, OpId, OpKind, OpState, OperationDetails,
     OperationRecord, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath, UndoScope,
 };
@@ -43,7 +43,7 @@ use crate::manifest::{
 use crate::pin::{self, PinSet};
 use crate::retention::ctx::{Commits, CtxStore};
 use crate::retention::tomb;
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Number of entries listed when the query sets no limit.
 pub(crate) const DEFAULT_LIMIT: u32 = 20;
@@ -95,7 +95,7 @@ impl EntryItem {
 
 /// An entry of the journal, or the tombstone of an expired entry.
 #[derive(Debug, Clone, PartialEq)]
-pub(crate) struct JournalEntry {
+pub(crate) struct LogEntry {
     /// Number.
     pub(crate) op: OpId,
     /// Commit time.
@@ -142,7 +142,7 @@ pub(crate) struct JournalEntry {
     pub(crate) chain: Option<ContentHash>,
 }
 
-impl JournalEntry {
+impl LogEntry {
     /// Whether the entry can be undone, completely or for its remaining
     /// items.
     pub(crate) fn is_available(&self) -> bool {
@@ -181,7 +181,7 @@ impl JournalEntry {
     }
 }
 
-impl JournalEntry {
+impl LogEntry {
     /// Entry built from the parts read from its volumes: the manifest, the
     /// state file and the item state file of every part, ordered by volume.
     ///
@@ -312,7 +312,7 @@ pub(crate) trait EntrySource {
     fn entry_ids(&self) -> Result<Vec<OpId>>;
 
     /// Entry or tombstone with the number; `None` when the number is unknown.
-    fn load(&self, op: OpId) -> Result<Option<JournalEntry>>;
+    fn load(&self, op: OpId) -> Result<Option<LogEntry>>;
 
     /// Pins of every volume, merged.
     fn pins(&self) -> Result<PinSet>;
@@ -340,12 +340,12 @@ pub(crate) struct StoredPart {
 ///
 /// Fails with the file system error when an entry directory cannot be
 /// inspected.
-pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart>, bool)> {
+pub(crate) fn stored_parts(ctx: &LogCtx, op: OpId) -> Result<(Vec<StoredPart>, bool)> {
     let fs = ctx.fs.as_ref();
     let mut parts = Vec::new();
     let mut damaged = false;
-    for journal in ctx.active_journals() {
-        let entry = journal.entry(op)?;
+    for log in ctx.active_logs() {
+        let entry = log.entry(op)?;
         match fs.metadata(entry.dir(), Follow::NoFollow) {
             Ok(_) => {}
             Err(error) if error.kind == FsErrorKind::NotFound => continue,
@@ -358,7 +358,7 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
         });
         match read {
             Ok((manifest, state, items)) => parts.push(StoredPart {
-                root: journal.root().clone(),
+                root: log.root().clone(),
                 entry,
                 manifest,
                 state,
@@ -373,7 +373,7 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
             part.manifest
                 .parts
                 .iter()
-                .map(|p| ctx.journals.current_dir(&p.dir))
+                .map(|p| ctx.logs.current_dir(&p.dir))
                 .collect()
         })
         .unwrap_or_default();
@@ -388,11 +388,11 @@ pub(crate) fn stored_parts(ctx: &JournalCtx, op: OpId) -> Result<(Vec<StoredPart
 /// listing would otherwise read every entry of the others whole to drop it.
 /// An entry without a readable manifest or without an account is not
 /// decided here.
-fn made_by_another_account(ctx: &JournalCtx, op: OpId) -> bool {
+fn made_by_another_account(ctx: &LogCtx, op: OpId) -> bool {
     let fs = ctx.fs.as_ref();
     let account = ctx.state.account_id();
-    for journal in ctx.active_journals() {
-        let Ok(entry) = journal.entry(op) else {
+    for log in ctx.active_logs() {
+        let Ok(entry) = log.entry(op) else {
             continue;
         };
         let Ok(path) = entry.manifest() else {
@@ -464,7 +464,7 @@ pub(crate) enum PreservedData {
 /// Fails when the entry cannot be read or names a file outside its
 /// directory.
 pub(crate) fn preserved_files(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     op: OpId,
     indexes: &[TargetIndex],
 ) -> Result<Vec<(TargetIndex, PreservedData)>> {
@@ -490,20 +490,30 @@ pub(crate) fn preserved_files(
 ///
 /// An entry whose manifest cannot be read is listed as corrupt from its row
 /// in the account index; a damaged pin file counts as empty.
-impl EntrySource for JournalCtx {
+impl EntrySource for LogCtx {
+    /// Lists the ids of the entries of the active logs and of their tombstones, newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of listing the entries, of resolving a volume or of reading the tombstones.
     fn entry_ids(&self) -> Result<Vec<OpId>> {
         let fs = self.fs.as_ref();
         let store = CtxStore(self);
         let mut ids = BTreeSet::new();
-        for journal in self.active_journals() {
-            ids.extend(layout::entries(fs, &journal)?);
-            let mount = fs.volume(journal.root())?.mount;
+        for log in self.active_logs() {
+            ids.extend(layout::entries(fs, &log)?);
+            let mount = fs.volume(log.root())?.mount;
             ids.extend(tomb::list(&store, &mount)?);
         }
         Ok(ids.into_iter().rev().collect())
     }
 
-    fn load(&self, op: OpId) -> Result<Option<JournalEntry>> {
+    /// Loads the entry `op` from the stored parts of its active logs, and returns nothing when another account made it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of reading the stored parts of the entry.
+    fn load(&self, op: OpId) -> Result<Option<LogEntry>> {
         if made_by_another_account(self, op) {
             return Ok(None);
         }
@@ -533,7 +543,7 @@ impl EntrySource for JournalCtx {
             .map(|part| (part.manifest, part.state, part.items))
             .collect();
         let account = self.state.account_id();
-        Ok(JournalEntry::from_parts(&joined)
+        Ok(LogEntry::from_parts(&joined)
             .filter(|entry| !entry.is_foreign_to(&account))
             .map(|mut entry| {
                 if damaged {
@@ -546,10 +556,15 @@ impl EntrySource for JournalCtx {
             }))
     }
 
+    /// Returns the pins merged from the pin files of the active logs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of reading a pin file.
     fn pins(&self) -> Result<PinSet> {
         let mut merged = PinSet::default();
-        for journal in self.active_journals() {
-            merged.merge(&pin::read_pin_file(self, &journal)?);
+        for log in self.active_logs() {
+            merged.merge(&pin::read_pin_file(self, &log)?);
         }
         Ok(merged)
     }
@@ -560,10 +575,10 @@ impl EntrySource for JournalCtx {
 }
 
 /// Entry built from the tombstone of an expired entry.
-fn tombstone_entry(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>> {
+fn tombstone_entry(ctx: &LogCtx, op: OpId) -> Result<Option<LogEntry>> {
     let store = CtxStore(ctx);
-    for journal in ctx.active_journals() {
-        let mount = ctx.fs.volume(journal.root())?.mount;
+    for log in ctx.active_logs() {
+        let mount = ctx.fs.volume(log.root())?.mount;
         if let Some(found) = tomb::read(&store, &mount, op)? {
             if found
                 .account
@@ -572,7 +587,7 @@ fn tombstone_entry(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>> {
             {
                 continue;
             }
-            return Ok(Some(JournalEntry {
+            return Ok(Some(LogEntry {
                 op,
                 time: found.time,
                 kind: found.kind,
@@ -605,13 +620,13 @@ fn tombstone_entry(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>> {
 
 /// Corrupt entry built from its row in the account index; `None` when the
 /// index cannot be read or has no row for the entry.
-fn corrupt_from_index(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>> {
+fn corrupt_from_index(ctx: &LogCtx, op: OpId) -> Result<Option<LogEntry>> {
     let Ok(rows) = manifest::read_index(ctx.fs.as_ref(), &ctx.state.index()?) else {
         return Ok(None);
     };
     Ok(rows.into_iter().find(|row| row.op == op).map(|row| {
         let manifest_hash = row.digest().unwrap_or(UNSEALED);
-        JournalEntry {
+        LogEntry {
             op,
             time: row.time,
             kind: row.kind,
@@ -639,7 +654,7 @@ fn corrupt_from_index(ctx: &JournalCtx, op: OpId) -> Result<Option<JournalEntry>
 /// Lists the entries of the journal of the account, newest first.
 ///
 /// Fails as [`history_with`].
-pub(crate) fn history(ctx: &JournalCtx, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
+pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
     history_with(ctx, query)
 }
 
@@ -648,14 +663,14 @@ pub(crate) fn history(ctx: &JournalCtx, query: &HistoryQuery) -> Result<Vec<Oper
 /// counts whatever the account and the state of the entry.
 ///
 /// Fails with the error of the listing of a journal directory.
-pub(crate) fn newest_op(ctx: &JournalCtx) -> Result<Option<OpId>> {
+pub(crate) fn newest_op(ctx: &LogCtx) -> Result<Option<OpId>> {
     Ok(EntrySource::entry_ids(ctx)?.into_iter().max())
 }
 
 /// Details of one entry of the journal of the account.
 ///
 /// Fails as [`details_with`].
-pub(crate) fn details(ctx: &JournalCtx, op: OpId) -> Result<OperationDetails> {
+pub(crate) fn details(ctx: &LogCtx, op: OpId) -> Result<OperationDetails> {
     details_with(ctx, op)
 }
 
@@ -733,7 +748,7 @@ where
 }
 
 /// Record of `history` for an entry in a listed state.
-pub(crate) fn record(entry: &JournalEntry, state: OpState, pinned: bool) -> OperationRecord {
+pub(crate) fn record(entry: &LogEntry, state: OpState, pinned: bool) -> OperationRecord {
     OperationRecord {
         id: entry.op.0,
         time: Instant::saturating_from_wall(entry.time),
@@ -762,7 +777,7 @@ pub(crate) fn record(entry: &JournalEntry, state: OpState, pinned: bool) -> Oper
 /// Time at which the age limit expires an available entry. A pinned entry is
 /// exempt from the age limit and an entry of a session that has not ended
 /// expires later than this time, so the value is the earliest time.
-fn expiry_time(entry: &JournalEntry, pinned: bool) -> Option<Instant> {
+fn expiry_time(entry: &LogEntry, pinned: bool) -> Option<Instant> {
     if pinned || !entry.is_available() {
         return None;
     }
@@ -772,9 +787,10 @@ fn expiry_time(entry: &JournalEntry, pinned: bool) -> Option<Instant> {
     ))
 }
 
+/// Tells whether the entry in `state` passes the filters of `query`: the state, the deletion-only flag, the session and, when `path_key` is given, a touched item.
 fn matches_filters<S>(
     store: &S,
-    entry: &JournalEntry,
+    entry: &LogEntry,
     state: OpState,
     query: &HistoryQuery,
     path_key: Option<&ItemKey>,
@@ -798,7 +814,7 @@ where
 
 /// Whether an item of the entry addresses the key. Items whose key cannot be
 /// computed (for example on a volume that is no longer mounted) do not match.
-fn touches<S>(store: &S, entry: &JournalEntry, key: &ItemKey) -> bool
+fn touches<S>(store: &S, entry: &LogEntry, key: &ItemKey) -> bool
 where
     S: TargetProbe + ?Sized,
 {
@@ -822,7 +838,7 @@ fn item_detail(item: &EntryItem) -> ItemDetail {
 }
 
 /// One-line English summary of the effect of an entry.
-fn summary(entry: &JournalEntry) -> String {
+fn summary(entry: &LogEntry) -> String {
     let restored = count_phrase(entry.files, "item", "items");
     if entry.is_undo() {
         return format!("undo of {}: {restored} restored", op_list(&entry.undo_of));
@@ -911,24 +927,25 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         EntryState, ExpiryReason, HistoryQuery, OpId, OpState, PinRequest, SessionId,
     };
     use nurt_contracts::value::Instant;
 
     use super::{DEFAULT_LIMIT, details_with as details, history_with as history};
     use crate::pin::pin_with as pin;
-    use crate::undo::testkit::{TestJournal, abs, fs_path};
+    use crate::undo::testkit::{TestLog, abs, fs_path};
 
     fn query() -> HistoryQuery {
         HistoryQuery::default()
     }
 
+    /// Checks that a rename across volumes counts once in bytes and summary.
     #[test]
     fn a_rename_across_volumes_counts_once_in_bytes_and_summary() {
-        use nurt_contracts::journal::TargetAction;
+        use nurt_contracts::log::TargetAction;
 
-        use super::{JournalEntry, summary};
+        use super::{LogEntry, summary};
         use crate::manifest::tests::sample;
         use crate::manifest::{Items, StateRecord, TargetRole};
 
@@ -943,16 +960,17 @@ mod tests {
         destination.role = TargetRole::Destination;
         manifest.targets = vec![source, destination];
         let state = StateRecord::new(EntryState::Committed);
-        let entry = JournalEntry::from_parts(&[(manifest, state, Items::default())]).unwrap();
+        let entry = LogEntry::from_parts(&[(manifest, state, Items::default())]).unwrap();
         assert_eq!(entry.items.len(), 2);
         assert_eq!(entry.files, 1);
         assert_eq!(entry.bytes, 1131);
         assert_eq!(summary(&entry), "1 renamed");
     }
 
+    /// Checks that the record of a rename across volumes is found by its role.
     #[test]
     fn the_record_of_a_rename_across_volumes_is_found_by_its_role() {
-        use nurt_contracts::journal::TargetAction;
+        use nurt_contracts::log::TargetAction;
 
         use super::{StoredPart, record_for, record_index};
         use crate::layout::EntryLayout;
@@ -994,23 +1012,24 @@ mod tests {
         assert!(record_index(&parts).contains_key(&index));
     }
 
+    /// Checks that history filters by session.
     #[test]
     fn history_filters_by_session() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(Some("agent-a"))
             .create("/home/user/a", b"x")
             .commit();
-        journal
+        log
             .op(Some("agent-b"))
             .create("/home/user/b", b"x")
             .commit();
-        journal
+        log
             .op(Some("agent-a"))
             .create("/home/user/c", b"x")
             .commit();
         let records = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 session: Some(SessionId("agent-a".to_owned())),
                 ..query()
@@ -1022,15 +1041,16 @@ mod tests {
             [OpId(3), OpId(1)]
         );
     }
+    /// Checks that history orders by id whatever the wall clock says.
     #[test]
     fn history_orders_by_id_whatever_the_wall_clock_says() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"x").commit();
-        journal.advance(Duration::from_secs(3600));
-        journal.op(None).create("/home/user/b", b"x").commit();
-        journal.rewind(Duration::from_secs(7200));
-        journal.op(None).create("/home/user/c", b"x").commit();
-        let records = history(&journal, &query()).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"x").commit();
+        log.advance(Duration::from_secs(3600));
+        log.op(None).create("/home/user/b", b"x").commit();
+        log.rewind(Duration::from_secs(7200));
+        log.op(None).create("/home/user/c", b"x").commit();
+        let records = history(&log, &query()).unwrap();
         let times: Vec<_> = records.iter().map(|r| r.time).collect();
         assert!(
             times[0] < times[1],
@@ -1039,32 +1059,34 @@ mod tests {
         assert_eq!(records.iter().map(|r| r.id).collect::<Vec<_>>(), [3, 2, 1]);
     }
 
+    /// Checks that history lists newest first with default limit.
     #[test]
     fn history_lists_newest_first_with_default_limit() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for n in 0..25 {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
-        let records = history(&journal, &query()).unwrap();
+        let records = history(&log, &query()).unwrap();
         assert_eq!(records.len(), usize::try_from(DEFAULT_LIMIT).unwrap());
         assert_eq!(records[0].id, 25);
         assert_eq!(records[19].id, 6);
     }
 
+    /// Checks that history applies id before since and limit.
     #[test]
     fn history_applies_id_before_since_and_limit() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for n in 0..6 {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
         let single = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 id: Some(OpId(3)),
                 ..query()
@@ -1076,7 +1098,7 @@ mod tests {
             [OpId(3)]
         );
         let range = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 before: Some(OpId(5)),
                 since: Some(OpId(2)),
@@ -1089,7 +1111,7 @@ mod tests {
             [OpId(4), OpId(3)]
         );
         let limited = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 limit: Some(2),
                 ..query()
@@ -1098,7 +1120,7 @@ mod tests {
         .unwrap();
         assert_eq!(limited.len(), 2);
         let unknown = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 id: Some(OpId(99)),
                 ..query()
@@ -1108,16 +1130,17 @@ mod tests {
         assert!(unknown.is_empty());
     }
 
+    /// Checks that history filters by state path and deletions.
     #[test]
     fn history_filters_by_state_path_and_deletions() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"a");
-        journal.op(None).write("/home/user/a", b"a2").commit();
-        journal.op(None).delete("/home/user/a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        journal.expire(OpId(1));
+        let log = TestLog::new();
+        log.put("/home/user/a", b"a");
+        log.op(None).write("/home/user/a", b"a2").commit();
+        log.op(None).delete("/home/user/a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        log.expire(OpId(1));
         let expired = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 state: Some(OpState::Expired),
                 ..query()
@@ -1129,7 +1152,7 @@ mod tests {
             [OpId(1)]
         );
         let by_path = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 path: Some(abs("/home/user/a")),
                 ..query()
@@ -1141,7 +1164,7 @@ mod tests {
             [OpId(2)]
         );
         let deleted = history(
-            &journal,
+            &log,
             &HistoryQuery {
                 deleted_only: true,
                 ..query()
@@ -1154,15 +1177,16 @@ mod tests {
         );
     }
 
+    /// Checks that history hides transient entries and shows corrupt as expired.
     #[test]
     fn history_hides_transient_entries_and_shows_corrupt_as_expired() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        journal.op(None).create("/home/user/c", b"c").commit();
-        journal.set_state(OpId(2), EntryState::Prepared);
-        journal.set_state(OpId(3), EntryState::Corrupt);
-        let records = history(&journal, &query()).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        log.op(None).create("/home/user/c", b"c").commit();
+        log.set_state(OpId(2), EntryState::Prepared);
+        log.set_state(OpId(3), EntryState::Corrupt);
+        let records = history(&log, &query()).unwrap();
         assert_eq!(
             records.iter().map(|r| OpId(r.id)).collect::<Vec<_>>(),
             [OpId(3), OpId(1)]
@@ -1170,31 +1194,33 @@ mod tests {
         assert_eq!(records[0].state, OpState::Expired);
     }
 
+    /// Checks that history shows tombstones as expired with metrics.
     #[test]
     fn history_shows_tombstones_as_expired_with_metrics() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        journal.expire(OpId(1));
-        let records = history(&journal, &query()).unwrap();
+        log.expire(OpId(1));
+        let records = history(&log, &query()).unwrap();
         assert_eq!(records[0].state, OpState::Expired);
         assert_eq!(records[0].files, 2);
         assert_eq!(records[0].summary, "2 items");
     }
 
+    /// Checks that history shows when an available entry expires by age.
     #[test]
     fn history_shows_when_an_available_entry_expires_by_age() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        journal.op(None).create("/home/user/c", b"c").commit();
-        journal.set_expires_after(OpId(1), Duration::from_mins(30));
-        journal.set_expires_after(OpId(2), Duration::from_mins(30));
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        log.op(None).create("/home/user/c", b"c").commit();
+        log.set_expires_after(OpId(1), Duration::from_mins(30));
+        log.set_expires_after(OpId(2), Duration::from_mins(30));
         pin(
-            &journal,
+            &log,
             &PinRequest {
                 ids: vec![OpId(2)],
                 release: false,
@@ -1202,7 +1228,7 @@ mod tests {
             },
         )
         .unwrap();
-        let records = history(&journal, &query()).unwrap();
+        let records = history(&log, &query()).unwrap();
         // Newest first: the entry without an age limit, the pinned one and the
         // plain one.
         assert_eq!(records[0].expires, None);
@@ -1211,39 +1237,41 @@ mod tests {
             "a pinned entry does not expire by age"
         );
         let expected = Instant::saturating_from_wall(
-            journal
+            log
                 .entry(OpId(1))
                 .time
                 .saturating_add(Duration::from_mins(30)),
         );
         assert_eq!(records[2].expires, Some(expected));
-        journal.set_state(OpId(1), EntryState::Undone);
-        let undone = history(&journal, &query()).unwrap();
+        log.set_state(OpId(1), EntryState::Undone);
+        let undone = history(&log, &query()).unwrap();
         assert_eq!(undone[2].expires, None, "an undone entry has no deadline");
     }
 
+    /// Checks that history names why an entry expired.
     #[test]
     fn history_names_why_an_entry_expired() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        journal.op(None).create("/home/user/c", b"c").commit();
-        journal.expire_because(OpId(1), ExpiryReason::Space);
-        journal.expire_because(OpId(2), ExpiryReason::Time);
-        let records = history(&journal, &query()).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        log.op(None).create("/home/user/c", b"c").commit();
+        log.expire_because(OpId(1), ExpiryReason::Space);
+        log.expire_because(OpId(2), ExpiryReason::Time);
+        let records = history(&log, &query()).unwrap();
         assert_eq!(records[0].expired_by, None);
         assert_eq!(records[1].expired_by.as_deref(), Some("time"));
         assert_eq!(records[2].expired_by.as_deref(), Some("space"));
         assert_eq!(records[1].expires, None);
     }
 
+    /// Checks that history marks pinned entries.
     #[test]
     fn history_marks_pinned_entries() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
         pin(
-            &journal,
+            &log,
             &PinRequest {
                 ids: vec![OpId(1)],
                 release: false,
@@ -1251,41 +1279,43 @@ mod tests {
             },
         )
         .unwrap();
-        let records = history(&journal, &query()).unwrap();
+        let records = history(&log, &query()).unwrap();
         assert!(!records[0].pinned);
         assert!(records[1].pinned);
-        journal.advance(Duration::from_hours(25));
-        let later = history(&journal, &query()).unwrap();
+        log.advance(Duration::from_hours(25));
+        let later = history(&log, &query()).unwrap();
         assert!(!later[1].pinned);
     }
 
+    /// Checks that history summarizes effects.
     #[test]
     fn history_summarizes_effects() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"a");
-        journal
+        let log = TestLog::new();
+        log.put("/home/user/a", b"a");
+        log
             .op(None)
             .write("/home/user/a", b"a2")
             .create("/home/user/b", b"b")
             .create("/home/user/c", b"c")
             .commit();
-        journal.op(None).external_only().commit();
-        let records = history(&journal, &query()).unwrap();
+        log.op(None).external_only().commit();
+        let records = history(&log, &query()).unwrap();
         assert_eq!(records[0].summary, "external effect only");
         assert_eq!(records[1].summary, "2 created, 1 modified");
     }
 
+    /// Checks that details reports items with undone and released markers.
     #[test]
     fn details_reports_items_with_undone_and_released_markers() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        journal.mark_undone(OpId(1), 0, OpId(7));
-        journal.release_item(OpId(1), 1);
-        let found = details(&journal, OpId(1)).unwrap();
+        log.mark_undone(OpId(1), 0, OpId(7));
+        log.release_item(OpId(1), 1);
+        let found = details(&log, OpId(1)).unwrap();
         assert_eq!(found.record.state, OpState::Partial);
         assert_eq!(found.items.len(), 2);
         assert!(found.items[0].undone && !found.items[0].released);
@@ -1293,24 +1323,25 @@ mod tests {
         assert_eq!(found.items[0].path, fs_path("/home/user/a"));
     }
 
+    /// Checks that details rejects unknown transient and corrupt entries.
     #[test]
     fn details_rejects_unknown_transient_and_corrupt_entries() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
         assert_eq!(
-            details(&journal, OpId(9)).unwrap_err().code,
-            ErrorCode::JournalNoop
+            details(&log, OpId(9)).unwrap_err().code,
+            ErrorCode::LogNoop
         );
-        journal.set_state(OpId(1), EntryState::RollingBack);
+        log.set_state(OpId(1), EntryState::RollingBack);
         assert_eq!(
-            details(&journal, OpId(1)).unwrap_err().code,
-            ErrorCode::JournalNoop
+            details(&log, OpId(1)).unwrap_err().code,
+            ErrorCode::LogNoop
         );
-        journal.set_state(OpId(2), EntryState::Corrupt);
+        log.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(
-            details(&journal, OpId(2)).unwrap_err().code,
-            ErrorCode::JournalCorrupt
+            details(&log, OpId(2)).unwrap_err().code,
+            ErrorCode::LogCorrupt
         );
     }
 
@@ -1322,27 +1353,30 @@ mod tests {
         )
     }
 
-    use super::JournalEntry;
+    use super::LogEntry;
     use crate::manifest::{ItemState, Items, Manifest, StateRecord};
 
+    /// Checks that an entry without parts does not exist.
     #[test]
     fn an_entry_without_parts_does_not_exist() {
-        assert!(JournalEntry::from_parts(&[]).is_none());
+        assert!(LogEntry::from_parts(&[]).is_none());
     }
 
+    /// Checks that an entry with a committed and a prepared part is in progress and stays unlisted.
     #[test]
     fn an_entry_with_a_committed_and_a_prepared_part_is_in_progress_and_stays_unlisted() {
         for parts in [
             [part(EntryState::Committed), part(EntryState::Prepared)],
             [part(EntryState::Prepared), part(EntryState::Committed)],
         ] {
-            let entry = JournalEntry::from_parts(&parts).unwrap();
+            let entry = LogEntry::from_parts(&parts).unwrap();
             assert_eq!(entry.state, EntryState::Prepared);
             assert!(!entry.is_available());
             assert!(!entry.is_expired());
         }
     }
 
+    /// Checks that an entry takes the most advanced state of its parts.
     #[test]
     fn an_entry_takes_the_most_advanced_state_of_its_parts() {
         let table = [
@@ -1375,22 +1409,23 @@ mod tests {
         ];
         for (first, second, merged) in table {
             for parts in [[part(first), part(second)], [part(second), part(first)]] {
-                let entry = JournalEntry::from_parts(&parts).unwrap();
+                let entry = LogEntry::from_parts(&parts).unwrap();
                 assert_eq!(entry.state, merged, "{first:?} {second:?}");
             }
         }
-        let single = JournalEntry::from_parts(&[part(EntryState::Committed)]).unwrap();
+        let single = LogEntry::from_parts(&[part(EntryState::Committed)]).unwrap();
         assert!(single.is_available());
         assert!(!single.is_expired());
-        let expired = JournalEntry::from_parts(&[part(EntryState::Expiring)]).unwrap();
+        let expired = LogEntry::from_parts(&[part(EntryState::Expiring)]).unwrap();
         assert!(!expired.is_available());
         assert!(expired.is_expired());
     }
 
+    /// Checks that an entry reports the metrics hash and items of its manifest.
     #[test]
     #[allow(clippy::cognitive_complexity)] // one scenario with many checks
     fn an_entry_reports_the_metrics_hash_and_items_of_its_manifest() {
-        use nurt_contracts::journal::{SessionId, TargetIndex};
+        use nurt_contracts::log::{SessionId, TargetIndex};
         let mut manifest = crate::manifest::tests::sample();
         let digest = manifest.seal().unwrap();
         let states = Items {
@@ -1400,7 +1435,7 @@ mod tests {
                 undone_by: Some(OpId(40)),
             }],
         };
-        let entry = JournalEntry::from_parts(&[(
+        let entry = LogEntry::from_parts(&[(
             manifest,
             StateRecord::new(EntryState::Committed),
             states,
@@ -1420,13 +1455,14 @@ mod tests {
         assert!(!entry.in_session(Some(&SessionId("other".to_owned()))));
     }
 
+    /// Checks that an entry reports irreversible targets of its manifest.
     #[test]
     fn an_entry_reports_irreversible_targets_of_its_manifest() {
         use nurt_contracts::report::Irreversible;
 
         let mut manifest = crate::manifest::tests::sample();
         manifest.targets[0].irreversible = Some(Irreversible::TrashError);
-        let entry = JournalEntry::from_parts(&[(
+        let entry = LogEntry::from_parts(&[(
             manifest,
             StateRecord::new(EntryState::Committed),
             Items { items: Vec::new() },
@@ -1440,29 +1476,32 @@ mod tests {
         );
     }
 
+    /// Checks that an unsealed manifest has the zero hash and untouched items are restorable.
     #[test]
     fn an_unsealed_manifest_has_the_zero_hash_and_untouched_items_are_restorable() {
-        let entry = JournalEntry::from_parts(&[part(EntryState::Committed)]).unwrap();
+        let entry = LogEntry::from_parts(&[part(EntryState::Committed)]).unwrap();
         assert_eq!(entry.manifest_hash, super::UNSEALED);
         assert!(entry.items[0].is_restorable());
         assert!(entry.items[0].is_in_effect());
         assert!(!entry.is_undo());
     }
 
-    fn ids(records: &[nurt_contracts::journal::OperationRecord]) -> Vec<u64> {
+    /// Returns the ids of the `records`.
+    fn ids(records: &[nurt_contracts::log::OperationRecord]) -> Vec<u64> {
         records.iter().map(|record| record.id).collect()
     }
 
+    /// Checks that history bounds exclude the named entry and a zero limit lists nothing.
     #[test]
     fn history_bounds_exclude_the_named_entry_and_a_zero_limit_lists_nothing() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for n in 0..5 {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
-        let with = |query: HistoryQuery| ids(&history(&journal, &query).unwrap());
+        let with = |query: HistoryQuery| ids(&history(&log, &query).unwrap());
         assert_eq!(
             with(HistoryQuery {
                 before: Some(OpId(3)),
@@ -1515,38 +1554,41 @@ mod tests {
         );
     }
 
+    /// Checks that history of an empty log is empty.
     #[test]
-    fn history_of_an_empty_journal_is_empty() {
-        let journal = TestJournal::new();
-        assert!(history(&journal, &query()).unwrap().is_empty());
+    fn history_of_an_empty_log_is_empty() {
+        let log = TestLog::new();
+        assert!(history(&log, &query()).unwrap().is_empty());
         let by_path = HistoryQuery {
             path: Some(abs("/home/user/none")),
             ..query()
         };
-        assert!(history(&journal, &by_path).unwrap().is_empty());
+        assert!(history(&log, &by_path).unwrap().is_empty());
     }
 
+    /// Checks that details of an expired entry list no items.
     #[test]
     fn details_of_an_expired_entry_list_no_items() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.expire(OpId(1));
-        let found = details(&journal, OpId(1)).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.expire(OpId(1));
+        let found = details(&log, OpId(1)).unwrap();
         assert_eq!(found.record.state, OpState::Expired);
         assert_eq!(found.record.files, 1);
         assert_eq!(found.record.summary, "1 item");
         assert!(found.items.is_empty());
     }
 
+    /// Checks that history state filter separates available and expired entries.
     #[test]
     fn history_state_filter_separates_available_and_expired_entries() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        journal.expire(OpId(1));
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        log.expire(OpId(1));
         let listed = |state: OpState| {
             ids(&history(
-                &journal,
+                &log,
                 &HistoryQuery {
                     state: Some(state),
                     ..query()

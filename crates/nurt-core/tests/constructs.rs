@@ -167,7 +167,7 @@ fn volume_chain(root: &nurt_contracts::fs::AbsPath) -> String {
 }
 
 #[test]
-fn the_directory_of_the_tests_is_on_a_volume_that_keeps_a_journal() {
+fn the_directory_of_the_tests_is_on_a_volume_that_keeps_a_trash() {
     let world = world();
     let text = world.root.to_string_lossy();
     let root = nurt_contracts::fs::AbsPath::new(text.trim_start_matches(r"\\?\")).unwrap();

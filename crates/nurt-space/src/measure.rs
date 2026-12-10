@@ -26,7 +26,7 @@ use std::time::Duration;
 use nurt_contracts::config::SpaceConfig;
 use nurt_contracts::env::Clock;
 use nurt_contracts::fs::{Fs, FsResult, SpaceInfo, VolumeId};
-use nurt_contracts::journal::VolumeState;
+use nurt_contracts::log::VolumeState;
 use nurt_contracts::stage::CancelToken;
 
 /// One reading of the space figures of a volume.
@@ -770,7 +770,7 @@ mod tests {
 
     use nurt_contracts::config::SpaceConfig;
     use nurt_contracts::fs::SpaceInfo;
-    use nurt_contracts::journal::VolumeState;
+    use nurt_contracts::log::VolumeState;
 
     use super::testing::{TestVolume, path, volume_id};
     use super::*;
@@ -898,12 +898,13 @@ mod tests {
         assert_eq!((empty.free, empty.total), (0, 0));
     }
 
+    /// Checks that settle waits for delayed release.
     #[test]
     fn settle_waits_for_delayed_release() {
         let volume = TestVolume::new(1_000);
         volume.set_release_delay(Duration::from_millis(300));
         volume.put_file(&path("vol/a"), 400);
-        let scope = crate::reclaim::reclaim_scope(nurt_contracts::journal::OpId(1));
+        let scope = crate::reclaim::reclaim_scope(nurt_contracts::log::OpId(1));
         nurt_contracts::fs::FsWrite::remove_file(&volume, &scope, &path("vol/a")).expect("remove");
         assert_eq!(volume.free(), 600);
         let reading = settle(

@@ -30,14 +30,14 @@ use nurt_archive::create::{CreateOptions, Input, create};
 use nurt_archive::list::Format;
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::record::{ArchiveEntry, Change, Effect};
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 #[path = "../support_report/mod.rs"]
@@ -224,7 +224,7 @@ pub(crate) fn run_effect(
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(command, &plan.changes);
     let notable = plan.notable.clone();
-    let mut tx = test.journal().begin(begin_request(command));
+    let mut tx = test.log().begin(begin_request(command));
     let outcome = match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => outcome,
         Err(error) => {
@@ -267,11 +267,11 @@ pub(crate) fn list_archive(test: &TestContext, args: &BoundArgs) -> Result<Vec<A
 
 /// Targets declared to the journal, in order.
 pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -280,11 +280,11 @@ pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
 
 /// Targets changed successfully, in order.
 pub(crate) fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index),
             _ => None,

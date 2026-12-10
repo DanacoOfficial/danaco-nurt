@@ -31,7 +31,7 @@ use gix_hash::ObjectId;
 use gix_object::WriteTo;
 use gix_ref::{FullName, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{ExemptWrite, MutationTx};
+use nurt_contracts::log::{ExemptWrite, MutationTx};
 use nurt_contracts::record::{GitTag, GitTagKind};
 use nurt_contracts::report::Change;
 use nurt_contracts::value::Instant;

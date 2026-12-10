@@ -37,7 +37,7 @@ use nurt_core::config::ConfigSources;
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
@@ -77,7 +77,7 @@ impl EffectStage for Quiet {
         &'a self,
         _args: &'a BoundArgs,
         _plan: EffectPlan,
-        _tx: &mut dyn nurt_contracts::journal::MutationTx,
+        _tx: &mut dyn nurt_contracts::log::MutationTx,
         _ctx: &'a ExecCtx,
     ) -> Result<EffectOutcome<'a>> {
         let record = Record::new(RecordKind::Effect)
@@ -104,7 +104,7 @@ fn local(name: &str) -> serde_json::Value {
 struct World {
     engine: Engine,
     vfs: Arc<VirtualFs>,
-    journal: Arc<RecordingJournal>,
+    log: Arc<RecordingLog>,
 }
 
 fn world() -> World {
@@ -119,12 +119,12 @@ fn world() -> World {
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let config = EngineConfig::new(clock, Arc::new(TestHost::linux()))
         .with_sources(ConfigSources::isolated())
         .without_state_dir()
         .with_fs(vfs.clone())
-        .with_journal(journal.clone())
+        .with_log(log.clone())
         .with_frontend(Arc::new(frontend))
         .with_stage(Arc::new(Find))
         .with_stage(Arc::new(Remove))
@@ -133,7 +133,7 @@ fn world() -> World {
     World {
         engine: Engine::open(config).unwrap(),
         vfs,
-        journal,
+        log,
     }
 }
 
@@ -184,7 +184,7 @@ fn a_change_outside_the_project_returns_the_plan_and_the_error_with_its_fix() {
     assert_eq!(error.fix, vec![REMOVE_ALL.to_owned()]);
     assert_eq!(report.changes.len(), 3, "the plan lists the changes");
     assert!(files_remain(&world));
-    assert!(world.journal.committed().is_empty());
+    assert!(world.log.committed().is_empty());
 }
 
 #[test]
@@ -198,7 +198,7 @@ fn the_same_program_with_the_approval_is_applied() {
         response.report.error
     );
     assert!(!exists_in(&world, FILES[2].0));
-    assert_eq!(world.journal.committed().len(), 1);
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]
@@ -231,7 +231,7 @@ fn a_push_needs_approval_whatever_the_project() {
 }
 
 #[test]
-fn a_purge_of_the_journal_needs_approval() {
+fn a_purge_of_the_log_needs_approval() {
     let world = world();
     let response = call(&world, PURGE, Some("/data"), None);
     let error = response.report.error.as_ref().unwrap();
@@ -269,7 +269,7 @@ fn the_switch_of_the_rule_leaves_the_thresholds_only() {
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let frontend =
         Programs::default().with(REMOVE_ALL, program(find_stage(), vec![remove_stage()]));
     let engine = Engine::open(
@@ -277,7 +277,7 @@ fn the_switch_of_the_rule_leaves_the_thresholds_only() {
             .with_sources(ConfigSources::isolated().with_overrides(table))
             .without_state_dir()
             .with_fs(vfs.clone())
-            .with_journal(journal)
+            .with_log(log)
             .with_frontend(Arc::new(frontend))
             .with_stage(Arc::new(Find))
             .with_stage(Arc::new(Remove)),

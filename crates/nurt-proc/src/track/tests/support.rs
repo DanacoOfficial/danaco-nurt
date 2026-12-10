@@ -29,9 +29,9 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, DirEntry, ExtendedMeta, FileId, FileKind, FileMeta, Follow, Fs, FsError,
     FsErrorKind, FsResult, Holder, PathKey, ReadHandle, SpaceInfo, VolumeId, VolumeInfo,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind,
-    JournalStore, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved,
+    LogStore, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved,
     RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
@@ -274,7 +274,7 @@ pub(super) fn context(config: Config) -> (ExecCtx, Arc<VirtualClock>) {
 /// Context with a journal store and the session of the request.
 pub(super) fn context_with(
     config: Config,
-    journal: Option<Arc<dyn JournalStore>>,
+    log: Option<Arc<dyn LogStore>>,
     session: Option<&str>,
 ) -> (ExecCtx, Arc<VirtualClock>) {
     let clock = Arc::new(VirtualClock::new());
@@ -298,8 +298,8 @@ pub(super) fn context_with(
             session: session.map(str::to_owned),
             ..RequestOptions::default()
         }));
-    if let Some(journal) = journal {
-        builder = builder.journal(journal);
+    if let Some(log) = log {
+        builder = builder.log(log);
     }
     (builder.build(), clock)
 }
@@ -509,19 +509,19 @@ impl Harness {
 
     /// Harness with `config`.
     pub(super) fn with_config(config: Config) -> Self {
-        Self::with_journal(config, None, None)
+        Self::with_log(config, None, None)
     }
 
     /// Harness with a journal store and the session of the request.
-    pub(super) fn with_journal(
+    pub(super) fn with_log(
         config: Config,
-        journal: Option<Arc<dyn JournalStore>>,
+        log: Option<Arc<dyn LogStore>>,
         session: Option<&str>,
     ) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let root = dir.path().canonicalize().unwrap().join("work");
         fs::create_dir(&root).unwrap();
-        let (ctx, clock) = context_with(config, journal, session);
+        let (ctx, clock) = context_with(config, log, session);
         Self {
             _dir: dir,
             root,

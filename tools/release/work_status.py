@@ -26,7 +26,8 @@ The state of an item is derived only from facts:
 * in progress (🔄): the first item of the agent, in list order, that is not
   done, while the agent was active within ``--idle`` minutes;
 * paused (⏸): the same item when the agent was not active within ``--idle``;
-* rejected (❌): kept as written in the file;
+* rejected (❌) and waiting for a decision (⏳): kept as written in the file
+  until a commit names the item;
 * to do (⬜): every other item.
 
 The status rows show the last tool call of the agent with its time (read from
@@ -54,7 +55,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -64,6 +64,9 @@ ITEM_ID = re.compile(r"^\d+\.\d+$")
 TOPIC = re.compile(r"^\*\*(.+)\*\*$")
 CALL_TIME = re.compile(r"^\d\d:\d\d UTC · ")
 STATE_DONE, STATE_ACTIVE, STATE_PAUSED, STATE_TODO, STATE_REJECTED = "✅", "🔄", "⏸", "⬜", "❌"
+STATE_WAITING = "⏳"
+ITEM_MENTION = re.compile(r"(?<![\d.])(\d{1,2}\.\d{1,2})(?![\d.])")
+KEPT_STATES = (STATE_REJECTED, STATE_WAITING)
 TOOL_PREFIX = "mcp__Danaco__"
 SUMMARY_CHARS = 90
 TAIL_BYTES = 400_000
@@ -148,7 +151,8 @@ def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
         for record in log.split("\x1e"):
             if "\x1f" not in record:
                 continue
-            when, ids = record.strip().split("\x1f", 1)
+            when, _, ids = record.strip("\n").partition("\x1f")
+            when = when.strip()
             for item_id in re.split(r"[,\s]+", ids.strip()):
                 if ITEM_ID.match(item_id) and (item_id not in found or when < found[item_id]):
                     found[item_id] = when
@@ -229,6 +233,45 @@ def last_activity(transcript: Path | None) -> tuple[dt.datetime | None, str]:
     return last_time, last_call
 
 
+def record_texts(record: dict) -> list[str]:
+    """Return the texts of an assistant record: its own text and the arguments of its tool calls."""
+    message = record.get("message")
+    content = message.get("content") if isinstance(message, dict) else None
+    if record.get("type") != "assistant" or not isinstance(content, list):
+        return []
+    texts = []
+    for part in content:
+        if not isinstance(part, dict):
+            continue
+        if part.get("type") == "text":
+            texts.append(str(part.get("text", "")))
+        elif part.get("type") == "tool_use":
+            texts.append(json.dumps(part.get("input"), ensure_ascii=False))
+    return texts
+
+
+def worked_item(transcript: Path | None, open_items: list[str]) -> str:
+    """Return the open item that the newest assistant records of the transcript name, or an empty string.
+
+    An item is named by its ID standing alone (not inside a version such as 0.1.10); the newest record
+    that names an open item of the agent decides, so the item in work is shown even when the agent
+    does not take the items in the order of the list.
+    """
+    if transcript is None or not open_items:
+        return ""
+    wanted = set(open_items)
+    with transcript.open("rb") as handle:
+        size = handle.seek(0, os.SEEK_END)
+        handle.seek(max(0, size - TAIL_BYTES))
+        tail = handle.read().decode("utf-8", errors="replace").splitlines()
+    for record in filter(None, map(load_record, reversed(tail))):
+        for text in reversed(record_texts(record)):
+            for item_id in reversed(ITEM_MENTION.findall(text)):
+                if item_id in wanted:
+                    return item_id
+    return ""
+
+
 def changed_files(worktree: Path) -> list[str]:
     """Return the paths changed in WORKTREE and not committed."""
     status = git(worktree, "status", "--porcelain", "--untracked-files=normal")
@@ -256,10 +299,10 @@ def activity_text(last_time: dt.datetime | None, now: dt.datetime, active: bool)
 
 def item_state(entry: Entry, done: dict[str, str], current: str, active: bool) -> str:
     """Return the state symbol of an item."""
-    if entry.state == STATE_REJECTED:
-        return STATE_REJECTED
     if entry.item_id in done:
         return STATE_DONE
+    if entry.state in KEPT_STATES:
+        return entry.state
     if entry.item_id == current:
         return STATE_ACTIVE if active else STATE_PAUSED
     return STATE_TODO
@@ -267,11 +310,12 @@ def item_state(entry: Entry, done: dict[str, str], current: str, active: bool) -
 
 def agent_rows(agent: Agent, done: dict[str, str], now: dt.datetime, idle: int) -> list[tuple[str, str, str]]:
     """Return the status rows and the item rows of one agent."""
-    last_time, last_call = last_activity(newest_transcript(agent.transcript))
+    transcript = newest_transcript(agent.transcript)
+    last_time, last_call = last_activity(transcript)
     active = last_time is not None and (now - last_time).total_seconds() <= idle * 60
     items = [entry for entry in agent.entries if entry.item_id]
-    open_items = [entry.item_id for entry in items if entry.item_id not in done and entry.state != STATE_REJECTED]
-    current = open_items[0] if open_items else ""
+    open_items = [entry.item_id for entry in items if entry.item_id not in done and entry.state not in KEPT_STATES]
+    current = worked_item(transcript, open_items) or (open_items[0] if open_items else "")
     changed = changed_files(agent.worktree)
     finished = sum(1 for entry in items if entry.item_id in done)
     rows = [
@@ -339,20 +383,29 @@ def main() -> int:
         if head_ref:
             refs.append(head_ref)
     now = dt.datetime.now(dt.timezone.utc)
-    rows = render(agents, header, done_items(options.repo, options.base, refs), now, options.idle)
-    stamp = f"<sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów; aktualizacja {now.strftime('%Y-%m-%d %H:%M:%S UTC')}.</sub>"
-    new_region = "\n" + "\n".join(rows) + "\n\n" + stamp + "\n"
+    moment = now.strftime('%Y-%m-%d %H:%M:%S UTC')
+    code = 0
+    try:
+        rows = render(agents, header, done_items(options.repo, options.base, refs), now, options.idle)
+        stamp = f"**Odświeżono: {moment}** (co 60 s). <sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów.</sub>"
+        new_region = "\n" + stamp + "\n\n" + "\n".join(rows) + "\n"
+    except Exception as error:  # every failure must be visible in the list itself
+        print(f"{options.list}: {type(error).__name__}: {error}", file=sys.stderr)
+        warning = f"**⚠ Odświeżenie wykazu nie powiodło się ({moment}): {type(error).__name__}: {error}. Tabela poniżej pochodzi z ostatniego udanego odświeżenia.**"
+        kept = [line for line in region.splitlines() if line.lstrip().startswith("|")]
+        new_region = "\n" + warning + "\n\n" + "\n".join(kept) + "\n"
+        code = 1
     if options.check:
         print(new_region)
-        return 0
+        return code
     updated = head + START + new_region + END + tail
     if updated != text:
-        handle, temporary = tempfile.mkstemp(dir=options.list.parent, prefix=".work-status-", suffix=".md")
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        # Rewrite in place: a replaced file gets a new inode, and a viewer that
+        # watches the open file stops seeing the refreshes after the first one.
+        with options.list.open("r+", encoding="utf-8") as stream:
             stream.write(updated)
-        os.chmod(temporary, options.list.stat().st_mode & 0o777)
-        os.replace(temporary, options.list)
-    return 0
+            stream.truncate()
+    return code
 
 
 if __name__ == "__main__":

@@ -40,7 +40,7 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, ExtendedMeta, FileKind, Follow, FsError, FsErrorKind, LinkKind,
     MetaChange, ProviderSnapshot, ScopePurpose,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, BeginRequest, CloneMode, Conflict, ConflictKind, EntryState, Expect, ExpiryReason,
     Mutation, MutationTx, OnConflict, OpId, OpKind, PreserveMode, Preserved, PreviewItem,
     RedoRequest, RollbackReason, RollbackReport, SessionId, Since, SkippedEntry, TargetAction,
@@ -54,7 +54,7 @@ use sha2::{Digest, Sha256};
 use crate::blob;
 use crate::conflict::{self, Expected, ItemKey, MergeSource, Refusal, Refused, TargetProbe};
 use crate::history::{
-    EntryItem, EntrySource, ItemSource, JournalEntry, RecordIndex, StoredPart, record_for,
+    EntryItem, EntrySource, ItemSource, LogEntry, RecordIndex, StoredPart, record_for,
     record_index, stored_parts,
 };
 use crate::layout::EntryLayout;
@@ -62,10 +62,10 @@ use crate::manifest::{
     self, BeforeRecord, ItemRef, ItemState, Manifest, StateRecord, TargetRecord, TargetRole,
 };
 use crate::merge::{self, Merge};
-use crate::store::{self, JournalCtx};
+use crate::store::{self, LogCtx};
 use crate::tx::{self, Link, RecordedMeta};
 
-/// Whether undo and redo entries count as steps (`journal.count_undo_as_op`).
+/// Whether undo and redo entries count as steps (`nurt-log.count_undo_as_op`).
 const COUNT_UNDO_AS_OP: bool = true;
 
 /// Permission bits of a restored directory whose bits were not recorded.
@@ -111,7 +111,7 @@ pub(crate) struct RestorePlan {
     /// Bound program of the call; `None` for a rollback after a failed
     /// check, which records the program of the source entry.
     pub(crate) program: Option<BoundDocument>,
-    /// The entry counts towards the step limit (`journal.count_undo_as_op`).
+    /// The entry counts towards the step limit (`nurt-log.count_undo_as_op`).
     pub(crate) counts_as_step: bool,
     /// Scope recorded in the entry.
     pub(crate) scope: UndoScope,
@@ -182,14 +182,14 @@ pub(crate) trait UndoBackend: EntrySource + TargetProbe {
 /// Undoes the entries of the journal of the account selected by the request.
 ///
 /// Fails as [`undo_with`]; a plan that went stale is made again once.
-pub(crate) fn undo(ctx: &JournalCtx, request: &UndoRequest) -> Result<UndoOutcome> {
+pub(crate) fn undo(ctx: &LogCtx, request: &UndoRequest) -> Result<UndoOutcome> {
     planned_again(|| undo_with(ctx, request))
 }
 
 /// Redoes an undo entry of the journal of the account.
 ///
 /// Fails as [`undo_with`]; a plan that went stale is made again once.
-pub(crate) fn redo(ctx: &JournalCtx, request: &RedoRequest) -> Result<UndoOutcome> {
+pub(crate) fn redo(ctx: &LogCtx, request: &RedoRequest) -> Result<UndoOutcome> {
     planned_again(|| redo_with(ctx, request))
 }
 
@@ -210,7 +210,7 @@ fn planned_again<T>(run: impl Fn() -> Result<T>) -> Result<T> {
 ///
 /// Fails as [`rollback_committed_with`].
 pub(crate) fn rollback_committed(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     op: OpId,
     reason: RollbackReason,
 ) -> Result<UndoOutcome> {
@@ -288,7 +288,7 @@ where
 /// Effects of the undo selected by the request, computed without writing.
 ///
 /// Fails as [`preview_with`].
-pub(crate) fn preview(ctx: &JournalCtx, request: &UndoRequest) -> Result<UndoPreview> {
+pub(crate) fn preview(ctx: &LogCtx, request: &UndoRequest) -> Result<UndoPreview> {
     preview_with(ctx, request)
 }
 
@@ -446,7 +446,7 @@ fn cause_of(reason: RollbackReason) -> UndoneCause {
 
 /// Entries loaded for one call, newest first.
 struct View {
-    entries: Vec<JournalEntry>,
+    entries: Vec<LogEntry>,
     index: HashMap<OpId, usize>,
     /// Positions of the items by target index, for entries whose item at
     /// position `n` does not have target index `n` (entries with several
@@ -467,7 +467,8 @@ enum Stop<'a> {
 }
 
 impl Stop<'_> {
-    fn reached(&self, entry: &JournalEntry) -> bool {
+    /// Tells whether the loading of the history has reached `entry`, which is the entry that stops it.
+    fn reached(&self, entry: &LogEntry) -> bool {
         match self {
             Self::Never => false,
             Self::AtOrBelow(op) => entry.op <= *op,
@@ -477,11 +478,13 @@ impl Stop<'_> {
     }
 }
 
-fn is_undo_candidate(entry: &JournalEntry, session: Option<&SessionId>) -> bool {
+/// Tells whether `entry` is available, not an undo and in `session`, so that an undo would pick it.
+fn is_undo_candidate(entry: &LogEntry, session: Option<&SessionId>) -> bool {
     entry.is_available() && !entry.is_undo() && entry.in_session(session)
 }
 
-fn is_redo_candidate(entry: &JournalEntry, session: Option<&SessionId>) -> bool {
+/// Tells whether `entry` is available, an undo and in `session`, so that a redo would pick it.
+fn is_redo_candidate(entry: &LogEntry, session: Option<&SessionId>) -> bool {
     entry.is_available() && entry.is_undo() && entry.in_session(session)
 }
 
@@ -518,7 +521,8 @@ impl View {
         Ok(Self::from_entries(entries))
     }
 
-    fn from_entries(entries: Vec<JournalEntry>) -> Self {
+    /// Builds the view from `entries` and indexes them by operation and by the position of each target item.
+    fn from_entries(entries: Vec<LogEntry>) -> Self {
         let index = entries
             .iter()
             .enumerate()
@@ -542,14 +546,15 @@ impl View {
         }
     }
 
-    fn get(&self, op: OpId) -> Option<&JournalEntry> {
+    /// Returns the loaded entry `op`, when there is one.
+    fn get(&self, op: OpId) -> Option<&LogEntry> {
         self.index
             .get(&op)
             .and_then(|&position| self.entries.get(position))
     }
 
     /// Item of a loaded entry with the given target index.
-    fn item<'v>(&'v self, entry: &'v JournalEntry, index: TargetIndex) -> Option<&'v EntryItem> {
+    fn item<'v>(&'v self, entry: &'v LogEntry, index: TargetIndex) -> Option<&'v EntryItem> {
         let position = match self.positions.get(&entry.op) {
             Some(positions) => *positions.get(&index)?,
             None => usize::try_from(index.0).ok()?,
@@ -557,14 +562,15 @@ impl View {
         entry.items.get(position)
     }
 
-    fn newest_first(&self) -> impl Iterator<Item = &JournalEntry> {
+    /// Iterates over the loaded entries, newest first.
+    fn newest_first(&self) -> impl Iterator<Item = &LogEntry> {
         self.entries.iter()
     }
 }
 
 /// Whether every item of the entry is stored at the position of its target
 /// index.
-fn is_positional(entry: &JournalEntry) -> bool {
+fn is_positional(entry: &LogEntry) -> bool {
     entry.items.iter().enumerate().all(|(position, item)| {
         usize::try_from(item.target.index.0).is_ok_and(|index| index == position)
     })
@@ -587,7 +593,8 @@ impl Bound {
         }
     }
 
-    fn contains(self, entry: &JournalEntry) -> bool {
+    /// Tells whether `entry` lies in the range: every entry for the whole history, a newer operation than the one given, or an entry made at or after the given time.
+    fn contains(self, entry: &LogEntry) -> bool {
         match self {
             Self::All => true,
             Self::After(op) => entry.op > op,
@@ -678,7 +685,7 @@ impl Plan {
 
     /// Adds the items of an entry selected by `keep` that are still in
     /// effect, in reverse order of declaration.
-    fn add_entry(&mut self, entry: &JournalEntry, keep: impl Fn(&EntryItem) -> bool) {
+    fn add_entry(&mut self, entry: &LogEntry, keep: impl Fn(&EntryItem) -> bool) {
         self.entries.insert(entry.op);
         let mut released = false;
         for item in entry.items.iter().rev() {
@@ -742,7 +749,12 @@ fn expired_in(view: &View, ops: &[OpId]) -> Error {
     conflict::expired_error(&entries)
 }
 
-fn entry_gate(view: &View, op: OpId) -> Result<&JournalEntry> {
+/// Returns the entry `op` when it can be undone or redone, which means committed or partial.
+///
+/// # Errors
+///
+/// Returns a no-op error when the entry is unknown or not in a usable state, an expired error when it expired, and a corrupt error when it is corrupt.
+fn entry_gate(view: &View, op: OpId) -> Result<&LogEntry> {
     let entry = view.get(op).ok_or_else(|| conflict::noop_error(op, None))?;
     match entry.state {
         EntryState::Committed | EntryState::Partial => Ok(entry),
@@ -889,7 +901,7 @@ where
 }
 
 /// Target indexes of the items of an entry that address the key.
-fn touching_items<S>(store: &S, entry: &JournalEntry, key: &ItemKey) -> Result<HashSet<TargetIndex>>
+fn touching_items<S>(store: &S, entry: &LogEntry, key: &ItemKey) -> Result<HashSet<TargetIndex>>
 where
     S: TargetProbe + ?Sized,
 {
@@ -1716,7 +1728,7 @@ fn quoted(text: &str) -> String {
 /// Undo services of the journal store: restoring transactions are linked
 /// transactions of the store, and source updates write the state and item
 /// state files of every part of the source entry.
-impl UndoBackend for JournalCtx {
+impl UndoBackend for LogCtx {
     fn begin_restore<'a>(&'a self, plan: &'a RestorePlan) -> Box<dyn RestoreTx + 'a> {
         Box::new(CtxRestore {
             ctx: self,
@@ -1810,7 +1822,7 @@ impl UndoBackend for JournalCtx {
 /// that bring back the recorded previous state. Its current state is
 /// preserved like that of any operation, so the undo can itself be undone.
 struct CtxRestore<'a> {
-    ctx: &'a JournalCtx,
+    ctx: &'a LogCtx,
     plan: &'a RestorePlan,
     tx: Option<Box<dyn MutationTx + 'a>>,
     steps: Vec<Step>,
@@ -2016,7 +2028,7 @@ fn link_of(plan: &RestorePlan, spans: &[std::ops::Range<usize>], steps: &[Step])
             .chain(superseded)
             .collect(),
         recorded: steps.iter().map(|step| step.meta.clone()).collect(),
-        after_commit: Some(Box::new(move |ctx: &JournalCtx, op: OpId| {
+        after_commit: Some(Box::new(move |ctx: &LogCtx, op: OpId| {
             update_sources(ctx, op, scope, &sources, cause)
         })),
     }
@@ -2052,7 +2064,7 @@ fn unsupported(target: &TargetOutcome, what: &str) -> Error {
 /// its source entry. One step restores an item, except a rename over an
 /// existing entry, which takes two.
 fn restore_steps(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     found: Option<(&EntryLayout, &TargetRecord)>,
     item: &RestoreItem,
 ) -> Result<Vec<Step>> {
@@ -2154,7 +2166,7 @@ fn rename_over_steps(
 
 /// Step that brings back the address of one item other than a rename.
 fn restore_step(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     (entry, record): (&EntryLayout, &TargetRecord),
     item: &RestoreItem,
 ) -> Result<Step> {
@@ -2307,7 +2319,7 @@ struct Content {
 /// Step that brings back content of the kind `before`: a file by copying (or
 /// cloning) it into place, or by linking it when it is shared, a link by
 /// recreating it, a directory by recreating it and copying its entries.
-fn content_step(ctx: &JournalCtx, content: Content, before: &BeforeRecord) -> Result<Step> {
+fn content_step(ctx: &LogCtx, content: Content, before: &BeforeRecord) -> Result<Step> {
     let Content {
         path,
         expect,
@@ -2376,7 +2388,7 @@ fn preserved_path(entry: &EntryLayout, record: &TargetRecord, op: OpId) -> Resul
 /// Extended attributes and the ACL are brought back from the metadata block
 /// `kept` when it exists, only where they differ from the current ones.
 fn meta_change(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     target: &TargetOutcome,
     before: &BeforeRecord,
     kept: Option<&ExtendedMeta>,
@@ -2416,7 +2428,7 @@ fn meta_change(
 /// time. The metadata block keeps the attributes, the ACL and the account;
 /// without it only the modification time is set.
 fn restore_directory_meta(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     op: OpId,
     path: &AbsPath,
     recorded: &RecordedMeta,
@@ -2444,7 +2456,7 @@ fn restore_directory_meta(
 }
 
 /// Copies the entries of a preserved directory into the recreated directory.
-fn copy_children(ctx: &JournalCtx, op: OpId, from: &AbsPath, to: &AbsPath) -> Result<()> {
+fn copy_children(ctx: &LogCtx, op: OpId, from: &AbsPath, to: &AbsPath) -> Result<()> {
     let fs = ctx.fs.as_ref();
     let scope = store::scope(op, ScopePurpose::Operation);
     let mut names = Vec::new();
@@ -2480,7 +2492,7 @@ pub(crate) mod testkit {
         FsError, FsErrorKind, FsResult, Holder, PathKey, ProviderKey, ProviderScheme, ReadHandle,
         SpaceInfo, VolumeId, VolumeInfo,
     };
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         AfterState, BeforeState, EntryState, Expect, ExpiryReason, OpId, OpKind, PreserveMode,
         RollbackReport, SessionId, TargetAction, TargetIndex, TargetOutcome, TargetPath,
         UndoneCause,
@@ -2491,7 +2503,7 @@ pub(crate) mod testkit {
 
     use super::{Executed, RestoreItem, RestorePlan, RestoreTx, UndoBackend};
     use crate::conflict::{self, ItemKey, Observed, TargetProbe};
-    use crate::history::{EntryItem, EntrySource, ItemSource, JournalEntry};
+    use crate::history::{EntryItem, EntrySource, ItemSource, LogEntry};
     use crate::manifest::TargetRole;
     use crate::pin::{PinBackend, PinSet};
 
@@ -2621,7 +2633,7 @@ pub(crate) mod testkit {
     #[derive(Debug, Clone, PartialEq)]
     pub(crate) struct State {
         world: BTreeMap<TargetPath, Node>,
-        entries: BTreeMap<OpId, JournalEntry>,
+        entries: BTreeMap<OpId, LogEntry>,
         blobs: BTreeMap<(OpId, u32), Node>,
         seq: u64,
         now: i128,
@@ -2634,12 +2646,12 @@ pub(crate) mod testkit {
     }
 
     /// Journal of an account kept in memory.
-    pub(crate) struct TestJournal {
+    pub(crate) struct TestLog {
         state: Mutex<State>,
         failpoints: Box<dyn Failpoints>,
     }
 
-    impl TestJournal {
+    impl TestLog {
         pub(crate) fn new() -> Self {
             Self::with_failpoints(Box::new(NoFailpoints))
         }
@@ -2697,7 +2709,8 @@ pub(crate) mod testkit {
             self.lock().world.get(&fs_path(path)).cloned()
         }
 
-        pub(crate) fn entry(&self, op: OpId) -> JournalEntry {
+        /// Returns a copy of the entry `op`; panics when the log has none.
+        pub(crate) fn entry(&self, op: OpId) -> LogEntry {
             self.lock().entries[&op].clone()
         }
 
@@ -2731,7 +2744,7 @@ pub(crate) mod testkit {
             entry.state = EntryState::Expired;
         }
 
-        /// As [`TestJournal::expire`], recording why the entry expired.
+        /// As [`TestLog::expire`], recording why the entry expired.
         pub(crate) fn expire_because(&self, op: OpId, reason: ExpiryReason) {
             self.expire(op);
             self.lock().entries.get_mut(&op).unwrap().expired_by = Some(reason);
@@ -2820,9 +2833,10 @@ pub(crate) mod testkit {
             })
         }
 
+        /// Starts the builder of an operation in `session` on one volume.
         pub(crate) fn op(&self, session: Option<&str>) -> OpBuilder<'_> {
             OpBuilder {
-                journal: self,
+                log: self,
                 session: session.map(self::session),
                 changes: Vec::new(),
                 volumes: vec![volume(1)],
@@ -2868,6 +2882,7 @@ pub(crate) mod testkit {
     }
 
     impl State {
+        /// Builds the entry of the operation `op` from its items, with the next manifest hash chained to the previous one and the current time of the test log.
         fn entry_for(
             &mut self,
             op: OpId,
@@ -2876,14 +2891,14 @@ pub(crate) mod testkit {
             volumes: Vec<VolumeId>,
             items: Vec<EntryItem>,
             irreversible: Vec<IrreversibleEntry>,
-        ) -> JournalEntry {
+        ) -> LogEntry {
             let manifest_hash = hash_of(format!("manifest {}", op.0).as_bytes());
             let chain = self.last_manifest.replace(manifest_hash);
             let bytes = items
                 .iter()
                 .filter_map(|item| item.target.after.as_ref().and_then(|after| after.size))
                 .sum();
-            JournalEntry {
+            LogEntry {
                 op,
                 time: WallTime::from_unix_nanos(self.now),
                 kind,
@@ -3035,7 +3050,7 @@ pub(crate) mod testkit {
 
     /// Operation recorded in the test journal.
     pub(crate) struct OpBuilder<'a> {
-        journal: &'a TestJournal,
+        log: &'a TestLog,
         session: Option<SessionId>,
         changes: Vec<Change>,
         volumes: Vec<VolumeId>,
@@ -3102,8 +3117,9 @@ pub(crate) mod testkit {
             self
         }
 
+        /// Records the operation described by the builder as an entry of the log and returns its id.
         pub(crate) fn commit(self) -> OpId {
-            self.journal.record(self)
+            self.log.record(self)
         }
     }
 
@@ -3213,12 +3229,17 @@ pub(crate) mod testkit {
         }
     }
 
-    impl EntrySource for TestJournal {
+    impl EntrySource for TestLog {
         fn entry_ids(&self) -> Result<Vec<OpId>> {
             Ok(self.lock().entries.keys().rev().copied().collect())
         }
 
-        fn load(&self, op: OpId) -> Result<Option<JournalEntry>> {
+        /// Returns the entry `op` of the test log, when it has one.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
+        fn load(&self, op: OpId) -> Result<Option<LogEntry>> {
             Ok(self.lock().entries.get(&op).cloned())
         }
 
@@ -3236,7 +3257,7 @@ pub(crate) mod testkit {
         }
     }
 
-    impl TargetProbe for TestJournal {
+    impl TargetProbe for TestLog {
         fn observe(&self, path: &TargetPath, with_hash: bool) -> Result<Observed> {
             let state = self.lock();
             match path {
@@ -3286,11 +3307,12 @@ pub(crate) mod testkit {
         }
     }
 
-    impl UndoBackend for TestJournal {
+    impl UndoBackend for TestLog {
+        /// Opens a restore transaction over `plan` and records whether the plan counts as a step.
         fn begin_restore<'a>(&'a self, plan: &'a RestorePlan) -> Box<dyn RestoreTx + 'a> {
             self.lock().last_plan_counts_as_step = Some(plan.counts_as_step);
             Box::new(TestTx {
-                journal: self,
+                log: self,
                 plan,
                 op: None,
                 done: Vec::new(),
@@ -3330,7 +3352,7 @@ pub(crate) mod testkit {
         }
     }
 
-    impl PinBackend for TestJournal {
+    impl PinBackend for TestLog {
         fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
             match self.lock().pins.get(volume) {
                 Some(bytes) => PinSet::parse(bytes),
@@ -3359,7 +3381,7 @@ pub(crate) mod testkit {
     /// into place, and an unfinished transaction is rolled back when dropped,
     /// as recovery does, giving the moved content back to its source.
     struct TestTx<'a> {
-        journal: &'a TestJournal,
+        log: &'a TestLog,
         plan: &'a RestorePlan,
         op: Option<OpId>,
         /// Restored items: address changed, previous node, new item.
@@ -3383,8 +3405,9 @@ pub(crate) mod testkit {
     }
 
     impl TestTx<'_> {
+        /// Reverts the changes done so far, newest first, and returns the paths it restored.
         fn undo_changes(&mut self) -> Vec<TargetPath> {
-            let mut state = self.journal.lock();
+            let mut state = self.log.lock();
             let mut restored = Vec::new();
             while let Some((origin, landing, previous, _)) = self.done.pop() {
                 let moved = state.world.remove(&landing);
@@ -3412,8 +3435,13 @@ pub(crate) mod testkit {
     }
 
     impl RestoreTx for TestTx<'_> {
+        /// Keeps the current content of the items of the plan as blobs of a new operation.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
         fn preserve(&mut self) -> Result<()> {
-            let mut state = self.journal.lock();
+            let mut state = self.log.lock();
             state.seq += 1;
             let op = OpId(state.seq);
             for (n, item) in self.plan.items.iter().enumerate() {
@@ -3426,8 +3454,13 @@ pub(crate) mod testkit {
             Ok(())
         }
 
+        /// Restores the item `n` of the plan in the world and returns its outcome.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error when the test sets this item to fail or when the expected state of the target does not hold.
         fn restore(&mut self, n: usize) -> Result<TargetOutcome> {
-            let mut state = self.journal.lock();
+            let mut state = self.log.lock();
             if state.fail_restore_at == Some(n) {
                 return Err(Error::new(ErrorCode::Io, "restore failed"));
             }
@@ -3468,7 +3501,7 @@ pub(crate) mod testkit {
                             state.world.remove(&origin);
                         }
                         None => {
-                            return Err(Error::new(ErrorCode::JournalCorrupt, "blob missing"));
+                            return Err(Error::new(ErrorCode::LogCorrupt, "blob missing"));
                         }
                     },
                 }
@@ -3514,6 +3547,11 @@ pub(crate) mod testkit {
             Ok(outcome)
         }
 
+        /// Commits the restore as a new entry of the test log, updates the sources of the restored items and returns the executed restore.
+        ///
+        /// # Errors
+        ///
+        /// Returns the error of updating the sources, marked as applied.
         fn commit(mut self: Box<Self>) -> Result<Executed> {
             let op = self.op.unwrap();
             let restored: Vec<TargetOutcome> =
@@ -3529,7 +3567,7 @@ pub(crate) mod testkit {
                     released: false,
                 })
                 .collect();
-            let mut state = self.journal.lock();
+            let mut state = self.log.lock();
             let mut entry = state.entry_for(
                 op,
                 self.plan.kind.clone(),
@@ -3552,7 +3590,7 @@ pub(crate) mod testkit {
                 .iter()
                 .flat_map(RestoreItem::sources)
                 .collect();
-            super::update_sources(self.journal, op, self.plan.scope, &sources, self.plan.cause)
+            super::update_sources(self.log, op, self.plan.scope, &sources, self.plan.cause)
                 .map_err(|error| error.with_effect_applied(true))?;
             Ok(Executed {
                 entry: op,
@@ -3561,8 +3599,13 @@ pub(crate) mod testkit {
             })
         }
 
+        /// Rolls the restore back: returns the restored paths after reverting the changes, or reports every path as failed while the rollback is set to fail.
+        ///
+        /// # Errors
+        ///
+        /// Never fails.
         fn rollback(mut self: Box<Self>) -> Result<RollbackReport> {
-            let failing = self.journal.lock().fail_rollback;
+            let failing = self.log.lock().fail_rollback;
             let paths: Vec<TargetPath> = self.done.iter().map(|done| done.0.clone()).collect();
             if failing {
                 self.finished = true;
@@ -3631,7 +3674,7 @@ mod tests {
     use nurt_contracts::env::{BootId, ClockStamp, WallTime};
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::FileKind;
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         EntryState, ExpiryReason, HistoryQuery, OnConflict, OpId, OpKind, PinRequest, PreserveMode,
         RedoRequest, RollbackReason, Since, TargetAction, TargetIndex, UndoOutcome, UndoRequest,
         UndoScope, UndoSelector,
@@ -3639,13 +3682,13 @@ mod tests {
     use nurt_fs::failpoint::{FailAction, FailPoint};
 
     use super::testkit::{
-        FailOnce, Node, TestJournal, abs, fs_path, hash_of, program, value_path, volume,
+        FailOnce, Node, TestLog, abs, fs_path, hash_of, program, value_path, volume,
     };
     use super::{
         apply_source_updates, redo_with as redo, rollback_committed_with as rollback_committed,
         undo_with as undo,
     };
-    use crate::history::{self, ItemSource, JournalEntry};
+    use crate::history::{self, ItemSource, LogEntry};
     use crate::manifest::{
         AfterRecord, BeforeRecord, FORMAT_VERSION, Integrity, ItemRef, ItemState, Items, Manifest,
         PartRef, StateRecord, TargetRecord, TargetRole,
@@ -3670,20 +3713,22 @@ mod tests {
         }
     }
 
-    fn undo_op(journal: &TestJournal, op: u64, on_conflict: OnConflict) -> Result<UndoOutcome> {
+    /// Undoes the operation `op` with the conflict policy `on_conflict`.
+    fn undo_op(log: &TestLog, op: u64, on_conflict: OnConflict) -> Result<UndoOutcome> {
         undo(
-            journal,
+            log,
             &request(UndoSelector::Op(OpId(op)), on_conflict, None),
         )
     }
 
+    /// Redoes the undo entry `undo_entry`, or the default one, in `session`.
     fn redo_entry(
-        journal: &TestJournal,
+        log: &TestLog,
         undo_entry: Option<u64>,
         session: Option<&str>,
     ) -> Result<UndoOutcome> {
         redo(
-            journal,
+            log,
             &RedoRequest {
                 undo_entry: undo_entry.map(OpId),
                 session: session.map(super::testkit::session),
@@ -3713,76 +3758,81 @@ mod tests {
         Some(Node::file(content))
     }
 
+    /// Checks that undo last selects newest entry of the session.
     #[test]
     fn undo_last_selects_newest_entry_of_the_session() {
-        let journal = TestJournal::new();
-        journal.op(Some("a")).create("/home/user/a", b"a").commit();
-        journal.op(Some("b")).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(Some("a")).create("/home/user/a", b"a").commit();
+        log.op(Some("b")).create("/home/user/b", b"b").commit();
         let outcome = undo(
-            &journal,
+            &log,
             &request(UndoSelector::Last, OnConflict::Report, Some("a")),
         )
         .unwrap();
         assert_eq!(outcome.sources, [OpId(1)]);
         assert_eq!(outcome.scope, UndoScope::Op);
-        assert_eq!(journal.get("/home/user/a"), None);
-        assert_eq!(journal.get("/home/user/b"), file(b"b"));
+        assert_eq!(log.get("/home/user/a"), None);
+        assert_eq!(log.get("/home/user/b"), file(b"b"));
     }
 
+    /// Checks that undo last without session selects newest entry of the account.
     #[test]
     fn undo_last_without_session_selects_newest_entry_of_the_account() {
-        let journal = TestJournal::new();
-        journal.op(Some("a")).create("/home/user/a", b"a").commit();
-        journal.op(Some("b")).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(Some("a")).create("/home/user/a", b"a").commit();
+        log.op(Some("b")).create("/home/user/b", b"b").commit();
         let outcome = undo(
-            &journal,
+            &log,
             &request(UndoSelector::Last, OnConflict::Report, None),
         )
         .unwrap();
         assert_eq!(outcome.sources, [OpId(2)]);
     }
 
+    /// Checks that undo last skips undo entries and accepts redo entries.
     #[test]
     fn undo_last_skips_undo_entries_and_accepts_redo_entries() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
         let last = request(UndoSelector::Last, OnConflict::Report, None);
-        assert_eq!(undo(&journal, &last).unwrap().sources, [OpId(2)]);
-        assert_eq!(undo(&journal, &last).unwrap().sources, [OpId(1)]);
-        let redone = redo_entry(&journal, None, None).unwrap();
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
-        assert_eq!(undo(&journal, &last).unwrap().sources, [redone.entry]);
-        assert_eq!(journal.get("/home/user/a"), None);
+        assert_eq!(undo(&log, &last).unwrap().sources, [OpId(2)]);
+        assert_eq!(undo(&log, &last).unwrap().sources, [OpId(1)]);
+        let redone = redo_entry(&log, None, None).unwrap();
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
+        assert_eq!(undo(&log, &last).unwrap().sources, [redone.entry]);
+        assert_eq!(log.get("/home/user/a"), None);
     }
 
+    /// Checks that undo last without candidate reports noop.
     #[test]
     fn undo_last_without_candidate_reports_noop() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         let last = request(UndoSelector::Last, OnConflict::Report, None);
-        assert_eq!(code(undo(&journal, &last)), ErrorCode::JournalNoop);
-        journal.op(Some("a")).create("/home/user/a", b"a").commit();
+        assert_eq!(code(undo(&log, &last)), ErrorCode::LogNoop);
+        log.op(Some("a")).create("/home/user/a", b"a").commit();
         let other = request(UndoSelector::Last, OnConflict::Report, Some("x"));
-        assert_eq!(code(undo(&journal, &other)), ErrorCode::JournalNoop);
+        assert_eq!(code(undo(&log, &other)), ErrorCode::LogNoop);
     }
 
     /// Undoes `op`, compares the world with `before`, redoes and compares the
     /// world with the state after the operation.
     fn roundtrip(
-        journal: &TestJournal,
+        log: &TestLog,
         op: OpId,
-        before: &std::collections::BTreeMap<nurt_contracts::journal::TargetPath, Node>,
+        before: &std::collections::BTreeMap<nurt_contracts::log::TargetPath, Node>,
     ) -> bool {
-        let after = journal.world();
-        let outcome = undo_op(journal, op.0, OnConflict::Report).unwrap();
-        assert_eq!(&journal.world(), before);
-        assert_eq!(journal.entry(op).state, EntryState::Undone);
-        redo_entry(journal, Some(outcome.entry.0), None).unwrap();
-        assert_eq!(journal.world(), after);
-        assert_eq!(journal.entry(outcome.entry).state, EntryState::Undone);
+        let after = log.world();
+        let outcome = undo_op(log, op.0, OnConflict::Report).unwrap();
+        assert_eq!(&log.world(), before);
+        assert_eq!(log.entry(op).state, EntryState::Undone);
+        redo_entry(log, Some(outcome.entry.0), None).unwrap();
+        assert_eq!(log.world(), after);
+        assert_eq!(log.entry(outcome.entry).state, EntryState::Undone);
         true
     }
 
+    /// Checks that undo op roundtrip restores overwritten file for every overwrite mode.
     #[test]
     fn undo_op_roundtrip_restores_overwritten_file_for_every_overwrite_mode() {
         let modes = [
@@ -3793,138 +3843,145 @@ mod tests {
             PreserveMode::Copy,
         ];
         for mode in modes {
-            let journal = TestJournal::new();
-            journal.put("/home/user/a", b"old");
-            let before = journal.world();
-            let op = journal
+            let log = TestLog::new();
+            log.put("/home/user/a", b"old");
+            let before = log.world();
+            let op = log
                 .op(None)
                 .write_with("/home/user/a", b"new", mode)
                 .commit();
-            assert!(roundtrip(&journal, op, &before));
+            assert!(roundtrip(&log, op, &before));
         }
     }
 
+    /// Checks that undo op roundtrip restores deleted file and directory.
     #[test]
     fn undo_op_roundtrip_restores_deleted_file_and_directory() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"a");
-        journal.put_dir("/home/user/d");
-        let before = journal.world();
-        let op = journal
+        let log = TestLog::new();
+        log.put("/home/user/a", b"a");
+        log.put_dir("/home/user/d");
+        let before = log.world();
+        let op = log
             .op(None)
             .delete("/home/user/a")
             .delete("/home/user/d")
             .commit();
-        assert!(roundtrip(&journal, op, &before));
+        assert!(roundtrip(&log, op, &before));
     }
 
+    /// Checks that undo op roundtrip removes created entries.
     #[test]
     fn undo_op_roundtrip_removes_created_entries() {
-        let journal = TestJournal::new();
-        let before = journal.world();
-        let op = journal
+        let log = TestLog::new();
+        let before = log.world();
+        let op = log
             .op(None)
             .create("/home/user/a", b"a")
             .create_dir("/home/user/d")
             .commit();
-        assert!(roundtrip(&journal, op, &before));
+        assert!(roundtrip(&log, op, &before));
     }
 
+    /// Checks that undo op roundtrip restores metadata append value and rename.
     #[test]
     fn undo_op_roundtrip_restores_metadata_append_value_and_rename() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/m", b"m");
-        journal.put("/home/user/log", b"abc");
-        journal.put("/home/user/r", b"r");
-        journal.put_node(value_path("PATH"), Node::file(b"/usr/bin"));
-        let before = journal.world();
-        let op = journal
+        let log = TestLog::new();
+        log.put("/home/user/m", b"m");
+        log.put("/home/user/log", b"abc");
+        log.put("/home/user/r", b"r");
+        log.put_node(value_path("PATH"), Node::file(b"/usr/bin"));
+        let before = log.world();
+        let op = log
             .op(None)
             .chmod("/home/user/m", 0o600)
             .append("/home/user/log", b"def")
             .set_value("PATH", b"/opt/bin")
             .rename("/home/user/r", "/home/user/s")
             .commit();
-        assert_eq!(journal.get("/home/user/s"), file(b"r"));
-        roundtrip(&journal, op, &before);
-        let prior = journal.world();
-        let created = journal.op(None).set_value("HOME", b"/home/user").commit();
-        let before_value = journal.entry(created).items[0].target.before.exists;
+        assert_eq!(log.get("/home/user/s"), file(b"r"));
+        roundtrip(&log, op, &before);
+        let prior = log.world();
+        let created = log.op(None).set_value("HOME", b"/home/user").commit();
+        let before_value = log.entry(created).items[0].target.before.exists;
         assert!(!before_value);
-        undo_op(&journal, created.0, OnConflict::Report).unwrap();
-        assert_eq!(journal.world(), prior);
+        undo_op(&log, created.0, OnConflict::Report).unwrap();
+        assert_eq!(log.world(), prior);
     }
 
+    /// Checks that undo of an expired entry says why it expired.
     #[test]
     fn undo_of_an_expired_entry_says_why_it_expired() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
-        journal.expire_because(OpId(1), ExpiryReason::Time);
-        journal.expire_because(OpId(2), ExpiryReason::Space);
-        let error = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalExpired);
+        log.expire_because(OpId(1), ExpiryReason::Time);
+        log.expire_because(OpId(2), ExpiryReason::Space);
+        let error = undo_op(&log, 1, OnConflict::Report).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogExpired);
         assert_eq!(error.details["reasons"], serde_json::json!({"1": "time"}));
         assert!(
-            error.message.contains("journal.max_age"),
+            error.message.contains("nurt-trash.max_age"),
             "{}",
             error.message
         );
-        let error = undo_op(&journal, 2, OnConflict::Report).unwrap_err();
+        let error = undo_op(&log, 2, OnConflict::Report).unwrap_err();
         assert_eq!(error.details["reasons"], serde_json::json!({"2": "space"}));
         assert!(error.message.contains("free space"), "{}", error.message);
     }
 
+    /// Checks that undo states report expired undone corrupt unknown and transient entries.
     #[test]
     fn undo_states_report_expired_undone_corrupt_unknown_and_transient_entries() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c", "d"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
-        journal.expire(OpId(1));
-        journal.set_state(OpId(2), EntryState::Undone);
-        journal.set_state(OpId(3), EntryState::Corrupt);
-        journal.set_state(OpId(4), EntryState::Prepared);
-        let expired = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
-        assert_eq!(expired.code, ErrorCode::JournalExpired);
+        log.expire(OpId(1));
+        log.set_state(OpId(2), EntryState::Undone);
+        log.set_state(OpId(3), EntryState::Corrupt);
+        log.set_state(OpId(4), EntryState::Prepared);
+        let expired = undo_op(&log, 1, OnConflict::Report).unwrap_err();
+        assert_eq!(expired.code, ErrorCode::LogExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([1]));
         assert_eq!(
-            code(undo_op(&journal, 2, OnConflict::Report)),
-            ErrorCode::JournalNoop
+            code(undo_op(&log, 2, OnConflict::Report)),
+            ErrorCode::LogNoop
         );
         assert_eq!(
-            code(undo_op(&journal, 3, OnConflict::Report)),
-            ErrorCode::JournalCorrupt
+            code(undo_op(&log, 3, OnConflict::Report)),
+            ErrorCode::LogCorrupt
         );
         assert_eq!(
-            code(undo_op(&journal, 4, OnConflict::Report)),
-            ErrorCode::JournalNoop
+            code(undo_op(&log, 4, OnConflict::Report)),
+            ErrorCode::LogNoop
         );
         assert_eq!(
-            code(undo_op(&journal, 9, OnConflict::Report)),
-            ErrorCode::JournalNoop
+            code(undo_op(&log, 9, OnConflict::Report)),
+            ErrorCode::LogNoop
         );
     }
 
+    /// Checks that undo of external effect only reports noop.
     #[test]
     fn undo_of_external_effect_only_reports_noop() {
-        let journal = TestJournal::new();
-        journal.op(None).external_only().commit();
-        let error = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        let log = TestLog::new();
+        log.op(None).external_only().commit();
+        let error = undo_op(&log, 1, OnConflict::Report).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(error.problem.as_deref(), Some("nothing_restorable"));
     }
 
+    /// Checks that conflict kinds report each difference.
     #[test]
     fn conflict_kinds_report_each_difference() {
-        let later = TestJournal::new();
+        let later = TestLog::new();
         later.put("/home/user/a", b"0");
         later.op(None).write("/home/user/a", b"1").commit();
         later.op(None).write("/home/user/a", b"2").commit();
@@ -3932,7 +3989,7 @@ mod tests {
         assert_eq!(conflict_kinds(&error), ["later_entry"]);
         assert_eq!(error.details["conflicts"][0]["kind"]["op"], 2);
 
-        let modified = TestJournal::new();
+        let modified = TestLog::new();
         modified.op(None).create("/home/user/a", b"x").commit();
         modified.put("/home/user/a", b"y");
         let error = undo_op(&modified, 1, OnConflict::Report).unwrap_err();
@@ -3942,7 +3999,7 @@ mod tests {
             hash_of(b"y").to_string()
         );
 
-        let deleted = TestJournal::new();
+        let deleted = TestLog::new();
         deleted.op(None).create("/home/user/a", b"x").commit();
         deleted.remove("/home/user/a");
         assert_eq!(
@@ -3950,7 +4007,7 @@ mod tests {
             ["deleted"]
         );
 
-        let created = TestJournal::new();
+        let created = TestLog::new();
         created.put("/home/user/a", b"x");
         created.op(None).delete("/home/user/a").commit();
         created.put("/home/user/a", b"new");
@@ -3959,7 +4016,7 @@ mod tests {
             ["created"]
         );
 
-        let replaced = TestJournal::new();
+        let replaced = TestLog::new();
         replaced.op(None).create("/home/user/a", b"x").commit();
         replaced.remove("/home/user/a");
         replaced.put_dir("/home/user/a");
@@ -3968,7 +4025,7 @@ mod tests {
             ["type_changed"]
         );
 
-        let blob = TestJournal::new();
+        let blob = TestLog::new();
         blob.put("/home/user/a", b"old");
         blob.op(None).write("/home/user/a", b"new").commit();
         blob.tamper_blob(OpId(1), 0, b"written through an open descriptor");
@@ -3978,9 +4035,10 @@ mod tests {
         );
     }
 
+    /// Checks that conflict writes nothing.
     #[test]
     fn conflict_writes_nothing() {
-        type Scenario = (UndoSelector, fn(&TestJournal));
+        type Scenario = (UndoSelector, fn(&TestLog));
         let scenarios: Vec<Scenario> = vec![
             (UndoSelector::Op(OpId(1)), |j| {
                 j.put("/home/user/a", b"other");
@@ -4012,31 +4070,32 @@ mod tests {
             ),
         ];
         for (selector, disturb) in scenarios {
-            let journal = TestJournal::new();
-            journal.put("/home/user/a", b"0");
-            journal
+            let log = TestLog::new();
+            log.put("/home/user/a", b"0");
+            log
                 .op(None)
                 .write("/home/user/a", b"1")
                 .create("/home/user/b", b"b")
                 .commit();
-            disturb(&journal);
-            let snapshot = journal.snapshot();
+            disturb(&log);
+            let snapshot = log.snapshot();
             let error = undo(
-                &journal,
+                &log,
                 &request(selector.clone(), OnConflict::Report, None),
             )
             .unwrap_err();
-            assert_eq!(error.code, ErrorCode::JournalConflict, "{selector:?}");
-            assert_eq!(journal.snapshot(), snapshot, "{selector:?}");
+            assert_eq!(error.code, ErrorCode::LogConflict, "{selector:?}");
+            assert_eq!(log.snapshot(), snapshot, "{selector:?}");
         }
     }
 
+    /// Checks that on conflict report lists conflicts and ready programs.
     #[test]
     fn on_conflict_report_lists_conflicts_and_ready_programs() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"x").commit();
-        journal.put("/home/user/a", b"y");
-        let error = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"x").commit();
+        log.put("/home/user/a", b"y");
+        let error = undo_op(&log, 1, OnConflict::Report).unwrap_err();
         assert!(error.fix.contains(&"undo 1 on_conflict: force".to_owned()));
         assert!(
             error
@@ -4044,7 +4103,7 @@ mod tests {
                 .contains(&"undo 1 on_conflict: include_later".to_owned())
         );
         let file = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::File {
                     path: abs("/home/user/a"),
@@ -4064,113 +4123,119 @@ mod tests {
         );
     }
 
+    /// Checks that on conflict force keeps current content in the undo entry.
     #[test]
     fn on_conflict_force_keeps_current_content_in_the_undo_entry() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"x").commit();
-        journal.put("/home/user/a", b"y");
-        let outcome = undo_op(&journal, 1, OnConflict::Force).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"x").commit();
+        log.put("/home/user/a", b"y");
+        let outcome = undo_op(&log, 1, OnConflict::Force).unwrap();
         assert_eq!(outcome.forced.len(), 1);
-        assert_eq!(journal.get("/home/user/a"), None);
-        redo_entry(&journal, Some(outcome.entry.0), None).unwrap();
-        assert_eq!(journal.get("/home/user/a"), file(b"y"));
+        assert_eq!(log.get("/home/user/a"), None);
+        redo_entry(&log, Some(outcome.entry.0), None).unwrap();
+        assert_eq!(log.get("/home/user/a"), file(b"y"));
     }
 
+    /// Checks that on conflict include later undoes later entries transitively newest first.
     #[test]
     fn on_conflict_include_later_undoes_later_entries_transitively_newest_first() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"0");
-        journal.op(None).write("/home/user/a", b"1").commit();
-        journal
+        let log = TestLog::new();
+        log.put("/home/user/a", b"0");
+        log.op(None).write("/home/user/a", b"1").commit();
+        log
             .op(None)
             .write("/home/user/a", b"2")
             .create("/home/user/b", b"b")
             .commit();
-        journal.op(None).write("/home/user/b", b"b2").commit();
-        journal.op(None).create("/home/user/c", b"c").commit();
-        let outcome = undo_op(&journal, 1, OnConflict::IncludeLater).unwrap();
+        log.op(None).write("/home/user/b", b"b2").commit();
+        log.op(None).create("/home/user/c", b"c").commit();
+        let outcome = undo_op(&log, 1, OnConflict::IncludeLater).unwrap();
         assert_eq!(outcome.sources, [OpId(3), OpId(2), OpId(1)]);
-        assert_eq!(journal.get("/home/user/a"), file(b"0"));
-        assert_eq!(journal.get("/home/user/b"), None);
-        assert_eq!(journal.get("/home/user/c"), file(b"c"));
+        assert_eq!(log.get("/home/user/a"), file(b"0"));
+        assert_eq!(log.get("/home/user/b"), None);
+        assert_eq!(log.get("/home/user/c"), file(b"c"));
     }
 
+    /// Checks that on conflict include later with expiring later entry changes nothing.
     #[test]
     fn on_conflict_include_later_with_expiring_later_entry_changes_nothing() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"0");
-        journal.op(None).write("/home/user/a", b"1").commit();
-        journal.op(None).write("/home/user/a", b"2").commit();
-        journal.set_state(OpId(2), EntryState::Expiring);
-        let snapshot = journal.snapshot();
-        let error = undo_op(&journal, 1, OnConflict::IncludeLater).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalExpired);
+        let log = TestLog::new();
+        log.put("/home/user/a", b"0");
+        log.op(None).write("/home/user/a", b"1").commit();
+        log.op(None).write("/home/user/a", b"2").commit();
+        log.set_state(OpId(2), EntryState::Expiring);
+        let snapshot = log.snapshot();
+        let error = undo_op(&log, 1, OnConflict::IncludeLater).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogExpired);
         assert_eq!(error.details["expired"], serde_json::json!([2]));
-        assert_eq!(journal.snapshot(), snapshot);
+        assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that on conflict abort reports only the abort.
     #[test]
     fn on_conflict_abort_reports_only_the_abort() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"x").commit();
-        journal.op(None).create("/home/user/b", b"x").commit();
-        journal.put("/home/user/a", b"y");
-        let error = undo_op(&journal, 1, OnConflict::Abort).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"x").commit();
+        log.op(None).create("/home/user/b", b"x").commit();
+        log.put("/home/user/a", b"y");
+        let error = undo_op(&log, 1, OnConflict::Abort).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogConflict);
         assert_eq!(error.problem.as_deref(), Some("aborted"));
         assert!(!error.details.contains_key("conflicts"));
-        undo_op(&journal, 2, OnConflict::Abort).unwrap();
-        assert_eq!(journal.get("/home/user/b"), None);
+        undo_op(&log, 2, OnConflict::Abort).unwrap();
+        assert_eq!(log.get("/home/user/b"), None);
     }
 
+    /// Checks that undo partial entry follows on conflict.
     #[test]
     fn undo_partial_entry_follows_on_conflict() {
         let setup = || {
-            let journal = TestJournal::new();
-            journal
+            let log = TestLog::new();
+            log
                 .op(None)
                 .create("/home/user/a", b"a")
                 .create("/home/user/b", b"b")
                 .commit();
-            journal.release_item(OpId(1), 1);
-            journal
+            log.release_item(OpId(1), 1);
+            log
         };
         for mode in [
             OnConflict::Report,
             OnConflict::Abort,
             OnConflict::IncludeLater,
         ] {
-            let journal = setup();
-            let snapshot = journal.snapshot();
-            let error = undo_op(&journal, 1, mode).unwrap_err();
-            assert_eq!(error.code, ErrorCode::JournalPartial);
+            let log = setup();
+            let snapshot = log.snapshot();
+            let error = undo_op(&log, 1, mode).unwrap_err();
+            assert_eq!(error.code, ErrorCode::LogPartial);
             assert_eq!(
                 error.details["unavailable"].as_array().map(Vec::len),
                 Some(1)
             );
-            assert_eq!(journal.snapshot(), snapshot);
+            assert_eq!(log.snapshot(), snapshot);
         }
         for mode in [OnConflict::Partial, OnConflict::Force] {
-            let journal = setup();
-            let outcome = undo_op(&journal, 1, mode).unwrap();
+            let log = setup();
+            let outcome = undo_op(&log, 1, mode).unwrap();
             assert_eq!(outcome.unavailable, [fs_path("/home/user/b")]);
-            assert_eq!(journal.get("/home/user/a"), None);
-            assert_eq!(journal.get("/home/user/b"), file(b"b"));
-            assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
+            assert_eq!(log.get("/home/user/a"), None);
+            assert_eq!(log.get("/home/user/b"), file(b"b"));
+            assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
         }
     }
 
+    /// Checks that undo to undoes the range newest first in one entry.
     #[test]
     fn undo_to_undoes_the_range_newest_first_in_one_entry() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
         let outcome = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::To {
                     after: OpId(1),
@@ -4182,28 +4247,29 @@ mod tests {
         )
         .unwrap();
         assert_eq!(outcome.sources, [OpId(3), OpId(2)]);
-        let entry = journal.entry(outcome.entry);
+        let entry = log.entry(outcome.entry);
         assert_eq!(entry.undo_of, [OpId(3), OpId(2)]);
         assert_eq!(entry.scope, Some(UndoScope::To));
-        assert_eq!(journal.get("/home/user/a"), file(b"x"));
+        assert_eq!(log.get("/home/user/a"), file(b"x"));
         assert_eq!(
-            (journal.get("/home/user/b"), journal.get("/home/user/c")),
+            (log.get("/home/user/b"), log.get("/home/user/c")),
             (None, None)
         );
-        assert_eq!(journal.entry(OpId(2)).state, EntryState::Undone);
+        assert_eq!(log.entry(OpId(2)).state, EntryState::Undone);
     }
 
+    /// Checks that undo to with conflict in the middle changes nothing.
     #[test]
     fn undo_to_with_conflict_in_the_middle_changes_nothing() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
-        journal.put("/home/user/b", b"edited");
-        let snapshot = journal.snapshot();
+        log.put("/home/user/b", b"edited");
+        let snapshot = log.snapshot();
         let to = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -4212,8 +4278,8 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &to)), ErrorCode::JournalConflict);
-        assert_eq!(journal.snapshot(), snapshot);
+        assert_eq!(code(undo(&log, &to)), ErrorCode::LogConflict);
+        assert_eq!(log.snapshot(), snapshot);
         let forced = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -4222,19 +4288,20 @@ mod tests {
             OnConflict::IncludeLater,
             None,
         );
-        assert_eq!(code(undo(&journal, &forced)), ErrorCode::JournalConflict);
+        assert_eq!(code(undo(&log, &forced)), ErrorCode::LogConflict);
     }
 
+    /// Checks that undo to skips other sessions unless all sessions.
     #[test]
     fn undo_to_skips_other_sessions_unless_all_sessions() {
         let setup = || {
-            let journal = TestJournal::new();
-            journal.op(Some("a")).create("/home/user/a", b"a").commit();
-            journal.op(Some("b")).create("/home/user/b", b"b").commit();
-            journal.op(Some("a")).create("/home/user/c", b"c").commit();
-            journal
+            let log = TestLog::new();
+            log.op(Some("a")).create("/home/user/a", b"a").commit();
+            log.op(Some("b")).create("/home/user/b", b"b").commit();
+            log.op(Some("a")).create("/home/user/c", b"c").commit();
+            log
         };
-        let journal = setup();
+        let log = setup();
         let own = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -4243,14 +4310,14 @@ mod tests {
             OnConflict::Report,
             Some("a"),
         );
-        let outcome = undo(&journal, &own).unwrap();
+        let outcome = undo(&log, &own).unwrap();
         assert_eq!(
             outcome.skipped.iter().map(|s| s.op).collect::<Vec<_>>(),
             [OpId(2)]
         );
-        assert_eq!(journal.get("/home/user/b"), file(b"b"));
-        assert_eq!(journal.get("/home/user/c"), None);
-        let journal = setup();
+        assert_eq!(log.get("/home/user/b"), file(b"b"));
+        assert_eq!(log.get("/home/user/c"), None);
+        let log = setup();
         let all = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -4259,24 +4326,25 @@ mod tests {
             OnConflict::Report,
             Some("a"),
         );
-        let outcome = undo(&journal, &all).unwrap();
+        let outcome = undo(&log, &all).unwrap();
         assert!(outcome.skipped.is_empty());
-        assert_eq!(journal.get("/home/user/b"), None);
+        assert_eq!(log.get("/home/user/b"), None);
     }
 
+    /// Checks that undo to with expired entry in the range reports expired.
     #[test]
     fn undo_to_with_expired_entry_in_the_range_reports_expired() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
-        journal.expire(OpId(2));
-        let snapshot = journal.snapshot();
+        log.expire(OpId(2));
+        let snapshot = log.snapshot();
         let error = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::To {
                     after: OpId(1),
@@ -4287,17 +4355,18 @@ mod tests {
             ),
         )
         .unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalExpired);
+        assert_eq!(error.code, ErrorCode::LogExpired);
         assert_eq!(error.details["expired"], serde_json::json!([2]));
-        assert_eq!(journal.snapshot(), snapshot);
+        assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that undo to skips undo pairs and undoes redo inside the range.
     #[test]
     fn undo_to_skips_undo_pairs_and_undoes_redo_inside_the_range() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
-        undo_op(&journal, 2, OnConflict::Report).unwrap();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
+        undo_op(&log, 2, OnConflict::Report).unwrap();
         let to = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -4306,36 +4375,38 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &to)), ErrorCode::JournalNoop);
-        redo_entry(&journal, Some(3), None).unwrap();
-        assert_eq!(journal.get("/home/user/b"), file(b"b"));
-        let outcome = undo(&journal, &to).unwrap();
+        assert_eq!(code(undo(&log, &to)), ErrorCode::LogNoop);
+        redo_entry(&log, Some(3), None).unwrap();
+        assert_eq!(log.get("/home/user/b"), file(b"b"));
+        let outcome = undo(&log, &to).unwrap();
         assert_eq!(outcome.sources, [OpId(4)]);
-        assert_eq!(journal.get("/home/user/b"), None);
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
+        assert_eq!(log.get("/home/user/b"), None);
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
-    fn file_history() -> TestJournal {
-        let journal = TestJournal::new();
-        journal
+    /// Builds a test log in which `/home/user/a` and `/home/user/c` are created and then `a` is rewritten.
+    fn file_history() -> TestLog {
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"1")
             .create("/home/user/c", b"c")
             .commit();
-        journal.op(None).write("/home/user/a", b"2").commit();
-        journal
+        log.op(None).write("/home/user/a", b"2").commit();
+        log
             .op(None)
             .write("/home/user/a", b"3")
             .create("/home/user/d", b"d")
             .commit();
-        journal
+        log
     }
 
+    /// Checks that undo file restores state before oldest entry and leaves other targets.
     #[test]
     fn undo_file_restores_state_before_oldest_entry_and_leaves_other_targets() {
-        let journal = file_history();
+        let log = file_history();
         let outcome = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::File {
                     path: abs("/home/user/a"),
@@ -4348,21 +4419,22 @@ mod tests {
         .unwrap();
         assert_eq!(outcome.scope, UndoScope::File);
         assert_eq!(outcome.sources, [OpId(3), OpId(2), OpId(1)]);
-        assert_eq!(journal.get("/home/user/a"), None);
-        assert_eq!(journal.get("/home/user/c"), file(b"c"));
-        assert_eq!(journal.get("/home/user/d"), file(b"d"));
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Partial);
-        assert_eq!(journal.entry(OpId(2)).state, EntryState::Undone);
-        assert_eq!(journal.entry(OpId(3)).state, EntryState::Partial);
+        assert_eq!(log.get("/home/user/a"), None);
+        assert_eq!(log.get("/home/user/c"), file(b"c"));
+        assert_eq!(log.get("/home/user/d"), file(b"d"));
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Partial);
+        assert_eq!(log.entry(OpId(2)).state, EntryState::Undone);
+        assert_eq!(log.entry(OpId(3)).state, EntryState::Partial);
         assert_eq!(
-            journal.entry(OpId(1)).items[0].undone_by,
+            log.entry(OpId(1)).items[0].undone_by,
             Some(outcome.entry)
         );
     }
 
+    /// Checks that undo file since operation or instant.
     #[test]
     fn undo_file_since_operation_or_instant() {
-        let journal = file_history();
+        let log = file_history();
         let since_op = request(
             UndoSelector::File {
                 path: abs("/home/user/a"),
@@ -4372,12 +4444,12 @@ mod tests {
             None,
         );
         assert_eq!(
-            undo(&journal, &since_op).unwrap().sources,
+            undo(&log, &since_op).unwrap().sources,
             [OpId(3), OpId(2)]
         );
-        assert_eq!(journal.get("/home/user/a"), file(b"1"));
-        let journal = file_history();
-        let instant = journal.entry(OpId(3)).time;
+        assert_eq!(log.get("/home/user/a"), file(b"1"));
+        let log = file_history();
+        let instant = log.entry(OpId(3)).time;
         let since_time = request(
             UndoSelector::File {
                 path: abs("/home/user/a"),
@@ -4386,9 +4458,9 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(undo(&journal, &since_time).unwrap().sources, [OpId(3)]);
-        assert_eq!(journal.get("/home/user/a"), file(b"2"));
-        journal.expire(OpId(1));
+        assert_eq!(undo(&log, &since_time).unwrap().sources, [OpId(3)]);
+        assert_eq!(log.get("/home/user/a"), file(b"2"));
+        log.expire(OpId(1));
         let expired = request(
             UndoSelector::File {
                 path: abs("/home/user/a"),
@@ -4397,7 +4469,7 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &expired)), ErrorCode::JournalExpired);
+        assert_eq!(code(undo(&log, &expired)), ErrorCode::LogExpired);
         let untouched = request(
             UndoSelector::File {
                 path: abs("/home/user/none"),
@@ -4406,20 +4478,21 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &untouched)), ErrorCode::JournalNoop);
+        assert_eq!(code(undo(&log, &untouched)), ErrorCode::LogNoop);
     }
 
+    /// Checks that undo paths undoes selected items until the entry is undone.
     #[test]
     fn undo_paths_undoes_selected_items_until_the_entry_is_undone() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .create("/home/user/c", b"c")
             .commit();
         let first = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::Paths {
                     op: OpId(1),
@@ -4431,10 +4504,10 @@ mod tests {
         )
         .unwrap();
         assert_eq!(first.scope, UndoScope::Paths);
-        assert_eq!(journal.get("/home/user/a"), None);
-        assert_eq!(journal.get("/home/user/b"), file(b"b"));
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Partial);
-        assert_eq!(journal.entry(OpId(1)).items[0].undone_by, Some(first.entry));
+        assert_eq!(log.get("/home/user/a"), None);
+        assert_eq!(log.get("/home/user/b"), file(b"b"));
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Partial);
+        assert_eq!(log.entry(OpId(1)).items[0].undone_by, Some(first.entry));
         let again = request(
             UndoSelector::Paths {
                 op: OpId(1),
@@ -4443,10 +4516,10 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &again)), ErrorCode::JournalNoop);
+        assert_eq!(code(undo(&log, &again)), ErrorCode::LogNoop);
         let rest = vec![fs_path("/home/user/b"), fs_path("/home/user/c")];
         undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::Paths {
                     op: OpId(1),
@@ -4457,22 +4530,23 @@ mod tests {
             ),
         )
         .unwrap();
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
-        let whole = undo_op(&journal, 1, OnConflict::Report).unwrap_err();
-        assert_eq!(whole.code, ErrorCode::JournalNoop);
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
+        let whole = undo_op(&log, 1, OnConflict::Report).unwrap_err();
+        assert_eq!(whole.code, ErrorCode::LogNoop);
     }
 
+    /// Checks that undo paths checks only selected items.
     #[test]
     fn undo_paths_checks_only_selected_items() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        journal.put("/home/user/b", b"edited");
+        log.put("/home/user/b", b"edited");
         undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::Paths {
                     op: OpId(1),
@@ -4491,25 +4565,26 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        let error = undo(&journal, &unknown).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        let error = undo(&log, &unknown).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(error.problem.as_deref(), Some("path_not_in_operation"));
         assert_eq!(error.sample, [nurt_testkit::paths::abs("/home/user/z")]);
     }
 
+    /// Checks that undo entry manifest records sources scope and step.
     #[test]
     fn undo_entry_manifest_records_sources_scope_and_step() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        let seq = journal.seq();
-        let outcome = undo_op(&journal, 1, OnConflict::Report).unwrap();
-        assert_eq!(journal.seq(), seq + 1);
-        assert_eq!(journal.last_plan_counts_as_step(), Some(true));
-        let entry = journal.entry(outcome.entry);
+        let seq = log.seq();
+        let outcome = undo_op(&log, 1, OnConflict::Report).unwrap();
+        assert_eq!(log.seq(), seq + 1);
+        assert_eq!(log.last_plan_counts_as_step(), Some(true));
+        let entry = log.entry(outcome.entry);
         assert_eq!(entry.kind, OpKind::undo());
         assert_eq!(entry.undo_of, [OpId(1)]);
         assert_eq!(entry.scope, Some(UndoScope::Op));
@@ -4530,42 +4605,44 @@ mod tests {
         assert_eq!(outcome.restored.len(), 2);
     }
 
+    /// Checks that redo selects latest undo of the session.
     #[test]
     fn redo_selects_latest_undo_of_the_session() {
-        let journal = TestJournal::new();
-        journal.op(Some("a")).create("/home/user/a", b"a").commit();
-        journal.op(Some("b")).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(Some("a")).create("/home/user/a", b"a").commit();
+        log.op(Some("b")).create("/home/user/b", b"b").commit();
         undo(
-            &journal,
+            &log,
             &request(UndoSelector::Last, OnConflict::Report, Some("a")),
         )
         .unwrap();
         undo(
-            &journal,
+            &log,
             &request(UndoSelector::Last, OnConflict::Report, Some("b")),
         )
         .unwrap();
-        let outcome = redo_entry(&journal, None, Some("a")).unwrap();
+        let outcome = redo_entry(&log, None, Some("a")).unwrap();
         assert_eq!(outcome.sources, [OpId(3)]);
-        assert_eq!(journal.entry(outcome.entry).redo_of, Some(OpId(3)));
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
-        assert_eq!(journal.get("/home/user/b"), None);
+        assert_eq!(log.entry(outcome.entry).redo_of, Some(OpId(3)));
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
+        assert_eq!(log.get("/home/user/b"), None);
         assert_eq!(
-            code(redo_entry(&journal, None, Some("c"))),
-            ErrorCode::JournalNoop
+            code(redo_entry(&log, None, Some("c"))),
+            ErrorCode::LogNoop
         );
     }
 
+    /// Checks that redo of file scope restores only its items.
     #[test]
     fn redo_of_file_scope_restores_only_its_items() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/c", b"c")
             .commit();
         let undone = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::File {
                     path: abs("/home/user/a"),
@@ -4576,27 +4653,29 @@ mod tests {
             ),
         )
         .unwrap();
-        journal.remove("/home/user/c");
-        redo_entry(&journal, Some(undone.entry.0), None).unwrap();
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
-        assert_eq!(journal.get("/home/user/c"), None);
-        assert_eq!(journal.entry(undone.entry).state, EntryState::Undone);
+        log.remove("/home/user/c");
+        redo_entry(&log, Some(undone.entry.0), None).unwrap();
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
+        assert_eq!(log.get("/home/user/c"), None);
+        assert_eq!(log.entry(undone.entry).state, EntryState::Undone);
     }
 
+    /// Checks that redo is invalidated by a later operation and requires an undo entry.
     #[test]
     fn redo_is_invalidated_by_a_later_operation_and_requires_an_undo_entry() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        undo_op(&journal, 1, OnConflict::Report).unwrap();
-        journal.op(None).create("/home/user/a", b"new").commit();
-        let snapshot = journal.snapshot();
-        let error = redo_entry(&journal, Some(2), None).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
-        assert_eq!(journal.snapshot(), snapshot);
-        let not_undo = redo_entry(&journal, Some(3), None).unwrap_err();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        undo_op(&log, 1, OnConflict::Report).unwrap();
+        log.op(None).create("/home/user/a", b"new").commit();
+        let snapshot = log.snapshot();
+        let error = redo_entry(&log, Some(2), None).unwrap_err();
+        assert_eq!(error.code, ErrorCode::LogConflict);
+        assert_eq!(log.snapshot(), snapshot);
+        let not_undo = redo_entry(&log, Some(3), None).unwrap_err();
         assert_eq!(not_undo.problem.as_deref(), Some("not_an_undo"));
     }
 
+    /// Checks that undo crash at each point leaves the state before the undo.
     #[test]
     fn undo_crash_at_each_point_leaves_the_state_before_the_undo() {
         let points = [
@@ -4605,49 +4684,50 @@ mod tests {
             (FailPoint::UndoRestored, Some(1)),
         ];
         for (point, n) in points {
-            let journal =
-                TestJournal::with_failpoints(Box::new(FailOnce::new(point, n, FailAction::Crash)));
-            journal.put("/home/user/a", b"0");
-            journal
+            let log =
+                TestLog::with_failpoints(Box::new(FailOnce::new(point, n, FailAction::Crash)));
+            log.put("/home/user/a", b"0");
+            log
                 .op(None)
                 .write("/home/user/a", b"1")
                 .create("/home/user/b", b"b")
                 .commit();
-            let world = journal.world();
+            let world = log.world();
             assert_eq!(
-                code(undo_op(&journal, 1, OnConflict::Report)),
+                code(undo_op(&log, 1, OnConflict::Report)),
                 ErrorCode::Io
             );
-            assert_eq!(journal.world(), world, "{point:?} {n:?}");
-            assert_eq!(journal.entry(OpId(1)).state, EntryState::Committed);
-            undo_op(&journal, 1, OnConflict::Report).unwrap();
-            assert_eq!(journal.get("/home/user/a"), file(b"0"));
+            assert_eq!(log.world(), world, "{point:?} {n:?}");
+            assert_eq!(log.entry(OpId(1)).state, EntryState::Committed);
+            undo_op(&log, 1, OnConflict::Report).unwrap();
+            assert_eq!(log.get("/home/user/a"), file(b"0"));
         }
     }
 
+    /// Checks that undo fault rolls back and reports the error.
     #[test]
     fn undo_fault_rolls_back_and_reports_the_error() {
         let fault = FailAction::Error(nurt_contracts::fs::FsErrorKind::PermissionDenied);
-        let journal = TestJournal::with_failpoints(Box::new(FailOnce::new(
+        let log = TestLog::with_failpoints(Box::new(FailOnce::new(
             FailPoint::UndoRestored,
             Some(0),
             fault,
         )));
-        journal
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        let world = journal.world();
+        let world = log.world();
         assert_eq!(
-            code(undo_op(&journal, 1, OnConflict::Report)),
+            code(undo_op(&log, 1, OnConflict::Report)),
             ErrorCode::Permission
         );
-        assert_eq!(journal.world(), world);
-        journal.fail_restore_at(1);
-        journal.fail_rollback();
+        assert_eq!(log.world(), world);
+        log.fail_restore_at(1);
+        log.fail_rollback();
         assert_eq!(
-            code(undo_op(&journal, 1, OnConflict::Report)),
+            code(undo_op(&log, 1, OnConflict::Report)),
             ErrorCode::RollbackFailed
         );
     }
@@ -4656,13 +4736,13 @@ mod tests {
     /// restores the world byte for byte; returns the durations of the
     /// operation and of the undo.
     fn bulk(count: usize, kind: &str) -> (Duration, Duration) {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for n in 0..count {
-            journal.put(&format!("/home/user/f{n}"), format!("{n}").as_bytes());
+            log.put(&format!("/home/user/f{n}"), format!("{n}").as_bytes());
         }
-        let before = journal.world();
+        let before = log.world();
         let started = Instant::now();
-        let mut builder = journal.op(None);
+        let mut builder = log.op(None);
         for n in 0..count {
             let path = format!("/home/user/f{n}");
             builder = match kind {
@@ -4675,9 +4755,9 @@ mod tests {
         let op = builder.commit();
         let operation = started.elapsed();
         let started = Instant::now();
-        undo_op(&journal, op.0, OnConflict::Report).unwrap();
+        undo_op(&log, op.0, OnConflict::Report).unwrap();
         let restore = started.elapsed();
-        assert_eq!(journal.world(), before, "{kind}");
+        assert_eq!(log.world(), before, "{kind}");
         (operation, restore)
     }
 
@@ -4704,30 +4784,32 @@ mod tests {
         }
     }
 
+    /// Checks that undo multi volume entry restores every part.
     #[test]
     fn undo_multi_volume_entry_restores_every_part() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/media/disk/b", b"b")
             .on_volumes(&[1, 2])
             .commit();
-        let outcome = undo_op(&journal, 1, OnConflict::Report).unwrap();
+        let outcome = undo_op(&log, 1, OnConflict::Report).unwrap();
         assert_eq!(outcome.restored.len(), 2);
         assert_eq!(
-            (journal.get("/home/user/a"), journal.get("/media/disk/b")),
+            (log.get("/home/user/a"), log.get("/media/disk/b")),
             (None, None)
         );
     }
 
+    /// Checks that history no expiry fields.
     #[test]
     fn history_no_expiry_fields() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.op(None).create("/home/user/b", b"b").commit();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.op(None).create("/home/user/b", b"b").commit();
         let pinned = pin::pin_with(
-            &journal,
+            &log,
             &PinRequest {
                 ids: vec![OpId(1)],
                 release: false,
@@ -4735,9 +4817,9 @@ mod tests {
             },
         )
         .unwrap();
-        let outcome = undo_op(&journal, 2, OnConflict::Report).unwrap();
-        let records = history::history_with(&journal, &HistoryQuery::default()).unwrap();
-        let details = history::details_with(&journal, OpId(1)).unwrap();
+        let outcome = undo_op(&log, 2, OnConflict::Report).unwrap();
+        let records = history::history_with(&log, &HistoryQuery::default()).unwrap();
+        let details = history::details_with(&log, OpId(1)).unwrap();
         let texts = [
             serde_json::to_string(&records).unwrap(),
             serde_json::to_string(&details).unwrap(),
@@ -4758,67 +4840,70 @@ mod tests {
         }
     }
 
+    /// Checks that rollback committed restores and marks the source.
     #[test]
     fn rollback_committed_restores_and_marks_the_source() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"0");
-        journal.op(None).write("/home/user/a", b"1").commit();
-        let outcome = rollback_committed(&journal, OpId(1), RollbackReason::VerifyFailed).unwrap();
+        let log = TestLog::new();
+        log.put("/home/user/a", b"0");
+        log.op(None).write("/home/user/a", b"1").commit();
+        let outcome = rollback_committed(&log, OpId(1), RollbackReason::VerifyFailed).unwrap();
         assert_eq!(outcome.sources, [OpId(1)]);
-        assert_eq!(journal.get("/home/user/a"), file(b"0"));
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
-        assert_eq!(journal.entry(outcome.entry).undo_of, [OpId(1)]);
+        assert_eq!(log.get("/home/user/a"), file(b"0"));
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
+        assert_eq!(log.entry(outcome.entry).undo_of, [OpId(1)]);
         let last = request(UndoSelector::Last, OnConflict::Report, None);
-        assert_eq!(code(undo(&journal, &last)), ErrorCode::JournalNoop);
+        assert_eq!(code(undo(&log, &last)), ErrorCode::LogNoop);
         assert_eq!(
             code(rollback_committed(
-                &journal,
+                &log,
                 OpId(1),
                 RollbackReason::ValidateFailed
             )),
-            ErrorCode::JournalNoop
+            ErrorCode::LogNoop
         );
         assert_eq!(
             code(rollback_committed(
-                &journal,
+                &log,
                 OpId(9),
                 RollbackReason::Cancelled
             )),
-            ErrorCode::JournalNoop
+            ErrorCode::LogNoop
         );
     }
 
+    /// Checks that rollback committed reports items not restored.
     #[test]
     fn rollback_committed_reports_items_not_restored() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.fail_restore_at(0);
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.fail_restore_at(0);
         let error =
-            rollback_committed(&journal, OpId(1), RollbackReason::TargetFailed).unwrap_err();
+            rollback_committed(&log, OpId(1), RollbackReason::TargetFailed).unwrap_err();
         assert_eq!(error.code, ErrorCode::RollbackFailed);
         assert_eq!(error.details["failed"].as_array().map(Vec::len), Some(1));
-        journal.op(None).external_only().commit();
+        log.op(None).external_only().commit();
         assert_eq!(
             code(rollback_committed(
-                &journal,
+                &log,
                 OpId(2),
                 RollbackReason::VerifyFailed
             )),
-            ErrorCode::JournalNoop
+            ErrorCode::LogNoop
         );
     }
 
+    /// Checks that concurrent undo of one entry restores once.
     #[test]
     fn concurrent_undo_of_one_entry_restores_once() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
         let results: Vec<Result<UndoOutcome>> = std::thread::scope(|scope| {
-            let first = scope.spawn(|| undo_op(&journal, 1, OnConflict::Report));
-            let second = scope.spawn(|| undo_op(&journal, 1, OnConflict::Report));
+            let first = scope.spawn(|| undo_op(&log, 1, OnConflict::Report));
+            let second = scope.spawn(|| undo_op(&log, 1, OnConflict::Report));
             vec![first.join().unwrap(), second.join().unwrap()]
         });
         let succeeded = results.iter().filter(|result| result.is_ok()).count();
@@ -4827,16 +4912,16 @@ mod tests {
             assert!(
                 matches!(
                     result.code,
-                    ErrorCode::JournalNoop | ErrorCode::Stale | ErrorCode::JournalConflict
+                    ErrorCode::LogNoop | ErrorCode::Stale | ErrorCode::LogConflict
                 ),
                 "{result:?}"
             );
         }
         assert_eq!(
-            (journal.get("/home/user/a"), journal.get("/home/user/b")),
+            (log.get("/home/user/a"), log.get("/home/user/b")),
             (None, None)
         );
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
     }
 
     fn manifest(op: u64, targets: Vec<TargetRecord>) -> Manifest {
@@ -4923,6 +5008,7 @@ mod tests {
         }
     }
 
+    /// Checks that entry from parts joins manifests states and item states.
     #[test]
     fn entry_from_parts_joins_manifests_states_and_item_states() {
         let mut first = manifest(7, vec![record(0, "/home/user/a")]);
@@ -4956,7 +5042,7 @@ mod tests {
             ),
             (second, StateRecord::new(EntryState::Partial), released),
         ];
-        let entry = JournalEntry::from_parts(&parts).unwrap();
+        let entry = LogEntry::from_parts(&parts).unwrap();
         assert_eq!(entry.state, EntryState::Partial);
         assert_eq!(entry.files, 2);
         assert_eq!(entry.bytes, 8);
@@ -4970,9 +5056,10 @@ mod tests {
             })
         );
         assert!(entry.items[1].released && !entry.items[0].released);
-        assert!(JournalEntry::from_parts(&[]).is_none());
+        assert!(LogEntry::from_parts(&[]).is_none());
     }
 
+    /// Checks that view finds items of parts stored out of index order.
     #[test]
     fn view_finds_items_of_parts_stored_out_of_index_order() {
         let first = manifest(7, vec![record(1, "/home/user/b")]);
@@ -4983,7 +5070,7 @@ mod tests {
             (first, committed(), Items { items: Vec::new() }),
             (second, committed(), Items { items: Vec::new() }),
         ];
-        let entry = JournalEntry::from_parts(&parts).unwrap();
+        let entry = LogEntry::from_parts(&parts).unwrap();
         let view = super::View::from_entries(vec![entry.clone()]);
         let path_of = |index: u32| {
             view.item(&entry, TargetIndex(index))
@@ -4994,10 +5081,11 @@ mod tests {
         assert_eq!(path_of(2), None);
     }
 
+    /// Checks that apply source updates completes an interrupted update idempotently.
     #[test]
     fn apply_source_updates_completes_an_interrupted_update_idempotently() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
@@ -5008,10 +5096,10 @@ mod tests {
             index: TargetIndex(0),
             path: fs_path("/home/user/a"),
         }];
-        apply_source_updates(&journal, &undo_entry).unwrap();
-        let once = journal.entry(OpId(1));
-        apply_source_updates(&journal, &undo_entry).unwrap();
-        assert_eq!(journal.entry(OpId(1)), once);
+        apply_source_updates(&log, &undo_entry).unwrap();
+        let once = log.entry(OpId(1));
+        apply_source_updates(&log, &undo_entry).unwrap();
+        assert_eq!(log.entry(OpId(1)), once);
         assert_eq!(once.state, EntryState::Partial);
         assert_eq!(once.items[0].undone_by, Some(OpId(7)));
         assert_eq!(once.items[1].undone_by, None);
@@ -5021,15 +5109,16 @@ mod tests {
             path: fs_path("/home/user/b"),
         });
         undo_entry.scope = None;
-        apply_source_updates(&journal, &undo_entry).unwrap();
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
+        apply_source_updates(&log, &undo_entry).unwrap();
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
     }
 
+    /// Checks that net applied ends a chain of sources that loops.
     #[test]
     fn net_applied_ends_a_chain_of_sources_that_loops() {
-        let journal = TestJournal::new();
-        let op = journal.op(None).create("/home/user/a", b"a").commit();
-        let mut entry = journal.entry(op);
+        let log = TestLog::new();
+        let op = log.op(None).create("/home/user/a", b"a").commit();
+        let mut entry = log.entry(op);
         entry.items[0].source = Some(ItemSource {
             op,
             index: TargetIndex(0),
@@ -5042,13 +5131,14 @@ mod tests {
         ));
     }
 
+    /// Checks that net applied counts the sources inside the range.
     #[test]
     fn net_applied_counts_the_sources_inside_the_range() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        undo_op(&journal, 1, OnConflict::Report).unwrap();
-        redo_entry(&journal, Some(2), None).unwrap();
-        let entries: Vec<JournalEntry> = (1..=3).map(|op| journal.entry(OpId(op))).collect();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        undo_op(&log, 1, OnConflict::Report).unwrap();
+        redo_entry(&log, Some(2), None).unwrap();
+        let entries: Vec<LogEntry> = (1..=3).map(|op| log.entry(OpId(op))).collect();
         let view = super::View::from_entries(entries.clone());
         let item = |op: usize| &entries[op - 1].items[0];
         assert!(super::net_applied(&view, item(1), super::Bound::All));
@@ -5083,9 +5173,10 @@ mod tests {
         assert_eq!(super::fs_path_list(&[]), Some(String::new()));
     }
 
+    /// Checks that rollback reasons map to the cause of the undone entry.
     #[test]
     fn rollback_reasons_map_to_the_cause_of_the_undone_entry() {
-        use nurt_contracts::journal::UndoneCause;
+        use nurt_contracts::log::UndoneCause;
 
         assert_eq!(
             super::cause_of(RollbackReason::VerifyFailed),
@@ -5101,9 +5192,10 @@ mod tests {
         );
     }
 
+    /// Checks that undo of a rename reports a recreated source and a changed destination.
     #[test]
     fn undo_of_a_rename_reports_a_recreated_source_and_a_changed_destination() {
-        let recreated = TestJournal::new();
+        let recreated = TestLog::new();
         recreated.put("/home/user/r", b"r");
         let op = recreated
             .op(None)
@@ -5114,7 +5206,7 @@ mod tests {
         assert_eq!(conflict_kinds(&error), ["created"]);
         assert_eq!(recreated.get("/home/user/r"), file(b"new"));
 
-        let changed = TestJournal::new();
+        let changed = TestLog::new();
         changed.put("/home/user/r", b"r");
         let op = changed
             .op(None)
@@ -5126,30 +5218,32 @@ mod tests {
         assert_eq!(changed.get("/home/user/s"), file(b"x"));
     }
 
+    /// Checks that on conflict force undoes over a later entry.
     #[test]
     fn on_conflict_force_undoes_over_a_later_entry() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"0");
-        journal.op(None).write("/home/user/a", b"1").commit();
-        journal.op(None).write("/home/user/a", b"2").commit();
-        let outcome = undo_op(&journal, 1, OnConflict::Force).unwrap();
+        let log = TestLog::new();
+        log.put("/home/user/a", b"0");
+        log.op(None).write("/home/user/a", b"1").commit();
+        log.op(None).write("/home/user/a", b"2").commit();
+        let outcome = undo_op(&log, 1, OnConflict::Force).unwrap();
         assert_eq!(outcome.forced.len(), 1);
-        assert_eq!(journal.get("/home/user/a"), file(b"0"));
-        assert_eq!(journal.entry(OpId(1)).state, EntryState::Undone);
-        assert_eq!(journal.entry(OpId(2)).state, EntryState::Committed);
+        assert_eq!(log.get("/home/user/a"), file(b"0"));
+        assert_eq!(log.entry(OpId(1)).state, EntryState::Undone);
+        assert_eq!(log.entry(OpId(2)).state, EntryState::Committed);
     }
 
+    /// Checks that undo to reports a corrupt entry of the range.
     #[test]
     fn undo_to_reports_a_corrupt_entry_of_the_range() {
-        let journal = TestJournal::new();
+        let log = TestLog::new();
         for name in ["a", "b", "c"] {
-            journal
+            log
                 .op(None)
                 .create(&format!("/home/user/{name}"), b"x")
                 .commit();
         }
-        journal.set_state(OpId(2), EntryState::Corrupt);
-        let snapshot = journal.snapshot();
+        log.set_state(OpId(2), EntryState::Corrupt);
+        let snapshot = log.snapshot();
         let to = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -5158,14 +5252,15 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &to)), ErrorCode::JournalCorrupt);
-        assert_eq!(journal.snapshot(), snapshot);
+        assert_eq!(code(undo(&log, &to)), ErrorCode::LogCorrupt);
+        assert_eq!(log.snapshot(), snapshot);
     }
 
+    /// Checks that undo to without newer entries reports noop.
     #[test]
     fn undo_to_without_newer_entries_reports_noop() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
         let to = request(
             UndoSelector::To {
                 after: OpId(1),
@@ -5174,10 +5269,11 @@ mod tests {
             OnConflict::Report,
             None,
         );
-        assert_eq!(code(undo(&journal, &to)), ErrorCode::JournalNoop);
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
+        assert_eq!(code(undo(&log, &to)), ErrorCode::LogNoop);
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that undo file reports a corrupt entry only when it touched the file.
     #[test]
     fn undo_file_reports_a_corrupt_entry_only_when_it_touched_the_file() {
         let select_a = || {
@@ -5190,51 +5286,53 @@ mod tests {
                 None,
             )
         };
-        let other = TestJournal::new();
+        let other = TestLog::new();
         other.op(None).create("/home/user/a", b"a").commit();
         other.op(None).create("/home/user/b", b"b").commit();
         other.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(undo(&other, &select_a()).unwrap().sources, [OpId(1)]);
         assert_eq!(other.get("/home/user/a"), None);
 
-        let touching = TestJournal::new();
+        let touching = TestLog::new();
         touching.op(None).create("/home/user/a", b"a").commit();
         touching.op(None).create("/home/user/b", b"b").commit();
         touching.set_state(OpId(1), EntryState::Corrupt);
         assert_eq!(
             code(undo(&touching, &select_a())),
-            ErrorCode::JournalCorrupt
+            ErrorCode::LogCorrupt
         );
         assert_eq!(touching.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that rollback committed rejects an entry that is not committed.
     #[test]
     fn rollback_committed_rejects_an_entry_that_is_not_committed() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        journal.set_state(OpId(1), EntryState::Partial);
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        log.set_state(OpId(1), EntryState::Partial);
         assert_eq!(
             code(rollback_committed(
-                &journal,
+                &log,
                 OpId(1),
                 RollbackReason::VerifyFailed
             )),
-            ErrorCode::JournalNoop
+            ErrorCode::LogNoop
         );
-        assert_eq!(journal.get("/home/user/a"), file(b"a"));
+        assert_eq!(log.get("/home/user/a"), file(b"a"));
     }
 
+    /// Checks that paths conflict offers ready programs with quoted paths.
     #[test]
     fn paths_conflict_offers_ready_programs_with_quoted_paths() {
-        let journal = TestJournal::new();
-        journal
+        let log = TestLog::new();
+        log
             .op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
-        journal.put("/home/user/a", b"y");
+        log.put("/home/user/a", b"y");
         let error = undo(
-            &journal,
+            &log,
             &request(
                 UndoSelector::Paths {
                     op: OpId(1),
@@ -5245,7 +5343,7 @@ mod tests {
             ),
         )
         .unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(error.code, ErrorCode::LogConflict);
         assert_eq!(
             error.fix,
             ["include_later", "force"].map(|mode| format!(
@@ -5255,26 +5353,27 @@ mod tests {
         );
     }
 
+    /// Checks that redo of an expired or unknown undo entry is refused.
     #[test]
     fn redo_of_an_expired_or_unknown_undo_entry_is_refused() {
-        let journal = TestJournal::new();
-        journal.op(None).create("/home/user/a", b"a").commit();
-        undo_op(&journal, 1, OnConflict::Report).unwrap();
-        journal.expire(OpId(2));
+        let log = TestLog::new();
+        log.op(None).create("/home/user/a", b"a").commit();
+        undo_op(&log, 1, OnConflict::Report).unwrap();
+        log.expire(OpId(2));
         assert_eq!(
-            code(redo_entry(&journal, Some(2), None)),
-            ErrorCode::JournalExpired
+            code(redo_entry(&log, Some(2), None)),
+            ErrorCode::LogExpired
         );
         assert_eq!(
-            code(redo_entry(&journal, Some(9), None)),
-            ErrorCode::JournalNoop
+            code(redo_entry(&log, Some(9), None)),
+            ErrorCode::LogNoop
         );
-        assert_eq!(journal.get("/home/user/a"), None);
+        assert_eq!(log.get("/home/user/a"), None);
     }
 }
 
 #[cfg(test)]
-mod journal_ctx_tests {
+mod log_ctx_tests {
     use std::collections::HashMap;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex, OnceLock};
@@ -5288,7 +5387,7 @@ mod journal_ctx_tests {
         ProviderScheme, ProviderValue, ReadHandle, RemoveStats, RenameMode, ScopePurpose,
         SpaceInfo, TxScope, VolumeId, VolumeInfo, WriteHandle,
     };
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         BeginRequest, EntryState, Expect, ExpiryReason, FileOp, HistoryQuery, Mutation, OnConflict,
         OpId, OpKind, OpState, PinRequest, RedoRequest, RollbackReason, TargetAction, TargetPath,
         TargetSpec, UndoRequest, UndoScope, UndoSelector, UndoneCause, apply_ops,
@@ -5300,20 +5399,20 @@ mod journal_ctx_tests {
     use super::testkit::program;
     use super::{apply_source_updates, redo, rollback_committed, undo};
     use crate::history::{details, history};
-    use crate::layout::{JournalLayout, StateLayout};
+    use crate::layout::{TrashLayout, StateLayout};
     use crate::manifest;
     use crate::pin::{PinSet, pin};
     use crate::retention::ctx::CtxStore;
     use crate::retention::tomb::{self, Tombstone};
     use crate::store::test_support::{
-        MemProvider, TestAdmission, TestJournals, TestLimits, default_retention,
+        MemProvider, TestAdmission, TestLogs, TestLimits, default_retention,
     };
-    use crate::store::{self, JournalCtx, JournalLocation, Settings};
+    use crate::store::{self, LogCtx, TrashLocation, Settings};
 
     /// Mount point of the single test volume.
     const MOUNT: &str = "/a";
     /// Journal directory of the test volume.
-    const JOURNAL: &str = "/a/nurt.trash";
+    const LOG: &str = "/a/nurt.trash";
 
     fn abs(text: &str) -> AbsPath {
         AbsPath::for_test(text)
@@ -5326,11 +5425,12 @@ mod journal_ctx_tests {
     /// One volume `/a` with its journal and the account state in `/a/state`.
     struct World {
         fs: Arc<MemFs>,
-        ctx: JournalCtx,
+        ctx: LogCtx,
         registry: Arc<MemProvider>,
     }
 
     impl World {
+        /// Creates the world: a memory file system with one volume that has the features of a modern POSIX volume, an empty trash directory, and a registry provider.
         fn new() -> Self {
             let features = FsFeatures {
                 exchange: true,
@@ -5351,21 +5451,21 @@ mod journal_ctx_tests {
                     .build()
                     .unwrap(),
             );
-            let journal = JournalLayout::new(abs(JOURNAL));
-            for dir in journal.structure().unwrap() {
+            let log = TrashLayout::new(abs(LOG));
+            for dir in log.structure().unwrap() {
                 fs.seed_dir(&dir).unwrap();
             }
             fs.seed_dir(&abs("/a/state")).unwrap();
             let dev = fs.volume(&abs(MOUNT)).unwrap().id.dev;
-            let locations = HashMap::from([(dev, JournalLocation::Active(abs(JOURNAL)))]);
+            let locations = HashMap::from([(dev, TrashLocation::Active(abs(LOG)))]);
             let registry = Arc::new(MemProvider::new("registry"));
-            let ctx = JournalCtx {
+            let ctx = LogCtx {
                 fs: fs.clone(),
                 providers: vec![registry.clone()],
                 admission: Arc::new(TestAdmission::default()),
                 limits: Arc::new(TestLimits(Mutex::new(default_retention()))),
                 clock: Arc::new(VirtualClock::new(VirtualClock::DEFAULT_START)),
-                journals: Arc::new(TestJournals(Mutex::new(locations))),
+                logs: Arc::new(TestLogs(Mutex::new(locations))),
                 state: StateLayout::new(abs("/a/state")),
                 failpoints: Arc::new(NoFailpoints),
                 settings: Settings {
@@ -5398,13 +5498,15 @@ mod journal_ctx_tests {
             tx.commit().unwrap().op.unwrap()
         }
 
+        /// Reads the state record of the entry `op` from the world file system.
         fn state(&self, op: OpId) -> manifest::StateRecord {
-            let entry = JournalLayout::new(abs(JOURNAL)).entry(op).unwrap();
+            let entry = TrashLayout::new(abs(LOG)).entry(op).unwrap();
             manifest::read_state(&*self.fs, &entry.state().unwrap()).unwrap()
         }
 
+        /// Reads the manifest of the entry `op` from the world file system.
         fn manifest(&self, op: OpId) -> manifest::Manifest {
-            let entry = JournalLayout::new(abs(JOURNAL)).entry(op).unwrap();
+            let entry = TrashLayout::new(abs(LOG)).entry(op).unwrap();
             manifest::read_manifest(&*self.fs, &entry.manifest().unwrap()).unwrap()
         }
 
@@ -5646,7 +5748,7 @@ mod journal_ctx_tests {
             world.fs.seed_file(path, b"kept").unwrap();
         }
         let op = world.run(paths.iter().cloned().map(FileOp::remove).collect());
-        let source = JournalLayout::new(abs(JOURNAL))
+        let source = TrashLayout::new(abs(LOG))
             .entry(op)
             .unwrap()
             .manifest()
@@ -5751,6 +5853,7 @@ mod journal_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Undone);
     }
 
+    /// Checks that undo of a created directory is refused while another program keeps an entry in it.
     #[test]
     fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_in_it() {
         let world = World::new();
@@ -5760,7 +5863,7 @@ mod journal_ctx_tests {
             .seed_file(&abs("/a/newdir/inner"), b"later")
             .unwrap();
         let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(error.code, ErrorCode::LogConflict);
         assert_eq!(
             world.read("/a/newdir/inner").as_deref(),
             Some(&b"later"[..])
@@ -5823,6 +5926,7 @@ mod journal_ctx_tests {
         assert_eq!(world.state(first).state, EntryState::Undone);
     }
 
+    /// Checks that undo of a rename over a file reports a changed destination and force restores both.
     #[test]
     fn undo_of_a_rename_over_a_file_reports_a_changed_destination_and_force_restores_both() {
         let world = World::new();
@@ -5831,7 +5935,7 @@ mod journal_ctx_tests {
         let op = world.run(vec![FileOp::rename(abs("/a/src"), abs("/a/dst"), true)]);
         world.overwrite("/a/dst", b"edited elsewhere");
         let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(error.code, ErrorCode::LogConflict);
         assert_eq!(world.read("/a/src"), None);
         assert_eq!(
             world.read("/a/dst").as_deref(),
@@ -5855,8 +5959,9 @@ mod journal_ctx_tests {
         assert!(world.ctx.startup.set(Err(failure)).is_ok());
     }
 
+    /// Checks that undo without a started log changes nothing.
     #[test]
-    fn undo_without_a_started_journal_changes_nothing() {
+    fn undo_without_a_started_log_changes_nothing() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
         let op = world.run(vec![FileOp::write(abs("/a/f"), b"new".to_vec())]);
@@ -5868,8 +5973,9 @@ mod journal_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Committed);
     }
 
+    /// Checks that redo without a started log changes nothing.
     #[test]
-    fn redo_without_a_started_journal_changes_nothing() {
+    fn redo_without_a_started_log_changes_nothing() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
         let op = world.run(vec![FileOp::write(abs("/a/f"), b"new".to_vec())]);
@@ -5959,8 +6065,9 @@ mod journal_ctx_tests {
         ])
     }
 
+    /// Checks that undo redo on the log store reapplies the undone operation.
     #[test]
-    fn undo_redo_on_the_journal_store_reapplies_the_undone_operation() {
+    fn undo_redo_on_the_log_store_reapplies_the_undone_operation() {
         let world = World::new();
         let op = mixed_operation(&world);
         let outcome = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
@@ -5973,8 +6080,9 @@ mod journal_ctx_tests {
         assert_eq!(world.manifest(redone.entry).redo_of, Some(outcome.entry));
     }
 
+    /// Checks that undo on the log store restores files and records the undo entry.
     #[test]
-    fn undo_on_the_journal_store_restores_files_and_records_the_undo_entry() {
+    fn undo_on_the_log_store_restores_files_and_records_the_undo_entry() {
         let world = World::new();
         let op = mixed_operation(&world);
         let outcome = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
@@ -5998,15 +6106,16 @@ mod journal_ctx_tests {
         assert_eq!(records[1].state, OpState::Undone);
     }
 
+    /// Checks that undo on the log store reports a conflict and writes nothing.
     #[test]
-    fn undo_on_the_journal_store_reports_a_conflict_and_writes_nothing() {
+    fn undo_on_the_log_store_reports_a_conflict_and_writes_nothing() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
         let op = world.run(vec![FileOp::write(abs("/a/f"), b"new".to_vec())]);
         world.overwrite("/a/f", b"edited elsewhere");
         let before = world.fs.snapshot(&abs(MOUNT)).unwrap();
         let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalConflict);
+        assert_eq!(error.code, ErrorCode::LogConflict);
         let after = world.fs.snapshot(&abs(MOUNT)).unwrap();
         assert!(before.diff(&after).is_empty(), "{:?}", before.diff(&after));
         let refused = undo(
@@ -6017,7 +6126,7 @@ mod journal_ctx_tests {
             },
         )
         .unwrap_err();
-        assert_eq!(refused.code, ErrorCode::JournalConflict);
+        assert_eq!(refused.code, ErrorCode::LogConflict);
         assert_eq!(refused.problem.as_deref(), Some("overlap"));
         assert_eq!(
             world.read("/a/f").as_deref(),
@@ -6035,8 +6144,9 @@ mod journal_ctx_tests {
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
     }
 
+    /// Checks that force on the log store removes an append and keeps later changes.
     #[test]
-    fn force_on_the_journal_store_removes_an_append_and_keeps_later_changes() {
+    fn force_on_the_log_store_removes_an_append_and_keeps_later_changes() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), b"l1\nl2\n").unwrap();
         let op = world.run(vec![FileOp::append(abs("/a/f"), b"l3\n".to_vec())]);
@@ -6053,8 +6163,9 @@ mod journal_ctx_tests {
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"LATE1\nl2\n"[..]));
     }
 
+    /// Checks that force on the log store keeps later changes of other lines.
     #[test]
-    fn force_on_the_journal_store_keeps_later_changes_of_other_lines() {
+    fn force_on_the_log_store_keeps_later_changes_of_other_lines() {
         let world = World::new();
         world
             .fs
@@ -6095,8 +6206,9 @@ mod journal_ctx_tests {
         );
     }
 
+    /// Checks that undo paths on the log store marks items for details.
     #[test]
-    fn undo_paths_on_the_journal_store_marks_items_for_details() {
+    fn undo_paths_on_the_log_store_marks_items_for_details() {
         let world = World::new();
         let op = world.run(vec![
             FileOp::create(abs("/a/x"), b"x".to_vec()),
@@ -6131,8 +6243,9 @@ mod journal_ctx_tests {
         assert_eq!(world.state(op).state, EntryState::Undone);
     }
 
+    /// Checks that undo on the log store restores a tree metadata and a value.
     #[test]
-    fn undo_on_the_journal_store_restores_a_tree_metadata_and_a_value() {
+    fn undo_on_the_log_store_restores_a_tree_metadata_and_a_value() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/d/x"), b"x").unwrap();
         world.fs.seed_file(&abs("/a/d/sub/y"), b"y").unwrap();
@@ -6287,8 +6400,9 @@ mod journal_ctx_tests {
         assert!(world.registry.values.lock().unwrap().is_empty());
     }
 
+    /// Checks that undo rollback on the log store records the failed check.
     #[test]
-    fn undo_rollback_on_the_journal_store_records_the_failed_check() {
+    fn undo_rollback_on_the_log_store_records_the_failed_check() {
         let world = World::new();
         world.fs.seed_file(&abs("/a/f"), b"old").unwrap();
         let op = world.run(vec![FileOp::write(abs("/a/f"), b"new".to_vec())]);
@@ -6303,7 +6417,7 @@ mod journal_ctx_tests {
             undo(&world.ctx, &select(UndoSelector::Last))
                 .unwrap_err()
                 .code,
-            ErrorCode::JournalNoop
+            ErrorCode::LogNoop
         );
     }
 
@@ -6325,8 +6439,9 @@ mod journal_ctx_tests {
         }
     }
 
+    /// Checks that pin on the log store keeps pins outside the manifest.
     #[test]
-    fn pin_on_the_journal_store_keeps_pins_outside_the_manifest() {
+    fn pin_on_the_log_store_keeps_pins_outside_the_manifest() {
         let world = World::new();
         let op = world.run(vec![FileOp::create(abs("/a/x"), b"x".to_vec())]);
         let sealed = history(&world.ctx, &HistoryQuery::default()).unwrap()[0]
@@ -6342,7 +6457,7 @@ mod journal_ctx_tests {
         assert_eq!(outcome.not_available, [OpId(9)]);
         let file = manifest::read_bytes(
             &*world.fs,
-            &JournalLayout::new(abs(JOURNAL)).pins().unwrap(),
+            &TrashLayout::new(abs(LOG)).pins().unwrap(),
         )
         .unwrap();
         let now = nurt_contracts::env::Clock::now(&*world.ctx.clock);
@@ -6362,8 +6477,9 @@ mod journal_ctx_tests {
         assert!(!history(&world.ctx, &HistoryQuery::default()).unwrap()[0].pinned);
     }
 
+    /// Checks that history on the log store lists tombstones as expired.
     #[test]
-    fn history_on_the_journal_store_lists_tombstones_as_expired() {
+    fn history_on_the_log_store_lists_tombstones_as_expired() {
         let world = World::new();
         let op = world.run(vec![FileOp::create(abs("/a/x"), b"x".to_vec())]);
         let tombstone = Tombstone {
@@ -6386,7 +6502,7 @@ mod journal_ctx_tests {
         assert_eq!(records[0].state, OpState::Expired);
         assert_eq!(records[0].files, 3);
         let error = undo(&world.ctx, &select(UndoSelector::Op(OpId(op.0 + 1)))).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalExpired);
+        assert_eq!(error.code, ErrorCode::LogExpired);
     }
 
     #[test]
@@ -6417,6 +6533,7 @@ mod journal_ctx_tests {
         );
     }
 
+    /// Checks that undo of a provider value with a damaged snapshot reports corruption.
     #[test]
     fn undo_of_a_provider_value_with_a_damaged_snapshot_reports_corruption() {
         let world = World::new();
@@ -6436,16 +6553,16 @@ mod journal_ctx_tests {
             mutation: Mutation::ProviderSet(ProviderValue::Text("new".to_owned())),
         };
         let op = world.run(vec![value]);
-        let entry = JournalLayout::new(abs(JOURNAL)).entry(op).unwrap();
+        let entry = TrashLayout::new(abs(LOG)).entry(op).unwrap();
         let snapshot = entry
             .blob(crate::layout::BlobId::new(
-                nurt_contracts::journal::TargetIndex(0),
+                nurt_contracts::log::TargetIndex(0),
                 crate::layout::BlobRole::Previous,
             ))
             .unwrap();
         world.overwrite(&snapshot.to_string(), b"not json");
         let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalCorrupt);
+        assert_eq!(error.code, ErrorCode::LogCorrupt);
         assert_eq!(error.problem.as_deref(), Some("damaged_preserved_value"));
         assert_eq!(world.state(op).state, EntryState::Committed);
         assert_eq!(
@@ -6519,7 +6636,7 @@ mod journal_ctx_tests {
 
 #[cfg(test)]
 mod copy_children_tests {
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::copy_children;
     use crate::store::test_support::{Fixture, unflushed};
@@ -6580,14 +6697,15 @@ mod planned_again_tests {
         assert_eq!(calls.get(), 2);
     }
 
+    /// Checks that another failure is returned without a second run.
     #[test]
     fn another_failure_is_returned_without_a_second_run() {
         let calls = Cell::new(0);
         let result: Result<u32> = planned_again(|| {
             calls.set(calls.get() + 1);
-            Err(Error::new(ErrorCode::JournalConflict, "conflict"))
+            Err(Error::new(ErrorCode::LogConflict, "conflict"))
         });
-        assert_eq!(result.unwrap_err().code, ErrorCode::JournalConflict);
+        assert_eq!(result.unwrap_err().code, ErrorCode::LogConflict);
         assert_eq!(calls.get(), 1);
     }
 }

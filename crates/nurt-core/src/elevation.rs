@@ -267,7 +267,7 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
 /// Journal of an account that a process writes with the rights of the
 /// administrator: the user, the group and the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AccountJournal {
+pub struct AccountLog {
     /// Numeric user of the account.
     pub uid: u32,
     /// Numeric group of the account.

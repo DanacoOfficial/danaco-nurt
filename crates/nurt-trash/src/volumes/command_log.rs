@@ -27,7 +27,7 @@
 
 use std::time::Duration;
 
-use nurt_contracts::config::JournalConfig;
+use nurt_contracts::config::NurtTrashConfig;
 use nurt_contracts::fs::{AbsPath, Follow, FsErrorKind, FsResult, FsWrite, RenameMode};
 
 use super::registry::Registry;
@@ -45,7 +45,7 @@ const LOCK_WAIT: Duration = Duration::from_secs(2);
 /// system when the state directory or a recorded directory cannot be read.
 pub fn log_dir(
     fs: &dyn FsWrite,
-    config: &JournalConfig,
+    config: &NurtTrashConfig,
     registry: &Registry,
     state_dir: &AbsPath,
 ) -> FsResult<AbsPath> {
@@ -65,16 +65,16 @@ pub fn log_dir(
 /// Preferred directory of the command log: the system directory of the
 /// account, otherwise `.nurt/nurt.log` on the volume of the state directory,
 /// otherwise the state directory.
-fn select(fs: &dyn FsWrite, config: &JournalConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
+fn select(fs: &dyn FsWrite, config: &NurtTrashConfig, state_dir: &AbsPath) -> FsResult<AbsPath> {
     if let (Some(owner), Some(root)) = (
-        fs.journal_owner(),
+        fs.log_owner(),
         location::system_log_root(anchor::HOST_OS),
     ) && let Some(dir) = location::account_dir(fs, &root, owner)?
     {
         return Ok(dir);
     }
     let volume = fs.volume(state_dir)?;
-    let holder = anchor::journal_dir_name(&config.dir_name, anchor::HOST_OS);
+    let holder = anchor::trash_dir_name(&config.dir_name, anchor::HOST_OS);
     let within = [state_dir.clone()];
     Ok(
         anchor::select_plain(fs, &volume, &within, &holder, location::LOG_NAME)?
@@ -130,7 +130,7 @@ fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::config::JournalConfig;
+    use nurt_contracts::config::NurtTrashConfig;
     use nurt_contracts::fs::{SpaceInfo, VolumeKind};
 
     use super::log_dir;
@@ -149,7 +149,7 @@ mod tests {
     /// The command log in the home directory, in the directory of the journal
     /// of the host system: `.nurt`, and `.nurt.noindex` on macOS.
     fn log_in_home(name: &str) -> String {
-        let holder = anchor::journal_dir_name(&JournalConfig::default().dir_name, anchor::HOST_OS);
+        let holder = anchor::trash_dir_name(&NurtTrashConfig::default().dir_name, anchor::HOST_OS);
         format!("/home/user/{holder}/nurt.log{name}")
     }
 
@@ -165,6 +165,7 @@ mod tests {
         fs
     }
 
+    /// Checks that the command log lies next to the trash and takes the files of the state directory.
     #[test]
     fn the_command_log_lies_next_to_the_trash_and_takes_the_files_of_the_state_directory() {
         let fs = home();
@@ -172,7 +173,7 @@ mod tests {
         fs.write_file("/home/user/.local/state/nurt/ops.jsonl", b"{}\n");
         let state = abs("/home/user/.local/state/nurt");
         let registry = Registry::new(state.clone());
-        let config = JournalConfig::default();
+        let config = NurtTrashConfig::default();
         let dir = log_dir(&fs, &config, &registry, &state).unwrap();
         assert_eq!(dir, abs(&log_in_home("")));
         assert_eq!(fs.read(&log_in_home("/seq")), Some(b"sequence".to_vec()));
@@ -182,13 +183,14 @@ mod tests {
         assert_eq!(log_dir(&fs, &config, &registry, &state).unwrap(), dir);
     }
 
+    /// Checks that a prepared system directory is not used without user comparison.
     #[test]
     fn a_prepared_system_directory_is_not_used_without_user_comparison() {
         let fs = home();
         fs.mkdir_p("/var/lib/nurt.log/1000");
         let state = abs("/home/user/.local/state/nurt");
         let registry = Registry::new(state.clone());
-        let dir = log_dir(&fs, &JournalConfig::default(), &registry, &state).unwrap();
+        let dir = log_dir(&fs, &NurtTrashConfig::default(), &registry, &state).unwrap();
         assert_eq!(dir, abs(&log_in_home("")));
     }
 }

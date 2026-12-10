@@ -38,7 +38,7 @@ use crate::corpus::{self, Corpus, REPO_DIR};
 use crate::error::{DifftestError, Result, io_error, scenario_error};
 use crate::fsutil::{self, Entry};
 use crate::git::{GLOBAL_CONFIG, GitEnv, GitProgram, expect_exit, join_args};
-use crate::journal::{self, RecordingJournal, UndoResult};
+use crate::log::{self, RecordingLog, UndoResult};
 use crate::normalize::{Normalizer, RepoState, SERVER_PLACEHOLDER};
 use crate::process::ScenarioProcessHost;
 use crate::scenario::{
@@ -436,7 +436,7 @@ impl Runner {
             }
             return Ok(true);
         };
-        let journal = RecordingJournal::new(dirs.store.clone());
+        let log = RecordingLog::new(dirs.store.clone());
         let address_b = prepared.addresses.side(&dirs.b);
         let result = self.run_nurt_side(
             scenario,
@@ -444,7 +444,7 @@ impl Runner {
             &dirs,
             env,
             &address_b,
-            &journal,
+            &log,
             findings,
         )?;
         check_output(scenario, git_output.as_deref(), &result, &dirs.b, findings);
@@ -482,7 +482,7 @@ impl Runner {
         if result.code.is_some() && result.committed.is_none() {
             check_initial("the refused operation changed the repository", findings)?;
         } else if scenario.compare.undo && result.committed.is_some() {
-            match journal.undo_last() {
+            match log.undo_last() {
                 Ok(UndoResult::Undone(_)) => {
                     check_initial("undo did not restore the initial state", findings)?
                 }
@@ -604,6 +604,11 @@ impl Runner {
         Ok(())
     }
 
+    /// Runs the scenario on the side of Nurt: binds the command, executes the stage in a fixed context against the recording log, and reports writes outside the transaction, protocol violations and mismatches with the expectation of the scenario.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the command cannot be bound, has parameters missing from the catalog, is unknown to the catalog or when the directory snapshot fails.
     #[allow(clippy::too_many_arguments)] // The case parts are borrowed separately from the runner state.
     fn run_nurt_side(
         &self,
@@ -612,7 +617,7 @@ impl Runner {
         dirs: &CaseDirs,
         env: &GitEnv,
         address: &str,
-        journal: &RecordingJournal,
+        log: &RecordingLog,
         findings: &mut Findings,
     ) -> Result<StageResult> {
         let repo = dirs.b.join(REPO_DIR);
@@ -642,11 +647,11 @@ impl Runner {
         let ctx = ExecCtx::builder(Arc::new(FixedClock::new(scenario.clock)), Arc::new(host))
             .services(Arc::new(services))
             .build();
-        let before = journal::snapshot(&dirs.b)?;
-        let result = run_stage(stage, spec, &binding.args, &ctx, journal);
-        let after = journal::snapshot(&dirs.b)?;
+        let before = log::snapshot(&dirs.b)?;
+        let result = run_stage(stage, spec, &binding.args, &ctx, log);
+        let after = log::snapshot(&dirs.b)?;
         let served = (scenario.transport != Transport::File).then(|| dirs.b.join(SERVED_DIR));
-        let undeclared = journal::undeclared_changes(&before, &after, &journal.declared());
+        let undeclared = log::undeclared_changes(&before, &after, &log.declared());
         for path in undeclared
             .into_iter()
             .filter(|path| served.as_ref().is_none_or(|dir| !path.starts_with(dir)))
@@ -656,7 +661,7 @@ impl Runner {
                 fsutil::relative_key(&dirs.b, &path)
             ));
         }
-        for violation in journal.violations() {
+        for violation in log.violations() {
             findings.fail(format!("journal protocol violation: {violation}"));
         }
         check_expectation(scenario.nurt.expect, &result, findings);
