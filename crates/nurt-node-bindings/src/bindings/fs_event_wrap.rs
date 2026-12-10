@@ -41,6 +41,7 @@ struct EventState {
     this: Cell<Option<Persistent>>,
 }
 
+/// Returns the state of the event watcher.
 fn event_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<EventState>> {
     match scope.wrapped(this)? {
         Some(data) => data
@@ -85,6 +86,7 @@ fn reported_name(root: &Path, root_is_dir: bool, changed: &Path) -> Vec<u8> {
     }
 }
 
+/// Delivers the change to the target.
 fn deliver_change(
     scope: &mut dyn Scope,
     target: Persistent,
@@ -110,6 +112,7 @@ fn deliver_change(
     Ok(())
 }
 
+/// Releases the watcher from the loop.
 fn release(scope: &mut dyn Scope, loop_core: &dyn crate::loop_api::LoopCore, state: &EventState) {
     state.watcher.borrow_mut().take();
     if let Some(id) = state.handle.take() {
@@ -256,6 +259,7 @@ mod tests {
     use notify::event::{AccessKind, CreateKind, DataChange, ModifyKind, RemoveKind, RenameMode};
     use std::path::Path;
 
+    /// Covers the case: creations removals and renames are rename events.
     #[test]
     fn creations_removals_and_renames_are_rename_events() {
         assert_eq!(
@@ -272,6 +276,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content changes are change events and accesses are ignored.
     #[test]
     fn content_changes_are_change_events_and_accesses_are_ignored() {
         assert_eq!(
@@ -281,6 +286,7 @@ mod tests {
         assert_eq!(event_type(&EventKind::Access(AccessKind::Any)), None);
     }
 
+    /// Covers the case: names are relative to a watched directory.
     #[test]
     fn names_are_relative_to_a_watched_directory() {
         let root = Path::new("/w/dir");

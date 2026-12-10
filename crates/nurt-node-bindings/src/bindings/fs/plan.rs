@@ -148,6 +148,7 @@ fn active_store() -> Option<&'static dyn LogStore> {
     }
 }
 
+/// Locks the mutex, ignoring poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -275,11 +276,13 @@ pub fn absolute_path(path: &Path) -> Result<PathBuf, i32> {
     }
 }
 
+/// Converts the path to an absolute path.
 fn abs(path: &Path) -> Result<AbsPath, i32> {
     let absolute = absolute_path(path)?;
     AbsPath::new(absolute).map_err(|_| named("EINVAL"))
 }
 
+/// Probes the path.
 fn probe(fs: &dyn FsWrite, path: &AbsPath, follow: Follow) -> Result<Option<FileMeta>, i32> {
     match fs.metadata(path, follow) {
         Ok(meta) => Ok(Some(meta)),
@@ -303,6 +306,7 @@ fn write_target(fs: &dyn FsWrite, path: &AbsPath) -> Result<AbsPath, i32> {
     }
 }
 
+/// Returns the mode after the mask of the process.
 fn effective_mode(mode: u32) -> u32 {
     (mode & 0o7777) & !fdio::process_umask()
 }
@@ -312,18 +316,22 @@ fn effective_mode(mode: u32) -> u32 {
     clippy::disallowed_methods,
     reason = "without a trash the binding changes files directly through nurt-fs, which needs a scope that no transaction supplies"
 )]
+/// Builds the scope of a direct operation.
 fn direct_scope() -> TxScope {
     TxScope::new_for_log(OpId(0), ScopePurpose::Operation)
 }
 
+/// Returns the error number of the error.
 fn io_errno(error: &std::io::Error) -> i32 {
     uv::from_io_error(error)
 }
 
+/// Returns the error number of the failure of the file system.
 fn fs_fail(error: FsError) -> i32 {
     fs_errno(&error)
 }
 
+/// Returns the clone mode of the flags.
 fn clone_mode(mode: i32) -> CloneMode {
     if mode & 4 != 0 {
         CloneMode::Always
@@ -434,6 +442,7 @@ fn run_logged(
     }
 }
 
+/// Returns the operations of the step.
 fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
     let op = match step {
         Step::WriteFile {
@@ -530,10 +539,12 @@ fn step_ops(fs: &dyn FsWrite, step: &Step) -> Result<Vec<FileOp>, i32> {
     Ok(vec![op])
 }
 
+/// Converts the seconds to nanoseconds.
 fn seconds_to_ns(seconds: f64) -> i64 {
     num_traits::AsPrimitive::<i64>::as_((seconds * 1e9).round())
 }
 
+/// Reports whether the directory has entries.
 fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> {
     let mut entries = fs.read_dir(path).map_err(fs_fail)?;
     match entries.next() {
@@ -543,6 +554,7 @@ fn directory_has_entries(fs: &dyn FsWrite, path: &AbsPath) -> Result<bool, i32> 
     }
 }
 
+/// Runs the steps directly.
 fn run_direct(steps: &[Step]) -> Result<(), i32> {
     let fs = nurt_fs::system_fs();
     let scope = direct_scope();
@@ -552,6 +564,7 @@ fn run_direct(steps: &[Step]) -> Result<(), i32> {
     Ok(())
 }
 
+/// Runs one step directly.
 fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(), i32> {
     match step {
         Step::WriteFile {
@@ -640,6 +653,7 @@ fn run_direct_step(fs: &dyn FsWrite, scope: &TxScope, step: &Step) -> Result<(),
     }
 }
 
+/// Writes the file directly.
 fn direct_write(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -676,6 +690,7 @@ fn direct_write(
         .map_err(|error| io_errno(&error))
 }
 
+/// Copies the file directly.
 fn direct_copy(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -739,6 +754,7 @@ fn direct_copy(
     Ok(())
 }
 
+/// Returns a unique name near the path.
 fn unique_name(near: &AbsPath) -> String {
     use std::sync::atomic::AtomicU64;
     static COUNTER: AtomicU64 = AtomicU64::new(0);
@@ -800,6 +816,7 @@ pub struct PendingWrite {
 }
 
 impl std::fmt::Debug for PendingWrite {
+    /// Writes the description of the table.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("PendingWrite")
@@ -811,6 +828,7 @@ impl std::fmt::Debug for PendingWrite {
 
 type OpenWrites = Mutex<HashMap<i32, PendingWrite>>;
 
+/// Returns the table of the open writes.
 fn open_writes() -> &'static OpenWrites {
     static TABLE: OnceLock<OpenWrites> = OnceLock::new();
     TABLE.get_or_init(|| Mutex::new(HashMap::new()))
@@ -859,6 +877,7 @@ pub fn attach_open_write(fd: i32, pending: PendingWrite) {
     lock(open_writes()).insert(fd, pending);
 }
 
+/// Finishes the pending write.
 fn finish_pending(mut pending: PendingWrite) {
     let kind = if pending.existed {
         ExternalChangeKind::Modified

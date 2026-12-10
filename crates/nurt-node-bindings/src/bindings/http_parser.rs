@@ -226,6 +226,7 @@ pub(crate) struct Head {
 }
 
 impl Head {
+    /// Returns the value of the last header with the name.
     fn header(&self, name: &str) -> Option<&str> {
         self.headers
             .iter()
@@ -234,6 +235,7 @@ impl Head {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Reports whether the header contains the token.
     fn has_token(&self, name: &str, token: &str) -> bool {
         self.headers.iter().any(|(key, value)| {
             key.eq_ignore_ascii_case(name)
@@ -283,6 +285,7 @@ pub(crate) struct Machine {
 }
 
 impl Machine {
+    /// Creates the state machine of the parser.
     pub(crate) fn new(request: bool, max_header_size: usize) -> Machine {
         Machine {
             request,
@@ -295,10 +298,12 @@ impl Machine {
         }
     }
 
+    /// Reports whether the machine is idle.
     fn idle(&self) -> bool {
         self.phase == Phase::StartLine && self.line.is_empty()
     }
 
+    /// Parses the start line.
     fn start_line(&mut self, line: &str) -> Result<(), ParseError> {
         let invalid = |code, reason| ParseError { code, reason };
         if self.request {
@@ -486,6 +491,7 @@ impl Machine {
         Ok(position)
     }
 
+    /// Handles a complete line.
     fn line_done(
         &mut self,
         line: &str,
@@ -588,6 +594,7 @@ impl Machine {
     }
 }
 
+/// Parses the version of the protocol.
 fn parse_version(text: &str) -> Option<(u8, u8)> {
     let rest = text.trim().strip_prefix("HTTP/")?;
     let (major, minor) = rest.split_once('.')?;
@@ -600,11 +607,13 @@ struct ParserState {
 }
 
 impl ParserState {
+    /// Reports whether the parser is idle.
     fn idle(&self) -> bool {
         self.machine.borrow().idle()
     }
 }
 
+/// Returns the parser of the value.
 fn parser_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ParserState>> {
     scope
         .wrapped(value)?
@@ -612,6 +621,7 @@ fn parser_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ParserState>> {
         .ok_or_else(|| crate::errors::invalid_this("HTTPParser"))
 }
 
+/// Constructs a parser.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(
         call.this,
@@ -622,6 +632,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Initializes the parser.
 fn initialize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = parser_of(scope, call.this)?;
     let kind = call.arg(scope, 0);
@@ -709,6 +720,7 @@ fn deliver(
     Ok(0)
 }
 
+/// Builds the error of a parse failure.
 fn parse_error(scope: &mut dyn Scope, error: &ParseError, parsed: usize) -> JsResult<Value> {
     scope.new_error(
         &ErrorSpec::new(ErrorKind::Error, format!("Parse Error: {}", error.reason))
@@ -718,6 +730,7 @@ fn parse_error(scope: &mut dyn Scope, error: &ParseError, parsed: usize) -> JsRe
     )
 }
 
+/// Parses the data.
 fn execute(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = parser_of(scope, call.this)?;
     let data = call.arg(scope, 0);
@@ -769,6 +782,7 @@ fn execute(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Finishes the parsing.
 fn finish(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = parser_of(scope, call.this)?;
     let mut events = Vec::new();
@@ -793,6 +807,7 @@ struct Connections {
     parsers: RefCell<Vec<Persistent>>,
 }
 
+/// Returns the connections list of the value.
 fn connections_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<Connections>> {
     scope
         .wrapped(value)?
@@ -800,6 +815,7 @@ fn connections_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<Connection
         .ok_or_else(|| crate::errors::invalid_this("ConnectionsList"))
 }
 
+/// Adds a connection to the list.
 fn connections_add(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let list = connections_of(scope, call.this)?;
     let parser = call.arg(scope, 0);
@@ -808,6 +824,7 @@ fn connections_add(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.undefined())
 }
 
+/// Removes a connection from the list.
 fn connections_remove(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let list = connections_of(scope, call.this)?;
     let parser = call.arg(scope, 0);
@@ -824,6 +841,7 @@ fn connections_remove(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(scope.undefined())
 }
 
+/// Returns the connections that the selection keeps.
 fn connections_select(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -847,6 +865,7 @@ fn connections_select(
 mod tests {
     use super::*;
 
+    /// Runs the machine over the data and returns the events.
     fn run(machine: &mut Machine, data: &[u8]) -> Vec<Event> {
         let mut events = Vec::new();
         machine
@@ -858,6 +877,7 @@ mod tests {
         events
     }
 
+    /// Covers the case: a request with a body in pieces.
     #[test]
     fn a_request_with_a_body_in_pieces() {
         let mut machine = Machine::new(true, DEFAULT_MAX_HEADER_SIZE);
@@ -888,6 +908,7 @@ mod tests {
         assert_eq!(events.last(), Some(&Event::Complete));
     }
 
+    /// Covers the case: a chunked response and a response to the end.
     #[test]
     fn a_chunked_response_and_a_response_to_the_end() {
         let mut machine = Machine::new(false, DEFAULT_MAX_HEADER_SIZE);
@@ -909,6 +930,7 @@ mod tests {
         assert_eq!(done, [Event::Complete]);
     }
 
+    /// Covers the case: keep alive follows the version and connection.
     #[test]
     fn keep_alive_follows_the_version_and_connection() {
         let head = |minor, connection: Option<&str>| Head {
@@ -925,6 +947,7 @@ mod tests {
         assert!(head(0, Some("keep-alive")).keep_alive());
     }
 
+    /// Covers the case: bad methods are errors.
     #[test]
     fn bad_methods_are_errors() {
         let mut machine = Machine::new(true, DEFAULT_MAX_HEADER_SIZE);

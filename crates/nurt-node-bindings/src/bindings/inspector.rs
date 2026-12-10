@@ -32,6 +32,7 @@ use crate::errors;
 
 const NOT_AVAILABLE: &str = "ERR_INSPECTOR_NOT_AVAILABLE";
 
+/// Builds the error of an inspector that is not available.
 fn not_available() -> nurt_js::Thrown {
     errors::node_error(
         ErrorKind::Error,
@@ -66,18 +67,22 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Ignores the call and returns an undefined value.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Answers false.
 fn answer_false(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(false))
 }
 
+/// Reports that the inspector cannot be opened.
 fn open(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(not_available())
 }
 
+/// Calls the function and pauses on the start.
 fn call_and_pause_on_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = call.arg(scope, 0);
     let receiver = call.arg(scope, 1);
@@ -85,6 +90,7 @@ fn call_and_pause_on_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     scope.call(function, receiver, &rest)
 }
 
+/// Forwards the call of the console.
 fn console_call(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let node_method = call.arg(scope, 1);
     let rest: Vec<Value> = call.args.iter().skip(2).copied().collect();

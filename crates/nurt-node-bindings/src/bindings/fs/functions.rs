@@ -36,6 +36,7 @@ use crate::errors;
 
 type Handler = fn(&mut dyn Scope, &Rc<FsState>, &CallInfo<'_>) -> JsResult<Value>;
 
+/// Defines the function in the exports.
 fn define(
     scope: &mut dyn Scope,
     exports: Value,
@@ -50,18 +51,22 @@ fn define(
     })
 }
 
+/// Converts the result to a unit result.
 fn unit(result: super::errmap::OpResult<()>) -> super::errmap::OpResult<Reply> {
     result.map(|()| Reply::Undefined)
 }
 
+/// Returns the mode argument at the index.
 fn mode_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize, default: u32) -> u32 {
     num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, index, i64::from(default)))
 }
 
+/// Returns the length of the view of the value.
 fn view_length(scope: &mut dyn Scope, value: Value) -> Option<usize> {
     scope.view_info(value).map(|info| info.byte_length)
 }
 
+/// Copies the range of the value into the buffer.
 fn copy_range(
     scope: &mut dyn Scope,
     value: Value,
@@ -77,6 +82,7 @@ fn copy_range(
     copied
 }
 
+/// Returns the buffer argument after checking its bounds.
 fn buffer_checked(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -103,6 +109,7 @@ fn buffer_checked(
     Ok(buffer)
 }
 
+/// Returns the items of the array.
 fn array_items(scope: &mut dyn Scope, array: Value, name: &str) -> JsResult<Vec<Value>> {
     if !scope.is_array(array) {
         return Err(errors::invalid_arg_type(scope, name, &["Array"], array));
@@ -115,6 +122,7 @@ fn array_items(scope: &mut dyn Scope, array: Value, name: &str) -> JsResult<Vec<
     Ok(items)
 }
 
+/// Reports that the function can only run synchronously.
 fn sync_only(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -124,6 +132,7 @@ fn sync_only(
     run_in_mode(scope, state, Mode::Sync, syscall, job, Post::default())
 }
 
+/// Sets the context of the failure.
 fn set_context(scope: &mut dyn Scope, context: Value, failure: &FsFailure) -> JsResult<()> {
     let errno = failure.errno().map_or(0.0, f64::from);
     scope.set_number(context, "errno", errno)?;
@@ -162,6 +171,7 @@ fn run_write(
 
 // ----- access, stat ----------------------------------------------------------
 
+/// Checks the access to the path.
 fn access(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let mode = num_traits::AsPrimitive::<i32>::as_(int_or(scope, call, 1, 0));
@@ -176,6 +186,7 @@ fn access(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
     )
 }
 
+/// Reports whether the path exists.
 fn exists_sync(
     scope: &mut dyn Scope,
     _state: &Rc<FsState>,
@@ -189,6 +200,7 @@ fn exists_sync(
     Ok(scope.boolean(exists))
 }
 
+/// Returns the status of the path for the internal module loader.
 fn internal_module_stat(
     scope: &mut dyn Scope,
     _state: &Rc<FsState>,
@@ -199,6 +211,7 @@ fn internal_module_stat(
     Ok(scope.number(ops::module_stat(&path) as f64))
 }
 
+/// Returns the status of the path with the function.
 fn stat_with(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -226,14 +239,17 @@ fn stat_with(
     )
 }
 
+/// Returns the status of the path.
 fn stat(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     stat_with(scope, state, call, true)
 }
 
+/// Returns the status of the path without following links.
 fn lstat(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     stat_with(scope, state, call, false)
 }
 
+/// Returns the status of the descriptor.
 fn fstat(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let bigint = flag_at(scope, call, 1);
@@ -251,6 +267,7 @@ fn fstat(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Returns the status of the file system.
 fn statfs(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let bigint = flag_at(scope, call, 1);
@@ -270,6 +287,7 @@ fn statfs(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
 
 // ----- descriptors -----------------------------------------------------------
 
+/// Closes the descriptor.
 fn close(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     run(
@@ -283,6 +301,7 @@ fn close(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Opens the file and returns its descriptor.
 fn open(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let flags = num_traits::AsPrimitive::<i32>::as_(int_at(scope, call, 1, "flags")?);
@@ -298,6 +317,7 @@ fn open(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsRe
     )
 }
 
+/// Opens the file and returns its handle.
 fn open_file_handle(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -317,6 +337,7 @@ fn open_file_handle(
     )
 }
 
+/// Reads from the descriptor into the buffer.
 fn read(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let offset = num_traits::AsPrimitive::<usize>::as_(int_at(scope, call, 2, "offset")?.max(0));
@@ -338,6 +359,7 @@ fn read(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsRe
     )
 }
 
+/// Reads from the descriptor into several buffers.
 fn read_buffers(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -376,6 +398,7 @@ fn read_buffers(
     )
 }
 
+/// Writes the buffer to the descriptor.
 fn write_buffer(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -398,6 +421,7 @@ fn write_buffer(
     )
 }
 
+/// Writes several buffers to the descriptor.
 fn write_buffers(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -433,6 +457,7 @@ fn write_buffers(
     )
 }
 
+/// Writes the string to the descriptor.
 fn write_string(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -455,6 +480,7 @@ fn write_string(
     )
 }
 
+/// Reads the file as UTF-8 text.
 fn read_file_utf8(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -486,6 +512,7 @@ fn read_file_utf8(
     )
 }
 
+/// Writes the UTF-8 text to the file.
 fn write_file_utf8(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -518,6 +545,7 @@ fn write_file_utf8(
     )
 }
 
+/// Truncates the file of the descriptor.
 fn ftruncate(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let length = num_traits::AsPrimitive::<u64>::as_(int_or(scope, call, 1, 0).max(0));
@@ -532,6 +560,7 @@ fn ftruncate(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) ->
     )
 }
 
+/// Flushes the data and the metadata of the file.
 fn fsync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     run(
@@ -545,6 +574,7 @@ fn fsync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Flushes the data of the file.
 fn fdatasync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     run(
@@ -558,6 +588,7 @@ fn fdatasync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) ->
     )
 }
 
+/// Changes the mode of the file of the descriptor.
 fn fchmod(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let mode = mode_arg(scope, call, 1, 0o666);
@@ -572,6 +603,7 @@ fn fchmod(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
     )
 }
 
+/// Changes the owner of the file of the descriptor.
 fn fchown(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let uid = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 1, 0));
@@ -587,11 +619,13 @@ fn fchown(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
     )
 }
 
+/// Returns the number argument at the index.
 fn number_arg(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> f64 {
     let value = call.arg(scope, index);
     scope.as_number(value).unwrap_or(0.0)
 }
 
+/// Changes the times of the file of the descriptor.
 fn futimes(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let fd = fd_at(scope, call, 0)?;
     let atime = number_arg(scope, call, 1);
@@ -609,6 +643,7 @@ fn futimes(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
 
 // ----- paths -----------------------------------------------------------------
 
+/// Renames the path.
 fn rename(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let from = path_at(scope, call, 0, "oldPath")?.path;
     let to = path_at(scope, call, 1, "newPath")?.path;
@@ -623,6 +658,7 @@ fn rename(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
     )
 }
 
+/// Removes the directory.
 fn rmdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     run(
@@ -636,6 +672,7 @@ fn rmdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Removes the path synchronously.
 fn rm_sync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let retries = num_traits::AsPrimitive::<u32>::as_(int_or(scope, call, 1, 0).max(0));
@@ -649,6 +686,7 @@ fn rm_sync(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
     )
 }
 
+/// Removes the file.
 fn unlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     run(
@@ -662,6 +700,7 @@ fn unlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> Js
     )
 }
 
+/// Creates the directory.
 fn mkdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let mode = mode_arg(scope, call, 1, 0o777);
@@ -686,11 +725,13 @@ fn mkdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Returns the encoding argument at the index.
 fn encoding_at(scope: &mut dyn Scope, call: &CallInfo<'_>, index: usize) -> Encoding {
     let value = call.arg(scope, index);
     encoding_arg(scope, value)
 }
 
+/// Lists the entries of the directory.
 fn readdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let encoding = encoding_at(scope, call, 1);
@@ -706,6 +747,7 @@ fn readdir(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
     )
 }
 
+/// Lists the entries of the directory recursively.
 fn readdir_recursive(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -725,6 +767,7 @@ fn readdir_recursive(
     )
 }
 
+/// Creates a hard link.
 fn link(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let existing = path_at(scope, call, 0, "existingPath")?.path;
     let new = path_at(scope, call, 1, "newPath")?.path;
@@ -739,6 +782,7 @@ fn link(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsRe
     )
 }
 
+/// Creates a symbolic link.
 fn symlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = path_at(scope, call, 0, "target")?.path;
     let link = path_at(scope, call, 1, "path")?.path;
@@ -754,6 +798,7 @@ fn symlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
     )
 }
 
+/// Returns the target of the symbolic link.
 fn readlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let encoding = encoding_at(scope, call, 1);
@@ -768,6 +813,7 @@ fn readlink(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> 
     )
 }
 
+/// Returns the canonical path.
 fn realpath(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let encoding = encoding_at(scope, call, 1);
@@ -782,6 +828,7 @@ fn realpath(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> 
     )
 }
 
+/// Copies the file.
 fn copy_file(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let src = path_at(scope, call, 0, "src")?.path;
     let dest = path_at(scope, call, 1, "dest")?.path;
@@ -797,6 +844,7 @@ fn copy_file(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) ->
     )
 }
 
+/// Changes the mode of the path.
 fn chmod(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = path_at(scope, call, 0, "path")?.path;
     let mode = mode_arg(scope, call, 1, 0o666);
@@ -811,6 +859,7 @@ fn chmod(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsR
     )
 }
 
+/// Changes the owner of the path with the function.
 fn chown_with(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -831,14 +880,17 @@ fn chown_with(
     )
 }
 
+/// Changes the owner of the path.
 fn chown(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     chown_with(scope, state, call, true)
 }
 
+/// Changes the owner of the link itself.
 fn lchown(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     chown_with(scope, state, call, false)
 }
 
+/// Changes the times of the path with the function.
 fn utimes_with(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -859,14 +911,17 @@ fn utimes_with(
     )
 }
 
+/// Changes the times of the path.
 fn utimes(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     utimes_with(scope, state, call, true)
 }
 
+/// Changes the times of the link itself.
 fn lutimes(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     utimes_with(scope, state, call, false)
 }
 
+/// Creates a unique temporary directory.
 fn mkdtemp(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let prefix = path_at(scope, call, 0, "prefix")?.path;
     let encoding = encoding_at(scope, call, 1);
@@ -881,6 +936,7 @@ fn mkdtemp(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
     )
 }
 
+/// Creates a unique temporary file.
 fn mkstemp(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> JsResult<Value> {
     let prefix = path_at(scope, call, 0, "prefix")?.path;
     let encoding = encoding_at(scope, call, 1);
@@ -897,6 +953,7 @@ fn mkstemp(scope: &mut dyn Scope, state: &Rc<FsState>, call: &CallInfo<'_>) -> J
 
 // ----- copy, module resolution -------------------------------------------------
 
+/// Checks the paths of a synchronous copy.
 fn cp_sync_check_paths(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -914,6 +971,7 @@ fn cp_sync_check_paths(
     )
 }
 
+/// Overrides the destination file in a synchronous copy.
 fn cp_sync_override_file(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -931,6 +989,7 @@ fn cp_sync_override_file(
     )
 }
 
+/// Copies a directory synchronously.
 fn cp_sync_copy_dir(
     scope: &mut dyn Scope,
     state: &Rc<FsState>,
@@ -955,6 +1014,7 @@ fn cp_sync_copy_dir(
     )
 }
 
+/// Returns the format of a file without an extension.
 fn extensionless_format(
     scope: &mut dyn Scope,
     _state: &Rc<FsState>,
@@ -992,6 +1052,7 @@ fn file_url_to_path(text: &str) -> Option<PathBuf> {
     Some(path)
 }
 
+/// Resolves the main entry of a package in the legacy way.
 fn legacy_main_resolve(
     scope: &mut dyn Scope,
     _state: &Rc<FsState>,
@@ -1115,6 +1176,7 @@ pub(super) fn register_functions(
 
 #[cfg(test)]
 mod tests {
+    /// Covers the case: file urls become paths.
     #[test]
     #[cfg(not(windows))]
     fn file_urls_become_paths() {

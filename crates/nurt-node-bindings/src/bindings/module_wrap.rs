@@ -198,6 +198,7 @@ impl WrapRecord {
         }))
     }
 
+    /// Runs the steps of the wrapped module.
     fn run_steps(&self, scope: &mut dyn Scope) -> JsResult<()> {
         let WrapSource::Synthetic { steps, .. } = &self.source else {
             return Ok(());
@@ -234,10 +235,12 @@ impl ModuleRegistry {
         self.records.borrow().get(url).cloned()
     }
 
+    /// Inserts the record into the registry.
     fn insert(&self, record: Rc<WrapRecord>) {
         self.records.borrow_mut().insert(record.url.clone(), record);
     }
 
+    /// Reports whether the graph of the module is asynchronous.
     fn graph_is_async(&self, record: &WrapRecord, seen: &mut HashSet<String>) -> bool {
         if !seen.insert(record.url.clone()) {
             return false;
@@ -335,6 +338,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "ModuleWrap", class)
 }
 
+/// Stores the callback in the slot.
 fn store(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -358,18 +362,22 @@ fn store(
     Ok(scope.undefined())
 }
 
+/// Sets the callback of the dynamic import.
 fn set_import_dynamically(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     store(scope, call, |record| &record.import_dynamically)
 }
 
+/// Sets the callback that initializes import.meta.
 fn set_initialize_import_meta(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     store(scope, call, |record| &record.initialize_import_meta)
 }
 
+/// Sets the callback that resolves import.meta.resolve.
 fn set_import_meta_resolve(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     store(scope, call, |record| &record.import_meta_resolve)
 }
 
+/// Throws when the promise was rejected.
 fn throw_if_promise_rejected(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let promise = call.arg(scope, 0);
     if scope.promise_state(promise) == Some(PromiseState::Rejected)
@@ -379,11 +387,13 @@ fn throw_if_promise_rejected(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsRe
     Ok(scope.undefined())
 }
 
+/// Returns the registry of modules of the scope.
 fn registry(scope: &mut dyn Scope) -> JsResult<Rc<ModuleRegistry>> {
     ModuleRegistry::from_scope(scope)
         .ok_or_else(|| errors::invalid_state("the module_wrap binding is not registered"))
 }
 
+/// Returns the record of the wrapped module.
 fn record_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<WrapRecord>> {
     scope
         .wrapped(value)?
@@ -391,6 +401,7 @@ fn record_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<WrapRecord>> {
         .ok_or_else(|| errors::invalid_this("ModuleWrap"))
 }
 
+/// Returns the value of the thrown error.
 fn thrown_value(scope: &mut dyn Scope, thrown: Thrown) -> JsResult<Value> {
     match thrown {
         Thrown::Value(value) => Ok(value),
@@ -399,6 +410,7 @@ fn thrown_value(scope: &mut dyn Scope, thrown: Thrown) -> JsResult<Value> {
     }
 }
 
+/// Returns the string argument at the index.
 fn string_argument(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -411,6 +423,7 @@ fn string_argument(
         .ok_or_else(|| errors::invalid_arg_type(scope, name, &["string"], value))
 }
 
+/// Constructs a module wrap.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if !call.is_construct_call() {
         return Err(Thrown::type_error_with_code(
@@ -493,6 +506,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Returns the requests of the module.
 fn get_requests(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let mut items = Vec::with_capacity(record.requests.len());
@@ -510,6 +524,7 @@ fn get_requests(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_from(&items)
 }
 
+/// Links the module to its dependencies.
 fn link(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let first = call.arg(scope, 0);
@@ -542,6 +557,7 @@ fn link(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Instantiates the module.
 fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     if record.status.get() < STATUS_INSTANTIATED {
@@ -550,6 +566,7 @@ fn instantiate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Starts the evaluation of the module.
 fn start_evaluation(scope: &mut dyn Scope, record: &Rc<WrapRecord>) -> JsResult<Value> {
     if let Some(promise) = record
         .evaluation
@@ -580,11 +597,13 @@ fn start_evaluation(scope: &mut dyn Scope, record: &Rc<WrapRecord>) -> JsResult<
     Ok(promise)
 }
 
+/// Evaluates the module.
 fn evaluate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     start_evaluation(scope, &record)
 }
 
+/// Returns the namespace of the module.
 fn namespace_of(scope: &mut dyn Scope, record: &WrapRecord) -> JsResult<Value> {
     if let Some(namespace) = scope.module_namespace(&record.url)? {
         return Ok(namespace);
@@ -599,6 +618,7 @@ fn namespace_of(scope: &mut dyn Scope, record: &WrapRecord) -> JsResult<Value> {
     ))
 }
 
+/// Builds the error of a required module that is asynchronous.
 fn require_async_failure() -> Thrown {
     Thrown::error_with_code(
         "ERR_REQUIRE_ASYNC_MODULE",
@@ -607,6 +627,7 @@ fn require_async_failure() -> Thrown {
     )
 }
 
+/// Returns the namespace of the module that has settled.
 fn settled_namespace(scope: &mut dyn Scope, record: &Rc<WrapRecord>) -> JsResult<Value> {
     let promise = start_evaluation(scope, record)?;
     match scope.promise_state(promise) {
@@ -622,16 +643,19 @@ fn settled_namespace(scope: &mut dyn Scope, record: &Rc<WrapRecord>) -> JsResult
     }
 }
 
+/// Evaluates the module synchronously.
 fn evaluate_sync(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     settled_namespace(scope, &record)
 }
 
+/// Returns the namespace of the module of the call.
 fn get_namespace(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     namespace_of(scope, &record)
 }
 
+/// Returns the status number of the module.
 fn current_status(scope: &mut dyn Scope, record: &WrapRecord) -> i32 {
     let Some(promise) = record
         .evaluation
@@ -647,12 +671,14 @@ fn current_status(scope: &mut dyn Scope, record: &WrapRecord) -> i32 {
     }
 }
 
+/// Returns the status of the module of the call.
 fn get_status(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let status = current_status(scope, &record);
     Ok(scope.number(f64::from(status)))
 }
 
+/// Returns the error of the module.
 fn get_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let promise = record
@@ -669,6 +695,7 @@ fn get_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Reports whether the graph of the module is asynchronous.
 fn is_graph_async(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let registry = registry(scope)?;
@@ -677,6 +704,7 @@ fn is_graph_async(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(scope.boolean(answer))
 }
 
+/// Sets an export of the synthetic module.
 fn set_export(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let record = record_of(scope, call.this)?;
     let WrapSource::Synthetic { exports, .. } = &record.source else {
@@ -694,6 +722,7 @@ fn set_export(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Creates the facade of a required module.
 fn create_required_module_facade(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let wrapped = call.arg(scope, 0);
     let record = record_of(scope, wrapped)?;
