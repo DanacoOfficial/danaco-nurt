@@ -161,7 +161,12 @@ impl Engine {
                     }
                     Err(NotKept(reason)) => {
                         let mut entry = NotableEntry::new(Notable::LimitReached);
-                        entry.detail = Some(format!("no continuation is kept: {reason}"));
+                        entry.detail = Some(format!(
+                            "no continuation is kept: {reason}; the rest cannot be read with \
+                             `next`; fix: narrow the query (a narrower `path` or `glob`, \
+                             `filter`, `first N`, or fewer fields with `select`) or raise \
+                             `continuation.max_size`"
+                        ));
                         report.notable.push(entry);
                     }
                 }

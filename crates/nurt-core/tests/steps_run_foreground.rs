@@ -158,7 +158,7 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
 #[test]
 fn a_read_of_a_running_job_in_a_script_returns_at_once() {
     let start = "run [\"sh\", \"-c\", \"sleep 3\"] cwd: DIR background: true";
-    let read = "jobs \"j1\" |> assert count: 1";
+    let read = "jobs \"j1\" |> filter state == \"running\" |> assert count: 1";
     let programs = [
         format!("{start}\n{read}"),
         format!("steps {{\n  {start}\n  {read}\n}}"),

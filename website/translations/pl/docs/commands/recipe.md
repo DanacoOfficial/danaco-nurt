@@ -52,7 +52,9 @@ wyszukiwana najpierw w projekcie, a potem na koncie; `scope:` ogranicza każde
 działanie poza `save` do jednego z nich, a z `save` wybiera plik (domyślnie
 projekt). Receptura projektu jest danymi, które przychodzą z repozytorium: działa
 pod tymi samymi kontrolami co program napisany przez wywołującego, a `show`
-wypisuje ją, zanim zostanie uruchomiona.
+wypisuje ją, zanim zostanie uruchomiona. Tekst wyniku `save` i `remove` podaje
+plik receptur ze ścieżką bezwzględną, także gdy plik leży w katalogu bazowym
+wywołania; inne polecenia zapisują ścieżkę pod `base` względem niego.
 
 Pliki są dokumentami TOML w formacie `nurt-recipes/1`, zapisywanymi w całości przez
 polecenie, z recepturami w kolejności ich nazw. `save` i `remove` zmieniają jeden

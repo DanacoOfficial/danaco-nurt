@@ -100,6 +100,10 @@ write "/etc/hosts" "127.0.0.1 localhost\n" mode: append privilege: elevated
 
 With `privilege: auto` the stage runs with the account and is repeated once with `elevated` when a target fails with `E_PERMISSION` or `E_PRIVILEGE`.
 
+A write over the text of an existing file shows the difference in the `change`
+record as `edit` does: `diff` holds the hunks, at most `report.diff_max_hunks`
+of them, and `added` and `removed` count the lines of the whole difference.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

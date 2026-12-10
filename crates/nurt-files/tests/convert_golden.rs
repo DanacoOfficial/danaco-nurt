@@ -137,6 +137,19 @@ fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
         .collect()
 }
 
+/// A conversion that changes the line endings shows the difference of the text
+/// in the change, as `edit` does, in the plan and in the result.
+#[test]
+fn a_conversion_of_line_endings_shows_the_difference_of_the_text() {
+    let test = with_files(&[("/srv/legacy/notes.txt", b"one\r\ntwo\r\n")]);
+    let given = args(&["/srv/legacy/notes.txt"], &[("line_ending", choice("lf"))]);
+    let (effect, _) = run(&test, &given, StageInput::none()).unwrap();
+    let change = effect.changes.unwrap().remove(0);
+    let hunks = change.diff.expect("the change carries the difference");
+    assert_eq!(hunks.len(), 1);
+    assert_eq!((change.added, change.removed), (Some(2), Some(2)));
+}
+
 /// Example `convert "/srv/legacy/notes.txt" encoding: "utf-8" line_ending: "lf"`
 /// converts a Windows-1250 file with CRLF line endings.
 #[test]

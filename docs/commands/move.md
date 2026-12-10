@@ -56,6 +56,9 @@ anything changes. An existing directory is
 never replaced. A directory cannot move into itself, and a source inside
 another source of the same call is rejected.
 
+The trash keeps the content that `overwrite` replaces for a limited time; the
+time is given by `help undo`.
+
 An entry record with `etag` must still have that entity tag; a changed entry
 fails with `E_STALE` before anything changes. Empty input moves nothing and
 reports `nothing_matched`.
