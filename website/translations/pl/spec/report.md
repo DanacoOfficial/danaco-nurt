@@ -184,7 +184,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 | Status | Znaczenie | Reguły |
 |---|---|---|
 | `ok` | program zakończył się; program zmieniający zastosował swój skutek | może nieść `error` dla sprawdzenia, które zawiodło po zastosowaniu skutku; skutek pozostaje |
-| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także zmiana, która osiąga `scope.approve_targets` lub `scope.approve_bytes` bez zatwierdzenia i zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
+| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami bez zatwierdzenia, które zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
 | `running` | program uruchomiony w tle nadal działa | wymagane `job` |
 | `partial` | skutek zastosowano do części celów, na przykład cofnięcie wpisu zbiorczego, którego zachowana zawartość została częściowo zwolniona dla miejsca na dysku | wymagane `op`; `irreversible` lub `error` wymienia resztę |
 | `rolled_back` | skutek zastosowano i cofnięto, ponieważ późniejsze sprawdzenie zawiodło | wymagane `error` (`E_ROLLED_BACK` z `cause`) |

@@ -2172,7 +2172,7 @@
           ]
         },
         "approve": {
-          "description": "Approve a change that reaches `scope.approve_targets` or\n`scope.approve_bytes`; without the approval such a change is planned\nand not applied (`E_APPROVAL_REQUIRED`). `false` withholds the approval\neven when the host grants one. Default: the host decides.",
+          "description": "Approve a critical command or a run with elevated rights; without the\napproval such a change is planned and not applied\n(`E_APPROVAL_REQUIRED`). `false` withholds the approval\neven when the host grants one. Default: the host decides.",
           "type": [
             "boolean",
             "null"

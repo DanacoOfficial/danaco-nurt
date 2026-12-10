@@ -816,7 +816,7 @@ repeats the same program and whose `details.approve` names the approval. The
 approval is the call option `approve: true`, or the variable `NURT_APPROVE` set
 to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
-`scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
+`scope.approve_targets` and `scope.approve_bytes` do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
 
 ### Paths outside the watched directories
@@ -833,7 +833,8 @@ changes are recorded after it ended. The preview lists them in `watch`. A path
 that is a system directory, the root, or a tree of more than 2000 entries is not
 added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`,
 `mv`, `shred`, `truncate`, `dd`, `sed`, `tee`) is announced in the plan as
-`irreversible: previous_content_not_kept` and needs the approval described above.
+`irreversible: previous_content_not_kept` and starts without an approval, as
+described above.
 A path that the program computes itself, for example inside a script file, cannot
 be known beforehand: only the `detection_scope` note tells that changes there are
 not recorded. Recording every change in the file system would need the rights of

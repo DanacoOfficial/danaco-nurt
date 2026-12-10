@@ -3,17 +3,20 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-exec/tests/approval.rs
-// Responsibility:   Approval of changes that reach the thresholds of a large change.
+// Responsibility:   Thresholds of a large change and the sources of an approval.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Approval of changes that reach the thresholds of a large change.
+//! Thresholds of a large change and the sources of an approval.
 //!
 //! The effect of the tests writes `size` bytes into each file of its input
 //! and declares the sizes of its changes. A change of three or more targets
-//! or of 500 or more bytes needs approval in these tests.
+//! or of 500 or more bytes reaches a threshold in these tests: it is applied
+//! and the report gets the entry `target_count_high`. The sources of an
+//! approval are tested on a call with elevated rights, which the rule of the
+//! zones holds back.
 
 #![allow(
     clippy::unwrap_used,
@@ -32,9 +35,9 @@ use common::{
 };
 use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, Phase};
 use nurt_contracts::config::{Config, SizeSetting};
-use nurt_contracts::envelope::RequestOptions;
+use nurt_contracts::envelope::{Privilege, RequestOptions};
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::report::ReportStatus;
+use nurt_contracts::report::{Notable, NotableEntry, ReportStatus};
 use nurt_contracts::value::{Record, Value};
 use nurt_exec::{APPROVAL_ENV, ApprovalPolicy, ExecEnv, Executor, Outcome};
 use nurt_plan::{OperationPlan, PlanStatement};
@@ -111,8 +114,20 @@ fn a_change_below_both_thresholds_is_applied() {
     assert_eq!(world.content(&files[0]).len(), 100);
 }
 
+/// The entry `target_count_high` of the last operation, if the report has one.
+fn threshold_entry(outcome: &Outcome) -> Option<NotableEntry> {
+    outcome
+        .last()
+        .unwrap()
+        .notable
+        .iter()
+        .find(|note| note.code == Notable::TargetCountHigh)
+        .cloned()
+}
+
+/// A change that reaches the threshold of targets is applied and reported.
 #[test]
-fn a_change_that_reaches_the_target_threshold_returns_its_plan() {
+fn a_change_that_reaches_the_target_threshold_is_applied_and_reported() {
     let world = World::new();
     let files = new_files(&world, 3);
     let env = env(
@@ -120,30 +135,37 @@ fn a_change_that_reaches_the_target_threshold_returns_its_plan() {
         records(&files, 100),
         TestHost::linux(),
         config(3, 0),
+    );
+    let outcome = run(&env);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(outcome.status, ReportStatus::Ok);
+    assert_eq!(world.content(&files[2]).len(), 100);
+    let entry = threshold_entry(&outcome).expect("the entry of the threshold");
+    assert_eq!(entry.count, Some(3));
+    let detail = entry.detail.unwrap_or_default();
+    assert!(detail.contains("threshold of 3 targets"), "{detail}");
+}
+
+/// A refusal of elevated rights gives the numbers and the ways to approve.
+#[test]
+fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
+    let world = World::new();
+    let files = new_files(&world, 3);
+    let env = with_option(
+        env(
+            &world,
+            records(&files, 100),
+            TestHost::linux(),
+            config(3, 0),
+        ),
+        None,
     );
     let outcome = run(&env);
     assert_eq!(outcome.status, ReportStatus::Planned);
     let error = error_of(&outcome);
     assert_eq!(error.code(), ErrorCode::ApprovalRequired);
     assert_eq!(error.problem.as_deref(), Some("approval_required"));
-    let effect = outcome.last().unwrap().effect.as_ref().unwrap();
-    assert!(!effect.applied);
-    assert_eq!(effect.changes.len(), 3);
-    untouched(&world, &files);
-}
-
-#[test]
-fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
-    let world = World::new();
-    let files = new_files(&world, 3);
-    let env = env(
-        &world,
-        records(&files, 100),
-        TestHost::linux(),
-        config(3, 0),
-    );
-    let outcome = run(&env);
-    let error = error_of(&outcome);
+    assert_eq!(error.details["zone"], "approval");
     assert_eq!(error.details["targets"], 3);
     assert_eq!(error.details["bytes"], 300);
     assert_eq!(error.details["approve_targets"], 3);
@@ -164,10 +186,12 @@ fn the_refusal_gives_the_numbers_and_the_way_to_approve() {
         "{}",
         error.message
     );
+    untouched(&world, &files);
 }
 
+/// A change that reaches the threshold of bytes is applied and reported.
 #[test]
-fn a_change_that_reaches_the_size_threshold_returns_its_plan() {
+fn a_change_that_reaches_the_size_threshold_is_applied_and_reported() {
     let world = World::new();
     let files = new_files(&world, 1);
     let env = env(
@@ -177,12 +201,9 @@ fn a_change_that_reaches_the_size_threshold_returns_its_plan() {
         config(0, 500),
     );
     let outcome = run(&env);
-    assert_eq!(outcome.status, ReportStatus::Planned);
-    assert_eq!(
-        error_of(&outcome).problem.as_deref(),
-        Some("approval_required")
-    );
-    untouched(&world, &files);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(&files[0]).len(), 600);
+    assert!(threshold_entry(&outcome).is_some());
 }
 
 #[test]
@@ -192,8 +213,8 @@ fn the_larger_of_the_sizes_before_and_after_counts() {
     let record = entry(&big, 2).with("before", Value::Int(900));
     let env = env(&world, vec![record], TestHost::linux(), config(0, 500));
     let outcome = run(&env);
-    assert_eq!(outcome.status, ReportStatus::Planned);
-    assert_eq!(world.content(&big), ORIGINAL);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert!(threshold_entry(&outcome).is_some());
 }
 
 #[test]
@@ -201,16 +222,19 @@ fn the_host_variable_approves_the_call() {
     let world = World::new();
     let files = new_files(&world, 3);
     let host = TestHost::linux().with_var(APPROVAL_ENV, "1");
-    let env = env(&world, records(&files, 100), host, config(3, 0));
+    let env = with_option(env(&world, records(&files, 100), host, config(3, 0)), None);
     let outcome = run(&env);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(outcome.status, ReportStatus::Ok);
     assert_eq!(world.content(&files[2]).len(), 100);
 }
 
+/// The environment of a call with elevated rights, which the rule of the zones
+/// holds back, and with the given call option `approve`.
 fn with_option(env: ExecEnv, approve: Option<bool>) -> ExecEnv {
     env.with_options(Arc::new(RequestOptions {
         approve,
+        privilege: Some(Privilege::Elevated),
         ..RequestOptions::default()
     }))
 }
@@ -313,6 +337,8 @@ fn script_of_two() -> nurt_plan::Plan {
     plan(vec![operation(0, LIST), operation(1, SECOND)])
 }
 
+/// The sum of a script reaches the threshold with its second effect, which is
+/// applied and reported.
 #[test]
 fn the_sum_of_the_effects_of_a_script_reaches_the_threshold() {
     // Two targets and then two more: neither effect reaches three targets,
@@ -320,22 +346,11 @@ fn the_sum_of_the_effects_of_a_script_reaches_the_threshold() {
     let world = World::new();
     let (env, one, two) = two_operations(&world, 2, 2);
     let outcome = Executor::new().run(&script_of_two(), &env);
-    assert_eq!(outcome.status, ReportStatus::Planned);
-    let error = error_of(&outcome);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.details["targets"], 4);
-    assert_eq!(error.details["effect_targets"], 2);
-    assert_eq!(
-        world.content(&one[0]).len(),
-        100,
-        "the first effect was applied"
-    );
-    assert_eq!(
-        world.content(&two[0]),
-        ORIGINAL,
-        "the second was only planned"
-    );
-    assert_eq!(world.begins(), 1, "the log began only for the first");
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(&one[0]).len(), 100);
+    assert_eq!(world.content(&two[0]).len(), 100);
+    let entry = threshold_entry(&outcome).expect("the entry of the threshold");
+    assert_eq!(entry.count, Some(4));
 }
 
 #[test]
@@ -356,6 +371,7 @@ fn a_script_below_the_threshold_in_total_is_applied() {
     let outcome = Executor::new().run(&script_of_two(), &env);
     assert!(outcome.is_ok(), "{:?}", outcome.error);
     assert_eq!(world.content(&two[0]).len(), 100);
+    assert!(threshold_entry(&outcome).is_none());
 }
 
 #[test]
@@ -364,7 +380,7 @@ fn a_false_value_of_the_variable_does_not_approve() {
     let files = new_files(&world, 3);
     for value in ["0", "no", "later"] {
         let host = TestHost::linux().with_var(APPROVAL_ENV, value);
-        let env = env(&world, records(&files, 100), host, config(3, 0));
+        let env = with_option(env(&world, records(&files, 100), host, config(3, 0)), None);
         assert_eq!(run(&env).status, ReportStatus::Planned, "{value}");
     }
     untouched(&world, &files);
@@ -374,11 +390,14 @@ fn a_false_value_of_the_variable_does_not_approve() {
 fn the_extension_of_the_host_wins_over_the_variable() {
     let world = World::new();
     let files = new_files(&world, 3);
-    let granted = env(
-        &world,
-        records(&files, 100),
-        TestHost::linux(),
-        config(3, 0),
+    let granted = with_option(
+        env(
+            &world,
+            records(&files, 100),
+            TestHost::linux(),
+            config(3, 0),
+        ),
+        None,
     )
     .with_extension(Arc::new(ApprovalPolicy::Granted));
     assert!(run(&granted).is_ok());
@@ -386,7 +405,7 @@ fn the_extension_of_the_host_wins_over_the_variable() {
     let world = World::new();
     let files = new_files(&world, 3);
     let host = TestHost::linux().with_var(APPROVAL_ENV, "1");
-    let required = env(&world, records(&files, 100), host, config(3, 0))
+    let required = with_option(env(&world, records(&files, 100), host, config(3, 0)), None)
         .with_extension(Arc::new(ApprovalPolicy::Required));
     assert_eq!(run(&required).status, ReportStatus::Planned);
     untouched(&world, &files);
@@ -541,6 +560,7 @@ fn nested_files(world: &World, count: usize) -> Vec<String> {
         .collect()
 }
 
+/// The effects of a pipeline argument count in the sum of the program.
 #[test]
 fn the_effects_of_a_pipeline_argument_count_in_the_sum_of_the_program() {
     // Two targets in the main pipeline and two in the check: neither reaches
@@ -556,19 +576,12 @@ fn the_effects_of_a_pipeline_argument_count_in_the_sum_of_the_program() {
         approving(false),
     );
     let outcome = Executor::new().run(&verified_plan(), &env);
-    // The check fails the verification, which rolls the main effect back.
-    let error = error_of(&outcome);
-    assert_eq!(error.code(), ErrorCode::RolledBack, "{error:?}");
-    let cause = error.cause.as_ref().expect("the cause of the rollback");
-    assert_eq!(cause.code(), ErrorCode::ApprovalRequired, "{cause:?}");
-    assert_eq!(cause.details["targets"], 4);
-    assert_eq!(cause.details["effect_targets"], 2);
-    for file in &main {
-        assert_eq!(world.content(file), ORIGINAL, "{file} was rolled back");
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    for file in main.iter().chain(&nested) {
+        assert_eq!(world.content(file).len(), 100, "{file}");
     }
-    for file in &nested {
-        assert_eq!(world.content(file), ORIGINAL, "{file} was not changed");
-    }
+    let entry = threshold_entry(&outcome).expect("the entry of the threshold");
+    assert_eq!(entry.count, Some(4));
 }
 
 #[test]
@@ -590,8 +603,9 @@ fn an_approved_call_applies_the_effects_of_a_pipeline_argument() {
     }
 }
 
+/// An effect of a pipeline argument outside the project needs no approval.
 #[test]
-fn an_effect_of_a_pipeline_argument_outside_the_free_zone_needs_approval() {
+fn an_effect_of_a_pipeline_argument_outside_the_project_needs_no_approval() {
     let world = World::new();
     let main = new_files(&world, 1);
     let outside = "/srv/other/n.txt";
@@ -603,20 +617,16 @@ fn an_effect_of_a_pipeline_argument_outside_the_free_zone_needs_approval() {
         .vfs
         .write_file(&test_path(outside).unwrap(), ORIGINAL)
         .unwrap();
-    let held = nested_env(
+    let plain = nested_env(
         &world,
         records(&main, 100),
         vec![entry(outside, 100)],
         Arc::new(Config::default()),
         approving(false),
     );
-    let outcome = Executor::new().run(&verified_plan(), &held);
-    let error = error_of(&outcome);
-    assert_eq!(error.code(), ErrorCode::RolledBack, "{error:?}");
-    let cause = error.cause.as_ref().expect("the cause of the rollback");
-    assert_eq!(cause.code(), ErrorCode::ApprovalRequired, "{cause:?}");
-    assert_eq!(cause.details["zone"], "approval");
-    assert_eq!(world.content(outside), ORIGINAL, "nothing was changed");
+    let outcome = Executor::new().run(&verified_plan(), &plain);
+    assert!(outcome.is_ok(), "{:?}", outcome.error);
+    assert_eq!(world.content(outside).len(), 100);
 
     let world_approved = World::new();
     let main = new_files(&world_approved, 1);

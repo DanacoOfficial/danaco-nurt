@@ -127,29 +127,21 @@
           "default": []
         },
         "approve_targets": {
-          "description": "Key `scope.approve_targets`: number of targets from which a change\nis not applied without an explicit approval; the program then returns\nits plan and nothing changes. `0` turns the check off. Not a key of a\nproject file. Default `5000`.",
+          "description": "Key `scope.approve_targets`: number of targets, summed over the\nprogram, from which the report of a change gets the entry\n`target_count_high`; the change is applied. `0` turns the check off.\nNot a key of a project file. Default `5000`.",
           "type": "integer",
           "format": "uint32",
           "minimum": 0,
           "default": 5000
         },
         "approve_bytes": {
-          "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which it is not\napplied without an explicit approval. `0` turns the check off. Not a\nkey of a project file. Default `10gib`.",
+          "description": "Key `scope.approve_bytes`: size of a change (the larger of the sizes\nbefore and after, summed over the targets) from which the report gets\nthe entry `target_count_high`; the change is applied. `0` turns the\ncheck off. Not a key of a project file. Default `10gib`.",
           "$ref": "#/$defs/SizeSetting",
           "default": "10gib"
         },
         "zones": {
-          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it writes, removes\nor moves a path outside the free zone (the project directory, the\nentries of `scope.free_dirs` and the temporary directory), runs a\ncritical command (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`), or runs with\nelevated rights; `false` leaves only the thresholds. Not a key of a\nproject file. Default `true`.",
+          "description": "Key `scope.zones`: the rule of the zones of risk. With `true` a\nprogram needs an approval, whatever its size, when it runs a critical\ncommand (`git.push` with force or delete, `disks.format`,\n`disks.partition`, `directory.remove`, `power.shutdown`) or runs with\nelevated rights; `false` turns the approval off. Not a key of a\nproject file. Default `true`.",
           "type": "boolean",
           "default": true
-        },
-        "free_dirs": {
-          "description": "Key `scope.free_dirs`: directories added to the free zone, absolute\npaths. Not a key of a project file. Default empty.",
-          "type": "array",
-          "items": {
-            "type": "string"
-          },
-          "default": []
         }
       }
     },
@@ -1867,8 +1859,7 @@
         "trusted_projects": [],
         "approve_targets": 5000,
         "approve_bytes": "10gib",
-        "zones": true,
-        "free_dirs": []
+        "zones": true
       }
     },
     "nurt-trash": {

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/engine_zones.rs
-// Responsibility:   Approval by the zones of risk through the engine: the free zone, the zone that needs approval and the call option.
+// Responsibility:   Approval through the engine: the critical commands, the changes that need none and the call option.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Approval by the zones of risk through the engine.
+//! Approval through the engine.
 //!
 //! The commands `find` and `remove` are test stages on a virtual file system
 //! that holds three files under `/data`; `git.push` and `trash.purge` are
@@ -182,20 +182,20 @@ fn a_change_in_the_project_is_applied_without_approval() {
     assert!(!exists_in(&world, FILES[0].0));
 }
 
+/// A change outside the project of the call is applied without an approval
+/// and recorded in the log, so that `undo` reverses it.
 #[test]
-fn a_change_outside_the_project_returns_the_plan_and_the_error_with_its_fix() {
+fn a_change_outside_the_project_is_applied_without_approval() {
     let world = world();
     let response = call(&world, REMOVE_ALL, Some("/proj"), None);
-    let report = &response.report;
-    assert_eq!(report.status, ReportStatus::Planned, "{:?}", report.error);
-    let error = report.error.as_ref().unwrap();
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(error.details["zone"], "approval");
-    assert_eq!(error.details["outside"], 3);
-    assert_eq!(error.fix, vec![REMOVE_ALL.to_owned()]);
-    assert_eq!(report.changes.len(), 3, "the plan lists the changes");
-    assert!(files_remain(&world));
-    assert!(world.log.committed().is_empty());
+    assert_eq!(
+        response.report.status,
+        ReportStatus::Ok,
+        "{:?}",
+        response.report.error
+    );
+    assert!(!files_remain(&world));
+    assert_eq!(world.log.committed().len(), 1);
 }
 
 #[test]

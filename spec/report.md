@@ -177,7 +177,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 | Status | Meaning | Rules |
 |---|---|---|
 | `ok` | the program finished; a changing program applied its effect | may carry `error` for a check that failed after the effect was applied; the effect remains |
-| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
+| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a critical command or a run with elevated rights without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
 | `running` | a program started in the background is still running | `job` required |
 | `partial` | the effect was applied to part of the targets, for example the undo of a bulk entry whose preserved content was partly released to free disk space | `op` required; `irreversible` or `error` lists the rest |
 | `rolled_back` | the effect was applied and reverted because a later check failed | `error` required (`E_ROLLED_BACK` with `cause`) |
