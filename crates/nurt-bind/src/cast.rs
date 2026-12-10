@@ -297,27 +297,9 @@ impl Binder<'_> {
     /// typed value, or the mismatch or the failure of the cast, which the
     /// caller turns into the error of the place.
     fn scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
-        let cast = match scalar {
-            ScalarType::Any => Ok(self.literal(expr)?),
-            ScalarType::Expression => Ok(self.expression(expr)?),
-            ScalarType::Pipeline => self.pipeline_value(expr),
-            ScalarType::Field => self.field(expr, place),
-            ScalarType::NamedExpression => self.named_expression(expr),
-            ScalarType::Text => text(expr),
-            ScalarType::Bytes => bytes(expr),
-            ScalarType::Int => integer(expr),
-            ScalarType::Number => number(expr),
-            ScalarType::Bool => boolean(expr),
-            ScalarType::Path => self.path(expr, place),
-            ScalarType::Glob => glob(expr, place),
-            ScalarType::Regex => regex(expr),
-            ScalarType::Size => size(expr),
-            ScalarType::Duration => duration(expr),
-            ScalarType::Percent => percent(expr),
-            ScalarType::Instant => self.instant(expr),
-            ScalarType::Key => key(expr, place),
-            ScalarType::Range => range(expr),
-            _ => Err(Cast::Mismatch),
+        let cast = match plain_scalar(expr, scalar, place) {
+            Some(cast) => cast,
+            None => self.binder_scalar(expr, scalar, place),
         };
         match cast {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
@@ -328,6 +310,22 @@ impl Binder<'_> {
                 None => Err(Cast::Mismatch),
             },
             other => other,
+        }
+    }
+
+    /// Casts an expression to a scalar type whose cast needs the state of the
+    /// binder: a value of any type, an expression, a pipeline, a field, a
+    /// named expression, a path or an instant; a mismatch for another type.
+    fn binder_scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
+        match scalar {
+            ScalarType::Any => Ok(self.literal(expr)?),
+            ScalarType::Expression => Ok(self.expression(expr)?),
+            ScalarType::Pipeline => self.pipeline_value(expr),
+            ScalarType::Field => self.field(expr, place),
+            ScalarType::NamedExpression => self.named_expression(expr),
+            ScalarType::Path => self.path(expr, place),
+            ScalarType::Instant => self.instant(expr),
+            _ => Err(Cast::Mismatch),
         }
     }
 
@@ -1376,10 +1374,30 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     }
 }
 
-/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
-fn expr_kind(expr: &Expr) -> &'static str {
-    match expr {
-        Expr::Ref(_) => "a reference",
+/// Casts an expression to a scalar type whose cast depends on the expression
+/// and the place alone; `None` for a type whose cast needs the binder.
+fn plain_scalar(expr: &Expr, scalar: ScalarType, place: Place<'_>) -> Option<CastResult> {
+    Some(match scalar {
+        ScalarType::Text => text(expr),
+        ScalarType::Bytes => bytes(expr),
+        ScalarType::Int => integer(expr),
+        ScalarType::Number => number(expr),
+        ScalarType::Bool => boolean(expr),
+        ScalarType::Glob => glob(expr, place),
+        ScalarType::Regex => regex(expr),
+        ScalarType::Size => size(expr),
+        ScalarType::Duration => duration(expr),
+        ScalarType::Percent => percent(expr),
+        ScalarType::Key => key(expr, place),
+        ScalarType::Range => range(expr),
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of a literal, with its article; `None` for
+/// an expression that is not a literal.
+fn literal_kind(expr: &Expr) -> Option<&'static str> {
+    Some(match expr {
         Expr::Text { .. } => "a text",
         Expr::Bytes { .. } => "a bytes literal",
         Expr::Ident { .. } => "a bare word",
@@ -1391,6 +1409,17 @@ fn expr_kind(expr: &Expr) -> &'static str {
         Expr::Bool { .. } => "a boolean",
         Expr::Null { .. } => "null",
         Expr::Key { .. } => "a key",
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
+fn expr_kind(expr: &Expr) -> &'static str {
+    if let Some(kind) = literal_kind(expr) {
+        return kind;
+    }
+    match expr {
+        Expr::Ref(_) => "a reference",
         Expr::List { .. } => "a list",
         Expr::Map { .. } => "a map",
         Expr::Spread { .. } => "a spread",

@@ -29,6 +29,17 @@ their own version numbers, described in the specification.
   body once per item. The output of the branches comes in the order of the
   branches, and a variable that a branch assigns at the top level of its
   block is visible after the statement.
+- Node.js: the permission model of `--permission` with `--allow-fs-read`,
+  `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
+  and `--allow-wasi`; a call of the files, the child processes, the workers, the
+  addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
+  the `permission` and the `resource`, and `process.permission.has()` and
+  `process.permission.drop()` follow the options.
+- Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
+  `type`, the `name` and the `size` of the key exchange of the handshake, `null`
+  on a server socket and an empty object for a hybrid group; `renegotiate()`
+  fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
+  renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
 - PowerShell: `Add-Member` accepts every member type, including `MemberSet`
   (items given as description objects or hashtables with `Name`,
   `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
@@ -138,6 +149,15 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- Small inconsistencies of results: `network.ping` gives the round trips
+  rounded to 0.1 ms and documents their unit; `git.rebase action: abort`
+  returns the state `aborted` instead of `completed` (`rebased <commit>`);
+  `git.stash action: pop` reports a file that it creates as `create`, not
+  `modify`; `git.log` leaves out `message` when it only repeats `subject`;
+  `hash` returns records with `path` and `hash` only; `jobs` leaves out the
+  field `label` of a job without one instead of `null`; `notebook.insert` gives
+  an identifier to the existing cells without one in a notebook that uses
+  identifiers.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
@@ -351,6 +371,7 @@ their own version numbers, described in the specification.
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
 - On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
+- On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report

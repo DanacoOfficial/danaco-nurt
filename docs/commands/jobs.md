@@ -45,8 +45,8 @@ reveal the job; add `all_sessions: true` to read it. A request that carries no
 session identifier has nothing to select by and lists every job, as `history`
 does.
 
-The field `label` is present in every job record, `null` for a job started
-without a label, so `select label` works on any list of jobs.
+The field `label` is present in the record of a job started with a label and
+left out for a job started without one.
 
 With `id` the command returns one job record, filled according to `view`:
 

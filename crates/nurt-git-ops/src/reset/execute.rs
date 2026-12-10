@@ -115,6 +115,16 @@ pub(crate) fn touched(plan: &ApplyPlan) -> (Vec<String>, Vec<String>) {
     (written, removed)
 }
 
+/// Working tree paths a plan creates, relative to the root; a file that the
+/// plan replaces or changes is not among them.
+pub(crate) fn created(plan: &ApplyPlan) -> Vec<String> {
+    plan.entries
+        .iter()
+        .filter(|entry| matches!(entry.action, EntryAction::Create))
+        .map(|entry| entry.path.to_str_lossy().into_owned())
+        .collect()
+}
+
 fn depth(path: &[u8]) -> usize {
     path.iter().filter(|byte| **byte == b'/').count()
 }

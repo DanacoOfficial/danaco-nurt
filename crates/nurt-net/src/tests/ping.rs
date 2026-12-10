@@ -35,6 +35,15 @@ fn statistics_compute_population_deviation() {
 }
 
 #[test]
+fn statistics_round_times_to_a_tenth_of_a_millisecond() {
+    let result = statistics("host", "::1".parse().unwrap(), 2, &[1.234, 1.296]);
+    assert_eq!(result.rtt_min, Some(1.2));
+    assert_eq!(result.rtt_max, Some(1.3));
+    assert_eq!(result.rtt_avg, Some(1.3));
+    assert_eq!(result.rtt_stddev, Some(0.0));
+}
+
+#[test]
 fn checksum_matches_rfc_1071_example() {
     let bytes = [0x00, 0x01, 0xf2, 0x03, 0xf4, 0xf5, 0xf6, 0xf7];
     assert_eq!(checksum(&bytes), !0xddf2);

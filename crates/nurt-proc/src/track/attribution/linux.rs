@@ -18,7 +18,6 @@
 //! `CAP_SYS_ADMIN`; without it the initialization fails and no watcher is
 //! created.
 
-use std::collections::HashMap;
 use std::ffi::CString;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::OsStrExt;
@@ -27,9 +26,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::JoinHandle;
 
-use nurt_contracts::fs::AbsPath;
-
-use super::{Writers, descends, parent_of};
+use super::{Writers, collect, parent_of};
 
 /// Time that the reading thread waits for events before it looks at the stop
 /// flag, in milliseconds.
@@ -48,12 +45,9 @@ pub(in super::super) struct Watch {
 impl Watch {
     /// Starts the watcher for the mounts of `roots`; `None` when the kernel
     /// does not allow it (without `CAP_SYS_ADMIN`, or fanotify missing).
-    pub(in super::super) fn start(roots: &[AbsPath]) -> Option<Self> {
+    pub(in super::super) fn start(roots: &[PathBuf]) -> Option<Self> {
         let fd = listener(roots)?;
-        let kept: Vec<PathBuf> = roots
-            .iter()
-            .map(|root| root.as_path().to_path_buf())
-            .collect();
+        let kept: Vec<PathBuf> = roots.to_vec();
         let stop = Arc::new(AtomicBool::new(false));
         let flag = Arc::clone(&stop);
         let reader = std::thread::Builder::new()
@@ -86,7 +80,7 @@ impl Drop for Watch {
 }
 
 /// The fanotify descriptor with the mounts of `roots` marked for writes.
-fn listener(roots: &[AbsPath]) -> Option<OwnedFd> {
+fn listener(roots: &[PathBuf]) -> Option<OwnedFd> {
     let flags = libc::FAN_CLOEXEC | libc::FAN_CLASS_NOTIF | libc::FAN_NONBLOCK;
     let event_flags = (libc::O_RDONLY | libc::O_LARGEFILE | libc::O_CLOEXEC) as libc::c_uint;
     // SAFETY: the call takes only integers and returns a new descriptor or -1.
@@ -98,7 +92,7 @@ fn listener(roots: &[AbsPath]) -> Option<OwnedFd> {
     // that nothing else owns.
     let fd = unsafe { OwnedFd::from_raw_fd(raw) };
     for root in roots {
-        let path = CString::new(root.as_path().as_os_str().as_bytes()).ok()?;
+        let path = CString::new(root.as_os_str().as_bytes()).ok()?;
         let mask = libc::FAN_MODIFY | libc::FAN_CLOSE_WRITE;
         // SAFETY: `fd` is open and `path` is a terminated string that lives
         // through the call.
@@ -122,42 +116,30 @@ fn listener(roots: &[AbsPath]) -> Option<OwnedFd> {
 /// the paths under `roots` that the processes of the tree of Nurt and the
 /// other processes wrote.
 fn read_events(fd: &OwnedFd, roots: &[PathBuf], stop: &AtomicBool) -> Writers {
-    let root = std::process::id();
-    let mut known: HashMap<u32, bool> = HashMap::new();
-    let mut writers = Writers::default();
+    let mut events: Vec<(u32, PathBuf)> = Vec::new();
     let mut buffer = [0_u8; BUFFER];
     loop {
         let stopping = stop.load(Ordering::SeqCst);
         match read_chunk(fd, &mut buffer) {
             Chunk::Events(length) => {
-                for (pid, path) in events_in(buffer.get(..length).unwrap_or_default()) {
-                    if !roots.iter().any(|base| path.starts_with(base)) {
-                        continue;
-                    }
-                    let own = *known.entry(pid).or_insert_with(|| in_tree(pid, root));
-                    if own {
-                        writers.own.insert(path);
-                    } else {
-                        writers.foreign.insert(path);
-                    }
-                }
+                events.extend(events_in(buffer.get(..length).unwrap_or_default()));
             }
-            Chunk::Empty if stopping => return writers,
+            Chunk::Empty if stopping => return classified(&events, roots),
             Chunk::Empty => wait_for_events(fd),
-            Chunk::Failed => return writers,
+            Chunk::Failed => return classified(&events, roots),
         }
     }
 }
 
-/// Whether the process is `root` or descends from it; a process that is gone
-/// counts as one of the tree, so that its change is kept.
-fn in_tree(pid: u32, root: u32) -> bool {
+/// The writers of the paths below `roots`; a process that is gone counts as
+/// one of the tree of Nurt, so that its change is kept.
+fn classified(events: &[(u32, PathBuf)], roots: &[PathBuf]) -> Writers {
     let parent = |pid: u32| {
         std::fs::read_to_string(format!("/proc/{pid}/stat"))
             .ok()
             .and_then(|stat| parent_of(&stat))
     };
-    descends(pid, root, &parent).unwrap_or(true)
+    collect(events, roots, std::process::id(), &parent)
 }
 
 /// Result of one read of the descriptor.
@@ -248,7 +230,7 @@ mod tests {
     #[test]
     fn the_writes_of_this_process_are_its_own_when_the_watcher_starts() {
         let dir = tempfile::tempdir().unwrap();
-        let root = AbsPath::new(dir.path()).unwrap();
+        let root = dir.path().to_path_buf();
         let Some(watch) = Watch::start(std::slice::from_ref(&root)) else {
             return;
         };

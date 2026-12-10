@@ -838,12 +838,14 @@ added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`
 described above.
 A path that the program computes itself, for example inside a script file, cannot
 be known beforehand: only the `detection_scope` note tells that changes there are
-not recorded. Recording every change in the file system would need the rights of
-the administrator (`fanotify` with a file system mark) or a trace of every system
-call of the program (`ptrace`, `seccomp` notifications), which stops the program
-on each call; Nurt does neither. The places that are recorded are `watch`, the
-paths that the command line names and the files that the program writes through a
-descriptor.
+not recorded. Recording every change in the file system would need a trace of every
+system call of the program (`ptrace`, `seccomp` notifications), which stops the
+program on each call; Nurt does not do that. The places that are recorded are
+`watch`, the paths that the command line names and the files that the program
+writes through a descriptor. Inside `watch` the call learns which process wrote a
+file when it has the rights for it (fanotify on Linux, an event trace on Windows,
+`fs_usage` on macOS) and leaves out a change of a process outside the process tree
+of the program.
 
 ## Examples
 

@@ -1125,7 +1125,7 @@ Effect of an operation on a repository.
 | Field | Type | Required | Meaning |
 |---|---|---|---|
 | `repo` | path | yes | Root of the repository. |
-| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do) | yes | Outcome. |
+| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do\|aborted) | yes | Outcome. |
 | `head_before` | text | no | Commit of `HEAD` before. |
 | `head_after` | text | no | Commit of `HEAD` after. |
 | `branch` | text | no | Current branch after the operation. |
