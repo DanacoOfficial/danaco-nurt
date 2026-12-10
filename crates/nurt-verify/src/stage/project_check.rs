@@ -203,6 +203,8 @@ fn since_last(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Plans the check of the call: the directory, the steps of the table and of
+/// the call, the options, the waiting time and the comparison with the last check.
 fn prepare(ctx: &ExecCtx, args: &BoundArgs) -> Result<Prepared> {
     let dir = directory(ctx, args)?;
     let (table, custom) = commands(args)?;

@@ -265,6 +265,7 @@ mod tests {
         dir
     }
 
+    /// Builds the plan of `dir` for the steps and the commands of the table given.
     fn plan_of(dir: &Path, steps: &[StepName], commands: &[(StepName, &[&str])]) -> Result<Plan> {
         let commands: BTreeMap<StepName, Vec<String>> = commands
             .iter()
@@ -329,6 +330,8 @@ mod tests {
         assert_eq!(names(&plan), ["build", "test"]);
     }
 
+    /// Steps of the call follow the steps of the table in the order of the call,
+    /// and a directory without a project is planned with them alone.
     #[test]
     fn custom_steps_follow_the_steps_of_the_table_in_the_order_of_the_call() {
         let dir = project(&[("Cargo.toml", "")]);
