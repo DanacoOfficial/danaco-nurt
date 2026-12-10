@@ -36,6 +36,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The release builds `libnurt` with the profile `library` of `Cargo.toml`
+  (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`)
+  and the executable with the profile `release`, so the library is smaller; the
+  panic boundary of the library still relies on unwinding.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

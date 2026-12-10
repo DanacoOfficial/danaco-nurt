@@ -455,6 +455,17 @@ lto = "thin"
 codegen-units = 1
 strip = "symbols"
 
+# Profile of the library libnurt: `cargo build --profile library -p nurt-ffi`.
+# The size of the library matters more than the speed of its code, so the code
+# is optimised for size and linked as one unit. Panics keep unwinding: the panic
+# boundary of nurt-ffi catches a panic and returns it as NURT_E_INTERNAL.
+[profile.library]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+strip = "symbols"
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

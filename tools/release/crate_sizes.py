@@ -16,14 +16,14 @@ Usage:
 
   crate_sizes.py [--top N] [--out FILE]
 
-The script runs `cargo bloat --release --crates` for the library (`-p nurt-ffi --lib`) and
-for the executable (`-p nurt-cli --bin nurt`) and prints one markdown table per target: the
+The script runs `cargo bloat --crates` for the library (`--profile library -p nurt-ffi --lib`) and
+for the executable (`--release -p nurt-cli --bin nurt`) and prints one markdown table per target: the
 crate, its size in the `.text` section in KiB and its share of the section in percent, the
 largest `--top` crates (default 30) and the sum of the others. The tables go into the
 description of the pull request that changes the dependencies and, with the date, into
 tools/release/README.md. `--out` writes the tables to a file as well.
 
-The build is a release build of the two crates, so run it only in the cycle that measures the
+The build is a build of the two crates with the profiles of their release, so run it only in the cycle that measures the
 size, with the shared build directory of the project (the script does not set CARGO_TARGET_DIR).
 The program `cargo-bloat` must be installed; without it the script exits with 2 and says so.
 
@@ -39,8 +39,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = (
-    ("nurt-ffi (library)", ["-p", "nurt-ffi", "--lib"]),
-    ("nurt-cli (executable nurt)", ["-p", "nurt-cli", "--bin", "nurt"]),
+    ("nurt-ffi (library)", ["--profile", "library", "-p", "nurt-ffi", "--lib"]),
+    ("nurt-cli (executable nurt)", ["--release", "-p", "nurt-cli", "--bin", "nurt"]),
 )
 
 
@@ -50,7 +50,7 @@ class MeasureError(Exception):
 
 def run_bloat(arguments):
     """Return the parsed JSON that `cargo bloat` prints for the arguments."""
-    command = ["cargo", "bloat", "--release", "--crates", "-n", "0", "--message-format", "json", *arguments]
+    command = ["cargo", "bloat", "--crates", "-n", "0", "--message-format", "json", *arguments]
     try:
         done = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     except OSError as error:
