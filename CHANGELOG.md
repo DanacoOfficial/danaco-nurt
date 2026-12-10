@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
+  `type`, the `name` and the `size` of the key exchange of the handshake, `null`
+  on a server socket and an empty object for a hybrid group; `renegotiate()`
+  fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
+  renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
 - Git: a repository with `extensions.refStorage = reftable` (names of 20
   bytes) is read and written like one with files, without a new crate: the
   tables of `reftable/` with their references and deflated logs, the stack
