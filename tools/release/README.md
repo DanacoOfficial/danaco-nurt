@@ -150,13 +150,14 @@ The certificates of `--codesign` are checked first (see below), and the PKCS#12 
 
 ### The macOS archives
 
-The script does not build the archives of macOS (decision D6). The workflow `.github/workflows/release.yml` builds them on a macOS runner:
+The script does not build the archives of macOS. The workflow `.github/workflows/release.yml` builds them on a macOS runner and holds no secret:
 
-1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`.
-2. The files of the output directory of this script (the archives of Linux and Windows, the setup wizards, `checksums.txt`) are attached to the GitHub Release `v<version>`.
-3. The job `prepare` (`needs: macos`) downloads the archives and `checksums.txt` from the release, copies the four macOS archives from the artifacts into the same directory, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it again with the release key of the workflow (`checksums.txt.asc`) and uploads `checksums.txt`, `checksums.txt.asc` and the macOS archives to the release.
+1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`, kept seven days.
+2. The release command (`tools/release/release.sh`) starts the workflow for the tag, downloads the four archives from the artifacts into the output directory of this script, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it with the release key of the server (`checksums.txt.asc`) and uploads the archives, `checksums.txt` and `checksums.txt.asc` to the GitHub Release `v<version>`.
 
-So the `checksums.txt.asc` that this script writes with `--sign` covers the files of this script only; the file that the release publishes is the one that the job `prepare` signs after the macOS archives are added.
+The key of the release never leaves the server: the repository holds no secrets, and the workflow neither signs nor publishes. The channels of the package managers (apt repository, Homebrew tap, Scoop bucket, winget and Chocolatey), whose jobs needed secrets that the repository does not have and which never ran, are no longer in the workflow; the renderers of their manifests stay in `packaging/`.
+
+So the `checksums.txt.asc` that this script writes with `--release` covers the files of this script only; the file that the release publishes is the one that the release command signs after the macOS archives are added.
 
 For the targets built with zig the script sets `CC_<target>`, `AR_<target>` (`packaging/release/zig-ar.sh`, `zig ar`) and `CFLAGS_<target>=-fno-sanitize=undefined` and, for aarch64, `CARGO_TARGET_<TARGET>_LINKER`, unless the caller has set them; `ZIG` names the zig executable (`zig` by default). The wrappers drop the option `--target=...` of the `cc` crate and, for aarch64, the linker options `-Wl,--fix-cortex-a53-843419` and `-Wl,-O1`, which zig rejects or warns about.
 
