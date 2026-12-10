@@ -905,15 +905,13 @@ impl<'a> Scanner<'a> {
                     "is a trash directory inside a target",
                 ));
             }
-            let meta = match self.fs.metadata(&found, Follow::NoFollow) {
-                Ok(meta) => meta,
-                Err(error) if error.kind == FsErrorKind::NotFound => continue,
-                Err(error) if error.kind == FsErrorKind::PermissionDenied => {
-                    self.unreadable(&found);
+            let meta = match self.probe(&found)? {
+                Probe::Gone => continue,
+                Probe::Unreadable => {
                     kept = true;
                     continue;
                 }
-                Err(error) => return Err(error.into()),
+                Probe::Meta(meta) => meta,
             };
             if self.one_filesystem && meta.file_id.volume != volume {
                 self.scan.other_filesystem += 1;
@@ -924,25 +922,28 @@ impl<'a> Scanner<'a> {
             children.push((found, meta, node));
         }
         if !kept && children.iter().all(|(_, _, node)| node.clean) {
-            let mut node = Node {
-                clean: true,
-                totals: Totals {
-                    directories: 1,
-                    ..Totals::default()
-                },
-                ..Node::default()
-            };
-            for (_, meta, inner) in &children {
-                node.totals.add(inner.totals);
-                if meta.kind == FileKind::Directory {
-                    node.directories_inside += inner.directories_inside + 1;
-                    node.files_inside += inner.files_inside;
-                } else {
-                    node.files_inside += 1;
-                }
-            }
-            return Ok(node);
+            return Ok(clean_directory(&children));
         }
+        Ok(self.queue_clean_children(children))
+    }
+
+    /// Reads the metadata of an entry of a directory: an entry that vanished or
+    /// cannot be read is reported as such, the other failures are errors.
+    fn probe(&mut self, found: &AbsPath) -> Result<Probe> {
+        match self.fs.metadata(found, Follow::NoFollow) {
+            Ok(meta) => Ok(Probe::Meta(meta)),
+            Err(error) if error.kind == FsErrorKind::NotFound => Ok(Probe::Gone),
+            Err(error) if error.kind == FsErrorKind::PermissionDenied => {
+                self.unreadable(found);
+                Ok(Probe::Unreadable)
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The node of a directory that is not clean as a whole: its totals are the
+    /// sum of its children, and the clean children are queued one by one.
+    fn queue_clean_children(&mut self, children: Vec<(AbsPath, FileMeta, Node)>) -> Node {
         let mut node = Node::default();
         for (found, meta, inner) in children {
             node.totals.add(inner.totals);
@@ -950,7 +951,7 @@ impl<'a> Scanner<'a> {
                 self.push(found, &meta, inner);
             }
         }
-        Ok(node)
+        node
     }
 
     fn push(&mut self, path: AbsPath, meta: &FileMeta, node: Node) {
@@ -964,6 +965,39 @@ impl<'a> Scanner<'a> {
             directories_inside: node.directories_inside,
         });
     }
+}
+
+/// What the metadata of an entry of a directory turned out to be.
+enum Probe {
+    /// The entry vanished after the listing.
+    Gone,
+    /// The entry cannot be read; it is counted and keeps its directory.
+    Unreadable,
+    /// The metadata of the entry.
+    Meta(FileMeta),
+}
+
+/// The node of a directory in which everything is clean: it is queued as a
+/// whole, with the totals and the counts of what lies inside it.
+fn clean_directory(children: &[(AbsPath, FileMeta, Node)]) -> Node {
+    let mut node = Node {
+        clean: true,
+        totals: Totals {
+            directories: 1,
+            ..Totals::default()
+        },
+        ..Node::default()
+    };
+    for (_, meta, inner) in children {
+        node.totals.add(inner.totals);
+        if meta.kind == FileKind::Directory {
+            node.directories_inside += inner.directories_inside + 1;
+            node.files_inside += inner.files_inside;
+        } else {
+            node.files_inside += 1;
+        }
+    }
+    node
 }
 
 /// Targets in canonical order, without duplicates and without the ones that
