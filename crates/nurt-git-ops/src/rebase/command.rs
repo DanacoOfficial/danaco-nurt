@@ -89,6 +89,7 @@ impl RebaseAction {
     /// assert_eq!(RebaseAction::parse("skip"), Some(RebaseAction::Skip));
     /// assert_eq!(RebaseAction::parse("edit"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -198,6 +199,7 @@ impl RebaseRequest {
         request
     }
 
+    /// Returns the action recorded in the reflog.
     fn reflog_action(&self) -> String {
         self.reflog_action
             .clone()
@@ -242,6 +244,7 @@ pub struct RebaseSummary {
 }
 
 impl RebaseSummary {
+    /// Creates the plan of the rebase.
     fn new(state: GitEffectState, head: Option<ObjectId>, branch: Option<String>) -> Self {
         Self {
             state,
@@ -325,6 +328,7 @@ impl RebaseSummary {
         Some(self.decorate(error.with_effect_applied(true), &paths, repo))
     }
 
+    /// Adds the hints for the paths to the error.
     fn decorate(&self, mut error: Error, paths: &[String], repo: &str) -> Error {
         for path in paths {
             error = error.with_sample(path.clone());
@@ -355,6 +359,7 @@ impl RebaseSummary {
             .with_next_step(format!("git.rebase {} action: abort", quote(repo)))
     }
 
+    /// Returns whether the rebase is stopped.
     fn is_stopped(&self) -> bool {
         matches!(
             self.state,
@@ -362,6 +367,7 @@ impl RebaseSummary {
         )
     }
 
+    /// Returns the records of the conflicts.
     fn records(&self) -> Vec<GitConflict> {
         self.conflicts
             .iter()
@@ -485,10 +491,12 @@ struct Session {
 }
 
 impl Session {
+    /// Returns the name of the branch of the rebase.
     fn branch(&self) -> Option<&str> {
         (self.head_name != state_dir::DETACHED).then_some(self.head_name.as_str())
     }
 
+    /// Builds the head of the rebase from the saved state.
     fn of_state(repo: &gix::Repository, state: &RebaseState, head: ObjectId) -> Result<Self> {
         let head_detached = repo
             .head_name()
@@ -523,6 +531,7 @@ struct Head {
     branch: Option<String>,
 }
 
+/// Reads the head of the repository.
 fn read_head(repo: &gix::Repository) -> Result<Head> {
     let branch = repo
         .head_name()
@@ -614,6 +623,7 @@ fn plan_start(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebaseP
     Ok(plan)
 }
 
+/// Builds the plan of a branch that is up to date.
 fn up_to_date(head: ObjectId, branch: Option<String>) -> RebasePlan {
     RebasePlan {
         summary: RebaseSummary::new(GitEffectState::UpToDate, Some(head), branch),
@@ -623,6 +633,7 @@ fn up_to_date(head: ObjectId, branch: Option<String>) -> RebasePlan {
     }
 }
 
+/// Plans the continuation of the rebase.
 fn plan_continue(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePlan> {
     let repo = ctx.repo();
     let label = request.repo.as_str();
@@ -714,6 +725,7 @@ fn commit_resolution(
     Ok(())
 }
 
+/// Plans the skipping of the current commit.
 fn plan_skip(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePlan> {
     let repo = ctx.repo();
     let label = request.repo.as_str();
@@ -1136,6 +1148,7 @@ fn read_state(repo: &gix::Repository, label: &str, action: RebaseAction) -> Resu
         .ok_or_else(|| no_rebase_error(repo, label, action))
 }
 
+/// Refuses to start when another operation is in progress.
 fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     match state::detect(repo.git_dir())? {
         None | Some(OpState::Bisect) => Ok(()),
@@ -1143,6 +1156,7 @@ fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     }
 }
 
+/// Refuses to start when the settings are not supported.
 fn refuse_settings(repo: &gix::Repository) -> Result<()> {
     if repo.config_snapshot().boolean("rebase.updateRefs") == Some(true) {
         return Err(error::unsupported(
@@ -1153,6 +1167,7 @@ fn refuse_settings(repo: &gix::Repository) -> Result<()> {
     Ok(())
 }
 
+/// Refuses to start when the index has unmerged paths.
 fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
     let paths = ctx.unmerged_paths();
     if paths.is_empty() {
@@ -1208,6 +1223,7 @@ fn staged_paths(ctx: &ApplyContext<'_>, head_tree: ObjectId) -> Result<Vec<BStri
     Ok(changed)
 }
 
+/// Builds the map of the entries of the index.
 fn entry_map(index: &gix_index::State) -> BTreeMap<BString, (ObjectId, u32)> {
     index
         .entries()
@@ -1284,6 +1300,7 @@ fn index_tree(repo: &gix::Repository, index: &gix_index::State) -> Result<Object
         .map_err(|cause| error::io("write the tree of the index", cause))
 }
 
+/// Returns the kind of the tree entry for the index mode.
 fn tree_kind(mode: gix_index::entry::Mode) -> Option<gix_object::tree::EntryKind> {
     use gix_index::entry::Mode;
     use gix_object::tree::EntryKind;
@@ -1335,6 +1352,7 @@ fn conflict_index(
     }
 }
 
+/// Adds the hints for the dirty paths to the error.
 fn with_dirty_fixes(error: Error, label: &str) -> Error {
     if error.code() != ErrorCode::GitDirty {
         return error;
@@ -1377,6 +1395,7 @@ fn comment_char_of(value: Option<&str>) -> char {
         .unwrap_or(DEFAULT_COMMENT)
 }
 
+/// Builds the plan of writing the state file.
 fn write_state(file: StateFile, content: Vec<u8>) -> StateFilePlan {
     StateFilePlan {
         path: file.file_name().to_owned(),
@@ -1394,6 +1413,7 @@ fn remove_state(file: StateFile) -> StateFilePlan {
     }
 }
 
+/// Builds an empty plan of the changes.
 fn empty_plan() -> ApplyPlan {
     ApplyPlan {
         entries: Vec::new(),
@@ -1405,18 +1425,22 @@ fn empty_plan() -> ApplyPlan {
     }
 }
 
+/// Returns the hexadecimal form of the object identifier.
 fn hex(id: ObjectId) -> String {
     id.to_hex().to_string()
 }
 
+/// Returns the text of the path.
 fn text(path: &impl AsRef<[u8]>) -> String {
     String::from_utf8_lossy(path.as_ref()).into_owned()
 }
 
+/// Returns the short name of the branch.
 fn short_branch(name: &str) -> String {
     name.strip_prefix(HEADS).unwrap_or(name).to_owned()
 }
 
+/// Converts the count to a 64-bit number.
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
@@ -1425,6 +1449,7 @@ fn count(value: usize) -> u64 {
 mod tests {
     use super::*;
 
+    /// Covers the case: actions parse their names.
     #[test]
     fn actions_parse_their_names() {
         for action in [
@@ -1438,6 +1463,7 @@ mod tests {
         assert_eq!(RebaseAction::parse("edit"), None);
     }
 
+    /// Covers the case: state directory changes remove files of an earlier conflict.
     #[test]
     fn state_directory_changes_remove_files_of_an_earlier_conflict() {
         let existing: BTreeMap<String, Vec<u8>> = [
@@ -1468,6 +1494,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: branch names lose their prefix.
     #[test]
     fn branch_names_lose_their_prefix() {
         assert_eq!(short_branch("refs/heads/topic"), "topic");
@@ -1476,6 +1503,7 @@ mod tests {
         assert_eq!(count(3), 3);
     }
 
+    /// Covers the case: stop errors name the stopped commit and the next steps.
     #[test]
     fn stop_errors_name_the_stopped_commit_and_the_next_steps() {
         let mut summary = RebaseSummary::new(GitEffectState::Stopped, None, None);
@@ -1492,6 +1520,7 @@ mod tests {
         assert!(summary.stop_error("/r").is_none());
     }
 
+    /// Covers the case: effect of a stop reports the rebase in progress.
     #[test]
     fn effect_of_a_stop_reports_the_rebase_in_progress() {
         let id = ObjectId::from_bytes_or_panic(&[7; 20]);
@@ -1511,6 +1540,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reflog lines fold white space.
     #[test]
     fn reflog_lines_fold_white_space() {
         let id = ObjectId::from_bytes_or_panic(&[1; 20]);
@@ -1529,6 +1559,7 @@ mod tests {
         assert!(text.ends_with(" C <c@x> 1700000100 +0000\trebase (pick): two words\n"));
     }
 
+    /// Covers the case: comment character follows git.
     #[test]
     fn comment_character_follows_git() {
         assert_eq!(comment_char_of(None), DEFAULT_COMMENT);

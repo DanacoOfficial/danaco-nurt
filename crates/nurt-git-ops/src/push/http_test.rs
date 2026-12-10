@@ -33,6 +33,7 @@ struct Server {
 }
 
 impl Server {
+    /// Starts the test server of the repository.
     fn start(git_dir: &Path, require_credentials: bool) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
@@ -46,6 +47,7 @@ impl Server {
         Self { port }
     }
 
+    /// Returns the URL of the repository on the test server.
     fn url(&self) -> String {
         format!("http://127.0.0.1:{}{REPOSITORY}", self.port)
     }
@@ -58,6 +60,7 @@ struct Request {
     body: Vec<u8>,
 }
 
+/// Reads the request from the connection.
 fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;
@@ -108,6 +111,7 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> Option<Request> {
     })
 }
 
+/// Returns the options of the receiving side of the test server.
 fn server_options() -> ReceiveOptions {
     ReceiveOptions {
         agent: "test/1".to_owned(),
@@ -117,6 +121,7 @@ fn server_options() -> ReceiveOptions {
     }
 }
 
+/// Builds the response to the request.
 fn respond(
     request: &Request,
     git_dir: &Path,
@@ -152,6 +157,7 @@ fn respond(
     }
 }
 
+/// Serves the connection.
 fn serve(stream: TcpStream, git_dir: &Path, require_credentials: bool) {
     let mut reader = BufReader::new(stream.try_clone().unwrap());
     let Some(request) = read_request(&mut reader) else {
@@ -171,6 +177,7 @@ fn serve(stream: TcpStream, git_dir: &Path, require_credentials: bool) {
     stream.write_all(&body).unwrap();
 }
 
+/// Builds the identity of the pusher for the tests.
 fn identity() -> Identity {
     Identity {
         name: "Pusher".into(),
@@ -180,6 +187,7 @@ fn identity() -> Identity {
     }
 }
 
+/// Builds the fixture linked to the URL.
 fn linked(url: &str) -> Fixture {
     let local = Fixture::new();
     local.config(&format!(
@@ -189,6 +197,7 @@ fn linked(url: &str) -> Fixture {
     local
 }
 
+/// Pushes the request from the fixture.
 fn push(
     local: &Fixture,
     request: &PushRequest,
@@ -206,6 +215,7 @@ fn push(
     (outcome, tx)
 }
 
+/// Covers the case: pushes over http and marks the remote update irreversible.
 #[test]
 fn pushes_over_http_and_marks_the_remote_update_irreversible() {
     let remote = Fixture::bare();
@@ -231,6 +241,7 @@ fn pushes_over_http_and_marks_the_remote_update_irreversible() {
     assert_eq!(tx.irreversible[0].count, Some(1));
 }
 
+/// Covers the case: undo of an http push restores only the tracking ref.
 #[test]
 fn undo_of_an_http_push_restores_only_the_tracking_ref() {
     let remote = Fixture::bare();
@@ -249,6 +260,7 @@ fn undo_of_an_http_push_restores_only_the_tracking_ref() {
     assert_eq!(local.ref_value("refs/remotes/origin/main"), Some(tip));
 }
 
+/// Covers the case: reports rejections of the remote over http.
 #[test]
 fn reports_rejections_of_the_remote_over_http() {
     let remote = Fixture::bare();
@@ -278,6 +290,7 @@ fn reports_rejections_of_the_remote_over_http() {
     assert_eq!(local.ref_value("refs/remotes/origin/main"), Some(tip));
 }
 
+/// Covers the case: asks for credentials and never sends them over plain http.
 #[test]
 fn asks_for_credentials_and_never_sends_them_over_plain_http() {
     let remote = Fixture::bare();
@@ -306,6 +319,7 @@ fn asks_for_credentials_and_never_sends_them_over_plain_http() {
     assert!(!format!("{network:?}").contains("secret-token"));
 }
 
+/// Covers the case: reports unreachable and invalid addresses.
 #[test]
 fn reports_unreachable_and_invalid_addresses() {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
@@ -324,6 +338,7 @@ fn reports_unreachable_and_invalid_addresses() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: reports the pack and unknown status as notable.
 #[test]
 fn reports_the_pack_and_unknown_status_as_notable() {
     let outcome = PushOutcome {
@@ -352,6 +367,7 @@ fn reports_the_pack_and_unknown_status_as_notable() {
     assert_eq!(ignored.detail.as_deref(), Some("http.sslCert"));
 }
 
+/// Covers the case: maps refused requests to http statuses.
 #[test]
 fn maps_refused_requests_to_http_statuses() {
     let required = Error::new(ErrorCode::GitAuth, "required").with_problem(AUTHENTICATION_REQUIRED);
@@ -364,6 +380,7 @@ fn maps_refused_requests_to_http_statuses() {
     assert!(!is_http("ssh://example.com/r.git"));
 }
 
+/// Covers the case: writes changed credential stores only.
 #[test]
 fn writes_changed_credential_stores_only() {
     let dir = tempfile::tempdir().unwrap();
@@ -405,6 +422,7 @@ fn writes_changed_credential_stores_only() {
     );
 }
 
+/// Builds the bound arguments of the stage for the fixture.
 fn stage_args(local: &Fixture, extra: &[(&str, Value)]) -> BoundArgs {
     let repo = local.root().to_string_lossy().into_owned();
     let mut args =
@@ -415,6 +433,7 @@ fn stage_args(local: &Fixture, extra: &[(&str, Value)]) -> BoundArgs {
     args
 }
 
+/// Runs the stage with the arguments and returns the records.
 fn run_stage(args: &BoundArgs, tx: &mut RecordingTx) -> Result<Vec<Record>> {
     let ctx = nurt_git::testutil::test_ctx();
     let effect = PushCommand.as_effect().unwrap();
@@ -426,6 +445,7 @@ fn run_stage(args: &BoundArgs, tx: &mut RecordingTx) -> Result<Vec<Record>> {
     }
 }
 
+/// Covers the case: stage pushes to a local remote and reports records.
 #[test]
 fn stage_pushes_to_a_local_remote_and_reports_records() {
     let remote = Fixture::bare();
@@ -453,6 +473,7 @@ fn stage_pushes_to_a_local_remote_and_reports_records() {
     assert_eq!(remote.ref_value("refs/heads/main"), None);
 }
 
+/// Covers the case: stage fails when every update is rejected.
 #[test]
 fn stage_fails_when_every_update_is_rejected() {
     let remote = Fixture::bare();
@@ -468,6 +489,7 @@ fn stage_fails_when_every_update_is_rejected() {
     assert!(run_stage(&missing, &mut tx).is_err());
 }
 
+/// Covers the case: stage plan of an http push is irreversible.
 #[test]
 fn stage_plan_of_an_http_push_is_irreversible() {
     let remote = Fixture::bare();

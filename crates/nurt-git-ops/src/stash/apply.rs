@@ -51,6 +51,7 @@ const BASE_LABEL: &str = "Stash base";
 /// State file with the tree of a merge that stopped with conflicts.
 const AUTO_MERGE: &str = "AUTO_MERGE";
 
+/// Merges the stash into the work tree.
 fn merge(
     repo: &GitRepo,
     base: ObjectId,
@@ -67,6 +68,7 @@ fn merge(
     merge_trees(repo.gix(), &base, &ours, &theirs, &options)
 }
 
+/// Returns the specification text of the stash entry.
 fn spec_text(position: Option<usize>, id: ObjectId) -> String {
     position.map_or_else(
         || id.to_hex().to_string(),
@@ -136,6 +138,7 @@ fn untracked_files(
     Err(err)
 }
 
+/// Builds the error for the unmerged paths.
 fn refuse_unmerged(repo: &GitRepo) -> nurt_contracts::error::Error {
     error(
         ErrorCode::GitInProgress,
@@ -145,6 +148,7 @@ fn refuse_unmerged(repo: &GitRepo) -> nurt_contracts::error::Error {
     .with_fix(format!("git.status {}", root_literal(repo)))
 }
 
+/// Builds the error for the specification that is not a stash entry.
 fn not_a_stash_entry(repo: &GitRepo, spec: &str) -> nurt_contracts::error::Error {
     error(
         ErrorCode::GitRef,
@@ -284,6 +288,7 @@ pub(crate) fn plan_apply(
 mod tests {
     use super::*;
 
+    /// Covers the case: entries of the list are named by position.
     #[test]
     fn entries_of_the_list_are_named_by_position() {
         let id = ObjectId::null(gix::hash::Kind::Sha1);
@@ -291,6 +296,7 @@ mod tests {
         assert_eq!(spec_text(None, id), id.to_hex().to_string());
     }
 
+    /// Covers the case: new paths of the result stay in the index.
     #[test]
     fn new_paths_of_the_result_stay_in_the_index() {
         let hash = gix::hash::Kind::Sha1;

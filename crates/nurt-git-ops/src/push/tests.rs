@@ -12,6 +12,7 @@
 use super::*;
 use nurt_git_transport::send_pack::testing::{Fixture, RecordingTx, ScriptHost};
 
+/// Covers the case: update without a line in the report is an error.
 #[test]
 fn update_without_a_line_in_the_report_is_an_error() {
     let update = |name: &str| RefUpdate {
@@ -41,10 +42,12 @@ fn update_without_a_line_in_the_report_is_an_error() {
     assert_eq!(updates[1].reason.as_deref(), Some(NOT_REPORTED));
 }
 
+/// Plans the push of the request.
 fn plan_push(path: &Path, request: &PushRequest) -> Result<PlannedPush> {
     super::plan_push(path, request, &NetworkOptions::default())
 }
 
+/// Builds the identity of the pusher for the tests.
 fn identity() -> Identity {
     Identity {
         name: "Pusher".into(),
@@ -54,6 +57,7 @@ fn identity() -> Identity {
     }
 }
 
+/// Builds the fixture linked to the remote.
 fn linked(remote: &Fixture) -> Fixture {
     let local = Fixture::new();
     local.config(&format!(
@@ -63,6 +67,7 @@ fn linked(remote: &Fixture) -> Fixture {
     local
 }
 
+/// Runs the push of the request and returns the result and the transaction.
 fn run(local: &Fixture, request: &PushRequest) -> (Result<PushOutcome>, RecordingTx) {
     let host = ScriptHost::default();
     let cancel = CancelToken::new();
@@ -77,11 +82,13 @@ fn run(local: &Fixture, request: &PushRequest) -> (Result<PushOutcome>, Recordin
     (outcome, tx)
 }
 
+/// Pushes the request and expects success.
 fn push(local: &Fixture, request: &PushRequest) -> (PushOutcome, RecordingTx) {
     let (outcome, tx) = run(local, request);
     (outcome.unwrap(), tx)
 }
 
+/// Returns the statuses of the updates of the outcome.
 fn status(outcome: &PushOutcome) -> Vec<(String, GitRefStatus, Option<String>)> {
     outcome
         .updates
@@ -96,6 +103,7 @@ fn status(outcome: &PushOutcome) -> Vec<(String, GitRefStatus, Option<String>)> 
         .collect()
 }
 
+/// Builds the expected status of the update.
 fn one(
     name: &str,
     status: GitRefStatus,
@@ -104,6 +112,7 @@ fn one(
     vec![(name.to_owned(), status, reason.map(str::to_owned))]
 }
 
+/// Covers the case: pushes a new branch moves the tracking ref and undoes both.
 #[test]
 fn pushes_a_new_branch_moves_the_tracking_ref_and_undoes_both() {
     let remote = Fixture::bare();
@@ -128,6 +137,7 @@ fn pushes_a_new_branch_moves_the_tracking_ref_and_undoes_both() {
     assert_eq!(local.ref_value("refs/remotes/origin/main"), None);
 }
 
+/// Covers the case: fast forwards and reports up to date.
 #[test]
 fn fast_forwards_and_reports_up_to_date() {
     let remote = Fixture::bare();
@@ -151,6 +161,7 @@ fn fast_forwards_and_reports_up_to_date() {
     assert!(tx.targets().is_empty());
 }
 
+/// Covers the case: writes tracking refs and upstream to the common directory of a linked worktree.
 #[test]
 fn writes_tracking_refs_and_upstream_to_the_common_directory_of_a_linked_worktree() {
     let remote = Fixture::bare();
@@ -190,6 +201,7 @@ fn writes_tracking_refs_and_upstream_to_the_common_directory_of_a_linked_worktre
     assert!(config.contains("[branch \"main\"]"));
 }
 
+/// Covers the case: rejects fetch first and non fast forward.
 #[test]
 fn rejects_fetch_first_and_non_fast_forward() {
     let remote = Fixture::bare();
@@ -226,6 +238,7 @@ fn rejects_fetch_first_and_non_fast_forward() {
     );
 }
 
+/// Covers the case: forces updates with yes and with a valid lease.
 #[test]
 fn forces_updates_with_yes_and_with_a_valid_lease() {
     let remote = Fixture::bare();
@@ -258,6 +271,7 @@ fn forces_updates_with_yes_and_with_a_valid_lease() {
     assert_eq!(outcome.state(), GitEffectState::Completed);
 }
 
+/// Covers the case: rejects a stale lease.
 #[test]
 fn rejects_a_stale_lease() {
     let remote = Fixture::bare();
@@ -291,6 +305,7 @@ fn rejects_a_stale_lease() {
     );
 }
 
+/// Covers the case: deletes a remote branch and its tracking ref.
 #[test]
 fn deletes_a_remote_branch_and_its_tracking_ref() {
     let remote = Fixture::bare();
@@ -327,6 +342,7 @@ fn deletes_a_remote_branch_and_its_tracking_ref() {
     );
 }
 
+/// Covers the case: pushes tags and rejects a moved tag.
 #[test]
 fn pushes_tags_and_rejects_a_moved_tag() {
     let remote = Fixture::bare();
@@ -358,6 +374,7 @@ fn pushes_tags_and_rejects_a_moved_tag() {
     assert_eq!(remote.ref_value("refs/heads/main"), Some(next));
 }
 
+/// Covers the case: sets the upstream and restores the configuration on undo.
 #[test]
 fn sets_the_upstream_and_restores_the_configuration_on_undo() {
     let remote = Fixture::bare();
@@ -387,6 +404,7 @@ fn sets_the_upstream_and_restores_the_configuration_on_undo() {
     );
 }
 
+/// Covers the case: reports the checked out branch of a non bare remote.
 #[test]
 fn reports_the_checked_out_branch_of_a_non_bare_remote() {
     let remote = Fixture::new();
@@ -413,6 +431,7 @@ fn reports_the_checked_out_branch_of_a_non_bare_remote() {
     );
 }
 
+/// Covers the case: runs the pre push hook and skips it when disabled.
 #[cfg(unix)]
 #[test]
 fn runs_the_pre_push_hook_and_skips_it_when_disabled() {
@@ -441,6 +460,7 @@ fn runs_the_pre_push_hook_and_skips_it_when_disabled() {
     assert_eq!(remote.ref_value("refs/heads/main"), Some(tip));
 }
 
+/// Covers the case: resolves refspecs and reports bad input.
 #[test]
 fn resolves_refspecs_and_reports_bad_input() {
     let remote = Fixture::bare();
@@ -480,6 +500,7 @@ fn resolves_refspecs_and_reports_bad_input() {
     );
 }
 
+/// Covers the case: reports unknown remotes and unsupported transports.
 #[test]
 fn reports_unknown_remotes_and_unsupported_transports() {
     let remote = Fixture::bare();
@@ -529,6 +550,7 @@ fn reports_unknown_remotes_and_unsupported_transports() {
     assert_eq!(outcome.updates[0].status, GitRefStatus::New);
 }
 
+/// Covers the case: edits the upstream configuration like git config.
 #[test]
 fn edits_the_upstream_configuration_like_git_config() {
     let appended = set_upstream_config(
@@ -549,6 +571,7 @@ fn edits_the_upstream_configuration_like_git_config() {
     );
 }
 
+/// Covers the case: escapes quotes in the branch section name.
 #[test]
 fn escapes_quotes_in_the_branch_section_name() {
     let injected = "a\"]pushRemote=https://h/r.git";
@@ -563,6 +586,7 @@ fn escapes_quotes_in_the_branch_section_name() {
     assert_eq!(escape_subsection("a\\b"), "a\\\\b");
 }
 
+/// Covers the case: keeps credentials of an address out of the remote name.
 #[test]
 fn keeps_credentials_of_an_address_out_of_the_remote_name() {
     let dir = tempfile::tempdir().unwrap();
@@ -573,6 +597,7 @@ fn keeps_credentials_of_an_address_out_of_the_remote_name() {
     assert!(!format!("{remote:?}").contains("secret"));
 }
 
+/// Covers the case: rejects set upstream with an address holding credentials.
 #[test]
 fn rejects_set_upstream_with_an_address_holding_credentials() {
     let dir = tempfile::tempdir().unwrap();
@@ -584,6 +609,7 @@ fn rejects_set_upstream_with_an_address_holding_credentials() {
     assert!(!error.message.contains("secret"));
 }
 
+/// Covers the case: redacts credentials in debug output of remote types.
 #[test]
 fn redacts_credentials_in_debug_output_of_remote_types() {
     let address = "https://user:secret@example.com/r.git";
@@ -598,6 +624,7 @@ fn redacts_credentials_in_debug_output_of_remote_types() {
     assert!(text.contains("https://example.com/r.git"));
 }
 
+/// Covers the case: maps remote references to tracking references.
 #[test]
 fn maps_remote_references_to_tracking_references() {
     let fetch = vec![
@@ -616,6 +643,7 @@ fn maps_remote_references_to_tracking_references() {
     assert_eq!(tracking_name(&fetch, "refs/tags/v1"), None);
 }
 
+/// Covers the case: parses force modes.
 #[test]
 fn parses_force_modes() {
     assert_eq!(
@@ -641,6 +669,7 @@ fn parses_force_modes() {
     }
 }
 
+/// Covers the case: an explicit lease applies to the pushed branch only.
 #[test]
 fn an_explicit_lease_applies_to_the_pushed_branch_only() {
     let remote = Fixture::bare();
@@ -660,6 +689,7 @@ fn an_explicit_lease_applies_to_the_pushed_branch_only() {
     assert!(remote.ref_value("refs/tags/v1").is_some());
 }
 
+/// Covers the case: the retry call keeps every parameter that changes the push.
 #[test]
 fn the_retry_call_keeps_every_parameter_that_changes_the_push() {
     let request = PushRequest {
@@ -680,6 +710,7 @@ fn the_retry_call_keeps_every_parameter_that_changes_the_push() {
     );
 }
 
+/// Covers the case: the stage gives the accepted host key to the ssh settings.
 #[test]
 fn the_stage_gives_the_accepted_host_key_to_the_ssh_settings() {
     use nurt_contracts::stage::ArgValue;
@@ -712,6 +743,7 @@ fn the_stage_gives_the_accepted_host_key_to_the_ssh_settings() {
     assert!(ssh.retry_command.unwrap().starts_with("git.push \""));
 }
 
+/// Covers the case: describes the stage.
 #[test]
 fn describes_the_stage() {
     let descriptor = PushCommand.descriptor();

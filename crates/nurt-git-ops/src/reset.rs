@@ -164,6 +164,7 @@ pub struct PlannedReset {
 }
 
 impl std::fmt::Debug for PlannedReset {
+    /// Writes the debug form of the planned reset to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlannedReset")
             .field("targets", &self.change.target_count())
@@ -344,11 +345,13 @@ pub(crate) fn effect_record(
     .into()
 }
 
+/// Returns the hexadecimal form of the optional identifier.
 fn hex(id: Option<ObjectId>) -> Option<String> {
     id.map(|id| id.to_hex().to_string())
 }
 
 impl ResetOutcome {
+    /// Returns the notable entries of the reset.
     fn notable(&self) -> Vec<NotableEntry> {
         let mut notable = Vec::new();
         if self.history_rewritten {
@@ -360,6 +363,7 @@ impl ResetOutcome {
         notable
     }
 
+    /// Builds the effect of the reset on the repository.
     fn git_effect(&self) -> GitEffect {
         GitEffect {
             repo: value::Path::new(self.repo.to_string_lossy().into_owned()),
@@ -376,6 +380,7 @@ impl ResetOutcome {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ResetCommand;
 
+/// Builds the reset request from the arguments.
 fn request_of(args: &BoundArgs) -> Result<(PathBuf, ResetRequest)> {
     let repo = args::path(args, "repo")?;
     let revision = args::required_text(args, "revision")?;
@@ -387,6 +392,7 @@ fn request_of(args: &BoundArgs) -> Result<(PathBuf, ResetRequest)> {
 }
 
 impl StageImpl for ResetCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.reset".to_owned(),
@@ -395,12 +401,14 @@ impl StageImpl for ResetCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ResetCommand {
+    /// Plans the reset for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -417,6 +425,7 @@ impl EffectStage for ResetCommand {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned reset.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

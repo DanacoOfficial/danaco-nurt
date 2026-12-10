@@ -53,6 +53,7 @@ struct Planned {
 }
 
 impl StageImpl for SwitchCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -61,12 +62,14 @@ impl StageImpl for SwitchCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for SwitchCommand {
+    /// Plans the switch for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -104,6 +107,7 @@ impl EffectStage for SwitchCommand {
         }))
     }
 
+    /// Applies the planned switch.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -138,6 +142,7 @@ impl EffectStage for SwitchCommand {
     }
 }
 
+/// Builds the effect of the switch.
 fn switch_effect(
     root: &Path,
     outcome: &SwitchOutcome,
@@ -160,6 +165,7 @@ fn switch_effect(
     }
 }
 
+/// Builds the switch request from the arguments.
 fn request_of(args: &BoundArgs, root: &Path, ctx: &ExecCtx) -> Result<SwitchRequest> {
     let create = args::flag(args, "create")?;
     let start_point = args::text(args, "start_point")?;
@@ -282,6 +288,7 @@ pub(crate) fn notable_entries(notable: &[Notable]) -> Vec<NotableEntry> {
         .collect()
 }
 
+/// Returns the text of the path.
 pub(crate) fn text(path: &BString) -> String {
     String::from_utf8_lossy(path).into_owned()
 }

@@ -49,6 +49,7 @@ struct Planned {
 }
 
 impl StageImpl for MergeCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -57,12 +58,14 @@ impl StageImpl for MergeCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for MergeCommand {
+    /// Plans the merge for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -83,6 +86,7 @@ impl EffectStage for MergeCommand {
         Ok(effect.with_state(Planned { root, label, plan }))
     }
 
+    /// Applies the planned merge.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -104,6 +108,7 @@ impl EffectStage for MergeCommand {
     }
 }
 
+/// Builds the outcome of the merge.
 fn outcome<'a>(root: &Path, result: &MergeResult) -> EffectOutcome<'a> {
     let written: Vec<String> = result.report.written.iter().map(text).collect();
     let removed: Vec<String> = result.report.removed.iter().map(text).collect();
@@ -126,6 +131,7 @@ fn outcome<'a>(root: &Path, result: &MergeResult) -> EffectOutcome<'a> {
     outcome
 }
 
+/// Returns the text of the path.
 fn text(path: &BString) -> String {
     String::from_utf8_lossy(path).into_owned()
 }
@@ -144,6 +150,7 @@ fn planned_paths(plan: &ApplyPlan) -> (Vec<String>, Vec<String>) {
     (written, removed)
 }
 
+/// Builds the merge request from the arguments.
 fn request_of(
     args: &BoundArgs,
     repo: &gix::Repository,
@@ -184,6 +191,7 @@ fn identity_text(committer: &gix::actor::Signature) -> String {
     format!("{} <{}>", committer.name, committer.email)
 }
 
+/// Builds the error for the invalid argument.
 fn invalid(name: &str, value: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,

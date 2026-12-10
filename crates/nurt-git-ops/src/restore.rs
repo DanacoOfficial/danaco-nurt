@@ -89,6 +89,7 @@ pub fn plan_restore(ctx: &ApplyContext<'_>, request: &RestoreRequest) -> Result<
     )
 }
 
+/// Returns the tree of the head commit.
 fn head_tree(repo: &gix::Repository) -> Result<ObjectId> {
     match repo.head_id() {
         Ok(_) => tree_of(repo, "HEAD"),
@@ -96,6 +97,7 @@ fn head_tree(repo: &gix::Repository) -> Result<ObjectId> {
     }
 }
 
+/// Returns the tree of the specification.
 fn tree_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
     let unknown = || {
         Error::new(
@@ -129,6 +131,7 @@ mod tests {
         log: RecordingLog,
     }
 
+    /// Builds the signature for the tests.
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
             name: "Test".into(),
@@ -137,6 +140,7 @@ mod tests {
         }
     }
 
+    /// Writes the commit with the files and the parents.
     fn commit(repo: &gix::Repository, files: &[(&str, &str)], parents: &[ObjectId]) -> ObjectId {
         let mut editor = repo.edit_tree(repo.empty_tree().id).expect("editor");
         for (path, content) in files {
@@ -209,6 +213,7 @@ mod tests {
         Ok(())
     }
 
+    /// Builds the restore request of the paths.
     fn request(paths: &[&str]) -> RestoreRequest {
         RestoreRequest {
             paths: paths.iter().map(|path| BString::from(*path)).collect(),
@@ -219,10 +224,12 @@ mod tests {
         }
     }
 
+    /// Reads the file of the fixture when it exists.
     fn read(fixture: &Fixture, path: &str) -> Option<String> {
         std::fs::read_to_string(fixture.repo.workdir().expect("workdir").join(path)).ok()
     }
 
+    /// Covers the case: restore worktree from index by default.
     #[test]
     fn restore_worktree_from_index_by_default() {
         let fixture = fixture();
@@ -232,6 +239,7 @@ mod tests {
         assert_eq!(read(&fixture, "a.txt").as_deref(), Some("new\n"));
     }
 
+    /// Covers the case: restore from older revision removes paths absent there.
     #[test]
     fn restore_from_older_revision_removes_paths_absent_there() {
         let fixture = fixture();
@@ -243,6 +251,7 @@ mod tests {
         assert_eq!(read(&fixture, "c.txt").as_deref(), Some("c\n"));
     }
 
+    /// Covers the case: restore staged takes index from head and keeps worktree.
     #[test]
     fn restore_staged_takes_index_from_head_and_keeps_worktree() {
         let fixture = fixture();
@@ -264,6 +273,7 @@ mod tests {
         assert_eq!(read(&fixture, "a.txt").as_deref(), Some("new\n"));
     }
 
+    /// Covers the case: restore rejects empty target and unknown source.
     #[test]
     fn restore_rejects_empty_target_and_unknown_source() {
         let fixture = fixture();

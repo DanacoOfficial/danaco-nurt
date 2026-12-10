@@ -80,6 +80,7 @@ pub enum Refusal {
 /// let behind = Relation { can_fast_forward: true, ..diverged };
 /// assert_eq!(decide(&strategy, &behind), Ok(Action::Merge(FfPolicy::Allow)));
 /// ```
+/// The example shows the use of `decide`.
 pub fn decide(strategy: &Strategy, relation: &Relation) -> Result<Action, Refusal> {
     if relation.unborn {
         return if relation.heads > 1 {
@@ -121,6 +122,7 @@ pub fn decide(strategy: &Strategy, relation: &Relation) -> Result<Action, Refusa
 mod tests {
     use super::*;
 
+    /// Returns the strategy of the pull.
     const fn strategy(rebase: RebaseKind, ff: Option<FfPolicy>, unspecified: bool) -> Strategy {
         Strategy {
             rebase,
@@ -132,6 +134,7 @@ mod tests {
 
     const UNSPECIFIED: Strategy = strategy(RebaseKind::No, None, true);
 
+    /// Returns the relation of the branch to its upstream.
     const fn relation(can_fast_forward: bool, up_to_date: bool) -> Relation {
         Relation {
             unborn: false,
@@ -146,6 +149,7 @@ mod tests {
     const AHEAD: Relation = relation(false, true);
     const EQUAL: Relation = relation(true, true);
 
+    /// Covers the case: fast forwards without configuration.
     #[test]
     fn fast_forwards_without_configuration() {
         assert_eq!(
@@ -162,11 +166,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: refuses diverged histories without a mode.
     #[test]
     fn refuses_diverged_histories_without_a_mode() {
         assert_eq!(decide(&UNSPECIFIED, &DIVERGED), Err(Refusal::Diverged));
     }
 
+    /// Covers the case: merges diverged histories when pull ff is set.
     #[test]
     fn merges_diverged_histories_when_pull_ff_is_set() {
         for ff in [FfPolicy::Allow, FfPolicy::Never] {
@@ -180,6 +186,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: fast forward only wins over rebase.
     #[test]
     fn fast_forward_only_wins_over_rebase() {
         let only = strategy(RebaseKind::Plain, Some(FfPolicy::Only), false);
@@ -188,6 +195,7 @@ mod tests {
         assert_eq!(decide(&only, &AHEAD), Ok(Action::Merge(FfPolicy::Only)));
     }
 
+    /// Covers the case: rebases unless a fast forward suffices.
     #[test]
     fn rebases_unless_a_fast_forward_suffices() {
         let rebase = strategy(RebaseKind::Plain, Some(FfPolicy::Never), false);
@@ -208,6 +216,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: checks out the head on an unborn branch.
     #[test]
     fn checks_out_the_head_on_an_unborn_branch() {
         let unborn = Relation {
@@ -222,6 +231,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: refuses several heads where git does.
     #[test]
     fn refuses_several_heads_where_git_does() {
         let several = Relation {

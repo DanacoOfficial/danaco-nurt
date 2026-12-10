@@ -117,12 +117,14 @@ pub(crate) fn state(fx: &Fixture) -> BTreeMap<PathBuf, Snapshot> {
     tree_state(fx.path())
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
 }
 
+/// Returns false because executability is not available on this platform.
 #[cfg(not(unix))]
 fn is_executable(_path: &Path) -> bool {
     false
@@ -149,6 +151,7 @@ pub(crate) fn remove(fx: &Fixture, rel: &str) {
     std::fs::remove_file(fx.path().join(rel)).expect("file removed");
 }
 
+/// Loads the index file of the fixture.
 fn load_index(fx: &Fixture) -> gix::index::File {
     let path = fx.git_dir().join("index");
     if !path.exists() {
@@ -159,6 +162,7 @@ fn load_index(fx: &Fixture) -> gix::index::File {
         .expect("index read")
 }
 
+/// Stores the index file of the fixture.
 fn store_index(fx: &Fixture, mut file: gix::index::File) {
     file.remove_tree();
     let mut out = Vec::new();
@@ -167,6 +171,7 @@ fn store_index(fx: &Fixture, mut file: gix::index::File) {
     std::fs::write(fx.git_dir().join("index"), out).expect("index written");
 }
 
+/// Returns the stat of the file.
 fn file_stat(path: &Path) -> Stat {
     gix::index::fs::Metadata::from_path_no_follow(path)
         .ok()

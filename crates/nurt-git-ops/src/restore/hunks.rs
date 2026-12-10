@@ -95,6 +95,7 @@ pub(super) fn plan_hunks(ctx: &ApplyContext<'_>, request: &RestoreRequest) -> Re
     )
 }
 
+/// Returns the target of the restore request.
 fn target_of(request: &RestoreRequest) -> Result<Target> {
     if request.source.is_some() {
         return Err(unsupported(
@@ -189,6 +190,7 @@ fn head_kind(repo: &gix::Repository, path: &BStr) -> Result<Option<EntryKind>> {
         .filter(|kind| *kind != EntryKind::Tree))
 }
 
+/// Returns the kind of the entry of the mode.
 fn kind_of(mode: u32) -> Option<EntryKind> {
     match mode {
         MODE_FILE => Some(EntryKind::Blob),
@@ -235,10 +237,12 @@ fn no_changes(repo: &gix::Repository, path: &BStr) -> Error {
     ))
 }
 
+/// Builds the error for the unsupported operation.
 fn unsupported(problem: &str, message: &str) -> Error {
     Error::new(ErrorCode::GitUnsupported, message.to_owned()).with_problem(problem)
 }
 
+/// Builds the error for the unsupported mode of the path.
 fn unsupported_mode(path: &BStr) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -248,6 +252,7 @@ fn unsupported_mode(path: &BStr) -> Error {
     .with_found(path.to_string())
 }
 
+/// Builds the error for the failed object access.
 fn object_error(what: &str, err: impl std::fmt::Display) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {err}"))
 }

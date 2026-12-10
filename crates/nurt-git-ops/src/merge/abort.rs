@@ -68,6 +68,7 @@ pub(super) fn plan_reset_merge(
     Ok(plan)
 }
 
+/// Builds the error for the paths that are not up to date.
 fn not_up_to_date(paths: &[String], label: &str) -> Error {
     let mut error = Error::new(
         ErrorCode::GitDirty,
@@ -95,6 +96,7 @@ struct Checker<'r> {
 }
 
 impl<'r> Checker<'r> {
+    /// Creates the restorer of the worktree for the index.
     fn new(repo: &'r gix::Repository, root: &'r Path, index: &gix_index::State) -> Result<Self> {
         let attributes = repo
             .attributes_only(
@@ -148,6 +150,7 @@ impl<'r> Checker<'r> {
         Ok(actual == id)
     }
 
+    /// Converts the content of the path to the form that Git stores.
     fn git_form(&mut self, data: &[u8], path: &BStr) -> Result<Vec<u8>> {
         let relative = path.to_path().map_err(io_error("convert a path"))?;
         let attributes = &mut self.attributes;

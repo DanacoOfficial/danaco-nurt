@@ -73,6 +73,7 @@ impl Scope {
         self.paths.iter().all(|path| path.is_empty()) && self.exclude.is_empty()
     }
 
+    /// Returns whether the path is under the prefix.
     fn under(path: &BStr, prefix: &BStr) -> bool {
         prefix.is_empty()
             || path == prefix
@@ -121,6 +122,7 @@ impl Scope {
     }
 }
 
+/// Returns the paths of the index state.
 fn paths_of(state: &State) -> impl Iterator<Item = BString> + '_ {
     state
         .entries()
@@ -151,6 +153,7 @@ pub(crate) fn write_commit(
         .map_err(|cause| io_error("cannot write commit", cause))
 }
 
+/// Writes the blob and returns its identifier.
 fn write_blob(repo: &GitRepo, data: &[u8]) -> Result<ObjectId> {
     repo.gix()
         .write_blob(data)
@@ -270,6 +273,7 @@ fn count_excluded(
     Ok(count)
 }
 
+/// Returns the head commit or an error when there is none.
 fn require_head(repo: &GitRepo, head: &HeadState) -> Result<ObjectId> {
     head.id.ok_or_else(|| {
         error(
@@ -291,6 +295,7 @@ struct Messages {
     work: String,
 }
 
+/// Builds the messages of the stash commits.
 fn messages(
     repo: &GitRepo,
     head: &HeadState,
@@ -438,6 +443,7 @@ pub(crate) fn plan_push(
 mod tests {
     use super::*;
 
+    /// Builds the scope of the paths for the tests.
     fn scope(paths: &[&str], exclude: &[&str]) -> Scope {
         Scope {
             paths: paths.iter().map(|path| BString::from(*path)).collect(),
@@ -445,6 +451,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: scope matches files and directories.
     #[test]
     fn scope_matches_files_and_directories() {
         let scope = scope(&["src", "a.txt"], &[]);
@@ -455,6 +462,7 @@ mod tests {
         assert!(!scope.is_full());
     }
 
+    /// Covers the case: exclusion matches names and paths.
     #[test]
     fn exclusion_matches_names_and_paths() {
         let scope = scope(&[], &["*.env", "secrets/**"]);
@@ -465,6 +473,7 @@ mod tests {
         assert!(!scope.is_full());
     }
 
+    /// Covers the case: empty scope covers everything.
     #[test]
     fn empty_scope_covers_everything() {
         assert!(scope(&[], &[]).is_full());

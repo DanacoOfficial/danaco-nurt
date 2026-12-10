@@ -145,6 +145,7 @@ impl ForceMode {
         }
     }
 
+    /// Parses the force option of the value.
     fn from_value(value: Option<&Value>) -> Result<Self> {
         match value {
             None | Some(Value::Null) => Ok(Self::No),
@@ -174,6 +175,7 @@ impl FromStr for ForceMode {
     }
 }
 
+/// Builds the error for the unknown force option.
 fn unknown_force(what: &str) -> Error {
     Error::new(
         ErrorCode::UnknownValue,
@@ -220,6 +222,7 @@ impl PushRequest {
     /// assert_eq!(request.force, ForceMode::No);
     /// assert!(request.hooks);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(branch: impl Into<String>) -> Self {
         Self {
@@ -275,6 +278,7 @@ impl RefUpdate {
         matches!(self.status, GitRefStatus::Rejected | GitRefStatus::Error)
     }
 
+    /// Builds the command of the reference update.
     fn command(&self, hash: gix::hash::Kind) -> RefCommand {
         let null = ObjectId::null(hash);
         let new = match self.status {
@@ -288,11 +292,13 @@ impl RefUpdate {
         }
     }
 
+    /// Marks the update as rejected with the reason.
     fn reject(&mut self, reason: &str) {
         self.status = GitRefStatus::Rejected;
         self.reason = Some(reason.to_owned());
     }
 
+    /// Builds the record of the reference update.
     fn record(&self, remote: &str) -> GitRefUpdate {
         GitRefUpdate {
             reference: self
@@ -309,6 +315,7 @@ impl RefUpdate {
     }
 }
 
+/// Returns the hexadecimal form of the optional identifier.
 fn hex(id: Option<ObjectId>) -> Option<String> {
     id.map(|id| id.to_hex().to_string())
 }
@@ -343,6 +350,7 @@ pub struct PlannedPush {
 }
 
 impl std::fmt::Debug for PlannedPush {
+    /// Writes the debug form of the planned push to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlannedPush")
             .field("root", &self.root)
@@ -375,6 +383,7 @@ pub struct PushContext<'a> {
 }
 
 impl std::fmt::Debug for PushContext<'_> {
+    /// Writes the debug form of the context to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PushContext")
             .field("identity", &self.identity)
@@ -424,6 +433,7 @@ pub struct NetworkOptions {
 }
 
 impl std::fmt::Debug for NetworkOptions {
+    /// Writes the debug form of the network options to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NetworkOptions")
             .field("env", &self.env.keys().collect::<Vec<_>>())
@@ -451,6 +461,7 @@ impl NetworkOptions {
         }
     }
 
+    /// Builds the environment lookup of the options.
     fn lookup(&self) -> EnvLookup {
         let env = self.env.clone();
         Arc::new(move |name: &str| env.get(name).cloned())
@@ -481,6 +492,7 @@ impl PushOutcome {
         Err(rejected_error(self, &rejected))
     }
 
+    /// Returns the state of the effect of the push.
     fn state(&self) -> GitEffectState {
         if self.rejected().next().is_some() {
             GitEffectState::Stopped
@@ -579,6 +591,7 @@ impl PushOutcome {
     }
 }
 
+/// Builds the error for the rejected updates.
 fn rejected_error(outcome: &PushOutcome, rejected: &[&RefUpdate]) -> Error {
     let reason = rejected
         .first()
@@ -629,6 +642,7 @@ fn rejected_error(outcome: &PushOutcome, rejected: &[&RefUpdate]) -> Error {
     }
 }
 
+/// Returns the advice for the reason of the rejection.
 fn advice(reason: &str) -> &'static str {
     match reason {
         "non_fast_forward" => "integrate the remote changes and push again",
@@ -650,6 +664,7 @@ fn advice(reason: &str) -> &'static str {
     }
 }
 
+/// Returns the quoted text.
 fn quote(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -673,6 +688,7 @@ enum Target {
 }
 
 impl std::fmt::Debug for Target {
+    /// Writes the remote to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Local(path) => f.debug_tuple("Local").field(path).finish(),
@@ -695,6 +711,7 @@ struct Remote {
 }
 
 impl std::fmt::Debug for Remote {
+    /// Writes the debug form of the remote to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Remote")
             .field("name", &self.name)
@@ -819,6 +836,7 @@ fn open_local(path: &Path, env: Option<&GitEnv>) -> Result<gix::Repository> {
     ))
 }
 
+/// Applies the configuration of the environment to the repository.
 fn apply_outer_config(repo: &mut gix::Repository, env: &GitEnv) -> Result<()> {
     let head = repo.head_name().ok().flatten();
     let outer =
@@ -852,6 +870,7 @@ fn common_dir_of(repo: &gix::Repository) -> PathBuf {
     }
 }
 
+/// Resolves the remote of the repository.
 fn resolve_remote(repo: &gix::Repository, root: &Path, remote: &str) -> Result<Remote> {
     let config = repo.config_snapshot();
     let configured = ["pushurl", "url"].iter().find_map(|key| {
@@ -898,10 +917,12 @@ fn resolve_remote(repo: &gix::Repository, root: &Path, remote: &str) -> Result<R
     })
 }
 
+/// Returns whether the remote is given as an address.
 fn is_address(remote: &str) -> bool {
     remote.contains(['/', '\\', ':']) || remote.starts_with('.')
 }
 
+/// Builds the options of the receiving side.
 fn receive_options(identity: Identity, run_hooks: bool) -> ReceiveOptions {
     ReceiveOptions {
         agent: format!("nurt/{}", env!("CARGO_PKG_VERSION")),
@@ -915,6 +936,7 @@ fn receive_options(identity: Identity, run_hooks: bool) -> ReceiveOptions {
 struct ReadOnlySink;
 
 impl UpdateSink for ReadOnlySink {
+    /// Rejects the plan of the file changes.
     fn apply(&mut self, _plan: &FilePlan, _accepted: &[RefCommand]) -> Result<()> {
         Err(Error::new(
             ErrorCode::Internal,
@@ -925,6 +947,7 @@ impl UpdateSink for ReadOnlySink {
     fn objects_written(&mut self, _git_dir: &Path) {}
 }
 
+/// Reads the advertisement of the remote.
 fn read_advertisement(
     repo: &gix::Repository,
     remote: &Remote,
@@ -960,6 +983,7 @@ struct NetworkConnection {
 }
 
 impl NetworkConnection {
+    /// Opens the transport to the remote.
     fn open(
         repo: &gix::Repository,
         remote: &str,
@@ -1025,6 +1049,7 @@ impl NetworkConnection {
         }
     }
 
+    /// Returns the notable entries of the push.
     fn notable(&self) -> Vec<NotableEntry> {
         let mut notable = self.notes.clone();
         if let Some(credentials) = &self.credentials {
@@ -1033,6 +1058,7 @@ impl NetworkConnection {
         notable
     }
 
+    /// Builds the plan that stores the credentials.
     fn store_plan(&self) -> Result<Option<FilePlan>> {
         match &self.credentials {
             Some(credentials) => store_plan(&credentials.report().store_updates),
@@ -1069,10 +1095,12 @@ fn refused_status(error: &Error) -> Option<u16> {
     }
 }
 
+/// Returns whether the address uses HTTP.
 fn is_http(address: &str) -> bool {
     address.starts_with("http://") || address.starts_with("https://")
 }
 
+/// Builds the notable entry of the HTTP note.
 fn http_notable(note: &HttpNote) -> NotableEntry {
     match note {
         HttpNote::TlsVerificationDisabled => NotableEntry::new(Notable::TlsVerificationDisabled),

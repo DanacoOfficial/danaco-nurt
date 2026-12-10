@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Builds the error for the failed network settings.
 pub(super) fn settings_error(failure: &NetworkFailure, address: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -23,6 +24,7 @@ pub(super) fn settings_error(failure: &NetworkFailure, address: &str) -> Error {
     .with_problem(failure.problem().as_str())
 }
 
+/// Builds the marker of the remote that was updated.
 pub(super) fn remote_updated(address: &str, count: usize) -> IrreversibleEntry {
     IrreversibleEntry {
         count: Some(u64::try_from(count).unwrap_or(u64::MAX)),
@@ -31,6 +33,7 @@ pub(super) fn remote_updated(address: &str, count: usize) -> IrreversibleEntry {
     }
 }
 
+/// Builds the specifications of the updates of the request.
 pub(super) fn specs(
     repo: &gix::Repository,
     request: &PushRequest,
@@ -57,6 +60,7 @@ pub(super) fn specs(
     Ok(specs)
 }
 
+/// Parses the specification of the update.
 pub(super) fn parse_spec(
     repo: &gix::Repository,
     text: &str,
@@ -111,6 +115,7 @@ pub(super) fn parse_spec(
     }
 }
 
+/// Builds the error for the invalid specification.
 pub(super) fn invalid_spec(text: &str) -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -119,6 +124,7 @@ pub(super) fn invalid_spec(text: &str) -> Error {
     .with_problem("invalid_refspec")
 }
 
+/// Resolves the source of the update.
 pub(super) fn resolve_source(repo: &gix::Repository, source: &str) -> Result<(Option<String>, ObjectId)> {
     let revision_error = |error: &dyn std::fmt::Display| {
         Error::new(
@@ -157,6 +163,7 @@ pub(super) fn resolve_source(repo: &gix::Repository, source: &str) -> Result<(Op
     Ok((None, id))
 }
 
+/// Qualifies the destination name of the update.
 pub(super) fn qualify(dst: &str, source: Option<&str>, advertisement: &Advertisement) -> Result<String> {
     let name = if dst.starts_with("refs/") || dst == "HEAD" {
         dst.to_owned()
@@ -175,6 +182,7 @@ pub(super) fn qualify(dst: &str, source: Option<&str>, advertisement: &Advertise
     Ok(name)
 }
 
+/// Returns the local tags with their objects.
 pub(super) fn local_tags(repo: &gix::Repository) -> Result<Vec<(String, ObjectId)>> {
     let read_error = |error: &dyn std::fmt::Display| {
         Error::new(
@@ -222,6 +230,7 @@ pub(super) fn tracking_name(fetch: &[String], remote_ref: &str) -> Option<String
     None
 }
 
+/// Decides the status of the update.
 pub(super) fn decide(
     repo: &gix::Repository,
     spec: &Spec,
@@ -263,10 +272,12 @@ pub(super) fn decide(
     }
 }
 
+/// Returns the status and the reason of the rejection.
 pub(super) fn rejected(reason: RejectReason) -> (GitRefStatus, Option<&'static str>) {
     (GitRefStatus::Rejected, Some(reason.code()))
 }
 
+/// Returns whether the old object is an ancestor of the new object.
 pub(super) fn is_ancestor(repo: &gix::Repository, old: ObjectId, new: ObjectId) -> bool {
     repo.has_object(old)
         && repo
@@ -274,6 +285,7 @@ pub(super) fn is_ancestor(repo: &gix::Repository, old: ObjectId, new: ObjectId) 
             .is_ok_and(|base| base.is_some_and(|base| base.detach() == old))
 }
 
+/// Fails all updates when one of them was rejected.
 pub(super) fn fail_atomically(updates: &mut [RefUpdate]) {
     if !updates.iter().any(RefUpdate::is_rejected) {
         return;
@@ -283,6 +295,7 @@ pub(super) fn fail_atomically(updates: &mut [RefUpdate]) {
     }
 }
 
+/// Counts the objects that the updates transfer.
 pub(super) fn count_objects(
     repo: &gix::Repository,
     updates: &[RefUpdate],
@@ -306,6 +319,7 @@ pub(super) fn count_objects(
     Ok(u64::try_from(objects.len()).unwrap_or(u64::MAX))
 }
 
+/// Returns the upstream of the specifications for the remote.
 pub(super) fn upstream_of(specs: &[Spec], remote: &str) -> Option<Upstream> {
     let spec = specs.first()?;
     let local_ref = spec.local_ref.clone()?;
@@ -318,6 +332,7 @@ pub(super) fn upstream_of(specs: &[Spec], remote: &str) -> Option<Upstream> {
     })
 }
 
+/// Returns the pre-push hook of the repository.
 pub(super) fn pre_push_hook(repo: &gix::Repository, common_dir: &Path) -> Option<PathBuf> {
     let config = repo.config_snapshot();
     let dir = config
@@ -332,6 +347,7 @@ pub(super) fn pre_push_hook(repo: &gix::Repository, common_dir: &Path) -> Option
     is_executable(&hook).then_some(hook)
 }
 
+/// Returns whether the file is executable.
 pub(super) fn is_executable(path: &Path) -> bool {
     let Ok(metadata) = std::fs::metadata(path) else {
         return false;
@@ -361,6 +377,7 @@ pub(super) struct LocalRefs {
 }
 
 impl LocalRefs {
+    /// Returns whether the update is among the accepted references.
     pub(super) fn follows(update: &RefUpdate, accepted: &[BString]) -> bool {
         update.status == GitRefStatus::UpToDate
             || accepted
@@ -368,6 +385,7 @@ impl LocalRefs {
                 .any(|name| name.as_bytes() == update.remote_ref.as_bytes())
     }
 
+    /// Plans the changes of the files for the accepted references.
     pub(super) fn plan(&self, accepted: &[BString]) -> Result<(FilePlan, bool)> {
         let mut edits = Vec::new();
         for update in self
@@ -414,6 +432,7 @@ impl LocalRefs {
     }
 }
 
+/// Plans the update of the upstream configuration.
 pub(super) fn plan_upstream(common_dir: &Path, upstream: &Upstream, plan: &mut FilePlan) -> Result<()> {
     let path = common_dir.join("config");
     let bytes = std::fs::read(&path).map_err(|error| {
@@ -493,6 +512,7 @@ pub(super) fn escape_subsection(name: &str) -> String {
     name.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+/// Returns the configuration key of the line.
 pub(super) fn config_key(line: &[u8]) -> Option<&'static str> {
     let key = line.split_str(b"=").next()?.trim().to_ascii_lowercase();
     match key.as_slice() {
@@ -502,6 +522,7 @@ pub(super) fn config_key(line: &[u8]) -> Option<&'static str> {
     }
 }
 
+/// Returns the configuration value, quoted when needed.
 pub(super) fn config_value(value: &str) -> String {
     if value.contains([' ', '#', ';', '"', '\\', '\t']) {
         quote(value)
@@ -527,6 +548,7 @@ pub(super) struct PushSink<'t> {
 }
 
 impl PushSink<'_> {
+    /// Applies the plans of the remote and the local repository.
     pub(super) fn apply_plans(&mut self, remote: Option<&FilePlan>, accepted: &[BString]) -> Result<()> {
         let (local, upstream_set) = self.local.plan(accepted)?;
         let store = self.store.take();
@@ -546,6 +568,7 @@ impl PushSink<'_> {
         Ok(())
     }
 
+    /// Finishes the transfer for the accepted references.
     pub(super) fn finish(&mut self, accepted: &[BString]) -> Result<()> {
         if self.applied {
             return Ok(());
@@ -555,6 +578,7 @@ impl PushSink<'_> {
 }
 
 impl UpdateSink for PushSink<'_> {
+    /// Applies the plan of the file changes.
     fn apply(&mut self, plan: &FilePlan, accepted: &[RefCommand]) -> Result<()> {
         let names: Vec<BString> = accepted
             .iter()
@@ -563,6 +587,7 @@ impl UpdateSink for PushSink<'_> {
         self.apply_plans(Some(plan), &names)
     }
 
+    /// Records the objects written to the repository.
     fn objects_written(&mut self, git_dir: &Path) {
         if let Ok(repo) = AbsPath::new(git_dir) {
             self.tx.record_exempt(ExemptWrite::ObjectStore { repo });
@@ -653,6 +678,7 @@ impl PlannedPush {
             .map_err(|error| self.with_remote_effect(error, sink.remote_updated))
     }
 
+    /// Executes the push.
     pub(super) fn execute(
         &self,
         repo: &gix::Repository,
@@ -722,6 +748,7 @@ impl PlannedPush {
         error
     }
 
+    /// Runs the pre-push hook.
     pub(super) fn run_pre_push(&self, context: &PushContext<'_>) -> Result<bool> {
         let Some(hook) = &self.pre_push else {
             return Ok(false);
@@ -751,6 +778,7 @@ impl PlannedPush {
         ))
     }
 
+    /// Builds the options of the sending side.
     pub(super) fn send_options(&self) -> SendOptions {
         SendOptions {
             atomic: self.atomic,
@@ -758,6 +786,7 @@ impl PlannedPush {
         }
     }
 
+    /// Transfers the objects to the local repository.
     pub(super) fn transfer_local(
         &self,
         repo: &gix::Repository,
@@ -863,6 +892,7 @@ impl PlannedPush {
     }
 }
 
+/// Builds the input of the pre-push hook.
 pub(super) fn pre_push_input(updates: &[RefUpdate], hash: gix::hash::Kind) -> Vec<u8> {
     let null = ObjectId::null(hash);
     let mut stdin = Vec::new();
@@ -880,6 +910,7 @@ pub(super) fn pre_push_input(updates: &[RefUpdate], hash: gix::hash::Kind) -> Ve
     stdin
 }
 
+/// Merges the report of the remote into the updates.
 pub(super) fn merge_report(updates: &mut [RefUpdate], report: Option<&PushReport>) {
     let Some(report) = report else {
         return;
@@ -937,6 +968,7 @@ pub(super) fn identity_of(ctx: &ExecCtx, repo: &gix::Repository) -> Identity {
     }
 }
 
+/// Builds the push request from the arguments.
 pub(super) fn request_of(arguments: &BoundArgs) -> Result<(PathBuf, PushRequest)> {
     let repo = args::path(arguments, "repo")?;
     let mut request = PushRequest::new(args::required_text(arguments, "branch")?);
@@ -983,6 +1015,7 @@ pub(super) fn retry_command(repo: &Path, request: &PushRequest) -> String {
 pub struct PushCommand;
 
 impl StageImpl for PushCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -991,12 +1024,14 @@ impl StageImpl for PushCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for PushCommand {
+    /// Plans the push for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1024,6 +1059,7 @@ impl EffectStage for PushCommand {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned push.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

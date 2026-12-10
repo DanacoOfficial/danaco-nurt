@@ -184,10 +184,12 @@ pub(super) fn commit_patch_id(
 mod tests {
     use super::*;
 
+    /// Builds an object identifier from the byte for the tests.
     fn id(byte: u8) -> ObjectId {
         ObjectId::from_bytes_or_panic(&[byte; 20])
     }
 
+    /// Covers the case: graph order follows one line before the other.
     #[test]
     fn graph_order_follows_one_line_before_the_other() {
         let nodes = vec![
@@ -211,6 +213,7 @@ mod tests {
         assert_eq!(graph_order(&nodes, id(4)), vec![id(4), id(3), id(2), id(1)]);
     }
 
+    /// Covers the case: graph order ignores parents outside the set.
     #[test]
     fn graph_order_ignores_parents_outside_the_set() {
         let nodes = vec![
