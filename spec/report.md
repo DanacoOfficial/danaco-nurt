@@ -321,6 +321,25 @@ counters and the facts of the call come last:
    error that repeat the fields of a run (`command`, `pid`, `exit_code`,
    `elapsed` and the like) are written at `detailed` only.
 
+The counters of a run of a known program (`run` with `show: summary` or
+`show: auto`) are the field `diagnostics` of the record: `tool`, `errors`,
+`warnings`, and for a program that runs tests also `failed`, `passed` and
+`skipped` (the tests that failed, passed and were skipped or ignored). The
+verdict line writes them in this order: `cargo: 2 failed, 116 passed, 3
+skipped, 0 warnings`; `passed` is written whenever the program reported the
+tests, `skipped` only when it is more than 0. Each of the first errors has the
+file, line, column, code and message, and a failed test has the place of its
+panic or of its assertion. The `digest` of a run that exited with 0 holds the
+same counters (`cargo: 0 errors, 116 passed, 0 warnings`). The whole output
+stays in the files `stdout_file` and `stderr_file`. The formats that `run`
+reads are those of `cargo` (build, `test`, `clippy`, `nextest`), `pytest`,
+`go`, `npm` (also `jest`, `vitest`, `mocha`, `node --test`), `tsc`, `eslint`,
+`ruff`, `mypy`, `make`, `gcc` and `clang`, and `git`; the new fields of the
+record are `passed` and `skipped` of `diagnostics`. For the output of a
+program that is none of these, `show: summary` of a run that failed returns the
+first 10 error lines with 2 lines of context and then the last 5 lines; a run
+that exited with 0 returns the last 5 lines, as before.
+
 The header of a result of a test run, an analysis or a repository operation
 (the counters in the first line) is not written again below it at `quiet` and
 `normal`; a response that a recipe made has the line `recipe <name> (<scope>)`

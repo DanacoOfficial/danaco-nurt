@@ -62,6 +62,9 @@ NURT_SHELL = re.compile(r'run\s*\[\s*"(?:ba|z|da)?sh"\s*,\s*"-c"\s*,\s*("(?:\\.|
 NURT_RUN = re.compile(r'(?:^|\n)\s*run\s*\[\s*"([^"]+)"')
 NURT_WORD = re.compile(r"(?:^|\n)\s*(?:\|>\s*)?([a-z][a-z0-9_.]*)")
 
+# The command of Nurt that takes the place of the programs whose output `run` summarises (item 18.3 of 0.1.10).
+RUN_SUMMARY = "run with show: summary"
+
 # The programs that shell commands use, the command of Nurt that takes the place of each and
 # whether that command exists in 0.1.9 ("exists") or the replacement is missing ("gap").
 NURT_EQUIVALENT = {
@@ -71,7 +74,7 @@ NURT_EQUIVALENT = {
     "head": ("first, lines", "exists"), "tail": ("last, lines", "exists"), "cat": ("read", "exists"),
     "ls": ("list", "exists"), "cut": ("split, select", "exists"), "tr": ("replace", "exists"),
     "xargs": ("each", "exists"), "tee": ("write", "exists"), "diff": ("diff", "exists"),
-    "git": ("git.*", "exists"), "cargo": ("run with the summary of the result", "gap"),
+    "git": ("git.*", "exists"), "cargo": (RUN_SUMMARY, "exists"),
     "python3": ("eval, evaluate, summarize", "gap"), "python": ("eval, evaluate, summarize", "gap"),
     "python -c": ("eval, evaluate, summarize", "gap"), "python (heredoc)": ("eval, evaluate, summarize", "gap"),
     "bash": ("run", "exists"), "sh": ("run", "exists"), "rm": ("remove", "exists"), "mv": ("move", "exists"),
@@ -81,14 +84,14 @@ NURT_EQUIVALENT = {
     "sha256sum": ("hash", "exists"), "du": ("list, summarize", "exists"), "df": ("system", "exists"),
     "ps": ("system", "exists"), "kill": ("stop", "exists"), "pkill": ("stop", "exists"),
     "curl": ("net.*", "exists"), "gh": ("run with the summary of the result", "gap"),
-    "npm": ("run with the summary of the result", "gap"), "pytest": ("run with the summary of the result", "gap"),
+    "npm": (RUN_SUMMARY, "exists"), "pytest": (RUN_SUMMARY, "exists"),
     "shellcheck": ("run with the summary of the result", "gap"), "tar": ("archive.*", "exists"),
     "unzip": ("archive.*", "exists"), "realpath": ("info", "exists"), "basename": ("evaluate, parse", "exists"),
     "dirname": ("evaluate, parse", "exists"), "which": ("info", "exists"), "test": ("info, assert", "exists"),
-    "bun": ("run with the summary of the result", "gap"), "tsc": ("run with the summary of the result", "gap"),
-    "eslint": ("run with the summary of the result", "gap"), "go": ("run with the summary of the result", "gap"),
-    "make": ("run with the summary of the result", "gap"), "mypy": ("run with the summary of the result", "gap"),
-    "ruff": ("run with the summary of the result", "gap"), "seq": ("evaluate, range", "exists"),
+    "bun": ("run with the summary of the result", "gap"), "tsc": (RUN_SUMMARY, "exists"),
+    "eslint": (RUN_SUMMARY, "exists"), "go": (RUN_SUMMARY, "exists"),
+    "make": (RUN_SUMMARY, "exists"), "mypy": (RUN_SUMMARY, "exists"),
+    "ruff": (RUN_SUMMARY, "exists"), "seq": ("evaluate, range", "exists"),
     "node": ("run with the summary of the result", "gap"), "less": ("read", "exists"), "nl": ("lines", "exists"),
     "ln": ("create", "exists"), "readlink": ("info", "exists"), "tput": ("none", "gap"), "timeout": ("run", "exists"),
 }
