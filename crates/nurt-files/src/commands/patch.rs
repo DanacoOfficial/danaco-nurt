@@ -129,6 +129,7 @@ const ZONE_DIGITS: usize = 4;
 pub(crate) struct ApplyPatch;
 
 impl StageImpl for ApplyPatch {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -137,12 +138,14 @@ impl StageImpl for ApplyPatch {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ApplyPatch {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -181,6 +184,7 @@ impl EffectStage for ApplyPatch {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -256,6 +260,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the settings of the patch from the arguments.
     fn from_args(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let root = path_arg_for_change(args, ROOT, ctx)?.ok_or_else(|| {
             Error::new(
@@ -426,6 +431,7 @@ fn read_originals(
     Ok(originals)
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let message = match kind {
         FileKind::Directory => {
@@ -460,6 +466,7 @@ struct Outcomes {
 }
 
 impl Outcomes {
+    /// Collects the planned changes by file.
     fn collect(changes: Vec<PlannedChange>) -> Self {
         let mut files: BTreeMap<String, Outcome> = BTreeMap::new();
         let mut renames = Vec::new();
@@ -515,6 +522,7 @@ impl Outcomes {
     }
 }
 
+/// Returns the flags that describe the hunks.
 fn hunk_flags(hunks: &[HunkOutcome]) -> BTreeSet<&'static str> {
     let mut flags = BTreeSet::new();
     if hunks.iter().any(|hunk| hunk.offset != 0) {
@@ -784,6 +792,7 @@ fn rename_source<'o>(
         .map(|file| file.text.as_str())
 }
 
+/// Checks the original file against the patch.
 fn check_original(settings: &Settings, original: Option<&Original>) -> Result<()> {
     original.map_or(Ok(()), |original| settings.check(original))
 }
@@ -855,6 +864,7 @@ fn changed_mode(file: &TextFile, mode: Option<u32>) -> Option<u32> {
         .filter(|mode| *mode != file.meta.mode & MODE_BITS)
 }
 
+/// Builds the step that creates the file.
 fn create_step(path: &AbsPath, text: &str, outcome: &Outcome) -> Step {
     let op = FileOp::create(path.clone(), text.as_bytes().to_vec());
     let mut flags = outcome.flags.clone();
@@ -875,6 +885,7 @@ fn create_step(path: &AbsPath, text: &str, outcome: &Outcome) -> Step {
     Step { op, change }
 }
 
+/// Builds the step that deletes the file.
 fn delete_step(file: &TextFile, outcome: &Outcome) -> Step {
     let op = FileOp::remove(file.path.clone())
         .expecting(Expect::Etag(file.etag()))
@@ -890,6 +901,7 @@ fn delete_step(file: &TextFile, outcome: &Outcome) -> Step {
     Step { op, change }
 }
 
+/// Builds the step that changes the mode of the file.
 fn mode_step(file: &TextFile, mode: u32, outcome: &Outcome) -> Step {
     let change = MetaChange {
         mode: Some(mode),
@@ -954,10 +966,12 @@ fn with_diff(
     }
 }
 
+/// Returns the flags as a list, or nothing when there are none.
 fn flag_list(flags: &BTreeSet<&str>) -> Option<Vec<String>> {
     (!flags.is_empty()).then(|| flags.iter().map(|flag| (*flag).to_owned()).collect())
 }
 
+/// Converts the count to an unsigned number, saturating at the maximum.
 fn byte_count(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
@@ -992,10 +1006,12 @@ mod tests {
     /// Windows-1250 text with Polish letters and CRLF line endings.
     const CP1250_CRLF: &[u8] = b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\r\nkoniec\r\n";
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         test.fs().create_dir_all(&abs("/work")).unwrap();
@@ -1010,6 +1026,7 @@ mod tests {
         lines.iter().map(|line| format!("{line}\n")).collect()
     }
 
+    /// Builds the arguments of the patch command for the tests.
     fn args(diff: &str, params: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         args.insert(DIFF, ArgValue::Value(Value::Text(diff.to_owned())), false);
@@ -1024,6 +1041,7 @@ mod tests {
         args
     }
 
+    /// Covers the case: a root with dot dot after a link is refused.
     #[test]
     fn a_root_with_dot_dot_after_a_link_is_refused() {
         let test = with_files(&[("/work/a.txt", b"x\n")]);
@@ -1041,6 +1059,7 @@ mod tests {
         );
     }
 
+    /// Returns the strip argument that removes one path component for the tests.
     fn strip_one() -> (&'static str, Value) {
         (STRIP, Value::Int(1))
     }
@@ -1074,6 +1093,7 @@ mod tests {
         })
     }
 
+    /// Reads the bytes of the file for the tests.
     fn read(test: &TestContext, path: &str) -> Vec<u8> {
         test.fs().read_file(&abs(path)).unwrap()
     }
@@ -1105,14 +1125,17 @@ mod tests {
             .collect()
     }
 
+    /// Returns the codes of the notable entries for the tests.
     fn codes(entries: &[NotableEntry]) -> Vec<Notable> {
         entries.iter().map(|entry| entry.code).collect()
     }
 
+    /// Returns the actions of the changes for the tests.
     fn actions(changes: &[Change]) -> Vec<ChangeAction> {
         changes.iter().map(|change| change.action).collect()
     }
 
+    /// Returns the patch that modifies the second file for the tests.
     fn modify_b() -> String {
         diff_text(&[
             "--- a/notes.txt",
@@ -1125,6 +1148,7 @@ mod tests {
         ])
     }
 
+    /// Covers the case: descriptor registers a source effect stage.
     #[test]
     fn descriptor_registers_a_source_effect_stage() {
         let descriptor = ApplyPatch.descriptor();
@@ -1136,6 +1160,7 @@ mod tests {
         assert_eq!(stages().len(), 1);
     }
 
+    /// Covers the case: unified diff changes a file under the root.
     #[test]
     fn unified_diff_changes_a_file_under_the_root() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1153,6 +1178,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
+    /// Covers the case: strip zero keeps the prefixes.
     #[test]
     fn strip_zero_keeps_the_prefixes() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1162,6 +1188,7 @@ mod tests {
         assert!(!created);
     }
 
+    /// Covers the case: lf diff keeps crlf encoding and byte order mark.
     #[test]
     fn lf_diff_keeps_crlf_encoding_and_byte_order_mark() {
         let test = with_files(&[
@@ -1194,6 +1221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: git diff creates deletes and renames in one transaction.
     #[test]
     fn git_diff_creates_deletes_and_renames_in_one_transaction() {
         let test = with_files(&[
@@ -1298,6 +1326,7 @@ mod tests {
         assert_eq!(outcome.changes.len(), targets.len());
     }
 
+    /// Covers the case: mode change without content change sets the mode.
     #[test]
     fn mode_change_without_content_change_sets_the_mode() {
         let test = with_files(&[("/work/run.sh", b"echo ok\n")]);
@@ -1317,6 +1346,7 @@ mod tests {
         assert_eq!(read(&test, "/work/run.sh"), b"echo ok\n");
     }
 
+    /// Covers the case: new executable files report the mode not applied.
     #[test]
     fn new_executable_files_report_the_mode_not_applied() {
         let test = with_files(&[]);
@@ -1336,6 +1366,7 @@ mod tests {
         assert_eq!(read(&test, "/work/run.sh"), b"echo ok\n");
     }
 
+    /// Covers the case: reverse undoes the diff.
     #[test]
     fn reverse_undoes_the_diff() {
         let test = with_files(&[("/work/notes.txt", b"a\nB\nc\n")]);
@@ -1347,6 +1378,7 @@ mod tests {
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
     }
 
+    /// Covers the case: fuzz and offsets place hunks and are flagged.
     #[test]
     fn fuzz_and_offsets_place_hunks_and_are_flagged() {
         let test = with_files(&[
@@ -1407,6 +1439,7 @@ mod tests {
         assert_eq!(read(&test, "/work/ok.txt"), b"1\n");
     }
 
+    /// Covers the case: emptied file with an epoch time stamp is deleted.
     #[test]
     fn emptied_file_with_an_epoch_time_stamp_is_deleted() {
         let test = with_files(&[
@@ -1434,6 +1467,7 @@ mod tests {
         assert_eq!(codes(&run.notable), [Notable::FileEmptied]);
     }
 
+    /// Covers the case: epoch time stamps are recognised in any zone.
     #[test]
     fn epoch_time_stamps_are_recognised_in_any_zone() {
         assert!(epoch_label("+++ b/a\t1970-01-01 00:00:00.000000000 +0000"));
@@ -1498,6 +1532,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Covers the case: validate is read with the shared parameter.
     #[test]
     fn validate_is_read_with_the_shared_parameter() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1522,6 +1557,7 @@ mod tests {
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nB\nc\n");
     }
 
+    /// Covers the case: created and changed text is kept for validation.
     #[test]
     fn created_and_changed_text_is_kept_for_validation() {
         let test = with_files(&[
@@ -1603,6 +1639,7 @@ mod tests {
 
     const VALIDATE: &str = crate::commands::validate::VALIDATE;
 
+    /// Covers the case: diff is read from a file.
     #[test]
     fn diff_is_read_from_a_file() {
         let test = with_files(&[
@@ -1631,6 +1668,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::ParamConflict);
     }
 
+    /// Covers the case: invalid parameters are rejected.
     #[test]
     fn invalid_parameters_are_rejected() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1672,6 +1710,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: unsafe paths and existing files are rejected.
     #[test]
     fn unsafe_paths_and_existing_files_are_rejected() {
         let test = with_files(&[("/work/new.txt", b"here\n")]);
@@ -1697,6 +1736,7 @@ mod tests {
         assert_eq!(read(&test, "/work/new.txt"), b"here\n");
     }
 
+    /// Covers the case: mode equal to the file is unchanged.
     #[test]
     fn mode_equal_to_the_file_is_unchanged() {
         let test = with_files(&[("/work/run.sh", b"echo ok\n")]);

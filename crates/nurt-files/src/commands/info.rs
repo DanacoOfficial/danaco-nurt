@@ -112,6 +112,7 @@ const OTHER_KIND: &str = "other";
 pub(crate) struct Info;
 
 impl StageImpl for Info {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -120,12 +121,14 @@ impl StageImpl for Info {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Info {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -175,6 +178,7 @@ struct Groups {
 }
 
 impl Groups {
+    /// Parses the requested groups of details.
     fn parse(value: Option<&Value>) -> Result<Self> {
         let items: Vec<&Value> = match value {
             None | Some(Value::Null) => Vec::new(),
@@ -207,6 +211,7 @@ impl Groups {
         Ok(groups)
     }
 
+    /// Reports whether any group requires reading the content.
     fn reads_content(self) -> bool {
         self.text || self.exif || self.pdf || self.media || self.symbols
     }
@@ -222,6 +227,7 @@ struct Request {
 }
 
 impl Request {
+    /// Reads the settings of the command from the arguments.
     fn parse(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let hash = match args.value(HASH) {
             None | Some(Value::Null) => None,
@@ -267,6 +273,7 @@ struct Describer<'a> {
 }
 
 impl Describer<'_> {
+    /// Reports whether the field is demanded.
     fn wants(&self, field: &str) -> bool {
         self.ctx.demand().fields.wants(field)
     }
@@ -277,6 +284,7 @@ impl Describer<'_> {
         matches!(&self.ctx.demand().fields, FieldDemand::Only(fields) if fields.contains(field))
     }
 
+    /// Describes the path as an entry.
     fn describe(&mut self, path: &AbsPath) -> Result<Entry> {
         let meta = match self.fs.metadata(path, Follow::NoFollow) {
             Ok(meta) => meta,
@@ -316,6 +324,7 @@ impl Describer<'_> {
         Ok(entry)
     }
 
+    /// Reports whether the entry of the path is still known.
     fn is_known(&self, path: &AbsPath, meta: &FileMeta) -> bool {
         let current = meta.etag();
         self.request
@@ -380,6 +389,7 @@ impl Describer<'_> {
         }
     }
 
+    /// Adds the link information to the entry.
     fn add_link(&self, path: &AbsPath, entry: &mut Entry) {
         if entry.link_type.is_none() {
             return;
@@ -394,6 +404,7 @@ impl Describer<'_> {
         }
     }
 
+    /// Adds the location information to the entry.
     fn add_location(&self, path: &AbsPath, meta: &FileMeta, entry: &mut Entry) {
         if self.wants("volume") {
             entry.volume = self
@@ -421,6 +432,7 @@ impl Describer<'_> {
         }
     }
 
+    /// Adds the information about the content to the entry.
     fn add_content(
         &mut self,
         path: &AbsPath,
@@ -606,6 +618,7 @@ impl Whole {
     }
 }
 
+/// Applies the sniffed type to the entry.
 fn apply_sniffed(sniffed: &Sniffed, entry: &mut Entry) {
     entry.mime = Some(sniffed.mime.clone());
     entry.binary = Some(sniffed.binary);
@@ -616,6 +629,7 @@ fn apply_sniffed(sniffed: &Sniffed, entry: &mut Entry) {
     entry.line_ending = sniffed.line_ending.map(record_line_ending);
 }
 
+/// Applies the facts about the text to the entry.
 fn apply_facts(facts: &TextFacts, entry: &mut Entry) {
     entry.encoding = Some(facts.encoding.label.clone());
     entry.bom = Some(facts.encoding.bom);
@@ -623,6 +637,7 @@ fn apply_facts(facts: &TextFacts, entry: &mut Entry) {
     entry.lines = facts.lines;
 }
 
+/// Converts the facts about the text into a value.
 fn text_value(facts: &TextFacts) -> Value {
     let mut fields = Fields::new();
     fields.insert(
@@ -734,6 +749,7 @@ fn file_id_text(id: FileId) -> String {
     }
 }
 
+/// Computes the hash of the file.
 fn hash_file(fs: &dyn Fs, path: &AbsPath, algorithm: HashAlgorithm) -> Result<String> {
     let handle = fs.open_read(path)?;
     hash_reader(algorithm, handle)
@@ -807,6 +823,7 @@ fn summarize(statuses: &[GitPathStatus]) -> &'static str {
     }
 }
 
+/// Builds the notable entry of an unavailable source.
 fn source_unavailable(path: &AbsPath, detail: String) -> NotableEntry {
     NotableEntry {
         detail: Some(detail),
@@ -814,6 +831,7 @@ fn source_unavailable(path: &AbsPath, detail: String) -> NotableEntry {
     }
 }
 
+/// Returns the text of an enumeration or text value.
 fn enum_text(value: &Value) -> Option<&str> {
     match value {
         Value::Enum(text) | Value::Text(text) => Some(text),
@@ -821,6 +839,7 @@ fn enum_text(value: &Value) -> Option<&str> {
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(parameter: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -847,10 +866,12 @@ mod tests {
     use super::*;
     use crate::common::etag::etag_text;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Builds the arguments of the info command for the tests.
     fn args(paths: &[&str]) -> BoundArgs {
         let list = paths
             .iter()
@@ -866,6 +887,7 @@ mod tests {
         args.with(name, ArgValue::Value(value), false)
     }
 
+    /// Creates the list of group names for the tests.
     fn groups(names: &[&str]) -> Value {
         Value::List(
             names
@@ -875,6 +897,7 @@ mod tests {
         )
     }
 
+    /// Runs the command and returns the entries for the tests.
     fn entries(ctx: &ExecCtx, args: &BoundArgs) -> Result<Vec<Entry>> {
         let output = Info.execute(args, StageInput::none(), ctx)?;
         let StageData::Records(stream) = output.data else {
@@ -892,6 +915,7 @@ mod tests {
         tx.commit().unwrap();
     }
 
+    /// Returns the fields of the group of the entry for the tests.
     fn details_of(entry: &Entry, group: &str) -> Fields {
         match entry
             .details
@@ -903,6 +927,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: missing paths are entries that do not exist.
     #[test]
     fn missing_paths_are_entries_that_do_not_exist() {
         let test = TestContext::new();
@@ -918,6 +943,7 @@ mod tests {
         assert_eq!(found[2].exists, Some(true));
     }
 
+    /// Covers the case: files carry content fields and identity.
     #[test]
     fn files_carry_content_fields_and_identity() {
         // Owner and group are the numeric identifiers of a Unix host.
@@ -945,6 +971,7 @@ mod tests {
         assert_eq!(entry.details, None);
     }
 
+    /// Covers the case: account names come from the account tables.
     #[test]
     fn account_names_come_from_the_account_tables() {
         let test = TestContext::with_host(TestHost::linux());
@@ -968,6 +995,7 @@ mod tests {
         assert_eq!(entry.group.as_deref(), Some("staff (1000)"));
     }
 
+    /// Covers the case: windows entries take the account from the security identifier.
     #[test]
     fn windows_entries_take_the_account_from_the_security_identifier() {
         let test = TestContext::with_host(TestHost::windows());
@@ -979,6 +1007,7 @@ mod tests {
         assert_eq!(entry.group, None);
     }
 
+    /// Covers the case: dangling links exist without content fields.
     #[test]
     fn dangling_links_exist_without_content_fields() {
         let test = TestContext::new();
@@ -999,6 +1028,7 @@ mod tests {
         assert_eq!(entry.mime, None);
     }
 
+    /// Covers the case: links to files describe the target content.
     #[test]
     fn links_to_files_describe_the_target_content() {
         let test = TestContext::new();
@@ -1022,6 +1052,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: directories and special entries have no content fields.
     #[test]
     fn directories_and_special_entries_have_no_content_fields() {
         let test = TestContext::new();
@@ -1052,6 +1083,7 @@ mod tests {
         assert_eq!(describer.content_meta(&dir, &special), None);
     }
 
+    /// Covers the case: a fifo and a device node report their type and numbers.
     #[test]
     fn a_fifo_and_a_device_node_report_their_type_and_numbers() {
         let test = TestContext::new();
@@ -1074,6 +1106,7 @@ mod tests {
         assert_eq!(found[1].mode.as_deref(), Some("0660"));
     }
 
+    /// Covers the case: hashes use the requested algorithm.
     #[test]
     fn hashes_use_the_requested_algorithm() {
         let test = TestContext::new();
@@ -1100,6 +1133,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::UnknownValue);
     }
 
+    /// Covers the case: text details count lines and binary files are marked.
     #[test]
     fn text_details_count_lines_and_binary_files_are_marked() {
         let test = TestContext::new();
@@ -1127,6 +1161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown groups are rejected.
     #[test]
     fn unknown_groups_are_rejected() {
         let test = TestContext::new();
@@ -1136,6 +1171,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some("video"));
     }
 
+    /// Covers the case: known entries are reported unchanged without content fields.
     #[test]
     fn known_entries_are_reported_unchanged_without_content_fields() {
         let test = TestContext::new();
@@ -1159,6 +1195,7 @@ mod tests {
         assert!(ctx.take_notes().is_empty());
     }
 
+    /// Covers the case: narrow demand skips content reads.
     #[test]
     fn narrow_demand_skips_content_reads() {
         let test = TestContext::new();
@@ -1183,6 +1220,7 @@ mod tests {
         assert_eq!(entry.volume, None);
     }
 
+    /// Covers the case: extended attributes and acl are listed.
     #[test]
     fn extended_attributes_and_acl_are_listed() {
         let test = TestContext::new();
@@ -1240,6 +1278,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: macos acl text is split into entries.
     #[test]
     fn macos_acl_text_is_split_into_entries() {
         let extended = |acl: &[u8]| ExtendedMeta {
@@ -1265,6 +1304,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pdf and image details describe the document.
     #[test]
     fn pdf_and_image_details_describe_the_document() {
         let test = TestContext::new();
@@ -1327,6 +1367,7 @@ mod tests {
     }
 
     impl GitQueryService for FakeGit {
+        /// Returns the root of the repository for the tests.
         fn repo_root(&self, path: &Path) -> Result<Option<PathBuf>> {
             if self.fail {
                 return Err(Error::new(ErrorCode::Io, "index is unreadable"));
@@ -1337,6 +1378,7 @@ mod tests {
                 .then(|| root.as_path().to_path_buf()))
         }
 
+        /// Returns the status of the paths for the tests.
         fn status(&self, _root: &Path, paths: &[String]) -> Result<Vec<GitPathStatus>> {
             Ok(self
                 .statuses
@@ -1346,18 +1388,22 @@ mod tests {
                 .collect())
         }
 
+        /// Returns the changed files for the tests.
         fn changed_files(&self, _root: &Path, _against: Option<&str>) -> Result<Vec<String>> {
             Ok(Vec::new())
         }
 
+        /// Returns no tracked files for the tests.
         fn tracked_files(&self, _root: &Path) -> Result<Vec<String>> {
             Ok(Vec::new())
         }
 
+        /// Reports that no path is ignored for the tests.
         fn is_ignored(&self, _root: &Path, _path: &str) -> Result<bool> {
             Ok(false)
         }
 
+        /// Returns the history of the file for the tests.
         fn file_history(
             &self,
             _root: &Path,
@@ -1368,6 +1414,7 @@ mod tests {
         }
     }
 
+    /// Creates the status of the path for the tests.
     fn status(path: &str, index: GitChange, worktree: GitChange) -> GitPathStatus {
         GitPathStatus {
             path: path.to_owned(),
@@ -1377,6 +1424,7 @@ mod tests {
         }
     }
 
+    /// Returns the entries of the paths with the fake repository for the tests.
     fn git_entries(git: FakeGit, paths: &[&str]) -> Vec<Entry> {
         let test = TestContext::new().with_services(Services::new().with_git_query(Arc::new(git)));
         for path in paths {
@@ -1385,10 +1433,12 @@ mod tests {
         entries(&test.ctx(), &with(args(paths), DETAILS, groups(&["git"]))).unwrap()
     }
 
+    /// Returns the git state of the entry for the tests.
     fn git_state(entry: &Entry) -> Option<Value> {
         details_of(entry, "git").get("status").cloned()
     }
 
+    /// Covers the case: git details give the repository state.
     #[test]
     fn git_details_give_the_repository_state() {
         let git = FakeGit {
@@ -1419,6 +1469,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing or failing services leave the groups out.
     #[test]
     fn missing_or_failing_services_leave_the_groups_out() {
         let test = TestContext::new().with_services(Services::new());
@@ -1454,6 +1505,7 @@ mod tests {
         assert_eq!(failing[0].details, None);
     }
 
+    /// Covers the case: known and details need values of the right type.
     #[test]
     fn known_and_details_need_values_of_the_right_type() {
         let test = TestContext::new();
@@ -1477,12 +1529,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: relative link targets keep their components.
     #[test]
     fn relative_link_targets_keep_their_components() {
         assert_eq!(link_text(Path::new("./a/../b")).as_str(), "./a/../b");
         assert_eq!(link_text(Path::new("a/b")).as_str(), "a/b");
     }
 
+    /// Covers the case: a link target that is not valid unicode keeps its bytes.
     #[cfg(unix)]
     #[test]
     fn a_link_target_that_is_not_valid_unicode_keeps_its_bytes() {
@@ -1502,6 +1556,7 @@ mod tests {
         assert_eq!(raw_link_bytes(Path::new("../a.so")), None);
     }
 
+    /// Covers the case: helpers format identifiers and values.
     #[test]
     fn helpers_format_identifiers_and_values() {
         assert_eq!(
