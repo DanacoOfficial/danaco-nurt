@@ -321,9 +321,9 @@ fn xdg_default(section: &str, name: &str, env: &GitEnv) -> Option<PathBuf> {
 ///
 /// # Errors
 ///
-/// Fails with `E_GIT_UNSUPPORTED` for `extensions.refStorage=reftable`, for
-/// `extensions.compatObjectFormat` and for extensions the implementation
-/// does not know.
+/// Fails with `E_GIT_UNSUPPORTED` for a reference storage other than `files`
+/// and `reftable`, for `extensions.compatObjectFormat` and for extensions the
+/// implementation does not know.
 pub fn check_extensions(config: &gix::config::File) -> Result<(), Error> {
     let Some(sections) = config.sections_by_name("extensions") else {
         return Ok(());
@@ -333,10 +333,11 @@ pub fn check_extensions(config: &gix::config::File) -> Result<(), Error> {
             let lower = name.to_ascii_lowercase();
             let value = section.body().value(&name).unwrap_or_default();
             if lower == "refstorage" {
-                if !value.eq_ignore_ascii_case(b"files") {
+                if !value.eq_ignore_ascii_case(b"files") && !value.eq_ignore_ascii_case(b"reftable")
+                {
                     return Err(error::unsupported(
                         &format!("extensions.refStorage={value}"),
-                        "only the files reference backend is implemented",
+                        "only the files and reftable reference backends are implemented",
                     ));
                 }
                 continue;
@@ -505,14 +506,13 @@ mod tests {
     }
 
     #[test]
-    fn reftable_is_rejected() {
+    fn reftable_is_accepted_and_another_storage_rejected() {
         let config = parse("[extensions]\n\trefStorage = reftable\n");
-        let error = check_extensions(&config).expect_err("reftable is unsupported");
+        assert!(check_extensions(&config).is_ok());
+        let other = parse("[extensions]\n\trefStorage = sqlite\n");
+        let error = check_extensions(&other).expect_err("sqlite is unsupported");
         assert_eq!(error.code, nurt_contracts::error::ErrorCode::GitUnsupported);
-        assert_eq!(
-            error.found.as_deref(),
-            Some("extensions.refStorage=reftable")
-        );
+        assert_eq!(error.found.as_deref(), Some("extensions.refStorage=sqlite"));
     }
 
     #[test]

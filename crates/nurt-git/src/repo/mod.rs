@@ -36,6 +36,8 @@ use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
 
 use self::env::GitEnv;
+use self::error::DEFAULT_COMMAND;
+use crate::reftable::shadow::Shadow;
 
 /// Largest number of nearby repositories offered when a path is not inside
 /// a repository.
@@ -51,6 +53,9 @@ pub struct GitRepo {
     env: GitEnv,
     ctx: ExecCtx,
     outer: gix::config::File,
+    /// Shadow view of a repository with the reftable storage; it is dropped
+    /// after `repo`, which writes the changes of the references back.
+    _shadow: Option<Shadow>,
 }
 
 impl std::fmt::Debug for GitRepo {
@@ -112,17 +117,43 @@ impl GitRepo {
         Self::finish(repo, ctx)
     }
 
-    fn finish(mut repo: gix::Repository, ctx: &ExecCtx) -> Result<Self, Error> {
+    /// A repository with the reftable storage is opened again through its
+    /// shadow, a directory that the library reads as a repository with files
+    /// storage; any other repository is returned as it is.
+    fn through_shadow(repo: gix::Repository) -> Result<(gix::Repository, Option<Shadow>), Error> {
+        let reftable = repo
+            .config_snapshot()
+            .string("extensions.refStorage")
+            .is_some_and(|value| value.to_string().eq_ignore_ascii_case("reftable"));
+        if !reftable {
+            return Ok((repo, None));
+        }
+        if repo.git_dir() != repo.common_dir() {
+            return Err(error::unsupported(
+                "extensions.refStorage=reftable",
+                "a linked working tree of a repository with the reftable storage is not implemented",
+            ));
+        }
+        let shadow = Shadow::create(repo.git_dir())?;
+        let mut overrides: Vec<String> = config::OPEN_OVERRIDES
+            .iter()
+            .map(|value| (*value).to_owned())
+            .collect();
+        if let Some(work_dir) = repo.workdir() {
+            overrides.push(format!("core.worktree={}", work_dir.display()));
+        }
+        let options = open_options().config_overrides(overrides);
+        let opened = gix::open_opts(shadow.dir(), options)
+            .map_err(|_| error::not_repository(repo.git_dir(), &[], DEFAULT_COMMAND))?;
+        Ok((opened, Some(shadow)))
+    }
+
+    fn finish(repo: gix::Repository, ctx: &ExecCtx) -> Result<Self, Error> {
         let env = GitEnv::from_host(ctx.host());
+        let (mut repo, shadow) = Self::through_shadow(repo)?;
         {
             let local = repo.config_snapshot();
             config::check_extensions(&local)?;
-        }
-        if repo.common_dir().join("reftable").is_dir() {
-            return Err(error::unsupported(
-                "extensions.refStorage=reftable",
-                "only the files reference backend is implemented",
-            ));
         }
         let head = repo.head_name().ok().flatten();
         let outer =
@@ -145,6 +176,7 @@ impl GitRepo {
             env,
             ctx: ctx.clone(),
             outer,
+            _shadow: shadow,
         })
     }
 

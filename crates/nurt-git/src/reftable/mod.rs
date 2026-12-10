@@ -21,7 +21,10 @@
 pub(crate) mod block;
 pub(crate) mod codec;
 pub(crate) mod model;
+pub(crate) mod reflog;
+pub(crate) mod shadow;
 pub(crate) mod stack;
+mod sync;
 pub(crate) mod table;
 pub(crate) mod write;
 
