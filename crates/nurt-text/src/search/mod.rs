@@ -69,6 +69,7 @@
 mod emit;
 mod error;
 mod hit;
+mod options;
 mod pattern;
 mod reader;
 mod scan;
@@ -84,157 +85,11 @@ use nurt_contracts::record::RegexEngine;
 
 pub use self::error::SearchError;
 pub use self::hit::{Captures, ContextLine, Group, Hit, Match, Summary};
+pub use self::options::{DEFAULT_MAX_LINE, SearchOptions};
 pub use self::pattern::{DEFAULT_BACKTRACK_LIMIT, Pattern, regex_crosses_lines};
 
 use self::pattern::{CompileSettings, PatternSet};
 use self::scan::{line_end, line_start};
-
-/// Default number of characters after which a line is shortened.
-pub const DEFAULT_MAX_LINE: usize = 500;
-
-/// Options of a search.
-///
-/// The defaults are those of the `search` command: case-sensitive, no
-/// context, lines shortened after [`DEFAULT_MAX_LINE`] characters, no limit
-/// of hits.
-///
-/// # Examples
-///
-/// ```
-/// use nurt_text::search::SearchOptions;
-///
-/// let options = SearchOptions::new().case_sensitive(false).whole_word(true).context(2).max_per_file(Some(10));
-/// # let _ = options;
-/// ```
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SearchOptions {
-    case_sensitive: bool,
-    whole_word: bool,
-    multiline: bool,
-    invert: bool,
-    only_matching: bool,
-    before: usize,
-    after: usize,
-    max_line: Option<usize>,
-    max_per_file: Option<u64>,
-    backtrack_limit: usize,
-}
-
-impl Default for SearchOptions {
-    fn default() -> Self {
-        Self {
-            case_sensitive: true,
-            whole_word: false,
-            multiline: false,
-            invert: false,
-            only_matching: false,
-            before: 0,
-            after: 0,
-            max_line: Some(DEFAULT_MAX_LINE),
-            max_per_file: None,
-            backtrack_limit: DEFAULT_BACKTRACK_LIMIT,
-        }
-    }
-}
-
-impl SearchOptions {
-    /// Options with the defaults of the `search` command.
-    #[must_use]
-    pub fn new() -> Self {
-        Self::default()
-    }
-
-    /// Whether letter case is significant; `false` folds case by Unicode
-    /// rules for every pattern.
-    #[must_use]
-    pub const fn case_sensitive(mut self, yes: bool) -> Self {
-        self.case_sensitive = yes;
-        self
-    }
-
-    /// Whether a match must not be preceded or followed by a word
-    /// character (a Unicode letter, digit, mark or connector punctuation).
-    #[must_use]
-    pub const fn whole_word(mut self, yes: bool) -> Self {
-        self.whole_word = yes;
-        self
-    }
-
-    /// Whether a match may cross line breaks; a hit is then the block of
-    /// lines covered by matches that touch each other.
-    #[must_use]
-    pub const fn multiline(mut self, yes: bool) -> Self {
-        self.multiline = yes;
-        self
-    }
-
-    /// Whether the hits are the lines without a match.
-    #[must_use]
-    pub const fn invert(mut self, yes: bool) -> Self {
-        self.invert = yes;
-        self
-    }
-
-    /// Whether `max_per_file` counts matches instead of hits; the caller
-    /// shows the matched text instead of the line.
-    #[must_use]
-    pub const fn only_matching(mut self, yes: bool) -> Self {
-        self.only_matching = yes;
-        self
-    }
-
-    /// Number of lines shown before and after each hit.
-    #[must_use]
-    pub const fn context(self, lines: usize) -> Self {
-        self.before(lines).after(lines)
-    }
-
-    /// Number of lines shown before each hit.
-    #[must_use]
-    pub const fn before(mut self, lines: usize) -> Self {
-        self.before = lines;
-        self
-    }
-
-    /// Number of lines shown after each hit.
-    #[must_use]
-    pub const fn after(mut self, lines: usize) -> Self {
-        self.after = lines;
-        self
-    }
-
-    /// Number of characters after which [`Hit::text`] and
-    /// [`ContextLine::text`] shorten a line; 0 keeps every line whole.
-    #[must_use]
-    pub const fn max_line(mut self, characters: usize) -> Self {
-        self.max_line = if characters == 0 {
-            None
-        } else {
-            Some(characters)
-        };
-        self
-    }
-
-    /// Largest number of hits, or of matches with `only_matching`, passed
-    /// to the sink; `None` or `Some(0)` for no limit, as `max_line(0)` and the
-    /// parameter `max_per_file` of the command `search`.
-    #[must_use]
-    pub const fn max_per_file(mut self, limit: Option<u64>) -> Self {
-        self.max_per_file = match limit {
-            Some(0) => None,
-            other => other,
-        };
-        self
-    }
-
-    /// Step limit of the backtracking engine for one search of a line, or
-    /// of the whole text with `multiline`.
-    #[must_use]
-    pub const fn backtrack_limit(mut self, steps: usize) -> Self {
-        self.backtrack_limit = steps;
-        self
-    }
-}
 
 /// Compiled patterns with the options of a search.
 ///
@@ -272,6 +127,8 @@ impl Searcher {
     /// assert_eq!(searcher.engine(1), Some(RegexEngine::Backtracking));
     /// # Ok::<(), nurt_text::search::SearchError>(())
     /// ```
+    ///
+    /// The example compiles a literal that uses the linear engine and a pattern with a back-reference that needs the backtracking engine.
     pub fn new(patterns: &[Pattern], options: SearchOptions) -> Result<Self, SearchError> {
         let settings = CompileSettings {
             case_insensitive: !options.case_sensitive,
@@ -322,6 +179,8 @@ impl Searcher {
     /// assert_eq!(seen, [(1, "b".to_owned(), 1)]);
     /// # Ok::<(), nurt_text::search::SearchError>(())
     /// ```
+    ///
+    /// The example reports one hit of a line with one line of context before it and after it.
     pub fn search_slice<F>(&self, haystack: &[u8], sink: F) -> Summary
     where
         F: FnMut(&Hit<'_>) -> ControlFlow<()>,
