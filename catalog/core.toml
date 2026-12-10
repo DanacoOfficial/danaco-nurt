@@ -1266,7 +1266,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
@@ -1336,7 +1336,7 @@ summary = "Target directory, created when missing."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
 summary = "Behaviour when the target file exists."
@@ -1529,8 +1529,8 @@ summary = "File types by extension of the files in a directory of path, such as 
 [[command.param]]
 name = "hidden"
 type = "bool"
-default = "true"
-summary = "Include hidden files of a directory of path."
+default = "false"
+summary = "Include hidden files and the directories of version control of a directory of path."
 
 [[command.param]]
 name = "gitignore"
@@ -2465,6 +2465,16 @@ name = "full_lines"
 type = "bool"
 default = "false"
 summary = "Read the lines of the last shown part that were cut, whole."
+
+[[command]]
+name = "context"
+category = "source"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["none"]
+output = ["map"]
+summary = "Summarize the facts of the session: the last result, the files changed, the calls that failed and the jobs that run."
 
 [[command]]
 name = "undo"

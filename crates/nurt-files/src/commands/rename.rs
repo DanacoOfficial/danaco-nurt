@@ -20,7 +20,9 @@
 //!
 //! In the source form a derived name (`pattern` and `with`) applied to a
 //! directory `path` renames the files the directory holds, found as `replace`
-//! finds them: `glob`, `file_type`, `hidden` and `gitignore` select them. A
+//! finds them: `glob`, `file_type`, `hidden` and `gitignore` select them;
+//! without `hidden` the walk skips hidden entries and the directories of
+//! version control, such as `.git`. A
 //! directory named with `to` is renamed itself. A call that renames no entry
 //! because there is no target, or no name holds the pattern, fails with
 //! `E_NO_MATCH` unless `on_missing` is `skip`.
@@ -34,6 +36,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow};
 use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
+use nurt_contracts::services::ExcludePreset;
 use nurt_contracts::stage::{
     ArgValue, BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
     StageDescriptor, StageImpl, StageInput,
@@ -62,6 +65,7 @@ const PATTERN: &str = "pattern";
 const WITH: &str = "with";
 const GLOB: &str = "glob";
 const FILE_TYPE: &str = "file_type";
+const HIDDEN: &str = "hidden";
 const ON_MISSING: &str = "on_missing";
 
 /// Default of `glob`: every file.
@@ -453,7 +457,7 @@ fn walk_directories(sources: Vec<Source>, args: &BoundArgs, ctx: &ExecCtx) -> Re
         globs.push(DEFAULT_GLOB.to_owned());
     }
     let file_types = text_list(args, FILE_TYPE)?;
-    let filters = params::walk_filters(args)?;
+    let filters = directory_filters(args)?;
     let mut seen = HashSet::new();
     let mut expanded = Vec::with_capacity(sources.len());
     for source in sources {
@@ -492,6 +496,19 @@ fn walk_directories(sources: Vec<Source>, args: &BoundArgs, ctx: &ExecCtx) -> Re
         }
     }
     Ok(expanded)
+}
+
+/// The walk filters of the source form. Without a `hidden` given by the
+/// program the walk skips hidden entries and the directories of version
+/// control, so that a pattern never renames the objects of a repository;
+/// `hidden: true` walks everything.
+fn directory_filters(args: &BoundArgs) -> Result<params::WalkFilters> {
+    let mut filters = params::walk_filters(args)?;
+    if !args.is_given(HIDDEN) {
+        filters.hidden = false;
+        filters.exclude_presets.push(ExcludePreset::Vcs);
+    }
+    Ok(filters)
 }
 
 fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
@@ -1011,6 +1028,33 @@ mod tests {
         assert!(test.fs().exists(&abs("/img/a.png")));
         assert!(test.fs().exists(&abs("/img/deep/c.png")));
         assert!(test.fs().exists(&abs("/img/a_old.txt")));
+    }
+
+    /// Checks that the directory form skips `.git` and other hidden entries
+    /// unless `hidden: true` is given.
+    #[test]
+    fn a_directory_walk_skips_hidden_entries_unless_hidden_is_given() {
+        let build = || {
+            let test = TestContext::new();
+            let root = dir(&test, "/repo");
+            file(&test, "/repo/a_old.txt", b"a");
+            file(&test, "/repo/.git/objects/b_old", b"b");
+            file(&test, "/repo/.cache/c_old", b"c");
+            let call =
+                by_pattern(Value::Text("_old".to_owned()), "").with(PATH, path_arg(&root), false);
+            (test, call)
+        };
+        let (test, call) = build();
+        run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/repo/a.txt")));
+        assert!(test.fs().exists(&abs("/repo/.git/objects/b_old")));
+        assert!(test.fs().exists(&abs("/repo/.cache/c_old")));
+
+        let (test, call) = build();
+        let call = call.with(HIDDEN, ArgValue::Value(Value::Bool(true)), false);
+        run(&Rename, &test, &call, None).unwrap();
+        assert!(test.fs().exists(&abs("/repo/.git/objects/b")));
+        assert!(test.fs().exists(&abs("/repo/.cache/c")));
     }
 
     #[test]

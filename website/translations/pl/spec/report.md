@@ -306,9 +306,11 @@ wierszem; liczniki i fakty o wywołaniu stoją na końcu:
    pomijane. Wiersz `digest` jest zapisywany tylko wtedy, gdy wiersze są pomijane, i
    zastępuje rozmiary. Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi
    w całości (wpis nie ma ścieżki, liczby ani szczegółu, a wiersz nazywa jego kod po
-   `warn:` albo mówi `nothing matched`), a uwaga `detection_scope` jest zapisywana przy
-   `normal` tylko wtedy, gdy uruchomienie zmieniło pliki, które zaobserwowano.
-   Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
+   `warn:` albo mówi `nothing matched`), a uwagi o ważności `info`, które tylko podają
+   kontekst uruchomienia, `detection_scope` i `post_stages_deferred`, są zapisywane
+   tylko przy `detailed`; uwaga `detection_scope`, która wymaga działania (wykrywanie
+   pominięto, ważność `notice`, albo skan przerwano, ważność `warning`), jest
+   zapisywana przy każdej szczegółowości. Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
    cwd=<directory>` jest zapisywany przy `detailed` tylko wtedy, gdy katalogiem jest
    `base`. Szczegóły błędu, które powtarzają pola uruchomienia (`command`, `pid`,
    `exit_code`, `elapsed` i podobne), są zapisywane tylko przy `detailed`.

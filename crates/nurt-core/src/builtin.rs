@@ -419,6 +419,7 @@ impl ReadStage for Next {
 pub(crate) fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(Evaluate))?;
     registrar.register(Arc::new(Eval))?;
+    registrar.register(Arc::new(crate::context_stage::Context))?;
     registrar.register(crate::ask::stage())?;
     registrar.register(Arc::new(HelpStage::embedded()))?;
     registrar.register(Arc::new(Describe))?;
