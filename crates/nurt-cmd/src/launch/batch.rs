@@ -131,6 +131,7 @@ mod tests {
     /// run one at a time.
     static SERIAL: Mutex<()> = Mutex::new(());
 
+    /// Runs the batch file after an interrupt with the answer and returns its output, status and the flag of the interrupt.
     fn run_after_interrupt(answer: &str) -> (String, i32, bool) {
         let _serial = SERIAL
             .lock()
@@ -144,6 +145,7 @@ mod tests {
         (captured.stdout.text(), result.exit_code, result.exited)
     }
 
+    /// Covers the case: answer y ends the batch file with the code of ctrl c.
     #[test]
     fn answer_y_ends_the_batch_file_with_the_code_of_ctrl_c() {
         let (out, code, exited) = run_after_interrupt("y\r\n");
@@ -152,6 +154,7 @@ mod tests {
         assert!(!exited);
     }
 
+    /// Covers the case: answer n continues the batch file.
     #[test]
     fn answer_n_continues_the_batch_file() {
         let (out, code, _) = run_after_interrupt("N\r\n");
@@ -159,6 +162,7 @@ mod tests {
         assert_eq!(code, 0);
     }
 
+    /// Covers the case: another answer asks again and the end of input means yes.
     #[test]
     fn another_answer_asks_again_and_the_end_of_input_means_yes() {
         let (out, code, _) = run_after_interrupt("maybe\r\n");
@@ -166,6 +170,7 @@ mod tests {
         assert_eq!(code, os::STATUS_CONTROL_C_EXIT);
     }
 
+    /// Covers the case: without ctrl c the batch file runs without a prompt.
     #[test]
     fn without_ctrl_c_the_batch_file_runs_without_a_prompt() {
         let _serial = SERIAL
@@ -178,6 +183,7 @@ mod tests {
         assert_eq!(captured.stdout.text(), "first\r\n");
     }
 
+    /// Covers the case: a command line does not ask after ctrl c.
     #[test]
     fn a_command_line_does_not_ask_after_ctrl_c() {
         let _serial = SERIAL

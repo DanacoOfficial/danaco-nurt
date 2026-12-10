@@ -89,18 +89,21 @@ pub(crate) fn path(interpreter: &mut Interpreter, invocation: &Invocation<'_>) -
 mod tests {
     use super::*;
 
+    /// Covers the case: prompt keeps everything after the first blank.
     #[test]
     fn prompt_keeps_everything_after_the_first_blank() {
         assert_eq!(prompt_value(" $P$G "), "$P$G ");
         assert_eq!(prompt_value(""), "");
     }
 
+    /// Covers the case: path accepts the equals form.
     #[test]
     fn path_accepts_the_equals_form() {
         assert_eq!(path_value("=C:\\bin"), Some("C:\\bin"));
         assert_eq!(path_value(" C:\\bin;D:\\tools"), Some("C:\\bin;D:\\tools"));
     }
 
+    /// Covers the case: path without a value has none.
     #[test]
     fn path_without_a_value_has_none() {
         assert_eq!(path_value(""), None);

@@ -205,6 +205,7 @@ pub(crate) fn break_command(interpreter: &mut Interpreter, _invocation: &Invocat
 mod tests {
     use super::*;
 
+    /// Creates the volume information for the tests.
     fn info(label: &str, serial: u32) -> VolumeInfo {
         VolumeInfo {
             label: label.to_owned(),
@@ -212,6 +213,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: banner names the system and a four part version.
     #[test]
     fn banner_names_the_system_and_a_four_part_version() {
         let banner = version_banner();
@@ -219,27 +221,32 @@ mod tests {
         assert!(banner.ends_with(".0]"));
     }
 
+    /// Covers the case: drive comes from the operand.
     #[test]
     fn drive_comes_from_the_operand() {
         assert_eq!(volume_drive("d:", "C:\\work"), Ok(Some('D')));
     }
 
+    /// Covers the case: drive comes from the directory without an operand.
     #[test]
     fn drive_comes_from_the_directory_without_an_operand() {
         assert_eq!(volume_drive("", "c:\\work"), Ok(Some('C')));
     }
 
+    /// Covers the case: no drive in a directory without one.
     #[test]
     fn no_drive_in_a_directory_without_one() {
         assert_eq!(volume_drive("", "/home/user"), Ok(None));
     }
 
+    /// Covers the case: operand that is not a drive is an error.
     #[test]
     fn operand_that_is_not_a_drive_is_an_error() {
         assert_eq!(volume_drive("abc", "C:\\"), Err(()));
         assert_eq!(volume_drive("C:\\dir", "C:\\"), Err(()));
     }
 
+    /// Covers the case: labelled volume is named.
     #[test]
     fn labelled_volume_is_named() {
         let lines = volume_lines('C', &info("System", 0x1234_ABCD));
@@ -247,6 +254,7 @@ mod tests {
         assert_eq!(lines[1], " Volume Serial Number is 1234-ABCD");
     }
 
+    /// Covers the case: volume without label has no label.
     #[test]
     fn volume_without_label_has_no_label() {
         let lines = volume_lines('E', &info("", 0x0000_00AB));

@@ -34,6 +34,7 @@ pub(crate) fn trim_arguments(arguments: &str) -> &str {
     windows,
     allow(dead_code, reason = "Windows passes the arguments as written")
 )]
+/// Splits the text into words.
 pub(crate) fn split_words(text: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
@@ -82,6 +83,7 @@ pub(crate) fn first_word(text: &str) -> (&str, &str) {
 mod tests {
     use super::*;
 
+    /// Covers the case: quotes are removed from the program name.
     #[test]
     fn quotes_are_removed_from_the_program_name() {
         assert_eq!(
@@ -91,6 +93,7 @@ mod tests {
         assert_eq!(program_name("plain"), "plain");
     }
 
+    /// Covers the case: blanks separate words and quotes group them.
     #[test]
     fn blanks_separate_words_and_quotes_group_them() {
         assert_eq!(
@@ -99,11 +102,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: an empty pair of quotes is an empty word.
     #[test]
     fn an_empty_pair_of_quotes_is_an_empty_word() {
         assert_eq!(split_words("a \"\" b"), vec!["a", "", "b"]);
     }
 
+    /// Covers the case: backslashes are ordinary characters.
     #[test]
     fn backslashes_are_ordinary_characters() {
         assert_eq!(
@@ -112,12 +117,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: no text has no words.
     #[test]
     fn no_text_has_no_words() {
         assert!(split_words("").is_empty());
         assert!(split_words("  \t ").is_empty());
     }
 
+    /// Covers the case: the first word keeps its quotes.
     #[test]
     fn the_first_word_keeps_its_quotes() {
         assert_eq!(first_word("  \"a b\" c d"), ("\"a b\"", " c d"));
@@ -125,6 +132,7 @@ mod tests {
         assert_eq!(first_word(""), ("", ""));
     }
 
+    /// Covers the case: leading blanks of the arguments are dropped.
     #[test]
     fn leading_blanks_of_the_arguments_are_dropped() {
         assert_eq!(trim_arguments(" \t-x y"), "-x y");

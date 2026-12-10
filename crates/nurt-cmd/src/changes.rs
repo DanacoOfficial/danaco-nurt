@@ -101,10 +101,12 @@ pub trait FileChanges: Send + Sync {
 pub struct DirectChanges;
 
 impl FileChanges for DirectChanges {
+    /// Creates the directory with its parents.
     fn create_directory(&self, path: &Path) -> io::Result<()> {
         std::fs::create_dir_all(path)
     }
 
+    /// Removes the directory, with its content when recursive.
     fn remove_directory(&self, path: &Path, recursive: bool) -> io::Result<()> {
         if recursive {
             std::fs::remove_dir_all(path)
@@ -113,22 +115,27 @@ impl FileChanges for DirectChanges {
         }
     }
 
+    /// Removes the file.
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         std::fs::remove_file(path)
     }
 
+    /// Writes the content to the file.
     fn write_file(&self, target: &Path, content: &[u8]) -> io::Result<()> {
         std::fs::write(target, content)
     }
 
+    /// Copies the file.
     fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
         std::fs::copy(source, target).map(|_| ())
     }
 
+    /// Renames the path.
     fn rename(&self, source: &Path, target: &Path) -> io::Result<()> {
         std::fs::rename(source, target)
     }
 
+    /// Creates the link of the given kind.
     fn create_link(&self, link: &Path, target: &Path, kind: LinkKind) -> io::Result<()> {
         if kind == LinkKind::Hard {
             return std::fs::hard_link(target, link);
@@ -137,11 +144,13 @@ impl FileChanges for DirectChanges {
     }
 }
 
+/// Creates a symbolic link on a Unix system, where all kinds are the same.
 #[cfg(unix)]
 fn symbolic_link(link: &Path, target: &Path, _kind: LinkKind) -> io::Result<()> {
     std::os::unix::fs::symlink(target, link)
 }
 
+/// Creates a symbolic link or a junction on Windows, depending on the kind.
 #[cfg(windows)]
 fn symbolic_link(link: &Path, target: &Path, kind: LinkKind) -> io::Result<()> {
     match kind {
@@ -152,6 +161,7 @@ fn symbolic_link(link: &Path, target: &Path, kind: LinkKind) -> io::Result<()> {
     }
 }
 
+/// Reports that links are not supported on this platform.
 #[cfg(not(any(unix, windows)))]
 fn symbolic_link(_link: &Path, _target: &Path, _kind: LinkKind) -> io::Result<()> {
     Err(io::Error::from(io::ErrorKind::Unsupported))
@@ -162,6 +172,7 @@ fn symbolic_link(_link: &Path, _target: &Path, _kind: LinkKind) -> io::Result<()
 mod tests {
     use super::*;
 
+    /// Covers the case: direct changes create copy rename and remove.
     #[test]
     fn direct_changes_create_copy_rename_and_remove() {
         let directory = tempfile::tempdir().unwrap();

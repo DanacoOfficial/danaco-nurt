@@ -88,6 +88,7 @@ mod imp {
     }
 
     impl Drop for OpenGuard {
+        /// Closes the clipboard when the guard is dropped.
         fn drop(&mut self) {
             // SAFETY: the guard exists only while this task has the clipboard
             // open, so closing it is valid; a failure leaves nothing to undo.
@@ -146,6 +147,7 @@ mod imp {
     }
 
     impl Drop for Block {
+        /// Frees the global memory when the handle is dropped.
         fn drop(&mut self) {
             // SAFETY: the handle is a live allocation that the clipboard did
             // not take over, because ownership passes only after success.

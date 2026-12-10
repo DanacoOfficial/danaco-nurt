@@ -32,6 +32,7 @@ struct HandleReader<'a> {
 }
 
 impl Read for HandleReader<'_> {
+    /// Reads bytes from the input of the native command.
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         match self.io.read_some(self.handle, buffer) {
             Err(error) if error.kind() == io::ErrorKind::BrokenPipe => Ok(0),
@@ -47,11 +48,13 @@ struct HandleWriter<'a> {
 }
 
 impl Write for HandleWriter<'_> {
+    /// Writes bytes to the output of the native command.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         self.io.write_bytes(self.handle, buffer)?;
         Ok(buffer.len())
     }
 
+    /// Does nothing, because the output is not buffered.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
@@ -111,6 +114,7 @@ pub(super) fn try_run(
 mod tests {
     use super::*;
 
+    /// Covers the case: bare names are replaced and paths are not.
     #[test]
     fn bare_names_are_replaced_and_paths_are_not() {
         assert!(is_bare_name("find"));

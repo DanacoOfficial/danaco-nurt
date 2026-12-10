@@ -138,6 +138,7 @@ pub enum ExpansionError {
 }
 
 impl fmt::Display for ExpansionError {
+    /// Writes the description of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::LineTooLong => formatter.write_str(LINE_TOO_LONG),

@@ -104,10 +104,12 @@ struct EnvironmentVariables<'a> {
 }
 
 impl ArithVariables for EnvironmentVariables<'_> {
+    /// Returns the value of the variable as text.
     fn get(&self, name: &str) -> Option<String> {
         self.environment.lookup(name, self.dynamic)
     }
 
+    /// Sets the variable to the number.
     fn set(&mut self, name: &str, value: i32) {
         self.environment.set(name, &value.to_string()).ok();
     }

@@ -56,6 +56,7 @@ use crate::limits::{MAX_LINE_LENGTH, utf16_length};
 ///     "100%"
 /// );
 /// ```
+/// The example shows the use of `expand_delayed`.
 pub fn expand_delayed(
     text: &str,
     environment: &Environment,

@@ -110,6 +110,7 @@ fn value_of(attached: Option<String>, rest: &mut std::slice::Iter<'_, String>) -
     attached.or_else(|| rest.next().cloned())
 }
 
+/// Parses the number from the text.
 fn parse_number(value: &str) -> Option<u64> {
     if value.is_empty() || !value.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
@@ -117,6 +118,7 @@ fn parse_number(value: &str) -> Option<u64> {
     value.parse().ok()
 }
 
+/// Parses the arguments of the sort command.
 fn parse(args: &[String]) -> Result<Parsed, String> {
     let mut options = Options {
         reverse: false,
@@ -177,6 +179,7 @@ fn parse(args: &[String]) -> Result<Parsed, String> {
     Ok(Parsed::Sort(options))
 }
 
+/// Returns the message of the error of the input.
 fn io_message(error: &std::io::Error, missing: &'static str) -> &'static str {
     match error.kind() {
         ErrorKind::NotFound => missing,
