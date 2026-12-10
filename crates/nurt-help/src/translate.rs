@@ -576,6 +576,9 @@ pub fn notable_text(code: Notable) -> Option<&'static str> {
         Notable::DeprecatedShell => {
             "uruchomiono powłokę (parametr shell albo bash -c, sh -c, pwsh -Command, cmd /C); ta postać pozostaje tylko dla zgodności, a szczegół podaje program Nurt, który ją zastępuje"
         }
+        Notable::SessionConclusion => {
+            "wniosek łączący wynik z faktami sesji, na przykład przebieg dłuższy niż poprzedni; szczegół to zdanie, a po `; next: ` program następnego kroku"
+        }
         _ => return None,
     })
 }

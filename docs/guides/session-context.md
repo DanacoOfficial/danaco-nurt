@@ -49,6 +49,26 @@ that the session changed last, and the text of the result starts with the line
 session that changed no file, keeps the error `E_MISSING_PARAM`. The base
 directory of the session is the one that `session` set.
 
+## Conclusions from the facts
+
+A call joins its result with the facts that the session kept before it, by
+rules and without a model of language:
+
+- A failed call names the same error as an earlier call (`@failed |> first 5`),
+  a file of the error that the session changed (`session.changes path: "…"
+  diff: true`), and, for a run, a test run or a check, the change that
+  precedes the failure. The files of the error are the files in its text and
+  the files that a known tool names in `exec.diagnostics.first[].file`, so a
+  failed test is tied to the file that the session changed in call N. The
+  sentences are the detail `conclusions` of the error and the programs are its
+  `next_steps`.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session, and at least 2 s, gets the entry
+  `session_conclusion` of `notable`: `detail` is the sentence, and after
+  `; next: ` it holds the program of the next step, `session.changes diff:
+  true` when files changed between the two runs and `context` otherwise. The
+  facts keep the durations of the last 20 runs (`timings`).
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

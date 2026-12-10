@@ -572,6 +572,10 @@ pub enum Notable {
     /// compatibility; `detail` names the program of Nurt that replaces it
     /// when the translation of the line has one.
     DeprecatedShell,
+    /// A conclusion that joins the result with the facts of its session, for
+    /// example a run that took longer than the one before it; `detail` is the
+    /// sentence and, after `; next: `, the program of the next step.
+    SessionConclusion,
 }
 
 impl Notable {
@@ -678,6 +682,7 @@ impl Notable {
         Self::LowSpace,
         Self::NativeFallback,
         Self::DeprecatedShell,
+        Self::SessionConclusion,
     ];
 
     /// Returns the stable code, as written in JSON.
@@ -789,6 +794,7 @@ impl Notable {
             Self::LowSpace => "low_space",
             Self::NativeFallback => "native_fallback",
             Self::DeprecatedShell => "deprecated_shell",
+            Self::SessionConclusion => "session_conclusion",
         }
     }
 
@@ -900,6 +906,7 @@ impl Notable {
             | Self::UpstreamSet
             | Self::Signed
             | Self::PackWithoutDeltas
+            | Self::SessionConclusion
             | Self::LimitReached => Severity::Info,
         }
     }
