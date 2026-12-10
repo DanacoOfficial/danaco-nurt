@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: the missing parts of the TLS, IPC and performance layers are in:
+  handles sent over the IPC channel of a child process (`child.send(message,
+  handle)`), the `ALPNCallback` of a TLS server, `SecureContext.loadPKCS12`, the
+  event `keylog`, the exported keying material, `samplePerIteration` of the
+  event loop delay histogram, and the `halfLife` and the export of histograms.
+  The entries below describe each of them.
 - Node.js: the `ALPNCallback` option of `tls.createServer` works: the server
   calls it with the `servername` and the protocols that the client offered and
   accepts the protocol that it returns; `undefined` rejects the handshake with
