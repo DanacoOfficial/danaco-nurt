@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-crashfs::crash::part_two
-// Responsibility:   Second part of crash: the items that follow the first part
+// Module:           nurt-crashfs::crash::filesystem
+// Responsibility:   Implementation of the file system interface of the crash simulator, with its writer, reader and lock handles.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
