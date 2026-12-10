@@ -43,12 +43,14 @@ struct Block {
 }
 
 impl Block {
+    /// Returns the child block with the key.
     fn child(&self, key: &str) -> Option<&Self> {
         self.children
             .iter()
             .find_map(|(name, block)| (name == key).then_some(block))
     }
 
+    /// Returns the value with the key.
     fn value(&self, key: &str) -> Option<&str> {
         self.pairs
             .iter()
@@ -62,6 +64,7 @@ impl Block {
     }
 }
 
+/// Parses the text into a tree of blocks.
 fn parse_tree(text: &str) -> Block {
     let mut stack: Vec<(String, Block)> = vec![(String::new(), Block::default())];
     for line in text.lines().map(str::trim) {
@@ -158,6 +161,7 @@ pub(crate) struct ServiceDetail {
     pub(crate) program: Option<String>,
 }
 
+/// Parses the status of the last exit.
 fn parse_status(text: &str) -> LastExit {
     if text == ABSENT {
         return LastExit::Never;
@@ -169,6 +173,7 @@ fn parse_status(text: &str) -> LastExit {
     }
 }
 
+/// Parses a row of the listing.
 fn parse_row(line: &str) -> Option<ListedService> {
     let mut tokens = line.split_whitespace();
     let pid = match tokens.next()? {
@@ -233,6 +238,7 @@ pub(crate) fn parse_disabled(text: &str) -> BTreeMap<String, bool> {
     overrides
 }
 
+/// Parses the last exit of the block.
 fn parse_last_exit(block: &Block) -> LastExit {
     let exit = match block.value("last exit code") {
         None | Some(NEVER_EXITED) => LastExit::Never,

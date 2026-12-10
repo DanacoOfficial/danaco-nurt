@@ -356,6 +356,7 @@ fn wait_settled(ops: &dyn ScmOps, name: &str) -> Result<u32, RestartError> {
     Err(RestartError::StartTimeout)
 }
 
+/// Waits until the service is stopped.
 fn wait_stopped(ops: &dyn ScmOps, name: &str) -> Result<(), RestartError> {
     let attempts = STOP_TIMEOUT.as_millis() / POLL_INTERVAL.as_millis();
     for _ in 0..attempts {
