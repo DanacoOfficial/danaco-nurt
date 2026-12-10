@@ -428,56 +428,66 @@ fn compare(
     match (old, new) {
         (Side::Binary(before), Side::Binary(after)) if before == after => Vec::new(),
         (Side::Binary(_), _) | (_, Side::Binary(_)) => binary_records(labels, status, settings),
-        _ => {
-            if let (Some(before), Some(after)) = (old.encoding(), new.encoding())
-                && before != after
-            {
-                ctx.note(NotableEntry {
-                    detail: Some(format!("{before}{DETAIL_ARROW}{after}")),
-                    ..at_path(Notable::EncodingChanged, &labels.path)
-                });
-            }
-            let hunks = unified_diff(
-                old.text(),
-                new.text(),
-                settings.context,
-                settings.ignore_whitespace,
-            );
-            let hunks = if settings.ignore_moved {
-                without_moved(hunks)
-            } else {
-                hunks
-            };
-            if settings.stat {
-                return stat_records(labels, status, &hunks);
-            }
-            if hunks.is_empty() && status != HunkStatus::Modified {
-                let record = HunkRecord {
-                    id: Some(hunk_id(&labels.path, 1)),
-                    path: path_field(&labels.path),
-                    old_path: labels.old_path.as_ref().map(path_field),
-                    status: Some(status),
-                    ..HunkRecord::default()
-                };
-                return vec![record.into()];
-            }
-            hunks
-                .iter()
-                .enumerate()
-                .map(|(index, hunk)| {
-                    hunk_record(
-                        hunk,
-                        index + 1,
-                        &labels.path,
-                        labels.old_path.as_ref(),
-                        status,
-                        settings.ignore_whitespace,
-                    )
-                    .into()
-                })
-                .collect()
-        }
+        _ => text_records(labels, (old, new), status, settings, ctx),
     }
+}
+
+/// The records of the difference of two texts: hunks, the record of an added,
+/// deleted or renamed file without lines, or the `change` record of `stat`.
+fn text_records(
+    labels: &Labels,
+    (old, new): (&Side, &Side),
+    status: HunkStatus,
+    settings: Settings,
+    ctx: &ExecCtx,
+) -> Vec<Record> {
+    if let (Some(before), Some(after)) = (old.encoding(), new.encoding())
+        && before != after
+    {
+        ctx.note(NotableEntry {
+            detail: Some(format!("{before}{DETAIL_ARROW}{after}")),
+            ..at_path(Notable::EncodingChanged, &labels.path)
+        });
+    }
+    let hunks = unified_diff(
+        old.text(),
+        new.text(),
+        settings.context,
+        settings.ignore_whitespace,
+    );
+    let hunks = if settings.ignore_moved {
+        without_moved(hunks)
+    } else {
+        hunks
+    };
+    if settings.stat {
+        return stat_records(labels, status, &hunks);
+    }
+    if hunks.is_empty() && status != HunkStatus::Modified {
+        let record = HunkRecord {
+            id: Some(hunk_id(&labels.path, 1)),
+            path: path_field(&labels.path),
+            old_path: labels.old_path.as_ref().map(path_field),
+            status: Some(status),
+            ..HunkRecord::default()
+        };
+        return vec![record.into()];
+    }
+    hunks
+        .iter()
+        .enumerate()
+        .map(|(index, hunk)| {
+            hunk_record(
+                hunk,
+                index + 1,
+                &labels.path,
+                labels.old_path.as_ref(),
+                status,
+                settings.ignore_whitespace,
+            )
+            .into()
+        })
+        .collect()
 }
 
 /// Lazy stream of the records of the jobs, in order.
