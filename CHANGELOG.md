@@ -206,6 +206,11 @@ their own version numbers, described in the specification.
   program uses only its first records and needs no entity tag (`first 5`, the
   page limit of the call): a file of 50 MiB gave its first lines after about 10
   seconds, because the whole file was read, hashed and decoded.
+- The text of a report writes the notes of the severity `info` that only tell
+  the context of the run, `detection_scope` and `post_stages_deferred`, at the
+  verbosity `detailed` only. A `detection_scope` note that asks for action has
+  a higher severity: the skipped detection is a `notice`, the stopped scan a
+  `warning`. The JSON report is unchanged.
 
 ### Fixed
 

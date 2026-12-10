@@ -310,8 +310,12 @@ counters and the facts of the call come last:
    lines are left out, and it replaces the sizes. The block `notable` does not
    repeat an entry that the first line says completely (the entry has no path,
    count or detail and the line names its code after `warn:` or says `nothing
-   matched`), and the note `detection_scope` is written at `normal` only when
-   the run changed files that were observed. The verbosity `quiet` leaves out
+   matched`), and the notes of the severity `info` that only tell the context of
+   the run, `detection_scope` and `post_stages_deferred`, are written at
+   `detailed` only; a `detection_scope` note that asks for action (the detection
+   was skipped, with the severity `notice`, or the scan stopped, with the
+   severity `warning`) is written at every verbosity. The verbosity `quiet`
+   leaves out
    the notes of the severity `info`. The line `defaulted cwd=<directory>` is
    written at `detailed` only when the directory is `base`. The details of an
    error that repeat the fields of a run (`command`, `pid`, `exit_code`,
