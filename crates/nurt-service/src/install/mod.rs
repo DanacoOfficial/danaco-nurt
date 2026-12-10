@@ -97,6 +97,7 @@ pub struct Manifest {
 }
 
 impl Manifest {
+    /// Creates the manifest for the mode, backend and executable.
     pub(crate) fn new(mode: ServiceMode, backend: Backend, executable: &Path) -> Self {
         Self {
             format: MANIFEST_FORMAT.to_owned(),
@@ -132,6 +133,7 @@ impl Manifest {
         }
     }
 
+    /// Writes the manifest to the paths of the service.
     pub(crate) fn write(&self, paths: &ServicePaths) -> Result<(), Error> {
         create_private_dir(paths.state_dir())
             .map_err(|error| io_error(paths.state_dir(), &error))?;
@@ -174,6 +176,7 @@ impl InstallRequest {
 }
 
 impl std::fmt::Debug for InstallRequest {
+    /// Writes the debug form of the install request.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("InstallRequest")
             .field("mode", &self.mode)
@@ -216,6 +219,7 @@ pub struct UninstallRequest {
 }
 
 impl std::fmt::Debug for UninstallRequest {
+    /// Writes the debug form of the uninstall request.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("UninstallRequest")
             .field("mode", &self.mode)
@@ -327,6 +331,7 @@ pub fn uninstall(request: &UninstallRequest) -> Result<UninstallReport, Error> {
     Ok(report)
 }
 
+/// Installs the service on the platform.
 #[cfg(target_os = "linux")]
 fn install_platform(
     request: &InstallRequest,
@@ -343,6 +348,7 @@ fn install_platform(
     )
 }
 
+/// Uninstalls the service on the platform.
 #[cfg(target_os = "linux")]
 fn uninstall_platform(
     request: &UninstallRequest,
@@ -352,6 +358,7 @@ fn uninstall_platform(
     linux::uninstall_with(manifest, &linux::SystemBuses)
 }
 
+/// Installs the service on the platform.
 #[cfg(target_os = "macos")]
 fn install_platform(
     request: &InstallRequest,
@@ -362,6 +369,7 @@ fn install_platform(
     macos::install_with(request, executable, choice, host, &macos::Session::host()?)
 }
 
+/// Uninstalls the service on the platform.
 #[cfg(target_os = "macos")]
 fn uninstall_platform(
     request: &UninstallRequest,
@@ -371,6 +379,7 @@ fn uninstall_platform(
     macos::uninstall_with(manifest, host)
 }
 
+/// Installs the service on the platform.
 #[cfg(windows)]
 fn install_platform(
     request: &InstallRequest,
@@ -380,6 +389,7 @@ fn install_platform(
     windows::install(request, executable, choice)
 }
 
+/// Uninstalls the service on the platform.
 #[cfg(windows)]
 fn uninstall_platform(
     request: &UninstallRequest,
@@ -389,6 +399,7 @@ fn uninstall_platform(
     windows::uninstall(manifest)
 }
 
+/// Reports that installation is not supported on the platform.
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn install_platform(
     _request: &InstallRequest,
@@ -398,6 +409,7 @@ fn install_platform(
     Err(unsupported())
 }
 
+/// Reports that removal is not supported on the platform.
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn uninstall_platform(
     _request: &UninstallRequest,
@@ -406,6 +418,7 @@ fn uninstall_platform(
     Err(unsupported())
 }
 
+/// Creates the error of a platform that is not supported.
 #[cfg(not(any(target_os = "linux", target_os = "macos", windows)))]
 fn unsupported() -> Error {
     Error::new(
@@ -483,6 +496,7 @@ fn invocation_path(
     (fs::canonicalize(&clean).ok()? == running).then_some(clean)
 }
 
+/// Removes the verbatim prefix from the path.
 fn strip_verbatim(path: PathBuf) -> PathBuf {
     const VERBATIM_DISK: &str = r"\\?\";
     match path
@@ -596,6 +610,7 @@ mod tests {
             running: PathBuf,
         }
 
+        /// Creates the release used by the tests.
         fn release() -> Release {
             let dir = tempfile::tempdir().unwrap();
             let base = fs::canonicalize(dir.path()).unwrap();
@@ -613,6 +628,7 @@ mod tests {
             }
         }
 
+        /// Covers the case: a bare name is looked up in the search path and keeps the link.
         #[test]
         fn a_bare_name_is_looked_up_in_the_search_path_and_keeps_the_link() {
             let release = release();
@@ -630,6 +646,7 @@ mod tests {
             );
         }
 
+        /// Covers the case: a name with a directory part is taken from the working directory.
         #[test]
         fn a_name_with_a_directory_part_is_taken_from_the_working_directory() {
             let release = release();
@@ -647,6 +664,7 @@ mod tests {
             }
         }
 
+        /// Covers the case: a path that does not name the running program is refused.
         #[test]
         fn a_path_that_does_not_name_the_running_program_is_refused() {
             let release = release();
@@ -674,6 +692,7 @@ mod tests {
             );
         }
 
+        /// Covers the case: a file without execute permission is skipped in the search path.
         #[test]
         fn a_file_without_execute_permission_is_skipped_in_the_search_path() {
             let release = release();
@@ -693,6 +712,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: uninstall removes only manifest files.
     #[test]
     fn uninstall_removes_only_manifest_files() {
         let dir = tempfile::tempdir().unwrap();
@@ -720,6 +740,7 @@ mod tests {
         assert!(foreign.exists());
     }
 
+    /// Covers the case: uninstall without manifest or with other mode is refused.
     #[test]
     fn uninstall_without_manifest_or_with_other_mode_is_refused() {
         let dir = tempfile::tempdir().unwrap();
@@ -752,6 +773,7 @@ mod tests {
         );
     }
 
+    /// Creates the report of a removal for the tests.
     fn removal(mode: ServiceMode) -> UninstallReport {
         UninstallReport {
             mode,
@@ -761,6 +783,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: installing in another mode removes the previous installation first.
     #[test]
     fn installing_in_another_mode_removes_the_previous_installation_first() {
         let dir = tempfile::tempdir().unwrap();
@@ -787,6 +810,7 @@ mod tests {
         assert_eq!(other[1], "unit stopped");
     }
 
+    /// Covers the case: a failed removal of the previous installation stops the new one.
     #[test]
     fn a_failed_removal_of_the_previous_installation_stops_the_new_one() {
         let dir = tempfile::tempdir().unwrap();
@@ -812,6 +836,7 @@ mod tests {
         assert!(nothing.unwrap().is_empty());
     }
 
+    /// Covers the case: files named keeps only files of that name and reports the rest.
     #[test]
     fn files_named_keeps_only_files_of_that_name_and_reports_the_rest() {
         let files = vec![
@@ -829,6 +854,7 @@ mod tests {
         assert!(files_named(&[], "x", &mut notes).is_empty());
     }
 
+    /// Covers the case: write file replaces a planted link instead of writing through it.
     #[cfg(unix)]
     #[test]
     fn write_file_replaces_a_planted_link_instead_of_writing_through_it() {
@@ -843,6 +869,7 @@ mod tests {
         assert!(!dir.path().join("service.install.json.tmp").exists());
     }
 
+    /// Covers the case: write file creates directories and replaces the previous content.
     #[test]
     fn write_file_creates_directories_and_replaces_the_previous_content() {
         let dir = tempfile::tempdir().unwrap();
@@ -854,6 +881,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Io);
     }
 
+    /// Covers the case: verbatim prefix is removed from disk paths only.
     #[test]
     fn verbatim_prefix_is_removed_from_disk_paths_only() {
         assert_eq!(

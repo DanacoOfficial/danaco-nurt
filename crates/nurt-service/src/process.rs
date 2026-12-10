@@ -33,6 +33,7 @@ mod imp {
     use nix::sys::signal::kill;
     use nix::unistd::{Pid, geteuid};
 
+    /// Reports whether the process is alive.
     pub(super) fn pid_alive(pid: u32) -> bool {
         let Ok(raw) = i32::try_from(pid) else {
             return false;
@@ -46,6 +47,7 @@ mod imp {
         }
     }
 
+    /// Reports whether the process runs with elevated rights.
     pub(super) fn is_elevated() -> bool {
         geteuid().is_root()
     }
@@ -100,6 +102,7 @@ mod imp {
     struct OwnedHandle(HANDLE);
 
     impl Drop for OwnedHandle {
+        /// Closes the handle.
         fn drop(&mut self) {
             // SAFETY: the handle was returned by a successful Win32 call and
             // is closed exactly once here.
@@ -107,6 +110,7 @@ mod imp {
         }
     }
 
+    /// Reports whether the process is alive.
     pub(super) fn pid_alive(pid: u32) -> bool {
         // SAFETY: plain call with constant access rights; the returned
         // handle is checked before use.
@@ -123,6 +127,7 @@ mod imp {
         ok != 0 && i32::try_from(code).is_ok_and(|code| code == STILL_ACTIVE)
     }
 
+    /// Opens the token of the current process.
     fn process_token() -> io::Result<OwnedHandle> {
         let mut token: HANDLE = ptr::null_mut();
         // SAFETY: the pseudo handle of the current process needs no closing;
@@ -134,6 +139,7 @@ mod imp {
         Ok(OwnedHandle(token))
     }
 
+    /// Reports whether the process runs with elevated rights.
     pub(super) fn is_elevated() -> bool {
         let Ok(token) = process_token() else {
             return false;
@@ -204,6 +210,7 @@ mod imp {
 mod tests {
     use super::*;
 
+    /// Covers the case: own process is alive and unused pid is not.
     #[test]
     fn own_process_is_alive_and_unused_pid_is_not() {
         assert!(pid_alive(std::process::id()));
@@ -211,6 +218,7 @@ mod tests {
         assert!(!pid_alive(u32::MAX));
     }
 
+    /// Covers the case: elevation matches effective user.
     #[test]
     fn elevation_matches_effective_user() {
         #[cfg(unix)]

@@ -279,6 +279,7 @@ mod tests {
 
     const GOLDEN_AGENT: &str = include_str!("../../tests/golden/nurt.service.plist");
 
+    /// Creates the session for the tests.
     fn session(dir: &Path, graphical: bool) -> Session {
         Session {
             home: dir.join("home"),
@@ -289,6 +290,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install macos plist golden and launchctl argv.
     #[test]
     fn install_macos_plist_golden_and_launchctl_argv() {
         let agent =
@@ -347,6 +349,7 @@ mod tests {
         assert_eq!(host.calls()[2].args, ["bootout", "gui/501/nurt.service"]);
     }
 
+    /// Covers the case: install macos twice unloads the loaded job before bootstrap.
     #[test]
     fn install_macos_twice_unloads_the_loaded_job_before_bootstrap() {
         let dir = tempfile::tempdir().unwrap();
@@ -374,6 +377,7 @@ mod tests {
         assert_eq!(verbs, ["bootout", "bootstrap", "bootout", "bootstrap"]);
     }
 
+    /// Covers the case: uninstall macos removes only the property list of the job.
     #[test]
     fn uninstall_macos_removes_only_the_property_list_of_the_job() {
         let dir = tempfile::tempdir().unwrap();
@@ -398,6 +402,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install macos without gui missing launchctl and privilege.
     #[test]
     fn install_macos_without_gui_missing_launchctl_and_privilege() {
         assert_eq!(domain(ServiceMode::User, 501, false), "user/501");
