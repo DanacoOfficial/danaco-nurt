@@ -31,7 +31,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 
 use crate::iface::{EntryKind, verify_store};
-use crate::project::plan::{Plan, PlanRequest, build};
+use crate::project::plan::{CustomStep, Plan, PlanRequest, build};
 use crate::project::rules::StepName;
 use crate::project::run::{Progress, finalize, latest_check, run_from};
 use crate::project::spec::{CheckSpec, Options};
@@ -130,7 +130,8 @@ fn steps(args: &BoundArgs) -> Result<Vec<StepName>> {
         .collect()
 }
 
-fn command_of(step: StepName, value: &Value) -> Result<Vec<String>> {
+/// Command of the step named `name` from the list of words in `value`.
+fn command_of(name: &str, value: &Value) -> Result<Vec<String>> {
     let Value::List(items) = value else {
         return Err(type_error("commands", "a map of lists of text"));
     };
@@ -145,28 +146,37 @@ fn command_of(step: StepName, value: &Value) -> Result<Vec<String>> {
     if argv.is_empty() {
         return Err(Error::new(
             ErrorCode::InvalidValue,
-            format!("the command of the step `{}` is empty", step.as_str()),
+            format!("the command of the step `{name}` is empty"),
         )
         .with_fix(format!(
-            "commands: {{{}: [\"<program>\", \"<argument>\"]}}",
-            step.as_str()
+            "commands: {{{name}: [\"<program>\", \"<argument>\"]}}"
         )));
     }
     Ok(argv)
 }
 
-fn commands(args: &BoundArgs) -> Result<BTreeMap<StepName, Vec<String>>> {
+/// Commands of the call: those of the steps of the table (`format`, `build`,
+/// `lint`, `test`) by step, and the others, the steps of the call, in the order
+/// in which the call writes them.
+fn commands(args: &BoundArgs) -> Result<(BTreeMap<StepName, Vec<String>>, Vec<CustomStep>)> {
+    let mut table = BTreeMap::new();
+    let mut custom = Vec::new();
     match args.value("commands") {
-        None | Some(Value::Null) => Ok(BTreeMap::new()),
-        Some(Value::Map(fields)) => fields
-            .iter()
-            .map(|(name, value)| {
-                let step = step_named(name)?;
-                Ok((step, command_of(step, value)?))
-            })
-            .collect(),
-        Some(_) => Err(type_error("commands", "a map of lists of text")),
+        None | Some(Value::Null) => {}
+        Some(Value::Map(fields)) => {
+            for (name, value) in fields.iter() {
+                let argv = command_of(name, value)?;
+                match StepName::from_name(name) {
+                    Some(step) => {
+                        table.insert(step, argv);
+                    }
+                    None => custom.push((name.to_owned(), argv)),
+                }
+            }
+        }
+        Some(_) => return Err(type_error("commands", "a map of lists of text")),
     }
+    Ok((table, custom))
 }
 
 fn stop_on(args: &BoundArgs) -> Result<bool> {
@@ -193,12 +203,16 @@ fn since_last(args: &BoundArgs) -> Result<bool> {
     }
 }
 
+/// Plans the check of the call: the directory, the steps of the table and of
+/// the call, the options, the waiting time and the comparison with the last check.
 fn prepare(ctx: &ExecCtx, args: &BoundArgs) -> Result<Prepared> {
     let dir = directory(ctx, args)?;
+    let (table, custom) = commands(args)?;
     let plan = build(&PlanRequest {
         dir: &dir,
         steps: &steps(args)?,
-        commands: &commands(args)?,
+        commands: &table,
+        custom: &custom,
     })?;
     let timeout = duration(args, "timeout", DEFAULT_TIMEOUT)?;
     let options = Options {

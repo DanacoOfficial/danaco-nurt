@@ -17,6 +17,8 @@ use nurt_contracts::record::{
 use nurt_contracts::value::{Duration, Instant, Path};
 use serde::{Deserialize, Serialize};
 
+use super::plan::PlannedStep;
+use super::rules::StepName;
 use super::spec::CheckSpec;
 
 /// Reason of a step skipped because an earlier step failed.
@@ -162,6 +164,26 @@ pub(crate) struct Verdict {
     pub(crate) steps: Vec<CheckStep>,
 }
 
+/// Program that repeats the step `name`: `steps` names a step of the table,
+/// and a step of the call is repeated with its command, because only the call
+/// holds it.
+fn rerun_program(spec: &CheckSpec, name: &str) -> String {
+    let own = StepName::from_name(name).is_none();
+    let command = spec
+        .plan
+        .steps
+        .iter()
+        .find(|step| step.name == name)
+        .and_then(PlannedStep::command);
+    match command {
+        Some(argv) if own => format!(
+            "project.check commands: {{{name}: {}}}",
+            serde_json::to_string(&argv).unwrap_or_default()
+        ),
+        _ => format!("project.check steps: [{name}]"),
+    }
+}
+
 /// Verdict of the steps of a check.
 ///
 /// The check passes only when every planned step ran and none failed. A
@@ -203,7 +225,7 @@ pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
         failed_step: failed.map(|step| step.name.clone()),
         first: (!first.is_empty()).then_some(first),
         more: more.filter(|count| *count > 0),
-        rerun: failed.map(|step| format!("project.check steps: [{}]", step.name)),
+        rerun: failed.map(|step| rerun_program(spec, &step.name)),
         baseline: spec.baseline.clone(),
         op: None,
         status: Some(status),
@@ -222,7 +244,7 @@ pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::project::plan::Plan;
+    use crate::project::plan::{Action, Plan};
     use crate::project::spec::Options;
 
     fn spec(failures: usize) -> CheckSpec {
@@ -317,6 +339,30 @@ mod tests {
         assert!(!verdict.steps[1].passed);
         assert!(!verdict.steps[2].passed);
         assert_eq!(header.status, Some(VerdictStatus::Failed));
+    }
+
+    /// A step of the call is repeated with its command, a step of the table by name.
+    #[test]
+    fn the_rerun_of_a_custom_step_carries_its_command() {
+        let mut call = spec(10);
+        call.plan.steps = vec![PlannedStep {
+            name: "migrate".to_owned(),
+            action: Some(Action::Command {
+                argv: vec!["make".to_owned(), "migrate".to_owned()],
+                parser: "generic".to_owned(),
+            }),
+            skip: None,
+        }];
+        let verdict = conclude(&call, &[failed("migrate", &["one"])]);
+        assert_eq!(
+            verdict.header.rerun.as_deref(),
+            Some("project.check commands: {migrate: [\"make\",\"migrate\"]}")
+        );
+        let table = conclude(&spec(10), &[failed("build", &["one"])]);
+        assert_eq!(
+            table.header.rerun.as_deref(),
+            Some("project.check steps: [build]")
+        );
     }
 
     #[test]
