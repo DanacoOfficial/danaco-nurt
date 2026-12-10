@@ -71,7 +71,9 @@ jobs:
           rustup toolchain install
           rustup target add "$MACOS_TARGET"
       - name: Build the executable and the shared library
-        run: cargo build --release --locked --target "$MACOS_TARGET" -p nurt-cli -p nurt-ffi
+        run: |
+          cargo build --release --locked --target "$MACOS_TARGET" -p nurt-cli
+          cargo build --profile library --locked --target "$MACOS_TARGET" -p nurt-ffi
       - name: Generate the manual pages, the completions and the documentation site
         run: |
           SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
@@ -86,7 +88,7 @@ jobs:
         # changing the name invalidates the signature, so the copy is signed again.
         run: |
           mkdir -p work/lib
-          cp "target/$MACOS_TARGET/release/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
+          cp "target/$MACOS_TARGET/library/libnurt_ffi.dylib" work/lib/libnurt_ffi.dylib
           install_name_tool -id @rpath/libnurt.1.dylib work/lib/libnurt_ffi.dylib
           codesign --force --sign - work/lib/libnurt_ffi.dylib
       - name: Pack the archives
