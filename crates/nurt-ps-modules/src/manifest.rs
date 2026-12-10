@@ -106,10 +106,12 @@ impl ManifestValue {
     }
 }
 
+/// Returns the integer as a 32-bit value when it fits, otherwise as a 64-bit value.
 fn int_value(number: i64) -> Value {
     i32::try_from(number).map_or(Value::Int64(number), Value::Int32)
 }
 
+/// Converts the text of a number to a value.
 fn number_value(text: &str) -> Value {
     if let Ok(number) = text.parse::<i64>() {
         return int_value(number);
@@ -131,6 +133,7 @@ pub struct ManifestError {
 }
 
 impl ManifestError {
+    /// Creates the error of the content with the message and no line.
     fn content(message: impl Into<String>) -> Self {
         ManifestError {
             line: 0,
@@ -140,6 +143,7 @@ impl ManifestError {
 }
 
 impl fmt::Display for ManifestError {
+    /// Writes the message, with the line when there is one.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if self.line == 0 {
             f.write_str(&self.message)
@@ -180,12 +184,14 @@ struct Parser {
 }
 
 impl Parser {
+    /// Returns the line number of the current position.
     fn line(&self) -> usize {
         let end = self.pos.min(self.chars.len());
         let before = self.chars.get(..end).unwrap_or_default();
         1 + before.iter().filter(|c| **c == '\n').count()
     }
 
+    /// Returns the error with the message at the current line.
     fn fail<T>(&self, message: impl Into<String>) -> Result<T, ManifestError> {
         Err(ManifestError {
             line: self.line(),
@@ -193,14 +199,17 @@ impl Parser {
         })
     }
 
+    /// Returns the current character.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
 
+    /// Returns the character at the offset from the current position.
     fn peek_at(&self, offset: usize) -> Option<char> {
         self.chars.get(self.pos + offset).copied()
     }
 
+    /// Reports whether the text follows at the current position.
     fn starts_with(&self, text: &str) -> bool {
         text.chars()
             .enumerate()
@@ -233,6 +242,7 @@ impl Parser {
         }
     }
 
+    /// Parses a table.
     fn parse_table(&mut self) -> Result<ManifestValue, ManifestError> {
         self.pos += 2;
         let mut entries: Vec<(String, ManifestValue)> = Vec::new();
@@ -272,6 +282,7 @@ impl Parser {
         }
     }
 
+    /// Parses the key of a table entry.
     fn parse_key(&mut self) -> Result<String, ManifestError> {
         match self.peek() {
             Some('\'') => self.parse_single_quoted(),
@@ -312,6 +323,7 @@ impl Parser {
         Ok(ManifestValue::Array(items))
     }
 
+    /// Parses a value that has no operator.
     fn parse_primary(&mut self) -> Result<ManifestValue, ManifestError> {
         match self.peek() {
             Some('\'') => self.parse_single_quoted().map(ManifestValue::String),
@@ -334,6 +346,7 @@ impl Parser {
         }
     }
 
+    /// Parses a variable.
     fn parse_variable(&mut self) -> Result<ManifestValue, ManifestError> {
         self.pos += 1;
         let start = self.pos;
@@ -357,6 +370,7 @@ impl Parser {
         }
     }
 
+    /// Parses a number.
     fn parse_number(&mut self) -> Result<ManifestValue, ManifestError> {
         let start = self.pos;
         self.pos += 1;
@@ -377,6 +391,7 @@ impl Parser {
         }
     }
 
+    /// Parses an array.
     fn parse_array(&mut self) -> Result<ManifestValue, ManifestError> {
         self.pos += 2;
         let mut items = Vec::new();
@@ -402,6 +417,7 @@ impl Parser {
         }
     }
 
+    /// Parses a single-quoted string.
     fn parse_single_quoted(&mut self) -> Result<String, ManifestError> {
         self.pos += 1;
         let mut text = String::new();
@@ -424,6 +440,7 @@ impl Parser {
         }
     }
 
+    /// Parses a double-quoted string.
     fn parse_double_quoted(&mut self) -> Result<String, ManifestError> {
         self.pos += 1;
         let mut text = String::new();
@@ -461,6 +478,7 @@ impl Parser {
         }
     }
 
+    /// Parses a here-string.
     fn parse_here_string(&mut self) -> Result<String, ManifestError> {
         let quote = self.peek_at(1).unwrap_or('\'');
         self.pos += 2;
@@ -510,6 +528,7 @@ fn expands(next: Option<char>) -> bool {
     matches!(next, Some(c) if c.is_alphanumeric() || matches!(c, '_' | '{' | '(' | '?' | '$' | '^'))
 }
 
+/// Returns the character that the escape sequence denotes.
 fn unescape(escaped: char) -> char {
     match escaped {
         'n' => '\n',
@@ -525,6 +544,7 @@ fn unescape(escaped: char) -> char {
     }
 }
 
+/// Reports whether the text is a number.
 fn is_number(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     if !digits.starts_with(|c: char| c.is_ascii_digit()) {
@@ -704,6 +724,7 @@ fn list_field(data: &ManifestValue, key: &str) -> Result<Option<Vec<String>>, Ma
     Ok(Some(list))
 }
 
+/// Reads the list of module specifications under the key.
 fn spec_list(data: &ManifestValue, key: &str) -> Result<Vec<ModuleSpec>, ManifestError> {
     let Some(value) = data.get(key) else {
         return Ok(Vec::new());

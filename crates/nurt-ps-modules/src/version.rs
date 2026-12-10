@@ -79,18 +79,21 @@ impl ModuleVersion {
 }
 
 impl PartialOrd for ModuleVersion {
+    /// Compares the versions by their parts.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for ModuleVersion {
+    /// Compares the versions by their parts.
     fn cmp(&self, other: &Self) -> Ordering {
         self.parts.cmp(&other.parts)
     }
 }
 
 impl fmt::Display for ModuleVersion {
+    /// Writes the parts of the version separated by dots.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let mut first = true;
         for part in self.parts.iter().filter(|part| **part != ABSENT) {

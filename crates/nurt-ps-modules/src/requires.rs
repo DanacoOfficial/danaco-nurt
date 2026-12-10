@@ -63,6 +63,7 @@ pub fn parse_requires(source: &str) -> Result<Requirements, ManifestError> {
     Ok(requirements)
 }
 
+/// Creates the error with the message and no line.
 fn error(message: impl Into<String>) -> ManifestError {
     ManifestError {
         line: 0,
@@ -70,6 +71,7 @@ fn error(message: impl Into<String>) -> ManifestError {
     }
 }
 
+/// Returns the position of the first non-blank character from the position.
 fn skip_spaces(chars: &[char], mut at: usize) -> usize {
     while chars.get(at).is_some_and(|c| c.is_whitespace()) {
         at += 1;
@@ -77,6 +79,7 @@ fn skip_spaces(chars: &[char], mut at: usize) -> usize {
     at
 }
 
+/// Parses the arguments of a `#requires` line into the requirements.
 fn parse_arguments(rest: &str, out: &mut Requirements) -> Result<(), ManifestError> {
     let chars: Vec<char> = rest.chars().collect();
     let mut at = skip_spaces(&chars, 0);
@@ -195,6 +198,7 @@ fn closing_brace(chars: &[char], open: usize) -> Result<usize, ManifestError> {
     Err(error("the hashtable of -Modules is not closed"))
 }
 
+/// Reads the module specifications from the position and returns the position after them.
 fn read_modules(
     chars: &[char],
     from: usize,
