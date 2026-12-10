@@ -19,6 +19,7 @@
 //! rules have `B01` and up and the PowerShell rules `P01` and up.
 
 mod directories;
+mod files;
 mod rules;
 mod words;
 

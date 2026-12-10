@@ -100,6 +100,12 @@ pub(super) fn arguments(text: &str) -> Arguments {
     result
 }
 
+/// `E_UNCORRECTABLE` for a command without a rule, with the problem as a
+/// sentence.
+pub(super) fn no_rule(problem: &str) -> Error {
+    Error::new(ErrorCode::Uncorrectable, "no translation rule").with_problem(problem.to_owned())
+}
+
 /// Checks that every switch of the command is one of `known`.
 ///
 /// # Errors
@@ -115,8 +121,9 @@ pub(super) fn check_switches(
         .iter()
         .find(|switch| !known.contains(&switch.as_str()))
     {
-        Some(switch) => Err(Error::new(ErrorCode::Uncorrectable, "no translation rule")
-            .with_problem(format!("`{name}` with the switch `/{switch}` has no rule"))),
+        Some(switch) => Err(no_rule(&format!(
+            "`{name}` with the switch `/{switch}` has no rule"
+        ))),
         None => Ok(()),
     }
 }
@@ -131,8 +138,7 @@ pub(super) fn check_switches(
 /// current directory.
 pub(super) fn quoted_paths(name: &str, arguments: &Arguments) -> Result<String, Error> {
     if arguments.operands.is_empty() {
-        return Err(Error::new(ErrorCode::Uncorrectable, "no translation rule")
-            .with_problem(format!("`{name}` has no path")));
+        return Err(no_rule(&format!("`{name}` has no path")));
     }
     let paths = arguments
         .operands
@@ -149,7 +155,7 @@ pub(super) fn quoted_paths(name: &str, arguments: &Arguments) -> Result<String, 
 ///
 /// Returns `E_UNCORRECTABLE` for a word with a variable (`%x%`, `!x!`) and
 /// `E_PATH_RELATIVE` for a path that depends on the current directory.
-fn path(word: &Word) -> Result<String, Error> {
+pub(super) fn path(word: &Word) -> Result<String, Error> {
     reject_variables(&word.text)?;
     let text = word.text.replace('\\', "/");
     if is_absolute(&text) {
@@ -173,11 +179,9 @@ fn path(word: &Word) -> Result<String, Error> {
 /// Returns `E_UNCORRECTABLE` when the text contains `%` or `!`.
 pub(super) fn reject_variables(text: &str) -> Result<(), Error> {
     if text.contains(['%', '!']) {
-        return Err(
-            Error::new(ErrorCode::Uncorrectable, "no translation rule").with_problem(
-                "the text holds a variable or a parameter of the batch file, which a statement cannot read",
-            ),
-        );
+        return Err(no_rule(
+            "the text holds a variable or a parameter of the batch file, which a statement cannot read",
+        ));
     }
     Ok(())
 }

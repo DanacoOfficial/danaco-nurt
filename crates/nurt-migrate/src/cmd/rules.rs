@@ -17,20 +17,21 @@
 //! | `C02` | `echo off`, `echo on`, `setlocal`, `endlocal` | no program; the statement sets a state of the batch file that a program does not have |
 //! | `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | no program, with an assumption; the statement changes the console only |
 //!
-//! The rules of the other commands are in [`directories`](super::directories).
+//! The rules of the other commands are in [`directories`](super::directories)
+//! and [`files`](super::files).
 
 use nurt_cmd::parse::ast::SimpleCommand;
-use nurt_contracts::error::{Error, ErrorCode};
+use nurt_contracts::error::Error;
 
-use super::words::{Arguments, arguments, reject_variables};
-use super::{Output, directories};
+use super::words::{Arguments, arguments, no_rule, quote, reject_variables};
+use super::{Output, directories, files};
 
 /// Rule set of a group of commands: translates the command of the given name
 /// or returns `None` when the set has no rule for it.
 type RuleSet = fn(&str, &Arguments, &mut Output) -> Option<Result<(), Error>>;
 
 /// Rule sets of the groups of commands, tried in order.
-const RULE_SETS: &[RuleSet] = &[directories::translate];
+const RULE_SETS: &[RuleSet] = &[directories::translate, files::translate];
 
 /// Commands that set a state of the batch file and have no effect on a program.
 const STATE_COMMANDS: &[&str] = &["setlocal", "endlocal"];
@@ -119,15 +120,10 @@ fn echo(command: &SimpleCommand, text: &str, output: &mut Output) -> Result<(), 
         return Err(no_rule("a redirection has no translation rule here"));
     }
     reject_variables(text)?;
-    let program = format!("evaluate {}", super::words::quote(text));
+    let program = format!("evaluate {}", quote(text));
     output.rule("C01", "echo", "evaluate");
     output.line(program);
     Ok(())
-}
-
-/// `E_UNCORRECTABLE` for a command without a rule, with the problem as a sentence.
-fn no_rule(problem: &str) -> Error {
-    Error::new(ErrorCode::Uncorrectable, "no translation rule").with_problem(problem.to_owned())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

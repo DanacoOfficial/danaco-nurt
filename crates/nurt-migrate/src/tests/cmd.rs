@@ -77,3 +77,56 @@ fn translates_directory_commands() {
     assert_eq!(translated("rd /x D:\\data"), Err(ErrorCode::Uncorrectable));
     assert_eq!(translated("mkdir"), Err(ErrorCode::Uncorrectable));
 }
+
+#[test]
+fn translates_file_commands() {
+    let ok = |program: &str, rule: &str| Ok((program.to_owned(), vec![rule.to_owned()]));
+    assert_eq!(
+        translated("copy /y D:\\a\\f.txt D:\\b\\g.txt"),
+        ok(
+            "copy \"D:/a/f.txt\" to: \"D:/b/g.txt\" preserve: false",
+            "C06"
+        )
+    );
+    assert_eq!(
+        translated("copy D:\\a\\f.txt D:\\b\\"),
+        ok("copy \"D:/a/f.txt\" into: \"D:/b\" preserve: false", "C06")
+    );
+    assert_eq!(
+        translated("move /y D:\\old D:\\new"),
+        ok("move \"D:/old\" to: \"D:/new\"", "C07")
+    );
+    assert_eq!(
+        translated("del /q D:\\logs\\a.log D:\\logs\\b.log"),
+        ok("remove \"D:/logs/a.log\" \"D:/logs/b.log\"", "C08")
+    );
+    assert_eq!(
+        translated("erase D:\\tmp\\*.tmp"),
+        ok(
+            "find \"D:/tmp\" glob: \"*.tmp\" depth: 1 hidden: false\n|> remove",
+            "C08"
+        )
+    );
+    assert_eq!(
+        translated("ren D:\\a\\old.txt new.txt"),
+        ok("move \"D:/a/old.txt\" to: \"D:/a/new.txt\"", "C09")
+    );
+    assert_eq!(
+        translated("type D:\\a\\f.txt"),
+        ok("read \"D:/a/f.txt\"", "C10")
+    );
+    let replaced = translate("copy D:\\a\\f.txt D:\\b\\g.txt")
+        .ok()
+        .map(|translation| translation.assumptions.len());
+    assert_eq!(replaced, Some(1));
+    for statement in [
+        "copy D:\\a+D:\\b D:\\c",
+        "copy /z D:\\a D:\\b",
+        "ren D:\\a\\x.txt D:\\b\\y.txt",
+        "del D:\\tmp\\",
+        "del D:\\*\\a.txt",
+    ] {
+        assert_eq!(translated(statement), Err(ErrorCode::Uncorrectable));
+    }
+    assert_eq!(translated("copy a b"), Err(ErrorCode::PathRelative));
+}
