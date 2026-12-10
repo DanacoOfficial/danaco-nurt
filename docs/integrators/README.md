@@ -46,6 +46,25 @@ The language bindings (`bindings/`) wrap `nurt serve` and `libnurt` with the sam
 
 Every interface accepts the request envelope `nurt-request/1` and returns the response `nurt-response/1` with the effect report `nurt-report/1`. Errors of the language (an unknown command, a failed assertion) are part of the report; call errors (malformed JSON, an unknown method, a stopped process) are errors of the interface.
 
+## Backends of the bindings
+
+Every binding (Python, Node.js, Go, Java and .NET) reaches the engine by one of two backends. The process backend starts `nurt serve --stdio` as a child process and speaks `nurt-rpc/1` with it; it runs every command of the console, with the isolation of a separate process, and is present in all five bindings. The library backend calls `libnurt` in the process of the host through the C ABI; it has no child process and no start time, and a fault in the library stops the host.
+
+| Binding | Default | Process backend | Library backend |
+|---|---|---|---|
+| Python | `auto`: the library when it is present and compatible, otherwise the process | `Nurt(backend="process")` | `Nurt(backend="library")` through `ctypes`; the platform wheels hold the library |
+| Node.js | `auto`: the library when the addon is found and loads, otherwise the process | `backend: "process"` | `backend: "library"`: the Node-API addon `nurt.node` of the platform package |
+| Go | `process` | pure Go, any target | `library` with the build tag `nurt_cgo` and `libnurt` registered with `pkg-config` |
+| Java | `AUTO`: the library when `nurt-ffm` is present and compatible, otherwise the process | `BackendKind.PROCESS` | `BackendKind.LIBRARY` with the artifact `pl.danaco-group:nurt-ffm` (Java 22 or later) |
+| .NET | `Auto`: the library when `libnurt` is found and implements interface version 1.x, otherwise the process | `Backend = Process` | `Backend = Library` |
+
+Which backend to choose:
+
+1. A host that runs commands that change files or run programs uses the process backend. In 0.1.9 the library of the engine has no frontend of the language in a production build, so a command that needs a program fails there with `E_UNSUPPORTED`; the process backend is the only complete one.
+2. A host that only analyses programs (`check`, `parse`, `correct`, `describe`, `print`) and cannot start a child process uses the library backend. Both backends report the language errors the same way, and the binding cases of `conformance/bindings` run on both.
+3. With `auto` a binding takes the library when it is usable, so a host that needs the complete engine sets the process backend explicitly.
+4. The library is looked up in `NURT_LIBRARY` and in the platform package; the executable in `NURT_EXECUTABLE`, in the platform package and in `PATH`.
+
 ## Calls to `nurt serve`
 
 A request is a JSON-RPC 2.0 message of `nurt-rpc/1`; `check` takes the same parameters as `run`. Methods, parameters and results are listed in the [protocol reference](../reference/serve-protocol.md):
