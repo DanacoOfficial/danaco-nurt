@@ -1030,6 +1030,7 @@ Przebieg testów.
 | `slowest` | list<text> | nie | Najwolniejsze testy, każdy jako `id: <time>ms`. |
 | `causes` | list<object [`TestCause`](#testcause)> | nie | Przyczyny testów zakończonych niepowodzeniem lub błędem wraz z liczbami, co najwyżej 20; tylko gdy niepowodzeń było więcej, niż polecenie pokazuje ze szczegółami. |
 | `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
+| `selection` | object [`TestSelection`](#testselection) | nie | Pakiety, których testy uruchomił przebieg, gdy `affected` je dobrał albo o to poproszono. |
 
 ### test_result {#testresult}
 
@@ -1698,6 +1699,17 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
 | `distinct_errors` | int | nie | Liczba odrębnych przyczyn błędów, po pominięciu liczb, ścieżek i adresów w komunikatach; tylko gdy jest większa niż liczba błędów wymienionych w `first`. Dolne oszacowanie, gdy wyjście ma ponad 100000 przyczyn. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |
+
+### TestSelection {#testselection}
+
+Dobór pakietów, których testy uruchomił przebieg.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `mode` | text | tak | `affected`, gdy uruchomiono tylko testy pakietów dotkniętych zmianą, `all`, gdy uruchomiono testy każdego pakietu. |
+| `packages` | list<text> | tak | Pakiety, których testy uruchomiono; puste dla trybu `all`. |
+| `skipped_packages` | int | tak | Liczba pakietów obszaru roboczego, których testów nie uruchomiono. |
+| `reason` | text | nie | Dlaczego uruchomiono wszystkie testy, dla trybu `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` albo `no_changes`. |
 
 ### TestCause {#testcause}
 

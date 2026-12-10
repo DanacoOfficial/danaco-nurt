@@ -48,6 +48,12 @@ their own version numbers, described in the specification.
   distinct)`. The header of `test.run` carries `causes` and `causes_more` when
   more tests failed than `failures` shows in detail: each cause with its count
   and the first test that has it.
+- `test.run affected: true` runs only the tests of the Cargo packages that the
+  files changed in the repository affect, and of the packages that depend on
+  them; `affected_since` names the revision the changes are counted from. All
+  the tests run when the choice is not certain, for example for a changed file
+  outside every package, and the field `selection` of the header tells which
+  packages ran or why all of them did.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

@@ -32,6 +32,7 @@ use crate::iface::{EntryKind, StoredEntry};
 use crate::store::DirStore;
 
 mod causes;
+mod selection;
 
 const SHAPE: Shape = Shape {
     failures: 10,
@@ -580,6 +581,8 @@ fn spec(run_id: &str, framework: &str, dir: &Path) -> RunSpec {
         fingerprint: Some("sha256:abc".to_owned()),
         only_ids: Vec::new(),
         shape: SHAPE,
+        packages: Vec::new(),
+        selection: None,
     }
 }
 
