@@ -66,6 +66,7 @@ SEEDS: dict[str, str] = {
     "stop": 'jobs "j1" |> {cmd}',
     "retry": 'jobs "j1" |> {cmd}',
     "history": "{cmd} limit: 5",
+    "context": "{cmd}",
     "undo": "{cmd} 3",
     "redo": "{cmd} 3",
     "help": '{cmd} "find"',
