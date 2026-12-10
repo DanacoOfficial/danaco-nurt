@@ -1,0 +1,116 @@
+{
+  "format": "nurt-migrate-report/1",
+  "language": "cmd",
+  "script": "c01-echo.bat",
+  "summary": {
+    "statements": 8,
+    "translated": 5,
+    "assumption": 3,
+    "impossible": 0,
+    "error": 0
+  },
+  "items": [
+    {
+      "line": 1,
+      "column": 1,
+      "source": "@echo off",
+      "status": "translated",
+      "rules": [
+        "C02"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": ""
+    },
+    {
+      "line": 6,
+      "column": 1,
+      "source": "setlocal",
+      "status": "translated",
+      "rules": [
+        "C02"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": ""
+    },
+    {
+      "line": 7,
+      "column": 1,
+      "source": "cls",
+      "status": "assumption",
+      "rules": [
+        "C03"
+      ],
+      "assumptions": [
+        "`cls` changes the console only and is left out of the program"
+      ],
+      "fix": [],
+      "output": ""
+    },
+    {
+      "line": 8,
+      "column": 1,
+      "source": "echo Build finished",
+      "status": "translated",
+      "rules": [
+        "C01"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "evaluate \"Build finished\""
+    },
+    {
+      "line": 9,
+      "column": 1,
+      "source": "echo.",
+      "status": "translated",
+      "rules": [
+        "C01"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "evaluate \"\""
+    },
+    {
+      "line": 10,
+      "column": 1,
+      "source": "echo done > D:\\srv\\app\\status.txt",
+      "status": "assumption",
+      "rules": [
+        "C11"
+      ],
+      "assumptions": [
+        "cmd ends the line that `echo` writes with CR LF; the program writes LF"
+      ],
+      "fix": [],
+      "output": "write \"D:/srv/app/status.txt\" \"done \\n\" mode: overwrite"
+    },
+    {
+      "line": 11,
+      "column": 1,
+      "source": "echo line >> D:\\srv\\app\\log.txt",
+      "status": "assumption",
+      "rules": [
+        "C11"
+      ],
+      "assumptions": [
+        "cmd ends the line that `echo` writes with CR LF; the program writes LF"
+      ],
+      "fix": [],
+      "output": "write \"D:/srv/app/log.txt\" \"line \\n\" mode: append"
+    },
+    {
+      "line": 12,
+      "column": 1,
+      "source": "endlocal",
+      "status": "translated",
+      "rules": [
+        "C02"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": ""
+    }
+  ]
+}
