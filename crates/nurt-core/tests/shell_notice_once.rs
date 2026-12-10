@@ -6,7 +6,7 @@
 // Responsibility:   The note `deprecated_shell` is given once for a session, in one short line.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.10, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -59,7 +59,7 @@ fn shell_notes(response: &Response) -> Vec<String> {
         .collect()
 }
 
-const SHELL: &str = "run [\"bash\", \"-c\", \"echo one\"]";
+const SHELL: &str = "run [\"sh\", \"-c\", \"echo one\"]";
 
 #[test]
 fn the_note_comes_once_for_a_session() {
@@ -77,7 +77,7 @@ fn a_program_with_several_shell_runs_has_one_note_of_one_short_line() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path());
     let long = "for f in a b c d e f g h; do echo $f | tr a-z A-Z | sort | uniq; done";
-    let program = format!("steps {{\n    run [\"bash\", \"-c\", \"{long}\"]\n    {SHELL}\n}}");
+    let program = format!("steps {{\n    run [\"sh\", \"-c\", \"{long}\"]\n    {SHELL}\n}}");
     let response = run(&engine, &program, "s-long");
     let notes = shell_notes(&response);
     assert_eq!(notes.len(), 1, "{notes:?} {:?}", response.report.error);

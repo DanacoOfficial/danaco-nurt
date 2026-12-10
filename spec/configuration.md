@@ -282,6 +282,7 @@ Without the approval the answer is the same as for a threshold: the status `plan
 | `run.supervisor` | `auto`, `none` | `auto` | supervision of programs that continue in the background after the command line exits; `none` allows background programs only inside a long-lived process |
 | `run.waits_threshold` | duration | `3s` | waiting time above which a program is listed among the waits of a checked program |
 | `run.max_wait` | duration | `10m` | longest time one call of `jobs` waits for jobs (`wait` with `until`); a longer `wait` is shortened to it and the result carries a note |
+| `run.allow_bash` | boolean | `false` | allows `run` and `exec` to start bash (`bash`, `rbash`): as the program, through a program that starts another program (`nohup`, `setsid`, `env`, `timeout`, `sudo`, `xargs`, `find -exec` and others) or as a word of a command line (`sh -c`, `su -c`, `script -c`, `watch`); with `false` bash is disconnected: a program that is one `run` of a bash line (`run ["bash", "-c", "…"]`, `shell: "bash"`) runs as its translation into a program of Nurt, without bash, and the report carries `corrected` and `ran`; any other command that starts bash fails with `E_UNSUPPORTED` and the problem `bash_disconnected`; other shells are not affected |
 
 ### 7.7 `[output]`
 
