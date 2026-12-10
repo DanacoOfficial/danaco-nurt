@@ -74,6 +74,8 @@ mod textedit;
 #[cfg(windows)]
 mod ui;
 
+/// Shows `text` in the console of the parent process; without one it writes
+/// the text to the log when `quiet` is set and shows a message box otherwise.
 #[cfg(windows)]
 fn print_or_box(text: &str, quiet: bool) {
     use std::io::Write;
@@ -86,6 +88,10 @@ fn print_or_box(text: &str, quiet: bool) {
     }
 }
 
+/// Reads the command line, opens the log and runs the setup: the help, the
+/// elevated worker, a copy in the temporary folder when the program runs from
+/// the installation, the silent mode or the wizard; the process ends with the
+/// exit code of what ran, 2 for a command line that cannot be read.
 #[cfg(windows)]
 fn main() {
     let arguments = app::own_arguments();
@@ -100,16 +106,7 @@ fn main() {
         }
     };
     logfile::open(cli.log.clone());
-    let quiet_panic = cli.silent || cli.worker.is_some();
-    std::panic::set_hook(Box::new(move |info| {
-        logfile::line(&format!("panic: {info}"));
-        if !quiet_panic {
-            sys::error_box(
-                "Danaco Nurt Setup",
-                "The setup stopped because of an unexpected error. The details are in the log file nurt-setup.log in the temporary folder of this account.\n\nThe silent mode (setup.exe /S) does not need the window.",
-            );
-        }
-    }));
+    set_panic_hook(cli.silent || cli.worker.is_some());
     logfile::line(&format!("start {} {}", app::VERSION, arguments.join(" ")));
     if cli.help {
         print_or_box(cli::USAGE, cli.silent);
@@ -151,6 +148,22 @@ fn main() {
     std::process::exit(ui::run(startup));
 }
 
+/// Writes every panic to the log and, unless `quiet`, tells the user in a
+/// message box where the log is.
+#[cfg(windows)]
+fn set_panic_hook(quiet: bool) {
+    std::panic::set_hook(Box::new(move |info| {
+        logfile::line(&format!("panic: {info}"));
+        if !quiet {
+            sys::error_box(
+                "Danaco Nurt Setup",
+                "The setup stopped because of an unexpected error. The details are in the log file nurt-setup.log in the temporary folder of this account.\n\nThe silent mode (setup.exe /S) does not need the window.",
+            );
+        }
+    }));
+}
+
+/// The setup runs only on Windows; elsewhere the program ends with exit code 1.
 #[cfg(not(windows))]
 fn main() {
     std::process::exit(1);

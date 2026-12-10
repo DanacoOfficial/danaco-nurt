@@ -29,6 +29,7 @@ struct Output {
 }
 
 impl Output {
+    /// Writes `text` to the log and, when there is one, as a line to the console.
     fn say(&mut self, text: &str) {
         logfile::line(text);
         if let Some(console) = self.console.as_mut() {
@@ -74,6 +75,8 @@ pub(crate) fn run(startup: &Startup, arguments: &[String]) -> i32 {
     }
 }
 
+/// Runs the same command line again with administrator rights and returns its
+/// exit code; 4 when the elevation fails or is declined.
 fn elevate(arguments: &[String], output: &mut Output) -> i32 {
     output.say("administrator approval is needed: waiting for the elevation prompt");
     match app::relaunch_elevated(arguments, true) {
@@ -86,47 +89,14 @@ fn elevate(arguments: &[String], output: &mut Output) -> i32 {
     }
 }
 
+/// Installs with the options of the command line and returns the exit code:
+/// 0 installed, 1 failed and rolled back, 2 invalid folder, 3 requirements not
+/// met, or the code of the elevated run for the scope of all users.
 fn install(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 {
-    let mut base = Options::default();
-    output.say(&format!("Danaco Nurt {VERSION} setup, silent mode"));
-    if startup.cli.repair
-        && let Some(existing) = &startup.existing
-    {
-        for path in engine::damaged_files(&existing.root) {
-            output.say(&format!("repair: {path} differs from the setup log"));
-        }
-        if let Some(recorded) = engine::recorded_options(&existing.root) {
-            base = recorded;
-        }
-    }
-    let options = crate::cli::options_of(&startup.cli, base);
-    let rows = requirements::check(
-        &paths::default_bin(options.scope, &startup.user),
-        options.docs,
-    );
-    for row in &rows {
-        output.say(&format!(
-            "requirement {}: {} (found {}, required {})",
-            row.id,
-            if row.ok { "ok" } else { "fail" },
-            row.found,
-            row.required
-        ));
-    }
-    if requirements::blocked(&rows) {
-        output.say("the requirements are not met");
-        return 3;
-    }
-    let report = location::check(
-        &options,
-        &startup.user,
-        startup.elevated,
-        requirements::required_space_for(options.docs),
-    );
-    if let Some(issue) = report.issue {
-        output.say(&format!("invalid folder {}: {issue:?}", report.dir));
-        return 2;
-    }
+    let options = match checked_options(startup, output) {
+        Ok(options) => options,
+        Err(code) => return code,
+    };
     if options.scope == Scope::Machine && !startup.elevated {
         return elevate(arguments, output);
     }
@@ -168,6 +138,57 @@ fn install(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 
     }
 }
 
+/// The options of the installation: the recorded options of a repaired
+/// installation (with its damaged files listed) changed by the command line,
+/// after the requirements and the folder are checked; the exit code 3 or 2
+/// when the requirements are not met or the folder is invalid.
+fn checked_options(startup: &Startup, output: &mut Output) -> Result<Options, i32> {
+    let mut base = Options::default();
+    output.say(&format!("Danaco Nurt {VERSION} setup, silent mode"));
+    if startup.cli.repair
+        && let Some(existing) = &startup.existing
+    {
+        for path in engine::damaged_files(&existing.root) {
+            output.say(&format!("repair: {path} differs from the setup log"));
+        }
+        if let Some(recorded) = engine::recorded_options(&existing.root) {
+            base = recorded;
+        }
+    }
+    let options = crate::cli::options_of(&startup.cli, base);
+    let rows = requirements::check(
+        &paths::default_bin(options.scope, &startup.user),
+        options.docs,
+    );
+    for row in &rows {
+        output.say(&format!(
+            "requirement {}: {} (found {}, required {})",
+            row.id,
+            if row.ok { "ok" } else { "fail" },
+            row.found,
+            row.required
+        ));
+    }
+    if requirements::blocked(&rows) {
+        output.say("the requirements are not met");
+        return Err(3);
+    }
+    let report = location::check(
+        &options,
+        &startup.user,
+        startup.elevated,
+        requirements::required_space_for(options.docs),
+    );
+    if let Some(issue) = report.issue {
+        output.say(&format!("invalid folder {}: {issue:?}", report.dir));
+        return Err(2);
+    }
+    Ok(options)
+}
+
+/// Undoes the installation found on this machine and returns the exit code:
+/// 0 undone, 1 not installed, unreadable setup log or warnings, or the code
+/// of the elevated run for the scope of all users.
 fn undo(startup: &Startup, arguments: &[String], output: &mut Output) -> i32 {
     let Some(existing) = startup.existing.clone() else {
         output.say("Danaco Nurt is not installed");
