@@ -237,6 +237,11 @@ their own version numbers, described in the specification.
   did not answer within `code.timeout` writes the note `semantic_fallback` as a
   warning that says the result holds syntax diagnostics only; a missing server
   stays a notice.
+- `TLSWrap.exportKeyingMaterial(length, label, context)` of the Node.js
+  host checks `length` as Node.js does: a value that is not a number throws
+  `ERR_INVALID_ARG_TYPE`, and a number that is not an integer or lies outside
+  1 to 65535 throws `ERR_OUT_OF_RANGE` before any memory is reserved. Before
+  the change, a huge or negative length was converted without a check.
 - A script (`script: true`) whose last pipeline starts a program in the
   background no longer fails with `E_INTERNAL` (`a report with status running
   must carry a job`): the report of the program has the status `running` and
