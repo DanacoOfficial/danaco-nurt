@@ -107,6 +107,7 @@ impl Engine {
         self.route_early(request, cancel, events, None)
     }
 
+    /// Routes the request to the elevated service when it needs one.
     fn route_early(
         &self,
         request: &Request,
@@ -791,12 +792,14 @@ mod tests {
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::report::Report;
 
+    /// Builds the response that denies the request.
     fn denied_response() -> Response {
         let mut report = Report::new(ReportStatus::Failed, "write");
         report.error = Some(Error::new(ErrorCode::Permission, "denied"));
         Response::new(report)
     }
 
+    /// Covers the case: an entry is restored through the backend that wrote it.
     #[test]
     fn an_entry_is_restored_through_the_backend_that_wrote_it() {
         let configured = vec![Backend::Doas, Backend::Sudo, Backend::Run0];
@@ -810,6 +813,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a backend that the configuration does not allow is named in the refusal.
     #[test]
     fn a_backend_that_the_configuration_does_not_allow_is_named_in_the_refusal() {
         let error = choose_backends(vec![Backend::Doas], Some(Backend::Sudo)).unwrap_err();
@@ -829,6 +833,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the action of an entry names its backend.
     #[test]
     fn the_action_of_an_entry_names_its_backend() {
         assert_eq!(backend_of_action("elevated:sudo"), Some(Backend::Sudo));
@@ -840,11 +845,13 @@ mod tests {
         assert_eq!(backend_of_action("sudo"), None);
     }
 
+    /// Covers the case: a denial without a change may be repeated.
     #[test]
     fn a_denial_without_a_change_may_be_repeated() {
         assert!(denied(&denied_response()));
     }
 
+    /// Covers the case: a denial after a change is never repeated.
     #[test]
     fn a_denial_after_a_change_is_never_repeated() {
         let mut response = denied_response();
@@ -860,6 +867,7 @@ mod tests {
         assert!(!denied(&other));
     }
 
+    /// Covers the case: a denial with an entry is never repeated.
     #[test]
     fn a_denial_with_an_entry_is_never_repeated() {
         let mut response = denied_response();

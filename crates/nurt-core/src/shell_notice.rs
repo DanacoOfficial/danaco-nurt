@@ -76,6 +76,7 @@ fn detail_of(replacement: Option<String>) -> String {
     }
 }
 
+/// Collects the notes of the statements.
 fn statements(list: &[BoundStatement], notes: &mut Vec<NotableEntry>) {
     for statement in list {
         match statement {
@@ -99,6 +100,7 @@ fn statements(list: &[BoundStatement], notes: &mut Vec<NotableEntry>) {
     }
 }
 
+/// Collects the notes of the pipeline.
 fn pipeline(value: &BoundPipeline, notes: &mut Vec<NotableEntry>) {
     if let BoundHead::Stage(stage) = &value.head {
         stage_note(stage, notes);
@@ -108,6 +110,7 @@ fn pipeline(value: &BoundPipeline, notes: &mut Vec<NotableEntry>) {
     }
 }
 
+/// Adds the note of the stage.
 fn stage_note(stage: &BoundStage, notes: &mut Vec<NotableEntry>) {
     if stage.name != "run" {
         return;
@@ -238,10 +241,12 @@ mod tests {
         assert!(POINTER.chars().count() <= MAX_DETAIL);
     }
 
+    /// Converts the words into a list of strings.
     fn items(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| (*word).to_owned()).collect()
     }
 
+    /// Covers the case: posix shells are recognized with one line.
     #[test]
     fn posix_shells_are_recognized_with_one_line() {
         assert_eq!(
@@ -254,6 +259,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: powershell and cmd are recognized without case.
     #[test]
     fn powershell_and_cmd_are_recognized_without_case() {
         assert_eq!(
@@ -266,6 +272,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a program that is not a shell is not recognized.
     #[test]
     fn a_program_that_is_not_a_shell_is_not_recognized() {
         assert_eq!(explicit_shell(&items(&["make", "-c", "x"])), None);

@@ -82,6 +82,7 @@ impl SessionId {
 }
 
 impl fmt::Display for SessionId {
+    /// Writes the identifier of the session.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
@@ -219,11 +220,13 @@ impl Sessions {
             .count()
     }
 
+    /// Locks the table of sessions.
     fn lock(&self) -> MutexGuard<'_, HashMap<SessionId, Session>> {
         self.entries.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
+/// Creates a new session.
 fn fresh(id: &SessionId, now: WallTime) -> Session {
     Session {
         id: id.clone(),
@@ -233,6 +236,7 @@ fn fresh(id: &SessionId, now: WallTime) -> Session {
     }
 }
 
+/// Reports whether the session expired.
 fn expired(session: &Session, now: WallTime, ttl: Duration) -> bool {
     now.saturating_since(session.last_used) >= ttl
 }
@@ -245,10 +249,12 @@ mod tests {
 
     const TTL: Duration = Duration::from_secs(24 * 3600);
 
+    /// Returns the time of the seconds for the tests.
     fn at(secs: u64) -> WallTime {
         WallTime::from_unix_nanos(0).saturating_add(Duration::from_secs(secs))
     }
 
+    /// Covers the case: identifier length is limited.
     #[test]
     fn identifier_length_is_limited() {
         assert!(SessionId::new("x".repeat(MAX_SESSION_ID_LEN)).is_ok());
@@ -257,6 +263,7 @@ mod tests {
         assert_eq!(SessionId::new("s").unwrap().to_string(), "s");
     }
 
+    /// Covers the case: calls keep a session alive.
     #[test]
     fn calls_keep_a_session_alive() {
         let sessions = Sessions::new(TTL);
@@ -284,6 +291,7 @@ mod tests {
         assert_eq!(restarted.started(), at(25 * 3600));
     }
 
+    /// Covers the case: identifier length counts characters and control characters are rejected.
     #[test]
     fn identifier_length_counts_characters_and_control_characters_are_rejected() {
         assert!(SessionId::new("ż".repeat(MAX_SESSION_ID_LEN)).is_ok());
@@ -291,6 +299,7 @@ mod tests {
         assert_eq!(SessionId::new("a\tb").unwrap_err().code, ErrorCode::Arg);
     }
 
+    /// Covers the case: a new session drops the expired ones.
     #[test]
     fn a_new_session_drops_the_expired_ones() {
         let sessions = Sessions::new(TTL);
@@ -300,6 +309,7 @@ mod tests {
         assert_eq!(sessions.active(at(25 * 3600)), 1);
     }
 
+    /// Covers the case: unknown session is absent and new settings replace the old ones.
     #[test]
     fn unknown_session_is_absent_and_new_settings_replace_the_old_ones() {
         let sessions = Sessions::new(TTL);
@@ -316,6 +326,7 @@ mod tests {
         assert_eq!(session.last_used(), at(10));
     }
 
+    /// Covers the case: sweep removes expired sessions.
     #[test]
     fn sweep_removes_expired_sessions() {
         let sessions = Sessions::new(TTL);

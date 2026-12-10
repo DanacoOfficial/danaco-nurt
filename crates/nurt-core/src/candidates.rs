@@ -164,6 +164,7 @@ impl CandidateStore {
             .ok_or_else(|| expired(reference, self.ttl))
     }
 
+    /// Locks the offers.
     fn lock(&self) -> MutexGuard<'_, Offers> {
         self.offers.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -185,6 +186,7 @@ impl CandidateStore {
         }
     }
 
+    /// Saves the offers to the file.
     fn persist(&self, offers: &Offers) -> Result<(), Error> {
         let Some(file) = &self.file else {
             return Ok(());
@@ -200,10 +202,12 @@ impl CandidateStore {
     }
 }
 
+/// Returns the key of the session.
 fn key(session: Option<&SessionId>) -> String {
     session.map_or_else(|| ANONYMOUS.to_owned(), |id| id.as_str().to_owned())
 }
 
+/// Builds the error of an expired reference.
 fn expired(reference: &str, ttl: Duration) -> Error {
     let ttl = DurationSetting::from_millis(u64::try_from(ttl.as_millis()).unwrap_or(u64::MAX));
     Error::new(
@@ -221,6 +225,7 @@ mod tests {
 
     const TTL: Duration = Duration::from_secs(600);
 
+    /// Creates a candidate with the rank for the tests.
     fn candidate(rank: u32, program: &str) -> Candidate {
         Candidate {
             rank,
@@ -230,16 +235,19 @@ mod tests {
         }
     }
 
+    /// Builds the error of an ambiguous match.
     fn ambiguous() -> Error {
         Error::new(ErrorCode::Ambiguous, "`fnd` matches several commands")
             .with_candidate(candidate(2, "fold \"/srv\""))
             .with_candidate(candidate(1, "find \"/srv\""))
     }
 
+    /// Returns the time of the seconds for the tests.
     fn at(secs: u64) -> WallTime {
         WallTime::from_unix_nanos(0).saturating_add(Duration::from_secs(secs))
     }
 
+    /// Covers the case: candidates are numbered by rank.
     #[test]
     fn candidates_are_numbered_by_rank() {
         let store = CandidateStore::new(TTL, None);
@@ -254,6 +262,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: expired candidate is reported.
     #[test]
     fn expired_candidate_is_reported() {
         let store = CandidateStore::new(TTL, None);
@@ -271,6 +280,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: candidates belong to their session.
     #[test]
     fn candidates_belong_to_their_session() {
         let store = CandidateStore::new(TTL, None);
@@ -284,6 +294,7 @@ mod tests {
         assert!(store.accept(None, "c1", at(1)).is_err());
     }
 
+    /// Covers the case: unknown reference is expired candidate.
     #[test]
     fn unknown_reference_is_expired_candidate() {
         let store = CandidateStore::new(TTL, None);
@@ -295,6 +306,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a new offer of a session replaces the earlier one.
     #[test]
     fn a_new_offer_of_a_session_replaces_the_earlier_one() {
         let store = CandidateStore::new(TTL, None);
@@ -310,6 +322,7 @@ mod tests {
         assert!(store.accept(None, "c2", at(2)).is_err());
     }
 
+    /// Covers the case: an offer ends with its lifetime in every session.
     #[test]
     fn an_offer_ends_with_its_lifetime_in_every_session() {
         let store = CandidateStore::new(TTL, None);
@@ -323,6 +336,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: steps block of one effect refusal can be accepted.
     #[test]
     fn steps_block_of_one_effect_refusal_can_be_accepted() {
         let store = CandidateStore::new(TTL, None);
@@ -334,6 +348,7 @@ mod tests {
         assert_eq!(store.accept(None, "c1", at(1)).unwrap().program, block);
     }
 
+    /// Covers the case: errors without candidates are unchanged.
     #[test]
     fn errors_without_candidates_are_unchanged() {
         let store = CandidateStore::new(TTL, None);
@@ -343,6 +358,7 @@ mod tests {
         assert!(!CandidateStore::offers_candidates(&error));
     }
 
+    /// Covers the case: candidates survive a new process.
     #[test]
     fn candidates_survive_a_new_process() {
         let temp = tempfile::tempdir().unwrap();
@@ -357,6 +373,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unwritable file is reported.
     #[test]
     fn unwritable_file_is_reported() {
         let temp = tempfile::tempdir().unwrap();

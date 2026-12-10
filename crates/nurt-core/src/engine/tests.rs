@@ -17,6 +17,7 @@ use nurt_testkit::host::TestHost;
 
 use super::*;
 
+/// Creates the engine with the state directory for the tests.
 fn engine(state: &std::path::Path) -> Engine {
     Engine::open(
         EngineConfig::new(Arc::new(VirtualClock::new()), Arc::new(TestHost::linux()))
@@ -26,6 +27,7 @@ fn engine(state: &std::path::Path) -> Engine {
     .unwrap()
 }
 
+/// Creates the report of a removal of the number of files for the tests.
 fn removal(count: usize) -> Report {
     let changes: Vec<_> = (0..count)
         .map(|index| json!({"path": format!("/srv/build/f{index}.tmp"), "action": "delete"}))
@@ -39,12 +41,14 @@ fn removal(count: usize) -> Report {
     .unwrap()
 }
 
+/// Prepares the request with the options for the tests.
 fn prepared(engine: &Engine, options: RequestOptions) -> Prepared {
     engine
         .prepare(&Request::program("remove").with_options(options))
         .unwrap()
 }
 
+/// Covers the case: reading pages never runs the program again.
 #[test]
 fn reading_pages_never_runs_the_program_again() {
     let temp = tempfile::tempdir().unwrap();
@@ -79,6 +83,7 @@ fn reading_pages_never_runs_the_program_again() {
     assert_eq!(runs.load(Ordering::SeqCst), 1);
 }
 
+/// Covers the case: saved results name the result file.
 #[test]
 fn saved_results_name_the_result_file() {
     let temp = tempfile::tempdir().unwrap();
@@ -104,6 +109,7 @@ fn saved_results_name_the_result_file() {
     assert_eq!(saved.changes.len(), 3);
 }
 
+/// Covers the case: unwritable result file is reported in the report.
 #[test]
 fn unwritable_result_file_is_reported_in_the_report() {
     let temp = tempfile::tempdir().unwrap();
@@ -126,6 +132,7 @@ fn unwritable_result_file_is_reported_in_the_report() {
     assert!(response.report.error.as_ref().unwrap().effect_applied);
 }
 
+/// Covers the case: unwritable result file fails a preview that changed nothing.
 #[test]
 fn unwritable_result_file_fails_a_preview_that_changed_nothing() {
     let temp = tempfile::tempdir().unwrap();
@@ -146,6 +153,7 @@ fn unwritable_result_file_fails_a_preview_that_changed_nothing() {
     assert!(!error.effect_applied);
 }
 
+/// Creates the record of a rename effect for the tests.
 fn rename_effect(counter: &str, edits: u64) -> Record {
     let counters = [("replacements", edits), (counter, edits)]
         .into_iter()
@@ -154,6 +162,7 @@ fn rename_effect(counter: &str, edits: u64) -> Record {
     Record::new(RecordKind::Effect).with("summary", Value::Map(counters))
 }
 
+/// Covers the case: engine counters are read from the summary of the effect record.
 #[test]
 fn engine_counters_are_read_from_the_summary_of_the_effect_record() {
     let records = [rename_effect("lsp_edits", 7)];
@@ -164,6 +173,7 @@ fn engine_counters_are_read_from_the_summary_of_the_effect_record() {
     assert_eq!(engine_counter(&[], "lsp_edits"), None);
 }
 
+/// Covers the case: engine edits reach the summary of the report.
 #[test]
 fn engine_edits_reach_the_summary_of_the_report() {
     let ctx = ReportContext::default();
@@ -175,6 +185,7 @@ fn engine_edits_reach_the_summary_of_the_report() {
     assert_eq!(summary.lsp_edits, None);
 }
 
+/// Covers the case: single value is listed as one row.
 #[test]
 fn single_value_is_listed_as_one_row() {
     let page = records_page(&ResultData::from_value(Value::Int(3)), &[], None).unwrap();
@@ -184,6 +195,7 @@ fn single_value_is_listed_as_one_row() {
     assert_eq!(page.rows[0].get("value"), Some(&Value::Int(3)));
 }
 
+/// Covers the case: records of the effect are left out of the rows.
 #[test]
 fn records_of_the_effect_are_left_out_of_the_rows() {
     let mut result = ResultData::from_records(vec![Record::new(RecordKind::Effect)]);
@@ -194,6 +206,7 @@ fn records_of_the_effect_are_left_out_of_the_rows() {
     assert!(page.rows.is_empty());
 }
 
+/// Covers the case: report kind of a request without a program follows its input.
 #[test]
 fn report_kind_of_a_request_without_a_program_follows_its_input() {
     assert_eq!(input_kind(&Request::cursor("c_1")), PAGE_KIND);
@@ -201,6 +214,7 @@ fn report_kind_of_a_request_without_a_program_follows_its_input() {
     assert_eq!(input_kind(&Request::program("find")), PROGRAM_KIND);
 }
 
+/// Creates the engine with the overrides for the tests.
 fn engine_with(overrides: &str, state: &std::path::Path) -> Engine {
     Engine::open(
         EngineConfig::new(Arc::new(VirtualClock::new()), Arc::new(TestHost::linux()))
@@ -213,6 +227,7 @@ fn engine_with(overrides: &str, state: &std::path::Path) -> Engine {
     .unwrap()
 }
 
+/// Covers the case: results dir receives the full result.
 #[test]
 fn results_dir_receives_the_full_result() {
     let temp = tempfile::tempdir().unwrap();
@@ -243,6 +258,7 @@ fn results_dir_receives_the_full_result() {
     assert!(std::path::Path::new(&named(&second)).starts_with(&dir));
 }
 
+/// Covers the case: save to takes precedence over results dir.
 #[test]
 fn save_to_takes_precedence_over_results_dir() {
     let temp = tempfile::tempdir().unwrap();
@@ -267,6 +283,7 @@ fn save_to_takes_precedence_over_results_dir() {
     assert!(!dir.exists());
 }
 
+/// Covers the case: results without items are not saved to results dir.
 #[test]
 fn results_without_items_are_not_saved_to_results_dir() {
     let temp = tempfile::tempdir().unwrap();
@@ -286,6 +303,7 @@ fn results_without_items_are_not_saved_to_results_dir() {
     assert!(!dir.exists());
 }
 
+/// Covers the case: changed project file reloads the cached configuration.
 #[test]
 fn changed_project_file_reloads_the_cached_configuration() {
     let temp = tempfile::tempdir().unwrap();
@@ -314,6 +332,7 @@ fn changed_project_file_reloads_the_cached_configuration() {
     assert_ne!(threshold(&engine), 222);
 }
 
+/// Covers the case: failures before execution follow the report rules.
 #[test]
 fn failures_before_execution_follow_the_report_rules() {
     let ctx = ReportContext::default();
@@ -345,6 +364,7 @@ fn failures_before_execution_follow_the_report_rules() {
     assert!(reading.corrections.is_empty());
 }
 
+/// Covers the case: polish responses carry polish messages and unchanged codes.
 #[test]
 fn polish_responses_carry_polish_messages_and_unchanged_codes() {
     let report = failed_report(
@@ -363,6 +383,7 @@ fn polish_responses_carry_polish_messages_and_unchanged_codes() {
     assert_eq!(english.report.error.unwrap().message, "two effect stages");
 }
 
+/// Covers the case: a call error is given with the signature of its command.
 #[test]
 fn a_call_error_is_given_with_the_signature_of_its_command() {
     let unknown = Error::new(ErrorCode::UnknownParam, "`first` has no parameter `n`")
@@ -396,6 +417,7 @@ fn a_call_error_is_given_with_the_signature_of_its_command() {
     assert_eq!(usage_of(&localized(unknown, Language::En)), None);
 }
 
+/// Covers the case: an error that is not about the call of a command has no signature.
 #[test]
 fn an_error_that_is_not_about_the_call_of_a_command_has_no_signature() {
     let other_code = Error::new(ErrorCode::NotFound, "no such file").with_help("read");
@@ -409,6 +431,7 @@ fn an_error_that_is_not_about_the_call_of_a_command_has_no_signature() {
     assert!(response.report.error.unwrap().details.is_empty());
 }
 
+/// Covers the case: report kind is the effect command.
 #[test]
 fn report_kind_is_the_effect_command() {
     let bound: BoundDocument = serde_json::from_value(json!({
@@ -427,6 +450,7 @@ fn report_kind_is_the_effect_command() {
     );
 }
 
+/// Covers the case: effect pipelines counts the pipelines with an effect stage.
 #[test]
 fn effect_pipelines_counts_the_pipelines_with_an_effect_stage() {
     let stage = |name: &str, effect: &str, phase: &str| json!({"t": "stage", "name": name, "effect": effect, "phase": phase, "args": []});
@@ -482,6 +506,7 @@ fn only_an_effect_that_selects_targets_can_match_nothing() {
     assert!(!targets_listed(false, [state].iter()));
 }
 
+/// Covers the case: the entry of an undo or a redo is named by its effect record.
 #[test]
 fn the_entry_of_an_undo_or_a_redo_is_named_by_its_effect_record() {
     let effect = |kind: &str, op: i64| {
@@ -497,6 +522,7 @@ fn the_entry_of_an_undo_or_a_redo_is_named_by_its_effect_record() {
     assert_eq!(recorded_op(&[]), None);
 }
 
+/// Covers the case: the entry of a run is named by its exec record.
 #[test]
 fn the_entry_of_a_run_is_named_by_its_exec_record() {
     let exec = |op: Option<i64>| {
@@ -513,6 +539,7 @@ fn the_entry_of_a_run_is_named_by_its_exec_record() {
     assert_eq!(run_op(&[]), None);
 }
 
+/// Covers the case: the effect kind is the one of the effect command.
 #[test]
 fn the_effect_kind_is_the_one_of_the_effect_command() {
     let bound: BoundDocument = serde_json::from_value(json!({
@@ -531,6 +558,7 @@ fn the_effect_kind_is_the_one_of_the_effect_command() {
     );
 }
 
+/// Covers the case: only a length that the call gave leaves the text whole.
 #[test]
 fn only_a_length_that_the_call_gave_leaves_the_text_whole() {
     assert!(gives_whole_text(true));
@@ -550,16 +578,19 @@ fn read_response(options: &RequestOptions, lines: usize, width: usize) -> Respon
     response
 }
 
+/// Fits the response to the request for the tests.
 fn fitted(engine: &Engine, response: Response, request: &Request) -> Response {
     let prepared = engine.prepare(request).unwrap();
     let program = ProgramRef::of(&json!(["read"]), Some("read \"/a/f\"".to_owned()));
     engine.fit_text(response, None, &prepared, Some(&program))
 }
 
+/// Returns the rendered text of the response for the tests.
 fn text_of(response: &Response) -> &str {
     &response.rendered.as_ref().unwrap().text
 }
 
+/// Covers the case: a text up to the budget is given whole and a longer one in parts.
 #[test]
 fn a_text_up_to_the_budget_is_given_whole_and_a_longer_one_in_parts() {
     let temp = tempfile::tempdir().unwrap();
@@ -583,6 +614,7 @@ fn a_text_up_to_the_budget_is_given_whole_and_a_longer_one_in_parts() {
     assert!(text_of(&given).contains("; more: next, the rest: next all]"));
 }
 
+/// Covers the case: the conflicts of an undo preview become a notice and none leaves it out.
 #[test]
 fn the_conflicts_of_an_undo_preview_become_a_notice_and_none_leaves_it_out() {
     let conflict = |path: &str| {
@@ -606,6 +638,7 @@ fn the_conflicts_of_an_undo_preview_become_a_notice_and_none_leaves_it_out() {
     assert!(preview_conflicts(&Record::new(RecordKind::Effect)).is_none());
 }
 
+/// Covers the case: a call overrides the budget of the configuration.
 #[test]
 fn a_call_overrides_the_budget_of_the_configuration() {
     let temp = tempfile::tempdir().unwrap();
@@ -623,6 +656,7 @@ fn a_call_overrides_the_budget_of_the_configuration() {
     assert!(continuation.shown <= 1000, "{}", continuation.shown);
 }
 
+/// Covers the case: an explicit max chars of zero gives the whole text of a huge file.
 #[test]
 fn an_explicit_max_chars_of_zero_gives_the_whole_text_of_a_huge_file() {
     let temp = tempfile::tempdir().unwrap();
@@ -636,6 +670,7 @@ fn an_explicit_max_chars_of_zero_gives_the_whole_text_of_a_huge_file() {
     assert!(given.report.continuation.is_none());
 }
 
+/// Covers the case: the limit of a read is the most lines of its text.
 #[test]
 fn the_limit_of_a_read_is_the_most_lines_of_its_text() {
     let temp = tempfile::tempdir().unwrap();
@@ -670,6 +705,7 @@ fn the_limit_of_a_read_is_the_most_lines_of_its_text() {
     assert_eq!(text_of(&given).lines().count(), 11);
 }
 
+/// Covers the case: the summary counts the lines of the file and not the header.
 #[test]
 fn the_summary_counts_the_lines_of_the_file_and_not_the_header() {
     let temp = tempfile::tempdir().unwrap();
@@ -682,6 +718,7 @@ fn the_summary_counts_the_lines_of_the_file_and_not_the_header() {
     assert!(summary.contains("10 of 100 lines"), "{summary}");
 }
 
+/// Covers the case: a text is not cut when the call names a file for the result.
 #[test]
 fn a_text_is_not_cut_when_the_call_names_a_file_for_the_result() {
     let temp = tempfile::tempdir().unwrap();
@@ -695,6 +732,7 @@ fn a_text_is_not_cut_when_the_call_names_a_file_for_the_result() {
     assert!(given.report.continuation.is_none());
 }
 
+/// Covers the case: a save to of the call is written even without items.
 #[test]
 fn a_save_to_of_the_call_is_written_even_without_items() {
     let temp = tempfile::tempdir().unwrap();
@@ -709,6 +747,7 @@ fn a_save_to_of_the_call_is_written_even_without_items() {
     assert_eq!(saved.kind, "remove");
 }
 
+/// Covers the case: the saved result is whole when the page and the text are cut.
 #[test]
 fn the_saved_result_is_whole_when_the_page_and_the_text_are_cut() {
     let temp = tempfile::tempdir().unwrap();

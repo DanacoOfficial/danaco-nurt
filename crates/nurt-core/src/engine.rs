@@ -180,6 +180,7 @@ pub struct EngineConfig {
 }
 
 impl fmt::Debug for EngineConfig {
+    /// Writes the debug description of the configuration.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EngineConfig")
             .field("sources", &self.sources)
@@ -468,6 +469,7 @@ struct Completion {
 }
 
 impl Completion {
+    /// Stores the response of the request.
     fn complete(&self, response: Response) {
         *self.response.lock().unwrap_or_else(PoisonError::into_inner) = Some(response);
         self.ready.notify_all();
@@ -598,6 +600,7 @@ struct FileStamp {
 }
 
 impl FileStamp {
+    /// Reads the state of the file, if it exists.
     fn of(file: Option<&std::path::Path>) -> Option<Self> {
         let metadata = std::fs::metadata(file?).ok()?;
         Some(Self {
@@ -670,6 +673,7 @@ pub struct Engine {
 }
 
 impl fmt::Debug for Engine {
+    /// Writes the debug description of the engine.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Engine")
             .field("state", &self.inner.state)
@@ -1321,6 +1325,7 @@ impl Engine {
         nurt_proc::run_supervisor(&ctx)
     }
 
+    /// Executes the prepared request.
     fn execute(
         &self,
         request: &Request,
@@ -1765,6 +1770,7 @@ impl Engine {
         self.inner.log.as_deref().ok_or_else(|| unavailable("log"))
     }
 
+    /// Locks the cache of the projects.
     fn projects(&self) -> MutexGuard<'_, HashMap<Option<PathBuf>, CachedConfig>> {
         self.inner
             .projects
@@ -1772,10 +1778,12 @@ impl Engine {
             .unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Returns the current time of the engine.
     pub(crate) fn now(&self) -> WallTime {
         self.inner.clock.now()
     }
 
+    /// Returns the identifier of the next request.
     fn next_request_id(&self) -> String {
         format!(
             "r{}",

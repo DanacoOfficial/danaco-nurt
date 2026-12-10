@@ -88,12 +88,14 @@ impl SystemClock {
 }
 
 impl Default for SystemClock {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Clock for SystemClock {
+    /// Returns the current wall time.
     fn now(&self) -> WallTime {
         match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(after) => WallTime::from_unix_nanos(nanos(after)),
@@ -101,6 +103,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Returns the monotonic time.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
@@ -114,6 +117,7 @@ impl Clock for SystemClock {
         nurt_fs::clock::SystemClock::new().stamp()
     }
 
+    /// Sleeps for the duration unless the token is cancelled.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         // A duration that the clock cannot represent as a point in time has no
         // deadline: the sleep then ends only by cancellation.
@@ -137,6 +141,7 @@ impl Clock for SystemClock {
     }
 }
 
+/// Converts the duration to nanoseconds.
 fn nanos(duration: Duration) -> i128 {
     i128::try_from(duration.as_nanos()).unwrap_or(i128::MAX)
 }
@@ -196,14 +201,17 @@ impl SystemHost {
 }
 
 impl Host for SystemHost {
+    /// Returns the description of the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable.
     fn env_var(&self, name: &str) -> Option<OsString> {
         std::env::var_os(name)
     }
 
+    /// Returns all environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         std::env::vars_os().collect()
     }
@@ -223,6 +231,7 @@ fn system_zone() -> Option<String> {
     None
 }
 
+/// Reads the file and trims it.
 fn read_trimmed(path: &str) -> Option<String> {
     std::fs::read_to_string(path)
         .ok()
@@ -234,6 +243,7 @@ fn read_trimmed(path: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: monotonic time does not decrease.
     #[test]
     fn monotonic_time_does_not_decrease() {
         let clock = SystemClock::new();
@@ -241,6 +251,7 @@ mod tests {
         assert!(clock.monotonic() >= first);
     }
 
+    /// Covers the case: stamp counts from the boot and not from the start of the clock.
     #[test]
     fn stamp_counts_from_the_boot_and_not_from_the_start_of_the_clock() {
         let before = nurt_fs::clock::SystemClock::new().stamp();
@@ -250,11 +261,13 @@ mod tests {
         assert_eq!(stamp.boot, before.boot);
     }
 
+    /// Covers the case: wall time is after the epoch.
     #[test]
     fn wall_time_is_after_the_epoch() {
         assert!(SystemClock::new().now() > WallTime::UNIX_EPOCH);
     }
 
+    /// Covers the case: sleep ends early when cancelled.
     #[test]
     fn sleep_ends_early_when_cancelled() {
         let clock = SystemClock::new();
@@ -264,6 +277,7 @@ mod tests {
         assert_eq!(result, Err(CancelReason::Requested));
     }
 
+    /// Covers the case: sleep of an unrepresentable duration ends by cancellation.
     #[test]
     fn sleep_of_an_unrepresentable_duration_ends_by_cancellation() {
         let clock = SystemClock::new();
@@ -273,6 +287,7 @@ mod tests {
         assert_eq!(result, Err(CancelReason::Requested));
     }
 
+    /// Covers the case: sleep completes without cancellation.
     #[test]
     fn sleep_completes_without_cancellation() {
         let clock = SystemClock::new();
@@ -280,6 +295,7 @@ mod tests {
         assert_eq!(result, Ok(()));
     }
 
+    /// Covers the case: host reports at least one processor.
     #[test]
     fn host_reports_at_least_one_processor() {
         let host = SystemHost::detect();

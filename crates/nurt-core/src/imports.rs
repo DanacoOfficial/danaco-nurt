@@ -97,6 +97,7 @@ impl Importer<'_> {
         Ok(document)
     }
 
+    /// Loads the import relative to the directory.
     fn load(
         &self,
         import: &Import,
@@ -226,6 +227,7 @@ impl Importer<'_> {
     }
 }
 
+/// Builds the error of an untrusted import.
 fn untrusted(path: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -235,6 +237,7 @@ fn untrusted(path: &str, reason: &str) -> Error {
     )
 }
 
+/// Converts the file system error into an error.
 fn fs_error(path: &str, error: &FsError) -> Error {
     let code = if error.kind == FsErrorKind::NotFound {
         ErrorCode::NotFound
@@ -296,6 +299,7 @@ mod tests {
         PathBuf::from(resolve(written, Some(directory)).unwrap())
     }
 
+    /// Covers the case: a relative path is relative to the directory of the importing file.
     #[test]
     fn a_relative_path_is_relative_to_the_directory_of_the_importing_file() {
         assert_eq!(
@@ -308,6 +312,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an absolute path ignores the directory.
     #[test]
     fn an_absolute_path_ignores_the_directory() {
         assert_eq!(
@@ -316,12 +321,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: a relative path without a directory is refused.
     #[test]
     fn a_relative_path_without_a_directory_is_refused() {
         let error = resolve("lib.nurt", None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::PathRelative);
     }
 
+    /// Covers the case: the directory of a file is its parent.
     #[test]
     fn the_directory_of_a_file_is_its_parent() {
         assert_eq!(parent("/srv/app/lib.nurt"), Some("/srv/app"));

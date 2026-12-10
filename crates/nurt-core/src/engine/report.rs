@@ -63,6 +63,7 @@ pub(super) fn effective_options(
     }
 }
 
+/// Returns the language of the output.
 pub(super) fn language_of(config: &Config) -> Language {
     match config.output.language {
         ConfigLanguage::Pl => Language::Pl,
@@ -70,6 +71,7 @@ pub(super) fn language_of(config: &Config) -> Language {
     }
 }
 
+/// Returns the kind of the input of the request.
 pub(crate) fn input_kind(request: &Request) -> &'static str {
     if request.cursor.is_some() && request.program.is_none() && request.ast.is_none() {
         PAGE_KIND
@@ -214,6 +216,7 @@ pub(super) fn statements_change(statements: &[BoundStatement]) -> bool {
     })
 }
 
+/// Reports whether the pipeline changes anything.
 pub(super) fn pipeline_changes(pipeline: &BoundPipeline) -> bool {
     let head = match &pipeline.head {
         BoundHead::Stage(stage) => Some(stage),
@@ -322,6 +325,7 @@ pub(super) struct Run<'a> {
     pub(super) text: Option<&'a str>,
 }
 
+/// Converts the duration to milliseconds.
 pub(super) fn millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
@@ -1242,6 +1246,7 @@ pub(super) fn usage_of(error: &Error) -> Option<String> {
     Some(nurt_help::signature::usage(command))
 }
 
+/// Builds the report of a failed request.
 pub(crate) fn failed_report(kind: &str, error: Error) -> Report {
     let mut report = Report::new(ReportStatus::Failed, kind);
     report.error = Some(error);
@@ -1304,12 +1309,14 @@ pub(super) fn records_request(
 pub(super) struct EngineRunner(pub(super) Engine);
 
 impl ResumeRunner for EngineRunner {
+    /// Resumes the program and returns the next part for the tests.
     fn resume(&self, program: &str, resume: ResumeOverride) -> Result<ResumedPart, Error> {
         self.0.resume_part(program, resume)
     }
 }
 
 impl EvalRunner for EngineRunner {
+    /// Evaluates the program and returns its records for the tests.
     fn eval(&self, program: &str, base: Option<&str>) -> Result<Vec<Record>, Error> {
         self.0.eval_program(program, base)
     }
@@ -1320,6 +1327,7 @@ thread_local! {
     pub(super) static EVAL_DEPTH: Cell<u32> = const { Cell::new(0) };
 }
 
+/// Reports whether the report holds any items.
 pub(super) fn has_items(report: &Report) -> bool {
     !report.changes.is_empty()
         || report
@@ -1328,6 +1336,7 @@ pub(super) fn has_items(report: &Report) -> bool {
             .is_some_and(|records| !records.rows.is_empty())
 }
 
+/// Removes the items from the report.
 pub(super) fn strip_items(report: &mut Report) {
     if let Some(records) = report.records.as_mut() {
         records.rows.clear();
@@ -1341,6 +1350,7 @@ pub(super) fn strip_items(report: &mut Report) {
     }
 }
 
+/// Saves the report to the file.
 pub(super) fn save_result(path: &str, report: &Report) -> Result<(), Error> {
     let mut bytes = serde_json::to_vec_pretty(report)
         .map_err(|error| Error::new(ErrorCode::Internal, error.to_string()))?;

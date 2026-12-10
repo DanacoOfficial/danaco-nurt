@@ -45,6 +45,7 @@ const ATTEMPTS: usize = 3;
 pub(crate) struct Ask;
 
 impl StageImpl for Ask {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "ask".to_owned(),
@@ -53,6 +54,7 @@ impl StageImpl for Ask {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.expr(PROMPT).is_none() && args.value(PROMPT).is_none() {
             return Err(Error::new(
@@ -63,12 +65,14 @@ impl StageImpl for Ask {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Ask {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -245,10 +249,12 @@ mod tests {
 
     use super::*;
 
+    /// Returns the menu of choices used by the tests.
     fn menu() -> Vec<String> {
         vec!["red".to_owned(), "green".to_owned(), "blue".to_owned()]
     }
 
+    /// Runs the ask stage with the answers and returns its result and its output.
     fn ask(answers: &str, choices: &[String], default: Option<&str>) -> (Result<String>, String) {
         let mut input = Cursor::new(answers.as_bytes().to_vec());
         let mut out = Vec::new();
@@ -256,6 +262,7 @@ mod tests {
         (result, String::from_utf8(out).unwrap())
     }
 
+    /// Covers the case: a free question returns the line.
     #[test]
     fn a_free_question_returns_the_line() {
         let (answer, shown) = ask("Ada\n", &[], None);
@@ -263,6 +270,7 @@ mod tests {
         assert_eq!(shown, "Colour? ");
     }
 
+    /// Covers the case: an empty line is the default.
     #[test]
     fn an_empty_line_is_the_default() {
         let (answer, shown) = ask("\n", &[], Some("blue"));
@@ -270,6 +278,7 @@ mod tests {
         assert_eq!(shown, "Colour?  [blue] ");
     }
 
+    /// Covers the case: a menu takes a number or a text.
     #[test]
     fn a_menu_takes_a_number_or_a_text() {
         assert_eq!(ask("2\n", &menu(), None).0.unwrap(), "green");
@@ -278,6 +287,7 @@ mod tests {
         assert!(shown.starts_with("1) red\n2) green\n3) blue\n"), "{shown}");
     }
 
+    /// Covers the case: a menu asks again after an answer that is not a choice.
     #[test]
     fn a_menu_asks_again_after_an_answer_that_is_not_a_choice() {
         let (answer, shown) = ask("9\npurple\n3\n", &menu(), None);
@@ -285,23 +295,27 @@ mod tests {
         assert_eq!(shown.matches("not a choice").count(), 2);
     }
 
+    /// Covers the case: a menu gives up after three answers that are not choices.
     #[test]
     fn a_menu_gives_up_after_three_answers_that_are_not_choices() {
         let error = ask("0\nx\ny\n", &menu(), None).0.unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: a menu takes the default on an empty line.
     #[test]
     fn a_menu_takes_the_default_on_an_empty_line() {
         assert_eq!(ask("\n", &menu(), Some("green")).0.unwrap(), "green");
     }
 
+    /// Covers the case: an input that ends is an interactive error.
     #[test]
     fn an_input_that_ends_is_an_interactive_error() {
         let error = ask("", &[], None).0.unwrap_err();
         assert_eq!(error.code(), ErrorCode::Interactive);
     }
 
+    /// Covers the case: the refusal without a terminal gives the parameter form.
     #[test]
     fn the_refusal_without_a_terminal_gives_the_parameter_form() {
         let error = without_terminal("Name: ", &[]);

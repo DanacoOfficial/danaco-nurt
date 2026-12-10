@@ -74,6 +74,7 @@ const REVIEW_INTERVAL: Duration = Duration::from_secs(60);
 /// Space module hosted by this process.
 type ProcessModule = Mutex<SpaceModule<LateCatalog>>;
 
+/// Locks the mutex and recovers from poisoning.
 fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -85,10 +86,12 @@ struct ProcessProbe {
 }
 
 impl ServiceProbe for ProcessProbe {
+    /// Reports whether the process is the current process.
     fn process_alive(&self, pid: u32) -> bool {
         pid == std::process::id()
     }
 
+    /// Reports whether the module answers within the timeout.
     fn ping(&self, _timeout: Duration) -> bool {
         match self.module.try_lock() {
             Ok(module) => module.ping() == ServiceLiveness::Alive,
@@ -112,10 +115,12 @@ struct ProcessLink {
 }
 
 impl ServiceLink for ProcessLink {
+    /// Returns the eligibility of the volume.
     fn eligibility(&self, volume: &VolumeInfo) -> Eligibility {
         self.inner.eligibility(volume)
     }
 
+    /// Returns the liveness of the module.
     fn liveness(&self) -> ServiceLiveness {
         match self.module.try_lock() {
             Ok(mut module) => {
@@ -134,10 +139,12 @@ impl ServiceLink for ProcessLink {
         }
     }
 
+    /// Returns the volumes known to the module.
     fn volumes(&self) -> Vec<VolumeInfo> {
         self.inner.volumes()
     }
 
+    /// Wakes the volume into the state.
     fn wake(&self, volume: &VolumeId, state: VolumeState) {
         self.inner.wake(volume, state);
     }
@@ -150,6 +157,7 @@ struct LateWorker {
 }
 
 impl LateWorker {
+    /// Returns the admission service.
     fn admission(&self) -> Result<Arc<SpaceAdmission>> {
         self.admission
             .get()
@@ -159,16 +167,19 @@ impl LateWorker {
 }
 
 impl SpaceWorker for LateWorker {
+    /// Calibrates the volume using the scratch directory.
     fn calibrate(&self, volume: &VolumeInfo, scratch: &AbsPath) -> Result<()> {
         SpaceWorker::calibrate(&*self.admission()?, volume, scratch)
     }
 
+    /// Returns the state of the volume.
     fn state(&self, volume: &VolumeInfo) -> VolumeState {
         self.admission().map_or(VolumeState::Normal, |admission| {
             SpaceWorker::state(&*admission, volume)
         })
     }
 
+    /// Reclaims space on the volume within the budget.
     fn reclaim(&self, volume: &VolumeId, budget: Duration) -> Result<()> {
         SpaceWorker::reclaim(&*self.admission()?, volume, budget)
     }
@@ -614,6 +625,7 @@ mod tests {
 
     use super::start_within;
 
+    /// Covers the case: start that finishes in time returns its result.
     #[test]
     fn start_that_finishes_in_time_returns_its_result() {
         let starting = Arc::new(AtomicBool::new(false));
@@ -624,6 +636,7 @@ mod tests {
         assert!(start_within(&starting, Duration::from_secs(5), || None).is_none());
     }
 
+    /// Covers the case: start that hangs ends in the limit and keeps the service down.
     #[test]
     fn start_that_hangs_ends_in_the_limit_and_keeps_the_service_down() {
         let starting = Arc::new(AtomicBool::new(false));

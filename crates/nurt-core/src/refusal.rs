@@ -879,6 +879,7 @@ struct Fixed {
 }
 
 impl Fixed {
+    /// Creates the details that name the program.
     fn program(program: String) -> Self {
         Self {
             programs: vec![program],
@@ -886,6 +887,7 @@ impl Fixed {
         }
     }
 
+    /// Creates the details that list the expected values.
     fn expected(values: Vec<String>) -> Self {
         Self {
             expected: Some(json!(values)),
@@ -893,6 +895,7 @@ impl Fixed {
         }
     }
 
+    /// Adds the nearest suggestion for the written text.
     fn nearest(mut self, written: &str, nearest: &str) -> Self {
         self.nearest = Some((written.to_owned(), nearest.to_owned()));
         self
@@ -1424,6 +1427,7 @@ fn replace_path(expr: &mut Expr, missing: &str, nearest: &str, base: Option<&str
 mod tests {
     use super::*;
 
+    /// Covers the case: measures the edit distance.
     #[test]
     fn measures_the_edit_distance() {
         assert_eq!(edit_distance("config", "config"), 0);
@@ -1450,6 +1454,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a nested map with other keys is lifted whole.
     #[test]
     fn a_nested_map_with_other_keys_is_lifted_whole() {
         let inner = vec![

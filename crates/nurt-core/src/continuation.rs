@@ -161,6 +161,7 @@ enum Backend {
 }
 
 impl Backend {
+    /// Writes the entry to the storage.
     fn write(&self, name: &str, bytes: &[u8]) -> bool {
         match self {
             Self::Disk(dir) => write_atomic(&dir.join(name), bytes).is_ok(),
@@ -171,6 +172,7 @@ impl Backend {
         }
     }
 
+    /// Reads the entry from the storage.
     fn read(&self, name: &str) -> Option<Vec<u8>> {
         match self {
             Self::Disk(dir) => read_optional(&dir.join(name)).ok().flatten(),
@@ -178,6 +180,7 @@ impl Backend {
         }
     }
 
+    /// Removes the entry from the storage.
     fn remove(&self, name: &str) {
         match self {
             Self::Disk(dir) => {
@@ -189,6 +192,7 @@ impl Backend {
         }
     }
 
+    /// Returns the names of the entries of the storage.
     fn names(&self) -> Vec<String> {
         match self {
             Self::Disk(dir) => fs::read_dir(dir)
@@ -204,6 +208,7 @@ impl Backend {
     }
 }
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -256,6 +261,7 @@ struct Guard<'a> {
     _file: Option<fs::File>,
 }
 
+/// Builds the error of a lock that failed.
 fn lock_error(what: &str, error: &io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -454,6 +460,7 @@ impl ContinuationStore {
         clippy::cognitive_complexity,
         reason = "one match over the three kinds of remainder, each a short loop"
     )]
+    /// Applies the continuation to the body.
     fn apply(
         &self,
         meta: &Meta,
@@ -699,6 +706,7 @@ impl ContinuationStore {
         self.sweep_inner(config, now)
     }
 
+    /// Removes the expired entries and returns their number.
     fn sweep_inner(&self, config: &ContinuationConfig, now: WallTime) -> usize {
         let mut metas = self.metas();
         metas.sort_by_key(|meta| meta.seq);
@@ -752,6 +760,7 @@ impl ContinuationStore {
         self.len() == 0
     }
 
+    /// Returns the request that follows the part.
     fn after(&self, meta: &Meta, body: &Body) -> Option<ContinuationRequest> {
         self.store(meta.clone(), body);
         Some(Self::state_of(meta, body))
@@ -804,6 +813,7 @@ impl ContinuationStore {
         }
     }
 
+    /// Finds the stored continuation.
     fn find(
         &self,
         id: Option<&str>,
@@ -892,6 +902,7 @@ impl ContinuationStore {
         )
     }
 
+    /// Stores the continuation and reports whether it succeeded.
     fn store(&self, mut meta: Meta, body: &Body) -> bool {
         let bytes = serde_json::to_vec(body).unwrap_or_default();
         meta.size = count_of(bytes.len());
@@ -905,6 +916,7 @@ impl ContinuationStore {
                 .write(&format!("{}.{META_EXTENSION}", meta.id), &meta_bytes)
     }
 
+    /// Removes the continuation and records the reason.
     fn remove(&self, meta: &Meta, reason: &str, now: WallTime) {
         self.backend
             .remove(&format!("{}.{BODY_EXTENSION}", meta.id));
@@ -923,6 +935,7 @@ impl ContinuationStore {
         self.trim_notes();
     }
 
+    /// Trims the notes to their limit.
     fn trim_notes(&self) {
         let mut notes: Vec<(u64, String)> = self
             .backend
@@ -941,6 +954,7 @@ impl ContinuationStore {
         }
     }
 
+    /// Returns the metadata of all stored continuations.
     fn metas(&self) -> Vec<Meta> {
         self.backend
             .names()
@@ -1101,22 +1115,27 @@ fn fetch(
     }
 }
 
+/// Returns the number of the identifier.
 fn id_number(id: &str) -> Option<u64> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 
+/// Converts the length to an unsigned number, saturating at the maximum.
 fn count_of(length: usize) -> u64 {
     u64::try_from(length).unwrap_or(u64::MAX)
 }
 
+/// Converts the length to a signed number, saturating at the maximum.
 fn count_signed(length: usize) -> i64 {
     i64::try_from(length).unwrap_or(i64::MAX)
 }
 
+/// Converts the unsigned length to a signed number, saturating at the maximum.
 fn count_signed_u64(length: u64) -> i64 {
     i64::try_from(length).unwrap_or(i64::MAX)
 }
 
+/// Builds the error of an expired continuation.
 fn expired(id: &str, program: Option<&str>, reason: &str) -> Error {
     let error = Error::new(
         ErrorCode::ContinuationExpired,
@@ -1147,6 +1166,7 @@ trait WithCall {
 }
 
 impl WithCall for Error {
+    /// Adds the call of the continuation to the error.
     fn with_call(self, meta: &Meta) -> Error {
         match &meta.program {
             Some(program) if self.next_steps.is_empty() => self.with_next_step(program),
@@ -1155,6 +1175,7 @@ impl WithCall for Error {
     }
 }
 
+/// Builds the record of a line.
 fn line_record(path: &str, no: u64, raw: &[u8], start: u64) -> Record {
     let (text, ending) = match raw.strip_suffix(b"\n") {
         Some(rest) => match rest.strip_suffix(b"\r") {

@@ -203,10 +203,12 @@ fn plain(text: &str) -> bool {
         })
 }
 
+/// Returns the text in double quotes when it is a plain word.
 fn quoted(text: &str) -> Option<String> {
     plain(text).then(|| format!("\"{text}\""))
 }
 
+/// Returns the package manager named in the report.
 fn manager_of(report: &Report) -> Option<String> {
     report
         .irreversible
@@ -216,6 +218,7 @@ fn manager_of(report: &Report) -> Option<String> {
         .filter(|name| plain(name))
 }
 
+/// Builds the program that reverses a package change.
 fn package_program(
     command: &str,
     name: &str,
@@ -232,6 +235,7 @@ fn package_program(
     Some(program)
 }
 
+/// Builds the program that reverses a service change.
 fn service_program(name: &str, command: &str) -> Option<String> {
     Some(format!("services name: {} |> {command}", quoted(name)?))
 }
@@ -394,6 +398,7 @@ fn is_directory_marker(marker: &IrreversibleEntry) -> bool {
     }
 }
 
+/// Derives the programs that reverse the package changes.
 fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -> Derived {
     let manager = manager_of(report);
     let mut programs = Vec::new();
@@ -451,6 +456,7 @@ fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
     }
 }
 
+/// Derives the programs that reverse the service changes.
 fn derive_services(report: &Report) -> Derived {
     let mut programs = Vec::new();
     for change in &report.changes {
@@ -700,6 +706,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the report with the changes for the tests.
     fn report(kind: &str, changes: &[(&str, Option<&str>, Option<&str>)]) -> Report {
         let mut report = Report::new(ReportStatus::Ok, kind);
         report.op = Some(4);
@@ -712,6 +719,7 @@ mod tests {
         report
     }
 
+    /// Returns the programs of the derived result for the tests.
     fn programs(derived: Derived) -> Vec<String> {
         match derived {
             Derived::Programs(programs) => programs,
@@ -719,6 +727,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a firewall rule is undone by removing it.
     #[test]
     fn a_firewall_rule_is_undone_by_removing_it() {
         let mut report = report(
@@ -741,6 +750,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: setting the clock stays irreversible and other effects are left alone.
     #[test]
     fn setting_the_clock_stays_irreversible_and_other_effects_are_left_alone() {
         let report_of = |kind: &str, path: &str| report(kind, &[(path, None, Some("x"))]);
@@ -752,6 +762,7 @@ mod tests {
         assert!(!is_inverse_marker(&plain));
     }
 
+    /// Covers the case: install of a new package is undone by remove.
     #[test]
     fn install_of_a_new_package_is_undone_by_remove() {
         let mut report = report("package.install", &[("package:jq", None, Some("1.7"))]);
@@ -764,6 +775,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a version that the repository no longer offers is irreversible.
     #[test]
     fn a_version_that_the_repository_no_longer_offers_is_irreversible() {
         let mut report = report("package.remove", &[("package:jq", Some("1.7"), None)]);
@@ -782,6 +794,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a version is found in the listing of each package manager.
     #[test]
     fn a_version_is_found_in_the_listing_of_each_package_manager() {
         let apt = " jq | 1.7.1-3 | http://archive.example/ubuntu noble/main amd64 Packages\n";
@@ -798,12 +811,14 @@ mod tests {
         assert!(!lists_version("", "1.7"));
     }
 
+    /// Covers the case: a program that cannot start lists no version.
     #[test]
     fn a_program_that_cannot_start_lists_no_version() {
         assert_eq!(listing_of("nurt-no-such-package-manager", &["list"]), None);
         assert!(!repository_offers("zypper", "jq", "1.7"));
     }
 
+    /// Covers the case: an upgrade loses only the packages that are no longer offered.
     #[test]
     fn an_upgrade_loses_only_the_packages_that_are_no_longer_offered() {
         let mut report = report(
@@ -832,6 +847,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install that changed the version reinstalls the recorded one.
     #[test]
     fn install_that_changed_the_version_reinstalls_the_recorded_one() {
         let report = report(
@@ -844,6 +860,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install that changed nothing leaves nothing to undo.
     #[test]
     fn install_that_changed_nothing_leaves_nothing_to_undo() {
         let report = report(
@@ -853,6 +870,7 @@ mod tests {
         assert_eq!(derive(&report), Derived::None);
     }
 
+    /// Covers the case: remove is undone by install of the recorded version.
     #[test]
     fn remove_is_undone_by_install_of_the_recorded_version() {
         let report = report("package.remove", &[("package:jq", Some("1.7"), None)]);
@@ -862,6 +880,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: upgrade restores the versions of every package.
     #[test]
     fn upgrade_restores_the_versions_of_every_package() {
         let report = report(
@@ -881,12 +900,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: a name that needs escapes is irreversible.
     #[test]
     fn a_name_that_needs_escapes_is_irreversible() {
         let report = report("package.remove", &[("package:we ird", Some("1"), None)]);
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: services get the opposite command.
     #[test]
     fn services_get_the_opposite_command() {
         let started = report(
@@ -923,6 +944,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a service that already held the state has nothing to undo.
     #[test]
     fn a_service_that_already_held_the_state_has_nothing_to_undo() {
         let report = report(
@@ -932,6 +954,7 @@ mod tests {
         assert_eq!(derive(&report), Derived::None);
     }
 
+    /// Covers the case: a start type without a command is irreversible.
     #[test]
     fn a_start_type_without_a_command_is_irreversible() {
         let report = report(
@@ -941,6 +964,7 @@ mod tests {
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: administration commands derive their inverse from the recorded states.
     #[test]
     fn administration_commands_derive_their_inverse_from_the_recorded_states() {
         let created = report(
@@ -977,6 +1001,7 @@ mod tests {
         assert_eq!(derive(&unchanged), Derived::None);
     }
 
+    /// Covers the case: restart is irreversible.
     #[test]
     fn restart_is_irreversible() {
         let report = report(
@@ -986,6 +1011,7 @@ mod tests {
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: previews failures and other commands derive nothing.
     #[test]
     fn previews_failures_and_other_commands_derive_nothing() {
         let mut preview = report("start", &[("service:a", Some("stopped"), Some("running"))]);
@@ -998,6 +1024,7 @@ mod tests {
         assert_eq!(derive(&other), Derived::None);
     }
 
+    /// Covers the case: the log returns the newest line until the entry is undone.
     #[test]
     fn the_log_returns_the_newest_line_until_the_entry_is_undone() {
         let dir = tempfile::tempdir().unwrap();
@@ -1018,6 +1045,7 @@ mod tests {
         assert!(log.find(4).is_none());
     }
 
+    /// Covers the case: the answer of an undo is the last program that wrote an entry.
     #[test]
     fn the_answer_of_an_undo_is_the_last_program_that_wrote_an_entry() {
         let has_entry = |item: &(u8, bool)| item.1;
@@ -1032,6 +1060,7 @@ mod tests {
         assert_eq!(answer_of(Vec::<(u8, bool)>::new(), has_entry), None);
     }
 
+    /// Covers the case: a line of an older version has no companion.
     #[test]
     fn a_line_of_an_older_version_has_no_companion() {
         let line = r#"{"op":7,"kind":"start","programs":["stop"],"undone":false}"#;
@@ -1045,6 +1074,7 @@ mod tests {
         assert!(text.contains(r#""companion":9"#), "{text}");
     }
 
+    /// Covers the case: a change that edited a file has its entry as companion.
     #[test]
     fn a_change_that_edited_a_file_has_its_entry_as_companion() {
         let mut edited = report(

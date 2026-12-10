@@ -245,6 +245,7 @@ pub struct UnavailableFrontend;
 const FRONTEND: &str = "language front end";
 
 impl Frontend for UnavailableFrontend {
+    /// Reports that the stub cannot parse.
     fn parse(
         &self,
         _text: &str,
@@ -254,6 +255,7 @@ impl Frontend for UnavailableFrontend {
         Err(unavailable(FRONTEND))
     }
 
+    /// Reports that the stub cannot correct.
     fn correct(
         &self,
         _text: &str,
@@ -263,18 +265,22 @@ impl Frontend for UnavailableFrontend {
         Err(unavailable(FRONTEND))
     }
 
+    /// Reports that the stub cannot bind.
     fn bind(&self, _ast: &AstDocument, _config: &Config) -> Result<BoundDocument, Error> {
         Err(unavailable(FRONTEND))
     }
 
+    /// Reports that the stub cannot print.
     fn print(&self, _ast: &AstDocument, _variant: SyntaxVariant) -> Result<String, Error> {
         Err(unavailable(FRONTEND))
     }
 
+    /// Reports that the stub cannot describe.
     fn describe(&self, _subject: &str, _language: Language) -> Result<serde_json::Value, Error> {
         Err(unavailable(FRONTEND))
     }
 
+    /// Reports that the stub has no help.
     fn help(&self, _topic: &str, _language: Language) -> Result<String, Error> {
         Err(unavailable(FRONTEND))
     }
@@ -286,6 +292,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: unavailable front end rejects every call.
     #[test]
     fn unavailable_front_end_rejects_every_call() {
         let frontend = UnavailableFrontend;
@@ -306,6 +313,7 @@ mod tests {
         assert!(codes.iter().all(|code| *code == ErrorCode::Unsupported));
     }
 
+    /// Creates the syntax tree with or without spans for the tests.
     fn tree(spans: bool) -> AstDocument {
         let span = if spans {
             "[1, 1, 1, 6]"
@@ -320,6 +328,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: tree hash is well formed stable and independent of positions.
     #[test]
     fn tree_hash_is_well_formed_stable_and_independent_of_positions() {
         let hash = ast_hash(&tree(true)).unwrap();
@@ -333,6 +342,7 @@ mod tests {
         assert_ne!(ast_hash(&other).unwrap(), hash);
     }
 
+    /// Covers the case: tree hash matches the golden files.
     #[test]
     fn tree_hash_matches_the_golden_files() {
         let dir = std::path::Path::new(

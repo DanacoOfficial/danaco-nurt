@@ -19,14 +19,17 @@ use nurt_contracts::value::{RecordKind, Value};
 
 use super::*;
 
+/// Creates a row with the number for the tests.
 fn row(number: i64) -> Record {
     Record::new(RecordKind::Row).with("n", Value::Int(number))
 }
 
+/// Returns the time zero for the tests.
 fn at() -> WallTime {
     WallTime::from_unix_nanos(0)
 }
 
+/// Creates the resume request with the cursor for the tests.
 fn resume_request(cursor: &str) -> ContinuationRequest {
     ContinuationRequest {
         id: None,
@@ -40,6 +43,7 @@ fn resume_request(cursor: &str) -> ContinuationRequest {
     }
 }
 
+/// Creates the registration used by the tests.
 fn registration() -> Registration {
     Registration {
         program: Some("logs".to_owned()),
@@ -55,6 +59,7 @@ struct Slow {
 }
 
 impl ResumeRunner for Slow {
+    /// Resumes the program and returns the next part for the tests.
     fn resume(&self, _program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
         std::thread::sleep(self.delay);
         let before: i64 = resume.cursor.parse().unwrap();
@@ -88,6 +93,7 @@ struct Gated {
 }
 
 impl ResumeRunner for Gated {
+    /// Resumes the program and returns the next part for the tests.
     fn resume(&self, program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
         self.started.send(()).ok();
         lock(&self.release)
@@ -100,6 +106,7 @@ impl ResumeRunner for Gated {
     }
 }
 
+/// Covers the case: a slow query does not hold the lock and registrations get distinct identifiers.
 #[test]
 fn a_slow_query_does_not_hold_the_lock_and_registrations_get_distinct_identifiers() {
     let dir = tempfile::tempdir().unwrap();
@@ -144,6 +151,7 @@ fn a_slow_query_does_not_hold_the_lock_and_registrations_get_distinct_identifier
     assert_eq!(part.records.len(), 5);
 }
 
+/// Covers the case: two readers of a query continuation never get the same events.
 #[test]
 fn two_readers_of_a_query_continuation_never_get_the_same_events() {
     let dir = tempfile::tempdir().unwrap();
@@ -195,6 +203,7 @@ fn two_readers_of_a_query_continuation_never_get_the_same_events() {
     assert_eq!(all.len(), before, "an event was given twice");
 }
 
+/// Covers the case: cut lines come from the text kept with the response.
 #[test]
 fn cut_lines_come_from_the_text_kept_with_the_response() {
     let store = ContinuationStore::new(None);

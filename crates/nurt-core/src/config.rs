@@ -102,6 +102,7 @@ pub struct ConfigSources {
 }
 
 impl Default for ConfigSources {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -189,6 +190,7 @@ impl ConfigSources {
 /// assert_eq!(table["run"]["timeout"], "5m");
 /// assert!(toml_table("[run", "inline").is_err());
 /// ```
+/// The example shows the use of `toml_table`.
 pub fn toml_table(text: &str, origin: &str) -> Result<Map<String, Json>, ConfigError> {
     let invalid = |message: String| ConfigError {
         key: None,
@@ -307,6 +309,7 @@ impl LogLimits {
     }
 }
 
+/// Returns the rank of the step limit.
 fn step_rank(limit: StepLimit) -> u64 {
     match limit {
         StepLimit::Limited(steps) => u64::from(steps),
@@ -314,6 +317,7 @@ fn step_rank(limit: StepLimit) -> u64 {
     }
 }
 
+/// Returns the rank of the age limit.
 fn age_rank(limit: AgeLimit) -> u64 {
     match limit {
         AgeLimit::Limited(age) => age.as_millis(),
@@ -321,6 +325,7 @@ fn age_rank(limit: AgeLimit) -> u64 {
     }
 }
 
+/// Returns the stronger of the two floors.
 fn stronger<T: Copy>(
     first: Option<(T, FloorSource)>,
     second: Option<(T, FloorSource)>,
@@ -332,6 +337,7 @@ fn stronger<T: Copy>(
     }
 }
 
+/// Raises the value to the floor and reports the source of the floor.
 fn raise<T: Copy + Display>(
     value: T,
     floor: Option<(T, FloorSource)>,
@@ -571,6 +577,7 @@ impl ConfigLoader {
         })
     }
 
+    /// Reports whether the directory is trusted.
     fn is_trusted(&self, dir: &Path) -> bool {
         let wanted = self.normalize(&dir.to_string_lossy());
         self.trusted
@@ -578,6 +585,7 @@ impl ConfigLoader {
             .any(|trusted| self.normalize(trusted) == wanted)
     }
 
+    /// Normalizes the path for comparison.
     fn normalize(&self, path: &str) -> String {
         if self.case_insensitive {
             path.replace('\\', "/").trim_end_matches('/').to_lowercase()
@@ -587,6 +595,7 @@ impl ConfigLoader {
     }
 }
 
+/// Adds the configuration file as a layer.
 fn push_file(
     layers: &mut Vec<ConfigLayer>,
     level: ConfigLevel,
@@ -621,6 +630,7 @@ fn read_text(path: &Path) -> io::Result<String> {
     decode_text(&fs::read(path)?)
 }
 
+/// Decodes the bytes of the configuration file into text.
 fn decode_text(bytes: &[u8]) -> io::Result<String> {
     let invalid = |reason: &str| io::Error::new(io::ErrorKind::InvalidData, reason.to_owned());
     let utf16 = |body: &[u8], unit: fn([u8; 2]) -> u16| {
@@ -645,6 +655,7 @@ fn decode_text(bytes: &[u8]) -> io::Result<String> {
     String::from_utf8(body.to_vec()).map_err(|_| invalid("stream did not contain valid UTF-8"))
 }
 
+/// Returns the configuration file named by the environment variable.
 fn config_file_var(host: &dyn Host) -> Result<Option<PathBuf>, EngineError> {
     let Some(value) = host.env_var(CONFIG_FILE_VAR) else {
         return Ok(None);
@@ -662,6 +673,7 @@ fn config_file_var(host: &dyn Host) -> Result<Option<PathBuf>, EngineError> {
     Ok(Some(PathBuf::from(text)))
 }
 
+/// Builds the layer of the environment variables.
 fn environment_layer(host: &dyn Host) -> Result<ConfigLayer, EngineError> {
     let separator = if host.info().os == Os::Windows {
         ';'
@@ -675,6 +687,7 @@ fn environment_layer(host: &dyn Host) -> Result<ConfigLayer, EngineError> {
     env_layer(vars, separator).map_err(EngineError::config)
 }
 
+/// Checks the paths of the resolved configuration.
 fn check_paths(resolved: &Resolved) -> Result<(), EngineError> {
     let Ok(Json::Object(values)) = serde_json::to_value(&resolved.config) else {
         return Ok(());
@@ -718,14 +731,17 @@ mod tests {
 
     use super::*;
 
+    /// Builds the sources with the overrides for the tests.
     fn overrides(text: &str) -> ConfigSources {
         ConfigSources::isolated().with_overrides(toml_table(text, "test").unwrap())
     }
 
+    /// Loads the configuration from the sources for the tests.
     fn load(sources: &ConfigSources) -> Result<LoadedConfig, EngineError> {
         ConfigLoader::new(sources, &TestHost::linux())?.load(None)
     }
 
+    /// Covers the case: invalid toml names the origin.
     #[test]
     fn invalid_toml_names_the_origin() {
         let error = toml_table("[log\nmax_ops = 1", "/etc/nurt/nurt.toml").unwrap_err();
@@ -733,6 +749,7 @@ mod tests {
         assert!(!error.message.contains('\n'));
     }
 
+    /// Covers the case: a file is read as utf8 with or without a mark or as utf16 with a mark.
     #[test]
     fn a_file_is_read_as_utf8_with_or_without_a_mark_or_as_utf16_with_a_mark() {
         let text = "[run]\ntimeout = \"5m\"\n";
@@ -757,6 +774,7 @@ mod tests {
         assert!(decode_text(&[0xC3, 0x28]).is_err());
     }
 
+    /// Covers the case: isolated sources give the defaults.
     #[test]
     fn isolated_sources_give_the_defaults() {
         let loaded = load(&ConfigSources::isolated()).unwrap();
@@ -816,6 +834,7 @@ mod tests {
         assert!(loaded.log_limits().raised.is_empty());
     }
 
+    /// Covers the case: relative path keys are rejected.
     #[test]
     fn relative_path_keys_are_rejected() {
         let error = load(&overrides("[state]\ndir = \"state\"\n")).unwrap_err();
@@ -880,6 +899,7 @@ mod tests {
         assert!(limits.raised.is_empty());
     }
 
+    /// Covers the case: runtime trust is ignored.
     #[test]
     fn runtime_trust_is_ignored() {
         let loaded = load(&overrides("[scope]\ntrusted_projects = [\"/srv/app\"]\n")).unwrap();
@@ -901,6 +921,7 @@ mod tests {
         assert!(loaded.notable().is_empty());
     }
 
+    /// Covers the case: the account directory is the directory of the user file.
     #[test]
     fn the_account_directory_is_the_directory_of_the_user_file() {
         let loader = ConfigLoader {
@@ -923,6 +944,7 @@ mod tests {
         assert_eq!(without.account_dir(), None);
     }
 
+    /// Covers the case: trust comparison follows the host.
     #[test]
     fn trust_comparison_follows_the_host() {
         let unix = ConfigLoader {
@@ -944,6 +966,7 @@ mod tests {
         assert!(windows.is_trusted(Path::new("c:/work/app/")));
     }
 
+    /// Covers the case: project file is found above the base.
     #[test]
     fn project_file_is_found_above_the_base() {
         let temp = tempfile::tempdir().unwrap();
@@ -961,6 +984,7 @@ mod tests {
         assert!(loader.project_for(None).is_none());
     }
 
+    /// Covers the case: explicit project directory wins.
     #[test]
     fn explicit_project_directory_wins() {
         let temp = tempfile::tempdir().unwrap();
@@ -973,6 +997,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: platform sources name the platform state directory.
     #[test]
     fn platform_sources_name_the_platform_state_directory() {
         let loader = ConfigLoader::new(

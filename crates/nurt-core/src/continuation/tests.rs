@@ -16,10 +16,12 @@ use nurt_contracts::value::{RecordKind, Value};
 
 use super::*;
 
+/// Creates a row with the number for the tests.
 fn row(number: i64) -> Record {
     Record::new(RecordKind::Row).with("n", Value::Int(number))
 }
 
+/// Returns the number of the record for the tests.
 fn number(record: &Record) -> i64 {
     match record.get("n") {
         Some(Value::Int(number)) => *number,
@@ -27,10 +29,12 @@ fn number(record: &Record) -> i64 {
     }
 }
 
+/// Returns the time of the seconds for the tests.
 fn at(seconds: i128) -> WallTime {
     WallTime::from_unix_nanos(seconds * 1_000_000_000)
 }
 
+/// Creates the request for the records in the range for the tests.
 fn records_request(from: i64, to: i64, shown: u64) -> ContinuationRequest {
     ContinuationRequest {
         id: None,
@@ -46,6 +50,7 @@ fn records_request(from: i64, to: i64, shown: u64) -> ContinuationRequest {
     }
 }
 
+/// Creates the registration of the program for the tests.
 fn registration(program: &str, part: u64) -> Registration {
     Registration {
         program: Some(program.to_owned()),
@@ -55,6 +60,7 @@ fn registration(program: &str, part: u64) -> Registration {
     }
 }
 
+/// Reads the next part of the continuation for the tests.
 fn read(store: &ContinuationStore, text: &str) -> Result<NextPart, Error> {
     let query = NextQuery {
         id: (!text.is_empty()).then(|| text.to_owned()),
@@ -63,6 +69,7 @@ fn read(store: &ContinuationStore, text: &str) -> Result<NextPart, Error> {
     store.read(&query, None, None, &ContinuationConfig::default(), at(0))
 }
 
+/// Creates the request for the text for the tests.
 fn text_request(rest: &str, shown: u64, after: Option<&str>) -> ContinuationRequest {
     ContinuationRequest {
         id: None,
@@ -77,6 +84,7 @@ fn text_request(rest: &str, shown: u64, after: Option<&str>) -> ContinuationRequ
     }
 }
 
+/// Covers the case: a part of a text ends at the end of the last line that fits.
 #[test]
 fn a_part_of_a_text_ends_at_the_end_of_the_last_line_that_fits() {
     let mut rest = "first line\nsecond line\nthird".to_owned();
@@ -87,6 +95,7 @@ fn a_part_of_a_text_ends_at_the_end_of_the_last_line_that_fits() {
     assert_eq!(rest, "");
 }
 
+/// Covers the case: a line longer than the part is cut between characters.
 #[test]
 fn a_line_longer_than_the_part_is_cut_between_characters() {
     let mut rest = "αβγδεζ ηθικλ μνξο\nnext".to_owned();
@@ -99,6 +108,7 @@ fn a_line_longer_than_the_part_is_cut_between_characters() {
     );
 }
 
+/// Covers the case: a line end in the first half of the part does not end it.
 #[test]
 fn a_line_end_in_the_first_half_of_the_part_does_not_end_it() {
     let mut rest = format!("head\n{}\nlast", "x".repeat(40));
@@ -114,6 +124,7 @@ fn a_line_end_in_the_first_half_of_the_part_does_not_end_it() {
     );
 }
 
+/// Covers the case: parts of a kept text join to the rest and the last part removes it.
 #[test]
 fn parts_of_a_kept_text_join_to_the_rest_and_the_last_part_removes_it() {
     let store = ContinuationStore::new(None);
@@ -154,6 +165,7 @@ fn parts_of_a_kept_text_join_to_the_rest_and_the_last_part_removes_it() {
     );
 }
 
+/// Covers the case: a rest is given in parts of exactly the budget and a page has a margin.
 #[test]
 fn a_rest_is_given_in_parts_of_exactly_the_budget_and_a_page_has_a_margin() {
     assert_eq!(whole_limit(500), 750);
@@ -195,6 +207,7 @@ fn a_rest_is_given_in_parts_of_exactly_the_budget_and_a_page_has_a_margin() {
     assert_eq!(part.continuation.unwrap().remaining, 5);
 }
 
+/// Covers the case: a count given to the call is the length of the part.
 #[test]
 fn a_count_given_to_the_call_is_the_length_of_the_part() {
     let store = ContinuationStore::new(None);
@@ -216,6 +229,7 @@ fn a_count_given_to_the_call_is_the_length_of_the_part() {
     assert_eq!(part.continuation.unwrap().remaining, 4);
 }
 
+/// Covers the case: the end of a text names the continuation of the records of the same response.
 #[test]
 fn the_end_of_a_text_names_the_continuation_of_the_records_of_the_same_response() {
     let store = ContinuationStore::new(None);
@@ -254,6 +268,7 @@ fn the_end_of_a_text_names_the_continuation_of_the_records_of_the_same_response(
     assert_eq!(page.records.len(), 50);
 }
 
+/// Covers the case: a part for further stages passes over the text to the records.
 #[test]
 fn a_part_for_further_stages_passes_over_the_text_to_the_records() {
     let store = ContinuationStore::new(None);
@@ -288,6 +303,7 @@ fn a_part_for_further_stages_passes_over_the_text_to_the_records() {
     );
 }
 
+/// Covers the case: a part for further stages is refused when only text is left.
 #[test]
 fn a_part_for_further_stages_is_refused_when_only_text_is_left() {
     let store = ContinuationStore::new(None);
@@ -309,6 +325,7 @@ fn a_part_for_further_stages_is_refused_when_only_text_is_left() {
     assert_eq!(store.len(), 1);
 }
 
+/// Covers the case: a text has no cut lines to read whole.
 #[test]
 fn a_text_has_no_cut_lines_to_read_whole() {
     let store = ContinuationStore::new(None);
@@ -329,6 +346,7 @@ fn a_text_has_no_cut_lines_to_read_whole() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
+/// Covers the case: parts of the kept records concatenate to the rest.
 #[test]
 fn parts_of_the_kept_records_concatenate_to_the_rest() {
     let store = ContinuationStore::new(None);
@@ -359,6 +377,7 @@ fn parts_of_the_kept_records_concatenate_to_the_rest() {
     assert_eq!(numbers, (51..=130).collect::<Vec<_>>());
 }
 
+/// Covers the case: count all and the default size decide the part.
 #[test]
 fn count_all_and_the_default_size_decide_the_part() {
     let store = ContinuationStore::new(None);
@@ -389,6 +408,7 @@ fn count_all_and_the_default_size_decide_the_part() {
     assert_eq!(read(query(None, false)), 0);
 }
 
+/// Covers the case: two continuations are read alternately and the latest is the default.
 #[test]
 fn two_continuations_are_read_alternately_and_the_latest_is_the_default() {
     let store = ContinuationStore::new(None);
@@ -429,6 +449,7 @@ fn two_continuations_are_read_alternately_and_the_latest_is_the_default() {
     assert!(register(older.clone()).unwrap().older);
 }
 
+/// Covers the case: a continuation expires by age with the original call.
 #[test]
 fn a_continuation_expires_by_age_with_the_original_call() {
     let store = ContinuationStore::new(None);
@@ -455,6 +476,7 @@ fn a_continuation_expires_by_age_with_the_original_call() {
     assert!(store.is_empty());
 }
 
+/// Covers the case: the oldest continuation is removed by count and by size.
 #[test]
 fn the_oldest_continuation_is_removed_by_count_and_by_size() {
     let store = ContinuationStore::new(None);
@@ -489,6 +511,7 @@ fn the_oldest_continuation_is_removed_by_count_and_by_size() {
     assert_eq!(error.code(), ErrorCode::ContinuationExpired);
 }
 
+/// Covers the case: an unknown continuation and an empty store are expired.
 #[test]
 fn an_unknown_continuation_and_an_empty_store_are_expired() {
     let store = ContinuationStore::new(None);
@@ -499,6 +522,7 @@ fn an_unknown_continuation_and_an_empty_store_are_expired() {
     assert!(error.next_steps.is_empty());
 }
 
+/// Covers the case: the end of a session removes what is kept.
 #[test]
 fn the_end_of_a_session_removes_what_is_kept() {
     let store = ContinuationStore::new(None);
@@ -516,6 +540,7 @@ fn the_end_of_a_session_removes_what_is_kept() {
     assert!(read(&store, "c1").is_err());
 }
 
+/// Covers the case: kept results are shared by stores of one state directory.
 #[test]
 fn kept_results_are_shared_by_stores_of_one_state_directory() {
     let dir = tempfile::tempdir().unwrap();
@@ -554,6 +579,7 @@ fn kept_results_are_shared_by_stores_of_one_state_directory() {
     );
 }
 
+/// Creates the request for the lines of the file for the tests.
 fn lines_request(
     path: &std::path::Path,
     first: u64,
@@ -576,6 +602,7 @@ fn lines_request(
     }
 }
 
+/// Returns the texts of the records of the part for the tests.
 fn texts(part: &NextPart) -> Vec<String> {
     part.records
         .iter()
@@ -586,6 +613,7 @@ fn texts(part: &NextPart) -> Vec<String> {
         .collect()
 }
 
+/// Covers the case: lines are read from the file in parts that concatenate byte for byte.
 #[test]
 fn lines_are_read_from_the_file_in_parts_that_concatenate_byte_for_byte() {
     let dir = tempfile::tempdir().unwrap();
@@ -619,6 +647,7 @@ fn lines_are_read_from_the_file_in_parts_that_concatenate_byte_for_byte() {
     assert_eq!(joined, expected);
 }
 
+/// Covers the case: cut lines are returned whole by full.
 #[test]
 fn cut_lines_are_returned_whole_by_full() {
     let dir = tempfile::tempdir().unwrap();
@@ -649,6 +678,7 @@ struct Log {
 }
 
 impl ResumeRunner for Log {
+    /// Resumes the program and returns the next part for the tests.
     fn resume(&self, _program: &str, resume: ResumeOverride) -> StageResult<ResumedPart> {
         let before: i64 = resume.cursor.parse().unwrap();
         let limit = usize::try_from(resume.count.unwrap()).unwrap();

@@ -112,6 +112,7 @@ pub(crate) struct Sequencer {
 }
 
 impl Sequencer {
+    /// Creates the sink that delivers the events to the listener.
     pub(crate) fn new(
         listener: Arc<dyn EventListener>,
         clock: Arc<dyn Clock>,
@@ -127,6 +128,7 @@ impl Sequencer {
         }
     }
 
+    /// Delivers the lifecycle event.
     pub(crate) fn lifecycle(&self, lifecycle: Lifecycle) {
         self.deliver(EventBody::Lifecycle(lifecycle));
     }
@@ -158,6 +160,7 @@ impl Sequencer {
 }
 
 impl EventSink for Sequencer {
+    /// Delivers the event and updates the counters.
     fn emit(&self, event: Event) {
         match &event {
             Event::ExecStarted(_) => self.started.store(true, Ordering::SeqCst),
@@ -182,11 +185,13 @@ mod tests {
     struct Collect(Mutex<Vec<DeliveredEvent>>);
 
     impl EventListener for Collect {
+        /// Stores the event for the tests.
         fn deliver(&self, event: DeliveredEvent) {
             self.0.lock().unwrap().push(event);
         }
     }
 
+    /// Covers the case: events are numbered and stamped.
     #[test]
     fn events_are_numbered_and_stamped() {
         let listener = Arc::new(Collect::default());
@@ -219,12 +224,14 @@ mod tests {
     struct Yielding(Mutex<Vec<u64>>);
 
     impl EventListener for Yielding {
+        /// Stores the event after yielding the thread for the tests.
         fn deliver(&self, event: DeliveredEvent) {
             std::thread::yield_now();
             self.0.lock().unwrap().push(event.seq);
         }
     }
 
+    /// Covers the case: delivery order follows sequence numbers across threads.
     #[test]
     fn delivery_order_follows_sequence_numbers_across_threads() {
         const THREADS: u64 = 4;
@@ -252,6 +259,7 @@ mod tests {
         assert_eq!(seqs, (1..=THREADS * PER_THREAD).collect::<Vec<_>>());
     }
 
+    /// Covers the case: closing twice delivers the lifecycle once.
     #[test]
     fn closing_twice_delivers_the_lifecycle_once() {
         let listener = Arc::new(Collect::default());
@@ -270,6 +278,7 @@ mod tests {
         assert_eq!(finished["error"], "E_SYNTAX");
     }
 
+    /// Covers the case: events of the executor are not repeated.
     #[test]
     fn events_of_the_executor_are_not_repeated() {
         let listener = Arc::new(Collect::default());
