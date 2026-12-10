@@ -63,6 +63,7 @@ rusqlite = { workspace = true }
 rustls = { workspace = true }
 rustls-native-certs = { workspace = true }
 x509-parser = { workspace = true }
+p12-keystore = "0.4.2"
 wasmtime = { workspace = true }
 h2 = { workspace = true }
 http = { workspace = true }

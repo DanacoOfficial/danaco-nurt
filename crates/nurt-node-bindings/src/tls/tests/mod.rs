@@ -278,6 +278,41 @@ fn keying_material_is_equal_on_both_sides_after_the_handshake() {
     assert_ne!(from_client, other);
 }
 
+/// A PKCS#12 bundle gives a context the key and the certificate of a server
+/// that a client trusts, and a wrong passphrase ends as a MAC failure.
+#[test]
+fn a_pkcs12_bundle_sets_the_identity_of_a_server() {
+    use p12_keystore::{Certificate, KeyStore, KeyStoreEntry, PrivateKey, PrivateKeyChain};
+
+    let generated = rcgen::generate_simple_self_signed(vec!["localhost".to_owned()])
+        .expect("a self-signed certificate");
+    let key = PrivateKey::from_der(&generated.signing_key.serialize_der()).expect("a key");
+    let certificate = Certificate::from_der(generated.cert.der()).expect("a certificate");
+    let mut store = KeyStore::new();
+    store.add_entry(
+        "server",
+        KeyStoreEntry::PrivateKeyChain(PrivateKeyChain::new(b"id".as_slice(), key, [certificate])),
+    );
+    let bundle = store.writer("secret").write().expect("a bundle");
+
+    let wrong = crate::tls::pkcs12::parse(&bundle, "other")
+        .err()
+        .expect("a failure");
+    assert_eq!(wrong.code, "ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE");
+    let mut data = ContextData::new();
+    data.set_bundle(crate::tls::pkcs12::parse(&bundle, "secret").expect("the bundle opens"))
+        .expect("the bundle loads");
+    let identity = Identity {
+        certificate: generated.cert.pem(),
+        key: generated.signing_key.serialize_pem(),
+    };
+    let mut server = Session::new(Rc::new(RefCell::new(data)), true);
+    let mut client = Session::new(client_context(Some(&identity)), false);
+    client.set_servername("localhost");
+    let (client_flags, _) = pump(&mut client, &mut server);
+    assert_ne!(client_flags & HANDSHAKE_DONE, 0);
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
