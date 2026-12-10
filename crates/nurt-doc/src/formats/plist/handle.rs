@@ -60,18 +60,22 @@ const ENTRY_SEPARATOR: &[u8] = b";";
 pub struct PlistFormat;
 
 impl DocFormat for PlistFormat {
+    /// Returns the identifier of the property list format.
     fn id(&self) -> DocFormatId {
         DocFormatId::PLIST
     }
 
+    /// Returns the file extensions of the property list format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
 
+    /// Returns the file names of the property list format.
     fn file_names(&self) -> &[&'static str] {
         &FILE_NAMES
     }
 
+    /// Returns the confidence that the content is a property list.
     fn sniff(&self, content: &[u8]) -> Confidence {
         if sniff(content).is_some() {
             Confidence::High
@@ -80,10 +84,12 @@ impl DocFormat for PlistFormat {
         }
     }
 
+    /// Returns that the input of the format is bytes.
     fn input(&self) -> InputKind {
         InputKind::Bytes
     }
 
+    /// Opens the property list document from the content.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         Ok(Box::new(PlistHandle::new(PlistDocument::parse(&content)?)))
     }
@@ -168,32 +174,39 @@ impl PlistHandle {
 }
 
 impl DocHandle for PlistHandle {
+    /// Returns the identifier of the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::PLIST
     }
 
+    /// Returns the source bytes of the document.
     fn text(&self) -> &[u8] {
         self.document.source()
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         self.document.tree()
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let planned = self.document.plan_set(key, value, options.create)?;
         self.commit(planned, key)
     }
 
+    /// Removes the key from the document.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let planned = self.document.plan_remove(key)?;
         self.commit(planned, key)
     }
 
+    /// Converts the document to the value.
     fn to_value(&self) -> Result<Value> {
         Ok(self.document.to_value())
     }
@@ -205,6 +218,7 @@ impl DocHandle for PlistHandle {
 struct PlistReference(PlistKind);
 
 impl ReferenceParser for PlistReference {
+    /// Parses the text into the reference values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         if self.0 == PlistKind::Ascii {
             let source = std::str::from_utf8(text).map_err(|error| {
@@ -275,6 +289,7 @@ fn without_cdata(text: &[u8]) -> Cow<'_, [u8]> {
     Cow::Owned(out)
 }
 
+/// Finds the needle in the haystack.
 fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
     haystack
         .windows(needle.len())

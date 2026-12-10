@@ -164,6 +164,7 @@ impl XmlTree {
     /// assert_eq!(tree.attribute_value(attribute)?, "x?a=1&b=2");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `attribute_value`.
     pub fn attribute_value(&self, attribute: &Attribute) -> Result<String> {
         let value = self
             .decode(attribute.value.clone(), Context::Attribute)?
@@ -254,6 +255,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<a\n   x='1'\n   y='2'\n   z='it&apos;s'/>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `set_attribute`.
     pub fn set_attribute(&self, element: NodeId, name: &str, value: &str) -> Result<XmlChange> {
         check_representable(value)?;
         let mut change = XmlChange::default();
@@ -326,6 +328,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, r#"<a y="2"/>"#);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `remove_attribute`.
     pub fn remove_attribute(&self, element: NodeId, name: &str) -> XmlChange {
         let mut change = XmlChange::default();
         if let (Some(el), Some(index)) = (self.element(element), self.find_attribute(element, name))

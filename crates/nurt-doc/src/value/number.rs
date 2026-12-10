@@ -40,6 +40,7 @@ const SEXAGESIMAL: i128 = 60;
 /// assert_eq!(parse_number("1.5", Syntax::Json), Some(Value::Number(1.5)));
 /// assert_eq!(parse_number("01", Syntax::Json), None);
 /// ```
+/// The example shows the use of `parse_number`.
 #[must_use]
 pub fn parse_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     match syntax {
@@ -65,6 +66,7 @@ pub fn parse_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
 /// assert_eq!(render_scalar(&Value::Number(1e300), Syntax::Yaml11).as_deref(), Some("1.0e+300"));
 /// assert_eq!(render_scalar(&Value::Null, Syntax::Toml), None);
 /// ```
+/// The example shows the use of `render_scalar`.
 #[must_use]
 pub fn render_scalar(value: &Value, syntax: Syntax) -> Option<String> {
     match value {
@@ -135,6 +137,7 @@ fn float(lexeme: &str, text: &str) -> Option<Value> {
     Some(Value::Decimal(lexeme.to_owned()))
 }
 
+/// Splits the sign from the digits of the text.
 fn split_sign(text: &str) -> (bool, &str) {
     match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
@@ -143,10 +146,12 @@ fn split_sign(text: &str) -> (bool, &str) {
     }
 }
 
+/// Returns whether the text consists of the digits of the radix.
 fn all_digits(text: &str, radix: u32) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_digit(radix))
 }
 
+/// Parses the JSON number.
 fn json_number(lexeme: &str) -> Option<Value> {
     let unsigned = lexeme.strip_prefix('-').unwrap_or(lexeme);
     let (integral, rest) = unsigned.split_at(
@@ -178,6 +183,7 @@ fn json_number(lexeme: &str) -> Option<Value> {
         .flatten()
 }
 
+/// Parses the TOML number.
 fn toml_number(lexeme: &str) -> Option<Value> {
     let (negative, unsigned) = split_sign(lexeme);
     if matches!(unsigned, "inf" | "nan") {
@@ -224,6 +230,7 @@ fn underscores_ok(text: &str, radix: u32) -> bool {
         && text.chars().all(|c| c == '_' || c.is_digit(radix))
 }
 
+/// Parses the YAML number.
 fn yaml_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     let kind = yaml_number_kind(lexeme, syntax == Syntax::Yaml11)?;
     let (negative, unsigned) = split_sign(lexeme);
@@ -244,6 +251,7 @@ fn yaml_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     }
 }
 
+/// Parses the YAML integer.
 fn yaml_integer(negative: bool, plain: &str, syntax: Syntax) -> Option<Value> {
     if let Some(digits) = plain.strip_prefix("0x") {
         return integer(negative, digits, HEX);
@@ -265,6 +273,7 @@ fn yaml_integer(negative: bool, plain: &str, syntax: Syntax) -> Option<Value> {
     integer(negative, plain, DECIMAL)
 }
 
+/// Parses the sexagesimal number.
 fn sexagesimal(negative: bool, plain: &str) -> Option<Value> {
     let mut total: i128 = 0;
     for part in plain.split(':') {
