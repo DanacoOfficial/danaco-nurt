@@ -217,7 +217,8 @@ JSON form carries the same word in the field `verdict`.
 
 The rest of the line is, in this order, where the result has it:
 
-- for an error: the code, the place in the program (`stage 3 at 1:50`), the
+- for an error: the code, the position in the program (`at 1:50`, line and
+  column; the step of the execution is a field of the JSON report only), the
   message, then the first `fix` of the error, else its first next step, else
   its problem, the counters of a known tool in the evidence of a run, and
   `effect applied`. The lines below the first line hold only the other facts

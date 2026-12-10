@@ -203,7 +203,7 @@ fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
-        "ERROR replace \u{b7} E_ASSERT \u{b7} stage 3 at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
+        "ERROR replace \u{b7} E_ASSERT \u{b7} at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
         "  problem not_merged",
@@ -1084,7 +1084,7 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
     let text = text_of(&report);
     assert!(
         text.starts_with(
-            "ERROR replace \u{b7} E_ASSERT \u{b7} stage 5a \u{b7} assert failed \u{b7} effect applied \u{b7} "
+            "ERROR replace \u{b7} E_ASSERT \u{b7} assert failed \u{b7} effect applied \u{b7} "
         ),
         "{text}"
     );
@@ -1151,6 +1151,26 @@ fn json_carries_the_result_file_and_validates() {
     let value: serde_json::Value = serde_json::from_str(&render(&report, &options)).unwrap();
     assert_eq!(value["result_file"], "/srv/results/work 1.txt");
     assert!(common::report_validator().is_valid(&value));
+}
+
+/// The rows of two kinds are written as two tables, each with the columns of
+/// its own kind.
+#[test]
+fn rows_of_two_kinds_are_written_as_two_tables() {
+    let edit = |line: i64| {
+        Record::new(RecordKind::Row)
+            .with("line", Value::Int(line))
+            .with("new_text", Value::Text("beta".to_owned()))
+    };
+    let summary = Record::new(RecordKind::Map).with("plan", Value::Text("p1".to_owned()));
+    let report = read_report("code.rename", RecordKind::Row, vec![edit(1), summary, edit(2)]);
+    let shown = text_of(&report);
+    let heads: Vec<&str> = shown
+        .lines()
+        .filter(|line| line.contains("line") || line.contains("plan"))
+        .collect();
+    assert_eq!(heads.len(), 2, "{shown}");
+    assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
 }
 
 fn read_report(kind: &str, record_type: RecordKind, rows: Vec<Record>) -> Report {

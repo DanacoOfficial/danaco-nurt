@@ -941,6 +941,37 @@ pub(super) fn diagnostics_of_a_directory_fall_back_to_syntax_with_one_note_per_c
     assert_eq!(fallback_details(&ctx).len(), 1);
 }
 
+/// A server that was asked and gave no answer leaves a warning that the
+/// result holds syntax diagnostics only; an unavailable server stays a notice.
+#[test]
+pub(super) fn diagnostics_of_a_server_that_gave_no_answer_leave_a_warning() {
+    let project = Project::new();
+    let mut script = Script::unavailable();
+    script.diagnostics = Err(SemanticError::new(
+        SemanticErrorKind::TimedOut,
+        "pyright-langserver did not answer",
+    ));
+    let ctx = plain_context();
+    let found = diagnostics(
+        run(
+            &CodeDiagnostics::new(Some(script.shared()), None),
+            &args("code.diagnostics", &[("path", path_value(&project.root))]),
+            &ctx,
+        )
+        .unwrap(),
+    );
+    assert!(found.is_empty());
+    let notes: Vec<_> = ctx
+        .take_notes()
+        .into_iter()
+        .filter(|entry| entry.code == Notable::SemanticFallback)
+        .collect();
+    assert_eq!(notes.len(), 1);
+    assert_eq!(notes[0].severity, nurt_contracts::report::Severity::Warning);
+    let detail = notes[0].detail.clone().unwrap_or_default();
+    assert!(detail.contains("gave no answer"), "{detail}");
+}
+
 #[test]
 pub(super) fn diagnostics_with_changed_check_only_changed_files() {
     let project = Project::new();

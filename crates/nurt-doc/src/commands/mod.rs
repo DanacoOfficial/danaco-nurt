@@ -13,6 +13,7 @@
 
 pub mod query;
 pub mod set;
+mod set_diff;
 pub mod sql;
 
 use std::sync::Arc;
