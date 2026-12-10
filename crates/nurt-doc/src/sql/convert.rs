@@ -84,6 +84,7 @@ pub(super) fn from_sqlite(value: ValueRef<'_>) -> Value {
     }
 }
 
+/// Builds the error of a number out of range.
 fn out_of_range(label: &str, type_name: &str) -> Error {
     Error::new(
         ErrorCode::Sql,
@@ -99,6 +100,7 @@ mod tests {
     use super::*;
     use nurt_contracts::value::{Date, DateKind, Duration, Fields, Instant, Regex, Size};
 
+    /// Covers the case: binds scalars by storage class.
     #[test]
     fn binds_scalars_by_storage_class() {
         assert_eq!(
@@ -119,6 +121,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects values without storage class.
     #[test]
     fn rejects_values_without_storage_class() {
         let error = to_sqlite(&Value::List(Vec::new()), "`:ids`").err();
@@ -137,6 +140,7 @@ mod tests {
         assert_eq!(size.map(|error| error.code()), Some(ErrorCode::Sql));
     }
 
+    /// Covers the case: maps infinite and invalid text results.
     #[test]
     fn maps_infinite_and_invalid_text_results() {
         assert_eq!(
@@ -153,6 +157,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects nan and binds infinity.
     #[test]
     fn rejects_nan_and_binds_infinity() {
         let error = to_sqlite(&Value::Number(f64::NAN), "`:x`").unwrap_err();
@@ -165,6 +170,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: binds null int number and bytes.
     #[test]
     fn binds_null_int_number_and_bytes() {
         assert_eq!(to_sqlite(&Value::Null, "1").ok(), Some(SqlValue::Null));
@@ -186,6 +192,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: binds text like values as text.
     #[test]
     fn binds_text_like_values_as_text() {
         let cases = [
@@ -205,6 +212,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: binds instant date and regex as text.
     #[test]
     fn binds_instant_date_and_regex_as_text() {
         let instant = Instant::UNIX_EPOCH;
@@ -230,6 +238,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports parameter type problem with label.
     #[test]
     fn reports_parameter_type_problem_with_label() {
         let error = to_sqlite(&Value::Map(Fields::default()), "3").err();
@@ -244,6 +253,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: maps scalar results.
     #[test]
     fn maps_scalar_results() {
         assert_eq!(from_sqlite(ValueRef::Null), Value::Null);

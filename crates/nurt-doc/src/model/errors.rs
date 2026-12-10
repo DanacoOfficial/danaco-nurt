@@ -32,6 +32,7 @@ pub(crate) const MAX_CANDIDATES: usize = 8;
 /// assert_eq!(error.code, ErrorCode::DocParse);
 /// assert_eq!(error.message, "invalid json document at line 2, column 3: expected a member name");
 /// ```
+/// The example shows the use of `doc_parse`.
 #[must_use]
 pub fn doc_parse(
     format: &DocFormatId,
@@ -107,6 +108,7 @@ pub fn key_not_found(key: &KeyPath, candidates: &[KeyPath]) -> Error {
     error
 }
 
+/// Builds the candidate of the key with the rank.
 fn candidate_of(rank: usize, key: &KeyPath) -> Candidate {
     Candidate {
         rank: u32::try_from(rank + 1).unwrap_or(u32::MAX),

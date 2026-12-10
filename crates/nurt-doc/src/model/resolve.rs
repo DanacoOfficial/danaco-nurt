@@ -110,6 +110,7 @@ impl DocTree {
         Vec::new()
     }
 
+    /// Ranks the members of the node against the wanted name.
     fn rank_members(
         &self,
         node: NodeId,
@@ -133,6 +134,7 @@ impl DocTree {
 }
 
 impl Walk<'_> {
+    /// Returns the groups of the root nodes of the documents.
     fn documents(&self) -> Vec<Group> {
         let roots = self.tree.roots();
         match self.key.document() {
@@ -162,6 +164,7 @@ impl Walk<'_> {
             .max(1)
     }
 
+    /// Resolves one segment for the group.
     fn step(&self, group: &[NodeId], segments: &[KeySegment], next: &mut Vec<Group>) -> Result<()> {
         match segments.first() {
             Some(KeySegment::Key(_)) => {
@@ -196,6 +199,7 @@ impl Walk<'_> {
         Ok(group.to_vec())
     }
 
+    /// Resolves the member of the node by the name.
     fn member(&self, node: NodeId, name: &str, next: &mut Vec<Group>) -> Result<()> {
         let target = self.tree.target(node);
         let kind = self.tree[target].kind;
@@ -229,6 +233,7 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// Resolves the element at the position of the group.
     fn index(&self, group: &[NodeId], position: i64, next: &mut Vec<Group>) -> Result<()> {
         if group.len() > 1 {
             if let Some(member) = pick(group, position) {
@@ -261,6 +266,7 @@ impl Walk<'_> {
         Ok(())
     }
 
+    /// Resolves all the children of the group.
     fn wildcard(&self, group: &[NodeId], next: &mut Vec<Group>) {
         if group.len() > 1 {
             next.extend(group.iter().map(|member| vec![*member]));
@@ -272,6 +278,7 @@ impl Walk<'_> {
         }
     }
 
+    /// Collects the descendants of the node.
     fn descendants(&self, node: NodeId, seen: &mut HashSet<NodeId>, next: &mut Vec<Group>) {
         let mut stack = vec![node];
         while let Some(current) = stack.pop() {
@@ -286,6 +293,7 @@ impl Walk<'_> {
         }
     }
 
+    /// Keeps the nodes of the group that match the filter.
     fn filter(&self, group: &[NodeId], expr: &FilterExpr, next: &mut Vec<Group>) {
         let candidates: Vec<NodeId> = if group.len() > 1 {
             group.to_vec()
@@ -303,6 +311,7 @@ impl Walk<'_> {
         }
     }
 
+    /// Finishes the resolution and returns the resolved nodes.
     fn finish(&self, groups: Vec<Group>) -> Result<Vec<Resolved>> {
         let mut seen = HashSet::new();
         let mut resolved = Vec::new();
@@ -319,6 +328,7 @@ impl Walk<'_> {
         Ok(resolved)
     }
 
+    /// Builds the error of a group that matches several nodes.
     fn ambiguous(&self, group: &[NodeId]) -> nurt_contracts::error::Error {
         let candidates: Vec<KeyPath> = group
             .iter()

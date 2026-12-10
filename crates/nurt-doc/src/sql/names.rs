@@ -109,6 +109,7 @@ fn without_slash_before_drive(path: &str) -> &str {
     }
 }
 
+/// Decodes the percent escapes of the text, if they are valid.
 fn percent_decode(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
@@ -126,6 +127,7 @@ fn percent_decode(text: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
+/// Encodes the text with percent escapes.
 fn percent_encode(text: &str) -> String {
     let mut encoded = String::with_capacity(text.len());
     for character in text.chars() {
@@ -216,6 +218,7 @@ fn written_on(file: &Path, uri: bool, query: Option<&str>, windows: bool) -> Str
 mod tests {
     use super::*;
 
+    /// Covers the case: classifies names.
     #[test]
     fn classifies_names() {
         assert_eq!(database_name(""), DatabaseName::Memory);
@@ -253,6 +256,7 @@ mod tests {
         assert_eq!(database_name("file:/x%zz.db"), DatabaseName::Unknown);
     }
 
+    /// Covers the case: resolves like a path argument.
     #[test]
     fn resolves_like_a_path_argument() {
         let base = std::env::temp_dir();
@@ -268,6 +272,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads the drive letter of a windows uri.
     #[test]
     fn reads_the_drive_letter_of_a_windows_uri() {
         let on = |name| database_name_on(name, true);
@@ -299,6 +304,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes a windows uri with forward slashes.
     #[test]
     fn writes_a_windows_uri_with_forward_slashes() {
         assert_eq!(
@@ -311,6 +317,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes a share with an empty authority.
     #[test]
     fn writes_a_share_with_an_empty_authority() {
         assert_eq!(
@@ -319,6 +326,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes the resolved name.
     #[test]
     fn writes_the_resolved_name() {
         let file = Path::new("/srv/a?b.db");

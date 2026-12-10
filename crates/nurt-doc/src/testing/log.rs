@@ -140,6 +140,7 @@ impl MemoryLog {
         Ok(entry.op)
     }
 
+    /// Returns the locked state of the log.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -158,10 +159,12 @@ pub struct MemoryTx {
     exempt: Vec<ExemptWrite>,
 }
 
+/// Builds the error of a wrong use of the log.
 fn misuse(message: &str) -> Error {
     Error::new(ErrorCode::StageFailed, message.to_owned())
 }
 
+/// Builds the state of the file before the change.
 fn before_state(content: Option<&Vec<u8>>) -> BeforeState {
     BeforeState {
         exists: content.is_some(),
@@ -172,6 +175,7 @@ fn before_state(content: Option<&Vec<u8>>) -> BeforeState {
     }
 }
 
+/// Builds the state of the file after the change.
 fn after_state(content: Option<&Vec<u8>>) -> AfterState {
     AfterState {
         exists: content.is_some(),
@@ -184,10 +188,12 @@ fn after_state(content: Option<&Vec<u8>>) -> AfterState {
 }
 
 impl MemoryTx {
+    /// Returns the locked state of the log.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Returns the index of the target.
     fn index(&self, target: TargetIndex) -> Result<usize> {
         let index = usize::try_from(target.0).unwrap_or(usize::MAX);
         if index < self.targets.len() {
@@ -197,6 +203,7 @@ impl MemoryTx {
         }
     }
 
+    /// Checks the specification of the target against the existing content.
     fn check(spec: &TargetSpec, existing: Option<&Vec<u8>>, path: &Path) -> Result<()> {
         let shown = path.display();
         match (&spec.action, &spec.expect, existing) {
@@ -213,10 +220,12 @@ impl MemoryTx {
 }
 
 impl MutationTx for MemoryTx {
+    /// Returns the identifier of the operation.
     fn op(&self) -> Option<OpId> {
         self.op
     }
 
+    /// Preserves the content of the targets before the change.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         if self.changed.iter().any(|changed| *changed) {
             return Err(misuse("targets are declared after the first change"));
@@ -262,6 +271,7 @@ impl MutationTx for MemoryTx {
         Ok(preserved)
     }
 
+    /// Refuses to stage a write, because the log only records.
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         Err(Error::new(
             ErrorCode::Unsupported,
@@ -309,6 +319,7 @@ impl MutationTx for MemoryTx {
         })
     }
 
+    /// Records the external changes of the targets.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         let mut applied = Vec::new();
         for change in changes {
@@ -322,14 +333,17 @@ impl MutationTx for MemoryTx {
         Ok(applied)
     }
 
+    /// Records the entry that cannot be undone.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.irreversible.push(marker);
     }
 
+    /// Records the write that is exempt from the log.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.exempt.push(write);
     }
 
+    /// Commits the operation and returns its handle.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         let this = *self;
         let mut state = this.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -383,6 +397,7 @@ impl MutationTx for MemoryTx {
         })
     }
 
+    /// Rolls back the operation and returns the report.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         let this = *self;
         let mut state = this.state.lock().unwrap_or_else(PoisonError::into_inner);
@@ -413,6 +428,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the specification of a target for the tests.
     fn target(path: &str, action: TargetAction, expect: Expect) -> TargetSpec {
         TargetSpec {
             path: TargetPath::Fs(AbsPath::new(path).unwrap()),

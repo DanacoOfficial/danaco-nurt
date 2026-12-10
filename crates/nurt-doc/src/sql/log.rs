@@ -81,6 +81,7 @@ impl DatabaseFiles {
         Self::around(database, label)
     }
 
+    /// Creates the tracker of the files around the database.
     fn around(database: PathBuf, label: &str) -> Result<Self> {
         let mut paths = vec![AbsPath::new(database.clone())?];
         let mut labels = vec![label.to_owned()];
@@ -189,6 +190,7 @@ impl DatabaseFiles {
     }
 }
 
+/// Returns the state of the file.
 fn state(path: &Path) -> FileState {
     fs::metadata(path).map_or(
         FileState {
@@ -218,6 +220,7 @@ fn resolve_new(path: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
+/// Resolves the path to an absolute path.
 fn resolve(path: &Path) -> std::io::Result<PathBuf> {
     if cfg!(windows) {
         std::path::absolute(path)
@@ -230,6 +233,7 @@ fn resolve(path: &Path) -> std::io::Result<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Builds the state of an existing file for the tests.
     fn present(len: u64) -> FileState {
         FileState {
             exists: true,
@@ -238,6 +242,7 @@ mod tests {
         }
     }
 
+    /// Builds the state of a missing file for the tests.
     fn absent() -> FileState {
         FileState {
             exists: false,
@@ -246,6 +251,7 @@ mod tests {
         }
     }
 
+    /// Builds the files of a database for the tests.
     fn files() -> DatabaseFiles {
         let root = std::env::temp_dir();
         let paths = ["app.db", "app.db-wal", "app.db-shm", "app.db-journal"]
@@ -258,6 +264,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classifies changes of each file.
     #[test]
     fn classifies_changes_of_each_file() {
         let before = [present(4096), absent(), present(10), present(5)];
@@ -277,12 +284,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports nothing without changes.
     #[test]
     fn reports_nothing_without_changes() {
         let before = [present(4096), absent(), absent(), absent()];
         assert!(files().changes(&before, &before, false, 0).is_empty());
     }
 
+    /// Covers the case: declares size of existing files only.
     #[test]
     fn declares_size_of_existing_files_only() {
         let before = [present(4096), absent(), absent(), absent()];

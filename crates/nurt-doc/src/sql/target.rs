@@ -124,10 +124,12 @@ struct Scan<'a> {
 }
 
 impl<'a> Scan<'a> {
+    /// Creates the scanner of the statement.
     fn new(sql: &'a str) -> Self {
         Self { rest: sql }
     }
 
+    /// Skips white space and comments.
     fn skip(&mut self) {
         loop {
             let trimmed = self.rest.trim_start();
@@ -142,6 +144,7 @@ impl<'a> Scan<'a> {
         }
     }
 
+    /// Returns the next word without consuming it.
     fn peek_word(&mut self) -> Option<&'a str> {
         self.skip();
         let end = self
@@ -151,12 +154,14 @@ impl<'a> Scan<'a> {
         (end > 0).then(|| &self.rest[..end])
     }
 
+    /// Consumes and returns the next word.
     fn word(&mut self) -> Option<&'a str> {
         let word = self.peek_word()?;
         self.rest = &self.rest[word.len()..];
         Some(word)
     }
 
+    /// Consumes the keyword, if the next word is equal to it.
     fn keyword(&mut self, keyword: &str) -> Option<()> {
         self.word()
             .filter(|word| word.eq_ignore_ascii_case(keyword))
@@ -210,6 +215,7 @@ impl<'a> Scan<'a> {
 mod tests {
     use super::*;
 
+    /// Covers the case: reads the attach parts.
     #[test]
     fn reads_the_attach_parts() {
         let parts = attach_parts("ATTACH DATABASE '/t/' || 'x.db' AS o").unwrap();
@@ -222,6 +228,7 @@ mod tests {
         assert_eq!(attach_parts("select 1"), None);
     }
 
+    /// Covers the case: reads the vacuum parts.
     #[test]
     fn reads_the_vacuum_parts() {
         let parts = vacuum_parts("VACUUM INTO '/tmp/copy.db'").unwrap();
@@ -236,6 +243,7 @@ mod tests {
         assert_eq!(vacuum_parts("vacuum main"), None);
     }
 
+    /// Covers the case: reads a single literal.
     #[test]
     fn reads_a_single_literal() {
         assert_eq!(literal_of("'it''s.db'").as_deref(), Some("it's.db"));
