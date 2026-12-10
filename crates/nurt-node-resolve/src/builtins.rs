@@ -121,6 +121,7 @@ pub struct Builtins {
 }
 
 impl Default for Builtins {
+    /// Creates the default set of built-in modules.
     fn default() -> Builtins {
         Builtins::new()
     }

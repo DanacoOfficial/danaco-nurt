@@ -108,6 +108,7 @@ impl MemoryFs {
         self
     }
 
+    /// Adds the missing parent directories of the path.
     fn ensure_parents(&mut self, normalized: &str) {
         let mut current = self.style.dirname(normalized);
         let mut previous = normalized.to_string();
@@ -120,11 +121,13 @@ impl MemoryFs {
         }
     }
 
+    /// Returns the entry of the path.
     fn entry(&self, path: &str) -> Option<&Entry> {
         self.entries
             .get(&self.style.cache_key(&self.style.normalize(path)))
     }
 
+    /// Returns the target of the symbolic link, `None` for another entry, or a not found error.
     fn read_link(&self, path: &str) -> io::Result<Option<String>> {
         match self.entry(path) {
             Some(Entry::Symlink(target)) => Ok(Some(target.clone())),
@@ -135,6 +138,7 @@ impl MemoryFs {
 }
 
 impl ResolverFs for MemoryFs {
+    /// Returns the kind of the entry at the real path of the path.
     fn kind(&self, path: &str) -> Option<FileKind> {
         let real = self.realpath(path).ok()?;
         match self.entry(&real)? {
@@ -144,6 +148,7 @@ impl ResolverFs for MemoryFs {
         }
     }
 
+    /// Reads the file at the real path of the path.
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         let real = self.realpath(path)?;
         match self.entry(&real) {
@@ -154,6 +159,7 @@ impl ResolverFs for MemoryFs {
         }
     }
 
+    /// Returns the real path of the absolute path in the memory tree.
     fn realpath(&self, path: &str) -> io::Result<String> {
         let style = self.style;
         if !style.is_absolute(path) {

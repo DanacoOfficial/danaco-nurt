@@ -57,6 +57,7 @@ pub trait ResolverFs: Send + Sync {
 pub struct StdFs;
 
 impl ResolverFs for StdFs {
+    /// Returns whether the path is a file or a directory, or `None` when it does not exist.
     fn kind(&self, path: &str) -> Option<FileKind> {
         match std::fs::metadata(path) {
             Ok(metadata) if metadata.is_dir() => Some(FileKind::Directory),
@@ -65,10 +66,12 @@ impl ResolverFs for StdFs {
         }
     }
 
+    /// Reads the whole file.
     fn read(&self, path: &str) -> io::Result<Vec<u8>> {
         std::fs::read(path)
     }
 
+    /// Reads at most `max` bytes of the file.
     fn read_prefix(&self, path: &str, max: usize) -> io::Result<Vec<u8>> {
         let file = std::fs::File::open(path)?;
         let mut bytes = Vec::new();
@@ -76,6 +79,7 @@ impl ResolverFs for StdFs {
         Ok(bytes)
     }
 
+    /// Returns the real path of the file without the verbatim prefix.
     fn realpath(&self, path: &str) -> io::Result<String> {
         let real = std::fs::canonicalize(path)?;
         Ok(strip_verbatim_prefix(&real.to_string_lossy()))

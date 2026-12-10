@@ -281,6 +281,7 @@ impl Resolver {
         paths
     }
 
+    /// Returns the directories in which a CommonJS request is looked up, derived from the request and the paths of the parent.
     fn resolve_lookup_paths(
         &self,
         request: &str,
