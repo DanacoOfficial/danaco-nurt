@@ -59,6 +59,8 @@ impl Status {
     /// ```
     /// assert_eq!(nurt::Status::InvalidArgument.code(), 3);
     /// ```
+    ///
+    /// The code of a status maps back with `from_code`.
     #[must_use]
     pub const fn code(self) -> u32 {
         match self {
@@ -95,6 +97,8 @@ impl Status {
     /// assert_eq!(Status::from_code(6), Some(Status::Internal));
     /// assert_eq!(Status::from_code(0), None);
     /// ```
+    ///
+    /// A code that names no status gives `None`.
     #[must_use]
     pub fn from_code(code: u32) -> Option<Self> {
         Self::ALL
@@ -105,6 +109,7 @@ impl Status {
 }
 
 impl fmt::Display for Status {
+    /// Writes the name of the status.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.name())
     }
@@ -237,6 +242,7 @@ impl Error {
 }
 
 impl fmt::Display for Error {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
@@ -248,6 +254,7 @@ impl std::error::Error for Error {}
 mod tests {
     use super::*;
 
+    /// Covers the case: status codes match the c interface.
     #[test]
     fn status_codes_match_the_c_interface() {
         let codes: Vec<(u32, &str)> = Status::ALL
@@ -267,6 +274,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown status codes have no status.
     #[test]
     fn unknown_status_codes_have_no_status() {
         assert_eq!(Status::from_code(0), None);
@@ -274,6 +282,7 @@ mod tests {
         assert_eq!(Status::from_code(u32::MAX), None);
     }
 
+    /// Covers the case: every status round trips through its kind.
     #[test]
     fn every_status_round_trips_through_its_kind() {
         for status in Status::ALL {
@@ -283,6 +292,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: kinds without own status map to the nearest status.
     #[test]
     fn kinds_without_own_status_map_to_the_nearest_status() {
         assert_eq!(ErrorKind::NotFound.status(), Status::Io);
@@ -291,6 +301,7 @@ mod tests {
         assert_eq!(ErrorKind::Language.status(), Status::InvalidArgument);
     }
 
+    /// Covers the case: language error keeps its code.
     #[test]
     fn language_error_keeps_its_code() {
         let error = Error::language("E_SYNTAX", "unclosed list");
@@ -300,6 +311,7 @@ mod tests {
         assert_eq!(Error::new(ErrorKind::Io, "m").code(), None);
     }
 
+    /// Covers the case: error exposes kind and message.
     #[test]
     fn error_exposes_kind_and_message() {
         let error = Error::new(ErrorKind::Protocol, "invalid JSON from nurt serve");

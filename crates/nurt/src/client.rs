@@ -102,6 +102,8 @@ impl Nurt {
     /// assert!(response.status().is_some());
     /// # Ok::<(), nurt::Error>(())
     /// ```
+    ///
+    /// The response is read with `wait` after the events.
     pub fn start(&self, request: &Request) -> Result<Execution, Error> {
         let connection = self.supervisor.connection()?;
         let call = connection.begin("run", request.to_value(), true)?;
@@ -291,17 +293,20 @@ impl Nurt {
 }
 
 impl Drop for Nurt {
+    /// Shuts down the supervisor with the grace period.
     fn drop(&mut self) {
         let _ended = self.supervisor.shutdown(SHUTDOWN_GRACE);
     }
 }
 
 impl fmt::Debug for Nurt {
+    /// Writes the name of the client for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Nurt").finish_non_exhaustive()
     }
 }
 
+/// Returns the text field of the result, or a protocol error naming the method and the field.
 fn text_field(method: &str, field: &str, result: &Value) -> Result<String, Error> {
     result
         .get(field)
@@ -315,6 +320,7 @@ fn text_field(method: &str, field: &str, result: &Value) -> Result<String, Error
         })
 }
 
+/// Builds the protocol error for a result without the field.
 fn missing_field(method: &str, field: &str) -> Error {
     Error::new(
         ErrorKind::Protocol,
@@ -467,6 +473,7 @@ impl Builder {
         Ok(Nurt { supervisor })
     }
 
+    /// Builds the parameters of the `initialize` call.
     fn initialize_params(&self) -> Value {
         let mut params = Map::new();
         params.insert("protocol".to_owned(), Value::from(PROTOCOL));
@@ -490,6 +497,7 @@ impl Builder {
 }
 
 impl fmt::Debug for Builder {
+    /// Writes the builder for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Builder")
             .field("executable", &self.executable)
@@ -517,6 +525,7 @@ pub struct Execution {
 }
 
 impl Execution {
+    /// Creates the execution of the call on the connection.
     fn new(connection: Arc<Connection>, call: Call) -> Self {
         let Call { id, reply, events } = call;
         Self {
@@ -573,6 +582,7 @@ impl Execution {
         }
     }
 
+    /// Turns the reply into the response and keeps the outcome.
     fn settle(&mut self, reply: Reply) -> Result<Response, Error> {
         let outcome = reply.and_then(Response::from_value);
         self.outcome = Some(outcome.clone());
@@ -595,6 +605,7 @@ impl Execution {
 }
 
 impl Drop for Execution {
+    /// Abandons the call when the reply was not received.
     fn drop(&mut self) {
         if self.outcome.is_none() && self.reply.try_recv().is_err() {
             self.connection.abandon(self.id);
@@ -603,6 +614,7 @@ impl Drop for Execution {
 }
 
 impl fmt::Debug for Execution {
+    /// Writes the execution for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Execution")
             .field("id", &self.id)
@@ -615,17 +627,20 @@ impl fmt::Debug for Execution {
 mod tests {
     use super::*;
 
+    /// Reports that the type is `Send` and `Sync`, which is checked at compile time.
     fn assert_send_sync<T: Send + Sync>() -> bool {
         let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
 
+    /// Covers the case: client is shared between threads.
     #[test]
     fn client_is_shared_between_threads() {
         assert!(assert_send_sync::<Nurt>());
         assert!(assert_send_sync::<Builder>());
     }
 
+    /// Covers the case: initialize carries protocol client and settings.
     #[test]
     fn initialize_carries_protocol_client_and_settings() {
         let params = Nurt::builder()
@@ -647,12 +662,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: builder debug hides the listener.
     #[test]
     fn builder_debug_hides_the_listener() {
         let text = format!("{:?}", Nurt::builder().on_event(drop));
         assert!(text.contains("listener: true"));
     }
 
+    /// Covers the case: text field rejects other values.
     #[test]
     fn text_field_rejects_other_values() {
         assert_eq!(

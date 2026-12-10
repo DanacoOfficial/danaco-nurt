@@ -84,6 +84,7 @@ struct Shared {
 }
 
 impl Shared {
+    /// Closes the connection with the reason and fails the waiting calls.
     fn close(&self, reason: Error) {
         let (reason, waiters) = {
             let mut state = lock(&self.state);
@@ -95,6 +96,7 @@ impl Shared {
         }
     }
 
+    /// Handles the message from the server, an event or a reply.
     fn dispatch(&self, message: Value) {
         match message.get("method").and_then(Value::as_str) {
             Some("nurt/event") => {
@@ -114,6 +116,7 @@ impl Shared {
         }
     }
 
+    /// Delivers the event to the request that it belongs to.
     fn deliver(&self, event: Event) {
         let target = event
             .raw()
@@ -153,6 +156,7 @@ pub(crate) struct Connection {
 }
 
 impl Connection {
+    /// Opens the connection over the transport and starts reading its messages.
     pub(crate) fn open(transport: Transport, listener: Option<Listener>) -> Result<Self, Error> {
         let Transport {
             reader,
@@ -181,6 +185,7 @@ impl Connection {
         })
     }
 
+    /// Reports whether the connection is open.
     pub(crate) fn is_open(&self) -> bool {
         lock(&self.shared.state).closed.is_none()
     }
@@ -246,10 +251,12 @@ impl Connection {
         let _ignored = self.send(cancel_id, "cancel", json!({ "request_id": id }));
     }
 
+    /// Removes the pending call.
     fn forget(&self, id: u64) {
         lock(&self.shared.state).pending.remove(&id);
     }
 
+    /// Sends the request with the identifier, the method and the parameters.
     fn send(&self, id: u64, method: &str, params: Value) -> Result<(), Error> {
         let message = json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params});
         let mut line = message.to_string().into_bytes();
@@ -313,6 +320,7 @@ pub(crate) fn receive_timeout(reply: &Receiver<Reply>, limit: Duration) -> Optio
     }
 }
 
+/// Builds the error for a closed connection.
 fn connection_closed() -> Error {
     Error::new(
         ErrorKind::Disconnected,
@@ -320,6 +328,7 @@ fn connection_closed() -> Error {
     )
 }
 
+/// Builds the error for a connection that closed before the reply.
 fn closed_without_reply() -> Error {
     Error::new(
         ErrorKind::Disconnected,
@@ -327,6 +336,7 @@ fn closed_without_reply() -> Error {
     )
 }
 
+/// Waits for the child process to end within the grace period.
 fn reap(mut child: Child, grace: Duration) -> Result<(), Error> {
     let deadline = Instant::now() + grace;
     loop {
@@ -359,6 +369,7 @@ fn reap(mut child: Child, grace: Duration) -> Result<(), Error> {
     }
 }
 
+/// Reads the messages of the server until the stream ends.
 fn read_messages(shared: &Shared, reader: Box<dyn Read + Send>) {
     let mut reader = BufReader::new(reader);
     let mut line = Vec::new();
@@ -404,6 +415,7 @@ fn read_messages(shared: &Shared, reader: Box<dyn Read + Send>) {
     shared.close(reason);
 }
 
+/// Returns the identifier of the request from a number or a number in text.
 fn request_id(value: &Value) -> Option<u64> {
     value
         .as_u64()
@@ -425,6 +437,7 @@ fn cancelled_response(error: &Value) -> Option<Value> {
         .then(|| response.clone())
 }
 
+/// Turns the message into the reply of the call.
 fn reply_of(message: &Value) -> Reply {
     match message.get("error") {
         Some(error) => cancelled_response(error).map_or_else(|| Err(rpc_error(error)), Ok),
@@ -479,6 +492,7 @@ pub(crate) fn is_compatible(protocol: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: application codes map to statuses.
     #[test]
     fn application_codes_map_to_statuses() {
         for status in Status::ALL {
@@ -488,12 +502,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: unknown application code is internal.
     #[test]
     fn unknown_application_code_is_internal() {
         let error = rpc_error(&json!({"code": -32050, "message": "failed"}));
         assert_eq!(error.kind(), ErrorKind::Internal);
     }
 
+    /// Covers the case: standard codes map to kinds.
     #[test]
     fn standard_codes_map_to_kinds() {
         let cases = [
@@ -514,6 +530,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: error message names the code.
     #[test]
     fn error_message_names_the_code() {
         let error = rpc_error(&json!({"code": -32003, "message": "request is not an object"}));
@@ -528,6 +545,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: request ids are numbers or numeric strings.
     #[test]
     fn request_ids_are_numbers_or_numeric_strings() {
         assert_eq!(request_id(&json!(7)), Some(7));
@@ -537,6 +555,7 @@ mod tests {
         assert_eq!(request_id(&Value::Null), None);
     }
 
+    /// Covers the case: interface version needs the same major.
     #[test]
     fn interface_version_needs_the_same_major() {
         assert!(is_abi_compatible(None));
@@ -546,6 +565,7 @@ mod tests {
         assert!(!is_abi_compatible(Some(0)));
     }
 
+    /// Covers the case: protocol minor versions are compatible.
     #[test]
     fn protocol_minor_versions_are_compatible() {
         assert!(is_compatible("nurt-rpc/1"));
@@ -555,6 +575,7 @@ mod tests {
         assert!(!is_compatible(""));
     }
 
+    /// Covers the case: protocol minor version must be a number.
     #[test]
     fn protocol_minor_version_must_be_a_number() {
         assert!(is_compatible("nurt-rpc/1.0"));
@@ -573,6 +594,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reply with an error member fails even with a result.
     #[test]
     fn reply_with_an_error_member_fails_even_with_a_result() {
         let error =
@@ -580,6 +602,7 @@ mod tests {
         assert_eq!(error.kind(), ErrorKind::InvalidArgument);
     }
 
+    /// Covers the case: non integer codes are internal errors.
     #[test]
     fn non_integer_codes_are_internal_errors() {
         let error = rpc_error(&json!({"code": "x", "message": "m"}));
@@ -587,6 +610,7 @@ mod tests {
         assert!(error.message().contains("code -32603"));
     }
 
+    /// Covers the case: cancelled request replies with its response.
     #[test]
     fn cancelled_request_replies_with_its_response() {
         let code = APPLICATION_ERROR_BASE - i64::from(Status::Cancelled.code());
@@ -612,6 +636,7 @@ mod tests {
         assert!(reply_of(&failed).is_err());
     }
 
+    /// Covers the case: reply without result is null.
     #[test]
     fn reply_without_result_is_null() {
         assert_eq!(reply_of(&json!({"id": 1})).unwrap(), Value::Null);

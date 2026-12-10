@@ -15,6 +15,7 @@
 
 use std::process::ExitCode;
 
+/// Runs the command line of `nurt` and returns its exit code.
 fn main() -> ExitCode {
     nurt_cli::main_with_program(std::env::args_os())
 }

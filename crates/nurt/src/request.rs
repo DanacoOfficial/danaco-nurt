@@ -177,6 +177,7 @@ pub struct Request {
 }
 
 impl Request {
+    /// Creates the request with the input and no options.
     fn with_input(input: Input) -> Self {
         Self {
             input,
@@ -218,6 +219,7 @@ impl Request {
         self
     }
 
+    /// Sets the option of the request.
     fn option(mut self, name: &str, value: impl Into<Value>) -> Self {
         self.options.insert(name.to_owned(), value.into());
         self
@@ -360,6 +362,7 @@ impl Request {
     }
 }
 
+/// Formats the duration as text in seconds.
 fn duration_text(duration: Duration) -> String {
     if duration.subsec_nanos() == 0 {
         format!("{}s", duration.as_secs())

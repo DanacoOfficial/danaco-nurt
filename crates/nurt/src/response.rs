@@ -159,6 +159,8 @@ impl Response {
     /// assert!(response.into_result().is_ok());
     /// # Ok::<(), nurt::Error>(())
     /// ```
+    ///
+    /// A response that carries an error gives the error instead.
     pub fn into_result(self) -> Result<Self, LanguageError> {
         match self.error() {
             Some(error) => Err(error),
@@ -175,10 +177,12 @@ pub struct LanguageError {
 }
 
 impl LanguageError {
+    /// Wraps the raw value.
     fn from_value(raw: Value) -> Self {
         Self { raw }
     }
 
+    /// Returns the text field of the raw value.
     fn text_field(&self, name: &str) -> Option<&str> {
         self.raw.get(name).and_then(Value::as_str)
     }
@@ -237,6 +241,7 @@ impl LanguageError {
 }
 
 impl fmt::Display for LanguageError {
+    /// Writes the code and the message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.code(), self.message())
     }
