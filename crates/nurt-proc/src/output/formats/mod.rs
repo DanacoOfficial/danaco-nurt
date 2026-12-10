@@ -24,7 +24,7 @@
 //! | `pytest` | `pytest` | `FAILED file::test - message` and the traceback |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
 //! | `gcc` | `gcc`, `clang` | `file:line:col: error: message` |
-//! | `go` | `go` | `file.go:line:col: message` |
+//! | `go` | `go` | `file.go:line:col: message` and `--- FAIL: TestName` |
 
 use std::collections::HashMap;
 
