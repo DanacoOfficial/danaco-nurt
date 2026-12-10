@@ -34,7 +34,12 @@ A call that holds several programs counts once for each distinct program, so the
 
 | File | Content |
 |---|---|
+| `results/map-of-all-sessions.md` | The map of the actions of the agents in every transcript of the host (777 transcripts, 76739 calls of tools on 2026-12-10) and the list of the gaps of Nurt |
 | `results/session-5f04dac1.md` | The reference measurement of the session of the release 0.1.10, before the changes of the topics 7 and 18; repeated on the same actions after them |
+
+## Gaps
+
+The table of the programs in `results/map-of-all-sessions.md` is the list of the gaps: for every program that takes at least 1% of the calls with a shell command it names the command of Nurt that takes its place. `exists` means that the command is in 0.1.9 and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing: the programs that build and test (`cargo`, `bun`, `tsc`, `npm`, `go`, `pytest`, `gh`: `run` gives no summary of the result), the computation and the comparison in `python3` and `awk`, and the programs that the table does not map. The work of the topic 18 closes the gaps in this order of the share of the calls.
 
 The tests: `cd bench/activity && python3 -B -m unittest test_activity_map`.
 

@@ -13,15 +13,15 @@
 
 Measured on 2026-12-10 with `bench/activity/activity_map.py --session 5f04dac1` on the transcript of the session of the agent that works on the release 0.1.10, before the changes of the topics 7 and 18. The measurement is repeated on the same actions after the changes, and the two reports are compared.
 
-Transcripts: 1; calls of tools: 861; calls with a shell command: 335.
+Transcripts: 1; calls of tools: 871; calls with a shell command: 337.
 
 ### Calls by shape
 
 | Shape | Calls | Share % | Characters of results |
 |---|---|---|---|
-| nurt command | 336 | 39.0 | 369288 |
-| nurt run shell | 334 | 38.8 | 457024 |
-| tool Jobs | 80 | 9.3 | 99235 |
+| nurt command | 342 | 39.3 | 370219 |
+| nurt run shell | 336 | 38.6 | 458351 |
+| tool Jobs | 82 | 9.4 | 101074 |
 | nurt run program | 65 | 7.5 | 76620 |
 | tool AskUserQuestion | 13 | 1.5 | 10760 |
 | tool DanacoShell | 5 | 0.6 | 2988 |
@@ -43,23 +43,23 @@ Transcripts: 1; calls of tools: 861; calls with a shell command: 335.
 
 | Program | Commands | Calls | Share of the shell calls % | Characters of results | Command of Nurt | State |
 |---|---|---|---|---|---|---|
-| head | 364 | 226 | 67.5 | 310019 | first, lines | exists |
-| grep | 391 | 215 | 64.2 | 317616 | search | exists |
-| git | 272 | 116 | 34.6 | 159247 | git.* | exists |
-| echo | 216 | 112 | 33.4 | 176156 | write | exists |
-| sed | 110 | 87 | 26.0 | 192289 | lines, replace, edit | exists |
-| cut | 73 | 65 | 19.4 | 118667 | split, select | exists |
-| tail | 73 | 64 | 19.1 | 67833 | last, lines | exists |
-| ls | 85 | 63 | 18.8 | 75288 | list | exists |
-| sort | 91 | 52 | 15.5 | 57432 | sort | exists |
+| head | 366 | 228 | 67.7 | 310657 | first, lines | exists |
+| grep | 394 | 217 | 64.4 | 318254 | search | exists |
+| git | 272 | 116 | 34.4 | 159247 | git.* | exists |
+| echo | 216 | 112 | 33.2 | 176156 | write | exists |
+| sed | 110 | 87 | 25.8 | 192978 | lines, replace, edit | exists |
+| tail | 75 | 66 | 19.6 | 68471 | last, lines | exists |
+| cut | 73 | 65 | 19.3 | 118667 | split, select | exists |
+| ls | 85 | 63 | 18.7 | 75288 | list | exists |
+| sort | 95 | 54 | 16.0 | 58070 | sort | exists |
 | wc | 55 | 43 | 12.8 | 59777 | count, info | exists |
+| awk | 55 | 35 | 10.4 | 52278 | split, select, summarize | gap |
+| uniq | 40 | 34 | 10.1 | 43786 | distinct, group | exists |
 | cargo | 43 | 34 | 10.1 | 21602 | run with the summary of the result | gap |
-| awk | 53 | 33 | 9.9 | 51640 | split, select, summarize | gap |
-| uniq | 38 | 32 | 9.6 | 43148 | distinct, group | exists |
-| cat | 27 | 25 | 7.5 | 26384 | read | exists |
-| xargs | 33 | 20 | 6.0 | 40319 | each | exists |
-| python3 | 21 | 20 | 6.0 | 14020 | eval, evaluate, summarize | gap |
-| python -c | 18 | 17 | 5.1 | 15009 | eval, evaluate, summarize | gap |
+| cat | 27 | 25 | 7.4 | 26384 | read | exists |
+| python3 | 23 | 22 | 6.5 | 14658 | eval, evaluate, summarize | gap |
+| xargs | 33 | 20 | 5.9 | 40319 | each | exists |
+| python -c | 18 | 17 | 5.0 | 15009 | eval, evaluate, summarize | gap |
 | du | 10 | 10 | 3.0 | 8302 | list, summarize | exists |
 | rm | 10 | 10 | 3.0 | 13663 | remove | exists |
 | gh | 16 | 9 | 2.7 | 4795 | run with the summary of the result | gap |
@@ -74,14 +74,14 @@ Transcripts: 1; calls of tools: 861; calls with a shell command: 335.
 
 | Command | Uses |
 |---|---|
-| run | 418 |
+| run | 420 |
 | edit | 69 |
-| jobs | 64 |
+| jobs | 67 |
 | read | 53 |
-| replace | 51 |
-| search | 48 |
+| replace | 52 |
+| search | 49 |
 | lines | 44 |
-| write | 22 |
+| write | 23 |
 | list | 10 |
 | steps | 10 |
 | find | 9 |

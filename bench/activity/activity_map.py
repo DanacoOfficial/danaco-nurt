@@ -57,7 +57,7 @@ WRAPPERS = {"sudo", "env", "time", "nohup", "exec", "command", "builtin", "nice"
 LEADING = {"if", "then", "else", "elif", "while", "until", "do", "{", "!"}
 KEYWORDS = {
     "fi", "for", "done", "case", "esac", "in", "}", "[", "[[", "]]", "cd", "export", "set", "unset", "source", ".", "exit",
-    "return", "wait", "local", "shift", "trap", ":",
+    "return", "wait", "local", "shift", "trap", ":", "break", "continue",
 }
 NURT_SHELL = re.compile(r'run\s*\[\s*"(?:ba|z|da)?sh"\s*,\s*"-c"\s*,\s*("(?:\\.|[^"\\])*")')
 NURT_RUN = re.compile(r'(?:^|\n)\s*run\s*\[\s*"([^"]+)"')
@@ -86,6 +86,11 @@ NURT_EQUIVALENT = {
     "shellcheck": ("run with the summary of the result", "gap"), "tar": ("archive.*", "exists"),
     "unzip": ("archive.*", "exists"), "realpath": ("info", "exists"), "basename": ("evaluate, parse", "exists"),
     "dirname": ("evaluate, parse", "exists"), "which": ("info", "exists"), "test": ("info, assert", "exists"),
+    "bun": ("run with the summary of the result", "gap"), "tsc": ("run with the summary of the result", "gap"),
+    "eslint": ("run with the summary of the result", "gap"), "go": ("run with the summary of the result", "gap"),
+    "make": ("run with the summary of the result", "gap"), "mypy": ("run with the summary of the result", "gap"),
+    "ruff": ("run with the summary of the result", "gap"), "seq": ("evaluate, range", "exists"),
+    "node": ("run with the summary of the result", "gap"), "less": ("read", "exists"), "nl": ("lines", "exists"),
     "ln": ("create", "exists"), "readlink": ("info", "exists"), "tput": ("none", "gap"), "timeout": ("run", "exists"),
 }
 
