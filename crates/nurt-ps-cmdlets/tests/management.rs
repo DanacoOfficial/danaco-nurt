@@ -1981,8 +1981,8 @@ fn new_item_property_creates_a_value() {
     );
 }
 
-#[path = "management/part_two.rs"]
-mod part_two;
+#[path = "management/registry_process_and_service.rs"]
+mod registry_process_and_service;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
