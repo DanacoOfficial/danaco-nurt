@@ -97,6 +97,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `write` over the text of an existing file and `convert` show the difference
+  of the text in the `change` record (`diff`, `added`, `removed`) as `edit`
+  does; the three commands share one function for it.
 - The messages of `run` about a missing or unusable working directory name it
   as the working directory of the program (`cwd`) and say that the console has
   no current directory; the codes are unchanged.

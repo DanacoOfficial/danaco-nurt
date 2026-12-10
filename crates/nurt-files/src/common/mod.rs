@@ -19,6 +19,7 @@
 //! | [`etag`] | text form of entity tags, observed state of targets and `E_STALE` |
 //! | [`entry`] | `entry` records from file metadata |
 //! | [`text`] | text files read for a change and written back in their original form |
+//! | [`text_diff`] | difference of the text of a file, written into its `change` record |
 //! | [`notable`] | notable entries of the effect report |
 //! | [`mutation`] | target declarations, file operations and `change` records |
 //!
@@ -41,6 +42,7 @@ pub mod params;
 pub mod path;
 pub mod protect;
 pub mod text;
+pub mod text_diff;
 
 #[cfg(test)]
 #[path = "fixture_test.rs"]
