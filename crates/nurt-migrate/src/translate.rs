@@ -308,9 +308,9 @@ impl Translator for TableTranslator {
             ScriptLanguage::PowerShell => {
                 self.translate_powershell(request.statement, &context, request.lets)
             }
-            // The batch statements have no habit table yet; the statement is
-            // reported as one without a translation rule.
-            ScriptLanguage::Cmd => None,
+            // A batch statement is read with the parser of `nurt-cmd` and
+            // translated by the rules of the module `cmd`.
+            ScriptLanguage::Cmd => Some(crate::cmd::translate(request.statement)),
         };
         outcome.unwrap_or_else(|| Err(not_a_habit(request)))
     }
