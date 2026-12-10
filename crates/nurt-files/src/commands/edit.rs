@@ -101,6 +101,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Edit {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -109,6 +110,7 @@ impl StageImpl for Edit {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.value(CHANGES).is_some() {
             changes_param(args, range_param(args, EXPECT)?)?;
@@ -120,12 +122,14 @@ impl StageImpl for Edit {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Edit {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -170,6 +174,7 @@ impl EffectStage for Edit {
         effect_plan(ctx, COMMAND, validate, vec![edit], notable)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -212,6 +217,7 @@ fn changes_param(args: &BoundArgs, expect: Option<Range>) -> Result<Vec<edit_pla
         .collect()
 }
 
+/// Builds a change from the map at the index.
 fn change_from_map(
     index: usize,
     map: &Fields,
@@ -596,6 +602,7 @@ pub(crate) fn regex_pattern(
     }
 }
 
+/// Builds the error of an invalid regular expression.
 fn regex_error(regex: &value::Regex, message: &str) -> Error {
     let reason = message
         .lines()
@@ -623,6 +630,7 @@ pub(crate) fn whitespace_param(args: &BoundArgs) -> Result<Whitespace> {
     }
 }
 
+/// Returns the whitespace mode given in the argument.
 fn whitespace_value(name: &str, value: &Value) -> Result<Whitespace> {
     let text = choice_text(name, value)?;
     Whitespace::from_name(text).ok_or_else(|| unknown_value(name, text, &WHITESPACE_VALUES))
@@ -645,6 +653,7 @@ pub(crate) fn on_missing_param(args: &BoundArgs) -> Result<OnMissing> {
     })
 }
 
+/// Returns the mode of missing matches given in the argument.
 fn on_missing_value(name: &str, value: &Value) -> Result<OnMissing> {
     let text = choice_text(name, value)?;
     OnMissing::from_name(text).ok_or_else(|| unknown_value(name, text, &ON_MISSING_VALUES))
@@ -663,11 +672,13 @@ pub(crate) fn position_param(args: &BoundArgs) -> Result<Position> {
     }
 }
 
+/// Returns the position given in the argument.
 fn position_value(name: &str, value: &Value) -> Result<Position> {
     let text = choice_text(name, value)?;
     Position::from_name(text).ok_or_else(|| unknown_value(name, text, &POSITION_VALUES))
 }
 
+/// Returns the text of an enumeration argument.
 fn choice_text<'a>(name: &str, value: &'a Value) -> Result<&'a str> {
     match value {
         Value::Enum(text) | Value::Text(text) => Ok(text.as_str()),
@@ -687,6 +698,7 @@ pub(crate) fn range_param(args: &BoundArgs, name: &str) -> Result<Option<Range>>
     range_value(name, args.value(name))
 }
 
+/// Returns the range given in the argument.
 fn range_value(name: &str, value: Option<&Value>) -> Result<Option<Range>> {
     match value {
         None | Some(Value::Null) => Ok(None),
@@ -709,6 +721,7 @@ pub(crate) fn occurrence_param(args: &BoundArgs) -> Result<Option<NonZeroUsize>>
     occurrence_value(OCCURRENCE, args.value(OCCURRENCE))
 }
 
+/// Returns the occurrence given in the argument.
 fn occurrence_value(name: &str, value: Option<&Value>) -> Result<Option<NonZeroUsize>> {
     match value {
         None | Some(Value::Null) => Ok(None),
@@ -829,10 +842,12 @@ pub(crate) fn template_error(error: &TemplateError) -> Error {
     )
 }
 
+/// Adds the details of the template error to the error.
 fn with_template_details(error: Error, source: &TemplateError) -> Error {
     error.with_detail("column", Json::from(source.column()))
 }
 
+/// Adds the excerpt and the details of the match error to the error.
 fn with_match_details(error: Error, source: &MatchError) -> Error {
     let (excerpts, expected, found): (&[Excerpt], Option<String>, Option<usize>) = match source {
         MatchError::NoMatch { nearest } => (nearest, None, Some(0)),
@@ -993,10 +1008,12 @@ mod tests {
     use crate::commands::edit::fixture::with_file;
     use crate::common::etag::etag_text;
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Creates a map value from the entries for the tests.
     fn map(entries: &[(&str, Value)]) -> Value {
         Value::Map(
             entries
@@ -1006,6 +1023,7 @@ mod tests {
         )
     }
 
+    /// Builds the arguments of the edit command for the tests.
     fn args(path: &AbsPath, changes: Vec<Value>) -> BoundArgs {
         BoundArgs::new(COMMAND)
             .with(
@@ -1026,6 +1044,7 @@ mod tests {
         Ok(outcome.changes)
     }
 
+    /// Covers the case: changes are read from maps.
     #[test]
     fn changes_are_read_from_maps() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1071,6 +1090,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: malformed changes are rejected.
     #[test]
     fn malformed_changes_are_rejected() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1141,6 +1161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: edit applies every change against the text before the edit.
     #[test]
     fn edit_applies_every_change_against_the_text_before_the_edit() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\nfour\n");
@@ -1244,6 +1265,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the expect of the command applies to every replacement.
     #[test]
     fn the_expect_of_the_command_applies_to_every_replacement() {
         let (test, path) = with_file("/data/a.txt", b"a a\nb\n");
@@ -1262,6 +1284,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a a\nb\n");
     }
 
+    /// Covers the case: unchanged text writes nothing.
     #[test]
     fn unchanged_text_writes_nothing() {
         let (test, path) = with_file("/data/a.txt", b"same\n");
@@ -1286,6 +1309,7 @@ mod tests {
         assert_eq!(plan.notable[0].detail.as_deref(), Some("change 1"));
     }
 
+    /// Covers the case: a replacement without expect requires exactly one match.
     #[test]
     fn a_replacement_without_expect_requires_exactly_one_match() {
         let (test, path) = with_file("/data/a.txt", b"a a\nb\n");
@@ -1342,6 +1366,7 @@ mod tests {
         assert_eq!(plan.changes[0].replacements, Some(1));
     }
 
+    /// Covers the case: the default requires exactly one match and skip is opt in.
     #[test]
     fn the_default_requires_exactly_one_match_and_skip_is_opt_in() {
         let (test, path) = with_file("/data/a.txt", b"a\nb\n");
@@ -1401,6 +1426,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"foo\n");
     }
 
+    /// Covers the case: an etag text without a hash is still accepted.
     #[test]
     fn an_etag_text_without_a_hash_is_still_accepted() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1419,6 +1445,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"new\n");
     }
 
+    /// Covers the case: if match with another tag fails with stale.
     #[test]
     fn if_match_with_another_tag_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1450,6 +1477,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"new\n");
     }
 
+    /// Covers the case: record etags are checked against the file.
     #[test]
     fn record_etags_are_checked_against_the_file() {
         let (test, path) = with_file("/data/a.txt", b"x\n");
@@ -1470,6 +1498,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regular expressions use the backtracking engine when needed.
     #[test]
     fn regular_expressions_use_the_backtracking_engine_when_needed() {
         let linear = value::Regex::new(r"(\w+)=\d", "").unwrap();
@@ -1496,6 +1525,7 @@ mod tests {
         assert!(compiled.is_match("x\r\nABC\r\n"));
     }
 
+    /// Covers the case: scalar parameters have catalog defaults.
     #[test]
     fn scalar_parameters_have_catalog_defaults() {
         let empty = BoundArgs::new(COMMAND);
@@ -1528,6 +1558,7 @@ mod tests {
         assert_eq!(position_param(&given).unwrap(), Position::End);
     }
 
+    /// Covers the case: match errors carry samples and counts.
     #[test]
     fn match_errors_carry_samples_and_counts() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1563,6 +1594,7 @@ mod tests {
         assert_eq!(beyond.actual, Some(Json::from(2)));
     }
 
+    /// Covers the case: edit keeps the byte order mark and crlf around multibyte text.
     #[test]
     fn edit_keeps_the_byte_order_mark_and_crlf_around_multibyte_text() {
         let (test, path) = with_file(
@@ -1580,6 +1612,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regular expression changes expand groups.
     #[test]
     fn regular_expression_changes_expand_groups() {
         let (test, path) = with_file("/data/a.txt", b"a=1\n");

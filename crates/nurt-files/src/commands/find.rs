@@ -70,6 +70,7 @@ const MIN_DEPTH: u32 = 0;
 pub(crate) struct Find;
 
 impl StageImpl for Find {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -78,17 +79,20 @@ impl StageImpl for Find {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         FindParams::read(args)?.listing_parts()?;
         Ok(static_info(args))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Find {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -131,6 +135,7 @@ struct FindParams {
 }
 
 impl FindParams {
+    /// Reads the settings of the search from the arguments.
     fn read(args: &BoundArgs) -> Result<Self> {
         let fuzzy = match args.value(FUZZY) {
             None | Some(Value::Null) => None,
@@ -212,6 +217,7 @@ impl FindParams {
         Ok((options, selection))
     }
 
+    /// Returns the listing of the root with the options and the selection.
     fn listing(&self, root: Root, options: WalkOptions, selection: Selection) -> Listing {
         Listing {
             root,
