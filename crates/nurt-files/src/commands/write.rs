@@ -82,6 +82,7 @@ use crate::common::params::{
 };
 use crate::common::path::{path_arg_for_change, resolve, resolve_for_change};
 use crate::common::text::{TextFile, read_text, record_line_ending, text_codec};
+use crate::common::text_diff::TextDiff;
 use crate::details::content::count_lines;
 use crate::registry;
 
@@ -323,6 +324,8 @@ fn apply_one(
     ))
 }
 
+/// Joins the applied `change` record with the text details and the
+/// difference that the plan computed.
 fn merge_change(applied: Change, planned: Change) -> Change {
     Change {
         encoding_before: planned.encoding_before,
@@ -335,6 +338,7 @@ fn merge_change(applied: Change, planned: Change) -> Change {
         irreversible: planned.irreversible.or(applied.irreversible),
         added: planned.added,
         removed: planned.removed,
+        diff: planned.diff,
         ..applied
     }
 }
@@ -1574,6 +1578,8 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the replacement of the text of an existing file: its change
+    /// record carries the encoding details and the difference of the text.
     fn rewrite_text(
         &mut self,
         file: &TextFile,
@@ -1594,6 +1600,9 @@ impl<'c> Planner<'c> {
         let target = existing_spec(&file.path, TargetAction::Modify, &file.meta, file.etag());
         let mut change = planned_change(&target);
         describe_text(&mut change, Some(file), &form.encoding, &bytes);
+        let max_hunks =
+            usize::try_from(self.ctx.config().report.diff_max_hunks).unwrap_or(usize::MAX);
+        TextDiff::between(&file.path, &file.text, &rendered, max_hunks).write_into(&mut change);
         self.push(target, Work::Apply(Mutation::WriteBytes(bytes)), change);
         self.check(&file.path, &file.text, rendered);
         Ok(())

@@ -40,6 +40,7 @@ value for is absent. The fields are:
 |---|---|
 | `session` | identifier of the session of the call |
 | `base` | base directory of the call |
+| `project` | kind of the project of the base directory, named by its manifest (`rust` for `Cargo.toml`, `node`, `go`, `python`, `java`); `code.profile` gives the full profile |
 | `last` | program of the last call that returned records |
 | `last_failure` | code and message of the latest failed call, as `E_NOT_FOUND: message` |
 | `calls` | number of calls the session recorded |

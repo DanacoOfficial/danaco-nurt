@@ -24,6 +24,7 @@
 
 mod lexicon;
 mod plan;
+mod words;
 
 pub use plan::Reading;
 
