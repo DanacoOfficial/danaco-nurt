@@ -120,6 +120,7 @@ impl Heartbeat {
     }
 }
 
+/// Converts the duration into nanoseconds.
 fn nanos(duration: Duration) -> u64 {
     u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
@@ -239,15 +240,18 @@ pub(crate) mod testing {
     }
 
     impl ServiceProbe for TestProbe {
+        /// Reports whether the process is alive, as set by the tests.
         fn process_alive(&self, _pid: u32) -> bool {
             self.process.load(Ordering::SeqCst)
         }
 
+        /// Answers a ping, as set by the tests.
         fn ping(&self, timeout: Duration) -> bool {
             assert_eq!(timeout, super::PING_TIMEOUT);
             self.answers.load(Ordering::SeqCst)
         }
 
+        /// Records that the volume was woken with the state.
         fn wake(&self, volume: &VolumeId, state: VolumeState) {
             self.wakes.lock().unwrap().push((volume.clone(), state));
         }

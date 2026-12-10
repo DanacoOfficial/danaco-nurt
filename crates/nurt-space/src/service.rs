@@ -144,10 +144,12 @@ pub trait SpaceWorker: Send + Sync {
 }
 
 impl SpaceWorker for SpaceAdmission {
+    /// Calibrates the volume with the scratch path.
     fn calibrate(&self, volume: &VolumeInfo, scratch: &AbsPath) -> Result<()> {
         SpaceAdmission::calibrate(self, volume, scratch).map(|_| ())
     }
 
+    /// Returns the state of the volume.
     fn state(&self, volume: &VolumeInfo) -> VolumeState {
         match Admission::eligibility(self, volume) {
             Eligibility::Eligible => Admission::volume_status(self, &volume.id).state,
@@ -155,6 +157,7 @@ impl SpaceWorker for SpaceAdmission {
         }
     }
 
+    /// Reclaims space on the volume within the budget.
     fn reclaim(&self, volume: &VolumeId, budget: Duration) -> Result<()> {
         SpaceAdmission::reclaim(self, volume, budget).map(|_| ())
     }
@@ -256,6 +259,7 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
         }
     }
 
+    /// Converts the milliseconds into a duration.
     fn millis(value: u32) -> Duration {
         Duration::from_millis(u64::from(value))
     }
@@ -274,6 +278,7 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
         self.probe.scan(records, self.clock.monotonic()).mounted
     }
 
+    /// Reports whether a heartbeat is due.
     fn heartbeat_due(&self) -> bool {
         let stamp = self.clock.stamp();
         let period = Self::millis(self.config.heartbeat_ms);
@@ -289,6 +294,7 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
         }
     }
 
+    /// Writes the heartbeat for the volumes in the state.
     fn beat(&mut self, volumes: &[(VolumeInfo, AbsPath)], state: RunState) {
         let stamp = self.clock.stamp();
         self.seq += 1;
@@ -346,6 +352,7 @@ impl<J: LogMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         Ok(())
     }
 
+    /// Runs one cycle and returns the time until the next one.
     fn tick(&mut self) -> Duration {
         if !self.running {
             return Self::millis(self.config.poll_ms).max(MIN_POLL_PERIOD);
@@ -378,6 +385,7 @@ impl<J: LogMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         period.max(MIN_POLL_PERIOD)
     }
 
+    /// Returns the liveness of the service.
     fn ping(&self) -> ServiceLiveness {
         let stamp = self.clock.stamp();
         let max_age = Self::millis(self.config.heartbeat_max_age_ms);
@@ -391,6 +399,7 @@ impl<J: LogMaintenance + ?Sized> SpaceService for SpaceModule<J> {
         }
     }
 
+    /// Stops the service.
     fn stop(&mut self) {
         if !self.running {
             return;
@@ -470,6 +479,7 @@ impl RegistryLink {
         self
     }
 
+    /// Returns the records of the registered volumes.
     fn records(&self) -> Vec<VolumeRecord> {
         self.registry.load(self.fs.as_ref()).unwrap_or_default()
     }
@@ -497,6 +507,7 @@ impl ServiceLink for RegistryLink {
         )
     }
 
+    /// Returns the volumes that were scanned.
     fn volumes(&self) -> Vec<VolumeInfo> {
         self.volumes
             .scan(self.records(), self.clock.monotonic())
@@ -506,6 +517,7 @@ impl ServiceLink for RegistryLink {
             .collect()
     }
 
+    /// Wakes the volume with the state.
     fn wake(&self, volume: &VolumeId, state: VolumeState) {
         self.probe.wake(volume, state);
     }
@@ -541,6 +553,7 @@ mod tests {
 
     type Events = Arc<Mutex<Vec<String>>>;
 
+    /// Creates the absolute path for the tests.
     fn abs(path: &str) -> AbsPath {
         AbsPath::for_test(path)
     }
@@ -590,6 +603,7 @@ mod tests {
             }
         }
 
+        /// Returns the liveness as the caller sees it.
         fn caller_view(&self) -> ServiceLiveness {
             liveness(
                 &self.fs,
@@ -616,6 +630,7 @@ mod tests {
             )
         }
 
+        /// Returns the sequence number of the heartbeat.
         fn seq(&self) -> Option<u64> {
             heartbeat::read(&self.fs, &self.dirs[0]).map(|heartbeat| heartbeat.seq)
         }
@@ -631,6 +646,7 @@ mod tests {
     }
 
     impl TestLog {
+        /// Creates the object of the tests from the world and the events.
         fn new(world: &World, events: &Events) -> Arc<Self> {
             let fs = world.fs.clone();
             let clock = world.clock.clone();
@@ -646,6 +662,7 @@ mod tests {
             })
         }
 
+        /// Records the call with the liveness at that moment.
         fn note(&self, call: &str) {
             let view = match (self.view)() {
                 ServiceLiveness::Alive => "alive",
@@ -656,6 +673,7 @@ mod tests {
     }
 
     impl LogMaintenance for TestLog {
+        /// Recovers the volumes and records the call.
         fn recover(&self) -> Result<RecoveryReport> {
             self.note("recover");
             if self.fail_recover.load(Ordering::SeqCst) {
@@ -667,6 +685,7 @@ mod tests {
             Ok(RecoveryReport::default())
         }
 
+        /// Sweeps the volumes and records the call.
         fn sweep(&self) -> Result<SweepReport> {
             self.note("sweep");
             if self.fail_sweep.load(Ordering::SeqCst) {
@@ -687,6 +706,7 @@ mod tests {
     }
 
     impl TestWorker {
+        /// Creates the object with the events and the states.
         fn new(events: &Events, states: &[VolumeState]) -> Arc<Self> {
             Arc::new(Self {
                 events: events.clone(),
@@ -697,12 +717,14 @@ mod tests {
             })
         }
 
+        /// Pushes the event.
         fn push(&self, event: String) {
             self.events.lock().unwrap().push(event);
         }
     }
 
     impl SpaceWorker for TestWorker {
+        /// Records the calibration of the volume.
         fn calibrate(&self, volume: &VolumeInfo, scratch: &AbsPath) -> Result<()> {
             self.push(format!("calibrate {} {scratch}", volume.mount));
             if self.fail.load(Ordering::SeqCst) {
@@ -711,6 +733,7 @@ mod tests {
             Ok(())
         }
 
+        /// Returns the next state of the volume.
         fn state(&self, _volume: &VolumeInfo) -> VolumeState {
             let mut queries = self.queries.lock().unwrap();
             *queries += 1;
@@ -726,6 +749,7 @@ mod tests {
                 .unwrap_or(VolumeState::Normal)
         }
 
+        /// Records the reclaiming of the volume.
         fn reclaim(&self, volume: &VolumeId, budget: Duration) -> Result<()> {
             self.push(format!("reclaim {} {}ms", volume.dev, budget.as_millis()));
             if self.fail.load(Ordering::SeqCst) {
@@ -735,6 +759,7 @@ mod tests {
         }
     }
 
+    /// Takes the recorded events.
     fn events_of(events: &Events) -> Vec<String> {
         std::mem::take(&mut *events.lock().unwrap())
     }
@@ -1154,6 +1179,7 @@ mod tests {
         assert_eq!(link.liveness(), ServiceLiveness::Alive);
     }
 
+    /// Returns the configuration with probing used by the tests.
     fn probing_config() -> SpaceConfig {
         let mut config = SpaceConfig::default();
         config.volume_probe_ms = 100;
@@ -1203,6 +1229,7 @@ mod tests {
         .with_volume_probe(probe)
     }
 
+    /// Covers the case: start skips a volume that does not answer and keeps the others.
     #[test]
     fn start_skips_a_volume_that_does_not_answer_and_keeps_the_others() {
         let world = World::new();
@@ -1228,6 +1255,7 @@ mod tests {
         assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
     }
 
+    /// Covers the case: target on a skipped volume fails with a hint.
     #[test]
     fn target_on_a_skipped_volume_fails_with_a_hint() {
         let world = World::new();
@@ -1245,6 +1273,7 @@ mod tests {
         assert!(probe.check_target(&abs("/home/user/notes.txt")).is_ok());
     }
 
+    /// Covers the case: skipped volume is not asked again before the retry period.
     #[test]
     fn skipped_volume_is_not_asked_again_before_the_retry_period() {
         let world = World::new();
@@ -1271,6 +1300,7 @@ mod tests {
         assert_eq!(world.registry.load(&world.fs).unwrap().len(), 2);
     }
 
+    /// Covers the case: volume that fails is skipped with an io error for its targets.
     #[test]
     fn volume_that_fails_is_skipped_with_an_io_error_for_its_targets() {
         let world = World::new();
@@ -1332,11 +1362,13 @@ mod tests {
     }
 
     impl LogMaintenance for ProbeAwareLog {
+        /// Recovers the volumes and records the state seen by the probe.
         fn recover(&self) -> Result<RecoveryReport> {
             *self.seen.lock().unwrap() = Some(self.probe.skipped().len());
             Ok(RecoveryReport::default())
         }
 
+        /// Returns an empty sweep report.
         fn sweep(&self) -> Result<SweepReport> {
             Ok(SweepReport::default())
         }
