@@ -388,13 +388,13 @@ def main() -> int:
     code = 0
     try:
         rows = render(agents, header, done_items(options.repo, options.base, refs), now, options.idle)
-        stamp = f"<sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów; aktualizacja {moment}.</sub>"
-        new_region = "\n" + "\n".join(rows) + "\n\n" + stamp + "\n"
+        stamp = f"**Odświeżono: {moment}** (co 60 s). <sub>Stan z commitów (przyczepka Item), drzew roboczych i zapisów sesji agentów.</sub>"
+        new_region = "\n" + stamp + "\n\n" + "\n".join(rows) + "\n"
     except Exception as error:  # every failure must be visible in the list itself
         print(f"{options.list}: {type(error).__name__}: {error}", file=sys.stderr)
-        warning = f"<sub>⚠ Odświeżenie wykazu nie powiodło się ({moment}): {type(error).__name__}: {error}. Stan powyżej pochodzi z ostatniego udanego odświeżenia.</sub>"
-        kept = [line for line in region.splitlines() if not line.startswith("<sub>")]
-        new_region = "\n".join(kept).rstrip("\n") + "\n\n" + warning + "\n"
+        warning = f"**⚠ Odświeżenie wykazu nie powiodło się ({moment}): {type(error).__name__}: {error}. Tabela poniżej pochodzi z ostatniego udanego odświeżenia.**"
+        kept = [line for line in region.splitlines() if line.lstrip().startswith("|")]
+        new_region = "\n" + warning + "\n\n" + "\n".join(kept) + "\n"
         code = 1
     if options.check:
         print(new_region)
