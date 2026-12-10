@@ -83,6 +83,16 @@ fn split_words(text: &str) -> Vec<Word> {
     words
 }
 
+/// The word of a file name of a redirection, as the parser keeps it: the
+/// double quotes around the name are removed.
+pub(super) fn redirection_word(text: &str) -> Word {
+    let trimmed = text.trim();
+    Word {
+        text: trimmed.replace('"', ""),
+        quoted: trimmed.contains('"'),
+    }
+}
+
 /// Reads the arguments of an internal command: the words that start with `/`
 /// and are not quoted are switches, every other word is an operand.
 pub(super) fn arguments(text: &str) -> Arguments {

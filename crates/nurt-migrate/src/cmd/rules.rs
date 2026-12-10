@@ -16,14 +16,20 @@
 //! | `C01` | `echo text` | `evaluate "text"` |
 //! | `C02` | `echo off`, `echo on`, `setlocal`, `endlocal` | no program; the statement sets a state of the batch file that a program does not have |
 //! | `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | no program, with an assumption; the statement changes the console only |
+//! | `C11` | `echo text > file`, `echo text >> file` | `write "file" "text\n" mode: overwrite` or `mode: append` |
+//!
+//! A redirection that only discards output (`>nul`, `2>nul`, `2>&1`) is left
+//! out of every other command, with an assumption.
 //!
 //! The rules of the other commands are in [`directories`](super::directories)
 //! and [`files`](super::files).
 
-use nurt_cmd::parse::ast::SimpleCommand;
+use nurt_cmd::parse::ast::{Redirection, RedirectionKind, SimpleCommand};
 use nurt_contracts::error::Error;
 
-use super::words::{Arguments, arguments, no_rule, quote, reject_variables};
+use super::words::{
+    Arguments, arguments, no_rule, path, quote, redirection_word, reject_variables,
+};
 use super::{Output, directories, files};
 
 /// Rule set of a group of commands: translates the command of the given name
@@ -51,8 +57,15 @@ pub(super) fn simple(command: &SimpleCommand, output: &mut Output) -> Result<(),
         return echo(command, &text, output);
     }
     let (name, tail) = split_name(&command.name);
+    if !discards_only(&command.redirections) {
+        return Err(no_rule(
+            "a redirection to a file has no translation rule for this command",
+        ));
+    }
     if !command.redirections.is_empty() {
-        return Err(no_rule("a redirection has no translation rule here"));
+        output.assume(format!(
+            "the output of `{name}` is discarded; the program keeps the result of the statement"
+        ));
     }
     if STATE_COMMANDS.contains(&name.as_str()) {
         output.rule("C02", &command.name, "");
@@ -116,14 +129,80 @@ fn echo(command: &SimpleCommand, text: &str, output: &mut Output) -> Result<(), 
     if !dotted && text.trim().is_empty() {
         return Err(no_rule("`echo` without text prints the state of echoing"));
     }
-    if !command.redirections.is_empty() {
-        return Err(no_rule("a redirection has no translation rule here"));
-    }
     reject_variables(text)?;
-    let program = format!("evaluate {}", quote(text));
-    output.rule("C01", "echo", "evaluate");
-    output.line(program);
+    match echo_sink(&command.redirections)? {
+        None => {
+            output.rule("C01", "echo", "evaluate");
+            output.line(format!("evaluate {}", quote(text)));
+        }
+        Some(sink) => {
+            let mode = if sink.append { "append" } else { "overwrite" };
+            output.rule("C11", "echo", "write");
+            output.assume(
+                "cmd ends the line that `echo` writes with CR LF; the program writes LF".to_owned(),
+            );
+            output.line(format!(
+                "write {} {} mode: {mode}",
+                quote(&sink.path),
+                quote(&format!("{text}\n"))
+            ));
+        }
+    }
     Ok(())
+}
+
+/// File that `echo` writes to.
+struct Sink {
+    /// Path of the file in the form of the program text.
+    path: String,
+    /// Whether the text is appended to the file.
+    append: bool,
+}
+
+/// Reads the redirections of `echo`: none, or one of the output handle to a
+/// file.
+///
+/// # Errors
+///
+/// Returns `E_UNCORRECTABLE` for any other redirection and `E_PATH_RELATIVE`
+/// for a file whose path depends on the current directory.
+fn echo_sink(redirections: &[Redirection]) -> Result<Option<Sink>, Error> {
+    let (file, append) = match redirections {
+        [] => return Ok(None),
+        [
+            Redirection {
+                handle: 1,
+                kind: RedirectionKind::Write(file),
+            },
+        ] => (file, false),
+        [
+            Redirection {
+                handle: 1,
+                kind: RedirectionKind::Append(file),
+            },
+        ] => (file, true),
+        _ => {
+            return Err(no_rule(
+                "this redirection of `echo` has no translation rule",
+            ));
+        }
+    };
+    let path = path(&redirection_word(file))?;
+    Ok(Some(Sink { path, append }))
+}
+
+/// Whether every redirection only discards output: to `nul` or to another
+/// output handle.
+fn discards_only(redirections: &[Redirection]) -> bool {
+    redirections
+        .iter()
+        .all(|redirection| match &redirection.kind {
+            RedirectionKind::Write(file) | RedirectionKind::Append(file) => {
+                file.trim().eq_ignore_ascii_case("nul")
+            }
+            RedirectionKind::DuplicateOutput(_) => true,
+            _ => false,
+        })
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

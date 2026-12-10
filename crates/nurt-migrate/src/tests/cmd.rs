@@ -130,3 +130,56 @@ fn translates_file_commands() {
     }
     assert_eq!(translated("copy a b"), Err(ErrorCode::PathRelative));
 }
+
+#[test]
+fn translates_operators_and_redirections() {
+    let ok = |program: &str, rules: &[&str]| {
+        Ok((
+            program.to_owned(),
+            rules.iter().map(|rule| (*rule).to_owned()).collect(),
+        ))
+    };
+    assert_eq!(
+        translated("mkdir D:\\a && copy /y D:\\x.txt D:\\a\\"),
+        ok(
+            "create \"D:/a\" type: directory\ncopy \"D:/x.txt\" into: \"D:/a\" preserve: false",
+            &["C04", "C06"]
+        )
+    );
+    assert_eq!(
+        translated("echo a & echo b"),
+        // cmd prints the blank that precedes the operator, as the program does.
+        ok("evaluate \"a \"\nevaluate \"b\"", &["C01", "C01"])
+    );
+    assert_eq!(
+        translated("echo hello > D:\\out.txt"),
+        ok(
+            "write \"D:/out.txt\" \"hello \\n\" mode: overwrite",
+            &["C11"]
+        )
+    );
+    assert_eq!(
+        translated("echo x>>D:\\log.txt"),
+        ok("write \"D:/log.txt\" \"x\\n\" mode: append", &["C11"])
+    );
+    assert_eq!(
+        translated("del D:\\a.tmp >nul 2>&1"),
+        ok("remove \"D:/a.tmp\"", &["C08"])
+    );
+    let notes = |statement: &str| {
+        translate(statement)
+            .ok()
+            .map(|translation| translation.assumptions.len())
+    };
+    assert_eq!(notes("echo a & echo b"), Some(1));
+    assert_eq!(notes("echo a && echo b"), Some(0));
+    assert_eq!(notes("echo x > D:\\f"), Some(1));
+    for statement in [
+        "rd D:\\a || echo x",
+        "type D:\\f | find \"x\"",
+        "copy D:\\a D:\\b > D:\\log",
+    ] {
+        assert_eq!(translated(statement), Err(ErrorCode::Uncorrectable));
+    }
+    assert_eq!(translated("echo x > out.txt"), Err(ErrorCode::PathRelative));
+}

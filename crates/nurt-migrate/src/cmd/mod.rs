@@ -23,7 +23,7 @@ mod files;
 mod rules;
 mod words;
 
-use nurt_cmd::parse::ast::{Command, CommandKind, Line};
+use nurt_cmd::parse::ast::{Command, CommandKind, Compound, Line, Operator};
 use nurt_cmd::parse::{ParseOptions, parse_line};
 use nurt_cmd::reader::read_text;
 use nurt_contracts::ast::{AstDocument, Program};
@@ -32,6 +32,10 @@ use nurt_contracts::report::{Correction, CorrectionClass};
 use nurt_syntax::parse::{ParseOptions as ProgramOptions, Variant, parse};
 
 use crate::translate::Translation;
+use words::no_rule;
+
+/// Assumption added to a statement that follows `&`.
+const SEQUENCE_ASSUMPTION: &str = "the script stops on the first error; cmd runs the command after `&` even when the previous one fails";
 
 /// Program text, rules and assumptions collected while the tree of a
 /// statement is translated.
@@ -129,12 +133,28 @@ fn read_command(statement: &str) -> Result<Command, Error> {
 fn run(command: &Command, output: &mut Output) -> Result<(), Error> {
     match &command.kind {
         CommandKind::Simple(simple) => rules::simple(simple, output),
-        _ => Err(
-            Error::new(ErrorCode::Uncorrectable, "no translation rule").with_problem(
-                "a list of commands or a construct of the batch language has no translation rule",
-            ),
-        ),
+        CommandKind::Compound(compound) => join(compound, output),
+        _ => Err(no_rule(
+            "a construct of the batch language has no translation rule",
+        )),
     }
+}
+
+/// Translates two commands joined by an operator into consecutive statements
+/// of the program: `&&` and `&` run the second command after the first.
+fn join(compound: &Compound, output: &mut Output) -> Result<(), Error> {
+    match compound.operator {
+        Operator::And => {}
+        Operator::Sequence => output.assume(SEQUENCE_ASSUMPTION.to_owned()),
+        Operator::Or => {
+            return Err(no_rule(
+                "an alternative branch (||) has no translation rule",
+            ));
+        }
+        Operator::Pipe => return Err(no_rule("a pipe between commands has no translation rule")),
+    }
+    run(&compound.left, output)?;
+    run(&compound.right, output)
 }
 
 #[cfg(test)]
