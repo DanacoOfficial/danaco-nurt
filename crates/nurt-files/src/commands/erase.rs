@@ -900,7 +900,7 @@ impl<'a> Scanner<'a> {
             match self.visit_entry(path, &entry.name, volume)? {
                 Visited::Gone => {}
                 Visited::Kept => kept = true,
-                Visited::Child(found, meta, node) => children.push((found, meta, node)),
+                Visited::Child(child) => children.push(*child),
             }
         }
         if !kept && children.iter().all(|(_, _, node)| node.clean) {
@@ -937,7 +937,7 @@ impl<'a> Scanner<'a> {
             return Ok(Visited::Kept);
         }
         let node = self.visit(&found, &meta, volume)?;
-        Ok(Visited::Child(found, meta, node))
+        Ok(Visited::Child(Box::new((found, meta, node))))
     }
 
     /// Reads the metadata of an entry of a directory: an entry that vanished or
@@ -987,7 +987,7 @@ enum Visited {
     /// The entry keeps its directory: it cannot be read or lies on another file system.
     Kept,
     /// The path, the metadata and the node of an entry that was visited.
-    Child(AbsPath, FileMeta, Node),
+    Child(Box<(AbsPath, FileMeta, Node)>),
 }
 
 /// What the metadata of an entry of a directory turned out to be.

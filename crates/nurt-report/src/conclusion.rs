@@ -104,7 +104,7 @@ fn groups(rows: &[Record]) -> Option<String> {
         let key = row
             .fields
             .iter()
-            .find(|(name, _)| name.to_string() != COUNT)
+            .find(|(name, _)| *name != COUNT)
             .map(|(_, value)| value_text(value))?;
         total += count;
         if largest.as_ref().is_none_or(|(best, _)| count > *best) {
