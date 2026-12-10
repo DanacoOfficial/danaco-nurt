@@ -130,6 +130,7 @@ pub(crate) fn is_null(value: &Value) -> bool {
     value.is_null()
 }
 
+/// Converts the number into a 64-bit integer.
 fn f64_to_i64(number: f64) -> Result<i64, RuntimeError> {
     let rounded = number.round_ties_even();
     if rounded.is_finite()

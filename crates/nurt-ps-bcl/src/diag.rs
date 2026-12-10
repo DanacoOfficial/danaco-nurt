@@ -66,6 +66,7 @@ pub(crate) fn completed_task(value: Value) -> ValueResult {
 pub(crate) struct TaskModule;
 
 impl Module for TaskModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         if name == "completedtask" {
             return Ok(Some(completed_task(Value::AutomationNull)?));
@@ -73,6 +74,7 @@ impl Module for TaskModule {
         Ok(None)
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -102,6 +104,7 @@ impl Module for TaskModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<TaskData>() else {
             return Ok(None);
@@ -116,6 +119,7 @@ impl Module for TaskModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -140,6 +144,7 @@ impl Module for TaskModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -160,6 +165,7 @@ impl Module for TaskModule {
         )
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -190,6 +196,7 @@ impl Module for TaskModule {
 // Thread and Interlocked
 // ---------------------------------------------------------------------------
 
+/// Returns the number of milliseconds given by the value.
 fn sleep_milliseconds(cx: &mut dyn CallContext, value: &Value) -> Result<u64, RuntimeError> {
     let milliseconds = match value {
         Value::TimeSpan(span) => span.ticks / 10_000,
@@ -201,6 +208,7 @@ fn sleep_milliseconds(cx: &mut dyn CallContext, value: &Value) -> Result<u64, Ru
     Ok(u64::try_from(milliseconds).unwrap_or(0))
 }
 
+/// Suspends the current thread for the number of milliseconds.
 fn sleep_for(cx: &mut dyn CallContext, milliseconds: u64) {
     let deadline = Instant::now() + Duration::from_millis(milliseconds);
     while !cx.stopping() {
@@ -216,6 +224,7 @@ fn sleep_for(cx: &mut dyn CallContext, milliseconds: u64) {
 pub(crate) struct ThreadModule;
 
 impl Module for ThreadModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -235,6 +244,7 @@ impl Module for ThreadModule {
         Ok(None)
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -246,6 +256,7 @@ impl Module for ThreadModule {
     }
 }
 
+/// Returns the cell that the reference value points to.
 fn reference_cell(value: &Value) -> Result<&nurt_ps_runtime::value::ValueCell, RuntimeError> {
     match value {
         Value::Reference(reference) => Ok(&reference.cell),
@@ -253,6 +264,7 @@ fn reference_cell(value: &Value) -> Result<&nurt_ps_runtime::value::ValueCell, R
     }
 }
 
+/// Converts the number to the numeric type of the current value.
 fn number_like(current: &Value, number: i128) -> Value {
     match current {
         Value::Int64(_) => Value::Int64(i64::try_from(number).unwrap_or(i64::MAX)),
@@ -266,6 +278,7 @@ fn number_like(current: &Value, number: i128) -> Value {
 pub(crate) struct InterlockedModule;
 
 impl Module for InterlockedModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -315,6 +328,7 @@ impl Module for InterlockedModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -349,10 +363,12 @@ struct WatchData(Mutex<WatchState>);
 
 static EPOCH: std::sync::LazyLock<Instant> = std::sync::LazyLock::new(Instant::now);
 
+/// Returns the elapsed time of the stopwatch state.
 fn elapsed_of(state: &WatchState) -> Duration {
     state.accumulated + state.started.map_or(Duration::ZERO, |at| at.elapsed())
 }
 
+/// Creates the stopwatch value, running or stopped.
 fn new_watch(running: bool) -> ValueResult {
     make(
         "System.Diagnostics.Stopwatch",
@@ -367,6 +383,7 @@ fn new_watch(running: bool) -> ValueResult {
 pub(crate) struct StopwatchModule;
 
 impl Module for StopwatchModule {
+    /// Constructs the stopwatch from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             new_watch(false)
@@ -375,6 +392,7 @@ impl Module for StopwatchModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "frequency" => Some(Value::Int64(1_000_000_000)),
@@ -383,6 +401,7 @@ impl Module for StopwatchModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -399,6 +418,7 @@ impl Module for StopwatchModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -437,6 +457,7 @@ impl Module for StopwatchModule {
         Ok(Some(Value::AutomationNull))
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<WatchData>() else {
             return Ok(None);
@@ -458,6 +479,7 @@ impl Module for StopwatchModule {
         })
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<WatchData>() {
             Some(data) => {
@@ -475,6 +497,7 @@ impl Module for StopwatchModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -487,6 +510,7 @@ impl Module for StopwatchModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -526,6 +550,7 @@ struct StartInfo {
 
 struct StartInfoData(Arc<Mutex<StartInfo>>);
 
+/// Creates the start information for the file name and the arguments.
 fn fresh_info(file_name: String, arguments: String) -> StartInfo {
     StartInfo {
         file_name,
@@ -543,6 +568,7 @@ fn fresh_info(file_name: String, arguments: String) -> StartInfo {
     }
 }
 
+/// Builds the start information value.
 fn info_value(info: StartInfo) -> ValueResult {
     make(
         "System.Diagnostics.ProcessStartInfo",
@@ -603,6 +629,7 @@ pub(crate) fn split_arguments(text: &str) -> Vec<String> {
     out
 }
 
+/// Returns the argument vector of the start information.
 fn argv_of(info: &StartInfo) -> Vec<String> {
     let mut argv = vec![info.file_name.clone()];
     if info.argument_list.is_empty() {
@@ -617,6 +644,7 @@ fn argv_of(info: &StartInfo) -> Vec<String> {
 pub(crate) struct StartInfoModule;
 
 impl Module for StartInfoModule {
+    /// Constructs the start information from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => info_value(fresh_info(String::new(), String::new())),
@@ -628,6 +656,7 @@ impl Module for StartInfoModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<StartInfoData>() else {
             return Ok(None);
@@ -660,6 +689,7 @@ impl Module for StartInfoModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -704,6 +734,7 @@ impl Module for StartInfoModule {
         Ok(true)
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -783,11 +814,13 @@ struct ProcessState {
 
 struct ProcessData(Mutex<ProcessState>);
 
+/// Returns the current time in ticks.
 fn now_ticks() -> i64 {
     let stamp = jiff::Timestamp::now();
     PsDateTime::from_unix(stamp.as_second(), 0).ticks
 }
 
+/// Runs the program described by the start information and returns its text output.
 fn run_program_text(
     info: &StartInfo,
     cx: &mut dyn CallContext,
@@ -830,14 +863,17 @@ fn run_program_text(
     program
 }
 
+/// Returns the text of the value.
 fn text_of(cx: &mut dyn CallContext, value: &Value) -> String {
     text_arg(cx, value)
 }
 
+/// Returns the integer field of the record when it is present.
 fn json_i64(record: &serde_json::Value, key: &str) -> Option<i64> {
     record.get(key).and_then(serde_json::Value::as_i64)
 }
 
+/// Returns the text field of the record when it is present.
 fn json_text(record: &serde_json::Value, key: &str) -> Option<String> {
     record
         .get(key)
@@ -845,6 +881,7 @@ fn json_text(record: &serde_json::Value, key: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Converts the result of the gateway into the outcome of the process.
 fn outcome_of(result: &GatewayResult) -> Outcome {
     let record = result.records.first();
     let exit_code = result
@@ -877,10 +914,12 @@ fn outcome_of(result: &GatewayResult) -> Outcome {
     }
 }
 
+/// Builds the error that reports that starting a process needs the engine.
 fn need_engine() -> RuntimeError {
     not_supported("Starting a process needs the Nurt engine; this session has none.")
 }
 
+/// Starts the process described by the state.
 fn start_process(cx: &mut dyn CallContext, state: &ProcessData) -> Result<(), RuntimeError> {
     let mut guard = state.0.lock();
     if !matches!(guard.mode, Mode::NotStarted) {
@@ -934,6 +973,7 @@ fn start_process(cx: &mut dyn CallContext, state: &ProcessData) -> Result<(), Ru
     Ok(())
 }
 
+/// Settles the pending result of the process.
 fn settle_pending(cx: &mut dyn CallContext, state: &ProcessData) -> Result<(), RuntimeError> {
     let mut guard = state.0.lock();
     if !matches!(guard.mode, Mode::Pending) {
@@ -951,6 +991,7 @@ fn settle_pending(cx: &mut dyn CallContext, state: &ProcessData) -> Result<(), R
     Ok(())
 }
 
+/// Returns the state of the job, waiting up to the given number of seconds.
 fn job_state(
     cx: &mut dyn CallContext,
     id: &str,
@@ -963,6 +1004,7 @@ fn job_state(
     Ok(run_gateway(cx, &program)?.and_then(|result| result.records.into_iter().next()))
 }
 
+/// Returns whether the job record describes a finished job.
 fn job_finished(record: &serde_json::Value) -> bool {
     !matches!(
         json_text(record, "state").as_deref(),
@@ -1011,6 +1053,7 @@ fn finish(
     Ok(Some(outcome))
 }
 
+/// Builds the process value from the start information.
 fn process_value(info: StartInfo) -> ValueResult {
     make(
         "System.Diagnostics.Process",
@@ -1025,6 +1068,7 @@ fn process_value(info: StartInfo) -> ValueResult {
     )
 }
 
+/// Returns the start information given in the arguments.
 fn info_from_arg(cx: &mut dyn CallContext, args: &[Value]) -> Result<StartInfo, RuntimeError> {
     match args {
         [one] => match state_of::<StartInfoData>(one) {
@@ -1036,6 +1080,7 @@ fn info_from_arg(cx: &mut dyn CallContext, args: &[Value]) -> Result<StartInfo, 
     }
 }
 
+/// Starts the process and returns its value.
 fn started_process(cx: &mut dyn CallContext, info: StartInfo) -> ValueResult {
     let value = process_value(info)?;
     if let Some(data) = state_of::<ProcessData>(&value) {
@@ -1044,6 +1089,7 @@ fn started_process(cx: &mut dyn CallContext, info: StartInfo) -> ValueResult {
     Ok(value)
 }
 
+/// Builds the process value from the listed record.
 fn listed_process(record: &serde_json::Value) -> ValueResult {
     let name = json_text(record, "name").unwrap_or_default();
     let pid = json_i64(record, "pid").unwrap_or(0);
@@ -1063,6 +1109,7 @@ fn listed_process(record: &serde_json::Value) -> ValueResult {
     Ok(value)
 }
 
+/// Returns the records of the listed processes.
 fn process_listing(cx: &mut dyn CallContext) -> Result<Vec<serde_json::Value>, RuntimeError> {
     match run_gateway(cx, "processes")? {
         Some(result) => Ok(result.records),
@@ -1070,6 +1117,7 @@ fn process_listing(cx: &mut dyn CallContext) -> Result<Vec<serde_json::Value>, R
     }
 }
 
+/// Returns the value of the current process.
 fn current_process() -> ValueResult {
     let path = std::env::current_exe().unwrap_or_default();
     let mut info = fresh_info(path.to_string_lossy().into_owned(), String::new());
@@ -1086,6 +1134,7 @@ fn current_process() -> ValueResult {
     Ok(value)
 }
 
+/// Returns the name of the process from its file name.
 fn process_name(info: &StartInfo) -> String {
     let base = PathBuf::from(&info.file_name);
     base.file_stem()
@@ -1093,6 +1142,7 @@ fn process_name(info: &StartInfo) -> String {
         .unwrap_or_default()
 }
 
+/// Converts the ticks into a local date and time value.
 fn display_time(ticks: i64) -> Value {
     Value::DateTime(PsDateTime::new(
         crate::datefmt::utc_to_local(ticks),
@@ -1104,6 +1154,7 @@ fn display_time(ticks: i64) -> Value {
 pub(crate) struct ProcessModule;
 
 impl Module for ProcessModule {
+    /// Constructs the process object.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             process_value(fresh_info(String::new(), String::new()))
@@ -1112,6 +1163,7 @@ impl Module for ProcessModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -1156,6 +1208,7 @@ impl Module for ProcessModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<ProcessData>() else {
             return Ok(None);
@@ -1271,6 +1324,7 @@ impl Module for ProcessModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1319,6 +1373,7 @@ impl Module for ProcessModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1347,6 +1402,7 @@ impl Module for ProcessModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1384,6 +1440,7 @@ impl Module for ProcessModule {
         )
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1404,6 +1461,7 @@ impl Module for ProcessModule {
         Ok(false)
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<ProcessData>() {
             Some(state) => format!(
@@ -1424,6 +1482,7 @@ struct InputHandle {
 pub(crate) struct InputWriterModule;
 
 impl Module for InputWriterModule {
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1470,6 +1529,7 @@ impl Module for InputWriterModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "autoflush" => Some(Value::Bool(true)),
@@ -1477,6 +1537,7 @@ impl Module for InputWriterModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         _obj: &BclObject,
@@ -1487,6 +1548,7 @@ impl Module for InputWriterModule {
         Ok(name == "autoflush")
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

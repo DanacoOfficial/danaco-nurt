@@ -50,10 +50,12 @@ use crate::util::{
 const HTTP: &str = "System.Net.Http";
 const DEFAULT_TIMEOUT_SECONDS: f64 = 100.0;
 
+/// Builds the error of the HTTP request.
 fn http_error(message: &str) -> RuntimeError {
     RuntimeError::new(format!("{HTTP}.HttpRequestException"), message)
 }
 
+/// Returns the reason phrase of the status code.
 fn reason_phrase(status: u16) -> String {
     let number = i128::from(status);
     let Some((name, _)) = HTTP_STATUS.iter().find(|(_, value)| *value == number) else {
@@ -79,20 +81,24 @@ fn reason_phrase(status: u16) -> String {
 /// State of a header collection.
 pub(crate) struct HeaderData(Mutex<Vec<(String, String)>>);
 
+/// Builds the headers value of the type from the items.
 fn new_headers(type_name: &str, items: Vec<(String, String)>) -> ValueResult {
     make(type_name, HeaderData(Mutex::new(items)))
 }
 
+/// Builds the request headers value from the items.
 fn request_headers(items: Vec<(String, String)>) -> ValueResult {
     new_headers(&format!("{HTTP}.Headers.HttpHeaders"), items)
 }
 
+/// Returns the header items held by the value.
 fn headers_of(value: &Value) -> Vec<(String, String)> {
     state_of::<HeaderData>(value)
         .map(|data| data.0.lock().clone())
         .unwrap_or_default()
 }
 
+/// Returns the values of the header with the name.
 fn header_values(items: &[(String, String)], name: &str) -> Vec<String> {
     items
         .iter()
@@ -101,6 +107,7 @@ fn header_values(items: &[(String, String)], name: &str) -> Vec<String> {
         .collect()
 }
 
+/// Returns the distinct names of the headers.
 fn distinct_keys(items: &[(String, String)]) -> Vec<String> {
     let mut keys: Vec<String> = Vec::new();
     for (key, _) in items {
@@ -111,15 +118,18 @@ fn distinct_keys(items: &[(String, String)]) -> Vec<String> {
     keys
 }
 
+/// Adds the header with the name and the value.
 fn add_header(items: &mut Vec<(String, String)>, name: &str, value: &str) {
     items.push((name.to_owned(), value.to_owned()));
 }
 
+/// Replaces the header with the name by the value.
 fn set_header(items: &mut Vec<(String, String)>, name: &str, value: &str) {
     items.retain(|(key, _)| !key.eq_ignore_ascii_case(name));
     add_header(items, name, value);
 }
 
+/// Returns the texts of the header values.
 fn header_texts(cx: &mut dyn CallContext, value: &Value) -> Vec<String> {
     match value {
         Value::Array(array) => array
@@ -135,6 +145,7 @@ fn header_texts(cx: &mut dyn CallContext, value: &Value) -> Vec<String> {
 pub(crate) struct HeadersModule;
 
 impl Module for HeadersModule {
+    /// Constructs the headers object.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             new_headers(&ty.name, Vec::new())
@@ -143,6 +154,7 @@ impl Module for HeadersModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -207,6 +219,7 @@ impl Module for HeadersModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<HeaderData>() else {
             return Ok(None);
@@ -244,6 +257,7 @@ impl Module for HeadersModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -264,6 +278,7 @@ impl Module for HeadersModule {
         Ok(true)
     }
 
+    /// Returns the header at the index.
     fn obj_index_get(
         &self,
         obj: &BclObject,
@@ -282,6 +297,7 @@ impl Module for HeadersModule {
         }))
     }
 
+    /// Sets the header at the index to the value.
     fn obj_index_set(
         &self,
         obj: &BclObject,
@@ -298,6 +314,7 @@ impl Module for HeadersModule {
         Ok(true)
     }
 
+    /// Returns the headers as dictionary entries.
     fn obj_entries(&self, obj: &BclObject) -> Option<Vec<(Value, Value)>> {
         let data = obj.data::<HeaderData>()?;
         let items = data.0.lock().clone();
@@ -312,6 +329,7 @@ impl Module for HeadersModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -342,6 +360,7 @@ struct AuthData(String);
 pub(crate) struct AuthenticationModule;
 
 impl Module for AuthenticationModule {
+    /// Constructs the authentication header value from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [scheme] => make(&ty.name, AuthData(text_arg(cx, scheme))),
@@ -357,6 +376,7 @@ impl Module for AuthenticationModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<AuthData>() else {
             return Ok(None);
@@ -369,12 +389,14 @@ impl Module for AuthenticationModule {
         })
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<AuthData>()
             .map(|data| data.0.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -408,6 +430,7 @@ struct Reply {
     final_url: String,
 }
 
+/// Returns the normalized word of the HTTP method.
 fn method_word(method: &str) -> Result<String, RuntimeError> {
     let lowered = method.to_ascii_lowercase();
     if matches!(
@@ -422,6 +445,7 @@ fn method_word(method: &str) -> Result<String, RuntimeError> {
     }
 }
 
+/// Builds the gateway program text that performs the request.
 fn gateway_program(request: &Request) -> Result<String, RuntimeError> {
     let mut program = format!(
         "http.request {} method: {}",
@@ -457,6 +481,7 @@ fn gateway_program(request: &Request) -> Result<String, RuntimeError> {
     Ok(program)
 }
 
+/// Builds the reply from the record of the gateway.
 fn reply_from_record(record: &serde_json::Value, fallback_url: &str) -> Reply {
     let status = record
         .get("status")
@@ -505,6 +530,7 @@ fn reply_from_record(record: &serde_json::Value, fallback_url: &str) -> Reply {
     }
 }
 
+/// Performs the request directly and returns the reply.
 fn direct_request(request: &Request) -> Result<Reply, RuntimeError> {
     let tls = ureq::tls::TlsConfig::builder()
         .disable_verification(!request.verify_tls)
@@ -562,6 +588,7 @@ fn direct_request(request: &Request) -> Result<Reply, RuntimeError> {
     })
 }
 
+/// Performs the request through the gateway or directly and returns the reply.
 fn perform(cx: &mut dyn CallContext, request: &Request) -> Result<Reply, RuntimeError> {
     let program = gateway_program(request);
     match program {
@@ -582,6 +609,7 @@ fn perform(cx: &mut dyn CallContext, request: &Request) -> Result<Reply, Runtime
     }
 }
 
+/// Returns the absolute URL of the URL relative to the optional base.
 fn absolute_url(base: Option<&str>, url: &str) -> Result<String, RuntimeError> {
     if url.contains("://") {
         return Ok(url.to_owned());
@@ -608,6 +636,7 @@ struct ContentData {
     headers: Value,
 }
 
+/// Builds the content value of the type from the bytes and the media type.
 fn content_value(type_name: &str, bytes: Vec<u8>, media: Option<&str>) -> ValueResult {
     let mut items: Vec<(String, String)> = Vec::new();
     if let Some(kind) = media {
@@ -618,6 +647,7 @@ fn content_value(type_name: &str, bytes: Vec<u8>, media: Option<&str>) -> ValueR
     make(type_name, ContentData { bytes, headers })
 }
 
+/// Returns the bytes and the media type of the content value.
 fn content_of(value: &Value) -> Option<(Vec<u8>, Option<String>)> {
     let data = state_of::<ContentData>(value)?;
     let kind = header_values(&headers_of(&data.headers), "Content-Type")
@@ -626,6 +656,7 @@ fn content_of(value: &Value) -> Option<(Vec<u8>, Option<String>)> {
     Some((data.bytes.clone(), kind))
 }
 
+/// Encodes the pairs as form text.
 fn form_text(pairs: &[(Value, Value)], cx: &mut dyn CallContext) -> String {
     pairs
         .iter()
@@ -640,6 +671,7 @@ fn form_text(pairs: &[(Value, Value)], cx: &mut dyn CallContext) -> String {
         .join("&")
 }
 
+/// Returns the key and value pairs of the dictionary value.
 fn dictionary_pairs(value: &Value) -> Vec<(Value, Value)> {
     match value {
         Value::Hashtable(table) => table.entries(),
@@ -652,6 +684,7 @@ fn dictionary_pairs(value: &Value) -> Vec<(Value, Value)> {
 pub(crate) struct ContentModule;
 
 impl Module for ContentModule {
+    /// Constructs the content object of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match ty.entry.name {
             "System.Net.Http.StringContent" => {
@@ -701,6 +734,7 @@ impl Module for ContentModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -727,6 +761,7 @@ impl Module for ContentModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<ContentData>() else {
             return Ok(None);
@@ -737,6 +772,7 @@ impl Module for ContentModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -779,10 +815,12 @@ fn finish(called: &str, base: &str, value: Value) -> MemberResult {
 
 struct MethodData(String);
 
+/// Builds the HTTP method value with the name.
 fn method_value(name: &str) -> ValueResult {
     make(&format!("{HTTP}.HttpMethod"), MethodData(name.to_owned()))
 }
 
+/// Returns the name of the HTTP method value.
 fn method_text(value: &Value, cx: &mut dyn CallContext) -> String {
     match state_of::<MethodData>(value) {
         Some(data) => data.0.clone(),
@@ -794,6 +832,7 @@ fn method_text(value: &Value, cx: &mut dyn CallContext) -> String {
 pub(crate) struct MethodModule;
 
 impl Module for MethodModule {
+    /// Constructs the HTTP method from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [name] => method_value(&text_arg(cx, name).to_ascii_uppercase()),
@@ -801,6 +840,7 @@ impl Module for MethodModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "get" | "post" | "put" | "delete" | "head" | "options" | "patch" | "trace" => {
@@ -810,6 +850,7 @@ impl Module for MethodModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match (name, obj.data::<MethodData>()) {
             ("method", Some(data)) => Ok(Some(Value::string(data.0.as_str()))),
@@ -817,12 +858,14 @@ impl Module for MethodModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<MethodData>()
             .map(|data| data.0.clone())
             .unwrap_or_default()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<MethodData>(), state_of::<MethodData>(other)) {
             (Some(left), Some(right)) => left.0 == right.0,
@@ -830,6 +873,7 @@ impl Module for MethodModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -845,6 +889,7 @@ impl Module for MethodModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(&[("Method", "string Method {get;}")], false)
     }
@@ -863,6 +908,7 @@ struct MessageData(Mutex<MessageState>);
 pub(crate) struct RequestMessageModule;
 
 impl Module for RequestMessageModule {
+    /// Constructs the request message from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let (method, uri) = match args {
             [] => ("GET".to_owned(), String::new()),
@@ -882,6 +928,7 @@ impl Module for RequestMessageModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<MessageData>() else {
             return Ok(None);
@@ -896,6 +943,7 @@ impl Module for RequestMessageModule {
         }
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -916,6 +964,7 @@ impl Module for RequestMessageModule {
         Ok(true)
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -939,6 +988,7 @@ struct ResponseData {
     content: Value,
 }
 
+/// Builds the response value from the reply.
 fn response_value(reply: Reply) -> ValueResult {
     let kind = header_values(&reply.headers, "content-type")
         .into_iter()
@@ -959,6 +1009,7 @@ fn response_value(reply: Reply) -> ValueResult {
 pub(crate) struct ResponseMessageModule;
 
 impl Module for ResponseMessageModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<ResponseData>() else {
             return Ok(None);
@@ -976,6 +1027,7 @@ impl Module for ResponseMessageModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -999,6 +1051,7 @@ impl Module for ResponseMessageModule {
         Ok(None)
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<ResponseData>() {
             Some(data) => format!(
@@ -1010,6 +1063,7 @@ impl Module for ResponseMessageModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1043,6 +1097,7 @@ struct HandlerData(Mutex<HandlerState>);
 pub(crate) struct HandlerModule;
 
 impl Module for HandlerModule {
+    /// Constructs the client object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if !args.is_empty() {
             return Err(no_ctor(&ty.name));
@@ -1056,6 +1111,7 @@ impl Module for HandlerModule {
         )
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         if name == "dangerousacceptanyservercertificatevalidator" {
             return Ok(Some(Value::string(
@@ -1065,6 +1121,7 @@ impl Module for HandlerModule {
         Ok(None)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<HandlerData>() else {
             return Ok(None);
@@ -1077,6 +1134,7 @@ impl Module for HandlerModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1112,6 +1170,7 @@ impl Module for HandlerModule {
         Ok(true)
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1137,6 +1196,7 @@ struct ClientState {
 
 struct ClientData(Mutex<ClientState>);
 
+/// Performs the request of the client with the method and returns the response.
 fn client_request(
     cx: &mut dyn CallContext,
     state: &ClientData,
@@ -1183,6 +1243,7 @@ fn client_request(
 pub(crate) struct ClientModule;
 
 impl Module for ClientModule {
+    /// Constructs the web client handler from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         let (insecure, follow) = match args.first() {
             Some(handler) => match state_of::<HandlerData>(handler) {
@@ -1206,6 +1267,7 @@ impl Module for ClientModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<ClientData>() else {
             return Ok(None);
@@ -1224,6 +1286,7 @@ impl Module for ClientModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1255,6 +1318,7 @@ impl Module for ClientModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1321,6 +1385,7 @@ impl Module for ClientModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1374,6 +1439,7 @@ impl Module for ClientModule {
     }
 }
 
+/// Returns the body of the response as text.
 fn body_text(response: &Value) -> Result<String, RuntimeError> {
     let Some(data) = state_of::<ResponseData>(response) else {
         return Err(http_error("The request produced no response."));
@@ -1390,6 +1456,7 @@ fn body_text(response: &Value) -> Result<String, RuntimeError> {
         .unwrap_or_default())
 }
 
+/// Returns the body of the response as bytes.
 fn body_bytes(response: &Value) -> Vec<u8> {
     state_of::<ResponseData>(response)
         .and_then(|data| content_of(&data.content))
@@ -1410,6 +1477,7 @@ struct WebClientState {
 
 struct WebClientData(Mutex<WebClientState>);
 
+/// Builds the web error for the status code.
 fn web_error(status: u16) -> RuntimeError {
     RuntimeError::new(
         "System.Net.WebException",
@@ -1420,6 +1488,7 @@ fn web_error(status: u16) -> RuntimeError {
     )
 }
 
+/// Performs the request of the web client and returns the reply.
 fn web_request(
     cx: &mut dyn CallContext,
     state: &WebClientData,
@@ -1455,6 +1524,7 @@ fn web_request(
     Ok(reply)
 }
 
+/// Downloads the URL into the file.
 fn download_file(
     cx: &mut dyn CallContext,
     state: &WebClientData,
@@ -1505,6 +1575,7 @@ fn download_file(
     write_file(cx, &target, &reply.body, false)
 }
 
+/// Returns the body to upload from the arguments.
 fn upload_body(
     cx: &mut dyn CallContext,
     state: &WebClientData,
@@ -1529,6 +1600,7 @@ fn upload_body(
 pub(crate) struct WebClientModule;
 
 impl Module for WebClientModule {
+    /// Constructs the web client from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if !args.is_empty() {
             return Err(no_ctor(&ty.name));
@@ -1544,6 +1616,7 @@ impl Module for WebClientModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<WebClientData>() else {
             return Ok(None);
@@ -1558,6 +1631,7 @@ impl Module for WebClientModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1583,6 +1657,7 @@ impl Module for WebClientModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1630,6 +1705,7 @@ impl Module for WebClientModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

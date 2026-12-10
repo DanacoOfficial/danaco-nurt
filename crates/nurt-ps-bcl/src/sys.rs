@@ -38,6 +38,7 @@ pub(crate) fn newline(cx: &dyn CallContext) -> &'static str {
     }
 }
 
+/// Returns the home directory of the user.
 fn home(cx: &dyn CallContext) -> String {
     let key = if cx.platform() == Platform::Windows {
         "USERPROFILE"
@@ -47,6 +48,7 @@ fn home(cx: &dyn CallContext) -> String {
     cx.env_var(key).unwrap_or_default()
 }
 
+/// Joins the base path and the tail.
 fn join(base: &str, tail: &str) -> String {
     if base.is_empty() {
         return String::new();
@@ -135,6 +137,7 @@ fn special_folder(cx: &dyn CallContext, number: i128) -> String {
     }
 }
 
+/// Expands the environment variables in the text.
 fn expand_variables(cx: &dyn CallContext, text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut rest = text;
@@ -188,6 +191,7 @@ pub(crate) fn machine_name(cx: &dyn CallContext) -> String {
     cx.env_var("HOSTNAME").unwrap_or_default()
 }
 
+/// Returns the name of the current user.
 fn user_name(cx: &dyn CallContext) -> String {
     cx.env_var("USERNAME")
         .or_else(|| cx.env_var("USER"))
@@ -195,6 +199,7 @@ fn user_name(cx: &dyn CallContext) -> String {
         .unwrap_or_default()
 }
 
+/// Returns the name and the version of the operating system.
 fn os_version_parts(cx: &dyn CallContext) -> (String, String) {
     match cx.platform() {
         Platform::Windows => {
@@ -230,6 +235,7 @@ struct OsData {
     platform: i128,
 }
 
+/// Returns the environment variable target given in the arguments at the index.
 fn target_of(args: &[Value], index: usize) -> i128 {
     args.get(index)
         .and_then(|v| enum_arg(v, ENV_TARGET))
@@ -240,6 +246,7 @@ fn target_of(args: &[Value], index: usize) -> i128 {
 pub(crate) struct EnvironmentModule;
 
 impl Module for EnvironmentModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let value = match name {
             "newline" => Value::string(newline(cx)),
@@ -299,6 +306,7 @@ impl Module for EnvironmentModule {
         Ok(Some(value))
     }
 
+    /// Sets the static member with the name to the value.
     fn static_set(
         &self,
         _ty: &BclType,
@@ -316,6 +324,7 @@ impl Module for EnvironmentModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -392,6 +401,7 @@ impl Module for EnvironmentModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -454,6 +464,7 @@ impl Module for EnvironmentModule {
 pub(crate) struct OperatingSystemModule;
 
 impl Module for OperatingSystemModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(os) = obj.data::<OsData>() else {
             return Ok(None);
@@ -474,12 +485,14 @@ impl Module for OperatingSystemModule {
         }))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<OsData>()
             .map(|o| o.text.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -498,11 +511,13 @@ static FOREGROUND: Mutex<i128> = Mutex::new(7);
 static BACKGROUND: Mutex<i128> = Mutex::new(0);
 static TITLE: Mutex<String> = Mutex::new(String::new());
 
+/// Returns the console color given by the value.
 fn color_arg(value: &Value) -> Result<i128, RuntimeError> {
     enum_arg(value, CONSOLE_COLOR)
         .ok_or_else(|| RuntimeError::argument("The ConsoleColor enumeration value is not valid."))
 }
 
+/// Returns the text that the console writes for the arguments.
 pub(crate) fn console_text(
     cx: &mut dyn CallContext,
     args: &[Value],
@@ -545,6 +560,7 @@ pub(crate) fn console_text(
 pub(crate) struct ConsoleModule;
 
 impl Module for ConsoleModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let value = match name {
             "out" => crate::io::host_writer(HostStream::Output)?,
@@ -576,6 +592,7 @@ impl Module for ConsoleModule {
         Ok(Some(value))
     }
 
+    /// Sets the static member with the name to the value.
     fn static_set(
         &self,
         _ty: &BclType,
@@ -611,6 +628,7 @@ impl Module for ConsoleModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -660,6 +678,7 @@ impl Module for ConsoleModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -715,6 +734,7 @@ impl Module for ConsoleModule {
 pub(crate) struct GcModule;
 
 impl Module for GcModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "maxgeneration" => Some(Value::Int32(2)),
@@ -722,6 +742,7 @@ impl Module for GcModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -745,6 +766,7 @@ impl Module for GcModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

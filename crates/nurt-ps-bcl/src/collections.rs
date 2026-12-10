@@ -42,6 +42,7 @@ pub(crate) struct CmpData {
     ordinal: bool,
 }
 
+/// Builds the string comparer with the case and ordinal settings.
 fn comparer_value(ignore_case: bool, ordinal: bool) -> ValueResult {
     make(
         "System.StringComparer",
@@ -56,6 +57,7 @@ fn comparer_value(ignore_case: bool, ordinal: bool) -> ValueResult {
 pub(crate) struct ComparerModule;
 
 impl Module for ComparerModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let (ignore, ordinal) = match name {
             "ordinal" => (false, true),
@@ -67,6 +69,7 @@ impl Module for ComparerModule {
         Ok(Some(comparer_value(ignore, ordinal)?))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -121,6 +124,7 @@ impl Module for ComparerModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -132,6 +136,7 @@ impl Module for ComparerModule {
         )
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -162,6 +167,7 @@ impl Module for ComparerModule {
     }
 }
 
+/// Returns whether the comparer in the value ignores the case.
 fn ignores_case(value: &Value) -> Option<bool> {
     state_of::<CmpData>(value).map(|c| c.ignore_case)
 }
@@ -180,6 +186,7 @@ enum Kind {
     Sorted,
 }
 
+/// Returns the kind of the collection with the type name.
 fn kind_of(name: &str) -> Kind {
     match name {
         "System.Collections.ArrayList" => Kind::ArrayList,
@@ -210,6 +217,7 @@ pub(crate) struct CollData {
     non_generic: bool,
 }
 
+/// Converts the value at the index to the type.
 fn conv(
     cx: &mut dyn CallContext,
     ty: &BclType,
@@ -222,6 +230,7 @@ fn conv(
     }
 }
 
+/// Compares the two values for ordering.
 fn cmp_values(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     if let (Value::String(x), Value::String(y)) = (a, b) {
         return culture_compare(x, y);
@@ -229,6 +238,7 @@ fn cmp_values(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     cx.compare(a, b, true).unwrap_or(Ordering::Equal)
 }
 
+/// Runs the script block with the arguments and returns its result.
 fn block_result(
     cx: &mut dyn CallContext,
     block: &ScriptBlockRef,
@@ -274,10 +284,12 @@ pub(crate) fn call_value(
     }
 }
 
+/// Returns the hash key of the value.
 fn hash_of(value: &Value, case_sensitive: bool) -> HashKey {
     HashKey::from_value(value, case_sensitive)
 }
 
+/// Creates the collection of the type with the store.
 fn new_coll(ty: &BclType, store: Store, case_sensitive: bool) -> ValueResult {
     let non_generic = !ty.entry.name.contains('`');
     let data = CollData {
@@ -288,6 +300,7 @@ fn new_coll(ty: &BclType, store: Store, case_sensitive: bool) -> ValueResult {
     make_generic(ty.entry.name, &ty.args, data)
 }
 
+/// Inserts the key and the value into the sorted map.
 fn sorted_insert(
     cx: &mut dyn CallContext,
     map: &mut IndexMap<HashKey, (Value, Value)>,
@@ -309,6 +322,7 @@ fn sorted_insert(
     map.shift_insert(position, key, (original, value));
 }
 
+/// Builds the error that reports that the key was not found.
 fn key_not_found(cx: &mut dyn CallContext, key: &Value) -> RuntimeError {
     RuntimeError::new(
         "System.Collections.Generic.KeyNotFoundException",
@@ -319,14 +333,17 @@ fn key_not_found(cx: &mut dyn CallContext, key: &Value) -> RuntimeError {
     )
 }
 
+/// Builds the error that reports that the collection is empty.
 fn empty_error(what: &str) -> RuntimeError {
     RuntimeError::invalid_operation(format!("{what} empty."))
 }
 
+/// Returns the object type.
 fn object_type() -> Result<TypeRef, RuntimeError> {
     type_ref("System.Object").ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))
 }
 
+/// Builds the key and value pair.
 fn kvp_value(non_generic: bool, key: Value, value: Value) -> ValueResult {
     if non_generic {
         return make(
@@ -352,6 +369,7 @@ pub(crate) struct PairData {
 pub(crate) struct PairModule;
 
 impl Module for PairModule {
+    /// Constructs the value of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let [k, v] = args else {
             return Err(crate::util::no_ctor(&ty.name));
@@ -361,6 +379,7 @@ impl Module for PairModule {
         make_generic(ty.entry.name, &ty.args, PairData { key, value })
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(p) = obj.data::<PairData>() else {
             return Ok(None);
@@ -372,6 +391,7 @@ impl Module for PairModule {
         })
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, cx: &mut dyn CallContext) -> String {
         match obj.data::<PairData>() {
             Some(p) => format!("[{}, {}]", cx.to_text(&p.key), cx.to_text(&p.value)),
@@ -379,6 +399,7 @@ impl Module for PairModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -391,6 +412,7 @@ impl Module for PairModule {
     }
 }
 
+/// Returns the entries of the collection.
 fn entries_of(coll: &CollData) -> Vec<(Value, Value)> {
     match &*coll.store.lock() {
         Store::Map(map) => map.values().cloned().collect(),
@@ -402,6 +424,7 @@ fn entries_of(coll: &CollData) -> Vec<(Value, Value)> {
 pub(crate) struct CollectionModule;
 
 impl CollectionModule {
+    /// Returns the items of the source for the type.
     fn items_for(
         cx: &mut dyn CallContext,
         ty: &BclType,
@@ -416,6 +439,7 @@ impl CollectionModule {
     }
 }
 
+/// Returns the key and value pairs of the source.
 fn pairs_from(cx: &mut dyn CallContext, source: &Value) -> Vec<(Value, Value)> {
     match source {
         Value::Hashtable(table) => table.entries(),
@@ -429,6 +453,7 @@ fn pairs_from(cx: &mut dyn CallContext, source: &Value) -> Vec<(Value, Value)> {
 }
 
 impl Module for CollectionModule {
+    /// Constructs the value of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let kind = kind_of(ty.entry.name);
         let mut case_sensitive = true;
@@ -480,6 +505,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = obj.data::<CollData>() else {
             return Ok(None);
@@ -527,6 +553,7 @@ impl Module for CollectionModule {
         }))
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -538,6 +565,7 @@ impl Module for CollectionModule {
         Ok(matches!(name, "capacity"))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -559,6 +587,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the items that the object enumerates.
     fn obj_enumerate(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         let c = obj.data::<CollData>()?;
         let kind = kind_of(obj.ty.entry.name);
@@ -575,6 +604,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the entries of the object as a dictionary.
     fn obj_entries(&self, obj: &BclObject) -> Option<Vec<(Value, Value)>> {
         let c = obj.data::<CollData>()?;
         match &*c.store.lock() {
@@ -583,6 +613,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the item at the index.
     fn obj_index_get(
         &self,
         obj: &BclObject,
@@ -623,6 +654,7 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Sets the item at the index to the value.
     fn obj_index_set(
         &self,
         obj: &BclObject,
@@ -674,10 +706,12 @@ impl Module for CollectionModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.ty.name.clone()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -794,6 +828,7 @@ impl Module for CollectionModule {
     }
 }
 
+/// Builds the linked list node holding the value.
 fn node_value(value: Value) -> ValueResult {
     let object = object_type()?;
     make_generic(
@@ -810,6 +845,7 @@ fn node_value(value: Value) -> ValueResult {
 pub(crate) struct NodeModule;
 
 impl Module for NodeModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(p) = obj.data::<PairData>() else {
             return Ok(None);
@@ -821,11 +857,13 @@ impl Module for NodeModule {
         })
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(&[("Value", "System.Object Value {get;}")], false)
     }
 }
 
+/// Runs the function on the items of the list collection when it is a list.
 fn with_items<R>(c: &CollData, f: impl FnOnce(&mut Vec<Value>) -> R) -> Option<R> {
     match &mut *c.store.lock() {
         Store::Items(items) => Some(f(items)),
@@ -833,14 +871,17 @@ fn with_items<R>(c: &CollData, f: impl FnOnce(&mut Vec<Value>) -> R) -> Option<R
     }
 }
 
+/// Returns a copy of the items of the collection.
 fn snapshot(c: &CollData) -> Vec<Value> {
     with_items(c, |v| v.clone()).unwrap_or_default()
 }
 
+/// Returns the index of the wanted value in the items when it is present.
 fn find_index(cx: &mut dyn CallContext, items: &[Value], wanted: &Value) -> Option<usize> {
     items.iter().position(|v| cx.equals(v, wanted, true))
 }
 
+/// Sorts the items, optionally with the comparison script block.
 fn sort_items(
     cx: &mut dyn CallContext,
     items: &mut Vec<Value>,
@@ -869,6 +910,7 @@ fn sort_items(
     }
 }
 
+/// Builds the error that reports an index out of range.
 fn range_error() -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentOutOfRangeException",
@@ -876,6 +918,7 @@ fn range_error() -> RuntimeError {
     )
 }
 
+/// Calls the method of the list with the name on the object.
 fn list_call(
     obj: &BclObject,
     c: &CollData,

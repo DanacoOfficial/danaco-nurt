@@ -25,6 +25,7 @@ use crate::base::{BclType, MemberResult, Module, defs};
 use crate::collections::{call_bool, call_value};
 use crate::util::{arg_null, arg_range, no_overload, plain_i128, set_ref, to_i64, to_usize};
 
+/// Returns the array held by the value or an error when the value is not an array.
 fn array_arg(value: &Value) -> Result<&PsArray, RuntimeError> {
     match value {
         Value::Array(array) => Ok(array),
@@ -35,6 +36,7 @@ fn array_arg(value: &Value) -> Result<&PsArray, RuntimeError> {
     }
 }
 
+/// Builds an array with the items and the element type of the given array.
 fn same_shape(like: &PsArray, items: Vec<Value>) -> PsArray {
     match &like.element_type {
         Some(t) => PsArray::typed(items, t.clone()),
@@ -42,6 +44,7 @@ fn same_shape(like: &PsArray, items: Vec<Value>) -> PsArray {
     }
 }
 
+/// Compares the two values for ordering.
 fn order(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     if let (Value::String(x), Value::String(y)) = (a, b) {
         return crate::culture::culture_compare(x, y);
@@ -49,6 +52,7 @@ fn order(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     cx.compare(a, b, true).unwrap_or(Ordering::Equal)
 }
 
+/// Reads the range arguments of the call for the array.
 fn range_args(
     cx: &mut dyn CallContext,
     array: &PsArray,
@@ -70,6 +74,7 @@ fn range_args(
     }
 }
 
+/// Copies the range of the source array into the destination.
 fn copy_range(
     cx: &mut dyn CallContext,
     src: &PsArray,
@@ -109,6 +114,7 @@ fn copy_range(
 pub(crate) struct ArrayModule;
 
 impl Module for ArrayModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -218,6 +224,7 @@ impl Module for ArrayModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -239,6 +246,7 @@ impl Module for ArrayModule {
         }))
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -330,10 +338,12 @@ impl Module for ArrayModule {
         }
     }
 
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, _ty: &BclType, value: &Value) -> Option<bool> {
         Some(matches!(value, Value::Array(_)))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -395,6 +405,7 @@ impl Module for ArrayModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

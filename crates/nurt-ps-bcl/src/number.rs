@@ -47,6 +47,7 @@ pub(crate) enum NumKind {
 }
 
 impl NumKind {
+    /// Returns the full type name of the numeric kind.
     pub(crate) fn full(self) -> &'static str {
         match self {
             NumKind::SByte => "System.SByte",
@@ -63,6 +64,7 @@ impl NumKind {
         }
     }
 
+    /// Returns the short type name of the numeric kind.
     fn short(self) -> &'static str {
         match self {
             NumKind::SByte => "sbyte",
@@ -79,6 +81,7 @@ impl NumKind {
         }
     }
 
+    /// Returns the number of bits of the numeric kind.
     pub(crate) fn bits(self) -> u32 {
         match self {
             NumKind::SByte | NumKind::Byte => 8,
@@ -89,10 +92,12 @@ impl NumKind {
         }
     }
 
+    /// Returns whether the numeric kind is an integer kind.
     pub(crate) fn is_integer(self) -> bool {
         !matches!(self, NumKind::Single | NumKind::Double | NumKind::Decimal)
     }
 
+    /// Returns the smallest and the largest value of the numeric kind.
     pub(crate) fn range(self) -> (i128, i128) {
         match self {
             NumKind::SByte => (i128::from(i8::MIN), i128::from(i8::MAX)),
@@ -162,6 +167,7 @@ enum Fail {
     Overflow,
 }
 
+/// Parses the hexadecimal text as a number of the kind.
 fn parse_hex(text: &str, kind: NumKind, style: &Style) -> Result<Value, Fail> {
     let mut s = text;
     if style.leading_white {
@@ -188,6 +194,7 @@ fn parse_hex(text: &str, kind: NumKind, style: &Style) -> Result<Value, Fail> {
     kind.wrap(n).ok_or(Fail::Overflow)
 }
 
+/// Parses the special floating point text such as infinity and not a number.
 fn parse_special(text: &str) -> Option<f64> {
     let folded = fold_case(text.trim());
     match folded.as_str() {
@@ -198,6 +205,7 @@ fn parse_special(text: &str) -> Option<f64> {
     }
 }
 
+/// Parses the text as a number of the kind with the style and the culture.
 fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<Value, Fail> {
     if style.hex && kind.is_integer() {
         return parse_hex(text, kind, style);
@@ -234,6 +242,7 @@ fn parse_kind(kind: NumKind, text: &str, style: &Style, c: &Culture) -> Result<V
     }
 }
 
+/// Converts the failure into the runtime error.
 fn fail_error(fail: Fail, kind: NumKind, text: &str) -> RuntimeError {
     match fail {
         Fail::Format => format_error(&format!(
@@ -290,6 +299,7 @@ pub(crate) fn parse_text_kind(
 pub(crate) struct NumModule(pub(crate) NumKind);
 
 impl NumModule {
+    /// Returns the default number style of the numeric kind.
     fn default_style(&self) -> Style {
         match self.0 {
             NumKind::Single | NumKind::Double => Style::float_default(),
@@ -300,6 +310,7 @@ impl NumModule {
 }
 
 impl Module for NumModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let kind = self.0;
         let value = match name {
@@ -337,6 +348,7 @@ impl Module for NumModule {
         Ok(Some(value))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -472,6 +484,7 @@ impl Module for NumModule {
         }
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -504,6 +517,7 @@ impl Module for NumModule {
         Ok(Some(Value::string(format_num(&num, &fmt, culture)?)))
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         let short = self.0.short();
         let to_string = "string ToString(), string ToString(string format), string ToString(System.IFormatProvider provider), string ToString(string format, System.IFormatProvider provider)".to_string();
@@ -521,6 +535,7 @@ impl Module for NumModule {
         )
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         let short = self.0.short();
         let parse = format!(
@@ -553,6 +568,7 @@ impl Module for NumModule {
 pub(crate) struct BoolModule;
 
 impl Module for BoolModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "truestring" => Some(Value::string("True")),
@@ -561,6 +577,7 @@ impl Module for BoolModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -598,6 +615,7 @@ impl Module for BoolModule {
         }
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -614,6 +632,7 @@ impl Module for BoolModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -626,6 +645,7 @@ impl Module for BoolModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -638,6 +658,7 @@ impl Module for BoolModule {
     }
 }
 
+/// Returns the character given in the arguments.
 fn char_of(cx: &mut dyn CallContext, args: &[Value]) -> Result<Option<char>, RuntimeError> {
     let (text_value, index) = match args {
         [one] => (one, 0usize),
@@ -680,6 +701,7 @@ fn char_of(cx: &mut dyn CallContext, args: &[Value]) -> Result<Option<char>, Run
 pub(crate) struct CharModule;
 
 impl Module for CharModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "maxvalue" => Some(Value::Char(u16::MAX)),
@@ -688,6 +710,7 @@ impl Module for CharModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -819,6 +842,7 @@ impl Module for CharModule {
         }
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -835,6 +859,7 @@ impl Module for CharModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -872,6 +897,7 @@ impl Module for CharModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -884,6 +910,7 @@ impl Module for CharModule {
     }
 }
 
+/// Returns the big integer held by the value.
 fn big_of(cx: &mut dyn CallContext, value: &Value) -> Result<BigInt, RuntimeError> {
     match value {
         Value::BigInt(b) => Ok((**b).clone()),
@@ -904,6 +931,7 @@ fn big_of(cx: &mut dyn CallContext, value: &Value) -> Result<BigInt, RuntimeErro
     }
 }
 
+/// Builds the value that holds the big integer.
 fn big_value(b: BigInt) -> Value {
     Value::BigInt(Arc::new(b))
 }
@@ -912,6 +940,7 @@ fn big_value(b: BigInt) -> Value {
 pub(crate) struct BigModule;
 
 impl Module for BigModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "zero" => Some(big_value(BigInt::from(0))),
@@ -921,6 +950,7 @@ impl Module for BigModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -1029,6 +1059,7 @@ impl Module for BigModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -1052,6 +1083,7 @@ impl Module for BigModule {
         })
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -1092,6 +1124,7 @@ impl Module for BigModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1126,6 +1159,7 @@ impl Module for BigModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
