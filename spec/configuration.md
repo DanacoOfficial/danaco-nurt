@@ -427,7 +427,7 @@ A project file cannot set `privilege.*`.
 
 | Key | Type | Default | Meaning |
 |---|---|---|---|
-| `mcp.notify_jobs` | boolean | `true` | when `true`, the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended; the text is one line without the output of the program; the client decides whether the notification reaches the model |
+| `mcp.notify_jobs` | boolean | `true` | when `true` (the default), the MCP server sends the events `job.started` and `job.finished` of the jobs of a session to that session as `notifications/message` (logger `nurt.job`, level `notice`), also after the call that started the job has ended, so that the agent learns the result of a background job without polling; the `data` of `job.started` is one line, the `data` of `job.finished` is an object with `text` (the verdict), `job`, `state`, `exit_code`, `signal`, `stdout_tail` and `stderr_tail` (the last 20 lines of each stream), `changes`, `op` (the number of the operation that `undo` takes) and `output_file`; `false` turns the notifications off; the client decides whether the notification reaches the model |
 
 A project file cannot set `mcp.*`.
 
