@@ -18,6 +18,7 @@
 //! translation. The rules have the identifiers `C01` and up, as the bash
 //! rules have `B01` and up and the PowerShell rules `P01` and up.
 
+mod directories;
 mod rules;
 mod words;
 

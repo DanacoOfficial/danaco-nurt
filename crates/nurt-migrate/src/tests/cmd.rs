@@ -53,3 +53,27 @@ fn translates_echo_and_state_commands() {
         .map(|translation| translation.assumptions);
     assert_eq!(assumptions.map(|list| list.len()), Some(1));
 }
+
+#[test]
+fn translates_directory_commands() {
+    let ok = |program: &str, rule: &str| Ok((program.to_owned(), vec![rule.to_owned()]));
+    assert_eq!(
+        translated("mkdir D:\\data\\out \"D:\\data\\tmp dir\""),
+        ok(
+            "create \"D:/data/out\" \"D:/data/tmp dir\" type: directory",
+            "C04"
+        )
+    );
+    assert_eq!(
+        translated("RD/S/Q D:\\data\\build"),
+        ok("remove \"D:/data/build\" on_missing: error", "C05")
+    );
+    let assumptions = translate("rmdir D:\\data\\old")
+        .ok()
+        .map(|translation| translation.assumptions.len());
+    assert_eq!(assumptions, Some(1));
+    assert_eq!(translated("md out"), Err(ErrorCode::PathRelative));
+    assert_eq!(translated("md %TEMP%\\x"), Err(ErrorCode::Uncorrectable));
+    assert_eq!(translated("rd /x D:\\data"), Err(ErrorCode::Uncorrectable));
+    assert_eq!(translated("mkdir"), Err(ErrorCode::Uncorrectable));
+}

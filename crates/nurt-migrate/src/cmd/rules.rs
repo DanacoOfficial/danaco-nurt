@@ -16,12 +16,21 @@
 //! | `C01` | `echo text` | `evaluate "text"` |
 //! | `C02` | `echo off`, `echo on`, `setlocal`, `endlocal` | no program; the statement sets a state of the batch file that a program does not have |
 //! | `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | no program, with an assumption; the statement changes the console only |
+//!
+//! The rules of the other commands are in [`directories`](super::directories).
 
 use nurt_cmd::parse::ast::SimpleCommand;
 use nurt_contracts::error::{Error, ErrorCode};
 
-use super::Output;
-use super::words::reject_variables;
+use super::words::{Arguments, arguments, reject_variables};
+use super::{Output, directories};
+
+/// Rule set of a group of commands: translates the command of the given name
+/// or returns `None` when the set has no rule for it.
+type RuleSet = fn(&str, &Arguments, &mut Output) -> Option<Result<(), Error>>;
+
+/// Rule sets of the groups of commands, tried in order.
+const RULE_SETS: &[RuleSet] = &[directories::translate];
 
 /// Commands that set a state of the batch file and have no effect on a program.
 const STATE_COMMANDS: &[&str] = &["setlocal", "endlocal"];
@@ -40,7 +49,7 @@ pub(super) fn simple(command: &SimpleCommand, output: &mut Output) -> Result<(),
     if let Some(text) = echo_text(command) {
         return echo(command, &text, output);
     }
-    let name = command.name.to_ascii_lowercase();
+    let (name, tail) = split_name(&command.name);
     if !command.redirections.is_empty() {
         return Err(no_rule("a redirection has no translation rule here"));
     }
@@ -55,9 +64,27 @@ pub(super) fn simple(command: &SimpleCommand, output: &mut Output) -> Result<(),
         ));
         return Ok(());
     }
+    let arguments = arguments(&format!("{tail}{}", command.arguments));
+    for rule_set in RULE_SETS {
+        if let Some(result) = rule_set(&name, &arguments, output) {
+            return result;
+        }
+    }
     Err(no_rule(&format!(
         "`{name}` is not a command of the cmd habit table"
     )))
+}
+
+/// Splits the name of a command written together with its switches, such as
+/// `rd/s/q`, into the name in lower case and the text from the first `/`.
+fn split_name(name: &str) -> (String, &str) {
+    match name.find('/') {
+        Some(at) => (
+            name.get(..at).unwrap_or_default().to_ascii_lowercase(),
+            name.get(at..).unwrap_or_default(),
+        ),
+        None => (name.to_ascii_lowercase(), ""),
+    }
 }
 
 /// The text that `echo` prints, or `None` when the command is not `echo`.
