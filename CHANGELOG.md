@@ -20,6 +20,13 @@ their own version numbers, described in the specification.
 
 ## [Unreleased]
 
+### Added
+
+- `by: directory` of `group` and `summarize` is the directory
+  of the `path` of a record, also for records that have no field `directory`,
+  such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
+  summarize by: directory` counts the lines of a tree per directory.
+
 ### Changed
 
 - The feature `journal` is `log`: in the member `features` of the answer to

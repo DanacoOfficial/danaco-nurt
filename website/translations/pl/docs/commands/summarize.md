@@ -48,6 +48,11 @@ Bez `fields` każda grupa daje jeden rekord z liczbą jej rekordów w `count`.
 Grupy są porządkowane według ich wartości. Puste wejście bez `by` daje jeden
 rekord na pole z `count` równym 0.
 
+`by: directory` grupuje rekordy, które mają `path`, według katalogu tej ścieżki, także
+rekordy takie jak trafienia `search`, które nie mają własnego pola `directory`.
+Wiersze plików drzewa według katalogu daje jedno wywołanie, bez powłoki:
+`search /^/ KATALOG glob: "**/*.rs" |> summarize by: directory`.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
@@ -88,6 +93,12 @@ Zliczenie plików według rozszerzenia:
 
 ```nurt example
 find "/home/user/project" |> summarize by: extension
+```
+
+Zliczenie wierszy plików Rusta według katalogu:
+
+```nurt example
+search /^/ "/home/user/project/src" glob: "**/*.rs" |> summarize by: directory
 ```
 
 ## Błędy {#errors}

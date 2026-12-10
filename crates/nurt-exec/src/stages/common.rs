@@ -224,13 +224,32 @@ pub(crate) fn field_value(record: &Record, path: &[String]) -> Result<Value> {
     };
     let value = match record.lookup(first) {
         Some(value) => value.clone(),
-        // A field that the kind declares and this record lacks is null.
-        None if TypedRecord::is_declared_field(record.kind, first) => Value::Null,
-        None => return Err(unknown_field(record, first)),
+        None => absent_field(record, first)?,
     };
     rest.iter().try_fold(value, |current, segment| {
         nurt_types::get_field(&current, segment)
     })
+}
+
+/// Name of the derived field that holds the directory of the `path` of a record.
+const DIRECTORY_FIELD: &str = "directory";
+
+/// Value of a first segment that the record does not carry: the directory of
+/// its `path` for `directory`, null for a field that the kind declares, and
+/// `E_UNKNOWN_FIELD` otherwise.
+fn absent_field(record: &Record, name: &str) -> Result<Value> {
+    if name == DIRECTORY_FIELD
+        && let Some(path) = record.get(PATH_FIELD).and_then(Value::as_str)
+    {
+        let parent = std::path::Path::new(path).parent();
+        return Ok(Value::from(
+            parent.map_or_else(String::new, |dir| dir.to_string_lossy().into_owned()),
+        ));
+    }
+    if TypedRecord::is_declared_field(record.kind, name) {
+        return Ok(Value::Null);
+    }
+    Err(unknown_field(record, name))
 }
 
 /// Splits a field path written as text.
