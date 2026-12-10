@@ -41,174 +41,366 @@ pub const MESSAGE_EN_DETAIL: &str = "message_en";
 /// Largest number of expected names written into a translated message.
 const MAX_EXPECTED_SHOWN: usize = 5;
 
+/// Polish meanings of the error codes that have one.
+const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
+    (
+        ErrorCode::Lexical,
+        "znak lub fragment programu jest niepoprawny: nieznany znak, niezamknięty tekst albo błędna liczba, rozmiar lub czas trwania",
+    ),
+    (
+        ErrorCode::Escape,
+        "sekwencja specjalna w tekście jest niepoprawna",
+    ),
+    (ErrorCode::Syntax, "program nie spełnia gramatyki"),
+    (
+        ErrorCode::Ambiguous,
+        "korekta jest możliwa, ale dotyka celu zmiany",
+    ),
+    (
+        ErrorCode::Uncorrectable,
+        "reguły korekty nie potrafią poprawić programu",
+    ),
+    (
+        ErrorCode::InternalCorrection,
+        "korekta naruszyła niezmiennik; nic nie zostało wykonane",
+    ),
+    (
+        ErrorCode::ExpiredCandidate,
+        "wskazany kandydat wygasł lub jest nieznany",
+    ),
+    (
+        ErrorCode::AstVersion,
+        "wersja drzewa składni jest nowsza, niż obsługuje ta instancja",
+    ),
+    (
+        ErrorCode::AstSchema,
+        "drzewo składni nie jest zgodne ze schematem",
+    ),
+    (ErrorCode::UnknownCommand, "polecenia nie ma w katalogu"),
+    (
+        ErrorCode::UnknownParam,
+        "polecenie nie ma takiego parametru",
+    ),
+    (
+        ErrorCode::UnknownName,
+        "nazwa nie jest wynikiem żadnego let w programie",
+    ),
+    (ErrorCode::UnknownField, "rekordy nie mają takiego pola"),
+    (
+        ErrorCode::UnknownValue,
+        "wartość nie należy do wartości wyliczenia",
+    ),
+    (ErrorCode::MissingParam, "brakuje wymaganego parametru"),
+    (
+        ErrorCode::ParamConflict,
+        "podano razem parametry, które się wykluczają",
+    ),
+    (
+        ErrorCode::Type,
+        "wartość lub strumień rekordów ma typ, którego to miejsce nie przyjmuje",
+    ),
+    (ErrorCode::Arity, "liczba argumentów jest nieprawidłowa"),
+    (
+        ErrorCode::InvalidValue,
+        "wartość ma właściwy typ, ale jest niedozwolona w tym miejscu",
+    ),
+    (ErrorCode::Config, "konfiguracja jest niepoprawna"),
+    (
+        ErrorCode::PathRelative,
+        "podano ścieżkę względną bez parametru wywołania base",
+    ),
+    (
+        ErrorCode::PathForeign,
+        "ścieżka jest zapisana w postaci obcej dla tego systemu",
+    ),
+    (
+        ErrorCode::OneEffect,
+        "program ma więcej niż jeden etap zmieniający lub uruchamiający albo niedozwolony etap po skutku",
+    ),
+    (
+        ErrorCode::OsOnly,
+        "polecenie istnieje tylko w innym systemie operacyjnym",
+    ),
+    (
+        ErrorCode::Unsupported,
+        "parametr lub tryb nie jest dostępny w tym systemie",
+    ),
+    (
+        ErrorCode::Regex,
+        "wyrażenie regularne lub szablon zamiany jest niepoprawny",
+    ),
+    (
+        ErrorCode::KeySyntax,
+        "ścieżka klucza w dokumencie jest niepoprawna",
+    ),
+    (
+        ErrorCode::PatternSyntax,
+        "wzorzec składni nie daje się przeanalizować w języku docelowym",
+    ),
+    (
+        ErrorCode::Query,
+        "zapytanie do dokumentu nie kompiluje się albo kończy się błędem",
+    ),
+    (
+        ErrorCode::Sql,
+        "instrukcji SQL nie można przygotować lub wykonać albo zmienia dane przy write: false",
+    ),
+    (
+        ErrorCode::Arg,
+        "argumentu nie można przekazać bez zmiany jego znaczenia",
+    ),
+    (
+        ErrorCode::ContinuationExpired,
+        "kontynuacja wygasła, została usunięta albo żadna nie jest przechowywana",
+    ),
+    (
+        ErrorCode::ExternalMissing,
+        "program wymagany przez polecenie nie jest zainstalowany",
+    ),
+    (
+        ErrorCode::ExternalFailed,
+        "program zewnętrzny używany przez polecenie zakończył się błędem lub złamał protokół",
+    ),
+    (
+        ErrorCode::ProgramNotFound,
+        "programu do uruchomienia nie ma w ścieżce wyszukiwania",
+    ),
+    (ErrorCode::Spawn, "nie udało się uruchomić programu"),
+    (
+        ErrorCode::Assert,
+        "asercja nie jest spełniona; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje",
+    ),
+    (
+        ErrorCode::Binary,
+        "zawartość jest binarna, a wymagany jest tekst",
+    ),
+    (
+        ErrorCode::DocParse,
+        "plik nie jest poprawnym dokumentem swojego formatu",
+    ),
+    (
+        ErrorCode::Format,
+        "format jest uszkodzony lub nieobsługiwany",
+    ),
+    (
+        ErrorCode::Encrypted,
+        "archiwum lub dokument jest zaszyfrowany",
+    ),
+    (
+        ErrorCode::UnsupportedConstruct,
+        "konstrukcji dokumentu nie można zmienić bez utraty jego układu",
+    ),
+    (ErrorCode::KeyNotFound, "ścieżki klucza nie ma w dokumencie"),
+    (
+        ErrorCode::KeyConflict,
+        "ścieżka klucza przechodzi przez wartość innego rodzaju",
+    ),
+    (
+        ErrorCode::UnsupportedLanguage,
+        "brak gramatyki dla języka tego pliku",
+    ),
+    (ErrorCode::SymbolNotFound, "symbol nie ma definicji"),
+    (ErrorCode::SymbolAmbiguous, "symbol ma kilka definicji"),
+    (
+        ErrorCode::RenameConflict,
+        "nowa nazwa koliduje z istniejącym symbolem w tym zakresie",
+    ),
+    (
+        ErrorCode::NoMatch,
+        "zamiana lub edycja nie znalazła dopasowania, a wywołanie go wymagało",
+    ),
+    (
+        ErrorCode::PatchRejected,
+        "fragment łatki nie pasuje do pliku",
+    ),
+    (
+        ErrorCode::OutOfRange,
+        "numer wiersza, strona lub pozycja leży poza zawartością",
+    ),
+    (
+        ErrorCode::Stale,
+        "plik zmienił się po odczycie; cała operacja została wycofana",
+    ),
+    (
+        ErrorCode::Encoding,
+        "znaku nie można zapisać w kodowaniu pliku",
+    ),
+    (ErrorCode::Io, "błąd wejścia lub wyjścia systemu plików"),
+    (ErrorCode::Permission, "dostęp odrzucony przez uprawnienia"),
+    (ErrorCode::Exists, "cel już istnieje"),
+    (ErrorCode::NotFound, "celu nie ma"),
+    (
+        ErrorCode::InUse,
+        "cel jest używany; procesy, które go trzymają, są wymienione",
+    ),
+    (
+        ErrorCode::Privilege,
+        "operacja wymaga uprawnienia, którego konto nie ma",
+    ),
+    (ErrorCode::NoSpace, "brakuje miejsca na woluminie"),
+    (ErrorCode::Timeout, "osiągnięto limit czasu"),
+    (ErrorCode::Cancelled, "wykonanie zostało anulowane"),
+    (ErrorCode::Limit, "osiągnięto limit zasobu"),
+    (
+        ErrorCode::Confirm,
+        "trwałe usunięcie wymaga żetonu z podglądu albo cele zmieniły się po wydaniu żetonu; nic nie zostało usunięte",
+    ),
+    (
+        ErrorCode::ApprovalRequired,
+        "zmiana osiąga próg scope.approve_targets lub scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; plan został zwrócony, nic się nie zmieniło",
+    ),
+    (ErrorCode::StageFailed, "etap zakończył się błędem"),
+    (
+        ErrorCode::RolledBack,
+        "weryfikacja nie powiodła się, a skutek został wycofany",
+    ),
+    (
+        ErrorCode::RollbackFailed,
+        "wycofanie nie przywróciło wszystkiego; pliki są wymienione wraz z instrukcją",
+    ),
+    (
+        ErrorCode::LogNoop,
+        "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
+    ),
+    (
+        ErrorCode::LogExpired,
+        "wpis kosza wygasł; nic się nie zmieniło",
+    ),
+    (
+        ErrorCode::LogConflict,
+        "bieżący stan różni się od stanu po operacji; nic się nie zmieniło",
+    ),
+    (
+        ErrorCode::LogPartial,
+        "wpis jest częściowy: część pozycji została zwolniona",
+    ),
+    (
+        ErrorCode::LogCorrupt,
+        "wpis kosza nie przeszedł kontroli integralności",
+    ),
+    (ErrorCode::UnknownJob, "zadanie w tle jest nieznane"),
+    (
+        ErrorCode::JobState,
+        "czynność nie jest dozwolona w bieżącym stanie zadania",
+    ),
+    (
+        ErrorCode::Interactive,
+        "program wymaga terminala albo odpowiedzi, której wywołanie nie podało",
+    ),
+    (
+        ErrorCode::TestNoFramework,
+        "nie rozpoznano środowiska testowego projektu",
+    ),
+    (ErrorCode::UnknownRun, "przebieg testów jest nieznany"),
+    (ErrorCode::UnknownAnalysis, "analiza jest nieznana"),
+    (
+        ErrorCode::OutputParse,
+        "nie udało się odczytać wyniku środowiska testowego lub analizatora",
+    ),
+    (
+        ErrorCode::Network,
+        "błąd sieci: rozwiązywanie nazw, połączenie, TLS, serwer pośredniczący, przekierowania lub protokół",
+    ),
+    (
+        ErrorCode::HashMismatch,
+        "pobrany plik nie ma oczekiwanego skrótu; nie został zachowany",
+    ),
+    (ErrorCode::Service, "menedżer usług zgłosił błąd"),
+    (
+        ErrorCode::ServiceNotRunning,
+        "usługa działająca w tle dla tej instancji nie jest uruchomiona",
+    ),
+    (
+        ErrorCode::Catalog,
+        "jawnie skonfigurowanego katalogu programów nie można odczytać",
+    ),
+    (
+        ErrorCode::GitNotRepository,
+        "ścieżka nie leży w repozytorium",
+    ),
+    (
+        ErrorCode::GitRevision,
+        "rewizja jest nieznana, niejednoznaczna lub błędnie zapisana",
+    ),
+    (
+        ErrorCode::GitRef,
+        "nazwa referencji jest niepoprawna, istnieje, nie istnieje, nie jest scalona albo jest wyewidencjonowana gdzie indziej",
+    ),
+    (
+        ErrorCode::GitDirty,
+        "lokalne zmiany zostałyby nadpisane; nic się nie zmieniło",
+    ),
+    (
+        ErrorCode::GitConflict,
+        "scalanie zakończyło się konfliktami; skutek jest zastosowany, a konflikty są wymienione",
+    ),
+    (
+        ErrorCode::GitInProgress,
+        "trwa scalanie lub zmiana bazy albo nie trwa żadne, a jest wymagane",
+    ),
+    (ErrorCode::GitLocked, "istnieje plik blokady repozytorium"),
+    (
+        ErrorCode::GitNonFastForward,
+        "historie się rozeszły, a dozwolone jest tylko przewinięcie",
+    ),
+    (ErrorCode::GitNothingToCommit, "nie ma czego zatwierdzić"),
+    (
+        ErrorCode::GitHook,
+        "hak zakończył się kodem różnym od zera; zatwierdzenie nie powstało",
+    ),
+    (
+        ErrorCode::GitSign,
+        "nie udało się podpisać zatwierdzenia lub znacznika",
+    ),
+    (
+        ErrorCode::GitAuth,
+        "zdalne repozytorium wymaga uwierzytelnienia albo je odrzuciło",
+    ),
+    (
+        ErrorCode::GitHostKey,
+        "klucz hosta zdalnego repozytorium jest nieznany lub się zmienił",
+    ),
+    (
+        ErrorCode::GitPushRejected,
+        "zdalne repozytorium odrzuciło aktualizację co najmniej jednej referencji",
+    ),
+    (
+        ErrorCode::GitProtocol,
+        "zdalne repozytorium złamało protokół lub nie ma wymaganej możliwości",
+    ),
+    (
+        ErrorCode::GitUnsupported,
+        "możliwość repozytorium nie jest obsługiwana",
+    ),
+    (
+        ErrorCode::GitHunk,
+        "identyfikator fragmentu jest błędny lub nieznany albo fragment zmienił się po wypisaniu",
+    ),
+    (
+        ErrorCode::GitCheckpoint,
+        "punkt kontrolny nie ma zapisanego indeksu albo jego zawartość nie zgadza się po przywróceniu",
+    ),
+    (
+        ErrorCode::GitWorktree,
+        "drzewo robocze jest nieznane, jest głównym drzewem, jest zablokowane albo zawiera katalog roboczy",
+    ),
+    (
+        ErrorCode::GitConfig,
+        "konfiguracja repozytorium jest niepoprawna: wartości nie da się odczytać albo brakuje wymaganego klucza",
+    ),
+    (
+        ErrorCode::Internal,
+        "błąd wewnętrzny; raport jest kompletny do tego miejsca",
+    ),
+];
+
 /// Polish meaning of an error code, `None` for a code without one.
 #[must_use]
 pub fn error_text(code: ErrorCode) -> Option<&'static str> {
-    Some(match code {
-        ErrorCode::Lexical => {
-            "znak lub fragment programu jest niepoprawny: nieznany znak, niezamknięty tekst albo błędna liczba, rozmiar lub czas trwania"
-        }
-        ErrorCode::Escape => "sekwencja specjalna w tekście jest niepoprawna",
-        ErrorCode::Syntax => "program nie spełnia gramatyki",
-        ErrorCode::Ambiguous => "korekta jest możliwa, ale dotyka celu zmiany",
-        ErrorCode::Uncorrectable => "reguły korekty nie potrafią poprawić programu",
-        ErrorCode::InternalCorrection => "korekta naruszyła niezmiennik; nic nie zostało wykonane",
-        ErrorCode::ExpiredCandidate => "wskazany kandydat wygasł lub jest nieznany",
-        ErrorCode::AstVersion => "wersja drzewa składni jest nowsza, niż obsługuje ta instancja",
-        ErrorCode::AstSchema => "drzewo składni nie jest zgodne ze schematem",
-        ErrorCode::UnknownCommand => "polecenia nie ma w katalogu",
-        ErrorCode::UnknownParam => "polecenie nie ma takiego parametru",
-        ErrorCode::UnknownName => "nazwa nie jest wynikiem żadnego let w programie",
-        ErrorCode::UnknownField => "rekordy nie mają takiego pola",
-        ErrorCode::UnknownValue => "wartość nie należy do wartości wyliczenia",
-        ErrorCode::MissingParam => "brakuje wymaganego parametru",
-        ErrorCode::ParamConflict => "podano razem parametry, które się wykluczają",
-        ErrorCode::Type => "wartość lub strumień rekordów ma typ, którego to miejsce nie przyjmuje",
-        ErrorCode::Arity => "liczba argumentów jest nieprawidłowa",
-        ErrorCode::InvalidValue => "wartość ma właściwy typ, ale jest niedozwolona w tym miejscu",
-        ErrorCode::Config => "konfiguracja jest niepoprawna",
-        ErrorCode::PathRelative => "podano ścieżkę względną bez parametru wywołania base",
-        ErrorCode::PathForeign => "ścieżka jest zapisana w postaci obcej dla tego systemu",
-        ErrorCode::OneEffect => {
-            "program ma więcej niż jeden etap zmieniający lub uruchamiający albo niedozwolony etap po skutku"
-        }
-        ErrorCode::OsOnly => "polecenie istnieje tylko w innym systemie operacyjnym",
-        ErrorCode::Unsupported => "parametr lub tryb nie jest dostępny w tym systemie",
-        ErrorCode::Regex => "wyrażenie regularne lub szablon zamiany jest niepoprawny",
-        ErrorCode::KeySyntax => "ścieżka klucza w dokumencie jest niepoprawna",
-        ErrorCode::PatternSyntax => {
-            "wzorzec składni nie daje się przeanalizować w języku docelowym"
-        }
-        ErrorCode::Query => "zapytanie do dokumentu nie kompiluje się albo kończy się błędem",
-        ErrorCode::Sql => {
-            "instrukcji SQL nie można przygotować lub wykonać albo zmienia dane przy write: false"
-        }
-        ErrorCode::Arg => "argumentu nie można przekazać bez zmiany jego znaczenia",
-        ErrorCode::ContinuationExpired => {
-            "kontynuacja wygasła, została usunięta albo żadna nie jest przechowywana"
-        }
-        ErrorCode::ExternalMissing => "program wymagany przez polecenie nie jest zainstalowany",
-        ErrorCode::ExternalFailed => {
-            "program zewnętrzny używany przez polecenie zakończył się błędem lub złamał protokół"
-        }
-        ErrorCode::ProgramNotFound => "programu do uruchomienia nie ma w ścieżce wyszukiwania",
-        ErrorCode::Spawn => "nie udało się uruchomić programu",
-        ErrorCode::Assert => {
-            "asercja nie jest spełniona; przed skutkiem nic się nie zmieniło, po skutku skutek pozostaje"
-        }
-        ErrorCode::Binary => "zawartość jest binarna, a wymagany jest tekst",
-        ErrorCode::DocParse => "plik nie jest poprawnym dokumentem swojego formatu",
-        ErrorCode::Format => "format jest uszkodzony lub nieobsługiwany",
-        ErrorCode::Encrypted => "archiwum lub dokument jest zaszyfrowany",
-        ErrorCode::UnsupportedConstruct => {
-            "konstrukcji dokumentu nie można zmienić bez utraty jego układu"
-        }
-        ErrorCode::KeyNotFound => "ścieżki klucza nie ma w dokumencie",
-        ErrorCode::KeyConflict => "ścieżka klucza przechodzi przez wartość innego rodzaju",
-        ErrorCode::UnsupportedLanguage => "brak gramatyki dla języka tego pliku",
-        ErrorCode::SymbolNotFound => "symbol nie ma definicji",
-        ErrorCode::SymbolAmbiguous => "symbol ma kilka definicji",
-        ErrorCode::RenameConflict => "nowa nazwa koliduje z istniejącym symbolem w tym zakresie",
-        ErrorCode::NoMatch => {
-            "zamiana lub edycja nie znalazła dopasowania, a wywołanie go wymagało"
-        }
-        ErrorCode::PatchRejected => "fragment łatki nie pasuje do pliku",
-        ErrorCode::OutOfRange => "numer wiersza, strona lub pozycja leży poza zawartością",
-        ErrorCode::Stale => "plik zmienił się po odczycie; cała operacja została wycofana",
-        ErrorCode::Encoding => "znaku nie można zapisać w kodowaniu pliku",
-        ErrorCode::Io => "błąd wejścia lub wyjścia systemu plików",
-        ErrorCode::Permission => "dostęp odrzucony przez uprawnienia",
-        ErrorCode::Exists => "cel już istnieje",
-        ErrorCode::NotFound => "celu nie ma",
-        ErrorCode::InUse => "cel jest używany; procesy, które go trzymają, są wymienione",
-        ErrorCode::Privilege => "operacja wymaga uprawnienia, którego konto nie ma",
-        ErrorCode::NoSpace => "brakuje miejsca na woluminie",
-        ErrorCode::Timeout => "osiągnięto limit czasu",
-        ErrorCode::Cancelled => "wykonanie zostało anulowane",
-        ErrorCode::Limit => "osiągnięto limit zasobu",
-        ErrorCode::Confirm => {
-            "trwałe usunięcie wymaga żetonu z podglądu albo cele zmieniły się po wydaniu żetonu; nic nie zostało usunięte"
-        }
-        ErrorCode::ApprovalRequired => {
-            "zmiana osiąga próg scope.approve_targets lub scope.approve_bytes w całym programie, a wywołanie jej nie zatwierdza; plan został zwrócony, nic się nie zmieniło"
-        }
-        ErrorCode::StageFailed => "etap zakończył się błędem",
-        ErrorCode::RolledBack => "weryfikacja nie powiodła się, a skutek został wycofany",
-        ErrorCode::RollbackFailed => {
-            "wycofanie nie przywróciło wszystkiego; pliki są wymienione wraz z instrukcją"
-        }
-        ErrorCode::LogNoop => {
-            "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić"
-        }
-        ErrorCode::LogExpired => "wpis kosza wygasł; nic się nie zmieniło",
-        ErrorCode::LogConflict => {
-            "bieżący stan różni się od stanu po operacji; nic się nie zmieniło"
-        }
-        ErrorCode::LogPartial => "wpis jest częściowy: część pozycji została zwolniona",
-        ErrorCode::LogCorrupt => "wpis kosza nie przeszedł kontroli integralności",
-        ErrorCode::UnknownJob => "zadanie w tle jest nieznane",
-        ErrorCode::JobState => "czynność nie jest dozwolona w bieżącym stanie zadania",
-        ErrorCode::Interactive => {
-            "program wymaga terminala albo odpowiedzi, której wywołanie nie podało"
-        }
-        ErrorCode::TestNoFramework => "nie rozpoznano środowiska testowego projektu",
-        ErrorCode::UnknownRun => "przebieg testów jest nieznany",
-        ErrorCode::UnknownAnalysis => "analiza jest nieznana",
-        ErrorCode::OutputParse => {
-            "nie udało się odczytać wyniku środowiska testowego lub analizatora"
-        }
-        ErrorCode::Network => {
-            "błąd sieci: rozwiązywanie nazw, połączenie, TLS, serwer pośredniczący, przekierowania lub protokół"
-        }
-        ErrorCode::HashMismatch => "pobrany plik nie ma oczekiwanego skrótu; nie został zachowany",
-        ErrorCode::Service => "menedżer usług zgłosił błąd",
-        ErrorCode::ServiceNotRunning => {
-            "usługa działająca w tle dla tej instancji nie jest uruchomiona"
-        }
-        ErrorCode::Catalog => "jawnie skonfigurowanego katalogu programów nie można odczytać",
-        ErrorCode::GitNotRepository => "ścieżka nie leży w repozytorium",
-        ErrorCode::GitRevision => "rewizja jest nieznana, niejednoznaczna lub błędnie zapisana",
-        ErrorCode::GitRef => {
-            "nazwa referencji jest niepoprawna, istnieje, nie istnieje, nie jest scalona albo jest wyewidencjonowana gdzie indziej"
-        }
-        ErrorCode::GitDirty => "lokalne zmiany zostałyby nadpisane; nic się nie zmieniło",
-        ErrorCode::GitConflict => {
-            "scalanie zakończyło się konfliktami; skutek jest zastosowany, a konflikty są wymienione"
-        }
-        ErrorCode::GitInProgress => {
-            "trwa scalanie lub zmiana bazy albo nie trwa żadne, a jest wymagane"
-        }
-        ErrorCode::GitLocked => "istnieje plik blokady repozytorium",
-        ErrorCode::GitNonFastForward => {
-            "historie się rozeszły, a dozwolone jest tylko przewinięcie"
-        }
-        ErrorCode::GitNothingToCommit => "nie ma czego zatwierdzić",
-        ErrorCode::GitHook => "hak zakończył się kodem różnym od zera; zatwierdzenie nie powstało",
-        ErrorCode::GitSign => "nie udało się podpisać zatwierdzenia lub znacznika",
-        ErrorCode::GitAuth => "zdalne repozytorium wymaga uwierzytelnienia albo je odrzuciło",
-        ErrorCode::GitHostKey => "klucz hosta zdalnego repozytorium jest nieznany lub się zmienił",
-        ErrorCode::GitPushRejected => {
-            "zdalne repozytorium odrzuciło aktualizację co najmniej jednej referencji"
-        }
-        ErrorCode::GitProtocol => {
-            "zdalne repozytorium złamało protokół lub nie ma wymaganej możliwości"
-        }
-        ErrorCode::GitUnsupported => "możliwość repozytorium nie jest obsługiwana",
-        ErrorCode::GitHunk => {
-            "identyfikator fragmentu jest błędny lub nieznany albo fragment zmienił się po wypisaniu"
-        }
-        ErrorCode::GitCheckpoint => {
-            "punkt kontrolny nie ma zapisanego indeksu albo jego zawartość nie zgadza się po przywróceniu"
-        }
-        ErrorCode::GitWorktree => {
-            "drzewo robocze jest nieznane, jest głównym drzewem, jest zablokowane albo zawiera katalog roboczy"
-        }
-        ErrorCode::GitConfig => {
-            "konfiguracja repozytorium jest niepoprawna: wartości nie da się odczytać albo brakuje wymaganego klucza"
-        }
-        ErrorCode::Internal => "błąd wewnętrzny; raport jest kompletny do tego miejsca",
-        _ => return None,
-    })
+    ERROR_TEXTS
+        .iter()
+        .find(|(known, _)| *known == code)
+        .map(|(_, text)| *text)
 }
 
 /// Polish text of a note code, `None` for a code without one.

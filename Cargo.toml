@@ -42,6 +42,7 @@ print_stderr = "warn"
 todo = "warn"
 unimplemented = "warn"
 cognitive_complexity = "warn"
+ignore_without_reason = "deny"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "warn"

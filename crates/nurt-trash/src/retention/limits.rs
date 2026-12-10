@@ -444,6 +444,29 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
         .sum()
 }
 
+/// Tombstones of a volume that the scope counts. A tombstone of another
+/// account is not counted; one that cannot be read is counted as before.
+fn counted_tombstones(
+    store: &dyn RetentionStore,
+    mount: &AbsPath,
+    scope: LogScope,
+    account: Option<&str>,
+) -> Result<u64> {
+    let mut kept = 0_usize;
+    for op in &tomb::list(store, mount)? {
+        let own = scope == LogScope::AllAccounts
+            || match (account, tomb::read(store, mount, *op)) {
+                (Some(account), Ok(Some(tombstone))) => tombstone
+                    .account
+                    .as_deref()
+                    .is_none_or(|owner| owner == account),
+                _ => true,
+            };
+        kept += usize::from(own);
+    }
+    Ok(u64::try_from(kept).unwrap_or(u64::MAX))
+}
+
 /// Retention state of the selected volumes (`log.status`).
 ///
 /// A volume that contains the requested path but has no log yet reports
@@ -501,22 +524,7 @@ pub(crate) fn status_store(
         let expired = if unused.as_ref() == Some(&volume.mount) {
             0
         } else {
-            let tombstones = tomb::list(store, &volume.mount)?;
-            let mut kept = 0_usize;
-            for op in &tombstones {
-                // A tombstone of another account is not counted; one that
-                // cannot be read is counted as before.
-                let own = request.scope == LogScope::AllAccounts
-                    || match (account, tomb::read(store, &volume.mount, *op)) {
-                        (Some(account), Ok(Some(tombstone))) => tombstone
-                            .account
-                            .as_deref()
-                            .is_none_or(|owner| owner == account),
-                        _ => true,
-                    };
-                kept += usize::from(own);
-            }
-            u64::try_from(kept).unwrap_or(u64::MAX)
+            counted_tombstones(store, &volume.mount, request.scope, account)?
         };
         let available =
             |part: &&&EntryFacts| matches!(part.state, EntryState::Committed | EntryState::Partial);

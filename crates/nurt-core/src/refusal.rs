@@ -194,38 +194,52 @@ impl Engine {
         let skip = self.skip_missing(document, command, error);
         match error.code() {
             ErrorCode::Exists => self.exists_fixes(document, command),
-            ErrorCode::NotFound => {
-                let found = self.missing_fixes(document, command, error, base);
-                if found.programs.is_empty() {
-                    skip.map(Fixed::program).unwrap_or(found)
-                } else {
-                    found
-                }
-            }
+            ErrorCode::NotFound => self.not_found_fixes(document, command, error, base, skip),
             ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
             ErrorCode::Stale => self.stale_fixes(document, command, error),
-            // No program is offered: `expect` raised to the number found would
-            // accept every match, the unintended ones too. `actual` and `sample`
-            // of the refusal carry the discrepancy and the matches.
-            ErrorCode::Assert => Fixed::default(),
             ErrorCode::Permission => self.elevated_fix(document, command, error),
             ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
             ErrorCode::OneEffect => self.steps_fix(document),
             ErrorCode::UnknownJob => self.job_fixes(document, error),
-            ErrorCode::LogNoop => {
-                if error.message.contains("history") {
-                    Fixed::program("history".to_owned())
-                } else {
-                    Fixed::default()
-                }
-            }
+            ErrorCode::LogNoop => Self::log_noop_fixes(error),
             ErrorCode::GitSign => self
                 .without_signing(document, command)
                 .map(Fixed::program)
                 .unwrap_or_default(),
             ErrorCode::InvalidValue => self.invalid_value_fixes(document, command, error),
+            // No program is offered for `Assert`: `expect` raised to the number
+            // found would accept every match, the unintended ones too. `actual`
+            // and `sample` of the refusal carry the discrepancy and the matches.
             _ => Fixed::default(),
+        }
+    }
+
+    /// The programs that resolve a missing target; when there are none, the
+    /// program with `on_missing: skip` that the refusal names.
+    fn not_found_fixes(
+        &self,
+        document: &AstDocument,
+        command: &str,
+        error: &Error,
+        base: Option<&str>,
+        skip: Option<String>,
+    ) -> Fixed {
+        let found = self.missing_fixes(document, command, error, base);
+        if found.programs.is_empty() {
+            skip.map(Fixed::program).unwrap_or(found)
+        } else {
+            found
+        }
+    }
+
+    /// The program `history` when the refusal of an operation of the log says
+    /// that the history holds nothing to act on.
+    fn log_noop_fixes(error: &Error) -> Fixed {
+        if error.message.contains("history") {
+            Fixed::program("history".to_owned())
+        } else {
+            Fixed::default()
         }
     }
 
