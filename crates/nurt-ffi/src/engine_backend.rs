@@ -41,8 +41,10 @@ use nurt_core::config::ConfigSources;
 use nurt_core::session::SessionId;
 use nurt_core::{
     CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle, Frontend,
-    LanguageFrontend, UnavailableFrontend,
+    UnavailableFrontend,
 };
+#[cfg(feature = "language")]
+use nurt_core::LanguageFrontend;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -339,11 +341,19 @@ fn failure(function: Function, error: &Error) -> CallError {
 /// Language front end of the engine of the library: the one of the
 /// executable. When the embedded catalog or tables cannot be loaded, every
 /// request that needs a program is answered with `E_UNSUPPORTED`.
+#[cfg(feature = "language")]
 fn language_frontend() -> Arc<dyn Frontend> {
     match LanguageFrontend::new() {
         Ok(frontend) => Arc::new(frontend),
         Err(_) => Arc::new(UnavailableFrontend),
     }
+}
+
+/// Front end of a build of the library without the feature `language`: every
+/// request that needs a program is answered with `E_UNSUPPORTED`.
+#[cfg(not(feature = "language"))]
+fn language_frontend() -> Arc<dyn Frontend> {
+    Arc::new(UnavailableFrontend)
 }
 
 fn open_failure(error: &EngineError) -> CallError {

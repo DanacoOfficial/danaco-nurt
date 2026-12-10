@@ -65,6 +65,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_exec::{ExecEnv, Executor, OperationOutcome, Outcome, ResultData, TraceEntry};
+#[cfg(feature = "code")]
 use nurt_lspclient::provider::LspProvider;
 use nurt_plan::{CheckSummary, Plan, PlanOptions};
 use nurt_report::assemble::{ReportBuilder, ReportContext, ScopeDirectory, TargetChange};
@@ -86,6 +87,7 @@ use crate::elevated::Early;
 use crate::elevation::{Mark, Setup};
 use crate::error::{EngineError, envelope_error, unavailable};
 use crate::events::{EventListener, Sequencer};
+#[cfg(feature = "extensions")]
 use crate::extensions;
 use crate::frontend::{Compiled, Corrected, Frontend, UnavailableFrontend};
 use crate::inverse::InverseLog;
@@ -679,15 +681,43 @@ fn process_components(
     if !config.process_components {
         return Ok(ProcessComponents::default());
     }
+    #[cfg(not(any(feature = "code", feature = "extensions")))]
+    let _ = loaded;
     Ok(ProcessComponents {
+        #[cfg(feature = "extensions")]
         extensions: extensions::locations(config.host.as_ref(), &loaded.config().ext)
             .map_err(|error| EngineError::registry(&error))?,
+        #[cfg(feature = "code")]
         semantic: Some(Arc::new(LspProvider::new(
             nurt_proc::process_host(),
             Arc::clone(&config.clock),
             &loaded.config().code,
         ))),
     })
+}
+
+/// Adds the finishers of the background jobs of the test runner to the
+/// environment of the executor; the environment is returned unchanged when the
+/// build leaves the group `verify` out.
+#[cfg(feature = "verify")]
+fn with_job_finishers(env: ExecEnv) -> ExecEnv {
+    env.with_extension(Arc::new(nurt_verify::job_finishers()))
+}
+
+/// Returns the environment unchanged: the build leaves the group `verify` out.
+#[cfg(not(feature = "verify"))]
+fn with_job_finishers(env: ExecEnv) -> ExecEnv {
+    env
+}
+
+/// Adds the finishers of the background jobs of the test runner to the
+/// extensions of a request; nothing is added when the build leaves the group
+/// `verify` out.
+fn insert_job_finishers(extensions: &mut Extensions) {
+    #[cfg(feature = "verify")]
+    extensions.insert(Arc::new(nurt_verify::job_finishers()));
+    #[cfg(not(feature = "verify"))]
+    let _ = extensions;
 }
 
 /// The root of the state directory: the one the caller gave, else the one of the
@@ -1664,7 +1694,6 @@ impl Engine {
         };
         let mut env = base
             .with_extension(Arc::clone(&self.inner.read_cache))
-            .with_extension(Arc::new(nurt_verify::job_finishers()))
             .with_config(Arc::new(prepared.config.config().clone()))
             .with_options(Arc::new(prepared.options.clone()))
             .with_services(Arc::clone(&self.inner.services))
@@ -1676,7 +1705,7 @@ impl Engine {
         if let Some(supervision) = &self.inner.supervision {
             env = env.with_extension(Arc::clone(supervision));
         }
-        env = env.with_extension(Arc::new(project_roots(prepared)));
+        env = with_job_finishers(env).with_extension(Arc::new(project_roots(prepared)));
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),
@@ -2288,11 +2317,12 @@ impl Engine {
         let mut extensions = Extensions::new();
         extensions.insert::<ReadCache>(Arc::clone(&self.inner.read_cache));
         extensions.insert(Arc::new(self.recipe_locations(prepared)));
-        extensions.insert(Arc::new(nurt_verify::job_finishers()));
+        insert_job_finishers(&mut extensions);
         extensions.insert::<dyn Frontend>(Arc::clone(&self.inner.frontend));
         if let Some(registry) = &self.inner.registry_access {
             extensions.insert::<dyn RegistryAccess>(Arc::clone(registry));
         }
+        #[cfg(feature = "schedule")]
         if let Some(state) = &self.inner.state
             && let Some(link) = crate::service_link::link_for(
                 state.root(),

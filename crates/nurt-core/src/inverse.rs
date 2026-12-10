@@ -51,6 +51,7 @@ use nurt_contracts::envelope::{Request, Response};
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
 use nurt_contracts::stage::{CancelToken, EventSink};
+#[cfg(feature = "directory")]
 use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
 use nurt_sys::defender::undo as defender;
@@ -261,7 +262,16 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "package.install" | "package.remove" | "package.upgrade" => derive_packages(report, offers),
         "start" | "stop" | "enable" | "disable" => derive_services(report),
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
+        _ => derive_system_group(report),
+    }
+}
+
+/// Inverse of a command of the system groups (administration, directory,
+/// Defender, Hyper-V, IIS), chosen by the kind of the report.
+fn derive_system_group(report: &Report) -> Derived {
+    match report.kind.as_str() {
         kind if admin::handles(kind) => derive_admin(report),
+        #[cfg(feature = "directory")]
         kind if directory::handles(kind) => derive_directory(report),
         kind if defender::handles(kind) => derive_defender(report),
         kind if hyperv::handles(kind) => derive_hyperv(report),
@@ -305,6 +315,7 @@ fn derive_admin(report: &Report) -> Derived {
 
 /// Inverse of a directory command, derived by `nurt-directory` from the
 /// recorded states and the connection of the marker.
+#[cfg(feature = "directory")]
 fn derive_directory(report: &Report) -> Derived {
     match directory::derive(&report.kind, &report.changes, &report.irreversible) {
         Some(directory::Undo::Programs(programs)) if !programs.is_empty() => {
@@ -366,7 +377,21 @@ fn is_inverse_marker(marker: &IrreversibleEntry) -> bool {
         marker.reason,
         Irreversible::PackageChanged | Irreversible::ServiceChanged
     ) || admin::is_marker(marker)
-        || nurt_directory::link::is_marker(marker)
+        || is_directory_marker(marker)
+}
+
+/// Whether `marker` records the connection of a directory command; false when
+/// the build leaves the group `directory` out.
+fn is_directory_marker(marker: &IrreversibleEntry) -> bool {
+    #[cfg(feature = "directory")]
+    {
+        nurt_directory::link::is_marker(marker)
+    }
+    #[cfg(not(feature = "directory"))]
+    {
+        let _ = marker;
+        false
+    }
 }
 
 fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -> Derived {

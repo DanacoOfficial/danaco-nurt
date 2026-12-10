@@ -26,6 +26,13 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- The library `libnurt` can be built in smaller variants: `nurt-core` has the
+  features `language`, `code`, `directory`, `documents`, `extensions`, `git`,
+  `log`, `network`, `remote`, `schedule` and `verify` (all in the default
+  feature `full`), and `nurt-ffi` forwards them, so that
+  `cargo build -p nurt-ffi --no-default-features --features language,git`
+  builds a library without the other command groups. The executable and the
+  default library are unchanged.
 
 ### Changed
 

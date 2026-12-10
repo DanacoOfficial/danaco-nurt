@@ -28,6 +28,23 @@ workspace = true
 crate-type = ["rlib", "cdylib", "staticlib"]
 
 [features]
+# The variant of the library. `full` is the default: the front end and every
+# command group of the executable. A variant without a group is built with
+# `--no-default-features` and the features of the groups it keeps; a command
+# of a group that is left out reports that it has no registered implementation.
+default = ["full"]
+full = ["nurt-core/full"]
+language = ["nurt-core/language"]
+code = ["nurt-core/code"]
+directory = ["nurt-core/directory"]
+documents = ["nurt-core/documents"]
+extensions = ["nurt-core/extensions"]
+git = ["nurt-core/git"]
+log = ["nurt-core/log"]
+network = ["nurt-core/network"]
+remote = ["nurt-core/remote"]
+schedule = ["nurt-core/schedule"]
+verify = ["nurt-core/verify"]
 # Test double of the engine that answers from a directory of recorded cases.
 # Used by the interface tests of embedding applications; never enabled in a
 # release build.
@@ -39,7 +56,9 @@ e2e = ["dep:nurt-testkit", "nurt-core/fixtures"]
 [dependencies]
 nurt-catalog = { workspace = true }
 nurt-contracts = { workspace = true }
-nurt-core = { workspace = true }
+# Declared apart from the workspace entry: a member cannot switch off the default
+# features of an inherited dependency, and the variants above choose the groups.
+nurt-core = { path = "../nurt-core", version = "0.1.9", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_json_canonicalizer = { workspace = true, optional = true }

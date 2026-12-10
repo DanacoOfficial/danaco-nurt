@@ -36,6 +36,7 @@ pub mod elevation;
 pub mod engine;
 pub mod error;
 pub mod events;
+#[cfg(feature = "extensions")]
 mod extensions;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
@@ -43,12 +44,14 @@ pub mod frontend;
 mod imports;
 pub mod inverse;
 mod log_setup;
+#[cfg(feature = "language")]
 pub mod language;
 pub mod paths;
 pub mod readcache;
 mod recipe;
 mod refusal;
 pub mod registry;
+#[cfg(feature = "schedule")]
 pub mod service_link;
 pub mod session;
 mod shell_notice;
@@ -63,6 +66,7 @@ pub use engine::{CheckReport, Engine, EngineConfig, EngineInfo, ExecHandle, Form
 pub use error::EngineError;
 pub use events::{DeliveredEvent, EventBody, EventListener, Lifecycle};
 pub use frontend::{Compiled, Corrected, Frontend, UnavailableFrontend};
+#[cfg(feature = "language")]
 pub use language::LanguageFrontend;
 pub use nurt_catalog::CatalogQuery;
 pub use nurt_plan::CheckSummary;
@@ -71,6 +75,7 @@ pub use nurt_proc::{
     Replacement, Supervision, SupervisorCommand, allow_replacement, take_replacement, terminal,
 };
 pub use nurt_sys::stdin::reserve_for_protocol as reserve_standard_input;
+#[cfg(feature = "schedule")]
 pub use service_link::register_service_link;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
