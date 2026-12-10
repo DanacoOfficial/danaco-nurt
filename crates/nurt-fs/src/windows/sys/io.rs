@@ -29,24 +29,28 @@ pub(crate) struct WinRead {
 }
 
 impl WinRead {
+    /// Creates the reader over the file.
     pub(crate) fn new(file: File) -> Self {
         Self { file }
     }
 }
 
 impl Read for WinRead {
+    /// Reads bytes from the file into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
     }
 }
 
 impl Seek for WinRead {
+    /// Moves the position in the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl ReadHandle for WinRead {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         raw_info(&self.file)
             .map(|raw| raw.to_meta())
@@ -61,28 +65,33 @@ pub(crate) struct WinWrite {
 }
 
 impl WinWrite {
+    /// Creates the writer over the file and its path.
     pub(crate) fn new(file: File, path: AbsPath) -> Self {
         Self { file, path }
     }
 }
 
 impl Write for WinWrite {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the buffered data to the file.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for WinWrite {
+    /// Moves the position in the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl WriteHandle for WinWrite {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
@@ -95,6 +104,7 @@ impl WriteHandle for WinWrite {
             .map_err(|error| from_io(&error, "sync", Some(self.path.as_path())))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.file
             .set_len(length)
@@ -119,12 +129,14 @@ pub(crate) struct WinLock {
 }
 
 impl WinLock {
+    /// Creates the lock over the file and its path.
     pub(crate) fn new(file: File, path: AbsPath) -> Self {
         Self { _file: file, path }
     }
 }
 
 impl FileLock for WinLock {
+    /// Returns the path of the locked file.
     fn path(&self) -> &AbsPath {
         &self.path
     }

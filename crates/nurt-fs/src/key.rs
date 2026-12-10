@@ -54,6 +54,7 @@ const SEPARATOR: u8 = b'/';
 ///     name_key(Os::Linux, true, OsStr::new("readme.md")),
 /// );
 /// ```
+/// The example shows the use of `name_key`.
 #[must_use]
 pub fn name_key(os: Os, case_sensitive: bool, name: &OsStr) -> Vec<u8> {
     let raw = name.as_encoded_bytes();
@@ -91,6 +92,7 @@ pub fn name_key(os: Os, case_sensitive: bool, name: &OsStr) -> Vec<u8> {
 /// let decomposed = path_key(Os::Macos, false, Path::new("/users/USER/cafe\u{301}"));
 /// assert_eq!(composed, decomposed);
 /// ```
+/// The example shows the use of `path_key`.
 #[must_use]
 pub fn path_key(os: Os, case_sensitive: bool, path: &Path) -> PathKey {
     let mut out = Vec::with_capacity(path.as_os_str().len());
@@ -111,6 +113,7 @@ pub fn path_key(os: Os, case_sensitive: bool, path: &Path) -> PathKey {
     PathKey(out)
 }
 
+/// Returns the simple upper case form of the character.
 fn simple_upper(c: char) -> char {
     let mut upper = c.to_uppercase();
     match (upper.next(), upper.next()) {
@@ -125,6 +128,7 @@ mod tests {
 
     const SYSTEMS: [Os; 3] = [Os::Linux, Os::Macos, Os::Windows];
 
+    /// Covers the case: case insensitive volume equates case and normalisation variants.
     #[test]
     fn case_insensitive_volume_equates_case_and_normalisation_variants() {
         for os in SYSTEMS {
@@ -134,6 +138,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: case sensitive volume distinguishes case.
     #[test]
     fn case_sensitive_volume_distinguishes_case() {
         for os in SYSTEMS {
@@ -143,6 +148,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: linux case sensitive key keeps raw bytes.
     #[test]
     fn linux_case_sensitive_key_keeps_raw_bytes() {
         let composed = path_key(Os::Linux, true, Path::new("/caf\u{e9}"));
@@ -151,6 +157,7 @@ mod tests {
         assert_eq!(composed.0, "/caf\u{e9}".as_bytes());
     }
 
+    /// Covers the case: macos and windows case sensitive keys equate normalisation forms.
     #[test]
     fn macos_and_windows_case_sensitive_keys_equate_normalisation_forms() {
         for os in [Os::Macos, Os::Windows] {
@@ -160,6 +167,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: windows simple mapping keeps sharp s.
     #[test]
     fn windows_simple_mapping_keeps_sharp_s() {
         let sharp = name_key(Os::Windows, false, OsStr::new("stra\u{df}e"));
@@ -168,18 +176,21 @@ mod tests {
         assert_eq!(sharp, "STRA\u{df}E".as_bytes());
     }
 
+    /// Covers the case: lower case folding handles dotted capital i.
     #[test]
     fn lower_case_folding_handles_dotted_capital_i() {
         let dotted = name_key(Os::Macos, false, OsStr::new("\u{130}"));
         assert_eq!(dotted, "i\u{307}".as_bytes());
     }
 
+    /// Covers the case: root and nested components are separated once.
     #[test]
     fn root_and_nested_components_are_separated_once() {
         assert_eq!(path_key(Os::Linux, true, Path::new("/")).0, b"/");
         assert_eq!(path_key(Os::Linux, true, Path::new("/a/b")).0, b"/a/b");
     }
 
+    /// Covers the case: invalid unicode names keep raw bytes.
     #[cfg(unix)]
     #[test]
     fn invalid_unicode_names_keep_raw_bytes() {

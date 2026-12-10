@@ -284,6 +284,7 @@ impl Copier<'_> {
         Ok(false)
     }
 
+    /// Copies the length of bytes at the position through a buffer.
     fn copy_buffered(&self, position: u64, length: usize) -> rustix::io::Result<usize> {
         let mut buffer = vec![0; length.min(FALLBACK_BUFFER)];
         let read = retry(|| rustix::io::pread(self.source, &mut buffer[..], position))?;

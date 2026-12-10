@@ -78,6 +78,7 @@ pub enum Notation {
 /// assert_eq!(notation("//server/share", PathStyle::Windows), Notation::Unc);
 /// assert_eq!(notation("//server/share", PathStyle::Posix), Notation::Posix);
 /// ```
+/// The example shows the use of `notation`.
 #[must_use]
 pub fn notation(text: &str, style: PathStyle) -> Notation {
     if text.starts_with(LONG_PREFIX) || text.starts_with(DEVICE_PREFIX) {
@@ -114,6 +115,7 @@ pub fn notation(text: &str, style: PathStyle) -> Notation {
 /// assert!(is_foreign("/home/user", PathStyle::Windows));
 /// assert!(!is_foreign("/home/user", PathStyle::Posix));
 /// ```
+/// The example shows the use of `is_foreign`.
 #[must_use]
 pub fn is_foreign(text: &str, style: PathStyle) -> bool {
     match notation(text, style) {
@@ -123,6 +125,7 @@ pub fn is_foreign(text: &str, style: PathStyle) -> bool {
     }
 }
 
+/// Converts the drive letter at the start of the text to upper case.
 fn upper_drive(text: &mut String) {
     let bytes = text.as_bytes();
     if bytes.first().is_some_and(u8::is_ascii_alphabetic)
@@ -146,6 +149,7 @@ fn upper_drive(text: &mut String) {
 /// assert_eq!(to_language(r"c:\Users\user", PathStyle::Windows), "C:/Users/user");
 /// assert_eq!(to_language(r"\\?\UNC\srv\share\a", PathStyle::Windows), "//srv/share/a");
 /// ```
+/// The example shows the use of `to_language`.
 #[must_use]
 pub fn to_language(native: &str, style: PathStyle) -> String {
     if style != PathStyle::Windows {
@@ -175,6 +179,7 @@ pub fn to_language(native: &str, style: PathStyle) -> String {
 /// assert_eq!(to_native("c:/dir/a.txt", PathStyle::Windows), r"C:\dir\a.txt");
 /// assert_eq!(to_native("//srv/share", PathStyle::Windows), r"\\srv\share");
 /// ```
+/// The example shows the use of `to_native`.
 #[must_use]
 pub fn to_native(language: &str, style: PathStyle) -> String {
     if style != PathStyle::Windows {
@@ -199,6 +204,7 @@ pub fn to_native(language: &str, style: PathStyle) -> String {
 /// assert_eq!(to_system_path("//srv/share/a"), r"\\?\UNC\srv\share\a");
 /// assert_eq!(to_system_path(r"\\?\C:\x"), r"\\?\C:\x");
 /// ```
+/// The example shows the use of `to_system_path`.
 #[must_use]
 pub fn to_system_path(path: &str) -> String {
     if path.starts_with(LONG_PREFIX) || path.starts_with(DEVICE_PREFIX) {
@@ -231,6 +237,7 @@ pub enum NameError {
 }
 
 impl fmt::Display for NameError {
+    /// Formats the path error as readable text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Empty => f.write_str("name is empty; give a file name"),
@@ -270,6 +277,7 @@ impl std::error::Error for NameError {}
 /// assert_eq!(check_name("a:b", PathStyle::Posix), Ok(()));
 /// assert_eq!(check_name("a:b", PathStyle::Windows), Err(NameError::Forbidden(':')));
 /// ```
+/// The example shows the use of `check_name`.
 pub fn check_name(name: &str, style: PathStyle) -> Result<(), NameError> {
     if name.is_empty() {
         return Err(NameError::Empty);
@@ -309,6 +317,7 @@ pub fn check_name(name: &str, style: PathStyle) -> Result<(), NameError> {
 /// assert!(windows_reserved_name("notes."));
 /// assert!(!windows_reserved_name("console"));
 /// ```
+/// The example shows the use of `windows_reserved_name`.
 #[must_use]
 pub fn windows_reserved_name(name: &str) -> bool {
     if name.ends_with('.') || name.ends_with(' ') {
@@ -351,6 +360,7 @@ pub struct EntryName {
 /// assert_eq!(decomposed.raw_name.as_deref(), Some("cafe\u{301}".as_bytes()));
 /// assert_eq!(entry_name(OsStr::new("plain")).raw_name, None);
 /// ```
+/// The example shows the use of `entry_name`.
 #[must_use]
 pub fn entry_name(stored: &OsStr) -> EntryName {
     let raw = stored.as_encoded_bytes();
@@ -381,6 +391,7 @@ pub fn nfc(text: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
 
+    /// Covers the case: language and native forms round trip in windows style.
     #[test]
     fn language_and_native_forms_round_trip_in_windows_style() {
         let cases = [
@@ -403,6 +414,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: system paths receive the long path prefix.
     #[test]
     fn system_paths_receive_the_long_path_prefix() {
         assert_eq!(to_system_path("c:/a/b"), r"\\?\C:\a\b");
@@ -418,6 +430,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: posix style keeps paths unchanged.
     #[test]
     fn posix_style_keeps_paths_unchanged() {
         assert_eq!(
@@ -435,6 +448,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: notation and foreign paths are classified.
     #[test]
     fn notation_and_foreign_paths_are_classified() {
         assert_eq!(notation(r"\\?\C:\x", PathStyle::Posix), Notation::Namespace);
@@ -450,6 +464,7 @@ mod tests {
         assert!(!is_foreign("relative", PathStyle::Windows));
     }
 
+    /// Covers the case: rooted paths are posix and foreign only in windows style.
     #[test]
     fn rooted_paths_are_posix_and_foreign_only_in_windows_style() {
         assert_eq!(notation("/home/user", PathStyle::Posix), Notation::Posix);
@@ -462,6 +477,7 @@ mod tests {
         assert!(!is_foreign("/home/user", PathStyle::Posix));
     }
 
+    /// Covers the case: every reserved device name is flagged.
     #[test]
     fn every_reserved_device_name_is_flagged() {
         for base in ["CON", "PRN", "AUX", "NUL"] {
@@ -483,6 +499,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decomposed names are composed and raw bytes kept.
     #[test]
     fn decomposed_names_are_composed_and_raw_bytes_kept() {
         let stored = entry_name(OsStr::new("Re\u{301}sume\u{301}.txt"));
@@ -495,6 +512,7 @@ mod tests {
         assert_eq!(nfc("e\u{301}"), "\u{e9}");
     }
 
+    /// Covers the case: invalid unicode names keep raw bytes.
     #[cfg(unix)]
     #[test]
     fn invalid_unicode_names_keep_raw_bytes() {
@@ -504,6 +522,7 @@ mod tests {
         assert_eq!(stored.raw_name.as_deref(), Some(&b"bad\xff"[..]));
     }
 
+    /// Covers the case: invalid components are rejected.
     #[test]
     fn invalid_components_are_rejected() {
         for style in [PathStyle::Posix, PathStyle::Windows] {
@@ -533,6 +552,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: multi byte names are valid components.
     #[test]
     fn multi_byte_names_are_valid_components() {
         for style in [PathStyle::Posix, PathStyle::Windows] {
@@ -546,6 +566,7 @@ mod tests {
         assert!(windows_reserved_name("\u{142}\u{f3}d\u{17a}."));
     }
 
+    /// Covers the case: name error messages are lower case without period.
     #[test]
     fn name_error_messages_are_lower_case_without_period() {
         for error in [

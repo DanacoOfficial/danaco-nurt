@@ -120,6 +120,7 @@ impl FailPoint {
     ///
     /// assert_eq!(FailPoint::PreserveBefore.as_str(), "preserve_before");
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -203,6 +204,7 @@ pub trait Failpoints: Send + Sync {
 pub struct NoFailpoints;
 
 impl Failpoints for NoFailpoints {
+    /// Returns the action to continue because no fail point is active.
     fn hit(&self, _point: FailPoint, _n: Option<u32>) -> FailAction {
         FailAction::Continue
     }
@@ -466,12 +468,14 @@ mod seeded {
             self.lock().crashed = true;
         }
 
+        /// Returns the guard of the state.
         fn lock(&self) -> MutexGuard<'_, State> {
             self.state.lock().unwrap_or_else(PoisonError::into_inner)
         }
     }
 
     impl State {
+        /// Decides the action for the fail point and its occurrence.
         fn decide(&mut self, point: FailPoint, n: Option<u32>, occurrence: u32) -> FailAction {
             if self.crashed {
                 return FailAction::Crash;
@@ -487,6 +491,7 @@ mod seeded {
             self.random_action()
         }
 
+        /// Returns a random action according to the plan.
         fn random_action(&mut self) -> FailAction {
             let random = &self.record.plan.random;
             let (crash, error) = (random.crash_per_million, random.error_per_million);
@@ -509,6 +514,7 @@ mod seeded {
     }
 
     impl Failpoints for SeededFailpoints {
+        /// Returns the action for the fail point that was hit.
         fn hit(&self, point: FailPoint, n: Option<u32>) -> FailAction {
             let mut state = self.lock();
             let count = state.counts.entry((point, n)).or_insert(0);
@@ -535,6 +541,7 @@ mod seeded {
 mod tests {
     use super::*;
 
+    /// Covers the case: every point has a distinct stable name.
     #[test]
     fn every_point_has_a_distinct_stable_name() {
         let mut names: Vec<&str> = FailPoint::ALL.iter().map(|point| point.as_str()).collect();
@@ -543,6 +550,7 @@ mod tests {
         assert_eq!(names.len(), FailPoint::ALL.len());
     }
 
+    /// Covers the case: disabled registry always continues.
     #[test]
     fn disabled_registry_always_continues() {
         for point in FailPoint::ALL {
@@ -554,6 +562,7 @@ mod tests {
     mod seeded {
         use super::super::*;
 
+        /// Builds the plan that crashes at the occurrence of the fail point.
         fn crash_at(point: FailPoint, n: Option<u32>, occurrence: u32) -> FailPlan {
             FailPlan::at(
                 1,
@@ -566,6 +575,7 @@ mod tests {
             )
         }
 
+        /// Covers the case: rule fires at requested occurrence only.
         #[test]
         fn rule_fires_at_requested_occurrence_only() {
             let registry = SeededFailpoints::new(crash_at(FailPoint::RecoveryEntry, None, 2));
@@ -583,6 +593,7 @@ mod tests {
             );
         }
 
+        /// Covers the case: every hit after a crash is a crash.
         #[test]
         fn every_hit_after_a_crash_is_a_crash() {
             let registry = SeededFailpoints::new(crash_at(FailPoint::SeqBefore, None, 0));
@@ -591,6 +602,7 @@ mod tests {
             assert!(registry.record().crashed());
         }
 
+        /// Covers the case: external crash signal stops later hits.
         #[test]
         fn external_crash_signal_stops_later_hits() {
             let registry = SeededFailpoints::new(FailPlan::observe(5));
@@ -598,6 +610,7 @@ mod tests {
             assert_eq!(registry.hit(FailPoint::ApplyDone, None), FailAction::Crash);
         }
 
+        /// Covers the case: error rule does not stop the run.
         #[test]
         fn error_rule_does_not_stop_the_run() {
             let plan = FailPlan::at(
@@ -622,6 +635,7 @@ mod tests {
             assert_eq!(registry.record().first_fault().map(|hit| hit.seq), Some(0));
         }
 
+        /// Builds the random plan from the seed.
         fn random_plan(seed: u64) -> FailPlan {
             FailPlan {
                 seed,
@@ -634,6 +648,7 @@ mod tests {
             }
         }
 
+        /// Drives the registry through the fail points.
         fn drive(registry: &SeededFailpoints) {
             for round in 0..200_u32 {
                 for point in FailPoint::ALL {
@@ -643,6 +658,7 @@ mod tests {
             }
         }
 
+        /// Covers the case: same seed replays same decisions.
         #[test]
         fn same_seed_replays_same_decisions() {
             let first = SeededFailpoints::new(random_plan(77));
@@ -654,6 +670,7 @@ mod tests {
             assert_eq!(second.record(), record);
         }
 
+        /// Covers the case: different seeds give different runs.
         #[test]
         fn different_seeds_give_different_runs() {
             let first = SeededFailpoints::new(random_plan(1));
@@ -663,6 +680,7 @@ mod tests {
             assert_ne!(first.record().hits, second.record().hits);
         }
 
+        /// Covers the case: observe plan records every hit without faults.
         #[test]
         fn observe_plan_records_every_hit_without_faults() {
             let registry = SeededFailpoints::new(FailPlan::observe(9));
@@ -671,6 +689,7 @@ mod tests {
             assert!(registry.record().first_fault().is_none());
         }
 
+        /// Covers the case: generator bound is respected.
         #[test]
         fn generator_bound_is_respected() {
             let mut rng = SplitMix64::new(11);

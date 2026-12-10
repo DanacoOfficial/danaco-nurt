@@ -30,6 +30,7 @@ const LIST_ATTEMPTS: usize = 4;
 struct Session(u32);
 
 impl Drop for Session {
+    /// Ends the restart manager session when it is dropped.
     fn drop(&mut self) {
         // SAFETY: the session was started by `RmStartSession` and is ended
         // exactly once here; a failure leaves nothing to release.
@@ -37,6 +38,7 @@ impl Drop for Session {
     }
 }
 
+/// Starts the restart manager session.
 fn start_session() -> Option<Session> {
     let mut handle = 0_u32;
     let mut key = [0_u16; CCH_RM_SESSION_KEY as usize + 1];

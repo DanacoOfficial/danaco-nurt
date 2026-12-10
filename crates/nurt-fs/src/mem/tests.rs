@@ -24,10 +24,12 @@ fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
+/// Builds the absolute path for the test from the text.
 fn p(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
 
+/// Reads the whole content of the file.
 fn read(fs: &MemFs, path: &str) -> Vec<u8> {
     let mut out = Vec::new();
     fs.open_read(&p(path))
@@ -37,11 +39,13 @@ fn read(fs: &MemFs, path: &str) -> Vec<u8> {
     out
 }
 
+/// Writes the content to a new file at the path.
 fn write(fs: &MemFs, path: &str, content: &[u8]) {
     let mut handle = fs.create_new(&scope(), &p(path)).expect("create");
     handle.write_all(content).expect("write");
 }
 
+/// Returns the error kind of the failed result.
 fn kind<T>(result: FsResult<T>) -> FsErrorKind {
     match result {
         Ok(_) => panic!("operation must fail"),
@@ -49,6 +53,7 @@ fn kind<T>(result: FsResult<T>) -> FsErrorKind {
     }
 }
 
+/// Returns the identifiers of the skipped checks.
 fn skipped(report: &Report) -> Vec<&'static str> {
     report
         .results
@@ -58,6 +63,7 @@ fn skipped(report: &Report) -> Vec<&'static str> {
         .collect()
 }
 
+/// Runs the conformance checks on the file system.
 fn conform(fs: &MemFs, other: Option<&str>) -> Report {
     fs.seed_dir(&p("/conformance")).expect("root");
     let options = Options {
@@ -68,6 +74,7 @@ fn conform(fs: &MemFs, other: Option<&str>) -> Report {
     report
 }
 
+/// Covers the case: posix case sensitive volume passes conformance.
 #[test]
 fn posix_case_sensitive_volume_passes_conformance() {
     let fs = MemFs::builder()
@@ -82,6 +89,7 @@ fn posix_case_sensitive_volume_passes_conformance() {
     );
 }
 
+/// Covers the case: windows case insensitive volume passes conformance.
 #[test]
 fn windows_case_insensitive_volume_passes_conformance() {
     let fs = MemFs::builder()
@@ -94,6 +102,7 @@ fn windows_case_insensitive_volume_passes_conformance() {
     assert_eq!(skipped(&report), ["fs-conf-exchange", "fs-conf-clone-file"]);
 }
 
+/// Covers the case: volume without exchange passes conformance.
 #[test]
 fn volume_without_exchange_passes_conformance() {
     let features = FsFeatures {
@@ -125,6 +134,7 @@ fn volume_without_exchange_passes_conformance() {
     );
 }
 
+/// Covers the case: overlay volume passes conformance.
 #[test]
 fn overlay_volume_passes_conformance() {
     let fs = MemFs::builder()
@@ -134,6 +144,7 @@ fn overlay_volume_passes_conformance() {
     conform(&fs, None);
 }
 
+/// Covers the case: write through handle opened before exchange changes the block name.
 #[test]
 fn write_through_handle_opened_before_exchange_changes_the_block_name() {
     let fs = MemFs::new().expect("build");
@@ -148,6 +159,7 @@ fn write_through_handle_opened_before_exchange_changes_the_block_name() {
     assert_eq!(read(&fs, "/w/target"), b"new");
 }
 
+/// Covers the case: open in place with two links updates both names.
 #[test]
 fn open_in_place_with_two_links_updates_both_names() {
     let fs = MemFs::new().expect("build");
@@ -175,6 +187,7 @@ fn open_in_place_with_two_links_updates_both_names() {
     );
 }
 
+/// Builds the in-memory file system with a small volume of the given capacity.
 fn small_volume(capacity: u64) -> MemFs {
     MemFs::builder()
         .volume(VolumeSpec::posix(p("/")).with_capacity(capacity))
@@ -182,11 +195,13 @@ fn small_volume(capacity: u64) -> MemFs {
         .expect("build")
 }
 
+/// Returns the available space of the root volume.
 fn available(fs: &MemFs) -> u64 {
     let id = fs.volume(&p("/")).expect("volume").id;
     fs.space(&id).expect("space").available
 }
 
+/// Covers the case: writes beyond capacity fail with no space.
 #[test]
 fn writes_beyond_capacity_fail_with_no_space() {
     let fs = small_volume(100);
@@ -209,6 +224,7 @@ fn writes_beyond_capacity_fail_with_no_space() {
     );
 }
 
+/// Covers the case: modifying a clone charges its own copy.
 #[test]
 fn modifying_a_clone_charges_its_own_copy() {
     let fs = small_volume(100);
@@ -226,6 +242,7 @@ fn modifying_a_clone_charges_its_own_copy() {
     assert_eq!(available(&fs), 50);
 }
 
+/// Covers the case: quota and simulated foreign usage limit writes.
 #[test]
 fn quota_and_simulated_foreign_usage_limit_writes() {
     let fs = MemFs::builder()
@@ -252,6 +269,7 @@ fn quota_and_simulated_foreign_usage_limit_writes() {
     assert_eq!(fs.space(&id).expect("space").available, 5);
 }
 
+/// Covers the case: reports no quota limit without quota.
 #[test]
 fn reports_no_quota_limit_without_quota() {
     let fs = small_volume(1_000);
@@ -261,6 +279,7 @@ fn reports_no_quota_limit_without_quota() {
     assert_eq!(space.quota_limit, None);
 }
 
+/// Covers the case: sparse files charge only written bytes.
 #[test]
 fn sparse_files_charge_only_written_bytes() {
     let fs = small_volume(1_000);
@@ -278,6 +297,7 @@ fn sparse_files_charge_only_written_bytes() {
     assert_eq!(tail, [0, 0]);
 }
 
+/// Builds the in-memory file system with an overlay volume.
 fn overlay() -> MemFs {
     let fs = MemFs::builder()
         .volume(VolumeSpec::overlay(p("/")).with_capacity(100))
@@ -288,6 +308,7 @@ fn overlay() -> MemFs {
     fs
 }
 
+/// Covers the case: overlay lower directory rename fails cross device and files copy up.
 #[test]
 fn overlay_lower_directory_rename_fails_cross_device_and_files_copy_up() {
     let fs = overlay();
@@ -315,6 +336,7 @@ fn overlay_lower_directory_rename_fails_cross_device_and_files_copy_up() {
         .expect("rename of an upper directory");
 }
 
+/// Covers the case: overlay copy up fails without space.
 #[test]
 fn overlay_copy_up_fails_without_space() {
     let fs = overlay();
@@ -334,6 +356,7 @@ fn overlay_copy_up_fails_without_space() {
     );
 }
 
+/// Covers the case: renaming a million file tree is one rename without copies.
 #[test]
 fn renaming_a_million_file_tree_is_one_rename_without_copies() {
     let fs = MemFs::new().expect("build");
@@ -367,6 +390,7 @@ fn renaming_a_million_file_tree_is_one_rename_without_copies() {
     assert_eq!(stats.directories, 1_001);
 }
 
+/// Runs the scripted sequence and returns the snapshot, the identifiers, the names and the counters.
 fn scripted_run() -> (TreeSnapshot, Vec<FileId>, Vec<OsString>, MemCounters) {
     let fs = MemFs::new().expect("build");
     fs.seed_dir(&p("/run")).expect("dir");
@@ -402,6 +426,7 @@ fn scripted_run() -> (TreeSnapshot, Vec<FileId>, Vec<OsString>, MemCounters) {
     )
 }
 
+/// Covers the case: identical sequences produce identical state.
 #[test]
 fn identical_sequences_produce_identical_state() {
     let first = scripted_run();
@@ -411,6 +436,7 @@ fn identical_sequences_produce_identical_state() {
     assert_eq!(first.0.diff(&second.0), Vec::<String>::new());
 }
 
+/// Covers the case: file identities and times follow the injected clock.
 #[test]
 fn file_identities_and_times_follow_the_injected_clock() {
     let clock = Arc::new(VirtualClock::default());
@@ -438,6 +464,7 @@ fn file_identities_and_times_follow_the_injected_clock() {
     assert_eq!(root.file_id.low, 1);
 }
 
+/// Covers the case: faults apply once or persistently with holders.
 #[test]
 fn faults_apply_once_or_persistently_with_holders() {
     let fs = MemFs::new().expect("build");
@@ -469,6 +496,7 @@ fn faults_apply_once_or_persistently_with_holders() {
     fs.remove_file(&scope(), &p("/f")).expect("remove");
 }
 
+/// Covers the case: denied paths refuse access and are not writable.
 #[test]
 fn denied_paths_refuse_access_and_are_not_writable() {
     let fs = MemFs::new().expect("build");
@@ -483,6 +511,7 @@ fn denied_paths_refuse_access_and_are_not_writable() {
     assert!(fs.can_write_dir(&p("/open")).expect("query"));
 }
 
+/// Covers the case: can write dir follows mode bits of the account.
 #[test]
 fn can_write_dir_follows_mode_bits_of_the_account() {
     let fs = MemFs::builder().account(1000, 100).build().expect("build");
@@ -513,6 +542,7 @@ fn can_write_dir_follows_mode_bits_of_the_account() {
     assert!(group.can_write_dir(&p("/d")).expect("query"));
 }
 
+/// Covers the case: short reads return at most the configured bytes.
 #[test]
 fn short_reads_return_at_most_the_configured_bytes() {
     let fs = MemFs::new().expect("build");
@@ -525,6 +555,7 @@ fn short_reads_return_at_most_the_configured_bytes() {
     assert_eq!(read(&fs, "/f"), b"abcdef");
 }
 
+/// Covers the case: read only volume refuses every mutation.
 #[test]
 fn read_only_volume_refuses_every_mutation() {
     let fs = MemFs::builder()
@@ -549,6 +580,7 @@ fn read_only_volume_refuses_every_mutation() {
         .expect("writable root");
 }
 
+/// Covers the case: nested volume mount points are busy.
 #[test]
 fn nested_volume_mount_points_are_busy() {
     let fs = MemFs::builder()
@@ -582,6 +614,7 @@ fn nested_volume_mount_points_are_busy() {
     assert_eq!(kind(duplicate), FsErrorKind::InvalidPath);
 }
 
+/// Covers the case: case insensitive names keep the stored spelling.
 #[test]
 fn case_insensitive_names_keep_the_stored_spelling() {
     let fs = MemFs::builder()
@@ -618,6 +651,7 @@ fn case_insensitive_names_keep_the_stored_spelling() {
     assert_eq!(meta.uid, None);
 }
 
+/// Covers the case: symbolic link cycles fail with loop.
 #[test]
 fn symbolic_link_cycles_fail_with_loop() {
     let fs = MemFs::new().expect("build");
@@ -639,6 +673,7 @@ fn symbolic_link_cycles_fail_with_loop() {
     );
 }
 
+/// Covers the case: rename rejects moves into own subtree and kind mismatches.
 #[test]
 fn rename_rejects_moves_into_own_subtree_and_kind_mismatches() {
     let fs = MemFs::new().expect("build");
@@ -679,6 +714,7 @@ fn rename_rejects_moves_into_own_subtree_and_kind_mismatches() {
     );
 }
 
+/// Covers the case: replace with backup transfers windows metadata.
 #[test]
 fn replace_with_backup_transfers_windows_metadata() {
     let fs = MemFs::builder()
@@ -727,6 +763,7 @@ fn replace_with_backup_transfers_windows_metadata() {
     );
 }
 
+/// Covers the case: restore meta reports elements the system cannot set.
 #[test]
 fn restore_meta_reports_elements_the_system_cannot_set() {
     let fs = MemFs::builder()
@@ -782,6 +819,7 @@ fn restore_meta_reports_elements_the_system_cannot_set() {
     );
 }
 
+/// Covers the case: snapshot detects content and metadata changes.
 #[test]
 fn snapshot_detects_content_and_metadata_changes() {
     let fs = MemFs::new().expect("build");
@@ -803,6 +841,7 @@ fn snapshot_detects_content_and_metadata_changes() {
     assert_eq!(before.diff(&after), ["a", "b"]);
 }
 
+/// Covers the case: seek positions handles relative to start current and end.
 #[test]
 fn seek_positions_handles_relative_to_start_current_and_end() {
     let fs = MemFs::new().expect("build");
@@ -822,6 +861,7 @@ fn seek_positions_handles_relative_to_start_current_and_end() {
     assert!(reader.as_bytes().is_none());
 }
 
+/// Covers the case: lock is released when dropped and waiters proceed.
 #[test]
 fn lock_is_released_when_dropped_and_waiters_proceed() {
     let fs = MemFs::new().expect("build");
@@ -844,6 +884,7 @@ fn lock_is_released_when_dropped_and_waiters_proceed() {
     );
 }
 
+/// Covers the case: handles keep removed files alive until closed.
 #[test]
 fn handles_keep_removed_files_alive_until_closed() {
     let fs = small_volume(100);
@@ -856,6 +897,7 @@ fn handles_keep_removed_files_alive_until_closed() {
     assert_eq!(available(&fs), 100);
 }
 
+/// Covers the case: stream operations require the feature and valid names.
 #[test]
 fn stream_operations_require_the_feature_and_valid_names() {
     let fs = MemFs::new().expect("build");
@@ -884,6 +926,7 @@ fn stream_operations_require_the_feature_and_valid_names() {
     );
 }
 
+/// Covers the case: macos hidden marker sets the hidden flag.
 #[test]
 fn macos_hidden_marker_sets_the_hidden_flag() {
     let fs = MemFs::builder().os(Os::Macos).build().expect("build");
@@ -896,6 +939,7 @@ fn macos_hidden_marker_sets_the_hidden_flag() {
     assert_eq!(fs.counters().metadata_changes, 1);
 }
 
+/// Covers the case: remove tree of a link removes the link and keeps its target.
 #[test]
 fn remove_tree_of_a_link_removes_the_link_and_keeps_its_target() {
     let fs = MemFs::new().expect("build");
@@ -911,6 +955,7 @@ fn remove_tree_of_a_link_removes_the_link_and_keeps_its_target() {
     );
 }
 
+/// Covers the case: remove tree does not follow a link to its own ancestor.
 #[test]
 fn remove_tree_does_not_follow_a_link_to_its_own_ancestor() {
     let fs = MemFs::new().expect("build");
@@ -925,6 +970,7 @@ fn remove_tree_does_not_follow_a_link_to_its_own_ancestor() {
     );
 }
 
+/// Covers the case: rename moves a link and leaves its target.
 #[test]
 fn rename_moves_a_link_and_leaves_its_target() {
     let fs = MemFs::new().expect("build");
@@ -944,6 +990,7 @@ fn rename_moves_a_link_and_leaves_its_target() {
     assert_eq!(read(&fs, "/target"), b"data");
 }
 
+/// Covers the case: copy of a link source copies the content of its target.
 #[test]
 fn copy_of_a_link_source_copies_the_content_of_its_target() {
     let fs = MemFs::new().expect("build");
@@ -963,6 +1010,7 @@ fn copy_of_a_link_source_copies_the_content_of_its_target() {
     );
 }
 
+/// Covers the case: lock with the longest timeout is taken when the file is free.
 #[test]
 fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
     let fs = MemFs::new().expect("build");
@@ -970,6 +1018,7 @@ fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
     assert_eq!(lock.path(), &p("/lock"));
 }
 
+/// Covers the case: names that are not valid utf8 stay distinct and sorted by bytes.
 #[cfg(unix)]
 #[test]
 fn names_that_are_not_valid_utf8_stay_distinct_and_sorted_by_bytes() {
@@ -995,6 +1044,7 @@ fn names_that_are_not_valid_utf8_stay_distinct_and_sorted_by_bytes() {
     assert_eq!(content, b"1");
 }
 
+/// Covers the case: volume presets and options are reported.
 #[test]
 fn volume_presets_and_options_are_reported() {
     let spec = VolumeSpec::posix(p("/"))

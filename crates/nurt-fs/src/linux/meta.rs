@@ -84,6 +84,7 @@ pub(crate) fn stat_fd(fd: BorrowedFd<'_>, op: &str, report: &Path) -> FsResult<F
     }
 }
 
+/// Converts the extended status into the file metadata.
 fn meta_from_statx(stat: &Statx) -> FileMeta {
     let mode = u32::from(stat.stx_mode);
     let birth = StatxFlags::from_bits_retain(stat.stx_mask).contains(StatxFlags::BTIME);
@@ -113,6 +114,7 @@ fn meta_from_statx(stat: &Statx) -> FileMeta {
     clippy::unnecessary_fallible_conversions,
     reason = "field types of `struct stat` differ between architectures"
 )]
+/// Converts the status into the file metadata.
 fn meta_from_stat(stat: &rustix::fs::Stat) -> FileMeta {
     let mode = u32::from(stat.st_mode);
     let time = |seconds, nanoseconds| {
@@ -141,6 +143,7 @@ fn meta_from_stat(stat: &rustix::fs::Stat) -> FileMeta {
     }
 }
 
+/// Returns the file kind of the mode.
 pub(super) fn kind_from_mode(mode: u32) -> FileKind {
     match FileType::from_raw_mode(mode) {
         FileType::RegularFile => FileKind::File,
@@ -159,6 +162,7 @@ pub(super) enum Target<'a> {
 }
 
 impl Target<'_> {
+    /// Returns the names of the extended attributes of the target.
     fn list_xattr_names(self) -> rustix::io::Result<Vec<u8>> {
         read_growing(|buffer| match self {
             Self::Fd(fd) => rustix::fs::flistxattr(fd, buffer),
@@ -170,6 +174,7 @@ impl Target<'_> {
         })
     }
 
+    /// Returns the value of the extended attribute of the target.
     fn get_xattr(self, name: &OsStr) -> rustix::io::Result<Vec<u8>> {
         read_growing(|buffer| match self {
             Self::Fd(fd) => rustix::fs::fgetxattr(fd, name, buffer),
@@ -181,6 +186,7 @@ impl Target<'_> {
         })
     }
 
+    /// Sets the extended attribute of the target.
     fn set_xattr(self, name: &OsStr, value: &[u8]) -> rustix::io::Result<()> {
         let flags = XattrFlags::empty();
         retry(|| match self {
@@ -193,6 +199,7 @@ impl Target<'_> {
         })
     }
 
+    /// Removes the extended attribute of the target.
     fn remove_xattr(self, name: &OsStr) -> rustix::io::Result<()> {
         retry(|| match self {
             Self::Fd(fd) => rustix::fs::fremovexattr(fd, name),
@@ -204,6 +211,7 @@ impl Target<'_> {
         })
     }
 
+    /// Changes the owner of the target.
     fn chown(self, uid: Option<u32>, gid: Option<u32>) -> rustix::io::Result<()> {
         let uid = uid.map(Uid::from_raw);
         let gid = gid.map(Gid::from_raw);
@@ -215,6 +223,7 @@ impl Target<'_> {
         })
     }
 
+    /// Changes the mode of the target.
     fn chmod(self, mode: u32) -> rustix::io::Result<()> {
         let mode = Mode::from_raw_mode(mode & PERMISSION_BITS);
         retry(|| match self {
@@ -223,6 +232,7 @@ impl Target<'_> {
         })
     }
 
+    /// Sets the access and the modification time of the target.
     fn set_times(
         self,
         accessed_ns: Option<i64>,
@@ -249,6 +259,7 @@ impl Target<'_> {
         })
     }
 
+    /// Returns the extended status of the target.
     fn statx(self) -> rustix::io::Result<Statx> {
         let mask = StatxFlags::TYPE | StatxFlags::MODE | StatxFlags::UID | StatxFlags::GID;
         retry(|| match self {
@@ -260,6 +271,7 @@ impl Target<'_> {
     }
 }
 
+/// Returns the flag that controls whether links are followed.
 fn nofollow_flag(follow: bool) -> AtFlags {
     if follow {
         AtFlags::empty()
@@ -402,6 +414,7 @@ pub(super) struct Transfer<'a> {
 }
 
 impl Transfer<'_> {
+    /// Applies the extended metadata and returns the report of the transfer.
     pub(super) fn apply(&self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         const OP: &str = "restore_meta";
         let mut missing = Vec::new();
@@ -475,6 +488,7 @@ impl Transfer<'_> {
         })
     }
 
+    /// Returns the current inode flags when they are available.
     fn current_flags(&self, op: &str) -> FsResult<Option<IFlags>> {
         match self.flags_fd {
             Some(fd) => Ok(read_flags(fd, op, self.report)?.map(flags_from_u64)),
@@ -482,6 +496,7 @@ impl Transfer<'_> {
         }
     }
 
+    /// Transfers the extended attributes and records the missing ones.
     fn transfer_xattrs(
         &self,
         wanted: &[Xattr],
@@ -576,6 +591,7 @@ pub(super) fn set_meta(
     Ok(())
 }
 
+/// Builds the error for a failed extended attribute operation.
 fn xattr_error(errno: Errno, name: &OsStr, op: &str, report: &Path) -> FsError {
     let privileged = PRIVILEGED_XATTR_PREFIXES
         .iter()
@@ -597,6 +613,7 @@ fn xattr_element(name: &OsStr) -> String {
     }
 }
 
+/// Adds the element to the list when it is not present.
 fn push_once(missing: &mut Vec<String>, element: &str) {
     if !missing.iter().any(|present| present == element) {
         missing.push(element.to_owned());
@@ -628,6 +645,7 @@ mod tests {
         (dir, path)
     }
 
+    /// Covers the case: stat fallback describes entries like statx.
     #[test]
     fn stat_fallback_describes_entries_like_statx() {
         let (_dir, path) = temp_file();
@@ -637,6 +655,7 @@ mod tests {
         assert_eq!(meta_from_stat(&stat), expected);
     }
 
+    /// Covers the case: followed path target changes the entry behind a link.
     #[test]
     fn followed_path_target_changes_the_entry_behind_a_link() {
         let (dir, path) = temp_file();
@@ -674,6 +693,7 @@ mod tests {
         assert_eq!(own_entry.get_xattr(name), Err(Errno::NODATA));
     }
 
+    /// Covers the case: reports missing entries and unusable descriptors.
     #[test]
     fn reports_missing_entries_and_unusable_descriptors() {
         let dir = tempfile::tempdir().expect("directory");
@@ -704,6 +724,7 @@ mod tests {
         assert!(open_for_flags(Path::new("/dev/null"), FileKind::Special, true).is_none());
     }
 
+    /// Covers the case: transfer without flag descriptor reports requested flags.
     #[test]
     fn transfer_without_flag_descriptor_reports_requested_flags() {
         let (_dir, path) = temp_file();
@@ -723,6 +744,7 @@ mod tests {
         assert_eq!(report.not_transferred, ["flags"]);
     }
 
+    /// Covers the case: transfer to entry of another account reports mode and times.
     #[test]
     fn transfer_to_entry_of_another_account_reports_mode_and_times() {
         let null = Path::new("/dev/null");
@@ -749,6 +771,7 @@ mod tests {
         assert_eq!(report.not_transferred, ["mode", "times"]);
     }
 
+    /// Covers the case: names transfer elements of attributes.
     #[test]
     fn names_transfer_elements_of_attributes() {
         assert_eq!(xattr_element(OsStr::new("system.posix_acl_access")), "acl");
@@ -759,6 +782,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists each element once.
     #[test]
     fn lists_each_element_once() {
         let mut missing = Vec::new();
@@ -768,6 +792,7 @@ mod tests {
         assert_eq!(missing, ["acl", "flags"]);
     }
 
+    /// Covers the case: classifies refused privileged attributes as privilege.
     #[test]
     fn classifies_refused_privileged_attributes_as_privilege() {
         let path = Path::new("/a");
@@ -784,12 +809,14 @@ mod tests {
         assert_eq!(error.kind, FsErrorKind::PermissionDenied);
     }
 
+    /// Covers the case: keeps low 32 bits of flags.
     #[test]
     fn keeps_low_32_bits_of_flags() {
         assert_eq!(flags_from_u64(0x10).bits(), 0x10);
         assert_eq!(flags_from_u64(0x1_0000_0010).bits(), 0x10);
     }
 
+    /// Covers the case: grows buffer until value fits.
     #[test]
     fn grows_buffer_until_value_fits() {
         let mut sizes = Vec::new();
@@ -808,6 +835,7 @@ mod tests {
         assert_eq!(value, Err(Errno::RANGE));
     }
 
+    /// Covers the case: classifies file types.
     #[test]
     fn classifies_file_types() {
         assert_eq!(kind_from_mode(0o100_644), FileKind::File);

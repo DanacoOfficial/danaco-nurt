@@ -58,6 +58,7 @@ pub mod windows;
 /// assert_eq!(fs.volume(&dir)?.id, fs.volume(&dir)?.id);
 /// # Ok::<(), FsError>(())
 /// ```
+/// The example shows the use of `system_fs`.
 #[must_use]
 pub fn system_fs() -> std::sync::Arc<dyn nurt_contracts::fs::FsWrite> {
     #[cfg(target_os = "linux")]
@@ -73,6 +74,7 @@ pub fn system_fs() -> std::sync::Arc<dyn nurt_contracts::fs::FsWrite> {
 mod tests {
     use nurt_contracts::fs::AbsPath;
 
+    /// Covers the case: system fs describes the volume of a writable directory.
     #[test]
     fn system_fs_describes_the_volume_of_a_writable_directory() {
         let fs = super::system_fs();

@@ -95,6 +95,7 @@ const DECIMAL_AUTHORITY_LIMIT: u64 = 1 << 32;
 pub struct InvalidSecurityDescriptor;
 
 impl fmt::Display for InvalidSecurityDescriptor {
+    /// Formats the descriptor error as readable text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("invalid self-relative security descriptor")
     }
@@ -173,20 +174,24 @@ pub struct SecurityDescriptor<'a> {
     sacl: AclPart<'a>,
 }
 
+/// Reads a little-endian 16-bit value at the offset.
 fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
     let array: [u8; 2] = bytes.get(at..at + 2)?.try_into().ok()?;
     Some(u16::from_le_bytes(array))
 }
 
+/// Reads a little-endian 32-bit value at the offset.
 fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
     let array: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
     Some(u32::from_le_bytes(array))
 }
 
+/// Reads the offset stored in the field of the header.
 fn offset(bytes: &[u8], field: usize) -> Option<usize> {
     usize::try_from(read_u32(bytes, field)?).ok()
 }
 
+/// Returns the bytes of the identifier at the offset.
 fn sid_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
     let count = usize::from(*bytes.get(at + 1)?);
     let len = SID_HEADER_LEN + count * SID_SUB_AUTHORITY_LEN;
@@ -194,6 +199,7 @@ fn sid_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
     (sid.first() == Some(&SID_REVISION)).then_some(sid)
 }
 
+/// Returns the bytes of the access control list at the offset.
 fn acl_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
     let len = usize::from(read_u16(bytes, at + 2)?);
     if len < ACL_HEADER_LEN {
@@ -206,6 +212,7 @@ fn acl_at(bytes: &[u8], at: usize) -> Option<&[u8]> {
     clippy::option_option,
     reason = "the outer `None` marks a malformed descriptor and the inner `None` an absent identifier"
 )]
+/// Returns the optional identifier that the header field points to.
 fn optional_sid(bytes: &[u8], field: usize) -> Option<Option<&[u8]>> {
     match offset(bytes, field)? {
         0 => Some(None),
@@ -213,6 +220,7 @@ fn optional_sid(bytes: &[u8], field: usize) -> Option<Option<&[u8]>> {
     }
 }
 
+/// Returns the access control list part of the descriptor when it is present.
 fn acl_part(bytes: &[u8], present: bool, field: usize) -> Option<AclPart<'_>> {
     if !present {
         return Some(AclPart::Absent);
@@ -234,6 +242,7 @@ impl<'a> SecurityDescriptor<'a> {
         Self::parse_inner(bytes).ok_or(InvalidSecurityDescriptor)
     }
 
+    /// Parses the self-relative security descriptor.
     fn parse_inner(bytes: &'a [u8]) -> Option<Self> {
         if bytes.len() < HEADER_LEN {
             return None;
@@ -335,6 +344,7 @@ impl<'a> SecurityDescriptor<'a> {
 /// let local_system = [1, 1, 0, 0, 0, 0, 0, 5, 18, 0, 0, 0];
 /// assert_eq!(sid_to_string(&local_system).as_deref(), Some("S-1-5-18"));
 /// ```
+/// The example shows the use of `sid_to_string`.
 #[must_use]
 pub fn sid_to_string(sid: &[u8]) -> Option<String> {
     let sid = sid_at(sid, 0)?;
@@ -523,6 +533,7 @@ mod tests {
         out
     }
 
+    /// Builds a typical descriptor for the tests.
     fn typical() -> Vec<u8> {
         descriptor(
             SE_DACL_PRESENT | SE_DACL_AUTO_INHERITED,
@@ -533,6 +544,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: formats sids.
     #[test]
     fn formats_sids() {
         assert_eq!(sid_to_string(&LOCAL_SYSTEM).as_deref(), Some("S-1-5-18"));
@@ -546,6 +558,7 @@ mod tests {
         assert_eq!(sid_to_string(&large).as_deref(), Some("S-1-0x010000000000"));
     }
 
+    /// Covers the case: rejects malformed sids.
     #[test]
     fn rejects_malformed_sids() {
         assert_eq!(sid_to_string(&[]), None);
@@ -553,6 +566,7 @@ mod tests {
         assert_eq!(sid_to_string(&[2, 0, 0, 0, 0, 0, 0, 5]), None);
     }
 
+    /// Covers the case: parses descriptor parts.
     #[test]
     fn parses_descriptor_parts() {
         let bytes = typical();
@@ -566,6 +580,7 @@ mod tests {
         assert_ne!(parsed.control() & SE_DACL_AUTO_INHERITED, 0);
     }
 
+    /// Covers the case: distinguishes null and absent lists.
     #[test]
     fn distinguishes_null_and_absent_lists() {
         let bytes = descriptor(SE_DACL_PRESENT | SE_SACL_PRESENT, None, None, None, None);
@@ -578,6 +593,7 @@ mod tests {
         assert!(!parsed.has(SecurityElement::Account));
     }
 
+    /// Covers the case: rejects invalid descriptors.
     #[test]
     fn rejects_invalid_descriptors() {
         assert_eq!(
@@ -598,6 +614,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: marks captured sacl as present.
     #[test]
     fn marks_captured_sacl_as_present() {
         let marked = mark_sacl_capture(&typical(), true).unwrap();
@@ -607,6 +624,7 @@ mod tests {
         assert_eq!(parsed.dacl(), AclPart::Acl(&empty_acl(8)));
     }
 
+    /// Covers the case: marks uncaptured sacl as absent.
     #[test]
     fn marks_uncaptured_sacl_as_absent() {
         let with_sacl = descriptor(
@@ -624,6 +642,7 @@ mod tests {
         assert!(mark_sacl_capture(&[0; 4], true).is_err());
     }
 
+    /// Covers the case: reports no differences for equal descriptors.
     #[test]
     fn reports_no_differences_for_equal_descriptors() {
         assert!(
@@ -633,6 +652,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports changed account and dacl.
     #[test]
     fn reports_changed_account_and_dacl() {
         let changed = descriptor(
@@ -648,6 +668,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports changed dacl protection.
     #[test]
     fn reports_changed_dacl_protection() {
         let protected = descriptor(
@@ -663,6 +684,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: compares sacl only when both captured.
     #[test]
     fn compares_sacl_only_when_both_captured() {
         let captured = mark_sacl_capture(&typical(), true).unwrap();
@@ -685,6 +707,7 @@ mod tests {
         assert!(security_differences(&typical(), &[0]).is_err());
     }
 
+    /// Covers the case: plans only changed elements.
     #[test]
     fn plans_only_changed_elements() {
         let desired_bytes = mark_sacl_capture(&typical(), true).unwrap();
@@ -709,6 +732,7 @@ mod tests {
         assert!(plan.not_captured.is_empty());
     }
 
+    /// Covers the case: plans every element without current state.
     #[test]
     fn plans_every_element_without_current_state() {
         let bytes = typical();
@@ -725,6 +749,7 @@ mod tests {
         assert_eq!(plan.not_captured, ["sacl"]);
     }
 
+    /// Covers the case: describes elements.
     #[test]
     fn describes_elements() {
         let names: Vec<_> = SecurityElement::ALL.iter().map(|e| e.name()).collect();

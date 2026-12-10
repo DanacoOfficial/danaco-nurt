@@ -92,12 +92,14 @@ pub(super) struct VolumeCache {
 }
 
 impl VolumeCache {
+    /// Returns the description of the volume for the key when it is cached.
     fn described(&self, key: (u64, u64, u64)) -> Option<VolumeInfo> {
         let descriptions = self.descriptions.lock().ok()?;
         let (made, info) = descriptions.get(&key)?;
         (made.elapsed() < DESCRIPTION_LIFETIME).then(|| info.clone())
     }
 
+    /// Caches the description of the volume for the key.
     fn describe(&self, key: (u64, u64, u64), info: VolumeInfo) {
         if let Ok(mut descriptions) = self.descriptions.lock() {
             descriptions.retain(|_, (made, _)| made.elapsed() < DESCRIPTION_LIFETIME);
@@ -105,12 +107,14 @@ impl VolumeCache {
         }
     }
 
+    /// Remembers the volume of the device.
     fn remember(&self, dev: u64, volume: KnownVolume) {
         if let Ok(mut volumes) = self.volumes.lock() {
             volumes.insert(dev, volume);
         }
     }
 
+    /// Returns the volume remembered for the device.
     fn known(&self, dev: u64) -> Option<KnownVolume> {
         self.volumes.lock().ok()?.get(&dev).cloned()
     }
@@ -149,6 +153,7 @@ fn nearest_existing(path: &Path) -> FsResult<(PathBuf, Statx)> {
     }
 }
 
+/// Reads the mount table.
 fn read_mount_table() -> Option<MountTable> {
     let text = fs::read(MOUNTINFO).ok()?;
     MountTable::parse(&text).ok()
@@ -164,6 +169,7 @@ pub(super) fn mount_entry(path: &Path) -> FsResult<MountEntry> {
         .ok_or_else(|| FsError::new(FsErrorKind::NotFound, "mount_entry", Some(path)))
 }
 
+/// Finds the mount entry of the path.
 fn find_mount<'a>(table: &'a MountTable, existing: &Path, stat: &Statx) -> Option<&'a MountEntry> {
     let mask = StatxFlags::from_bits_retain(stat.stx_mask);
     if mask.contains(StatxFlags::MNT_ID)
@@ -220,6 +226,7 @@ fn description_key(stat: &Statx) -> Option<(u64, u64, u64)> {
     ))
 }
 
+/// Describes the volume of the path using the cache.
 fn describe_volume(
     cache: &VolumeCache,
     path: &Path,
@@ -301,6 +308,7 @@ struct Described {
 }
 
 impl Described {
+    /// Builds the known volume from the mount entry.
     fn from_entry(entry: &MountEntry) -> Self {
         Self {
             mount: PathBuf::from(OsStr::from_bytes(&entry.mount_point)),
@@ -546,6 +554,7 @@ fn account_quota(source: &[u8]) -> Option<QuotaFigures> {
 mod tests {
     use super::*;
 
+    /// Covers the case: description of another mount with the same device number is not reused.
     #[test]
     fn description_of_another_mount_with_the_same_device_number_is_not_reused() {
         let dir = tempfile::tempdir().expect("directory");
@@ -570,6 +579,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports no quota for sources without block device.
     #[test]
     fn reports_no_quota_for_sources_without_block_device() {
         assert_eq!(account_quota(b"tmpfs"), None);
@@ -577,6 +587,7 @@ mod tests {
         assert_eq!(account_quota(b"/dev/null\0x"), None);
     }
 
+    /// Covers the case: finds no block device for virtual file systems.
     #[test]
     fn finds_no_block_device_for_virtual_file_systems() {
         assert_eq!(block_device(8, 1, b"/dev/sda1"), Some((8, 1)));
@@ -587,6 +598,7 @@ mod tests {
         assert_eq!(filesystem_uuid((u32::MAX, u32::MAX)), None);
     }
 
+    /// Covers the case: falls back to statfs without mount table.
     #[test]
     fn falls_back_to_statfs_without_mount_table() {
         let dir = tempfile::tempdir().expect("directory");
@@ -598,6 +610,7 @@ mod tests {
         assert!(!described.fs_type.is_empty());
     }
 
+    /// Covers the case: reads no subvolume without descriptor or btrfs.
     #[test]
     fn reads_no_subvolume_without_descriptor_or_btrfs() {
         let dir = tempfile::tempdir().expect("directory");
@@ -614,6 +627,7 @@ mod tests {
         assert!(open_any(Path::new("/dev/null"), FileKind::Special).is_none());
     }
 
+    /// Covers the case: nearest existing reports paths without ancestor and overlong names.
     #[test]
     fn nearest_existing_reports_paths_without_ancestor_and_overlong_names() {
         let error = nearest_existing(Path::new("nurt-missing-relative/child"))
@@ -624,6 +638,7 @@ mod tests {
         assert_eq!(error.kind, FsErrorKind::NameTooLong);
     }
 
+    /// Covers the case: the paths of one mount share one description.
     #[test]
     fn the_paths_of_one_mount_share_one_description() {
         let dir = tempfile::tempdir().expect("directory");
@@ -639,6 +654,7 @@ mod tests {
         assert!(kept <= 1, "{kept} descriptions");
     }
 
+    /// Covers the case: a dangling symbolic link belongs to the volume of its directory.
     #[test]
     fn a_dangling_symbolic_link_belongs_to_the_volume_of_its_directory() {
         let dir = tempfile::tempdir().expect("directory");
@@ -656,6 +672,7 @@ mod tests {
         assert_eq!(of_link.id, own.id);
     }
 
+    /// Covers the case: finds mount by device without mount identifier.
     #[test]
     fn finds_mount_by_device_without_mount_identifier() {
         let dir = tempfile::tempdir().expect("directory");
@@ -668,6 +685,7 @@ mod tests {
         assert!(real.starts_with(mount), "{}", real.display());
     }
 
+    /// Covers the case: reports subvolume from statx when the kernel provides it.
     #[test]
     fn reports_subvolume_from_statx_when_the_kernel_provides_it() {
         let dir = tempfile::tempdir().expect("directory");

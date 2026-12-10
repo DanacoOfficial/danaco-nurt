@@ -98,6 +98,7 @@ impl VolumeCapabilities {
 /// assert_eq!(volume_kind("smbfs", 0, false), VolumeKind::Network);
 /// assert_eq!(volume_kind("exfat", MNT_LOCAL, true), VolumeKind::Removable);
 /// ```
+/// The example shows the use of `volume_kind`.
 #[must_use]
 pub fn volume_kind(fs_type: &str, mount_flags: u32, removable: bool) -> VolumeKind {
     if NETWORK_TYPES.contains(&fs_type) || mount_flags & MNT_LOCAL == 0 {
@@ -138,6 +139,7 @@ pub fn volume_kind(fs_type: &str, mount_flags: u32, removable: bool) -> VolumeKi
 /// let fat = volume_features("msdos", Some(false), None);
 /// assert!(!fat.durable_metadata && !fat.hardlink);
 /// ```
+/// The example shows the use of `volume_features`.
 #[must_use]
 pub fn volume_features(
     fs_type: &str,
@@ -176,6 +178,7 @@ pub fn volume_features(
 ///
 /// assert_eq!(statfs_name(b"apfs\0\0\0\0"), b"apfs");
 /// ```
+/// The example shows the use of `statfs_name`.
 #[must_use]
 pub fn statfs_name(field: &[u8]) -> &[u8] {
     let end = field
@@ -198,6 +201,7 @@ pub fn statfs_name(field: &[u8]) -> &[u8] {
 ///
 /// assert_eq!(device_number(-1), 0xffff_ffff);
 /// ```
+/// The example shows the use of `device_number`.
 #[must_use]
 pub fn device_number(raw: i32) -> u64 {
     u64::from(raw.cast_unsigned())
@@ -209,6 +213,7 @@ mod tests {
 
     const FULL_VALID: u32 = u32::MAX;
 
+    /// Builds the volume capabilities from the interface flags.
     fn caps(interfaces: u32) -> VolumeCapabilities {
         VolumeCapabilities {
             format: 0,
@@ -218,6 +223,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classifies file system types into volume kinds.
     #[test]
     fn classifies_file_system_types_into_volume_kinds() {
         let table: &[(&str, u32, bool, VolumeKind)] = &[
@@ -247,6 +253,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: gives apfs every preservation feature.
     #[test]
     fn gives_apfs_every_preservation_feature() {
         let features = volume_features("apfs", Some(false), None);
@@ -263,6 +270,7 @@ mod tests {
         assert!(!features.alternate_streams);
     }
 
+    /// Covers the case: gives hfs decomposed names without clones.
     #[test]
     fn gives_hfs_decomposed_names_without_clones() {
         let features = volume_features("hfs", None, None);
@@ -273,6 +281,7 @@ mod tests {
         assert!(features.durable_metadata);
     }
 
+    /// Covers the case: denies durable metadata and links on fat.
     #[test]
     fn denies_durable_metadata_and_links_on_fat() {
         for fs_type in ["msdos", "exfat"] {
@@ -284,6 +293,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: lets reported capabilities override type defaults.
     #[test]
     fn lets_reported_capabilities_override_type_defaults() {
         let hfs_with_swap = volume_features(
@@ -300,6 +310,7 @@ mod tests {
         assert!(!apfs_without_clone.exchange);
     }
 
+    /// Covers the case: ignores capabilities outside valid mask.
     #[test]
     fn ignores_capabilities_outside_valid_mask() {
         let reported = VolumeCapabilities {
@@ -313,6 +324,7 @@ mod tests {
         assert!(!features.case_sensitive);
     }
 
+    /// Covers the case: takes case sensitivity from pathconf then capabilities.
     #[test]
     fn takes_case_sensitivity_from_pathconf_then_capabilities() {
         let reported = VolumeCapabilities {
@@ -326,6 +338,7 @@ mod tests {
         assert!(volume_features("apfs", Some(true), None).case_sensitive);
     }
 
+    /// Covers the case: reads nul terminated statfs names.
     #[test]
     fn reads_nul_terminated_statfs_names() {
         assert_eq!(statfs_name(b"apfs\0\0\0\0"), b"apfs");
@@ -333,6 +346,7 @@ mod tests {
         assert_eq!(statfs_name(b"\0apfs"), b"");
     }
 
+    /// Covers the case: widens device numbers without sign extension.
     #[test]
     fn widens_device_numbers_without_sign_extension() {
         assert_eq!(device_number(16_777_220), 16_777_220);

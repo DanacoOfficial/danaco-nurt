@@ -107,6 +107,7 @@ pub const MODE_WRITE_BITS: u32 = 0o222;
 /// assert_eq!(filetime_to_unix_ns(UNIX_EPOCH_TICKS), 0);
 /// assert_eq!(filetime_to_unix_ns(UNIX_EPOCH_TICKS + 1), 100);
 /// ```
+/// The example shows the use of `filetime_to_unix_ns`.
 #[must_use]
 pub fn filetime_to_unix_ns(ticks: i64) -> i64 {
     let nanos = (i128::from(ticks) - i128::from(UNIX_EPOCH_TICKS)) * i128::from(NANOS_PER_TICK);

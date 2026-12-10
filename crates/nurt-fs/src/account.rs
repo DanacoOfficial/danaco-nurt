@@ -106,6 +106,7 @@ struct FsIdentity {
 
 #[cfg(target_os = "linux")]
 impl FsIdentity {
+    /// Switches the file system identity of the thread to the user and the group and returns the guard.
     fn enter(uid: u32, gid: u32) -> Self {
         // SAFETY: `setfsgid` and `setfsuid` take plain numbers, have no
         // memory effects and return the previous value.
@@ -123,6 +124,7 @@ impl FsIdentity {
 
 #[cfg(target_os = "linux")]
 impl Drop for FsIdentity {
+    /// Restores the previous file system identity when the guard is dropped.
     fn drop(&mut self) {
         if let Some((uid, gid)) = self.previous.take() {
             // SAFETY: plain numbers, no memory effects.
@@ -142,6 +144,7 @@ pub fn as_account<T>(identity: &AccountIdentity, f: impl FnOnce() -> T) -> T {
 }
 
 impl AccountIdentity {
+    /// Returns the owner that the account describes.
     fn owner(&self) -> Owner<'_> {
         Owner {
             uid: self.uid,
@@ -249,6 +252,7 @@ pub struct AccountFs {
 }
 
 impl std::fmt::Debug for AccountFs {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountFs")
             .field("identity", &self.identity)
@@ -263,6 +267,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Longest hint of a temporary name, in bytes.
 const TEMP_HINT_MAX: usize = 200;
 
+/// Builds the name of a temporary file from the hint.
 fn temp_name(hint: &str) -> String {
     let mut keep = hint.len().min(TEMP_HINT_MAX);
     while !hint.is_char_boundary(keep) {
@@ -303,6 +308,7 @@ impl AccountFs {
         self
     }
 
+    /// Returns whether the path belongs to the account.
     fn mine(&self, path: &AbsPath) -> bool {
         is_account_path(&self.identity, path)
     }
@@ -333,10 +339,12 @@ impl AccountFs {
         }
     }
 
+    /// Returns whether the path is accessed through descriptors.
     fn secure(&self, path: &AbsPath) -> bool {
         self.mode == Mode::Descriptors && self.mine(path)
     }
 
+    /// Returns the owner of the identity.
     fn owner(&self) -> Owner<'_> {
         Owner {
             uid: self.identity.uid,
@@ -417,6 +425,7 @@ impl AccountFs {
         }))
     }
 
+    /// Builds the error that reports an unsupported operation on the path.
     fn unsupported(op: &str, path: &AbsPath) -> FsError {
         FsError::new(FsErrorKind::Unsupported, op, Some(path.as_path()))
     }
@@ -467,6 +476,7 @@ impl AccountFs {
         }
     }
 
+    /// Returns the extended metadata of the path through descriptors.
     fn secure_extended_metadata(&self, op: &str, path: &AbsPath) -> FsResult<ExtendedMeta> {
         let (dir, name) = self.parent_of(op, path)?;
         let basic = entry_meta(&dir, &name, op, path.as_path())?;
@@ -521,6 +531,7 @@ impl AccountFs {
             .map_err(|error| rename_error(&error, op, from, to))
     }
 
+    /// Locks the path through descriptors with the timeout.
     fn secure_lock(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         const OP: &str = "lock_exclusive";
         let (dir, name) = self.parent_of(OP, path)?;
@@ -573,6 +584,7 @@ impl AccountFs {
         Ok(total)
     }
 
+    /// Writes the content of the path to the handle as the account.
     fn write_as_account(
         &self,
         path: &AbsPath,
@@ -590,6 +602,7 @@ impl AccountFs {
         }
     }
 
+    /// Synchronizes the handle of the path as the account.
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     fn sync_as_account(&self, path: &AbsPath, to: &mut dyn WriteHandle) -> FsResult<()> {
         match self.mode {
@@ -690,18 +703,21 @@ struct FdReader {
 }
 
 impl Read for FdReader {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         self.file.read(buf)
     }
 }
 
 impl Seek for FdReader {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl ReadHandle for FdReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         fd_meta(self.file.as_fd(), "meta", self.path.as_path())
     }
@@ -714,6 +730,7 @@ struct FdLock {
 }
 
 impl FileLock for FdLock {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
@@ -728,34 +745,41 @@ struct AccountHandle {
 }
 
 impl Write for AccountHandle {
+    /// Writes the buffer to the inner handle.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.inner.write(buf)
     }
 
+    /// Flushes the inner handle.
     fn flush(&mut self) -> std::io::Result<()> {
         self.inner.flush()
     }
 }
 
 impl Seek for AccountHandle {
+    /// Moves the position of the inner handle.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.inner.seek(pos)
     }
 }
 
 impl WriteHandle for AccountHandle {
+    /// Returns the path of the inner handle.
     fn path(&self) -> &AbsPath {
         self.inner.path()
     }
 
+    /// Synchronizes the inner handle with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         self.inner.sync(durability)
     }
 
+    /// Sets the length of the inner handle.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.inner.set_length(length)
     }
 
+    /// Applies the extended metadata to the inner handle.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut owned = meta.clone();
         owned.basic.uid = Some(self.uid);
@@ -771,26 +795,31 @@ struct FdWriter {
 }
 
 impl Write for FdWriter {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> std::io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for FdWriter {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl WriteHandle for FdWriter {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the file with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         let result = match durability {
             Durability::Data => self.file.sync_data(),
@@ -799,6 +828,7 @@ impl WriteHandle for FdWriter {
         result.map_err(|error| io_error(&error, "sync", self.path.as_path()))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.file
             .set_len(length)
@@ -815,6 +845,7 @@ impl WriteHandle for FdWriter {
 }
 
 impl Fs for AccountFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         if self.secure(path) {
             return self.secure_metadata("metadata", path);
@@ -822,6 +853,7 @@ impl Fs for AccountFs {
         self.at("metadata", path, || self.inner.metadata(path, follow))
     }
 
+    /// Returns the special node at the path when it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         if self.secure(path) {
             return match self.secure_metadata("special_node", path)?.kind {
@@ -832,6 +864,7 @@ impl Fs for AccountFs {
         self.at("special_node", path, || self.inner.special_node(path))
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         if self.secure(path) {
             return self.secure_extended_metadata("extended_metadata", path);
@@ -841,6 +874,7 @@ impl Fs for AccountFs {
         })
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         if self.secure(path) {
             return self.secure_open_read("open_read", path);
@@ -848,12 +882,14 @@ impl Fs for AccountFs {
         self.at("open_read", path, || self.inner.open_read(path))
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.at("open_stream_read", path, || {
             self.inner.open_stream_read(path, stream)
         })
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -876,6 +912,7 @@ impl Fs for AccountFs {
         self.at("read_dir", path, || self.inner.read_dir(path))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("read_link", path)?;
@@ -890,6 +927,7 @@ impl Fs for AccountFs {
         self.at("read_link", path, || self.inner.read_link(path))
     }
 
+    /// Returns the real path of the path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         if self.secure(path) {
             return match self.secure_metadata("real_path", path)?.kind {
@@ -904,6 +942,7 @@ impl Fs for AccountFs {
         self.at("real_path", path, || self.inner.real_path(path))
     }
 
+    /// Returns the content hash of the file at the path.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         if self.secure(path) {
             let mut handle = self.secure_open_read("content_hash", path)?;
@@ -922,18 +961,22 @@ impl Fs for AccountFs {
         self.at("content_hash", path, || self.inner.content_hash(path))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         self.inner.volume(path)
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         self.inner.space(volume)
     }
 
+    /// Returns the key of the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.inner.path_key(path)
     }
 
+    /// Returns the holders of the path.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.inner.holders(path)
     }
@@ -1005,6 +1048,7 @@ fn os_error(code: i32, op: &str, path: &Path) -> FsError {
 const COPY_BLOCK: usize = 256 * 1024;
 
 impl FsWrite for AccountFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         scope: &TxScope,
@@ -1029,6 +1073,7 @@ impl FsWrite for AccountFs {
         .map(|handle| self.kept_by_account(dir, handle))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         if self.secure(path) {
             return self.create_secure("create_new", path);
@@ -1037,6 +1082,7 @@ impl FsWrite for AccountFs {
             .map(|handle| self.kept_by_account(path, handle))
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("open_in_place", path)?;
@@ -1053,6 +1099,7 @@ impl FsWrite for AccountFs {
         .map(|handle| self.kept_by_account(path, handle))
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         scope: &TxScope,
@@ -1064,6 +1111,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         scope: &TxScope,
@@ -1091,6 +1139,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         if self.secure(a) && self.secure(b) {
             return self.secure_rename("exchange", a, b, RenameHow::Exchange);
@@ -1104,6 +1153,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         scope: &TxScope,
@@ -1130,6 +1180,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         if self.secure(existing) && self.secure(new) {
             let (from_dir, from_name) = self.parent_of("hard_link", existing)?;
@@ -1148,6 +1199,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Clones the file.
     fn clone_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         match (self.mine(src), self.mine(dst)) {
             (true, true) if self.mode == Mode::Descriptors => {
@@ -1161,6 +1213,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Copies the file and returns the number of copied bytes.
     fn copy_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         match (self.mine(src), self.mine(dst)) {
             (true, true) if self.mode != Mode::Descriptors => self.at("copy_file", src, || {
@@ -1171,6 +1224,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Removes the file.
     fn remove_file(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("remove_file", path)?;
@@ -1180,6 +1234,7 @@ impl FsWrite for AccountFs {
         self.at("remove_file", path, || self.inner.remove_file(scope, path))
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("remove_dir", path)?;
@@ -1189,6 +1244,7 @@ impl FsWrite for AccountFs {
         self.at("remove_dir", path, || self.inner.remove_dir(scope, path))
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         scope: &TxScope,
@@ -1229,6 +1285,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the special node at the path.
     fn create_node(
         &self,
         scope: &TxScope,
@@ -1255,6 +1312,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the link to the target.
     fn create_link(
         &self,
         scope: &TxScope,
@@ -1275,6 +1333,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         if self.secure(path) {
             let file = self.secure_meta_file("set_meta", path)?;
@@ -1285,6 +1344,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         scope: &TxScope,
@@ -1300,6 +1360,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("truncate", path)?;
@@ -1312,6 +1373,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Synchronizes the directory.
     fn sync_dir(&self, scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         if self.secure(dir) {
             let handle = File::from(self.secure_dir("sync_dir", dir.as_path())?);
@@ -1322,6 +1384,7 @@ impl FsWrite for AccountFs {
         self.at("sync_dir", dir, || self.inner.sync_dir(scope, dir))
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         if self.secure(path) {
             return self.secure_lock(path, timeout);
@@ -1331,6 +1394,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Locks the path exclusively when no other process holds it.
     fn lock_exclusive_without_holders(
         &self,
         path: &AbsPath,
@@ -1344,6 +1408,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             return self.secure_metadata("mark_hidden", path).map(drop);
@@ -1356,6 +1421,7 @@ impl FsWrite for AccountFs {
 mod tests {
     use super::*;
 
+    /// Builds the account identity used by the tests.
     fn identity() -> AccountIdentity {
         AccountIdentity {
             uid: 1000,
@@ -1371,40 +1437,48 @@ mod tests {
     }
 
     impl Write for Recording {
+        /// Accepts the buffer without storing it.
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             Ok(buf.len())
         }
 
+        /// Flushes the handle, which has no effect.
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
 
     impl Seek for Recording {
+        /// Accepts the position and returns zero.
         fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
             Ok(0)
         }
     }
 
     impl WriteHandle for Recording {
+        /// Returns the path of the handle.
         fn path(&self) -> &AbsPath {
             &self.path
         }
 
+        /// Accepts the synchronization, which has no effect.
         fn sync(&mut self, _durability: Durability) -> FsResult<()> {
             Ok(())
         }
 
+        /// Accepts the length, which has no effect.
         fn set_length(&mut self, _length: u64) -> FsResult<()> {
             Ok(())
         }
 
+        /// Records the applied extended metadata.
         fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
             self.applied.lock().unwrap().push(meta.clone());
             Ok(MetaTransferReport::default())
         }
     }
 
+    /// Covers the case: metadata applied to a file of the account keeps the account as owner.
     #[test]
     fn metadata_applied_to_a_file_of_the_account_keeps_the_account_as_owner() {
         let applied = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -1468,6 +1542,7 @@ mod tests {
         )
     }
 
+    /// Changes the owner of the path to the user and the group.
     fn chown(path: &Path, uid: u32, gid: u32) {
         let text = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
         // SAFETY: `text` is a valid C string that lives through the call.
@@ -1525,6 +1600,7 @@ mod tests {
         }
     }
 
+    /// Builds the file system of the account that uses descriptors.
     fn descriptor_fs(state: &Path) -> AccountFs {
         AccountFs::new(crate::system_fs(), own_identity(state)).with_descriptors()
     }
@@ -1594,6 +1670,7 @@ mod tests {
         assert!(!outside.join("planted").exists());
     }
 
+    /// Covers the case: descriptors leave paths of targets to the inner file system.
     #[test]
     fn descriptors_leave_paths_of_targets_to_the_inner_file_system() {
         let dir = tempfile::tempdir().unwrap();
@@ -1650,6 +1727,7 @@ mod tests {
         assert!(!outside.join("planted").exists());
     }
 
+    /// Covers the case: the state areas are ensured and nothing is handed over in a tree of the account.
     #[test]
     fn the_state_areas_are_ensured_and_nothing_is_handed_over_in_a_tree_of_the_account() {
         let dir = tempfile::tempdir().unwrap();
@@ -1663,6 +1741,7 @@ mod tests {
         assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
+    /// Covers the case: what the administrator wrote below the state directory is given to the account.
     #[test]
     #[ignore = "needs root"]
     fn what_the_administrator_wrote_below_the_state_directory_is_given_to_the_account() {
@@ -1752,6 +1831,7 @@ mod tests {
         (descriptor_fs(&state), file, outside, ops)
     }
 
+    /// Checks that the files outside the account are untouched.
     fn untouched(outside: &Path) {
         for name in ["file", "other", "tree/leaf"] {
             assert_eq!(std::fs::read(outside.join(name)).unwrap(), b"outside");
@@ -1915,10 +1995,12 @@ mod tests {
 
     const ATTRIBUTE: &str = "user.nurt-account-test";
 
+    /// Returns the value of the test attribute of the path when it is set.
     fn attribute_of(path: &Path) -> Option<Vec<u8>> {
         xattr::get(path, ATTRIBUTE).ok().flatten()
     }
 
+    /// Covers the case: descriptors change metadata and restore it on the open entry.
     #[test]
     fn descriptors_change_metadata_and_restore_it_on_the_open_entry() {
         let root = tempfile::tempdir().unwrap();
@@ -1969,6 +2051,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: descriptors make a named pipe with the requested mode.
     #[test]
     fn descriptors_make_a_named_pipe_with_the_requested_mode() {
         let root = tempfile::tempdir().unwrap();

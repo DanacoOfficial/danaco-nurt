@@ -38,6 +38,7 @@ pub const NAME_MAX_BYTES: usize = 255;
 /// assert_eq!(temp_name(".nurt-tmp-7-1", 0x1f, 2).as_deref(), Some(".nurt-tmp-7-1.1f.2"));
 /// assert_eq!(temp_name("a/b", 1, 1), None);
 /// ```
+/// The example shows the use of `temp_name`.
 #[must_use]
 pub fn temp_name(hint: &str, pid: u32, counter: u64) -> Option<String> {
     let invalid = hint.is_empty() || hint == "." || hint == ".." || hint.contains(['/', '\0']);
@@ -67,6 +68,7 @@ mod tests {
     /// Log directory name used on macOS volumes.
     const TRASH_DIR: &str = ".nurt.noindex";
 
+    /// Covers the case: derives unique names from hint pid and counter.
     #[test]
     fn derives_unique_names_from_hint_pid_and_counter() {
         let first = temp_name("data.json", 100, 1).unwrap();
@@ -77,6 +79,7 @@ mod tests {
         assert_ne!(first, other_process);
     }
 
+    /// Covers the case: rejects hints that are not single names.
     #[test]
     fn rejects_hints_that_are_not_single_names() {
         for hint in ["", ".", "..", "dir/name", "nul\0name"] {
@@ -84,6 +87,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: shortens long hint at character boundary.
     #[test]
     fn shortens_long_hint_at_character_boundary() {
         let hint = "\u{e9}".repeat(200);
@@ -106,6 +110,7 @@ mod tests {
         assert!(log.parent().unwrap().join_name(&temp).is_ok());
     }
 
+    /// Covers the case: keys noindex directory case insensitively on default volumes.
     #[test]
     fn keys_noindex_directory_case_insensitively_on_default_volumes() {
         let stored = Path::new("/Volumes/data/.nurt.noindex/blobs");
@@ -120,6 +125,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keys decomposed and composed names equally.
     #[test]
     fn keys_decomposed_and_composed_names_equally() {
         let composed = OsStr::new("caf\u{e9}.noindex");

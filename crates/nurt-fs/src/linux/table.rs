@@ -168,6 +168,7 @@ const MAGIC_TYPES: &[(u64, &str)] = &[
 /// assert_eq!(volume_kind("fuse.sshfs", b"user@host:/home/user", false), VolumeKind::Network);
 /// assert_eq!(volume_kind("ext4", b"/dev/sdb1", true), VolumeKind::Removable);
 /// ```
+/// The example shows the use of `volume_kind`.
 #[must_use]
 pub fn volume_kind(fs_type: &str, source: &[u8], removable: bool) -> VolumeKind {
     if is_network(fs_type, source) {
@@ -205,6 +206,7 @@ pub fn volume_kind(fs_type: &str, source: &[u8], removable: bool) -> VolumeKind 
 /// let fat = features_for("vfat", VolumeKind::Removable, &[]);
 /// assert!(!fat.hardlink && !fat.durable_metadata && !fat.case_sensitive);
 /// ```
+/// The example shows the use of `features_for`.
 #[must_use]
 pub fn features_for(fs_type: &str, kind: VolumeKind, super_options: &[Vec<u8>]) -> FsFeatures {
     let has_option = |name: &str| super_options.iter().any(|option| option == name.as_bytes());
@@ -249,6 +251,7 @@ pub fn features_for(fs_type: &str, kind: VolumeKind, super_options: &[Vec<u8>]) 
 /// assert_eq!(fs_type_from_magic(0x0102_1994), Some("tmpfs"));
 /// assert_eq!(fs_type_from_magic(1), None);
 /// ```
+/// The example shows the use of `fs_type_from_magic`.
 #[must_use]
 pub fn fs_type_from_magic(magic: u64) -> Option<&'static str> {
     MAGIC_TYPES
@@ -257,6 +260,7 @@ pub fn fs_type_from_magic(magic: u64) -> Option<&'static str> {
         .map(|(_, name)| *name)
 }
 
+/// Returns whether the file system type is a network file system.
 fn is_network(fs_type: &str, source: &[u8]) -> bool {
     if NETWORK_TYPES.contains(&fs_type) {
         return true;

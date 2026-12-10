@@ -32,24 +32,28 @@ pub(super) struct MacosReadHandle {
 }
 
 impl MacosReadHandle {
+    /// Creates the read handle from the file and the path.
     pub(super) fn new(file: File, path: AbsPath) -> Self {
         Self { file, path }
     }
 }
 
 impl Read for MacosReadHandle {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
     }
 }
 
 impl Seek for MacosReadHandle {
+    /// Moves the position of the file.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.file.seek(position)
     }
 }
 
 impl ReadHandle for MacosReadHandle {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         stat_fd(self.file.as_fd(), "meta", self.path.as_path()).map(|stat| file_meta(&stat))
     }
@@ -63,28 +67,33 @@ pub(super) struct MacosWriteHandle {
 }
 
 impl MacosWriteHandle {
+    /// Creates the write handle from the file and the path.
     pub(super) fn new(file: File, path: AbsPath) -> Self {
         Self { file, path }
     }
 }
 
 impl Write for MacosWriteHandle {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for MacosWriteHandle {
+    /// Moves the position of the file.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.file.seek(position)
     }
 }
 
 impl WriteHandle for MacosWriteHandle {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
@@ -97,6 +106,7 @@ impl WriteHandle for MacosWriteHandle {
         full_sync(&self.file, durability, &self.path)
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         retry(|| rustix::fs::ftruncate(&self.file, length)).map_err(|errno| {
             sys_error(
@@ -108,6 +118,7 @@ impl WriteHandle for MacosWriteHandle {
         })
     }
 
+    /// Applies the extended metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         apply_extended(&self.file, meta, self.path.as_path())
     }
@@ -136,12 +147,14 @@ pub(super) struct MacosLock {
 }
 
 impl MacosLock {
+    /// Creates the lock from the file and the path.
     pub(super) fn new(file: File, path: AbsPath) -> Self {
         Self { _file: file, path }
     }
 }
 
 impl FileLock for MacosLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.path
     }

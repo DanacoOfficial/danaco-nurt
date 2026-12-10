@@ -183,6 +183,7 @@ pub fn is_unsupported_request(code: u32) -> bool {
 /// assert_eq!(error.kind, FsErrorKind::InUse);
 /// assert_eq!(error.os_code, Some(32));
 /// ```
+/// The example shows the use of `os_error`.
 #[must_use]
 pub fn os_error(code: u32, op: &str, path: Option<&Path>) -> FsError {
     let mut error = FsError::new(error_kind(code), op, path);
@@ -274,6 +275,7 @@ mod verify {
 mod tests {
     use super::*;
 
+    /// Covers the case: maps every documented code to its kind.
     #[test]
     fn maps_every_documented_code_to_its_kind() {
         let table = [
@@ -315,6 +317,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps raw code and context.
     #[test]
     fn keeps_raw_code_and_context() {
         let error = os_error(
@@ -329,6 +332,7 @@ mod tests {
         assert!(error.holders.is_empty());
     }
 
+    /// Covers the case: recognises sharing conflicts and unsupported requests.
     #[test]
     fn recognises_sharing_conflicts_and_unsupported_requests() {
         assert!(is_sharing_conflict(ERROR_SHARING_VIOLATION));
@@ -342,6 +346,7 @@ mod tests {
         assert!(!is_unsupported_request(ERROR_ACCESS_DENIED));
     }
 
+    /// Covers the case: converts io errors by raw code first.
     #[test]
     fn converts_io_errors_by_raw_code_first() {
         let raw = io::Error::from_raw_os_error(5);
@@ -350,6 +355,7 @@ mod tests {
         assert_eq!(error.os_code, Some(5));
     }
 
+    /// Covers the case: converts io errors without raw code by kind.
     #[test]
     fn converts_io_errors_without_raw_code_by_kind() {
         let table = [
