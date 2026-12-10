@@ -10,13 +10,12 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 
-name: Build the macOS archives
+name: Build the release archives
 
-# Builds the archives for macOS of the release v<version> on macOS runners and keeps them
-# as artifacts for seven days. The workflow holds no secret and signs nothing: the key of the
-# release stays on the server of the release, where the release command downloads the
-# artifacts, adds the archives to checksums.txt, signs it and uploads the files to the
-# GitHub release. The other archives are built on that server by tools/release/build-release.sh.
+# Builds the archives of the release v<version> for macOS, Linux and Windows on GitHub
+# runners and keeps them as artifacts for seven days. The workflow holds no secret and signs
+# nothing: the key of the release stays on the server of the release, where the artifacts are
+# downloaded, listed in checksums.txt, which is signed there, and uploaded to the GitHub release.
 
 on:
   workflow_dispatch:
@@ -25,12 +24,17 @@ on:
         description: Release version, for example 1.0.0
         required: true
         type: string
+      tag:
+        description: Tag to build, when it is not v<version>
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
-  group: macos-${{ inputs.version }}
+  group: release-archives-${{ inputs.version }}
   cancel-in-progress: false
 
 jobs:
@@ -64,7 +68,7 @@ jobs:
           esac
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: v${{ inputs.version }}
+          ref: ${{ inputs.tag || format('v{0}', inputs.version) }}
           fetch-depth: 0
       - name: Install the toolchain and the macOS target
         run: |
@@ -113,6 +117,199 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: macos-archive-${{ matrix.target }}
+          path: archives
+          retention-days: 7
+
+  linux:
+    name: Build the Linux archives (${{ matrix.target }})
+    # Builds nurt-<version>-<target>.tar.gz and nurt-lib-<version>-<target>.tar.gz of a
+    # Linux target from the tag v<version> on a runner of the same architecture. The musl
+    # targets are compiled with zig cc through the wrappers of packaging/release, as
+    # tools/release/build-release.sh does on the server of the release.
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            runner: ubuntu-latest
+            zig: x86_64
+            cc: ''
+            linker: 'false'
+          - target: x86_64-unknown-linux-musl
+            runner: ubuntu-latest
+            zig: x86_64
+            cc: zig-cc-musl.sh
+            linker: 'false'
+          - target: aarch64-unknown-linux-gnu
+            runner: ubuntu-24.04-arm
+            zig: aarch64
+            cc: ''
+            linker: 'false'
+          - target: aarch64-unknown-linux-musl
+            runner: ubuntu-24.04-arm
+            zig: aarch64
+            cc: zig-cc-aarch64-linux-musl.sh
+            linker: 'true'
+    env:
+      LINUX_TARGET: ${{ matrix.target }}
+      ZIG_VERSION: 0.16.0
+    steps:
+      - name: Validate the release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || format('v{0}', inputs.version) }}
+          fetch-depth: 0
+      - name: Install the toolchain and the target
+        run: |
+          rustup toolchain install
+          rustup target add "$LINUX_TARGET"
+          rustup component add llvm-tools
+      - name: Install zig
+        if: matrix.cc != ''
+        run: |
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/zig.tar.xz" \
+            "https://ziglang.org/download/$ZIG_VERSION/zig-${{ matrix.zig }}-linux-$ZIG_VERSION.tar.xz"
+          mkdir -p "$RUNNER_TEMP/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP/zig" --strip-components=1
+          echo "ZIG=$RUNNER_TEMP/zig/zig" >> "$GITHUB_ENV"
+      - name: Build the executable and the library
+        env:
+          TARGET_CC: ${{ matrix.cc }}
+          TARGET_LINKER: ${{ matrix.linker }}
+        run: |
+          if [ -n "$TARGET_CC" ]; then
+            # aws-lc-sys keeps only the file name of CC and looks it up in PATH.
+            export PATH="$PWD/packaging/release:$PATH"
+            name="${LINUX_TARGET//-/_}"
+            upper="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
+            export "CC_$name=$PWD/packaging/release/$TARGET_CC"
+            export "CFLAGS_$name=-fno-sanitize=undefined"
+            if [ "$TARGET_LINKER" = "true" ]; then
+              export "AR_$name=$PWD/packaging/release/zig-ar.sh"
+              export "CARGO_TARGET_${upper}_LINKER=$PWD/packaging/release/$TARGET_CC"
+            fi
+          fi
+          cargo build --release --locked --target "$LINUX_TARGET" -p nurt-cli
+          cargo build --profile library --locked --target "$LINUX_TARGET" -p nurt-ffi
+      - name: Generate the manual pages, the completions and the documentation site
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          date_text="$(python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d", time.gmtime(int(sys.argv[1]))))' "$SOURCE_DATE_EPOCH")"
+          cargo run --release --locked -p nurt-docgen -- man --root . --out work/man --date "$date_text" --version "${{ inputs.version }}"
+          cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
+          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
+      - name: Select the library
+        # The static library of a musl target is copied without the debug information and
+        # the LLVM bitcode, as tools/release/build-release.sh does.
+        run: |
+          mkdir -p work/lib
+          case "$LINUX_TARGET" in
+            *-musl)
+              host="$(rustc -vV | sed -n 's/^host: //p')"
+              objcopy_tool="$(rustc --print sysroot)/lib/rustlib/$host/bin/rust-objcopy"
+              cp "target/$LINUX_TARGET/library/libnurt_ffi.a" work/lib/libnurt_ffi.a
+              "$objcopy_tool" --strip-debug --remove-section=.llvmbc --remove-section=.llvmcmd work/lib/libnurt_ffi.a
+              echo "LIBRARY_FILE=work/lib/libnurt_ffi.a" >> "$GITHUB_ENV" ;;
+            *)
+              echo "LIBRARY_FILE=target/$LINUX_TARGET/library/libnurt_ffi.so" >> "$GITHUB_ENV" ;;
+          esac
+      - name: Pack the archives
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
+          python3 -I packaging/release/pack.py --root . --version "${{ inputs.version }}" \
+            --target "$LINUX_TARGET" --binary "target/$LINUX_TARGET/release/nurt" \
+            --library "$LIBRARY_FILE" \
+            --man work/man --completions work/completions --site work/site --output archives
+      - name: Check the archives
+        run: |
+          mkdir -p checked
+          tar -xzf "archives/nurt-${{ inputs.version }}-$LINUX_TARGET.tar.gz" -C checked --strip-components=1
+          test -f "archives/nurt-lib-${{ inputs.version }}-$LINUX_TARGET.tar.gz"
+          checked/nurt version
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: linux-archive-${{ matrix.target }}
+          path: archives
+          retention-days: 7
+
+  windows:
+    name: Build the Windows archives (${{ matrix.target }})
+    # Builds nurt-<version>-<target>.zip, nurt-lib-<version>-<target>.zip and the setup
+    # wizard nurt-<version>-<target>-setup.exe of a Windows target from the tag v<version>.
+    # The ARM64 target is compiled on the x64 runner with the ARM64 tools of MSVC.
+    runs-on: windows-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [x86_64-pc-windows-msvc, aarch64-pc-windows-msvc]
+    defaults:
+      run:
+        shell: bash
+    env:
+      WINDOWS_TARGET: ${{ matrix.target }}
+    steps:
+      - name: Validate the release version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          case "$VERSION" in
+            '' | *[!0-9A-Za-z.-]*) echo "invalid version: $VERSION" >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.tag || format('v{0}', inputs.version) }}
+          fetch-depth: 0
+      - name: Install the toolchain and the target
+        run: |
+          rustup toolchain install
+          rustup target add "$WINDOWS_TARGET"
+      - name: Build the executable and the library
+        env:
+          NURT_REQUIRE_RESOURCES: '1'
+        run: |
+          cargo build --release --locked --target "$WINDOWS_TARGET" -p nurt-cli
+          cargo build --profile library --locked --target "$WINDOWS_TARGET" -p nurt-ffi
+      - name: Generate the completions and the documentation site
+        run: |
+          cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
+          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.version }}"
+      - name: Pack the archives
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
+          python -I packaging/release/pack.py --root . --version "${{ inputs.version }}" \
+            --target "$WINDOWS_TARGET" --binary "target/$WINDOWS_TARGET/release/nurt.exe" \
+            --library "target/$WINDOWS_TARGET/library/nurt_ffi.dll" \
+            --completions work/completions --site work/site --output archives
+      - name: Build the setup wizard
+        run: |
+          archive="archives/nurt-${{ inputs.version }}-$WINDOWS_TARGET.zip"
+          sum="$(sha256sum "$archive" | cut -d ' ' -f 1)"
+          NURT_SETUP_PAYLOAD="$(cygpath -w "$PWD/$archive")" NURT_SETUP_PAYLOAD_SHA256="$sum" \
+            CARGO_TARGET_DIR="$(cygpath -w "$PWD/target")" \
+            cargo build --release --locked --manifest-path packaging/windows-installer/Cargo.toml --target "$WINDOWS_TARGET"
+          cp "target/$WINDOWS_TARGET/release/nurt-setup.exe" "archives/nurt-${{ inputs.version }}-$WINDOWS_TARGET-setup.exe"
+      - name: Check the archives
+        run: |
+          test -f "archives/nurt-lib-${{ inputs.version }}-$WINDOWS_TARGET.zip"
+          if [ "$WINDOWS_TARGET" = "x86_64-pc-windows-msvc" ]; then
+            mkdir -p checked
+            unzip -q "archives/nurt-${{ inputs.version }}-$WINDOWS_TARGET.zip" -d checked
+            "$(find checked -name nurt.exe | head -n 1)" version
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: windows-archive-${{ matrix.target }}
           path: archives
           retention-days: 7
 

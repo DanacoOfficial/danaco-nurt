@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -24,6 +24,16 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Bash is disconnected from Nurt: the new key `run.allow_bash` (default
+  `false`) decides whether `run` and `exec` may start bash (`bash`, `rbash`).
+  With `false`, a program that is one `run` of a bash line
+  (`run ["bash", "-c", "…"]`, `run "…" shell: "bash"`) runs as the translation
+  of the line into a program of Nurt, without bash, and the report carries
+  `corrected` and `ran`; a line without a single translation fails with
+  `E_UNSUPPORTED` and the problem `bash_disconnected`. Any other command that
+  starts bash, directly or through `nohup`, `setsid`, `env`, `timeout`, `sudo`,
+  `xargs`, `find -exec` or as a word of the line of `sh -c`, is refused with the
+  problem `bash_disconnected`. Other shells are not affected.
 - PowerShell: `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with
   `-ComputerName` (item 17.2) use the PowerShell remoting protocol over WS-Management, as
   PowerShell does, instead of SSH: HTTPS (port 5986 unless `-Port` says another);
