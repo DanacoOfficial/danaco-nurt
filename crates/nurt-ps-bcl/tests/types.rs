@@ -1968,6 +1968,8 @@ fn fifteen_or(c: &mut TestContext) -> Value {
 
 #[path = "types/part_two.rs"]
 mod part_two;
+#[path = "types/part_three.rs"]
+mod part_three;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
