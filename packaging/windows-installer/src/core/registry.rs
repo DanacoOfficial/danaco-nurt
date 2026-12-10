@@ -20,20 +20,20 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{
-    HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
-    REG_QWORD, REG_SZ, RegType,
+    HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ, REG_QWORD,
+    REG_SZ, RegType,
 };
 use winreg::{RegKey, RegValue};
 
 use crate::model::{Layout, Scope};
+pub(crate) use crate::path_variable::{
+    environment_path, path_delete, path_insert, path_insert_front, read_path, write_path,
+};
 use crate::paths::expand_env;
 #[cfg(test)]
 pub(crate) use crate::registry_values::read_text;
 pub(crate) use crate::registry_values::{
     ValueRecord, inherit_previous, restore_value, value_state, write_text,
-};
-pub(crate) use crate::path_variable::{
-    environment_path, path_delete, path_insert, path_insert_front, write_path,
 };
 
 /// Key of the entry in "Installed apps".

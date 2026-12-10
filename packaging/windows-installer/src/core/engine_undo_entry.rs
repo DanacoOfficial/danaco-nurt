@@ -127,9 +127,18 @@ fn undo_set_path(
         registry::write_path(scope, previous).map_err(|error| error.to_string())
     } else {
         registry::path_delete(scope, entry)
-            .map(|_| ())
+            .and_then(|_| remove_empty_path(scope, previous))
             .map_err(|error| error.to_string())
     }
+}
+
+/// Removes `PATH` of the scope when it did not exist before the setup and Undo left it empty,
+/// so that the account is as it was before the setup.
+fn remove_empty_path(scope: Scope, previous: Option<&str>) -> std::io::Result<()> {
+    if previous.is_none() && registry::read_path(scope)?.is_some_and(|text| text.is_empty()) {
+        registry::write_path(scope, None)?;
+    }
+    Ok(())
 }
 
 /// Removes a file; a missing file is not an error.
