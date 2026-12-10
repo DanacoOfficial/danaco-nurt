@@ -125,7 +125,7 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
-| `--approve` | flag | off | Approve a change that reaches `scope.approve_targets` or `scope.approve_bytes` over the whole program; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it and confirms itself with `E_CONFIRM`. |
+| `--approve` | flag | off | Approve a change that reaches `scope.approve_targets` or `scope.approve_bytes` over the whole program; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it. |
 | `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
 | `--json` | flag | off | Same as `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format of the result. |

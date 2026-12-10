@@ -22,7 +22,8 @@
 //!
 //! Where a change writes does not matter: a change outside the project, also
 //! in a system directory, is recorded in the log and reversed by `undo`. The
-//! command `erase` is not judged here, it has its own confirmation.
+//! command `erase` is not judged here: it reports what it removed
+//! permanently, and an optional token binds it to a known set of targets.
 
 use nurt_contracts::envelope::Privilege;
 use nurt_contracts::stage::{ElevatedRun, ExecCtx};
