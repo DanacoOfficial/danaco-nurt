@@ -108,6 +108,7 @@ fn map_error(error: &zbus::Error, what: &str) -> NativeError {
     }
 }
 
+/// Converts the error of the bus to a native error.
 fn decode_error(what: &str, error: &zbus::Error) -> NativeError {
     NativeError::Failed(Error::new(
         ErrorCode::StageFailed,
@@ -168,6 +169,7 @@ impl Bus {
         }
     }
 
+    /// Returns the connection to the bus, opening it when needed.
     fn connection(&self) -> NativeResult<Connection> {
         let mut slot = self
             .connection
@@ -182,6 +184,7 @@ impl Bus {
         Ok(connection)
     }
 
+    /// Calls a method of the bus.
     fn call<B>(
         &self,
         destination: &str,
@@ -198,6 +201,7 @@ impl Bus {
             .map_err(|error| map_error(&error, method))
     }
 
+    /// Reads a property of an object of the bus.
     fn property(
         &self,
         destination: &str,
@@ -231,6 +235,7 @@ impl Bus {
         self.has_owner(RESOLVED)
     }
 
+    /// Returns the path of the object of the network link.
     fn link_path(&self, index: u32) -> NativeResult<OwnedObjectPath> {
         let index = i32::try_from(index)
             .map_err(|_| NativeError::unavailable("the index of the interface is too large"))?;
@@ -340,6 +345,7 @@ impl Bus {
             .map(drop)
     }
 
+    /// Calls a method of the login manager.
     fn logind<B>(&self, method: &str, body: &B) -> NativeResult<Message>
     where
         B: serde::Serialize + zbus::DynamicType,

@@ -54,6 +54,7 @@ pub(crate) fn target(name: &str) -> String {
     format!("group:{name}")
 }
 
+/// Plans the administration of a group.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let name = args::required(args, "name")?;
     let windows = sys.os() == Os::Windows;
@@ -69,6 +70,7 @@ pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     }
 }
 
+/// Plans the creation of the group.
 fn create(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     let gid = args::number(args, "gid", i64::from(u32::MAX) - 2)?;
     let system = args::flag(args, "system", false)?;
@@ -111,6 +113,7 @@ fn create(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     })
 }
 
+/// Plans the removal of the group.
 fn remove(sys: &dyn Sys, name: &str) -> Result<Plan> {
     let before = read(sys, name)?.ok_or_else(|| not_found(name))?;
     if before.gid == Some(0) {
@@ -131,6 +134,7 @@ fn remove(sys: &dyn Sys, name: &str) -> Result<Plan> {
     })
 }
 
+/// Plans the change of the membership of the group.
 fn membership(sys: &dyn Sys, name: &str, member: &str, add: bool) -> Result<Plan> {
     let before = read(sys, name)?.ok_or_else(|| not_found(name))?;
     let present = before.members.iter().any(|m| m == member);
@@ -180,6 +184,7 @@ fn membership(sys: &dyn Sys, name: &str, member: &str, add: bool) -> Result<Plan
     })
 }
 
+/// Builds the error of a group that does not exist.
 fn not_found(name: &str) -> Error {
     Error::new(ErrorCode::NotFound, format!("there is no group `{name}`"))
 }

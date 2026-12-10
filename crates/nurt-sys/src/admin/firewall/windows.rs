@@ -37,6 +37,7 @@ const PROFILES: [&str; 3] = ["Domain", "Private", "Public"];
 /// The registry key that holds the rules of the policy of the host.
 pub(crate) const POLICY_KEY: &str = "HKLM\\SYSTEM\\CurrentControlSet\\Services\\SharedAccess\\Parameters\\FirewallPolicy\\FirewallRules";
 
+/// Returns the profile of the zone of the rule.
 fn profile_of(rule: &Rule) -> Result<Option<&'static str>> {
     let Some(zone) = &rule.zone else {
         return Ok(None);
@@ -53,6 +54,7 @@ fn profile_of(rule: &Rule) -> Result<Option<&'static str>> {
         })
 }
 
+/// Checks that the label can be used in a command.
 fn check_label(label: &str) -> Result<()> {
     if label.contains('"') || label.chars().any(char::is_control) {
         return Err(Error::new(
@@ -133,6 +135,7 @@ struct PolicyRule {
     name: String,
 }
 
+/// Parses the value of a rule of the policy.
 fn policy_rule(value: &str) -> Option<PolicyRule> {
     let mut parts = value.split('|');
     let version = parts.next()?;
@@ -196,6 +199,7 @@ pub(crate) fn parse_list(text: &str) -> Vec<Listed> {
     listed
 }
 
+/// Converts a rule of another origin to a rule.
 fn foreign_rule(item: &PolicyRule) -> Option<Rule> {
     let protocol = match item.protocol? {
         6 => Protocol::Tcp,
@@ -234,24 +238,29 @@ fn foreign_rule(item: &PolicyRule) -> Option<Rule> {
 }
 
 impl Backend for WindowsFirewall {
+    /// Returns the name of the backend.
     fn name(&self) -> &'static str {
         "windows"
     }
 
+    /// Normalizes the rule for the backend.
     fn normalize(&self, _tool: &Tool<'_>, rule: &mut Rule) -> Result<()> {
         profile_of(rule).map(|_| ())
     }
 
+    /// Lists the rules of the backend.
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
         let output = tool.ok(&Call::new("reg", &["query", POLICY_KEY]))?;
         Ok(parse_list(&output.stdout))
     }
 
+    /// Adds the rule to the backend.
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         tool.ok(&Call::owned("netsh", add_arguments(rule)?))?;
         Ok(())
     }
 
+    /// Removes the rule from the backend.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         tool.ok(&Call::owned("netsh", remove_arguments(rule)?))?;
         Ok(())
@@ -264,10 +273,12 @@ mod tests {
 
     const KEY_LINE: &str = "    {1A2B}    REG_SZ    ";
 
+    /// Builds an entry of the policy for the tests.
     fn entry(fields: &str) -> String {
         format!("{KEY_LINE}v2.31|{fields}|\n")
     }
 
+    /// Covers the case: add arguments describe the rule.
     #[test]
     fn add_arguments_describe_the_rule() {
         let rule = Rule::parse_key("deny tcp 8000-8100 out 10.0.0.0/8 public").unwrap();
@@ -289,6 +300,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: remove arguments name the rule by its label.
     #[test]
     fn remove_arguments_name_the_rule_by_its_label() {
         let rule = Rule::parse_key("allow tcp 22 in any -").unwrap();
@@ -304,6 +316,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown profile is rejected.
     #[test]
     fn unknown_profile_is_rejected() {
         let rule = Rule::parse_key("allow tcp 22 in any dmz").unwrap();
@@ -313,6 +326,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the list reads the registry of the policy.
     #[test]
     fn the_list_reads_the_registry_of_the_policy() {
         let text = format!(
@@ -344,6 +358,7 @@ mod tests {
         assert!(parse_list("").is_empty());
     }
 
+    /// Covers the case: a line that is not a rule is skipped.
     #[test]
     fn a_line_that_is_not_a_rule_is_skipped() {
         let text = "    {1}    REG_DWORD    0x1\n    {2}    REG_SZ    not a rule\n";

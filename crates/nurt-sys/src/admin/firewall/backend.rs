@@ -123,6 +123,7 @@ pub fn select(tool: &Tool<'_>, name: &str, table: &str) -> Result<Box<dyn Backen
     }
 }
 
+/// Selects the backend of the available tool.
 fn auto(tool: &Tool<'_>, table: &str) -> Result<Box<dyn Backend>> {
     match tool.os() {
         System::Windows => Ok(Box::new(super::windows::WindowsFirewall)),
@@ -152,6 +153,7 @@ fn auto(tool: &Tool<'_>, table: &str) -> Result<Box<dyn Backend>> {
     }
 }
 
+/// Builds the error of a missing program.
 fn missing(program: &str) -> Error {
     let error = Error::new(
         ErrorCode::ExternalMissing,

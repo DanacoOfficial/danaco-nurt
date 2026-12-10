@@ -53,6 +53,7 @@ impl Nftables {
         }
     }
 
+    /// Returns the name of the chain of the direction.
     fn chain_of(direction: Direction) -> &'static str {
         match direction {
             Direction::In => "input",
@@ -186,6 +187,7 @@ pub fn parse_ruleset(text: &str) -> Result<Vec<NftRule>> {
     Ok(found)
 }
 
+/// Builds the rule from a match expression, if it is one.
 fn from_expression(rule: &Json, hook: Option<&str>) -> Option<Rule> {
     let direction = match hook? {
         "input" => Direction::In,
@@ -246,6 +248,7 @@ fn from_expression(rule: &Json, hook: Option<&str>) -> Option<Rule> {
     })
 }
 
+/// Returns the range of ports of the operand.
 fn port_range(right: &Json) -> Option<(u16, u16)> {
     if let Some(port) = right.as_u64() {
         let port = u16::try_from(port).ok()?;
@@ -257,6 +260,7 @@ fn port_range(right: &Json) -> Option<(u16, u16)> {
     Some((first, last))
 }
 
+/// Returns the address of the operand.
 fn address_of(right: &Json) -> Option<String> {
     if let Some(text) = right.as_str() {
         return Some(text.to_owned());
@@ -270,10 +274,12 @@ fn address_of(right: &Json) -> Option<String> {
 }
 
 impl Backend for Nftables {
+    /// Returns the name of the backend.
     fn name(&self) -> &'static str {
         "nftables"
     }
 
+    /// Normalizes the rule for the backend.
     fn normalize(&self, _tool: &Tool<'_>, rule: &mut Rule) -> Result<()> {
         if rule.zone.is_some() {
             return Err(Error::new(
@@ -284,10 +290,12 @@ impl Backend for Nftables {
         Ok(())
     }
 
+    /// Reports whether the listed rule belongs to the table of the backend.
     fn owns(&self, listed: &Listed) -> bool {
         listed.place.split(' ').next() == Some(self.table.as_str())
     }
 
+    /// Lists the rules of the backend.
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
         Ok(Self::rules(tool)?
             .into_iter()
@@ -295,6 +303,7 @@ impl Backend for Nftables {
             .collect())
     }
 
+    /// Adds the rule to the backend.
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         self.ensure(tool, rule.direction)?;
         let mut args: Vec<String> = ["add", "rule", "inet", &self.table]
@@ -307,6 +316,7 @@ impl Backend for Nftables {
         Ok(())
     }
 
+    /// Removes the rule from the backend.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let chain = Self::chain_of(rule.direction);
         let handles: Vec<u64> = Self::rules(tool)?

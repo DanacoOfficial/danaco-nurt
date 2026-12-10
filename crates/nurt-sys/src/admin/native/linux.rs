@@ -34,6 +34,7 @@ impl SystemNative {
     }
 }
 
+/// Returns the number of the network interface.
 fn interface_number(interface: &str) -> NativeResult<u32> {
     netlink::interface_index(interface).ok_or_else(|| {
         NativeError::Failed(Error::new(
@@ -44,38 +45,47 @@ fn interface_number(interface: &str) -> NativeResult<u32> {
 }
 
 impl NativeAdmin for SystemNative {
+    /// Reads the kernel parameter.
     fn sysctl_read(&self, key: &str) -> NativeResult<Option<String>> {
         procsys::read(Path::new(procsys::ROOT), key)
     }
 
+    /// Returns the state of the mount.
     fn mount_state(&self, target: &str) -> NativeResult<Option<MountState>> {
         mountsys::state(Path::new(mountsys::MOUNTINFO), target)
     }
 
+    /// Reports whether the kernel module is loaded.
     fn module_loaded(&self, name: &str) -> NativeResult<bool> {
         modsys::is_loaded(&modsys::Paths::system(), name)
     }
 
+    /// Returns the routes of the table.
     fn routes(&self, v6: bool) -> NativeResult<Vec<Route>> {
         netlink::routes(v6)
     }
 
+    /// Reports whether the name resolver is available.
     fn resolver_available(&self) -> bool {
         self.bus.resolver_available()
     }
 
+    /// Returns the state of the name resolution of the interface.
     fn dns_state(&self, interface: &str) -> NativeResult<DnsState> {
         self.bus.dns_state(interface_number(interface)?)
     }
 
+    /// Returns the time zone.
     fn timezone(&self) -> NativeResult<String> {
         self.bus.timezone()
     }
 
+    /// Reports whether time synchronization is enabled.
     fn ntp(&self) -> NativeResult<bool> {
         self.bus.ntp()
     }
 
+    /// Performs the native operation.
     fn perform(&self, op: &NativeOp) -> NativeResult<()> {
         match op {
             NativeOp::SysctlWrite { key, value } => {

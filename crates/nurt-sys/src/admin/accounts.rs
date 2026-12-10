@@ -79,6 +79,7 @@ pub(crate) fn target(name: &str) -> String {
     format!("account:{name}")
 }
 
+/// Plans the administration of an account.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let name = args::required(args, "name")?;
     args::name("account name", &name, sys.os() == Os::Windows)?;
@@ -90,6 +91,7 @@ pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     }
 }
 
+/// Reads the text arguments of the account.
 fn texts(args: &BoundArgs) -> Result<(Option<String>, Option<String>, Option<String>)> {
     let shell = args::text(args, "shell")?;
     let home = args::text(args, "home")?;
@@ -111,6 +113,7 @@ fn texts(args: &BoundArgs) -> Result<(Option<String>, Option<String>, Option<Str
     Ok((shell, home, comment))
 }
 
+/// Reads the list of groups from the arguments.
 fn groups_arg(args: &BoundArgs) -> Result<Option<Vec<String>>> {
     let groups = args::list(args, "groups")?;
     if let Some(groups) = &groups {
@@ -133,6 +136,7 @@ struct Wanted<'a> {
     create_home: bool,
 }
 
+/// Returns the calls that create an account on Windows.
 fn create_windows(w: &Wanted<'_>) -> Vec<Call> {
     let mut call = Call::new("net", ["user", w.name, "/add"]);
     if let Some(comment) = w.comment {
@@ -148,6 +152,7 @@ fn create_windows(w: &Wanted<'_>) -> Vec<Call> {
     calls
 }
 
+/// Returns the calls that create an account on macOS.
 fn create_macos(w: &Wanted<'_>) -> Vec<Call> {
     let mut call = Call::new("sysadminctl", ["-addUser", w.name]);
     if let Some(uid) = w.uid {
@@ -172,6 +177,7 @@ fn create_macos(w: &Wanted<'_>) -> Vec<Call> {
     calls
 }
 
+/// Returns the calls that create an account on Linux.
 fn create_linux(w: &Wanted<'_>) -> Vec<Call> {
     let mut call = Call::new("useradd", Vec::<String>::new());
     if let Some(uid) = w.uid {
@@ -203,6 +209,7 @@ fn create_linux(w: &Wanted<'_>) -> Vec<Call> {
     vec![call]
 }
 
+/// Plans the creation of the account.
 fn create(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     let (shell, home, comment) = texts(args)?;
     let groups = groups_arg(args)?.unwrap_or_default();
@@ -256,6 +263,7 @@ struct Change<'a> {
     before: &'a AccountState,
 }
 
+/// Returns the calls that modify an account on Windows.
 fn modify_windows(c: &Change<'_>) -> Vec<Call> {
     let mut calls = Vec::new();
     let mut call = Call::new("net", ["user", c.name]);
@@ -283,6 +291,7 @@ fn modify_windows(c: &Change<'_>) -> Vec<Call> {
     calls
 }
 
+/// Returns the calls that modify an account on macOS.
 fn modify_macos(c: &Change<'_>) -> Vec<Call> {
     let mut calls = Vec::new();
     let record = format!("/Users/{}", c.name);
@@ -316,6 +325,7 @@ fn modify_macos(c: &Change<'_>) -> Vec<Call> {
     calls
 }
 
+/// Returns the calls that modify an account on Linux.
 fn modify_linux(c: &Change<'_>) -> Vec<Call> {
     let mut call = Call::new("usermod", Vec::<String>::new());
     for (flag, value) in [("-s", c.shell), ("-d", c.home), ("-c", c.comment)] {
@@ -333,6 +343,7 @@ fn modify_linux(c: &Change<'_>) -> Vec<Call> {
     vec![call]
 }
 
+/// Plans the modification of the account.
 fn modify(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     let (shell, home, comment) = texts(args)?;
     let groups = groups_arg(args)?;
@@ -394,6 +405,7 @@ fn modify(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     })
 }
 
+/// Plans the removal of the account.
 fn remove(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     let keep_home = args::flag(args, "keep_home", false)?;
     let before = read(sys, name)?.ok_or_else(|| not_found(name))?;
@@ -430,6 +442,7 @@ fn removable_home(home: Option<&str>, sys: &dyn Sys) -> Option<AbsPath> {
     (depth >= floor && path.as_path().is_dir()).then_some(path)
 }
 
+/// Plans the change of the password of the account.
 fn password(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     let value = args::required(args, "value")?;
     if value.chars().any(char::is_control) {
@@ -461,6 +474,7 @@ fn password(sys: &dyn Sys, args: &BoundArgs, name: &str) -> Result<Plan> {
     })
 }
 
+/// Builds the error of an account that does not exist.
 fn not_found(name: &str) -> Error {
     Error::new(ErrorCode::NotFound, format!("there is no account `{name}`"))
 }
@@ -474,6 +488,7 @@ pub(crate) fn read(sys: &dyn Sys, name: &str) -> Result<Option<AccountState>> {
     }
 }
 
+/// Reads the state of the account on Unix.
 fn read_unix(sys: &dyn Sys, name: &str) -> Result<Option<AccountState>> {
     let passwd = sys.run(&Call::new("getent", ["passwd", name]))?;
     if !passwd.ok() {
@@ -530,6 +545,7 @@ pub(crate) fn parse_locked(output: &str) -> bool {
         .is_some_and(|state| state == "L" || state == "LK")
 }
 
+/// Reads the state of the account on macOS.
 fn read_macos(sys: &dyn Sys, name: &str) -> Result<Option<AccountState>> {
     let record = format!("/Users/{name}");
     let output = sys.run(&Call::new(
@@ -596,6 +612,7 @@ pub(crate) fn parse_dscl(output: &str) -> AccountState {
     state
 }
 
+/// Reads the state of the account on Windows.
 fn read_windows(sys: &dyn Sys, name: &str) -> Result<Option<AccountState>> {
     if let Some(found) = attempt(sys, &target(name), |native| native.account(name))? {
         return Ok(found);
@@ -637,6 +654,7 @@ pub(crate) fn parse_net_user(output: &str) -> AccountState {
     state
 }
 
+/// Returns the names that the text separates with asterisks.
 fn star_names(text: &str) -> Vec<String> {
     text.split('*')
         .skip(1)

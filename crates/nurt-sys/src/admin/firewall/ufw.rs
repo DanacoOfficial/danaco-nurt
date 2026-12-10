@@ -43,6 +43,7 @@ pub(crate) fn rule_args(rule: &Rule) -> Vec<String> {
     args
 }
 
+/// Returns the verb of the verdict of the rule.
 fn verb(rule: &Rule) -> &'static str {
     match rule.verdict {
         Verdict::Allow => "allow",
@@ -73,6 +74,7 @@ pub(crate) fn parse_status(text: &str) -> Vec<Listed> {
     found
 }
 
+/// Parses the words of a line of the status into a rule.
 fn parse_line(words: &[&str]) -> Option<Rule> {
     let [first, second, tail @ ..] = words else {
         return None;
@@ -111,10 +113,12 @@ fn parse_line(words: &[&str]) -> Option<Rule> {
 }
 
 impl Backend for Ufw {
+    /// Returns the name of the backend.
     fn name(&self) -> &'static str {
         "ufw"
     }
 
+    /// Normalizes the rule for the backend.
     fn normalize(&self, _tool: &Tool<'_>, rule: &mut Rule) -> Result<()> {
         if rule.zone.is_some() {
             return Err(Error::new(
@@ -125,11 +129,13 @@ impl Backend for Ufw {
         Ok(())
     }
 
+    /// Lists the rules of the backend.
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
         let output = tool.ok(&Call::new("ufw", &["status"]))?;
         Ok(parse_status(&output.stdout))
     }
 
+    /// Adds the rule to the backend.
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let mut args = vec!["--force".to_owned(), verb(rule).to_owned()];
         args.extend(rule_args(rule));
@@ -137,6 +143,7 @@ impl Backend for Ufw {
         Ok(())
     }
 
+    /// Removes the rule from the backend.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let mut args = vec![
             "--force".to_owned(),
@@ -155,6 +162,7 @@ mod tests {
 
     const STATUS: &str = "Status: active\n\nTo                         Action      From\n--                         ------      ----\n22/tcp                     ALLOW IN    Anywhere\n8000:8100/tcp              ALLOW       10.0.0.0/8\n53/udp                     DENY OUT    Anywhere\n22/tcp (v6)                ALLOW IN    Anywhere (v6)\nAnywhere                   ALLOW IN    203.0.113.5\n";
 
+    /// Covers the case: parses the status table.
     #[test]
     fn parses_the_status_table() {
         let rules = parse_status(STATUS);
@@ -173,6 +181,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: arguments follow the direction.
     #[test]
     fn arguments_follow_the_direction() {
         let incoming = Rule::parse_key("allow tcp 8000-8100 in 10.0.0.0/8 -").unwrap();

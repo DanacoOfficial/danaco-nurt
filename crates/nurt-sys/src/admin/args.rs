@@ -73,6 +73,7 @@ pub(crate) fn number(args: &BoundArgs, name: &str, max: i64) -> Result<Option<i6
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,

@@ -228,6 +228,7 @@ impl Rule {
 }
 
 impl fmt::Display for Rule {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.key())
     }
