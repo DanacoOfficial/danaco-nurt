@@ -1341,8 +1341,8 @@ mod jobs_wait {
     }
 }
 
-mod part_two;
-use self::part_two::*;
+mod job_control;
+use self::job_control::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -2,7 +2,7 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           packaging/windows-installer/src/core/engine_earlier.rs
+// Module:           packaging/windows-installer/src/core/engine_previous_installation.rs
 // Responsibility:   Reads the setup log of an earlier installation: its state, its options, damaged files and the entries that a new run keeps.
 // Dependencies:     none
 // Author:           Danaco Official

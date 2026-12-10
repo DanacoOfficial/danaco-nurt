@@ -1149,8 +1149,8 @@ fn used_programs(files: &[ProductionFile], site: &Site) -> Option<Vec<String>> {
     any.then(|| used.into_iter().collect())
 }
 
-#[path = "static_checks/part_two.rs"]
-mod part_two;
+#[path = "static_checks/portability_and_headers.rs"]
+mod portability_and_headers;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

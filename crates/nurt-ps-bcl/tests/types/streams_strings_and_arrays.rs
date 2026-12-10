@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-ps-bcl::tests::types::part_three
-// Responsibility:   Third part of the tests of the types of the BCL.
+// Module:           nurt-ps-bcl::tests::types::streams_strings_and_arrays
+// Responsibility:   Tests of the types for streams, console, string builders, secure strings, enumerations, arrays, cultures and providers.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

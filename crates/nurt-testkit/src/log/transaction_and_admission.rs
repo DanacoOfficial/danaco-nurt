@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-testkit::log::part_two
-// Responsibility:   Second part of log: the items that follow the first part
+// Module:           nurt-testkit::log::transaction_and_admission
+// Responsibility:   Test implementations of the mutation transaction and of the admission of operations of the log.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
