@@ -200,10 +200,12 @@ impl Persistence {
         })
     }
 
+    /// Loads the saved state of the login.
     fn load(&self) -> Saved {
         persist::load(&self.state, &self.id, self.ttl, SystemTime::now())
     }
 
+    /// Saves the state of the login.
     fn save(&self, saved: &Saved) -> Result<(), CliError> {
         persist::save(&self.state, &self.id, saved).map_err(CliError::Failure)
     }
@@ -394,6 +396,7 @@ fn exit_code(status: std::process::ExitStatus) -> u8 {
     signal_code(status).unwrap_or(exit::FAILURE)
 }
 
+/// Returns the signal code of the exit status.
 #[cfg(unix)]
 fn signal_code(status: std::process::ExitStatus) -> Option<u8> {
     use std::os::unix::process::ExitStatusExt;
@@ -403,6 +406,7 @@ fn signal_code(status: std::process::ExitStatus) -> Option<u8> {
         .and_then(|signal| u8::try_from(128 + signal).ok())
 }
 
+/// Returns none because signals are not available on this platform.
 #[cfg(not(unix))]
 fn signal_code(status: std::process::ExitStatus) -> Option<u8> {
     let _ = status;
@@ -413,10 +417,12 @@ fn signal_code(status: std::process::ExitStatus) -> Option<u8> {
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: a line follows the option c.
     #[test]
     fn a_line_follows_the_option_c() {
         let options =
@@ -426,6 +432,7 @@ mod tests {
         assert!(!options.login && !options.interactive && !options.stdin);
     }
 
+    /// Covers the case: options may be grouped and repeated.
     #[test]
     fn options_may_be_grouped_and_repeated() {
         let options = parse(&words("-lc x")).unwrap();
@@ -436,6 +443,7 @@ mod tests {
         assert_eq!(options.command, None);
     }
 
+    /// Covers the case: a dash reads the standard input.
     #[test]
     fn a_dash_reads_the_standard_input() {
         let options = parse(&words("-")).unwrap();
@@ -445,6 +453,7 @@ mod tests {
         assert_eq!(options.rest, ["extra"]);
     }
 
+    /// Covers the case: the first operand ends the options.
     #[test]
     fn the_first_operand_ends_the_options() {
         let options = parse(&words("-l build.nurt dry -c")).unwrap();
@@ -453,12 +462,14 @@ mod tests {
         assert_eq!(options.command, None);
     }
 
+    /// Covers the case: the option c without a line is a usage error.
     #[test]
     fn the_option_c_without_a_line_is_a_usage_error() {
         assert!(matches!(parse(&words("-c")), Err(CliError::Usage(_))));
         assert!(matches!(parse(&words("-lx")), Err(CliError::Usage(_))));
     }
 
+    /// Covers the case: the name of the program adds options.
     #[test]
     fn the_name_of_the_program_adds_options() {
         let entry = |program: &str, args: &[&str]| -> Vec<String> {
@@ -477,6 +488,7 @@ mod tests {
         assert_eq!(entry("-bash", &[]), ["--login", "--posix"]);
     }
 
+    /// Covers the case: a program is started without a shell and its code is returned.
     #[cfg(unix)]
     #[test]
     fn a_program_is_started_without_a_shell_and_its_code_is_returned() {
@@ -493,6 +505,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a program gets the variables and the directory of the session.
     #[cfg(unix)]
     #[test]
     fn a_program_gets_the_variables_and_the_directory_of_the_session() {
@@ -504,6 +517,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the base directory is the one of the session when it exists.
     #[test]
     fn the_base_directory_is_the_one_of_the_session_when_it_exists() {
         let work = tempfile::tempdir().unwrap();
@@ -524,6 +538,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: words of the shell and habits are session lines.
     #[test]
     fn words_of_the_shell_and_habits_are_session_lines() {
         for line in [

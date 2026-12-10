@@ -239,6 +239,7 @@ pub(crate) fn object<T: DeserializeOwned>(
     })
 }
 
+/// Builds the request of the method and the parameters.
 fn envelope(method: &str, params: Option<Value>) -> Result<Request, RpcError> {
     let params = params.ok_or_else(|| {
         RpcError::invalid_params(format!(
@@ -450,6 +451,7 @@ mod tests {
     use super::*;
     use crate::serve::protocol::{INVALID_PARAMS, METHOD_NOT_FOUND};
 
+    /// Covers the case: parameters are read per method.
     #[test]
     fn parameters_are_read_per_method() {
         let run = Call::parse("run", Some(json!({"nurt": "1.0", "program": "count"}))).unwrap();
@@ -489,6 +491,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: method names match the list.
     #[test]
     fn method_names_match_the_list() {
         let calls = [
@@ -529,6 +532,7 @@ mod tests {
         assert_eq!(names, engine_methods);
     }
 
+    /// Covers the case: invalid parameters are rejected.
     #[test]
     fn invalid_parameters_are_rejected() {
         let missing = Call::parse("run", None).unwrap_err();
@@ -543,6 +547,7 @@ mod tests {
         assert_eq!(method.code, METHOD_NOT_FOUND);
     }
 
+    /// Covers the case: results have their documented shapes.
     #[test]
     fn results_have_their_documented_shapes() {
         let failed = failure("help", Error::new(ErrorCode::Unsupported, "no help")).unwrap();
@@ -563,6 +568,7 @@ mod tests {
         assert_eq!(run_result(cancelled).unwrap_err().code, -32002);
     }
 
+    /// Covers the case: schemas are published by name.
     #[test]
     fn schemas_are_published_by_name() {
         let report = schema("report").unwrap();
@@ -572,6 +578,7 @@ mod tests {
         assert_eq!(unknown.code, INVALID_PARAMS);
     }
 
+    /// Covers the case: catalog takes the selection in what.
     #[test]
     fn catalog_takes_the_selection_in_what() {
         let parse = |params| Call::parse("catalog", params);
@@ -599,6 +606,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: catalog selection maps to the engine query.
     #[test]
     fn catalog_selection_maps_to_the_engine_query() {
         let selection = |what: Value| CatalogSelection::from_value(&what).unwrap();
@@ -613,6 +621,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: history takes the query in query or as the object.
     #[test]
     fn history_takes_the_query_in_query_or_as_the_object() {
         let parse = |params| Call::parse("history", Some(params));
@@ -638,6 +647,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a tree that is not nurt ast is a language error of the method.
     #[test]
     fn a_tree_that_is_not_nurt_ast_is_a_language_error_of_the_method() {
         let params = json!({"nurt": "1.0", "ast": {"nurt": "1.0", "program": 5}});
@@ -648,6 +658,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::AstSchema);
     }
 
+    /// Covers the case: an empty selection of the catalog is the whole catalog.
     #[test]
     fn an_empty_selection_of_the_catalog_is_the_whole_catalog() {
         assert_eq!(
@@ -664,6 +675,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: info takes no parameters but tolerates an empty object.
     #[test]
     fn info_takes_no_parameters_but_tolerates_an_empty_object() {
         for params in [
@@ -680,6 +692,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: describe and help take a language and reject unknown members.
     #[test]
     fn describe_and_help_take_a_language_and_reject_unknown_members() {
         let describe = Call::parse(
@@ -709,6 +722,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every published schema is served without the report of a failure.
     #[test]
     fn every_published_schema_is_served_without_the_report_of_a_failure() {
         for (name, _) in nurt_contracts::schema::ALL {
@@ -718,6 +732,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an unknown schema lists the known names.
     #[test]
     fn an_unknown_schema_lists_the_known_names() {
         let unknown = schema("").unwrap_err();
@@ -732,6 +747,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a response without an error is not a cancellation.
     #[test]
     fn a_response_without_an_error_is_not_a_cancellation() {
         assert_eq!(run_result(json!({})).unwrap(), json!({}));
@@ -743,6 +759,7 @@ mod tests {
         assert_eq!(run_result(failed.clone()).unwrap(), failed);
     }
 
+    /// Covers the case: a bad tree in a check is a language error of the check.
     #[test]
     fn a_bad_tree_in_a_check_is_a_language_error_of_the_check() {
         let params = json!({"nurt": "1.0", "ast": {"nurt": "1.0", "program": 5}});
@@ -763,6 +780,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a request that is not an object is invalid params.
     #[test]
     fn a_request_that_is_not_an_object_is_invalid_params() {
         for params in [json!([1]), json!("x"), json!(7)] {
@@ -773,6 +791,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: other invalid parameters stay invalid parameters.
     #[test]
     fn other_invalid_parameters_stay_invalid_parameters() {
         let params = json!({"nurt": "1.0", "program": 5});

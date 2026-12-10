@@ -57,6 +57,7 @@ impl<'a> CodeChars<'a> {
         self.in_string
     }
 
+    /// Handles the character inside a string.
     fn inside_string(&mut self, ch: char) {
         if self.escaped {
             self.escaped = false;
@@ -67,6 +68,7 @@ impl<'a> CodeChars<'a> {
         }
     }
 
+    /// Handles the character outside a string.
     fn outside_string(&mut self, ch: char) -> bool {
         match ch {
             '"' => {
@@ -86,6 +88,7 @@ impl<'a> CodeChars<'a> {
 impl Iterator for CodeChars<'_> {
     type Item = (usize, char, bool);
 
+    /// Returns the next scanned character with its context.
     fn next(&mut self) -> Option<Self::Item> {
         let (index, ch) = self.chars.next()?;
         let code = if self.in_comment {
@@ -280,6 +283,7 @@ pub fn quote(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: code chars skip text and comments.
     #[test]
     fn code_chars_skip_text_and_comments() {
         let code: String = CodeChars::new("a \"b|>\" c # d|>\ne")
@@ -289,12 +293,14 @@ mod tests {
         assert_eq!(code, "a  c e");
     }
 
+    /// Covers the case: raw text ignores the backslash.
     #[test]
     fn raw_text_ignores_the_backslash() {
         let balance = balance("find r\"C:\\logs\\\" glob: \"*\"");
         assert!(!balance.is_incomplete());
     }
 
+    /// Covers the case: the start of an open text is found.
     #[test]
     fn the_start_of_an_open_text_is_found() {
         assert_eq!(open_text_start("list \"/sr"), Some(6));
@@ -304,6 +310,7 @@ mod tests {
         assert_eq!(open_text_start(""), None);
     }
 
+    /// Covers the case: open bracket text and pipe are incomplete.
     #[test]
     fn open_bracket_text_and_pipe_are_incomplete() {
         assert!(balance("define f() {").is_incomplete());
@@ -314,6 +321,7 @@ mod tests {
         assert!(!balance("when x { list \"/a\" }").is_incomplete());
     }
 
+    /// Covers the case: stages start after every top level pipe.
     #[test]
     fn stages_start_after_every_top_level_pipe() {
         let line = "list \"/a|>b\" |> filter size > 1 |> count";
@@ -323,6 +331,7 @@ mod tests {
         assert_eq!(stage_starts("each (a |> b) as x { c |> d }").len(), 1);
     }
 
+    /// Covers the case: raw words keep quotes and brackets.
     #[test]
     fn raw_words_keep_quotes_and_brackets() {
         assert_eq!(
@@ -332,6 +341,7 @@ mod tests {
         assert!(raw_words("   ").is_empty());
     }
 
+    /// Covers the case: quote and unquote are inverse.
     #[test]
     fn quote_and_unquote_are_inverse() {
         let text = "a \"b\" \\ c\nd\te";

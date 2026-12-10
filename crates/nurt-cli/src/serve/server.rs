@@ -117,6 +117,7 @@ impl ServeOptions {
         super::stub::StubBackend::load(cases).map(|backend| Self::with_backend(Box::new(backend)))
     }
 
+    /// Creates the server over the backend.
     fn with_backend(backend: Box<dyn Backend>) -> Self {
         Self {
             backend,
@@ -169,6 +170,7 @@ impl ServeOptions {
 }
 
 impl fmt::Debug for ServeOptions {
+    /// Writes the debug form of the options to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ServeOptions")
             .field("framing", &self.framing)
@@ -226,6 +228,7 @@ impl fmt::Debug for ServeOptions {
 /// assert_eq!(replies[1], serde_json::json!({"jsonrpc": "2.0", "id": 2, "result": null}));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `run`.
 pub fn run(options: ServeOptions, input: impl BufRead, output: impl Write + Send) -> ExitCode {
     let (sender, receiver) = mpsc::channel();
     let shared = Mutex::new(Inflight::default());
@@ -291,6 +294,7 @@ enum End {
 }
 
 impl End {
+    /// Returns whether the end of the session is clean.
     fn is_clean(&self) -> bool {
         matches!(self, Self::Input | Self::Shutdown(_))
     }
@@ -356,6 +360,7 @@ struct Connection<'scope, 'env> {
 }
 
 impl<'scope, 'env> Connection<'scope, 'env> {
+    /// Serves the messages of the input until the end.
     fn serve(&mut self, mut input: impl BufRead) -> End {
         let limit = self.options.max_message_bytes;
         loop {
@@ -471,6 +476,7 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         }))
     }
 
+    /// Cancels the request of the parameters.
     fn cancel(&self, params: Option<Value>) -> Result<Value, RpcError> {
         let params: CancelParams = call::object(CANCEL, params)?;
         match (params.request_id, params.job_id) {
@@ -575,17 +581,20 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         }
     }
 
+    /// Sends the reply of the request.
     fn reply(&self, id: Option<Value>, outcome: Result<Value, RpcError>) {
         if let Some(id) = id {
             self.send(protocol::reply(id, outcome));
         }
     }
 
+    /// Sends the message to the client.
     fn send(&self, message: Value) {
         // The receiver is gone only when the output of the server failed.
         self.sender.send(message).ok();
     }
 
+    /// Locks the state of the requests in flight.
     fn lock(&self) -> MutexGuard<'env, Inflight> {
         self.shared.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -638,6 +647,7 @@ fn check_versions(params: &InitializeParams, provided_abi: Option<u32>) -> Resul
     Ok(())
 }
 
+/// Returns the major part of the version.
 fn major(version: Option<&str>) -> Option<&str> {
     version.map(|version| version.split('.').next().unwrap_or(version))
 }
@@ -669,6 +679,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: versions are compared by their major part.
     #[test]
     fn versions_are_compared_by_their_major_part() {
         assert_eq!(major(Some("1.4")), Some("1"));
@@ -678,6 +689,7 @@ mod tests {
         assert_eq!(abi_major(0x0001_0003), 1);
     }
 
+    /// Covers the case: major versions ignore the minor and patch parts.
     #[test]
     fn major_versions_ignore_the_minor_and_patch_parts() {
         assert_eq!(major(Some("1.2.3")), Some("1"));
@@ -689,6 +701,7 @@ mod tests {
         assert_eq!("lsp/1".strip_prefix(PROTOCOL_FAMILY), None);
     }
 
+    /// Covers the case: interface versions are compared by their upper half.
     #[test]
     fn interface_versions_are_compared_by_their_upper_half() {
         assert_eq!(abi_major(0), 0);
@@ -698,6 +711,7 @@ mod tests {
         assert_ne!(abi_major(0x0001_ffff), abi_major(0x0002_0000));
     }
 
+    /// Covers the case: identifiers of every json type have distinct keys.
     #[test]
     fn identifiers_of_every_json_type_have_distinct_keys() {
         let keys = [
@@ -713,6 +727,7 @@ mod tests {
         assert_eq!(id_key(&json!("\u{142}")), "\"\u{142}\"");
     }
 
+    /// Covers the case: a panic payload of another type has no detail.
     #[test]
     fn a_panic_payload_of_another_type_has_no_detail() {
         let error = panicked(&42_i32);
@@ -720,6 +735,7 @@ mod tests {
         assert_eq!(error.data["panic"], "");
     }
 
+    /// Covers the case: the limits have the documented defaults.
     #[test]
     fn the_limits_have_the_documented_defaults() {
         assert_eq!(DEFAULT_MAX_INFLIGHT, 16);
@@ -738,12 +754,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: identifiers keep their json type.
     #[test]
     fn identifiers_keep_their_json_type() {
         assert_ne!(id_key(&json!(1)), id_key(&json!("1")));
         assert_eq!(id_key(&json!("a")), "\"a\"");
     }
 
+    /// Covers the case: panics carry their message.
     #[test]
     fn panics_carry_their_message() {
         let text = panicked(&"broken");
@@ -754,6 +772,7 @@ mod tests {
         assert_eq!(panicked(&7_u8).data["panic"], "");
     }
 
+    /// Covers the case: options keep their limits above zero.
     #[test]
     fn options_keep_their_limits_above_zero() {
         let options = ServeOptions::with_backend(Box::new(NoBackend))
@@ -775,6 +794,7 @@ mod tests {
     }
 
     impl SlowBackend {
+        /// Creates the test backend.
         fn new() -> Self {
             Self {
                 helped: AtomicBool::new(false),
@@ -783,10 +803,12 @@ mod tests {
     }
 
     impl Backend for SlowBackend {
+        /// Returns the summary of the backend.
         fn summary(&self) -> super::super::backend::Summary {
             NoBackend.summary()
         }
 
+        /// Handles the call of the test backend.
         fn call(&self, call: Call, context: &CallContext<'_>) -> Result<Value, RpcError> {
             match call {
                 Call::Run(_) => {
@@ -831,10 +853,12 @@ mod tests {
             .collect()
     }
 
+    /// Builds the call message of the request.
     fn call_message(id: u64, method: &str, params: Value) -> Value {
         json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params})
     }
 
+    /// Returns the reply to the request with the identifier.
     fn reply_to(messages: &[Value], id: u64) -> &Value {
         messages
             .iter()
@@ -842,10 +866,12 @@ mod tests {
             .unwrap_or_else(|| panic!("no reply to {id}: {messages:?}"))
     }
 
+    /// Builds the initialize message.
     fn initialize_message() -> Value {
         call_message(1, "initialize", json!({"protocol": "nurt-rpc/1"}))
     }
 
+    /// Covers the case: a slow run does not hold back a help request behind it.
     #[test]
     fn a_slow_run_does_not_hold_back_a_help_request_behind_it() {
         let messages = converse(
@@ -860,6 +886,7 @@ mod tests {
         assert_eq!(reply_to(&messages, 2)["result"], json!({"slow": "done"}));
     }
 
+    /// Covers the case: cancelling a request stops the slow call with its cancellation error.
     #[test]
     fn cancelling_a_request_stops_the_slow_call_with_its_cancellation_error() {
         let messages = converse(
@@ -879,6 +906,7 @@ mod tests {
         assert_eq!(stopped["data"]["response"], json!({"stopped": true}));
     }
 
+    /// Covers the case: cancelling one request leaves the others running.
     #[test]
     fn cancelling_one_request_leaves_the_others_running() {
         let messages = converse(
@@ -905,11 +933,13 @@ mod tests {
     }
 
     impl OutputGone {
+        /// Announces that the reader is gone.
         fn announce(&self) {
             *self.gone.lock().unwrap() = true;
             self.changed.notify_all();
         }
 
+        /// Waits until the reader is gone.
         fn wait(&self) {
             let guard = self.gone.lock().unwrap();
             let (_guard, outcome) = self
@@ -925,16 +955,19 @@ mod tests {
     struct BrokenOutput(Arc<OutputGone>);
 
     impl Write for BrokenOutput {
+        /// Rejects the write because the reader is gone.
         fn write(&mut self, _bytes: &[u8]) -> io::Result<usize> {
             Err(io::Error::other("the reader of the output is gone"))
         }
 
+        /// Flushes the writer, which has no effect.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
     }
 
     impl Drop for BrokenOutput {
+        /// Announces the end when the value is dropped.
         fn drop(&mut self) {
             self.0.announce();
         }
@@ -950,6 +983,7 @@ mod tests {
     }
 
     impl Read for GatedInput {
+        /// Counts the read and returns the data.
         fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             self.reads.fetch_add(1, Ordering::SeqCst);
             let Some(line) = self.lines.get(self.next) else {
@@ -964,6 +998,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a failed write ends the connection without reading the input to its end.
     #[test]
     fn a_failed_write_ends_the_connection_without_reading_the_input_to_its_end() {
         let gate = Arc::new(OutputGone::default());
@@ -995,6 +1030,7 @@ mod tests {
     struct NoBackend;
 
     impl Backend for NoBackend {
+        /// Returns the summary of the backend.
         fn summary(&self) -> super::super::backend::Summary {
             super::super::backend::Summary {
                 version: String::new(),
@@ -1004,6 +1040,7 @@ mod tests {
             }
         }
 
+        /// Rejects the call of the backend.
         fn call(&self, _call: Call, _context: &CallContext<'_>) -> Result<Value, RpcError> {
             Err(RpcError::internal("no backend"))
         }

@@ -53,6 +53,7 @@ const APPLICATION_BASE: i64 = -32000;
 /// assert_eq!(application_code(AbiStatus::Cancelled), -32002);
 /// assert_eq!(application_code(AbiStatus::Internal), -32006);
 /// ```
+/// The example shows the use of `application_code`.
 #[must_use]
 pub const fn application_code(status: AbiStatus) -> i64 {
     APPLICATION_BASE - status.code() as i64
@@ -70,6 +71,7 @@ pub const fn application_code(status: AbiStatus) -> i64 {
 /// assert_eq!(status_for_code(-32003), Some(AbiStatus::Arg));
 /// assert_eq!(status_for_code(-32601), None);
 /// ```
+/// The example shows the use of `status_for_code`.
 #[must_use]
 pub fn status_for_code(code: i64) -> Option<AbiStatus> {
     AbiStatus::ALL
@@ -87,6 +89,7 @@ pub(crate) struct RpcError {
 }
 
 impl RpcError {
+    /// Creates the error with the code and the message.
     fn new(code: i64, message: impl Into<String>) -> Self {
         Self {
             code,
@@ -143,6 +146,7 @@ impl RpcError {
         self
     }
 
+    /// Converts the error to JSON.
     fn to_json(&self) -> Value {
         let mut error = Map::new();
         error.insert("code".to_owned(), Value::from(self.code));
@@ -235,6 +239,7 @@ fn read_request(object: &Map<String, Value>) -> Result<Option<(String, Option<Va
     Ok(Some((method.to_owned(), params)))
 }
 
+/// Builds the rejected message for the error.
 fn rejected(id: Value, error: &RpcError) -> Incoming {
     Incoming::Rejected(error_message(id, error))
 }

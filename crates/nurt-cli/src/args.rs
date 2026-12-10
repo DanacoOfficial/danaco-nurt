@@ -306,6 +306,7 @@ fn apply(
     store(flags, name, value)
 }
 
+/// Stores the value of the flag.
 fn store(flags: &mut Flags, name: &str, value: String) -> Result<(), CliError> {
     match name {
         "--variant" => flags.variant = Some(variant(&value)?),
@@ -343,6 +344,7 @@ pub fn variant(value: &str) -> Result<SyntaxVariant, CliError> {
     }
 }
 
+/// Parses the output format.
 fn format(value: &str) -> Result<OutputFormat, CliError> {
     OutputFormat::ALL
         .iter()
@@ -355,6 +357,7 @@ fn format(value: &str) -> Result<OutputFormat, CliError> {
         })
 }
 
+/// Parses the privilege.
 fn privilege(value: &str) -> Result<Privilege, CliError> {
     Privilege::ALL
         .iter()
@@ -367,6 +370,7 @@ fn privilege(value: &str) -> Result<Privilege, CliError> {
         })
 }
 
+/// Parses the verbosity.
 fn verbosity(value: &str) -> Result<Verbosity, CliError> {
     Verbosity::ALL
         .iter()

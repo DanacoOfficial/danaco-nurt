@@ -107,6 +107,7 @@ pub fn parse(args: &[String]) -> Result<Action, CliError> {
     }
 }
 
+/// Parses the arguments of the list action.
 fn parse_list(args: &[String]) -> Result<Action, CliError> {
     let mut format = None;
     let mut words = args.iter();
@@ -189,6 +190,7 @@ fn split_words(
     Ok((operands, values, set_flags))
 }
 
+/// Returns the value of the option.
 fn value_of(values: &[(String, String)], name: &str) -> Option<String> {
     values
         .iter()
@@ -196,6 +198,7 @@ fn value_of(values: &[(String, String)], name: &str) -> Option<String> {
         .map(|(_, value)| value.clone())
 }
 
+/// Parses the arguments of the install action.
 fn parse_install(args: &[String]) -> Result<Action, CliError> {
     let (operands, values, flags) = split_words(
         "install",
@@ -224,6 +227,7 @@ fn parse_install(args: &[String]) -> Result<Action, CliError> {
     }))
 }
 
+/// Parses the arguments of the update action.
 fn parse_update(args: &[String]) -> Result<Action, CliError> {
     let (operands, values, _) = split_words("update", args, &[], &["--registry"])?;
     if operands.len() > 1 {
@@ -237,6 +241,7 @@ fn parse_update(args: &[String]) -> Result<Action, CliError> {
     })
 }
 
+/// Parses the arguments of the remove action.
 fn parse_remove(args: &[String]) -> Result<Action, CliError> {
     let (operands, _, flags) = split_words("remove", args, &["--no-lock"], &[])?;
     match operands.as_slice() {
@@ -250,6 +255,7 @@ fn parse_remove(args: &[String]) -> Result<Action, CliError> {
     }
 }
 
+/// Parses the arguments of the trust action.
 fn parse_trust(args: &[String]) -> Result<Action, CliError> {
     let (operands, _, flags) = split_words("trust", args, &["--list"], &[])?;
     let list = flags.iter().any(|flag| flag == "--list");
@@ -262,6 +268,7 @@ fn parse_trust(args: &[String]) -> Result<Action, CliError> {
     }
 }
 
+/// Returns the locations of the extensions.
 fn locations() -> Result<ExtLocations, CliError> {
     let host = SystemHost::detect();
     let config_dir = PlatformPaths::for_host(&host)
@@ -282,11 +289,13 @@ fn locations() -> Result<ExtLocations, CliError> {
     )?)
 }
 
+/// Opens the store of the extensions.
 fn store() -> Result<ExtStore, CliError> {
     let registry = standard_registry()?;
     Ok(ExtStore::new(locations()?, core_names(&registry)))
 }
 
+/// Writes the listing of the extensions.
 fn write_listing(out: &mut dyn Write, listing: &ExtListing) -> std::io::Result<()> {
     match &listing.problem {
         Some(problem) => writeln!(out, "{}\tunusable\t{problem}", listing.name),
@@ -320,6 +329,7 @@ fn key_lines(operand: &str) -> Result<Vec<String>, CliError> {
         .collect())
 }
 
+/// Applies the trust action to the store.
 fn trust(store: &ExtStore, action: &TrustAction, out: &mut dyn Write) -> Result<(), CliError> {
     match action {
         TrustAction::List => {
@@ -423,14 +433,17 @@ pub fn run_with_engine(
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Returns whether the result is a usage error.
     fn is_usage(result: Result<Action, CliError>) -> bool {
         matches!(result, Err(CliError::Usage(_)))
     }
 
+    /// Builds the install action of the source.
     fn install(source: Option<&str>, replace: bool) -> Action {
         Action::Install(InstallArgs {
             source: source.map(str::to_owned),
@@ -442,6 +455,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: list defaults to text and takes one format.
     #[test]
     fn list_defaults_to_text_and_takes_one_format() {
         assert_eq!(parse(&words("list")), Ok(Action::List(ListFormat::Text)));
@@ -455,6 +469,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: list rejects other arguments and repeated formats.
     #[test]
     fn list_rejects_other_arguments_and_repeated_formats() {
         for bad in [
@@ -468,6 +483,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install takes one source and an optional replace.
     #[test]
     fn install_takes_one_source_and_an_optional_replace() {
         assert_eq!(
@@ -485,6 +501,7 @@ mod tests {
         assert_eq!(parse(&words("install")), Ok(install(None, false)));
     }
 
+    /// Covers the case: install takes the options of a package.
     #[test]
     fn install_takes_the_options_of_a_package() {
         let parsed = parse(&words(
@@ -504,6 +521,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install rejects a missing second or unknown operand.
     #[test]
     fn install_rejects_a_missing_second_or_unknown_operand() {
         for bad in [
@@ -520,6 +538,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install keeps a directory with multi byte characters.
     #[test]
     fn install_keeps_a_directory_with_multi_byte_characters() {
         let args = vec![
@@ -532,6 +551,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: update takes an optional name and a registry.
     #[test]
     fn update_takes_an_optional_name_and_a_registry() {
         assert_eq!(
@@ -551,6 +571,7 @@ mod tests {
         assert!(is_usage(parse(&words("update a b"))));
     }
 
+    /// Covers the case: remove takes exactly one name that is not an option.
     #[test]
     fn remove_takes_exactly_one_name_that_is_not_an_option() {
         assert_eq!(
@@ -572,6 +593,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: trust takes a list option or one key.
     #[test]
     fn trust_takes_a_list_option_or_one_key() {
         assert_eq!(
@@ -587,6 +609,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an operation is required and must be known.
     #[test]
     fn an_operation_is_required_and_must_be_known() {
         assert!(is_usage(parse(&[])));
@@ -594,12 +617,14 @@ mod tests {
         assert!(is_usage(parse(&words("List"))));
     }
 
+    /// Covers the case: run rejects invalid arguments before it touches the store.
     #[test]
     fn run_rejects_invalid_arguments_before_it_touches_the_store() {
         assert!(matches!(run(&[]), Err(CliError::Usage(_))));
         assert!(matches!(run(&words("remove")), Err(CliError::Usage(_))));
     }
 
+    /// Covers the case: the lines of a file of keys skip comments and empty lines.
     #[test]
     fn the_lines_of_a_file_of_keys_skip_comments_and_empty_lines() {
         let dir = tempfile::tempdir().unwrap();

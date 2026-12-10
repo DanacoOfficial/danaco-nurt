@@ -90,6 +90,7 @@ enum Piece {
     Field { name: String, arg: Option<String> },
 }
 
+/// Parses the prompt format into pieces.
 fn parse(format: &str) -> Result<Vec<Piece>, String> {
     let mut pieces = Vec::new();
     let mut text = String::new();
@@ -128,6 +129,7 @@ fn parse(format: &str) -> Result<Vec<Piece>, String> {
     Ok(pieces)
 }
 
+/// Parses the field of the prompt format.
 fn field(body: &str) -> Result<Piece, String> {
     let (name, arg) = match body.split_once(':') {
         Some((name, arg)) => (name, Some(arg.to_owned())),
@@ -182,6 +184,7 @@ pub fn render(format: &str, facts: &PromptFacts, colour: bool) -> String {
     text
 }
 
+/// Returns the value of the field for the facts.
 fn value(name: &str, arg: Option<&str>, facts: &PromptFacts, colour: bool) -> String {
     match name {
         "dir" => display_dir(&facts.dir, facts.home.as_deref()),
@@ -226,6 +229,7 @@ fn wrap(arg: Option<&str>, value: &str) -> String {
     }
 }
 
+/// Returns the escape sequence of the style.
 fn escape(style: &str) -> &'static str {
     match style {
         "black" => "\x1b[30m",
@@ -245,6 +249,7 @@ fn escape(style: &str) -> &'static str {
     }
 }
 
+/// Returns the directory with the home directory abbreviated.
 fn display_dir(dir: &str, home: Option<&str>) -> String {
     let Some(home) = home.filter(|home| !home.is_empty()) else {
         return dir.to_owned();
@@ -256,6 +261,7 @@ fn display_dir(dir: &str, home: Option<&str>) -> String {
     }
 }
 
+/// Returns the name of the directory.
 fn dir_name(dir: &str) -> String {
     let trimmed = dir.trim_end_matches(['/', '\\']);
     trimmed
@@ -274,6 +280,7 @@ fn clock(seconds: i64, arg: Option<&str>) -> String {
     format!("{:02}:{:02}:{:02}", day / 3600, day % 3600 / 60, day % 60)
 }
 
+/// Parses the time offset of the text.
 fn parse_offset(text: &str) -> Option<i64> {
     let (sign, rest) = match text.as_bytes().first()? {
         b'+' => (1, &text[1..]),

@@ -59,6 +59,7 @@ pub fn parse(args: &[String]) -> Result<PathBuf, CliError> {
     }
 }
 
+/// Returns the text of the damage.
 fn damage_text(damage: &Damage) -> String {
     let value = serde_json::to_value(damage).unwrap_or(Value::Null);
     let kind = value
@@ -71,6 +72,7 @@ fn damage_text(damage: &Damage) -> String {
     }
 }
 
+/// Returns the text of the state of the entry.
 fn state_text(entry: &DamagedEntry) -> String {
     entry
         .state
@@ -79,6 +81,7 @@ fn state_text(entry: &DamagedEntry) -> String {
         .unwrap_or_else(|| "unreadable".to_owned())
 }
 
+/// Writes the damaged entry.
 fn write_entry(out: &mut dyn Write, entry: &DamagedEntry) -> std::io::Result<()> {
     let damage: Vec<String> = entry.damage.iter().map(damage_text).collect();
     write!(
@@ -106,6 +109,7 @@ fn write_entry(out: &mut dyn Write, entry: &DamagedEntry) -> std::io::Result<()>
     Ok(())
 }
 
+/// Builds the error for the trash failure.
 fn trash_error(message: String) -> CliError {
     CliError::from(Error::new(ErrorCode::NotFound, message))
 }
@@ -190,10 +194,12 @@ pub fn run(args: &[String]) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: salvage takes one volume.
     #[test]
     fn salvage_takes_one_volume() {
         assert_eq!(parse(&words("salvage /")), Ok(PathBuf::from("/")));
@@ -211,6 +217,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a form is required and must be salvage.
     #[test]
     fn a_form_is_required_and_must_be_salvage() {
         for bad in ["", "purge /", "Salvage /"] {
@@ -221,6 +228,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: salvage without a volume or with more than one is a usage error.
     #[test]
     fn salvage_without_a_volume_or_with_more_than_one_is_a_usage_error() {
         assert!(matches!(
@@ -233,6 +241,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: invalid arguments are rejected before the volume is opened.
     #[test]
     fn invalid_arguments_are_rejected_before_the_volume_is_opened() {
         let mut out = Vec::new();

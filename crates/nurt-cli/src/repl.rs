@@ -140,6 +140,7 @@ impl<'a> PlainLines<'a> {
 }
 
 impl LineSource for PlainLines<'_> {
+    /// Reads a line of the input.
     fn read_line(&mut self) -> Input {
         let mut line = String::new();
         match self.input.read_line(&mut line) {
@@ -152,10 +153,12 @@ impl LineSource for PlainLines<'_> {
         }
     }
 
+    /// Returns the failure of the input.
     fn failure(&self) -> Option<String> {
         self.failure.clone()
     }
 
+    /// Returns the label of the input failure.
     fn failure_label(&self) -> &'static str {
         "the input cannot be read"
     }
@@ -212,6 +215,7 @@ struct Suggestions {
 }
 
 impl Suggestions {
+    /// Creates the completer of the vocabulary.
     fn new(vocabulary: Vocabulary) -> Self {
         Self {
             vocabulary,
@@ -271,6 +275,7 @@ impl Suggestions {
 }
 
 impl reedline::Completer for Suggestions {
+    /// Returns the completions of the line at the position.
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
         let (start, found) = self.candidates(line, pos);
         let suggestions: Vec<Suggestion> = found
@@ -290,6 +295,7 @@ impl reedline::Completer for Suggestions {
 struct Coloured(Vocabulary, Theme);
 
 impl Highlighter for Coloured {
+    /// Returns the highlighted form of the line.
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
         for (kind, part) in self.0.tokens(line) {
@@ -320,6 +326,7 @@ pub struct PromptView {
 struct Completeness;
 
 impl Validator for Completeness {
+    /// Validates whether the line is complete.
     fn validate(&self, line: &str) -> ValidationResult {
         if scan::balance(line).is_incomplete() {
             ValidationResult::Incomplete
@@ -423,6 +430,7 @@ impl EditorLines {
         }
     }
 
+    /// Builds the line editor with the vocabulary and the history.
     fn build(vocabulary: &Vocabulary, history: Option<Box<FileBackedHistory>>) -> Self {
         let theme = Theme::detect();
         let edit_file = std::env::temp_dir().join(format!("nurt-edit-{}.nurt", std::process::id()));
@@ -457,6 +465,7 @@ impl EditorLines {
 }
 
 impl LineSource for EditorLines {
+    /// Reads a line with the line editor.
     fn read_line(&mut self) -> Input {
         match self.editor.read_line(&self.prompt) {
             Ok(Signal::Success(line)) => Input::Line(line),
@@ -469,10 +478,12 @@ impl LineSource for EditorLines {
         }
     }
 
+    /// Returns the failure of the line editor.
     fn failure(&self) -> Option<String> {
         self.failure.clone()
     }
 
+    /// Shows the base directory when it changed.
     fn show_base(&mut self, base: Option<&str>) {
         if self.shown_base.as_deref() == base {
             return;
@@ -484,10 +495,12 @@ impl LineSource for EditorLines {
         );
     }
 
+    /// Sets the view of the prompt.
     fn show_prompt(&mut self, view: &PromptView) {
         self.prompt.view = view.clone();
     }
 
+    /// Applies the settings to the line editor.
     fn configure(&mut self, settings: &EditorSettings) {
         let editor = std::mem::replace(&mut self.editor, Reedline::create());
         self.editor = editor
@@ -581,6 +594,7 @@ fn resolve_base(base: Option<&Path>, target: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Splits the line into the first word and the rest.
 fn split_word(line: &str) -> (&str, &str) {
     match line.split_once(char::is_whitespace) {
         Some((word, rest)) => (word, rest.trim()),
@@ -1028,6 +1042,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Reads the lines of the source and runs them.
     fn read_lines(
         &mut self,
         lines: &mut dyn LineSource,
@@ -1133,6 +1148,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Runs the line.
     fn run_line(
         &mut self,
         line: &str,
@@ -1177,6 +1193,7 @@ impl<'a> Session<'a> {
         self.after_program(err)
     }
 
+    /// Returns whether the line defines a function.
     fn defines_function(&self, line: &str) -> bool {
         line.trim_start()
             .strip_prefix("define")
@@ -1203,6 +1220,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Applies the built-in command of the session.
     fn apply_word(
         &mut self,
         command: Command,
@@ -1246,6 +1264,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Starts the program and returns its handle.
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
         tty::set_foreign_job_numbers(self.jobs.iter().map(|job| job.id).collect());
@@ -1309,6 +1328,7 @@ impl<'a> Session<'a> {
         PromptView { left, right }
     }
 
+    /// Returns the facts that the prompt shows.
     fn prompt_facts(&self) -> prompt::PromptFacts {
         let seconds = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1570,6 +1590,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Finishes the execution and writes the result.
     fn finish(&mut self, handle: &ExecHandle, out: &mut dyn Write) -> io::Result<()> {
         let response = loop {
             if self.interrupt.take() {
@@ -1585,6 +1606,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Writes the help of the topic.
     fn help(&self, topic: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
         if topic.is_empty() {
             return writeln!(out, "{}", text::help_intro());
@@ -1595,6 +1617,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Lists the background jobs.
     fn list_jobs(&self, out: &mut dyn Write) -> io::Result<()> {
         for job in &self.jobs {
             let state = if job.handle.is_finished() {
@@ -1653,6 +1676,7 @@ impl<'a> Session<'a> {
             .then_some(Some(number))
     }
 
+    /// Starts the program as a background job.
     fn background(
         &mut self,
         program: &str,
@@ -1707,6 +1731,7 @@ impl<'a> Session<'a> {
             .ok_or_else(|| "no such job".to_owned())
     }
 
+    /// Brings the job to the foreground.
     fn foreground(
         &mut self,
         argument: &str,
@@ -1743,6 +1768,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Cancels the job.
     fn kill(&mut self, argument: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
         let argument = argument.strip_prefix('%').unwrap_or(argument);
         if let Some(number) = self.terminal_target(argument) {
@@ -1761,6 +1787,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Cancels all background jobs.
     fn cancel_all(&mut self) {
         for job in self.jobs.drain(..) {
             job.handle.cancel();
@@ -1779,6 +1806,7 @@ struct ShellPrompt {
 }
 
 impl Prompt for ShellPrompt {
+    /// Renders the left part of the prompt.
     fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {
         match &self.view.left {
             Some(left) => std::borrow::Cow::Borrowed(left),
@@ -1786,6 +1814,7 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the right part of the prompt.
     fn render_prompt_right(&self) -> std::borrow::Cow<'_, str> {
         match &self.view.right {
             Some(right) => std::borrow::Cow::Borrowed(right),
@@ -1793,6 +1822,7 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the indicator of the prompt.
     fn render_prompt_indicator(&self, edit_mode: PromptEditMode) -> std::borrow::Cow<'_, str> {
         match &self.view.left {
             Some(_) => std::borrow::Cow::Borrowed(""),
@@ -1800,10 +1830,12 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the indicator of the continuation lines.
     fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<'_, str> {
         self.inner.render_prompt_multiline_indicator()
     }
 
+    /// Renders the indicator of the history search.
     fn render_prompt_history_search_indicator(
         &self,
         history_search: PromptHistorySearch,
@@ -1812,6 +1844,7 @@ impl Prompt for ShellPrompt {
             .render_prompt_history_search_indicator(history_search)
     }
 
+    /// Returns the color of the prompt.
     fn get_prompt_color(&self) -> Color {
         match self.view.left {
             Some(_) => Color::Default,
@@ -1819,6 +1852,7 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Returns the color of the indicator.
     fn get_indicator_color(&self) -> Color {
         self.theme.silver()
     }

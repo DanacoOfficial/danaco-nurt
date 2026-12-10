@@ -96,12 +96,14 @@ mod tests {
 
     use super::*;
 
+    /// Builds the report of a run with the exit code.
     fn ran(code: i64) -> Report {
         let mut report = Report::new(ReportStatus::Ok, "run");
         report.exec = Some(Record::new(RecordKind::Exec).with("exit_code", Value::Int(code)));
         report
     }
 
+    /// Covers the case: a program that ended with a code gives that code.
     #[test]
     fn a_program_that_ended_with_a_code_gives_that_code() {
         assert_eq!(for_report(&ran(0)), SUCCESS);
@@ -110,6 +112,7 @@ mod tests {
         assert_eq!(for_report(&ran(-1)), FAILURE);
     }
 
+    /// Covers the case: the code of an exit statement is the code of the process.
     #[test]
     fn the_code_of_an_exit_statement_is_the_code_of_the_process() {
         let mut report = Report::new(ReportStatus::Ok, "remove");
@@ -119,12 +122,14 @@ mod tests {
         assert_eq!(for_report(&report), SUCCESS);
     }
 
+    /// Builds the report of a failed removal with the error code.
     fn failed(code: ErrorCode) -> Report {
         let mut report = Report::new(ReportStatus::Failed, "remove");
         report.error = Some(Error::new(code, "failed"));
         report
     }
 
+    /// Covers the case: successful statuses exit with zero.
     #[test]
     fn successful_statuses_exit_with_zero() {
         for status in [
@@ -136,6 +141,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a check that failed after the effect exits with its error code.
     #[test]
     fn a_check_that_failed_after_the_effect_exits_with_its_error_code() {
         let mut report = Report::new(ReportStatus::Ok, "remove");
@@ -145,6 +151,7 @@ mod tests {
         assert_eq!(for_report(&report), TIMEOUT);
     }
 
+    /// Covers the case: failures follow the interface status of the error.
     #[test]
     fn failures_follow_the_interface_status_of_the_error() {
         assert_eq!(for_report(&failed(ErrorCode::Timeout)), TIMEOUT);
@@ -153,6 +160,7 @@ mod tests {
         assert_eq!(for_report(&failed(ErrorCode::UnknownCommand)), FAILURE);
     }
 
+    /// Covers the case: the codes are those of the reference.
     #[test]
     fn the_codes_are_those_of_the_reference() {
         assert_eq!(
@@ -169,6 +177,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: errors of the text and of the storage exit with one.
     #[test]
     fn errors_of_the_text_and_of_the_storage_exit_with_one() {
         for code in [
@@ -181,6 +190,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a failed status with each special error takes its code.
     #[test]
     fn a_failed_status_with_each_special_error_takes_its_code() {
         for (code, expected) in [
@@ -196,6 +206,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: failure without an error exits with one.
     #[test]
     fn failure_without_an_error_exits_with_one() {
         let report = Report::new(ReportStatus::RolledBack, "remove");
