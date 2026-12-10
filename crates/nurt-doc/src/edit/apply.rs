@@ -185,6 +185,7 @@ pub fn apply(original: &[u8], edits: &[ByteEdit]) -> Result<Applied> {
 mod tests {
     use super::*;
 
+    /// Covers the case: applies edits in position order.
     #[test]
     fn applies_edits_in_position_order() {
         let edits = [
@@ -195,12 +196,14 @@ mod tests {
         assert_eq!(apply(b"abc", &[]).unwrap().bytes, b"abc");
     }
 
+    /// Covers the case: insertions at one offset keep their order.
     #[test]
     fn insertions_at_one_offset_keep_their_order() {
         let edits = [ByteEdit::insert(2, "x"), ByteEdit::insert(2, "y")];
         assert_eq!(apply(b"abcd", &edits).unwrap().bytes, b"abxycd");
     }
 
+    /// Covers the case: insertions at the boundaries of a replacement are allowed.
     #[test]
     fn insertions_at_the_boundaries_of_a_replacement_are_allowed() {
         let after = [
@@ -217,6 +220,7 @@ mod tests {
         assert_eq!(apply(b"abcdef", &end).unwrap().bytes, b"abcdef!");
     }
 
+    /// Covers the case: rejects overlapping edits and edits past the end.
     #[test]
     fn rejects_overlapping_edits_and_edits_past_the_end() {
         let overlapping = [
@@ -238,6 +242,7 @@ mod tests {
         assert!(apply(b"abcdef", &beyond).is_err());
     }
 
+    /// Covers the case: maps offsets of the original text.
     #[test]
     fn maps_offsets_of_the_original_text() {
         let applied = apply(b"abcdef", &[ByteEdit::delete(Span::new(1, 3))]).unwrap();
@@ -251,6 +256,7 @@ mod tests {
         assert_eq!(applied.offsets.changed(), &[Span::at(1)]);
     }
 
+    /// Covers the case: maps offsets after insertions.
     #[test]
     fn maps_offsets_after_insertions() {
         let applied = apply(b"abcd", &[ByteEdit::insert(2, "XYZ")]).unwrap();
@@ -260,6 +266,7 @@ mod tests {
         assert_eq!(applied.offsets.changed(), &[Span::new(2, 5)]);
     }
 
+    /// Covers the case: detects edits that change nothing.
     #[test]
     fn detects_edits_that_change_nothing() {
         assert!(ByteEdit::replace(Span::new(1, 3), "bc").is_noop(b"abcd"));

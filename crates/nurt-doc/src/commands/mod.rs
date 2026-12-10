@@ -46,6 +46,7 @@ use crate::registry::Registry;
 /// assert_eq!(commands, ["query", "remove", "set", "sql"]);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     let registry = Arc::new(Registry::builtin());
     registrar.register(Arc::new(query::QueryStage::new(Arc::clone(&registry))))?;

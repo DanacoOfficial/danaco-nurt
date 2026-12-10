@@ -133,6 +133,7 @@ impl Surroundings {
 }
 
 impl Default for Surroundings {
+    /// Creates the default value.
     fn default() -> Self {
         Self::DEFAULT
     }
@@ -211,6 +212,7 @@ pub struct Expectation<'s> {
 }
 
 impl std::fmt::Debug for Expectation<'_> {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Expectation")
             .field("documents", &self.documents)
@@ -294,6 +296,7 @@ impl<'s> Expectation<'s> {
         Ok(documents)
     }
 
+    /// Describes the operations of the guard as text.
     fn describe(&self) -> String {
         let keys: Vec<String> = self
             .operations
@@ -478,6 +481,7 @@ pub fn check_meaning(
     }
 }
 
+/// Builds the error of a document that differs from the expectation.
 fn mismatch(expectation: &Expectation<'_>, path: &KeyPath) -> Error {
     let place = path.to_string();
     constructs::unsupported(
@@ -507,6 +511,7 @@ fn mismatch(expectation: &Expectation<'_>, path: &KeyPath) -> Error {
 /// let error = check_round_trip(b"a: 1\n", b"a: 1").unwrap_err();
 /// assert_eq!(error.found.as_deref(), Some("doc.round_trip_loss"));
 /// ```
+/// The example shows the use of `check_round_trip`.
 pub fn check_round_trip(original: &[u8], reopened: &[u8]) -> Result<()> {
     if original == reopened {
         return Ok(());
@@ -538,6 +543,7 @@ mod tests {
     struct Lines;
 
     impl ReferenceParser for Lines {
+        /// Parses the text into lines for the tests.
         fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
             let text = String::from_utf8_lossy(text);
             let map = text
@@ -553,6 +559,7 @@ mod tests {
     struct Failing;
 
     impl ReferenceParser for Failing {
+        /// Fails to parse for the tests.
         fn parse(&self, _text: &[u8]) -> Result<Vec<Value>> {
             Err(Error::new(ErrorCode::DocParse, "not a document"))
         }
@@ -560,10 +567,12 @@ mod tests {
 
     const ORIGINAL: &[u8] = b"a=1\nb=2\n";
 
+    /// Creates the expectation of the original text for the tests.
     fn expectation() -> Expectation<'static> {
         Expectation::new(Lines.parse(ORIGINAL).unwrap(), &MapSemantics::LAST_WINS)
     }
 
+    /// Creates the plan of the edit for the tests.
     fn plan(edit: ByteEdit, target: Span) -> EditPlan {
         let mut plan = EditPlan::new();
         plan.target(target);
@@ -572,10 +581,12 @@ mod tests {
         plan
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: accepts a change that reads back as expected.
     #[test]
     fn accepts_a_change_that_reads_back_as_expected() {
         let plan = plan(ByteEdit::replace(Span::new(2, 3), "9"), Span::new(2, 3));
@@ -586,6 +597,7 @@ mod tests {
         assert_eq!(committed.report.changed, vec![Span::new(2, 3)]);
     }
 
+    /// Covers the case: edits equal to the bytes they replace are dropped.
     #[test]
     fn edits_equal_to_the_bytes_they_replace_are_dropped() {
         let plan = plan(ByteEdit::replace(Span::new(2, 3), "1"), Span::new(2, 3));
@@ -595,6 +607,7 @@ mod tests {
         assert_eq!(committed.report.replacements, 0);
     }
 
+    /// Covers the case: rejects edits outside the targets.
     #[test]
     fn rejects_edits_outside_the_targets() {
         let plan = plan(ByteEdit::replace(Span::new(6, 7), "9"), Span::new(2, 3));
@@ -603,6 +616,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(DOC_OUT_OF_SCOPE_CHANGE));
     }
 
+    /// Covers the case: blanks and separators next to a target may change.
     #[test]
     fn blanks_and_separators_next_to_a_target_may_change() {
         let mut plan = EditPlan::new();
@@ -614,6 +628,7 @@ mod tests {
         assert!(Surroundings::DEFAULT.with(b";").allows(b';'));
     }
 
+    /// Covers the case: rejects a change that reads back with another value.
     #[test]
     fn rejects_a_change_that_reads_back_with_another_value() {
         let plan = plan(ByteEdit::replace(Span::new(2, 3), "9"), Span::new(2, 3));
@@ -622,6 +637,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(DOC_SEMANTIC_MISMATCH));
     }
 
+    /// Covers the case: rejects a change that makes the document invalid.
     #[test]
     fn rejects_a_change_that_makes_the_document_invalid() {
         let plan = plan(ByteEdit::replace(Span::new(2, 3), "9"), Span::new(2, 3));
@@ -629,6 +645,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(DOC_SEMANTIC_MISMATCH));
     }
 
+    /// Covers the case: expectations apply their operations in order.
     #[test]
     fn expectations_apply_their_operations_in_order() {
         let expectation = expectation()
@@ -647,6 +664,7 @@ mod tests {
         assert_eq!(missing.code, ErrorCode::KeyNotFound);
     }
 
+    /// Covers the case: a rewrite becomes the edits between the texts.
     #[test]
     fn a_rewrite_becomes_the_edits_between_the_texts() {
         let plan = EditPlan::from_rewrite(ORIGINAL, b"a=9\nb=2\n", vec![Span::new(2, 3)]);
@@ -654,6 +672,7 @@ mod tests {
         assert_eq!(plan.targets, vec![Span::new(2, 3)]);
     }
 
+    /// Covers the case: the identity guard reports the first differing byte.
     #[test]
     fn the_identity_guard_reports_the_first_differing_byte() {
         assert!(check_round_trip(b"a: 1\n", b"a: 1\n").is_ok());
