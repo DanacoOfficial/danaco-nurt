@@ -319,12 +319,13 @@ impl Interp {
                 }
                 Ok(())
             }
-            StatementAst::Block(_) | StatementAst::Configuration(_) => Err(Flow::from(
+            StatementAst::Block(node) => self.exec_block_statement(node, sink),
+            StatementAst::Configuration(_) => Err(Flow::from(
                 RuntimeError::new(
                     "System.Management.Automation.RuntimeException",
-                    "Workflows and desired state configurations are not supported by Danaco Nurt.",
+                    "Desired state configurations are not supported by Danaco Nurt.",
                 )
-                .with_id("WorkflowUnsupported")
+                .with_id("ConfigurationUnsupported")
                 .with_nurt_code(crate::error::E_NOT_IMPLEMENTED),
             )),
         }
@@ -486,7 +487,7 @@ impl Interp {
 
     fn exec_foreach(&mut self, node: &ForEachStatementAst, sink: &mut dyn Sink) -> R<()> {
         if node.parallel {
-            return Err(rt_err("foreach -Parallel is available only in workflows."));
+            return self.exec_foreach_parallel(node, sink);
         }
         let items = self.collect_pipeline(&node.condition)?;
         let path = node.variable.variable_path.clone();
