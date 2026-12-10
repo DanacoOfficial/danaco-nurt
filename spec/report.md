@@ -263,7 +263,9 @@ The rest of the line is, in this order, where the result has it:
   for a decision; a run that changed no file has none, and neither has a
   result whose irreversible effect names no path (a stopped job, a changed
   remote) or names every target;
-- the call that reads on: `more: next` (section 2.1) or `next: cursor <c>`.
+- the call that reads on: `more: next` (section 2.1), written only when a
+  continuation exists; the cursor of a page (`next_cursor`) is a field of the
+  JSON report and not part of the first line.
 
 Examples:
 

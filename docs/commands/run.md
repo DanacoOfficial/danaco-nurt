@@ -50,7 +50,9 @@ The order of precedence is in the [grammar](../../spec/grammar.md).
 in the call parameter `base`, and without `base` in the current directory of
 the console process; only a process without a usable current directory fails,
 with `E_MISSING_PARAM`. A relative `cwd` is taken against `base`, and without
-`base` it fails with `E_PATH_RELATIVE`.
+`base` it fails with `E_PATH_RELATIVE`. The console has no current directory
+of its own: the messages of `run` name the working directory of the program
+(`cwd`) and say so.
 
 The first element of `command` names the program. A name with a directory,
 such as `./tool` or `/usr/bin/tool`, is taken relative to `cwd`. Any other name

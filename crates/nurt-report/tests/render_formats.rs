@@ -246,7 +246,7 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
     );
     assert!(
         text.starts_with(
-            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18 \u{b7} next: cursor c_5d2e\n"
+            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18\n"
         ),
         "{text}"
     );
@@ -756,7 +756,7 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
         ..RenderOptions::default()
     };
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "name  size",
         "a.go  1.1kib",
         "b.go  8.0kib",
@@ -800,7 +800,7 @@ fn the_max_chars_option_shortens_bulk_record_fields_but_not_diagnostics() {
 #[test]
 fn compact_output_has_one_record_per_line_without_headings() {
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "report kind=find status=ok",
         "entry path=/srv/app/src/a.go name=a.go type=file size=1.1kib modified=2026-11-21T09:12:00Z",
         "entry path=/srv/app/src/b.go name=b.go type=file size=8.0kib modified=2026-11-20T17:40:12Z",
@@ -837,7 +837,7 @@ fn compact_output_writes_an_error_with_its_facts() {
 #[test]
 fn markdown_output_writes_a_heading_and_a_table_for_a_read() {
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "",
         "| path | name | type | size | modified |",
         "|---|---|---|---|---|",
@@ -1171,6 +1171,45 @@ fn rows_of_two_kinds_are_written_as_two_tables() {
         .collect();
     assert_eq!(heads.len(), 2, "{shown}");
     assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
+}
+
+/// The first line names the continuation that `next` takes and never the
+/// cursor of a page, which `next` does not take.
+#[test]
+fn the_first_line_names_only_the_continuation_that_next_takes() {
+    let mut report = Report::new(ReportStatus::Ok, "find");
+    report.next_cursor = Some("c_91fe".to_owned());
+    let without = text_of(&report);
+    assert!(!without.contains("cursor") && !without.contains("c_91fe"), "{without}");
+    report.continuation = Some(nurt_contracts::continuation::Continuation {
+        id: "c3".to_owned(),
+        unit: nurt_contracts::continuation::ContinuationUnit::Records,
+        shown: 2,
+        remaining: 146,
+        cut_lines: 0,
+        older: false,
+    });
+    let with = text_of(&report);
+    assert!(with.contains("more: next") && !with.contains("c_91fe"), "{with}");
+}
+
+/// The file of the recipes keeps its absolute path under `base`, and the file
+/// of another command is written relative to `base`.
+#[test]
+fn the_file_of_the_recipes_is_written_with_its_absolute_path() {
+    let with_base = |kind: &str| {
+        let mut report = Report::new(ReportStatus::Ok, kind);
+        report
+            .changes
+            .push(Change::new("/srv/app/.nurt.recipes.toml", ChangeAction::Create));
+        let options = RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            ..RenderOptions::default()
+        };
+        render(&report, &options)
+    };
+    assert!(with_base("recipe").contains("/srv/app/.nurt.recipes.toml"));
+    assert!(!with_base("write").contains("/srv/app/.nurt.recipes.toml"));
 }
 
 fn read_report(kind: &str, record_type: RecordKind, rows: Vec<Record>) -> Report {

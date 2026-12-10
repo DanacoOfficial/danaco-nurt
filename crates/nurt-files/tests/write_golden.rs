@@ -138,6 +138,25 @@ fn creates_a_file_with_multiline_content() {
     assert_eq!(again.code(), ErrorCode::Exists);
 }
 
+/// A write over an existing file shows the difference of the text in the
+/// change, as `edit` does.
+#[test]
+fn an_overwrite_shows_the_difference_of_the_text() {
+    let test = app();
+    let path = abs("/home/user/app/config.txt");
+    test.fs().write_file(&path, b"a=1\nb=2\nc=3\n").unwrap();
+    let written = run(
+        &test,
+        &write_args("/home/user/app/config.txt", "a=1\nb=5\nc=3\n", "overwrite"),
+    )
+    .unwrap();
+    let change = &written.changes[0];
+    assert_eq!((change.added, change.removed), (Some(1), Some(1)));
+    let hunks = change.diff.as_ref().expect("the change carries the difference");
+    assert_eq!(hunks.len(), 1);
+    assert_eq!(hunks[0].lines, [" a=1", "-b=2", "+b=5", " c=3"]);
+}
+
 #[test]
 fn appends_a_line_to_an_existing_file() {
     let test = app();

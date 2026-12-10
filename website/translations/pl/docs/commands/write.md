@@ -101,6 +101,10 @@ write "/etc/hosts" "127.0.0.1 localhost\n" mode: append privilege: elevated
 
 Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `elevated`, gdy cel kończy się błędem `E_PERMISSION` lub `E_PRIVILEGE`.
 
+Zapis na tekst istniejącego pliku pokazuje różnicę w rekordzie `change` tak jak
+`edit`: `diff` zawiera fragmenty, najwyżej `report.diff_max_hunks`, a `added` i
+`removed` liczą wiersze całej różnicy.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |

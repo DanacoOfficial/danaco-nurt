@@ -929,16 +929,13 @@ fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     parts
 }
 
-/// The call that reads the rest of a shortened result (`more: next`), or the
-/// call option that reads the next page.
+/// The call that reads the rest of a shortened result (`more: next`). The
+/// line names only the continuation that `next` takes (`c3`); the cursor of a
+/// page (`c_…`) is a field of the JSON report, and a result without a
+/// continuation has no hint, because `next` does not take a cursor.
 fn next_part(report: &Report) -> Option<String> {
-    if let Some(continuation) = &report.continuation {
-        return continuation.has_more().then(|| continuation.more_text());
-    }
-    report
-        .next_cursor
-        .as_ref()
-        .map(|cursor| format!("next: cursor {cursor}"))
+    let continuation = report.continuation.as_ref()?;
+    continuation.has_more().then(|| continuation.more_text())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

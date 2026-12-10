@@ -565,7 +565,7 @@ impl Tree {
                 &io::Error::new(
                     io::ErrorKind::NotFound,
                     format!(
-                        "the working directory {} does not exist",
+                        "the working directory of the program (`cwd`) {} does not exist; the console has no current directory",
                         request.cwd.display()
                     ),
                 ),

@@ -33,7 +33,7 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, Value};
 use nurt_help::commands::HelpStage;
 
-use crate::continuation::{ContinuationStore, NextQuery, SessionKey};
+use crate::continuation::{AskedLimit, ContinuationStore, NextQuery, SessionKey};
 
 const EXPRESSION: &str = "expression";
 
@@ -379,6 +379,12 @@ impl ReadStage for Next {
         ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         let mut query = next_query(args)?;
+        // A `limit` of the call is the size of a part of records or lines.
+        query.limit = ctx
+            .extensions()
+            .get::<AskedLimit>()
+            .and_then(|asked| asked.0)
+            .map(u64::from);
         query.records = !stands_alone(ctx);
         let store = ctx.extensions().get::<ContinuationStore>().ok_or_else(|| {
             Error::new(
