@@ -203,7 +203,7 @@ fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
-        "ERROR replace \u{b7} E_ASSERT \u{b7} stage 3 at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
+        "ERROR replace \u{b7} E_ASSERT \u{b7} at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
         "  problem not_merged",
@@ -1084,7 +1084,7 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
     let text = text_of(&report);
     assert!(
         text.starts_with(
-            "ERROR replace \u{b7} E_ASSERT \u{b7} stage 5a \u{b7} assert failed \u{b7} effect applied \u{b7} "
+            "ERROR replace \u{b7} E_ASSERT \u{b7} assert failed \u{b7} effect applied \u{b7} "
         ),
         "{text}"
     );

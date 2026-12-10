@@ -178,6 +178,10 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- The first line of the text of an error no longer carries `stage N` (the
+  number of the step of the execution, such as `stage 5` or `stage 5a`, which
+  does not point at a place of the program); it gives the position `at LINE:COLUMN`
+  when the error has one. The field `at.stage` of the JSON report is unchanged.
 - `set` and `remove` of a key give the difference of the document like `edit`
   (`diff`, `added`, `removed`) and the hash of the file after the change, so
   the text of the report shows the hash as `before → after` and the lines that
