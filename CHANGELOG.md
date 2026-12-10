@@ -41,7 +41,7 @@ their own version numbers, described in the specification.
   `net.Server` objects arrive in the child as in Node.js. A handle that has no
   descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
   Windows a write with a handle fails.
-- PowerShell: desired state configuration. A `configuration` is defined as a
+- PowerShell: desired state configuration (item 17.2). A `configuration` is defined as a
   function with the extra parameters `-OutputPath` and `-ConfigurationData`;
   calling it runs the keywords `Node`, `Import-DscResource` and the resources
   `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
@@ -64,7 +64,7 @@ their own version numbers, described in the specification.
   `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
   `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
   the new dependency.
-- PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
+- PowerShell: a `workflow` is parsed and runs (item 17.2). `parallel { }` runs each of
   its statements on a thread of its own, `sequence { }` runs them in order,
   `InlineScript { }` runs its statements in a scope of their own and
   `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
@@ -87,7 +87,7 @@ their own version numbers, described in the specification.
   on a server socket and an empty object for a hybrid group; `renegotiate()`
   fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
   renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
-- PowerShell: `Add-Member` accepts every member type, including `MemberSet`
+- PowerShell: `Add-Member` accepts every member type (item 17.2), including `MemberSet`
   (items given as description objects or hashtables with `Name`,
   `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
   (static `Type::Method` references that receive the object) and
@@ -436,7 +436,7 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
-- `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with `-ComputerName` use the PowerShell remoting protocol over WS-Management: HTTPS (port 5986 unless `-Port` says another); with `-Credential` the account is proved with NTLM, or with a user name and password for `-Authentication Basic`, and without `-Credential` (or with `-Authentication Kerberos`) the Kerberos ticket of the user is used, through the program `curl` of the system, which reads the ticket (`kinit` on Linux and macOS, the logon on Windows). `-HostName` and `-SSHTransport` keep SSH. A session keeps its transport, and the output of a script comes back as the text of its objects. Plain HTTP (port 5985) and CredSSP stay `E_PSRP_UNSUPPORTED`.
+- `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with `-ComputerName` (item 17.2) use the PowerShell remoting protocol over WS-Management: HTTPS (port 5986 unless `-Port` says another); with `-Credential` the account is proved with NTLM, or with a user name and password for `-Authentication Basic`, and without `-Credential` (or with `-Authentication Kerberos`) the Kerberos ticket of the user is used, through the program `curl` of the system, which reads the ticket (`kinit` on Linux and macOS, the logon on Windows). `-HostName` and `-SSHTransport` keep SSH. A session keeps its transport, and the output of a script comes back as the text of its objects. Plain HTTP (port 5985) and CredSSP stay `E_PSRP_UNSUPPORTED`.
 - On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
 - On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
