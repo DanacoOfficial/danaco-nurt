@@ -110,6 +110,7 @@ pub(crate) struct SystemdBackend {
 }
 
 impl SystemdBackend {
+    /// Creates the client of the service manager.
     fn new() -> Self {
         Self::default()
     }
@@ -124,6 +125,7 @@ impl SystemdBackend {
         }
     }
 
+    /// Returns the connection for the scope, opening it when needed.
     fn connection(&self, scope: ServiceScope) -> Result<Connection> {
         let slot = match scope {
             ServiceScope::System => &self.system,
@@ -164,6 +166,7 @@ impl SystemdBackend {
         .map_err(|error| map_dbus_error(&error, unit))
     }
 
+    /// Calls a method of the manager for the unit.
     fn manager_call<B, R>(
         &self,
         scope: ServiceScope,
@@ -178,6 +181,7 @@ impl SystemdBackend {
         self.call(scope, unit, MANAGER_PATH, MANAGER_INTERFACE, method, body)
     }
 
+    /// Lists the units of the scope.
     fn list_units(&self, scope: ServiceScope) -> Result<Vec<UnitRow>> {
         let filter = (Vec::<String>::new(), vec![SERVICE_PATTERN.to_owned()]);
         match self.manager_call(scope, "", "ListUnitsByPatterns", &filter) {
@@ -188,6 +192,7 @@ impl SystemdBackend {
         }
     }
 
+    /// Lists the unit files of the scope.
     fn list_unit_files(&self, scope: ServiceScope) -> Result<Vec<UnitFileRow>> {
         let filter = (Vec::<String>::new(), vec![SERVICE_PATTERN.to_owned()]);
         match self.manager_call(scope, "", "ListUnitFilesByPatterns", &filter) {
@@ -208,6 +213,7 @@ impl SystemdBackend {
         }
     }
 
+    /// Returns the properties of the unit.
     fn properties(
         &self,
         scope: ServiceScope,
@@ -240,6 +246,7 @@ impl SystemdBackend {
         Ok((unit, path, properties))
     }
 
+    /// Starts the job of the method for the unit and waits for it.
     fn job(&self, scope: ServiceScope, name: &str, method: &str) -> Result<()> {
         let unit = checked_unit(name)?;
         let _job: OwnedObjectPath = self.manager_call(scope, &unit, method, &(&unit, JOB_MODE))?;
@@ -248,16 +255,19 @@ impl SystemdBackend {
 }
 
 impl ServiceBackend for SystemdBackend {
+    /// Returns the kind of the service manager.
     fn manager(&self) -> ServiceManager {
         MANAGER
     }
 
+    /// Lists the services that match the query.
     fn list(&self, query: &ServiceQuery) -> Result<Vec<Service>> {
         let units = self.list_units(query.scope)?;
         let files = self.list_unit_files(query.scope)?;
         Ok(merge_units(units, files, query.scope))
     }
 
+    /// Returns the service with the name.
     fn get(&self, name: &str, scope: ServiceScope) -> Result<Service> {
         let (unit, path, unit_properties) = self.unit_properties(scope, name)?;
         let service_properties = self.properties(scope, &unit, &path, SERVICE_INTERFACE)?;
@@ -269,6 +279,7 @@ impl ServiceBackend for SystemdBackend {
         ))
     }
 
+    /// Returns the status of the service.
     fn status(&self, name: &str, scope: ServiceScope) -> Result<ServiceStatus> {
         let (unit, path, properties) = self.unit_properties(scope, name)?;
         let active = text(&properties, "ActiveState").unwrap_or_default();
@@ -290,18 +301,22 @@ impl ServiceBackend for SystemdBackend {
         })
     }
 
+    /// Starts the service.
     fn start(&self, name: &str, scope: ServiceScope) -> Result<()> {
         self.job(scope, name, "StartUnit")
     }
 
+    /// Stops the service.
     fn stop(&self, name: &str, scope: ServiceScope) -> Result<()> {
         self.job(scope, name, "StopUnit")
     }
 
+    /// Restarts the service.
     fn restart(&self, name: &str, scope: ServiceScope) -> Result<()> {
         self.job(scope, name, "RestartUnit")
     }
 
+    /// Enables the service.
     fn enable(&self, name: &str, scope: ServiceScope) -> Result<()> {
         let unit = checked_unit(name)?;
         let runtime = false;
@@ -315,6 +330,7 @@ impl ServiceBackend for SystemdBackend {
         self.manager_call::<_, ()>(scope, &unit, "Reload", &())
     }
 
+    /// Disables the service.
     fn disable(&self, name: &str, scope: ServiceScope) -> Result<()> {
         let unit = checked_unit(name)?;
         let runtime = false;
@@ -324,6 +340,7 @@ impl ServiceBackend for SystemdBackend {
     }
 }
 
+/// Connects to the bus of the scope.
 fn connect(scope: ServiceScope) -> Result<Connection> {
     match scope {
         ServiceScope::User => zbus::block_on(Connection::session())
@@ -354,6 +371,7 @@ fn unavailable(os_code: &str, os_message: &str) -> Error {
     error
 }
 
+/// Reports whether the error carries the system code.
 fn has_os_code(error: &Error, code: &str) -> bool {
     error
         .details
@@ -457,6 +475,7 @@ fn pending_state(state: ServiceState) -> ServiceState {
     }
 }
 
+/// Returns the text property with the name.
 fn text<'p>(properties: &'p Properties, name: &str) -> Option<&'p str> {
     properties
         .get(name)
@@ -464,6 +483,7 @@ fn text<'p>(properties: &'p Properties, name: &str) -> Option<&'p str> {
         .filter(|value| !value.is_empty())
 }
 
+/// Reports whether a job of the unit is pending.
 fn job_pending(properties: &Properties) -> bool {
     properties
         .get("Job")
@@ -484,6 +504,7 @@ struct UnitFacts<'a> {
 }
 
 impl UnitFacts<'_> {
+    /// Converts the unit to a service of the scope.
     fn into_service(self, scope: ServiceScope) -> Service {
         let mut os_raw = IndexMap::new();
         if let Some(load_state) = self.load_state {

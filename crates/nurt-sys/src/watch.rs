@@ -70,6 +70,7 @@ enum Change {
 impl Change {
     const ALL: [Self; 4] = [Self::Create, Self::Modify, Self::Remove, Self::Rename];
 
+    /// Returns the name of the change.
     fn name(self) -> &'static str {
         match self {
             Self::Create => "create",
@@ -79,6 +80,7 @@ impl Change {
         }
     }
 
+    /// Parses the text as a kind of change.
     fn parse(text: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|change| change.name() == text)
     }
@@ -96,6 +98,7 @@ struct Spec {
     debounce: Duration,
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -103,6 +106,7 @@ fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Builds the error of an argument of a wrong type.
 fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -113,6 +117,7 @@ fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Returns the paths of the arguments.
 fn paths_param(args: &BoundArgs) -> Result<Vec<PathBuf>> {
     let item = |value: &Value| match value {
         Value::Path(path) | Value::Text(path) => Ok(PathBuf::from(path)),
@@ -135,6 +140,7 @@ fn paths_param(args: &BoundArgs) -> Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
+/// Returns the kinds of change of the arguments.
 fn events_param(args: &BoundArgs) -> Result<Vec<Change>> {
     let items = match args.value(PARAM_EVENTS) {
         None | Some(Value::Null) => return Ok(Change::ALL.to_vec()),
@@ -162,6 +168,7 @@ fn events_param(args: &BoundArgs) -> Result<Vec<Change>> {
     Ok(events)
 }
 
+/// Returns the positive duration of the argument, if it is given.
 fn positive_duration(args: &BoundArgs, name: &str) -> Result<Option<Duration>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -174,6 +181,7 @@ fn positive_duration(args: &BoundArgs, name: &str) -> Result<Option<Duration>> {
 }
 
 impl Spec {
+    /// Builds the request from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let matcher = match args.value(PARAM_GLOB) {
             None | Some(Value::Null) => None,
@@ -294,6 +302,7 @@ struct Collector {
 }
 
 impl Collector {
+    /// Creates the collector of the events for the request.
     fn new(spec: Spec) -> Self {
         let roots = spec
             .paths
@@ -349,6 +358,7 @@ impl Collector {
     }
 }
 
+/// Builds the record of the observed event.
 fn record(observed: &Observed, hint: Option<bool>) -> Record {
     let mut record = Record::new(RecordKind::Map)
         .with("event", Value::Text(observed.change.name().to_owned()))
@@ -386,10 +396,12 @@ struct Events<'a> {
 }
 
 impl Events<'_> {
+    /// Reports whether the requested number of events was produced.
     fn finished(&self) -> bool {
         self.collector.spec.count > 0 && self.produced >= self.collector.spec.count
     }
 
+    /// Takes the event and adds its records.
     fn take(&mut self, event: notify::Result<notify::Event>) -> Result<()> {
         let event = event.map_err(|error| {
             Error::new(
@@ -408,6 +420,7 @@ impl Events<'_> {
 impl Iterator for Events<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next item.
     fn next(&mut self) -> Option<Self::Item> {
         if self.failed {
             return None;
@@ -444,6 +457,7 @@ impl Iterator for Events<'_> {
     }
 }
 
+/// Builds the error of a failed watch of the path.
 fn watch_error(path: &Path, error: &notify::Error) -> Error {
     let code = match &error.kind {
         notify::ErrorKind::PathNotFound => ErrorCode::NotFound,
@@ -503,6 +517,7 @@ impl Watch {
 }
 
 impl StageImpl for Watch {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -511,6 +526,7 @@ impl StageImpl for Watch {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let spec = Spec::from_args(args)?;
         let mut info = StaticInfo {
@@ -532,12 +548,14 @@ impl StageImpl for Watch {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Watch {
+    /// Runs the command and returns the records of the events.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -559,6 +577,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the arguments of the command for the tests.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         let mut bound = BoundArgs::new(COMMAND);
         for (name, value) in pairs {
@@ -567,18 +586,22 @@ mod tests {
         bound
     }
 
+    /// Builds a path value for the tests.
     fn path_value(path: &Path) -> Value {
         Value::Path(path.to_string_lossy().replace('\\', "/"))
     }
 
+    /// Builds a duration value of the milliseconds for the tests.
     fn duration(millis: i64) -> Value {
         Value::Duration(nurt_contracts::value::Duration::from_millis(millis))
     }
 
+    /// Builds a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Collects the records produced while the action runs for the tests.
     fn collect(pairs: &[(&str, Value)], action: impl FnOnce() + Send) -> Vec<Record> {
         let context = TestContext::new();
         let ctx = context.ctx();
@@ -598,10 +621,12 @@ mod tests {
         })
     }
 
+    /// Returns the text of the field of the record for the tests.
     fn field<'a>(record: &'a Record, name: &str) -> &'a str {
         record.get(name).and_then(Value::as_str).unwrap_or_default()
     }
 
+    /// Covers the case: a created file is reported with its path and type.
     #[test]
     fn a_created_file_is_reported_with_its_path_and_type() {
         let dir = tempfile::tempdir().unwrap();
@@ -626,6 +651,7 @@ mod tests {
         assert!(matches!(records[0].get("at"), Some(Value::Instant(_))));
     }
 
+    /// Covers the case: a change of a file and its removal are reported in order.
     #[test]
     fn a_change_of_a_file_and_its_removal_are_reported_in_order() {
         let dir = tempfile::tempdir().unwrap();
@@ -653,6 +679,7 @@ mod tests {
         assert_eq!(names.last(), Some(&"remove"), "{names:?}");
     }
 
+    /// Covers the case: a glob keeps only the matching names.
     #[test]
     fn a_glob_keeps_only_the_matching_names() {
         let dir = tempfile::tempdir().unwrap();
@@ -673,6 +700,7 @@ mod tests {
         assert!(field(&records[0], "path").ends_with("/keep.rs"));
     }
 
+    /// Covers the case: without changes the stream ends after its duration.
     #[test]
     fn without_changes_the_stream_ends_after_its_duration() {
         let dir = tempfile::tempdir().unwrap();
@@ -688,6 +716,7 @@ mod tests {
         assert!(started.elapsed() >= Duration::from_millis(300));
     }
 
+    /// Covers the case: a cancelled execution ends the stream with its error.
     #[test]
     fn a_cancelled_execution_ends_the_stream_with_its_error() {
         let dir = tempfile::tempdir().unwrap();
@@ -705,6 +734,7 @@ mod tests {
         assert!(records.next().is_none());
     }
 
+    /// Covers the case: a missing path is reported before any wait.
     #[test]
     fn a_missing_path_is_reported_before_any_wait() {
         let dir = tempfile::tempdir().unwrap();
@@ -719,6 +749,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: the parameters are validated.
     #[test]
     fn the_parameters_are_validated() {
         let cases: Vec<(Vec<(&str, Value)>, ErrorCode)> = vec![
@@ -773,6 +804,7 @@ mod tests {
         assert!(matches!(spec.mode, RecursiveMode::Recursive));
     }
 
+    /// Builds an event of the kind for the paths for the tests.
     fn event(kind: EventKind, paths: &[&str]) -> notify::Event {
         let mut event = notify::Event::new(kind);
         for path in paths {
@@ -781,6 +813,7 @@ mod tests {
         event
     }
 
+    /// Covers the case: events of the watcher become changes.
     #[test]
     fn events_of_the_watcher_become_changes() {
         let rename = event(
@@ -816,6 +849,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a burst of modifications of one path is reported once.
     #[test]
     fn a_burst_of_modifications_of_one_path_is_reported_once() {
         let spec = Spec::from_args(&args(&[
@@ -847,6 +881,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the static check names the paths and the wait.
     #[test]
     fn the_static_check_names_the_paths_and_the_wait() {
         use nurt_contracts::config::Config;

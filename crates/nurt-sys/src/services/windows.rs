@@ -76,6 +76,7 @@ const MAX_ATTEMPTS: usize = 8;
 struct Handle(SC_HANDLE);
 
 impl Drop for Handle {
+    /// Closes the handle when the value is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by `OpenSCManagerW` or
         // `OpenServiceW`, is owned by this value and is closed once.
@@ -87,15 +88,18 @@ impl Drop for Handle {
 
 struct ScmBackend;
 
+/// Returns the backend of the service manager.
 pub(crate) fn backend(_ctx: &ExecCtx) -> Box<dyn ServiceBackend + '_> {
     Box::new(ScmBackend)
 }
 
 impl ServiceBackend for ScmBackend {
+    /// Returns the kind of the service manager.
     fn manager(&self) -> ServiceManager {
         MANAGER
     }
 
+    /// Lists the services that match the query.
     fn list(&self, query: &ServiceQuery) -> Result<Vec<Service>> {
         let manager = open_manager(SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE)
             .map_err(|error| to_error(error, ""))?;
@@ -112,6 +116,7 @@ impl ServiceBackend for ScmBackend {
             .collect())
     }
 
+    /// Returns the service with the name.
     fn get(&self, name: &str, scope: ServiceScope) -> Result<Service> {
         let service =
             open_service(name, SERVICE_QUERY_STATUS).map_err(|error| to_error(error, name))?;
@@ -136,6 +141,7 @@ impl ServiceBackend for ScmBackend {
         Ok(facts.to_record())
     }
 
+    /// Returns the status of the service.
     fn status(&self, name: &str, _scope: ServiceScope) -> Result<ServiceStatus> {
         let service =
             open_service(name, SERVICE_QUERY_STATUS).map_err(|error| to_error(error, name))?;
@@ -147,16 +153,19 @@ impl ServiceBackend for ScmBackend {
         })
     }
 
+    /// Starts the service.
     fn start(&self, name: &str, _scope: ServiceScope) -> Result<()> {
         tolerate(Win32Ops.start(name), ERROR_SERVICE_ALREADY_RUNNING)
             .map_err(|error| to_error(error, name))
     }
 
+    /// Stops the service.
     fn stop(&self, name: &str, _scope: ServiceScope) -> Result<()> {
         tolerate(Win32Ops.stop(name), ERROR_SERVICE_NOT_ACTIVE)
             .map_err(|error| to_error(error, name))
     }
 
+    /// Restarts the service.
     fn restart(&self, name: &str, _scope: ServiceScope) -> Result<()> {
         scm::restart(&Win32Ops, name).map_err(|error| match error {
             RestartError::Os(error) => to_error(error, name),
@@ -164,10 +173,12 @@ impl ServiceBackend for ScmBackend {
         })
     }
 
+    /// Enables the service.
     fn enable(&self, name: &str, _scope: ServiceScope) -> Result<()> {
         change_start_type(name, SERVICE_AUTO_START).map_err(|error| to_error(error, name))
     }
 
+    /// Disables the service.
     fn disable(&self, name: &str, _scope: ServiceScope) -> Result<()> {
         change_start_type(name, SERVICE_DISABLED).map_err(|error| to_error(error, name))
     }
@@ -177,11 +188,13 @@ impl ServiceBackend for ScmBackend {
 struct Win32Ops;
 
 impl ScmOps for Win32Ops {
+    /// Returns the state of the service.
     fn state(&self, name: &str) -> std::result::Result<u32, OsError> {
         let service = open_service(name, SERVICE_QUERY_STATUS)?;
         Ok(query_status(&service)?.dwCurrentState)
     }
 
+    /// Returns the running services that depend on the service.
     fn running_dependents(&self, name: &str) -> std::result::Result<Vec<String>, OsError> {
         let service = open_service(name, SERVICE_ENUMERATE_DEPENDENTS)?;
         let mut count = 0u32;
@@ -212,6 +225,7 @@ impl ScmOps for Win32Ops {
             .collect())
     }
 
+    /// Stops the service.
     fn stop(&self, name: &str) -> std::result::Result<(), OsError> {
         let service = open_service(name, SERVICE_STOP)?;
         let mut status = SERVICE_STATUS::default();
@@ -221,6 +235,7 @@ impl ScmOps for Win32Ops {
         succeeded(done)
     }
 
+    /// Starts the service.
     fn start(&self, name: &str) -> std::result::Result<(), OsError> {
         let service = open_service(name, SERVICE_START)?;
         // SAFETY: the handle is open with `SERVICE_START`; no arguments are
@@ -229,11 +244,13 @@ impl ScmOps for Win32Ops {
         succeeded(done)
     }
 
+    /// Waits for the interval.
     fn pause(&self, interval: Duration) {
         thread::sleep(interval);
     }
 }
 
+/// Enumerates the services of the manager.
 fn enumerate(manager: &Handle) -> std::result::Result<Vec<ServiceFacts>, OsError> {
     let mut count = 0u32;
     let buffer = query_buffer(|data, size, needed| {
@@ -268,6 +285,7 @@ fn enumerate(manager: &Handle) -> std::result::Result<Vec<ServiceFacts>, OsError
     Ok(entries.iter().map(facts_of_entry).collect())
 }
 
+/// Builds the facts of an enumerated service.
 fn facts_of_entry(entry: &ENUM_SERVICE_STATUS_PROCESSW) -> ServiceFacts {
     let status = &entry.ServiceStatusProcess;
     ServiceFacts {
@@ -320,6 +338,7 @@ fn read_config(service: &Handle, facts: &mut ServiceFacts) {
     }
 }
 
+/// Queries the configuration of the level.
 fn query_config2(service: &Handle, level: u32) -> std::result::Result<Vec<u64>, OsError> {
     query_buffer(|data, size, needed| {
         // SAFETY: `data` is writable for `size` bytes and aligned for every
@@ -328,6 +347,7 @@ fn query_config2(service: &Handle, level: u32) -> std::result::Result<Vec<u64>, 
     })
 }
 
+/// Queries the status of the service.
 fn query_status(service: &Handle) -> std::result::Result<SERVICE_STATUS_PROCESS, OsError> {
     let mut status = SERVICE_STATUS_PROCESS::default();
     let mut needed = 0u32;
@@ -346,6 +366,7 @@ fn query_status(service: &Handle) -> std::result::Result<SERVICE_STATUS_PROCESS,
     Ok(status)
 }
 
+/// Changes the start type of the service.
 fn change_start_type(name: &str, start_type: u32) -> std::result::Result<(), OsError> {
     let service = open_service(name, SERVICE_CHANGE_CONFIG)?;
     // SAFETY: the handle is open with `SERVICE_CHANGE_CONFIG`; every other
@@ -392,6 +413,7 @@ fn query_buffer(
     Err(last_error())
 }
 
+/// Opens the manager with the access.
 fn open_manager(access: u32) -> std::result::Result<Handle, OsError> {
     // SAFETY: null machine and database names select the local active
     // database.
@@ -403,11 +425,13 @@ fn open_manager(access: u32) -> std::result::Result<Handle, OsError> {
     }
 }
 
+/// Opens the service with the access.
 fn open_service(name: &str, access: u32) -> std::result::Result<Handle, OsError> {
     let manager = open_manager(SC_MANAGER_CONNECT)?;
     open_in(&manager, name, access)
 }
 
+/// Opens the service of the manager with the access.
 fn open_in(manager: &Handle, name: &str, access: u32) -> std::result::Result<Handle, OsError> {
     let wide: Vec<u16> = name.encode_utf16().chain(std::iter::once(0)).collect();
     // SAFETY: `wide` is a NUL-terminated UTF-16 string that outlives the
@@ -420,10 +444,12 @@ fn open_in(manager: &Handle, name: &str, access: u32) -> std::result::Result<Han
     }
 }
 
+/// Converts the result of a call to a result.
 fn succeeded(done: i32) -> std::result::Result<(), OsError> {
     if done == 0 { Err(last_error()) } else { Ok(()) }
 }
 
+/// Returns the last error of the system.
 fn last_error() -> OsError {
     // SAFETY: `GetLastError` reads the error code of the calling thread.
     let code = unsafe { GetLastError() };
@@ -433,6 +459,7 @@ fn last_error() -> OsError {
     }
 }
 
+/// Returns the message of the error code.
 fn format_message(code: u32) -> String {
     let mut buffer = [0u16; MESSAGE_UNITS as usize];
     // SAFETY: `buffer` holds `MESSAGE_UNITS` writable UTF-16 units; no
@@ -473,6 +500,7 @@ unsafe fn read_wide(text: *const u16) -> String {
     String::from_utf16_lossy(unsafe { slice::from_raw_parts(text, length) })
 }
 
+/// Converts the error of the system to an error of the command.
 fn to_error(error: OsError, name: &str) -> Error {
     match classify(error.code) {
         Failure::NotFound => service_not_found(MANAGER, name),
@@ -488,12 +516,14 @@ mod tests {
 
     use super::*;
 
+    /// Sets the last error to the code and returns failure for the tests.
     fn fail_with(code: u32) -> i32 {
         // SAFETY: `SetLastError` stores the error code of the calling thread.
         unsafe { SetLastError(code) };
         0
     }
 
+    /// Covers the case: query buffer grows until the result fits.
     #[test]
     fn query_buffer_grows_until_the_result_fits() {
         let mut calls = 0;
@@ -524,6 +554,7 @@ mod tests {
         assert_eq!(buffer.len(), 3);
     }
 
+    /// Covers the case: query buffer returns other errors and gives up after the attempt limit.
     #[test]
     fn query_buffer_returns_other_errors_and_gives_up_after_the_attempt_limit() {
         let mut calls = 0;
@@ -545,6 +576,7 @@ mod tests {
         assert!(query_buffer(|_, _, _| 1).unwrap().is_empty());
     }
 
+    /// Covers the case: read wide stops at the terminator and reads null as empty.
     #[test]
     fn read_wide_stops_at_the_terminator_and_reads_null_as_empty() {
         let text: Vec<u16> = "Café ß 日本 🙂"
@@ -563,6 +595,7 @@ mod tests {
         assert_eq!(unsafe { read_wide(lone_surrogate.as_ptr()) }, "\u{FFFD}a");
     }
 
+    /// Covers the case: errors of the manager map to the error table.
     #[test]
     fn errors_of_the_manager_map_to_the_error_table() {
         let os_error = |code| OsError {
@@ -580,6 +613,7 @@ mod tests {
         assert_eq!(other.details["os_message"], "message of the system");
     }
 
+    /// Covers the case: format message describes a known code and leaves an unknown one empty.
     #[test]
     fn format_message_describes_a_known_code_and_leaves_an_unknown_one_empty() {
         assert!(!format_message(scm::ERROR_ACCESS_DENIED).is_empty());
@@ -587,6 +621,7 @@ mod tests {
         assert!(format_message(0x3FFF_FFFF).is_empty());
     }
 
+    /// Covers the case: it scm get reads the state of every listed service.
     #[test]
     #[ignore = "requires the Windows service control manager"]
     fn it_scm_get_reads_the_state_of_every_listed_service() {
@@ -602,6 +637,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: it scm lists spooler.
     #[test]
     #[ignore = "requires the Windows service control manager"]
     fn it_scm_lists_spooler() {

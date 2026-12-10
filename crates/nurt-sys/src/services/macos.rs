@@ -129,6 +129,7 @@ struct Output {
 }
 
 impl Output {
+    /// Returns the message of the output.
     fn message(&self) -> &str {
         let stderr = self.stderr.trim();
         if stderr.is_empty() {
@@ -147,6 +148,7 @@ struct Target<'t> {
     path: Option<&'t str>,
 }
 
+/// Builds the error of a missing external program.
 fn external_missing() -> Error {
     Error::new(
         ErrorCode::ExternalMissing,
@@ -157,6 +159,7 @@ fn external_missing() -> Error {
     .with_detail("program", PROGRAM_NAME.into())
 }
 
+/// Builds the error of a denied action.
 fn denied(output: &Output, target: &Target<'_>) -> Error {
     let message = output.message();
     let protected = message.contains(PROTECTION_MESSAGE)
@@ -208,6 +211,7 @@ fn classify(output: &Output, action: Action, target: &Target<'_>) -> Result<()> 
     }
 }
 
+/// Checks that the label is valid.
 fn check_label(name: &str) -> Result<()> {
     let valid = !name.is_empty()
         && !name.contains('/')
@@ -236,6 +240,7 @@ struct Observed {
 }
 
 impl Observed {
+    /// Builds the observation of a service that is not loaded.
     fn not_loaded() -> Self {
         Self {
             state: ServiceState::Stopped,
@@ -248,6 +253,7 @@ impl Observed {
         }
     }
 
+    /// Builds the observation of a service with an unknown state.
     fn unknown() -> Self {
         Self {
             state: ServiceState::Unknown,
@@ -256,6 +262,7 @@ impl Observed {
         }
     }
 
+    /// Builds the observation of a listed service.
     fn listed(service: &ListedService) -> Self {
         let (state, raw) = launchctl::listed_state(service);
         Self {
@@ -269,6 +276,7 @@ impl Observed {
         }
     }
 
+    /// Builds the observation from the detail of the service.
     fn detail(detail: ServiceDetail) -> Self {
         let state = detail
             .state_raw
@@ -288,6 +296,7 @@ impl Observed {
     }
 }
 
+/// Returns the raw attributes of the service.
 fn raw_attributes(definition: Option<&Definition>, observed: &Observed, domain: &str) -> Fields {
     let mut raw = Fields::new();
     raw.insert("domain".to_owned(), Value::Text(domain.to_owned()));
@@ -318,6 +327,7 @@ fn raw_attributes(definition: Option<&Definition>, observed: &Observed, domain: 
     raw
 }
 
+/// Builds the record of the service.
 fn record(
     label: &str,
     scope: ServiceScope,
@@ -354,6 +364,7 @@ struct LaunchdBackend<'a> {
 }
 
 impl<'a> LaunchdBackend<'a> {
+    /// Creates the client of the service manager.
     fn new(ctx: &'a ExecCtx, layout: Layout) -> Self {
         Self {
             ctx,
@@ -362,6 +373,7 @@ impl<'a> LaunchdBackend<'a> {
         }
     }
 
+    /// Runs the manager with the arguments.
     fn run(&self, args: &[&str]) -> Result<Output> {
         let process = self.ctx.process().ok_or_else(external_missing)?;
         let mut spec = ProgramSpec::new(
@@ -423,6 +435,7 @@ impl<'a> LaunchdBackend<'a> {
         }
     }
 
+    /// Calls the manager for the action on the target.
     fn call(&self, args: &[&str], action: Action, target: &Target<'_>) -> Result<Output> {
         let output = self.run(args)?;
         classify(&output, action, target)?;
@@ -449,6 +462,7 @@ impl<'a> LaunchdBackend<'a> {
         Ok((self.user_domain.get_or_init(|| domain).clone(), output))
     }
 
+    /// Returns the domain of the scope.
     fn domain(&self, scope: ServiceScope) -> Result<String> {
         match scope {
             ServiceScope::User => match self.user_domain.get() {
@@ -459,6 +473,7 @@ impl<'a> LaunchdBackend<'a> {
         }
     }
 
+    /// Returns the domain and the listing of the scope.
     fn listing(&self, scope: ServiceScope) -> Result<(String, Output)> {
         if scope == ServiceScope::User && self.user_domain.get().is_none() {
             return self.probe_user_domain();
@@ -473,6 +488,7 @@ impl<'a> LaunchdBackend<'a> {
         Ok((domain, output))
     }
 
+    /// Returns the overrides of the domain.
     fn overrides(&self, domain: &str) -> Result<BTreeMap<String, bool>> {
         let target = Target {
             domain,
@@ -499,15 +515,18 @@ impl<'a> LaunchdBackend<'a> {
         Ok(Some(launchctl::parse_service(&output.stdout)))
     }
 
+    /// Returns the definition of the service, if it exists.
     fn find(&self, label: &str, scope: ServiceScope) -> Option<Definition> {
         definitions::find(&self.layout, scope, label, self.ctx)
     }
 
+    /// Returns the definition of the service, which must exist.
     fn require_definition(&self, label: &str, scope: ServiceScope) -> Result<Definition> {
         self.find(label, scope)
             .ok_or_else(|| service_not_found(MANAGER, label))
     }
 
+    /// Bootstraps the service from the path into the domain.
     fn bootstrap(&self, domain: &str, label: &str, path: &str) -> Result<()> {
         let target = Target {
             domain,
@@ -524,6 +543,7 @@ impl<'a> LaunchdBackend<'a> {
         classify(&output, Action::Bootstrap, &target)
     }
 
+    /// Starts the service with the arguments of the kickstart.
     fn launch(&self, name: &str, scope: ServiceScope, kickstart: &[&str]) -> Result<()> {
         check_label(name)?;
         let domain = self.domain(scope)?;
@@ -546,6 +566,7 @@ impl<'a> LaunchdBackend<'a> {
         self.call(&args, Action::Kickstart, &target).map(drop)
     }
 
+    /// Notes the listing of the domain in the result.
     fn note_listing(&self, domain: &str, listing: &launchctl::DomainListing) {
         if listing.services.is_none() {
             self.ctx.note(NotableEntry {
@@ -567,10 +588,12 @@ impl<'a> LaunchdBackend<'a> {
 }
 
 impl ServiceBackend for LaunchdBackend<'_> {
+    /// Returns the kind of the service manager.
     fn manager(&self) -> ServiceManager {
         MANAGER
     }
 
+    /// Lists the services that match the query.
     fn list(&self, query: &ServiceQuery) -> Result<Vec<Service>> {
         let scope = query.scope;
         let found = definitions::read_all(&self.layout, scope, self.ctx);
@@ -617,6 +640,7 @@ impl ServiceBackend for LaunchdBackend<'_> {
         Ok(services.into_values().collect())
     }
 
+    /// Returns the service with the name.
     fn get(&self, name: &str, scope: ServiceScope) -> Result<Service> {
         check_label(name)?;
         let domain = self.domain(scope)?;
@@ -637,6 +661,7 @@ impl ServiceBackend for LaunchdBackend<'_> {
         ))
     }
 
+    /// Returns the status of the service.
     fn status(&self, name: &str, scope: ServiceScope) -> Result<ServiceStatus> {
         check_label(name)?;
         let domain = self.domain(scope)?;
@@ -661,10 +686,12 @@ impl ServiceBackend for LaunchdBackend<'_> {
         }
     }
 
+    /// Starts the service.
     fn start(&self, name: &str, scope: ServiceScope) -> Result<()> {
         self.launch(name, scope, &["kickstart"])
     }
 
+    /// Stops the service.
     fn stop(&self, name: &str, scope: ServiceScope) -> Result<()> {
         check_label(name)?;
         let domain = self.domain(scope)?;
@@ -687,10 +714,12 @@ impl ServiceBackend for LaunchdBackend<'_> {
         classify(&output, action, &target)
     }
 
+    /// Restarts the service.
     fn restart(&self, name: &str, scope: ServiceScope) -> Result<()> {
         self.launch(name, scope, &["kickstart", "-k"])
     }
 
+    /// Enables the service.
     fn enable(&self, name: &str, scope: ServiceScope) -> Result<()> {
         check_label(name)?;
         let domain = self.domain(scope)?;
@@ -716,6 +745,7 @@ impl ServiceBackend for LaunchdBackend<'_> {
         }
     }
 
+    /// Disables the service.
     fn disable(&self, name: &str, scope: ServiceScope) -> Result<()> {
         check_label(name)?;
         let domain = self.domain(scope)?;
