@@ -103,7 +103,7 @@ Release 0.1.9 is dated 2026-12-09 and contains the changes of version 0.1.8 (the
 
 Release 0.1.8 is dated 2026-12-06; its changes are released with 0.1.9.
 
-**Added: two stores in place of one.** The operation log `nurt.log` holds the sequence, the index of the operations and the lock of the account; the trash `nurt.trash` holds the entries with the previous content, one per volume. After `sudo nurt setup` they lie in `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` and `<mount>/.nurt.trash/<uid>`; without it in `.nurt/nurt.log` and `.nurt/nurt.trash` at the highest writable directory of the volume. The commands of the store are [`log.status`](/docs/commands/log.status/) and `trash.space`, `trash.limits`, `trash.pin` and `trash.purge`, in place of the commands `nurt-trash.*` and `nurt-log.*`, and the error codes are `E_LOG_*`.
+**Added: two stores in place of one.** The operation log `nurt.log` holds the sequence, the index of the operations and the lock of the account; the trash `nurt.trash` holds the entries with the previous content, one per volume. After `sudo nurt setup` they lie in `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` and `<mount>/.nurt.trash/<uid>`; without it in `.nurt/nurt.log` and `.nurt/nurt.trash` at the highest writable directory of the volume. The commands of the store are [`log.status`](/docs/commands/log.status/) and `trash.space`, `trash.limits`, `trash.pin` and `trash.purge`, in place of the commands `journal.*`, and the error codes are `E_LOG_*`.
 
 **Added: commands and the language.**
 

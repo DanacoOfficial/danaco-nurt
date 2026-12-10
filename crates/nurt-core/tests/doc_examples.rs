@@ -19,7 +19,7 @@
 //! files, in a sandbox that holds the snapshot of the block `json fs-before`,
 //! so that an example has to work as it is written.
 //!
-//! The examples of `nurt-trash.*` and `nurt-log.*`, `log.*` and `trash.*` are left out: those
+//! The examples of `journal.*`, `log.*` and `trash.*` are left out: those
 //! commands change with the work on the journal. An example that cannot work in
 //! a bare directory for a reason that is not a defect of the example is named,
 //! with the reason, in [`NOT_BOUND`] and [`NOT_RUN`].

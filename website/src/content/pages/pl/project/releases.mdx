@@ -103,7 +103,7 @@ Wydanie 0.1.9 ma datę 2026-12-09 i zawiera zmiany wersji 0.1.8 (sekcja poniżej
 
 Wydanie 0.1.8 ma datę 2026-12-06; jego zmiany wchodzą do wydania 0.1.9.
 
-**Dodano: dwa magazyny zamiast jednego dziennika.** Log operacji `nurt.log` przechowuje sekwencję, indeks operacji i blokadę konta; kosz `nurt.trash` przechowuje wpisy z poprzednią zawartością, po jednym na wolumin. Po `sudo nurt setup` leżą w `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` i `<mount>/.nurt.trash/<uid>`; bez niego w `.nurt/nurt.log` i `.nurt/nurt.trash` w najwyższym zapisywalnym katalogu woluminu. Poleceniami magazynu są [`log.status`](/pl/docs/commands/log.status/) oraz `trash.space`, `trash.limits`, `trash.pin` i `trash.purge`, w miejsce poleceń `nurt-trash.*` and `nurt-log.*`, a kody błędów to `E_LOG_*`.
+**Dodano: dwa magazyny zamiast jednego dziennika.** Log operacji `nurt.log` przechowuje sekwencję, indeks operacji i blokadę konta; kosz `nurt.trash` przechowuje wpisy z poprzednią zawartością, po jednym na wolumin. Po `sudo nurt setup` leżą w `/var/lib/nurt.log/<uid>`, `/var/lib/nurt.trash/<uid>` i `<mount>/.nurt.trash/<uid>`; bez niego w `.nurt/nurt.log` i `.nurt/nurt.trash` w najwyższym zapisywalnym katalogu woluminu. Poleceniami magazynu są [`log.status`](/pl/docs/commands/log.status/) oraz `trash.space`, `trash.limits`, `trash.pin` i `trash.purge`, w miejsce poleceń `journal.*`, a kody błędów to `E_LOG_*`.
 
 **Dodano: polecenia i język.**
 

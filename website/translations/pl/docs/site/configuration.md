@@ -44,7 +44,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 
 ## Pliki projektu {#project-files}
 
-`.nurt.toml` może ustawiać `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `nurt-trash.*` and `nurt-log.*` wyłącznie dla zaufanych projektów. Klucze `scope.trusted_projects`, `scope.trust*` i `service.*` w pliku projektu są ignorowane i zgłaszane jako `trust_config_ignored`.
+`.nurt.toml` może ustawiać `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `nurt-trash.*` i `nurt-log.*` wyłącznie dla zaufanych projektów. Klucze `scope.trusted_projects`, `scope.trust*` i `service.*` w pliku projektu są ignorowane i zgłaszane jako `trust_config_ignored`.
 
 ## Klucze używane w dokumentacji {#keys-used-in-the-documentation}
 

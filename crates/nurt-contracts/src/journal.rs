@@ -20,7 +20,7 @@
 //!   [`MutationTx::commit`] makes them durable and undoable;
 //!   [`MutationTx::rollback`] restores the previous state.
 //! * [`JournalStore`] opens transactions and serves `history`, `undo`, `redo`
-//!   and the `nurt-trash.*` and `nurt-log.*` commands.
+//!   and the `journal.*` commands.
 //! * [`Admission`] decides, per target, whether the journal may keep the
 //!   previous content without endangering free space for the user.
 //!

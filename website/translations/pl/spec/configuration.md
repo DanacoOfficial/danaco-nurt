@@ -74,7 +74,7 @@ wyłącznie:
 |---|---|
 | `scope.base`, `scope.project_roots` | zawsze |
 | `report.*`, `run.*` | zawsze |
-| `nurt-trash.*` and `nurt-log.*` | tylko dla projektu zaufanego |
+| `nurt-trash.*` i `nurt-log.*` | tylko dla projektu zaufanego |
 
 Projekt jest zaufany, gdy jego katalog jest wymieniony w
 `scope.trusted_projects`. Listę można ustawić w pliku systemowym, w pliku
@@ -90,7 +90,7 @@ Klucze, które nie są stosowane, są zgłaszane za pomocą tych kodów `notable
 | `scope.trust*` | project, runtime | `trust_config_ignored` |
 | `service.*` | project | `trust_config_ignored` |
 | `privilege.*` | project | `trust_config_ignored` |
-| `nurt-trash.*` and `nurt-log.*` | projekt, który nie jest zaufany | `trash_config_ignored` |
+| `nurt-trash.*` i `nurt-log.*` | projekt, który nie jest zaufany | `trash_config_ignored` |
 | każdy inny klucz spoza powyższej listy | project | `project_config_ignored` |
 
 Reguła jest dostępna dla implementacji jako czysta funkcja
@@ -200,7 +200,7 @@ obowiązuje zachowanie opisane w kolumnie znaczenia.
 |---|---|---|---|
 | `scope.base` | ścieżka | brak | katalog bezwzględny dla ścieżek względnych |
 | `scope.project_roots` | lista ścieżek | `[]` | katalogi projektów; zmiany poza nimi są raportowane jako `outside_project` |
-| `scope.trusted_projects` | lista ścieżek | `[]` | projekty, których `.nurt.toml` może zmieniać `nurt-trash.*` and `nurt-log.*` (sekcja 3) |
+| `scope.trusted_projects` | lista ścieżek | `[]` | projekty, których `.nurt.toml` może zmieniać `nurt-trash.*` i `nurt-log.*` (sekcja 3) |
 | `scope.approve_targets` | liczba całkowita | `5000` | liczba celów, od której zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
 | `scope.approve_bytes` | rozmiar | `10gib` | rozmiar zmiany (większy z rozmiarów przed zmianą i po niej, zsumowany po celach), od którego zmiana nie jest stosowana bez zatwierdzenia; `0` wyłącza kontrolę; nie jest kluczem pliku projektu |
 | `scope.zones` | wartość logiczna | `true` | reguła stref ryzyka: zmiana poza strefą wolną, polecenie ze skutkiem zewnętrznym lub nieodwracalnym i operacja z podwyższonymi uprawnieniami wymagają zatwierdzenia niezależnie od rozmiaru; `false` pozostawia tylko progi; nie jest kluczem pliku projektu |
