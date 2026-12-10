@@ -1,0 +1,95 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/server-build.yml
+# Responsibility:   Configuration or workflow definition of .github/workflows/server-build.yml.
+# Dependencies:     none
+# Author:           Danaco Official
+# Version:          0.1.10, 2026-12-10
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+
+name: Build the server program
+
+# Builds the archive nurt-<label>-x86_64-unknown-linux-gnu.tar.gz of a branch, a tag or a
+# commit on a GitHub runner, for the installation on the server of Danaco without a local
+# build. The archive is kept as an artifact for seven days. Nothing is signed or published.
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or commit to build, for example main
+        required: true
+        type: string
+        default: main
+      label:
+        description: Version label of the archive name, for example 0.1.11-main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-build-${{ inputs.label }}
+  cancel-in-progress: false
+
+jobs:
+  linux:
+    name: Build the server program (x86_64-unknown-linux-gnu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      TARGET: x86_64-unknown-linux-gnu
+    steps:
+      - name: Validate the label
+        env:
+          LABEL: ${{ inputs.label }}
+        run: |
+          case "$LABEL" in
+            '' | *[!0-9A-Za-z.-]*) echo "invalid label: $LABEL" >&2; exit 1 ;;
+          esac
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: Install the toolchain
+        run: |
+          rustup toolchain install
+          rustup target add "$TARGET"
+      - name: Build the executable and the library
+        run: |
+          cargo build --release --locked --target "$TARGET" -p nurt-cli
+          cargo build --profile library --locked --target "$TARGET" -p nurt-ffi
+      - name: Generate the manual pages, the completions and the documentation site
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          date_text="$(python3 -I -c 'import sys, time; print(time.strftime("%Y-%m-%d", time.gmtime(int(sys.argv[1]))))' "$SOURCE_DATE_EPOCH")"
+          cargo run --release --locked -p nurt-docgen -- man --root . --out work/man --date "$date_text" --version "${{ inputs.label }}"
+          cargo run --release --locked -p nurt-docgen -- completions --root . --out work/completions
+          cargo run --release --locked -p nurt-docgen -- site --root . --out work/site --version "${{ inputs.label }}"
+      - name: Pack the archive
+        run: |
+          SOURCE_DATE_EPOCH="$(git log -1 --format=%ct HEAD)"
+          export SOURCE_DATE_EPOCH
+          python3 -I packaging/release/pack.py --root . --version "${{ inputs.label }}" \
+            --target "$TARGET" --binary "target/$TARGET/release/nurt" \
+            --library "target/$TARGET/library/libnurt_ffi.so" \
+            --man work/man --completions work/completions --site work/site --output archives
+      - name: Check the archive
+        run: |
+          mkdir -p checked
+          tar -xzf "archives/nurt-${{ inputs.label }}-$TARGET.tar.gz" -C checked --strip-components=1
+          checked/nurt --version
+          sha256sum archives/*.tar.gz
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: server-program-${{ inputs.label }}
+          path: archives/nurt-${{ inputs.label }}-x86_64-unknown-linux-gnu.tar.gz
+          retention-days: 7
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl
