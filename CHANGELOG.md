@@ -57,6 +57,22 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- An approval (`approve: true`, `E_APPROVAL_REQUIRED`) is needed only for five
+  critical commands (`git.push` with `force`, `force_with_lease`, `delete` or a
+  refspec `+src`/`:dst`, `disks.format`, `disks.partition`, `directory.remove`,
+  `power.shutdown`) and for elevated rights (`privilege: elevated`, `as_user`,
+  the elevated run of `privilege: auto`). A change outside the project, a plain
+  `git.push`, `trash.purge`, a `run` with an external or irreversible effect and
+  `http.request` or `http.download` to a local address run without an approval;
+  the report marks what cannot be undone.
+- The zone `free`, the key `scope.free_dirs` and the detail `outside` of
+  `E_APPROVAL_REQUIRED` are removed; `scope.free_dirs` in a configuration file
+  gives the note of an unknown key.
+- The thresholds `scope.approve_targets` and `scope.approve_bytes` no longer
+  stop a change: the change is applied and the report gets the entry
+  `target_count_high` with the sum and the threshold.
+- `erase` removes in one call; `confirm`, when given, is checked against the
+  token of the targets and a stale token removes nothing (`E_CONFIRM`).
 - `copy` and `move` no longer replace an existing target by default: the
   default of `on_conflict` is `error`, as in `rename`; `on_conflict:
   overwrite` keeps the old behaviour and `undo` restores the replaced file.
