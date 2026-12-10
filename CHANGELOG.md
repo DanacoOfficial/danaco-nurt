@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: the permission model of `--permission` with `--allow-fs-read`,
+  `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
+  and `--allow-wasi`; a call of the files, the child processes, the workers, the
+  addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
+  the `permission` and the `resource`, and `process.permission.has()` and
+  `process.permission.drop()` follow the options.
 - Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
   `type`, the `name` and the `size` of the key exchange of the handshake, `null`
   on a server socket and an empty object for a hybrid group; `renegotiate()`

@@ -44,6 +44,8 @@
 
 use crate::registry::BindingDef;
 
+pub(crate) mod permission_guard;
+
 /// Declares the binding modules and builds the table of definitions.
 macro_rules! declare_bindings {
     ($($name:ident,)*) => {
