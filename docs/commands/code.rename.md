@@ -35,6 +35,11 @@ language server as the source form. Records that name the same symbol more
 than once, as a repeated record does, are renamed once: a record whose name
 lies in an edit planned for an earlier record is skipped.
 
+The new name is the first positional argument, as in `rename`, and the path is
+named: `code.rename "newName" path: "/src" symbol: "oldName"`. A path written
+first (`code.rename "/src" "newName"`) is refused with `E_ARITY`, and `fix`
+holds the program in this order.
+
 The edits come from the language server of the language (`source: lsp`) or
 from syntax analysis (`source: syntax`), which replaces the whole identifier
 in code of the files of the same language family (TypeScript and JavaScript

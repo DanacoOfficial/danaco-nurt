@@ -48,6 +48,7 @@ fn racy_limit(copy_max: u64) -> u64 {
     }
 }
 
+mod attribution;
 mod diff;
 mod disposable;
 mod log;
@@ -76,6 +77,7 @@ use self::prepared::{Detection, Prepared, State};
 use self::scan::{
     Bound, Kind, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, racy_cutoff, scan,
 };
+use self::attribution::Watch;
 use self::watch_events::EventWatch;
 use crate::iface::{ChangeTracker, PreparedScan, TrackMode, TrackSpec};
 
@@ -201,6 +203,7 @@ impl Tracker {
             return Ok(Prepared {
                 state: State::inactive(reported),
                 watch: None,
+                attribution: None,
             });
         }
         let fs = ctx.require_fs()?;
@@ -269,6 +272,7 @@ impl Tracker {
         } else {
             None
         };
+        let attributed = roots.clone();
         let state = State {
             detection,
             watch: reported,
@@ -293,6 +297,7 @@ impl Tracker {
         Ok(Prepared {
             state,
             watch: watcher,
+            attribution: Watch::start(&attributed),
         })
     }
 }
@@ -307,7 +312,11 @@ pub(crate) fn tracker() -> Arc<dyn ChangeTracker> {
 fn skipped(watch: Vec<PathBuf>, reason: String) -> Prepared {
     let mut state = State::inactive(watch);
     state.skipped = Some(reason);
-    Prepared { state, watch: None }
+    Prepared {
+        state,
+        watch: None,
+        attribution: None,
+    }
 }
 
 /// Error of a scan that stopped because the execution was cancelled.

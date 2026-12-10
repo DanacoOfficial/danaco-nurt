@@ -73,24 +73,38 @@ impl Facts {
     fn of(tokens: &[Token]) -> Self {
         let mut facts = Self::default();
         for token in tokens {
-            match token {
-                Token::Word(concept, _) => facts.concepts.push(*concept),
-                Token::Number(number) => facts.number = facts.number.or(Some(*number)),
-                Token::Size(size) => facts.size = facts.size.take().or_else(|| Some(size.clone())),
-                Token::Duration(text) => {
-                    facts.duration = facts.duration.take().or_else(|| Some(text.clone()));
-                }
-                Token::Language(extension) => facts.language = facts.language.or(Some(*extension)),
-                Token::Text(text) if is_name(text) => {
-                    facts.name = facts.name.take().or_else(|| Some(text.clone()));
-                }
-                Token::Text(text) => facts.path = facts.path.take().or_else(|| Some(text.clone())),
-            }
+            facts.note(token);
         }
         if let Some(place) = path_after_place(tokens) {
             facts.path = Some(place);
         }
+        // A crate is a unit of Rust, so lines of code of crates are lines of
+        // `rs` files; a place called `crates` alone says nothing of a language.
+        let about_crates = tokens
+            .iter()
+            .any(|token| matches!(token, Token::Word(Concept::Dirs, word) if is_crate(word)));
+        if about_crates && facts.has(Concept::Lines) && facts.language.is_none() {
+            facts.language = Some("rs");
+        }
         facts
+    }
+
+    /// Adds what one token says; the first number, size, duration, language,
+    /// path and name of the sentence are the ones the rules use.
+    fn note(&mut self, token: &Token) {
+        match token {
+            Token::Word(concept, _) => self.concepts.push(*concept),
+            Token::Number(number) => self.number = self.number.or(Some(*number)),
+            Token::Size(size) => self.size = self.size.take().or_else(|| Some(size.clone())),
+            Token::Duration(text) => {
+                self.duration = self.duration.take().or_else(|| Some(text.clone()));
+            }
+            Token::Language(extension) => self.language = self.language.or(Some(*extension)),
+            Token::Text(text) if is_name(text) => {
+                self.name = self.name.take().or_else(|| Some(text.clone()));
+            }
+            Token::Text(text) => self.path = self.path.take().or_else(|| Some(text.clone())),
+        }
     }
 
     /// Whether the sentence names the concept.
@@ -128,6 +142,11 @@ fn path_after_place(tokens: &[Token]) -> Option<String> {
         })
 }
 
+/// Whether a word is `crate` or `crates`.
+fn is_crate(word: &str) -> bool {
+    fold(word).starts_with("crate")
+}
+
 /// Whether a word names a directory in general, `katalogu` or `folder`.
 fn is_generic_directory(word: &str) -> bool {
     let folded = fold(word);
@@ -145,7 +164,7 @@ fn quote(text: &str) -> String {
 /// meaning.
 pub(crate) fn readings(tokens: &[Token]) -> Vec<Reading> {
     let facts = Facts::of(tokens);
-    let rules: [fn(&Facts) -> Vec<Reading>; 3] = [session, lines_of_code, files];
+    let rules: [fn(&Facts) -> Vec<Reading>; 4] = [session, lines_of_code, chain, files];
     rules
         .iter()
         .map(|rule| rule(&facts))
@@ -156,19 +175,32 @@ pub(crate) fn readings(tokens: &[Token]) -> Vec<Reading> {
 /// The facts of the session: what changed, what failed, the summary.
 fn session(facts: &Facts) -> Vec<Reading> {
     let about_files = facts.has(Concept::Files) || facts.has(Concept::Lines);
+    let counting = facts.has(Concept::Count);
     if facts.has(Concept::Failed) && !about_files {
-        let program = "@failed |> first 20".to_owned();
-        return vec![Reading::new(
-            program,
-            "Lists the calls of the session that failed.",
-        )];
+        return vec![if counting {
+            Reading::new(
+                "@failed |> count".to_owned(),
+                "Counts the calls of the session that failed.",
+            )
+        } else {
+            Reading::new(
+                "@failed |> first 20".to_owned(),
+                "Lists the calls of the session that failed.",
+            )
+        }];
     }
     if facts.has(Concept::Changed) && facts.path.is_none() && facts.duration.is_none() {
-        let program = "@changed |> sort path".to_owned();
-        return vec![Reading::new(
-            program,
-            "Lists the files the session changed.",
-        )];
+        return vec![if counting {
+            Reading::new(
+                "@changed |> count".to_owned(),
+                "Counts the files the session changed.",
+            )
+        } else {
+            Reading::new(
+                "@changed |> sort path".to_owned(),
+                "Lists the files the session changed.",
+            )
+        }];
     }
     if facts.has(Concept::Session) && !about_files {
         return vec![Reading::new(
@@ -177,6 +209,45 @@ fn session(facts: &Facts) -> Vec<Reading> {
         )];
     }
     Vec::new()
+}
+
+/// A chain of steps of one project: build, lint and test in this order, with
+/// the first failure diagnosed and the rest of the chain in the background.
+/// A sentence that only says to check has every step of the project.
+fn chain(facts: &Facts) -> Vec<Reading> {
+    let steps: Vec<&str> = [
+        (Concept::Build, "build"),
+        (Concept::Lint, "lint"),
+        (Concept::Test, "test"),
+    ]
+    .into_iter()
+    .filter(|(concept, _)| facts.has(*concept))
+    .map(|(_, step)| step)
+    .collect();
+    let about_files = [
+        Concept::Files,
+        Concept::Lines,
+        Concept::Count,
+        Concept::Largest,
+    ]
+    .iter()
+    .any(|concept| facts.has(*concept));
+    if about_files || (steps.is_empty() && !facts.has(Concept::Check)) {
+        return Vec::new();
+    }
+    let mut program = String::from("project.check");
+    if let Some(path) = &facts.path {
+        program.push_str(&format!(" {}", quote(path)));
+    }
+    if !steps.is_empty() {
+        program.push_str(&format!(" steps: [{}]", steps.join(", ")));
+    }
+    let why = if steps.is_empty() {
+        "Runs every step of the project and stops at the first failure."
+    } else {
+        "Runs the steps in order and stops at the first failure."
+    };
+    vec![Reading::new(program, why)]
 }
 
 /// The lines of source code: in total, or for each directory. A sentence that
@@ -289,87 +360,7 @@ fn ending(
 }
 
 #[cfg(test)]
-mod tests {
-    use super::super::lexicon::tokenize;
-    use super::*;
-
-    /// The programs of a sentence.
-    fn programs(sentence: &str) -> Vec<String> {
-        readings(&tokenize(sentence))
-            .into_iter()
-            .map(|reading| reading.program)
-            .collect()
-    }
-
-    /// The largest files of a place, in Polish and in English.
-    #[test]
-    fn the_largest_files_of_a_place() {
-        let expected = ["find \"crates\" type: file |> sort size order: desc |> first 10"];
-        assert_eq!(
-            programs("poka\u{17c} 10 najwi\u{119}kszych plik\u{f3}w w crates"),
-            expected
-        );
-        assert_eq!(programs("show the 10 largest files in crates"), expected);
-    }
-
-    /// A count of the files of a language.
-    #[test]
-    fn a_count_of_the_files_of_a_language() {
-        assert_eq!(
-            programs("ile plik\u{f3}w rust w crates"),
-            ["find \"crates\" glob: \"**/*.rs\" type: file |> count"]
-        );
-        assert_eq!(
-            programs("how many python files in src"),
-            ["find \"src\" glob: \"**/*.py\" type: file |> count"]
-        );
-    }
-
-    /// The lines of code for each directory, with and without a language.
-    #[test]
-    fn the_lines_of_code_for_each_directory() {
-        assert_eq!(
-            programs("ile wierszy kodu rust ma ka\u{17c}dy katalog w crates"),
-            ["search /^/ \"crates\" glob: \"**/*.rs\" |> summarize by: directory"]
-        );
-        let unclear = programs("ile wierszy kodu ma ka\u{17c}dy crate");
-        assert_eq!(unclear.len(), COMMON_LANGUAGES.len());
-        assert!(unclear[0].ends_with("|> summarize by: directory"));
-    }
-
-    /// Filters by size and by the time of the change.
-    #[test]
-    fn filters_by_size_and_by_time() {
-        assert_eq!(
-            programs("poka\u{17c} pliki wi\u{119}ksze ni\u{17c} 1mb w docs"),
-            ["find \"docs\" type: file |> filter size > 1mb"]
-        );
-        assert_eq!(
-            programs("show files changed in the last 7 days in src"),
-            ["find \"src\" type: file |> filter modified > ago(7d)"]
-        );
-    }
-
-    /// The facts of the session.
-    #[test]
-    fn the_facts_of_the_session() {
-        assert_eq!(
-            programs("co si\u{119} nie uda\u{142}o: nieudane wywo\u{142}ania"),
-            ["@failed |> first 20"]
-        );
-        assert_eq!(programs("what failed"), ["@failed |> first 20"]);
-        assert_eq!(programs("zmienione pliki"), ["@changed |> sort path"]);
-        assert_eq!(programs("podsumuj sesj\u{119}"), ["context"]);
-    }
-
-    /// A sentence without a meaning for the rules gives nothing, and so does
-    /// the largest directories, which have no size.
-    #[test]
-    fn a_sentence_without_a_meaning_gives_nothing() {
-        assert!(programs("dobry wiecz\u{f3}r").is_empty());
-        assert!(programs("show the largest directories").is_empty());
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

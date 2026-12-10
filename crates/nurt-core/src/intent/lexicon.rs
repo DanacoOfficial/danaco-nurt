@@ -53,6 +53,14 @@ pub(crate) enum Concept {
     Failed,
     /// The session and its summary.
     Session,
+    /// Build a project.
+    Build,
+    /// Test a project.
+    Test,
+    /// Lint a project.
+    Lint,
+    /// Check a project in every step.
+    Check,
 }
 
 /// A part of a sentence.
@@ -72,146 +80,20 @@ pub(crate) enum Token {
     Text(String),
 }
 
-/// Stems of the words of a sentence and the concepts they name. A word is
-/// matched by its beginning; the first row that fits decides.
-const STEMS: &[(&str, Concept)] = &[
-    ("pokaz", Concept::Show),
-    ("wyswietl", Concept::Show),
-    ("wypisz", Concept::Show),
-    ("podaj", Concept::Show),
-    ("wylistuj", Concept::Show),
-    ("znajdz", Concept::Show),
-    ("szukaj", Concept::Show),
-    ("wymien", Concept::Show),
-    ("show", Concept::Show),
-    ("display", Concept::Show),
-    ("list", Concept::Show),
-    ("find", Concept::Show),
-    ("print", Concept::Show),
-    ("give", Concept::Show),
-    ("ile", Concept::Count),
-    ("policz", Concept::Count),
-    ("zlicz", Concept::Count),
-    ("how", Concept::Count),
-    ("count", Concept::Count),
-    ("najwiek", Concept::Largest),
-    ("largest", Concept::Largest),
-    ("biggest", Concept::Largest),
-    ("najmniejsz", Concept::Smallest),
-    ("smallest", Concept::Smallest),
-    ("najnowsz", Concept::Newest),
-    ("newest", Concept::Newest),
-    ("latest", Concept::Newest),
-    ("najstarsz", Concept::Oldest),
-    ("oldest", Concept::Oldest),
-    ("plik", Concept::Files),
-    ("file", Concept::Files),
-    ("katalog", Concept::Dirs),
-    ("podkatalog", Concept::Dirs),
-    ("folder", Concept::Dirs),
-    ("crate", Concept::Dirs),
-    ("director", Concept::Dirs),
-    ("wiersz", Concept::Lines),
-    ("linii", Concept::Lines),
-    ("linie", Concept::Lines),
-    ("line", Concept::Lines),
-    ("kod", Concept::Code),
-    ("code", Concept::Code),
-    ("kazd", Concept::Each),
-    ("each", Concept::Each),
-    ("every", Concept::Each),
-    ("per", Concept::Each),
-    ("wiekszych", Concept::Greater),
-    ("wiekszy", Concept::Greater),
-    ("wieksze", Concept::Greater),
-    ("larger", Concept::Greater),
-    ("bigger", Concept::Greater),
-    ("over", Concept::Greater),
-    ("zmieni", Concept::Changed),
-    ("zmodyfikowan", Concept::Changed),
-    ("changed", Concept::Changed),
-    ("modified", Concept::Changed),
-    ("blad", Concept::Failed),
-    ("bled", Concept::Failed),
-    ("nieudan", Concept::Failed),
-    ("failed", Concept::Failed),
-    ("failure", Concept::Failed),
-    ("sesj", Concept::Session),
-    ("podsumow", Concept::Session),
-    ("podsumuj", Concept::Session),
-    ("kontekst", Concept::Session),
-    ("session", Concept::Session),
-    ("summar", Concept::Session),
-    ("context", Concept::Session),
-];
-
-/// Words that name a place only when they are the whole word.
-const PLACES: &[&str] = &[
-    "w", "we", "z", "ze", "na", "in", "from", "under", "inside", "pod",
-];
-
-/// Words that carry no meaning for the rules.
-const FILLER: &[&str] = &[
-    "ma",
-    "mi",
-    "jest",
-    "sa",
-    "the",
-    "a",
-    "an",
-    "of",
-    "has",
-    "have",
-    "is",
-    "are",
-    "me",
-    "my",
-    "to",
-    "i",
-    "and",
-    "oraz",
-    "wszystkie",
-    "all",
-    "many",
-    "much",
-    "co",
-    "what",
-    "which",
-    "jakie",
-    "jaki",
-    "niz",
-    "than",
-    "ostatnich",
-    "last",
-];
-
-/// Names of languages of source code and the extension of their files.
-const LANGUAGES: &[(&str, &str)] = &[
-    ("rust", "rs"),
-    ("rs", "rs"),
-    ("python", "py"),
-    ("py", "py"),
-    ("typescript", "ts"),
-    ("ts", "ts"),
-    ("javascript", "js"),
-    ("js", "js"),
-    ("go", "go"),
-    ("golang", "go"),
-    ("java", "java"),
-];
-
-/// Units of a size written after a number.
-const SIZE_UNITS: &[&str] = &["b", "kb", "mb", "gb", "kib", "mib", "gib"];
-
-/// Words for a unit of time and the unit in a program.
-const DURATION_UNITS: &[(&str, &str)] = &[
-    ("dni", "d"),
-    ("dzien", "d"),
-    ("day", "d"),
-    ("godzin", "h"),
-    ("hour", "h"),
-    ("minut", "m"),
-];
+use super::words::{DURATION_UNITS, FILLER, LANGUAGES, PLACES, POLISH_STEMS, SIZE_UNITS, STEMS};
+/// Whether a sentence is written in Polish: it has a Polish letter or a word
+/// that begins with a stem of the Polish part of the dictionary.
+pub(crate) fn is_polish(sentence: &str) -> bool {
+    let polish_letter = sentence.chars().any(|c| {
+        "\u{105}\u{107}\u{119}\u{142}\u{144}\u{f3}\u{15b}\u{17a}\u{17c}"
+            .contains(c.to_lowercase().next().unwrap_or(c))
+    });
+    polish_letter
+        || sentence
+            .split_whitespace()
+            .map(fold)
+            .any(|word| POLISH_STEMS.iter().any(|stem| word.starts_with(stem)))
+}
 
 /// Folds a word to lower case and replaces the Polish letters with their
 /// base letters.
@@ -374,6 +256,14 @@ mod tests {
             ]
         );
         assert_eq!(tokenize("main.rs"), [Token::Text("main.rs".to_owned())]);
+    }
+
+    /// A sentence is Polish by a Polish letter or by a Polish stem.
+    #[test]
+    fn the_language_of_a_sentence_is_told_by_its_words() {
+        assert!(is_polish("poka\u{17c} 10 plik\u{f3}w"));
+        assert!(is_polish("ile plikow w src"));
+        assert!(!is_polish("show the 10 largest files"));
     }
 
     /// The name of a language is the extension of its files.
