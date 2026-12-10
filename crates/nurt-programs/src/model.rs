@@ -125,12 +125,14 @@ impl LocalizedText {
 }
 
 impl From<&str> for LocalizedText {
+    /// Converts the text into a localized text.
     fn from(text: &str) -> Self {
         Self::new(text)
     }
 }
 
 impl From<String> for LocalizedText {
+    /// Converts the owned text into a localized text.
     fn from(text: String) -> Self {
         Self::new(text)
     }

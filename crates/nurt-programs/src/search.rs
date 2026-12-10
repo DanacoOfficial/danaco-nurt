@@ -92,6 +92,7 @@ impl SearchOptions {
 }
 
 impl Default for SearchOptions {
+    /// Returns the full search options.
     fn default() -> Self {
         Self::FULL
     }
@@ -255,6 +256,7 @@ pub fn search(index: &ProgramIndex, query: &Query<'_>, options: SearchOptions) -
     }
 }
 
+/// Reports whether the hit has the kind of the filter.
 fn kind_matches(index: &ProgramIndex, hit: &Hit, kind: KindFilter) -> bool {
     match (kind, hit.target) {
         (KindFilter::All, _) => true,
@@ -269,6 +271,7 @@ fn kind_matches(index: &ProgramIndex, hit: &Hit, kind: KindFilter) -> bool {
     }
 }
 
+/// Reports whether the card is admitted by the query.
 fn card_admitted(
     card: &Card,
     index: &ProgramIndex,
@@ -290,6 +293,7 @@ fn card_admitted(
     query.sources.admits(card, index)
 }
 
+/// Returns the points that the word earns in the fields.
 fn word_points(fields: &SearchFields, word: &str, extra: bool) -> u32 {
     let mut points = if fields.name == word {
         NAME_EQUAL
@@ -318,6 +322,7 @@ fn word_points(fields: &SearchFields, word: &str, extra: bool) -> u32 {
     points
 }
 
+/// Returns the points of the card for the words.
 fn card_points(
     index: &ProgramIndex,
     fields: &SearchFields,
@@ -380,6 +385,7 @@ pub fn substitute(card: &Card, words: &[String]) -> Option<String> {
     })
 }
 
+/// Returns the guide hits for the words and the sources.
 fn guide_hits<'a>(
     index: &'a ProgramIndex,
     words: &[String],
@@ -602,6 +608,7 @@ pub fn match_sections<'a>(sections: &'a [Section], query: &str) -> Vec<&'a Secti
 mod tests {
     use super::*;
 
+    /// Covers the case: sections split outside code blocks.
     #[test]
     fn sections_split_outside_code_blocks() {
         let text = "intro\n## Use\nrun it\n```\n## not a heading\n```\n## Pitfalls\nbeware";
@@ -629,6 +636,7 @@ mod tests {
         assert_eq!(matched[0].heading, "Use");
     }
 
+    /// Covers the case: kind filter values.
     #[test]
     fn kind_filter_values() {
         assert_eq!(KindFilter::parse("guides"), Some(KindFilter::Guides));

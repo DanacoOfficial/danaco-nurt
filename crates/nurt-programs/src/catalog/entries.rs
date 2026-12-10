@@ -174,6 +174,7 @@ pub(crate) fn relpath(fields: &mut Fields<'_>, key: &'static str) -> Option<Stri
     }
 }
 
+/// Reads the aliases of the program.
 fn read_aliases(fields: &mut Fields<'_>) -> Vec<Alias> {
     let Some((items, path)) = fields.array("aliases", MAX_ALIASES) else {
         return Vec::new();
@@ -203,6 +204,7 @@ fn read_aliases(fields: &mut Fields<'_>) -> Vec<Alias> {
     aliases
 }
 
+/// Reads an alias given as an object.
 fn read_alias_object(fields: &mut Fields<'_>) -> Option<Alias> {
     let name = fields.required_pattern("name", NAME);
     let kind = match fields.get("kind") {
@@ -227,6 +229,7 @@ fn read_alias_object(fields: &mut Fields<'_>) -> Option<Alias> {
     name.map(|name| Alias { name, kind, path })
 }
 
+/// Reads the platforms of the program.
 fn read_platforms(fields: &mut Fields<'_>) -> Vec<String> {
     let Some((items, path)) = fields.array("platforms", MAX_PLATFORMS) else {
         return Vec::new();
@@ -292,6 +295,7 @@ pub(crate) fn read_sections(fields: &mut Fields<'_>) -> Vec<Section> {
     sections
 }
 
+/// Reads a section of a guide.
 fn read_section(fields: &mut Fields<'_>) -> Option<Section> {
     let kind = match fields.get("kind") {
         Some(Value::String(kind)) => section_kind(kind).unwrap_or_else(|| {
@@ -315,6 +319,7 @@ fn read_section(fields: &mut Fields<'_>) -> Option<Section> {
     Some(Section { kind, label, text })
 }
 
+/// Returns the kind of the section with the name.
 fn section_kind(kind: &str) -> Option<SectionKind> {
     Some(match kind {
         "purpose" => SectionKind::Purpose,

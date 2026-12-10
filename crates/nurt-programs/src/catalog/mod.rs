@@ -62,6 +62,7 @@ impl Catalog {
             .unwrap_or_default()
     }
 
+    /// Opens the root of the catalog.
     fn open_root(&self) -> Result<Root, String> {
         Root::open(&self.root)
             .map_err(|error| format!("catalog directory cannot be opened: {error}"))

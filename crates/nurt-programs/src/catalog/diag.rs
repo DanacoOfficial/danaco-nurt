@@ -104,6 +104,7 @@ pub struct Diagnostic {
 }
 
 impl fmt::Display for Diagnostic {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.file)?;
         if let Some(line) = self.line {

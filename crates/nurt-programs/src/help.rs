@@ -106,6 +106,7 @@ pub struct HelpResult {
 }
 
 impl HelpResult {
+    /// Creates the result of a refused request with the reason.
     fn refused(reason: impl Into<String>) -> Self {
         Self {
             text: None,
@@ -172,6 +173,7 @@ fn command_name_of(env: &HostEnv, file_name: &str) -> String {
         .to_lowercase()
 }
 
+/// Reports whether the path lies in the search path.
 fn in_search_path(env: &HostEnv, path: &Path) -> bool {
     path.parent()
         .is_some_and(|dir| env.path_dirs().iter().any(|known| known == dir))
@@ -284,6 +286,7 @@ const SCRATCH_ATTEMPTS: usize = 8;
 struct Scratch(PathBuf);
 
 impl Drop for Scratch {
+    /// Removes the directory when the guard is dropped.
     fn drop(&mut self) {
         let _ignored = std::fs::remove_dir_all(&self.0);
     }
@@ -314,6 +317,7 @@ fn private_directory(parent: &Path, nanos: i128) -> std::io::Result<Scratch> {
     Err(last)
 }
 
+/// Creates the private directory with owner-only access.
 #[cfg(unix)]
 fn create_private(directory: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::DirBuilderExt;
@@ -323,6 +327,7 @@ fn create_private(directory: &Path) -> std::io::Result<()> {
         .create(directory)
 }
 
+/// Creates the directory.
 #[cfg(not(unix))]
 fn create_private(directory: &Path) -> std::io::Result<()> {
     std::fs::DirBuilder::new().create(directory)
@@ -454,6 +459,7 @@ pub fn version_in(text: &str) -> Option<String> {
     text.lines().take(VERSION_LINES).find_map(version_of_line)
 }
 
+/// Returns the version found in the line.
 fn version_of_line(line: &str) -> Option<String> {
     let chars: Vec<char> = line.chars().collect();
     let mut start = 0;
@@ -503,6 +509,7 @@ fn version_end(chars: &[char], start: usize) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a version is cut from the output of a program.
     #[test]
     fn a_version_is_cut_from_the_output_of_a_program() {
         assert_eq!(version_in("ruff 0.16.7\n").as_deref(), Some("0.16.7"));
@@ -520,6 +527,7 @@ mod tests {
         assert_eq!(version_in(""), None);
     }
 
+    /// Covers the case: refuses listed and configured programs.
     #[test]
     fn refuses_listed_and_configured_programs() {
         let env = HostEnv::new(Os::Linux).with_var("PATH", "/usr/bin");
@@ -538,6 +546,7 @@ mod tests {
         );
     }
 
+    /// Returns the locale of the language for the tests.
     fn locale_of(language: &str) -> String {
         let env = HostEnv::new(Os::Linux).with_languages(vec![language.to_owned()]);
         let vars = locale_vars(&env);
@@ -546,6 +555,7 @@ mod tests {
         vars[0].value.clone().unwrap()
     }
 
+    /// Covers the case: locale names are valid and never invented.
     #[test]
     fn locale_names_are_valid_and_never_invented() {
         assert_eq!(locale_of("en"), "C.UTF-8");
@@ -559,6 +569,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: private directories are unique exclusive and removed.
     #[test]
     fn private_directories_are_unique_exclusive_and_removed() {
         let parent = tempfile::tempdir().unwrap();
@@ -581,6 +592,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// Covers the case: refuses a link that points to a listed program.
     #[cfg(unix)]
     #[test]
     fn refuses_a_link_that_points_to_a_listed_program() {
@@ -597,6 +609,7 @@ mod tests {
         assert!(reason.contains("shutdown"), "{reason}");
     }
 
+    /// Covers the case: refuses path without file name.
     #[test]
     fn refuses_path_without_file_name() {
         let env = HostEnv::new(Os::Linux).with_var("PATH", "/usr/bin");
@@ -605,6 +618,7 @@ mod tests {
         assert!(refusal(&env, Path::new("/usr/bin/.."), &[]).is_some());
     }
 
+    /// Covers the case: refuses file name that is not unicode.
     #[cfg(unix)]
     #[test]
     fn refuses_file_name_that_is_not_unicode() {
@@ -616,6 +630,7 @@ mod tests {
         assert!(reason.contains("not valid Unicode"));
     }
 
+    /// Covers the case: windows command line.
     #[test]
     fn windows_command_line() {
         let env = HostEnv::new(Os::Windows);

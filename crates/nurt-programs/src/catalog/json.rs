@@ -159,6 +159,7 @@ pub(crate) fn parse_array<'a>(
     })
 }
 
+/// Converts the serde error into a JSON error.
 fn syntax(error: &serde_json::Error) -> JsonError {
     JsonError::Syntax {
         line: u64::try_from(error.line()).unwrap_or(0).max(1),

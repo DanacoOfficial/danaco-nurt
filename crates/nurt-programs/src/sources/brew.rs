@@ -54,6 +54,7 @@ pub struct BrewSource {
 }
 
 impl Default for BrewSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -138,6 +139,7 @@ pub fn cache_dir(env: &HostEnv) -> Option<PathBuf> {
 /// assert_eq!(info.desc.as_deref(), Some("Lightweight JSON processor"));
 /// assert_eq!(info.license.as_deref(), Some("MIT"));
 /// ```
+/// The example shows the use of `parse_formula_rb`.
 #[must_use]
 pub fn parse_formula_rb(text: &str) -> FormulaInfo {
     let mut info = FormulaInfo::default();
@@ -210,6 +212,7 @@ pub fn parse_api_cache(text: &str) -> Result<BTreeMap<String, FormulaInfo>, Stri
     Ok(out)
 }
 
+/// Builds the information of a formula from the JSON entry.
 fn info_from_json(entry: &Value) -> FormulaInfo {
     let text = |key: &str| entry.get(key).and_then(Value::as_str).map(str::to_owned);
     let version = entry
@@ -289,6 +292,7 @@ fn version_order(left: &str, right: &str) -> std::cmp::Ordering {
     parts(left).cmp(&parts(right)).then_with(|| left.cmp(right))
 }
 
+/// Returns the names of the entries of the directory.
 fn dir_names(path: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(path) else {
         return Vec::new();
@@ -313,6 +317,7 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    /// Returns the formula API data, reading it on first use.
     fn formula_api(&mut self) -> &BTreeMap<String, FormulaInfo> {
         if self.api.is_none() {
             self.api = Some(self.read_api(FORMULA_API));
@@ -320,6 +325,7 @@ impl Reader<'_> {
         self.api.get_or_insert_with(BTreeMap::new)
     }
 
+    /// Returns the cask API data, reading it on first use.
     fn cask_api(&mut self) -> &BTreeMap<String, FormulaInfo> {
         if self.casks_api.is_none() {
             self.casks_api = Some(self.read_api(CASK_API));
@@ -327,6 +333,7 @@ impl Reader<'_> {
         self.casks_api.get_or_insert_with(BTreeMap::new)
     }
 
+    /// Reads the API data from the file.
     fn read_api(&mut self, file: &str) -> BTreeMap<String, FormulaInfo> {
         let Some(path) = cache_dir(self.env).map(|dir| dir.join("api").join(file)) else {
             return BTreeMap::new();
@@ -367,6 +374,7 @@ impl Reader<'_> {
         versions.iter().find(|version| *version == name).cloned()
     }
 
+    /// Reads the packages of the prefix.
     fn read_prefix(&mut self, prefix: &Path, deadline: &Deadline<'_>) -> Result<(), SourceError> {
         let links = self.bin_links(prefix);
         let cellar = prefix.join("Cellar");
@@ -412,6 +420,7 @@ impl Reader<'_> {
         out
     }
 
+    /// Reads the formula from the cellar.
     fn read_formula(&mut self, cellar: &Path, formula: &str, commands: Vec<(String, String)>) {
         let dir = cellar.join(formula);
         let versions = dir_names(&self.env.sys_path(&dir));
@@ -484,6 +493,7 @@ impl Reader<'_> {
         });
     }
 
+    /// Reads the cask from the directory.
     fn read_cask(&mut self, dir: &Path, token: &str) {
         let metadata = dir.join(".metadata");
         let versions = dir_names(&self.env.sys_path(&metadata));
@@ -586,14 +596,17 @@ fn cask_apps(cask: &Value) -> Vec<String> {
 }
 
 impl ProgramSource for BrewSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         prefixes(env).iter().any(|prefix| {
             env.sys_path(prefix.join("Cellar")).is_dir()
@@ -601,6 +614,7 @@ impl ProgramSource for BrewSource {
         })
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         for prefix in prefixes(env) {
@@ -617,6 +631,7 @@ impl ProgramSource for BrewSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut reader = Reader {
             env,
@@ -636,17 +651,20 @@ impl ProgramSource for BrewSource {
 mod tests {
     use super::*;
 
+    /// Covers the case: versions order numerically.
     #[test]
     fn versions_order_numerically() {
         assert_eq!(version_order("1.10", "1.9"), std::cmp::Ordering::Greater);
         assert_eq!(version_order("2.0_1", "2.0"), std::cmp::Ordering::Greater);
     }
 
+    /// Covers the case: interpolated desc is ignored.
     #[test]
     fn interpolated_desc_is_ignored() {
         assert_eq!(parse_formula_rb("desc \"Tool #{version}\"").desc, None);
     }
 
+    /// Covers the case: link target names the formula.
     #[test]
     fn link_target_names_the_formula() {
         assert_eq!(
