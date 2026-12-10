@@ -400,33 +400,37 @@ fn reasons(handle: &OpHandle) -> Vec<Irreversible> {
     reasons
 }
 
-fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, variant: Variant) {
-    let steps = plan(fixture, row, variant);
-    let before = fixture.snapshot();
-    let markers = match variant {
+/// The markers of irreversibility that a variant announces before the run.
+fn announced_markers(variant: Variant) -> Vec<Irreversible> {
+    match variant {
         Variant::PreserveLimit | Variant::PreserveBudget => {
             vec![Irreversible::PreviousContentNotKept]
         }
         _ => Vec::new(),
-    };
-    let handle = execute(fixture, row, steps, &markers);
-    let after = fixture.snapshot();
-    check_modes(&handle, row, table);
-    if variant == Variant::LowerOverlayLayer {
-        let copied = handle.targets.iter().any(|outcome| {
-            outcome.mode == PreserveMode::Copy
-                && outcome
-                    .notable
-                    .iter()
-                    .any(|notable| matches!(notable, LogNotable::CrossDeviceCopy { .. }))
-        });
-        assert!(
-            copied,
-            "{}: a lower layer directory is kept by copy",
-            row.label()
-        );
     }
-    let reported = reasons(&handle);
+}
+
+/// A directory of a lower layer is kept by copy: some target was copied across
+/// devices.
+fn assert_lower_layer_copied(handle: &OpHandle, row: &Row) {
+    let copied = handle.targets.iter().any(|outcome| {
+        outcome.mode == PreserveMode::Copy
+            && outcome
+                .notable
+                .iter()
+                .any(|notable| matches!(notable, LogNotable::CrossDeviceCopy { .. }))
+    });
+    assert!(
+        copied,
+        "{}: a lower layer directory is kept by copy",
+        row.label()
+    );
+}
+
+/// What a variant may report as irreversible: nothing for a full coverage and
+/// the plain variants, a reason or nothing for lack of space, and the loss of
+/// the previous content for the limits of preservation.
+fn assert_reported_reasons(row: &Row, variant: Variant, reported: &[Irreversible]) {
     match (row.coverage, variant) {
         (Coverage::Full, _) | (Coverage::Partial, Variant::Plain | Variant::Bulk(_)) => {
             assert!(
@@ -452,6 +456,20 @@ fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, varia
         ),
         _ => {}
     }
+}
+
+fn change_round_trips(fixture: &Fixture, table: &CoverageTable, row: &Row, variant: Variant) {
+    let steps = plan(fixture, row, variant);
+    let before = fixture.snapshot();
+    let markers = announced_markers(variant);
+    let handle = execute(fixture, row, steps, &markers);
+    let after = fixture.snapshot();
+    check_modes(&handle, row, table);
+    if variant == Variant::LowerOverlayLayer {
+        assert_lower_layer_copied(&handle, row);
+    }
+    let reported = reasons(&handle);
+    assert_reported_reasons(row, variant, &reported);
     if !reported.is_empty() {
         return;
     }
