@@ -53,6 +53,7 @@ const LIMIT_DETAIL: &str = "limit";
 struct PlanningHost(HostInfo);
 
 impl PlanningHost {
+    /// Creates the host information of the current system.
     fn new() -> Self {
         let (os, path_style) = if cfg!(windows) {
             (Os::Windows, PathStyle::Windows)
@@ -78,14 +79,17 @@ impl PlanningHost {
 }
 
 impl Host for PlanningHost {
+    /// Returns the information on the host.
     fn info(&self) -> &HostInfo {
         &self.0
     }
 
+    /// Returns no environment variable.
     fn env_var(&self, _name: &str) -> Option<OsString> {
         None
     }
 
+    /// Returns no environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         Vec::new()
     }
@@ -114,6 +118,7 @@ impl Hinting<'_> {
     }
 }
 
+/// Returns the limit from the value, if it is a count.
 fn detail_limit(value: &Value) -> Option<u64> {
     match value {
         Value::Int(count) => u64::try_from(*count).ok(),
@@ -147,6 +152,7 @@ pub(crate) fn annotate(
     annotate_block(statements, &hinting, &tagged, options);
 }
 
+/// Annotates the statements of the block with the demands of the following stages.
 fn annotate_block(
     statements: &mut [PlanStatement],
     hinting: &Hinting<'_>,
@@ -218,6 +224,7 @@ fn annotate_block(
     }
 }
 
+/// Annotates the stages of the pipeline with the demand of the stages after them.
 fn annotate_pipeline(pipeline: &mut PipelinePlan, hinting: &Hinting<'_>, end: Demand) {
     let mut demand = end;
     for planned in pipeline.stages.iter_mut().rev() {
@@ -270,6 +277,7 @@ fn upstream(
     }
 }
 
+/// Returns the fields that the consumer demands of its input.
 fn input_fields(
     consumer: &PlannedStage,
     spec: Option<&StageSpec>,
@@ -297,6 +305,7 @@ fn input_fields(
     FieldDemand::All
 }
 
+/// Reports whether the consumer demands the etag of its input.
 fn input_etag(consumer: &PlannedStage, after: bool) -> bool {
     match consumer.phase() {
         Phase::Mutate => true,
@@ -309,6 +318,7 @@ fn input_etag(consumer: &PlannedStage, after: bool) -> bool {
     }
 }
 
+/// Returns the limit that the consumer places on its input.
 fn input_limit(consumer: &PlannedStage, after: Option<u64>, hint: Option<u64>) -> Option<u64> {
     if consumer.is_effect() {
         return None;
@@ -350,6 +360,7 @@ fn assert_limit(stage: &BoundStage) -> Option<u64> {
     }
 }
 
+/// Returns the argument of the stage by name.
 fn given<'a>(stage: &'a BoundStage, name: &str) -> Option<&'a BoundExpr> {
     stage
         .args
@@ -358,6 +369,7 @@ fn given<'a>(stage: &'a BoundStage, name: &str) -> Option<&'a BoundExpr> {
         .map(|arg| &arg.value)
 }
 
+/// Returns the argument of the stage as a non-negative integer.
 fn int_arg(stage: &BoundStage, name: &str) -> Option<u64> {
     let value = stage
         .args
@@ -383,6 +395,7 @@ fn reads_unnamed_fields(stage: &BoundStage) -> bool {
     }
 }
 
+/// Reports whether the type of the parameter names fields.
 fn reads_fields(ty: &ParamType) -> bool {
     [
         ScalarType::Field,
@@ -407,6 +420,7 @@ fn own_fields(stage: &BoundStage, spec: &StageSpec) -> BTreeSet<String> {
     fields
 }
 
+/// Collects the names of the fields that the expression reads.
 fn collect_fields(value: &BoundExpr, fields: &mut BTreeSet<String>) {
     match value {
         BoundExpr::Field { name, of: None } => {
@@ -459,6 +473,7 @@ fn lets_used_by_changes(statements: &[PlanStatement]) -> HashSet<String> {
     names.into_iter().map(str::to_owned).collect()
 }
 
+/// Collects the names of the references in the expression.
 fn collect_refs<'a>(value: &'a BoundExpr, names: &mut HashSet<&'a str>) {
     match value {
         BoundExpr::Ref(BoundRef { name, .. }) => {
@@ -500,6 +515,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a stage for the tests.
     fn stage(name: &str, args: Vec<BoundArg>) -> BoundStage {
         BoundStage {
             name: name.to_owned(),
@@ -511,10 +527,12 @@ mod tests {
         }
     }
 
+    /// Builds the range expression for the tests.
     fn range(lo: Option<i64>, hi: Option<i64>) -> BoundExpr {
         BoundExpr::Range { lo, hi }
     }
 
+    /// Covers the case: assert count uses one record more than upper bound.
     #[test]
     fn assert_count_uses_one_record_more_than_upper_bound() {
         let exact = stage(
@@ -542,6 +560,7 @@ mod tests {
         assert_eq!(assert_limit(&any), None);
     }
 
+    /// Covers the case: stages that read unnamed fields demand every field.
     #[test]
     fn stages_that_read_unnamed_fields_demand_every_field() {
         let whole = stage(
@@ -575,6 +594,7 @@ mod tests {
         assert!(!reads_unnamed_fields(&stage("first", Vec::new())));
     }
 
+    /// Covers the case: limit detail accepts only non negative integers.
     #[test]
     fn limit_detail_accepts_only_non_negative_integers() {
         assert_eq!(detail_limit(&Value::Int(7)), Some(7));
@@ -588,6 +608,7 @@ mod tests {
         assert_eq!(detail_limit(&Value::Text("7".to_owned())), None);
     }
 
+    /// Covers the case: collects fields of nested expressions.
     #[test]
     fn collects_fields_of_nested_expressions() {
         let value = BoundExpr::List {
@@ -620,6 +641,7 @@ mod tests {
         assert_eq!(fields.into_iter().collect::<Vec<_>>(), ["parent", "size"]);
     }
 
+    /// Covers the case: collects references inside expressions.
     #[test]
     fn collects_references_inside_expressions() {
         let value = BoundExpr::Bin {
@@ -638,6 +660,7 @@ mod tests {
         assert!(names.contains("keep"));
     }
 
+    /// Covers the case: collects references inside maps.
     #[test]
     fn collects_references_inside_maps() {
         let value = BoundExpr::Map {
@@ -654,6 +677,7 @@ mod tests {
         assert!(names.contains("keep"));
     }
 
+    /// Covers the case: collects nothing from literals.
     #[test]
     fn collects_nothing_from_literals() {
         let mut names = HashSet::new();
@@ -663,6 +687,7 @@ mod tests {
         assert!(names.is_empty());
     }
 
+    /// Covers the case: count gives a limit only as a non negative literal.
     #[test]
     fn count_gives_a_limit_only_as_a_non_negative_literal() {
         let absent = stage("first", Vec::new());
