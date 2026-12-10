@@ -811,6 +811,10 @@ log "checksums"
   sha256sum --check --strict checksums.txt
 )
 
+log "size budget"
+python3 -I "$root/tools/release/size_budget.py" archives "$output" --version "$version" \
+  || die "an archive is over the size budget (tools/release/size-budget.json)"
+
 if [ "$sign" -eq 1 ]; then
   log "sign checksums.txt"
   export GNUPGHOME="$gnupg_home"

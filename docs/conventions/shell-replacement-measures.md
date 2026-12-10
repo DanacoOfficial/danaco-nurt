@@ -42,6 +42,10 @@ cargo run -p nurt-bench --bin shell-replacement -- \
 
 The measure calls `nurt` as a separate program, so the same program measures any release: the baseline of the release 0.1.5 is the report of `shell-replacement` run with the executable of the release 0.1.5, and the report of a later release is the report of the same program run with the executable of that release. The measure starts about one process of `nurt` for each command and script of the corpus; `--jobs` limits the load of the machine.
 
+## Condition of the release
+
+No measure may be worse than in the previous release. The reports of `shell-replacement` (`--json`) and the runs of the benchmark of long sessions (`bench/sessions/session_bench.py run`) of a release are kept in `bench/measures/` as `NAME-<version>.json`, for example `shell-replacement-0.1.10.json` and `session-change-and-release-nurt-0.1.10.json`. `tools/release/measures_gate.py --directory bench/measures --previous 0.1.9 --current 0.1.10` pairs every file of the previous release with the file of the same name of the release and compares: the share of the commands that run without a shell (M1), the calls and the characters of Nurt in the reference tasks and their share of bash (M2), the share of the scripts translated in whole (M3), and the calls, the characters, the errors and the repeats of every run of a session. A measure that is worse, and a file of the previous release without a file of the release, fails the gate; the preflight of the release (`tools/release/release.sh`) runs it when `bench/measures/` holds a file of the release. The release 0.1.10 holds no reports, because its benchmarks were not run.
+
 ## Corpus
 
 | Directory | Content |

@@ -294,6 +294,11 @@ local selection of tests.
   describes.
 - The description states the motivation, the change and the tests; the pull
   request template lists the required items.
+- A change that grows a release archive or a dependency tree states the growth
+  in the description (the table of `tools/release/size_budget.py archives`), and
+  a new direct external dependency is entered with its reason in
+  `added_dependencies` of `tools/release/size-budget.json`; the step
+  `size-budget` of `tests/run-all.sh` fails without the entry.
 - Add or update tests and documentation together with the code. User-visible
   changes are recorded in the `Unreleased` section of [CHANGELOG.md](CHANGELOG.md).
 - Do not commit build outputs, logs, editor files or local configuration.

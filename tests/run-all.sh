@@ -73,6 +73,9 @@ set -euo pipefail
 #                         exceed the limit that the script names
 #   duplicate-dependencies  cargo tree -d; the number of packages in more than one
 #                         version must not exceed the limit that the script names
+#   size-budget           tools/release/size_budget.py dependencies; the number of packages
+#                         of the trees of nurt-ffi and nurt-cli and the register of the
+#                         direct dependencies against tools/release/size-budget.json
 #   hygiene-content       tools/ci/repo-hygiene.sh --only content
 #   hygiene-style         tools/ci/repo-hygiene.sh --only style
 #   hygiene-headers       tools/ci/repo-hygiene.sh --only headers
@@ -130,7 +133,7 @@ set -euo pipefail
 
 STEPS=(
   head fmt patterns clippy build test doctest differential doc docgen-repository
-  deny advisories unused-dependencies duplicate-dependencies hygiene-content hygiene-style hygiene-headers
+  deny advisories unused-dependencies duplicate-dependencies size-budget hygiene-content hygiene-style hygiene-headers
   shell-scripts actionlint release-tests
   bindings-python-types bindings-python-test bindings-python-mypy bindings-python-ruff
   bindings-node bindings-go bindings-dotnet bindings-java
@@ -138,8 +141,10 @@ STEPS=(
 )
 
 # The scripts whose "--check" option the step generated-files knows: the Python
-# binding checks the generated types, and this script runs that check.
-KNOWN_CHECK_SCRIPTS=" gen_types.py run-all.sh work_status.py "
+# binding checks the generated types, and this script runs that check; the
+# option --check of bump_version.py lists the places of an old version and
+# generates nothing.
+KNOWN_CHECK_SCRIPTS=" bump_version.py gen_types.py run-all.sh work_status.py "
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cycle_name=run-all
@@ -439,6 +444,11 @@ step_duplicate_dependencies() {
   [ "$found" -le "$DUPLICATE_DEPENDENCIES_LIMIT" ] || { echo "more packages in two versions than the limit; unify the versions"; exit 1; }
 }
 
+step_size_budget() {
+  need python3
+  python3 -I "$root/tools/release/size_budget.py" dependencies
+}
+
 step_hygiene_content() {
   run_hygiene content
 }
@@ -585,7 +595,10 @@ step_bindings_dotnet() {
     # language front end, which the stub does not contain. They run on the
     # library of the step build and are skipped by the test itself when that
     # library has no front end; a failure of a case that did run fails the step.
-    NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
+    # NURT_REQUIRE_LIBRARY_CASES=1 turns the skip into a failure: the acceptance
+    # condition of docs/integrators/library-acceptance.md for a library with a front end.
+    NURT_TEST_REQUIRE_LIBRARY_CASES="${NURT_REQUIRE_LIBRARY_CASES:-0}" \
+      NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
       dotnet test Danaco.Nurt.sln -c Release --no-build \
       --filter "Name=CasesPassOnTheLibraryBackend" --logger "console;verbosity=normal"
   )
