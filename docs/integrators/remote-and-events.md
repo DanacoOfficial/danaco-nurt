@@ -64,7 +64,7 @@ The remote instance does not correct the tree again, so the program that runs is
 
 ### Notifications about jobs in the MCP server
 
-The MCP server of the crate `nurt-mcp` sends the events of a job to the client that started it, so that an agent that started a background job learns that it ended without polling. The setting `mcp.notify_jobs` (boolean, default `false`, not a key of a project file) turns it on. With the setting on:
+The MCP server of the crate `nurt-mcp` sends the events of a job to the client that started it, so that an agent that started a background job learns that it ended without polling. The setting `mcp.notify_jobs` (boolean, default `true`, not a key of a project file) turns it on; `false` turns it off. With the setting on:
 
 - `job.started` and `job.finished` of a job that is still running when the call that started it returns are sent as `notifications/message` with the logger `nurt.job` and the level `notice`, also after the call has ended. A job that ends before its call returns is part of the result of the call and is not announced.
 - The text is one line of at most 200 characters, without the output of the program: `<id> started` (with ` · <label>` when the program has a label) and, for the end of the job, `summary` of `job.finished` (`j3 failed · exit 101 · cargo 3 errors, 1 warnings`) or, when the event has none, the identifier, the final state and the exit code or signal (`j3 failed · exit 101`). `<id>` is the job identifier of Nurt, for example `j3`; `jobs "j3" view: result` returns the full result.

@@ -247,4 +247,4 @@ default = "account"
 allowed = true
 
 [mcp]
-notify_jobs = false
+notify_jobs = true

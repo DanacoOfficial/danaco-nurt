@@ -50,6 +50,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call without a
+  setting. `mcp.notify_jobs = false` turns the notifications off.
 - The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
   `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
   `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,

@@ -431,7 +431,7 @@ Plik projektu nie może ustawiać `privilege.*`.
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `mcp.notify_jobs` | wartość logiczna | `false` | gdy `true`, serwer MCP wysyła zdarzenia `job.started` i `job.finished` zadań sesji do tej sesji jako `notifications/message` (rejestrator `nurt.job`, poziom `notice`), także po zakończeniu wywołania, które uruchomiło zadanie; tekst jest jednym wierszem bez wyjścia programu; to klient decyduje, czy powiadomienie dociera do modelu |
+| `mcp.notify_jobs` | wartość logiczna | `true` | gdy `true`, serwer MCP wysyła zdarzenia `job.started` i `job.finished` zadań sesji do tej sesji jako `notifications/message` (rejestrator `nurt.job`, poziom `notice`), także po zakończeniu wywołania, które uruchomiło zadanie; tekst jest jednym wierszem bez wyjścia programu; to klient decyduje, czy powiadomienie dociera do modelu |
 
 Plik projektu nie może ustawiać `mcp.*`.
 

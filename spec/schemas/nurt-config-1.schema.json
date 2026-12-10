@@ -1827,9 +1827,9 @@
       "type": "object",
       "properties": {
         "notify_jobs": {
-          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `false`.",
+          "description": "Key `mcp.notify_jobs`: when `true`, the MCP server sends the events\n`job.started` and `job.finished` of the jobs of a session to that\nsession as `notifications/message` (logger `nurt.job`, level\n`notice`), also after the call that started the job has ended.\nDefault `true`.",
           "type": "boolean",
-          "default": false
+          "default": true
         }
       }
     }
@@ -2239,7 +2239,7 @@
       "description": "Model Context Protocol server.",
       "$ref": "#/$defs/McpConfig",
       "default": {
-        "notify_jobs": false
+        "notify_jobs": true
       }
     }
   }

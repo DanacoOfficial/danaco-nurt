@@ -1299,7 +1299,7 @@ impl Default for SessionConfig {
 }
 
 /// Section `[mcp]`.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(default)]
 #[non_exhaustive]
 pub struct McpConfig {
@@ -1307,8 +1307,15 @@ pub struct McpConfig {
     /// `job.started` and `job.finished` of the jobs of a session to that
     /// session as `notifications/message` (logger `nurt.job`, level
     /// `notice`), also after the call that started the job has ended.
-    /// Default `false`.
+    /// Default `true`.
     pub notify_jobs: bool,
+}
+
+impl Default for McpConfig {
+    /// Builds the section with the delivery of the job events turned on.
+    fn default() -> Self {
+        Self { notify_jobs: true }
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

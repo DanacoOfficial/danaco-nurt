@@ -64,7 +64,7 @@ Zdalna instancja nie poprawia drzewa ponownie, więc uruchamiany jest program sp
 
 ### Powiadomienia o zadaniach w serwerze MCP {#notifications-about-jobs-in-the-mcp-server}
 
-Serwer MCP skrzynki `nurt-mcp` wysyła zdarzenia zadania do klienta, który je uruchomił, aby agent, który uruchomił zadanie w tle, dowiedział się o jego zakończeniu bez odpytywania. Włącza je ustawienie `mcp.notify_jobs` (wartość logiczna, domyślnie `false`, nie jest kluczem pliku projektu). Z włączonym ustawieniem:
+Serwer MCP skrzynki `nurt-mcp` wysyła zdarzenia zadania do klienta, który je uruchomił, aby agent, który uruchomił zadanie w tle, dowiedział się o jego zakończeniu bez odpytywania. Włącza je ustawienie `mcp.notify_jobs` (wartość logiczna, domyślnie `true`, nie jest kluczem pliku projektu) je włącza; `false` je wyłącza. Z włączonym ustawieniem:
 
 - `job.started` i `job.finished` zadania, które nadal działa w chwili powrotu wywołania, które je uruchomiło, są wysyłane jako `notifications/message` z rejestratorem `nurt.job` i poziomem `notice`, także po zakończeniu wywołania. Zadanie, które kończy się przed powrotem swojego wywołania, jest częścią wyniku wywołania i nie jest ogłaszane.
 - Tekst jest jednym wierszem o długości najwyżej 200 znaków, bez wyjścia programu: `<id> started` (z ` · <label>`, gdy program ma etykietę) oraz, dla zakończenia zadania, `summary` zdarzenia `job.finished` (`j3 failed · exit 101 · cargo 3 errors, 1 warnings`) albo, gdy zdarzenie go nie ma, identyfikator, końcowy stan i kod zakończenia lub sygnał (`j3 failed · exit 101`). `<id>` jest identyfikatorem zadania Nurt, na przykład `j3`; `jobs "j3" view: result` zwraca pełny wynik.
