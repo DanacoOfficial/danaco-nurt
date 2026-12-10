@@ -49,6 +49,7 @@ const LITERAL_WORDS: &[&str] = &["true", "false", "null"];
 /// # Ok(())
 /// # }
 /// ```
+/// The example shows the use of `check_program`.
 #[must_use]
 pub fn check_program(catalog: &Catalog, text: &str) -> Vec<String> {
     let mut problems = Vec::new();
@@ -95,6 +96,7 @@ fn is_construct_frame(line: &str) -> bool {
         )
 }
 
+/// Checks the stage of the example against the catalog.
 fn check_stage(catalog: &Catalog, stage: &str, problems: &mut Vec<String>) {
     let words = split_words(stage);
     let mut words = words.as_slice();
@@ -158,12 +160,14 @@ fn starts_an_expression(word: &str) -> bool {
         || matches!(word, "not" | "true" | "false" | "null")
 }
 
+/// Returns whether the text is the name of a parameter.
 fn is_parameter_name(text: &str) -> bool {
     let mut chars = text.chars();
     chars.next().is_some_and(|first| first.is_ascii_lowercase())
         && chars.all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '_')
 }
 
+/// Returns whether the text is a bare word.
 fn is_bare_word(text: &str) -> bool {
     is_parameter_name(text)
 }
@@ -274,11 +278,13 @@ fn starts_raw_text(previous: Option<char>, next: Option<char>) -> bool {
     word_start && matches!(next, Some('"' | '#'))
 }
 
+/// Returns whether a slash that follows the character starts a regular expression.
 fn starts_regex(previous: Option<char>, next: Option<char>) -> bool {
     let after_space = previous.is_none_or(|ch| ch.is_whitespace() || matches!(ch, '(' | '[' | ','));
     after_space && next.is_some_and(|ch| !ch.is_whitespace())
 }
 
+/// Splits the line into the stages of the pipeline.
 fn split_stages(line: &str) -> Vec<String> {
     let chars: Vec<char> = line.chars().collect();
     let mut scan = Scan::default();
@@ -305,6 +311,7 @@ fn split_stages(line: &str) -> Vec<String> {
         .collect()
 }
 
+/// Splits the stage into words.
 fn split_words(stage: &str) -> Vec<String> {
     let chars: Vec<char> = stage.chars().collect();
     let mut scan = Scan::default();
