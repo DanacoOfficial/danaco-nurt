@@ -505,6 +505,8 @@ mod tests {
         assert_eq!(plan.env, vec![BString::from("core.abbrev=10")]);
     }
 
+    /// The reftable storage is a known extension and a storage that is neither
+    /// `files` nor `reftable` is refused with the name of the storage.
     #[test]
     fn reftable_is_accepted_and_another_storage_rejected() {
         let config = parse("[extensions]\n\trefStorage = reftable\n");

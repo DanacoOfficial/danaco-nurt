@@ -116,6 +116,7 @@ pub(crate) fn read_refs(dir: &Path) -> Result<BTreeMap<String, RefValue>> {
 
 /// The entries of the logs in `dir/logs`, by reference name, oldest first.
 pub(super) fn read_logs(dir: &Path) -> BTreeMap<String, Vec<super::model::LogEntry>> {
+    /// Reads the files below `dir`; `prefix` is the name of `dir`.
     fn walk(dir: &Path, prefix: &str, into: &mut BTreeMap<String, Vec<super::model::LogEntry>>) {
         let Ok(entries) = fs::read_dir(dir) else {
             return;

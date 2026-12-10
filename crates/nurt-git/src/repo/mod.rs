@@ -28,6 +28,7 @@ pub mod lock;
 pub mod pathspec;
 pub mod records;
 pub mod revision;
+mod reftable_view;
 
 use std::path::{Path, PathBuf};
 
@@ -36,7 +37,6 @@ use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
 
 use self::env::GitEnv;
-use self::error::DEFAULT_COMMAND;
 use crate::reftable::shadow::Shadow;
 
 /// Largest number of nearby repositories offered when a path is not inside
@@ -117,40 +117,12 @@ impl GitRepo {
         Self::finish(repo, ctx)
     }
 
-    /// A repository with the reftable storage is opened again through its
-    /// shadow, a directory that the library reads as a repository with files
-    /// storage; any other repository is returned as it is.
-    fn through_shadow(repo: gix::Repository) -> Result<(gix::Repository, Option<Shadow>), Error> {
-        let reftable = repo
-            .config_snapshot()
-            .string("extensions.refStorage")
-            .is_some_and(|value| value.to_string().eq_ignore_ascii_case("reftable"));
-        if !reftable {
-            return Ok((repo, None));
-        }
-        if repo.git_dir() != repo.common_dir() {
-            return Err(error::unsupported(
-                "extensions.refStorage=reftable",
-                "a linked working tree of a repository with the reftable storage is not implemented",
-            ));
-        }
-        let shadow = Shadow::create(repo.git_dir())?;
-        let mut overrides: Vec<String> = config::OPEN_OVERRIDES
-            .iter()
-            .map(|value| (*value).to_owned())
-            .collect();
-        if let Some(work_dir) = repo.workdir() {
-            overrides.push(format!("core.worktree={}", work_dir.display()));
-        }
-        let options = open_options().config_overrides(overrides);
-        let opened = gix::open_opts(shadow.dir(), options)
-            .map_err(|_| error::not_repository(repo.git_dir(), &[], DEFAULT_COMMAND))?;
-        Ok((opened, Some(shadow)))
-    }
-
+    /// Completes the opening: serves a repository with the reftable storage
+    /// through its shadow, checks the extensions, the owner and the
+    /// configuration, and returns the handle.
     fn finish(repo: gix::Repository, ctx: &ExecCtx) -> Result<Self, Error> {
         let env = GitEnv::from_host(ctx.host());
-        let (mut repo, shadow) = Self::through_shadow(repo)?;
+        let (mut repo, shadow) = reftable_view::through_shadow(repo)?;
         {
             let local = repo.config_snapshot();
             config::check_extensions(&local)?;
