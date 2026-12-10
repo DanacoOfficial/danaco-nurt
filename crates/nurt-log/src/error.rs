@@ -36,6 +36,7 @@ pub enum FormatError {
 }
 
 impl std::fmt::Display for FormatError {
+    /// Writes the description of the format error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Decoding(detail) => write!(f, "malformed log file: {detail}"),
@@ -62,6 +63,7 @@ pub enum ReadError {
 }
 
 impl std::fmt::Display for ReadError {
+    /// Writes the description of the wrapped error.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Fs(error) => error.fmt(f),
@@ -73,12 +75,14 @@ impl std::fmt::Display for ReadError {
 impl std::error::Error for ReadError {}
 
 impl From<FsError> for ReadError {
+    /// Wraps the file system error.
     fn from(error: FsError) -> Self {
         Self::Fs(error)
     }
 }
 
 impl From<FormatError> for ReadError {
+    /// Wraps the format error.
     fn from(error: FormatError) -> Self {
         Self::Format(error)
     }
@@ -102,6 +106,7 @@ mod tests {
 
     use super::{FormatError, ReadError};
 
+    /// Covers the case: every format error names its cause.
     #[test]
     fn every_format_error_names_its_cause() {
         assert_eq!(
@@ -130,6 +135,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a read error displays the error it wraps.
     #[test]
     fn a_read_error_displays_the_error_it_wraps() {
         let format = FormatError::Checksum;

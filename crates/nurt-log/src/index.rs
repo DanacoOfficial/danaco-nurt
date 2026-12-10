@@ -227,6 +227,7 @@ mod tests {
     use super::{IndexPart, IndexRow, parse_rows};
     use crate::error::{FormatError, ReadError};
 
+    /// Builds an index part of the test volume with the manifest digest filled by `seed`.
     fn part(seed: u8) -> IndexPart {
         IndexPart {
             vol: VolumeId {
@@ -239,6 +240,7 @@ mod tests {
         }
     }
 
+    /// Builds an index row of the test operation with the given parts.
     fn row(op: u64, parts: Vec<IndexPart>) -> IndexRow {
         IndexRow {
             op: OpId(op),
@@ -251,6 +253,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an encoded row is one line that parses back.
     #[test]
     fn an_encoded_row_is_one_line_that_parses_back() {
         let original = row(1, vec![part(7)]);
@@ -260,6 +263,7 @@ mod tests {
         assert_eq!(parse_rows(&line).unwrap(), vec![original]);
     }
 
+    /// Covers the case: rows are read in append order.
     #[test]
     fn rows_are_read_in_append_order() {
         let rows = vec![
@@ -274,6 +278,7 @@ mod tests {
         assert_eq!(parse_rows(&bytes).unwrap(), rows);
     }
 
+    /// Covers the case: a torn last line is ignored.
     #[test]
     fn a_torn_last_line_is_ignored() {
         let first = row(1, vec![part(1)]);
@@ -283,17 +288,20 @@ mod tests {
         assert_eq!(parse_rows(&bytes).unwrap(), vec![first]);
     }
 
+    /// Covers the case: a single row without its line end yields no rows.
     #[test]
     fn a_single_row_without_its_line_end_yields_no_rows() {
         let line = row(1, vec![part(1)]).encode().unwrap();
         assert!(parse_rows(&line[..line.len() - 1]).unwrap().is_empty());
     }
 
+    /// Covers the case: an empty index yields no rows.
     #[test]
     fn an_empty_index_yields_no_rows() {
         assert!(parse_rows(b"").unwrap().is_empty());
     }
 
+    /// Covers the case: blank lines are skipped.
     #[test]
     fn blank_lines_are_skipped() {
         let original = row(1, vec![part(1)]);
@@ -303,6 +311,7 @@ mod tests {
         assert_eq!(parse_rows(&bytes).unwrap(), vec![original]);
     }
 
+    /// Covers the case: a malformed complete line is a decoding error.
     #[test]
     fn a_malformed_complete_line_is_a_decoding_error() {
         let mut bytes = row(1, vec![part(1)]).encode().unwrap();
@@ -314,6 +323,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the session and the bulk flag default when a line omits them.
     #[test]
     fn the_session_and_the_bulk_flag_default_when_a_line_omits_them() {
         let mut value = serde_json::to_value(row(4, vec![part(4)])).unwrap();
@@ -328,6 +338,7 @@ mod tests {
         assert!(!rows[0].bulk);
     }
 
+    /// Covers the case: the digest of a row is the digest of its first part.
     #[test]
     fn the_digest_of_a_row_is_the_digest_of_its_first_part() {
         let with_parts = row(1, vec![part(5), part(6)]);
