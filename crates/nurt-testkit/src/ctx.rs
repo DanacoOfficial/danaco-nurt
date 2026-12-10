@@ -33,6 +33,7 @@ pub struct RecordingEvents {
 }
 
 impl RecordingEvents {
+    /// Locks the list of events.
     fn lock(&self) -> MutexGuard<'_, Vec<Event>> {
         self.events.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -51,6 +52,7 @@ impl RecordingEvents {
 }
 
 impl EventSink for RecordingEvents {
+    /// Stores the event in the list.
     fn emit(&self, event: Event) {
         self.lock().push(event);
     }
@@ -235,6 +237,7 @@ impl TestContext {
 }
 
 impl Default for TestContext {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -272,6 +275,7 @@ mod tests {
     struct Constant;
 
     impl ExprEvaluator for Constant {
+        /// Reports an error, because the stub cannot evaluate expressions.
         fn eval(
             &self,
             _expr: &BoundExpr,
@@ -297,6 +301,7 @@ mod tests {
         assert!(ctx.pipelines().is_err());
     }
 
+    /// Covers the case: events are recorded in order.
     #[test]
     fn events_are_recorded_in_order() {
         let test = TestContext::new();
@@ -313,6 +318,7 @@ mod tests {
         assert!(test.events().events().is_empty());
     }
 
+    /// Covers the case: notes of derived contexts are collected.
     #[test]
     fn notes_of_derived_contexts_are_collected() {
         let test = TestContext::new();
@@ -324,6 +330,7 @@ mod tests {
         assert!(test.notes(&ctx).is_empty());
     }
 
+    /// Covers the case: supplied evaluator reaches the context.
     #[test]
     fn supplied_evaluator_reaches_the_context() {
         let test = TestContext::new().with_evaluator(Arc::new(Constant));
@@ -332,6 +339,7 @@ mod tests {
         assert!(format!("{test:?}").contains("evaluator: true"));
     }
 
+    /// Covers the case: scripted processes run on the context clock.
     #[test]
     fn scripted_processes_run_on_the_context_clock() {
         let test = TestContext::new();

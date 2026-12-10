@@ -22,6 +22,7 @@ impl NoopTx<'_> {
         NoopLog::scope_for(self.op)
     }
 
+    /// Checks that the transaction is still open.
     pub(super) fn ensure_open(&self) -> Result<()> {
         if self.rolled_back {
             Err(Error::new(
@@ -33,6 +34,7 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Removes the staged files of the transaction.
     pub(super) fn remove_staged(&mut self) {
         let scope = self.scope();
         let staged: Vec<AbsPath> = self
@@ -143,6 +145,7 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Fails the transaction because of misuse.
     pub(super) fn misuse(&mut self, what: &str) -> Error {
         self.fail(Error::new(
             ErrorCode::StageFailed,
@@ -150,6 +153,7 @@ impl NoopTx<'_> {
         ))
     }
 
+    /// Returns the metadata of the path, if it exists.
     pub(super) fn meta(&self, path: &AbsPath) -> Result<Option<FileMeta>> {
         match self.fs().metadata(path, Follow::NoFollow) {
             Ok(meta) => Ok(Some(meta)),
@@ -158,6 +162,7 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Observes the state of the path after the change.
     pub(super) fn observe(&self, path: &AbsPath) -> Result<AfterState> {
         let Some(meta) = self.meta(path)? else {
             return Ok(AfterState::default());
@@ -177,6 +182,7 @@ impl NoopTx<'_> {
         })
     }
 
+    /// Checks the expectation of the target against the path.
     pub(super) fn check_expect(&self, path: &AbsPath, expect: &Expect) -> Result<()> {
         let matches = match expect {
             Expect::Unchecked => true,
@@ -340,6 +346,7 @@ impl NoopTx<'_> {
         Ok((target, volume))
     }
 
+    /// Writes the content to the path.
     pub(super) fn write_content(&self, scope: &TxScope, path: &AbsPath, bytes: &[u8]) -> Result<()> {
         let fs = self.fs();
         let parent = path.parent().ok_or_else(|| {
@@ -398,6 +405,7 @@ impl NoopTx<'_> {
         self.fs().set_meta(scope, path, &change).map_err(convert)
     }
 
+    /// Reads the whole content of the path.
     pub(super) fn read_all(&self, path: &AbsPath) -> Result<Vec<u8>> {
         let mut handle = self.fs().open_read(path).map_err(convert)?;
         let mut bytes = Vec::new();
@@ -407,6 +415,7 @@ impl NoopTx<'_> {
         Ok(bytes)
     }
 
+    /// Writes the content to the path in place.
     pub(super) fn write_in_place(
         &self,
         scope: &TxScope,
@@ -429,6 +438,7 @@ impl NoopTx<'_> {
         handle.sync(Durability::Full).map_err(convert)
     }
 
+    /// Renames the path.
     pub(super) fn rename(&self, scope: &TxScope, from: &AbsPath, to: &AbsPath, replace: bool) -> Result<()> {
         let fs = self.fs();
         let mode = if replace {
@@ -615,6 +625,7 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Applies the mutation to the target.
     pub(super) fn apply_inner(&mut self, target: TargetIndex, mutation: &Mutation) -> Result<Applied> {
         let index = usize::try_from(target.0).unwrap_or(usize::MAX);
         let Some(declared) = self.targets.get(index) else {
@@ -649,6 +660,7 @@ impl NoopTx<'_> {
         })
     }
 
+    /// Builds the outcome of the target.
     pub(super) fn outcome(&self, index: usize, target: &Target) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(u32::try_from(index).unwrap_or(u32::MAX)),
@@ -664,6 +676,7 @@ impl NoopTx<'_> {
     }
 }
 
+/// Returns the text of the path of the target.
 pub(super) fn path_text(path: &TargetPath) -> String {
     match path {
         TargetPath::Fs(path) => path.to_language_string(),
@@ -710,22 +723,27 @@ fn check_existence(action: &TargetAction, path: &AbsPath, exists: bool) -> Resul
 }
 
 impl MutationTx for NoopTx<'_> {
+    /// Returns the identifier of the operation.
     fn op(&self) -> Option<OpId> {
         self.op
     }
 
+    /// Allows the incremental mode.
     fn allow_incremental(&mut self) {
         self.incremental = true;
     }
 
+    /// Sets a savepoint.
     fn savepoint(&mut self) {
         self.savepoints.push(self.targets.len());
     }
 
+    /// Releases the last savepoint.
     fn release_savepoint(&mut self) {
         self.savepoints.pop();
     }
 
+    /// Rolls the transaction back to the last savepoint.
     fn rollback_to_savepoint(&mut self) -> Result<()> {
         let Some(mark) = self.savepoints.pop() else {
             return Ok(());
@@ -957,6 +975,7 @@ impl MutationTx for NoopTx<'_> {
         })
     }
 
+    /// Rolls the transaction back.
     fn rollback(mut self: Box<Self>, reason: RollbackReason) -> Result<RollbackReport> {
         let (restored, failed) = self.roll_back(Some(reason));
         Ok(RollbackReport {
@@ -968,6 +987,7 @@ impl MutationTx for NoopTx<'_> {
 }
 
 impl Drop for NoopTx<'_> {
+    /// Removes the staged files when the transaction is dropped.
     fn drop(&mut self) {
         self.remove_staged();
     }
@@ -1055,6 +1075,7 @@ impl TestAdmission {
 }
 
 impl Default for TestAdmission {
+    /// Creates the default admission service.
     fn default() -> Self {
         Self {
             eligibility: Eligibility::Eligible,
@@ -1076,23 +1097,28 @@ impl Default for TestAdmission {
 }
 
 impl Admission for TestAdmission {
+    /// Returns the eligibility of the volume.
     fn eligibility(&self, _volume: &nurt_contracts::fs::VolumeInfo) -> Eligibility {
         self.eligibility
     }
 
+    /// Decides whether the request is admitted.
     fn admit(&self, request: &AdmissionRequest) -> AdmissionDecision {
         lock(&self.requests).push(request.clone());
         self.decision.clone()
     }
 
+    /// Records the notice that the operation on the volume has ended.
     fn after_operation(&self, volume: &VolumeId) {
         lock(&self.notified).push(volume.clone());
     }
 
+    /// Returns the status of the volume.
     fn volume_status(&self, _volume: &VolumeId) -> VolumeStatus {
         self.status
     }
 
+    /// Returns the liveness of the service.
     fn liveness(&self) -> ServiceLiveness {
         self.liveness
     }

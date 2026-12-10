@@ -52,6 +52,7 @@ pub struct ZoneError {
 }
 
 impl fmt::Display for ZoneError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -63,6 +64,7 @@ impl fmt::Display for ZoneError {
 
 impl std::error::Error for ZoneError {}
 
+/// Builds the error of a time zone that cannot be used.
 fn zone_error(input: &str, error: &jiff::Error) -> ZoneError {
     ZoneError {
         input: input.to_owned(),
@@ -139,6 +141,7 @@ impl VirtualClock {
         }
     }
 
+    /// Locks the state of the clock.
     fn lock(&self) -> MutexGuard<'_, ClockState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -195,6 +198,7 @@ impl VirtualClock {
     /// clock.set_local("2026-03-29T02:30", CENTRAL_EUROPE).unwrap();
     /// assert!(clock.local(CENTRAL_EUROPE).unwrap().starts_with("2026-03-29T03:30:00"));
     /// ```
+    /// The example shows the use of `set_local`.
     pub fn set_local(&self, civil: &str, tz: &str) -> Result<(), ZoneError> {
         let tz = time_zone(tz)?;
         let local: DateTime = civil.parse().map_err(|error| zone_error(civil, &error))?;
@@ -260,20 +264,24 @@ impl VirtualClock {
 }
 
 impl Default for VirtualClock {
+    /// Creates the default clock.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Clock for VirtualClock {
+    /// Returns the current wall time of the clock.
     fn now(&self) -> WallTime {
         self.lock().wall
     }
 
+    /// Returns the monotonic time of the clock.
     fn monotonic(&self) -> Duration {
         self.lock().monotonic
     }
 
+    /// Returns the stamp that holds the wall and the monotonic time.
     fn stamp(&self) -> ClockStamp {
         let state = self.lock();
         ClockStamp {
@@ -284,6 +292,7 @@ impl Clock for VirtualClock {
         }
     }
 
+    /// Advances the clock by the duration unless the token is cancelled.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         if let Some(reason) = cancel.reason() {
             return Err(reason);

@@ -32,6 +32,7 @@ use super::{
 use crate::clock::VirtualClock;
 use crate::vfs::{VirtualFs, test_path};
 
+/// Creates the specification of a service for the tests.
 fn spawn_spec(program: &str) -> ServiceSpawnSpec {
     ServiceSpawnSpec {
         program: program.to_owned(),
@@ -43,12 +44,14 @@ fn spawn_spec(program: &str) -> ServiceSpawnSpec {
     }
 }
 
+/// Covers the case: document service detects nothing.
 #[test]
 fn document_service_detects_nothing() {
     assert!(UnsupportedDocService.formats().is_empty());
     assert_eq!(UnsupportedDocService.detect_format(None, b"{}"), None);
 }
 
+/// Covers the case: code service detects nothing.
 #[test]
 fn code_service_detects_nothing() {
     assert!(UnsupportedCodeService.languages().is_empty());
@@ -58,6 +61,7 @@ fn code_service_detects_nothing() {
     );
 }
 
+/// Covers the case: process host reports missing programs.
 #[test]
 fn process_host_reports_missing_programs() {
     let error = UnavailableProcessHost
@@ -66,12 +70,14 @@ fn process_host_reports_missing_programs() {
     assert_eq!(error.code(), ErrorCode::ExternalMissing);
 }
 
+/// Covers the case: file list is empty.
 #[test]
 fn file_list_is_empty() {
     let entries = EmptyFileList.walk(&WalkSpec::new("/")).unwrap();
     assert_eq!(entries.count(), 0);
 }
 
+/// Covers the case: scripted run is cut by the time limit.
 #[test]
 fn scripted_run_is_cut_by_the_time_limit() {
     let clock = Arc::new(VirtualClock::new());
@@ -91,6 +97,7 @@ fn scripted_run_is_cut_by_the_time_limit() {
     assert_eq!(clock.monotonic(), Duration::from_secs(2));
 }
 
+/// Covers the case: scripted run applies file changes and limits output.
 #[test]
 fn scripted_run_applies_file_changes_and_limits_output() {
     let clock = Arc::new(VirtualClock::new());
@@ -122,6 +129,7 @@ fn scripted_run_applies_file_changes_and_limits_output() {
     assert_eq!(again.code(), ErrorCode::ExternalMissing);
 }
 
+/// Covers the case: scripted run respects arguments and cancellation.
 #[test]
 fn scripted_run_respects_arguments_and_cancellation() {
     let host = ScriptedProcessHost::new(Arc::new(VirtualClock::new()));
@@ -142,6 +150,7 @@ fn scripted_run_respects_arguments_and_cancellation() {
     assert!(host.run_program(&spec, &cancel).unwrap().cancelled);
 }
 
+/// Covers the case: scripted child streams output over time.
 #[test]
 fn scripted_child_streams_output_over_time() {
     let clock = Arc::new(VirtualClock::new());
@@ -176,6 +185,7 @@ fn scripted_child_streams_output_over_time() {
     assert_eq!(host.spawned().len(), 1);
 }
 
+/// Covers the case: scripted child stops on kill.
 #[test]
 fn scripted_child_stops_on_kill() {
     let host = ScriptedProcessHost::new(Arc::new(VirtualClock::new()));
@@ -193,6 +203,7 @@ fn scripted_child_stops_on_kill() {
     assert!(child.take_stdout().is_none());
 }
 
+/// Covers the case: static documents serve registered and built in answers.
 #[test]
 fn static_documents_serve_registered_and_built_in_answers() {
     let key = nurt_contracts::keypath::KeyPath::parse("a").unwrap();
@@ -221,6 +232,7 @@ fn static_documents_serve_registered_and_built_in_answers() {
     assert_eq!(error.code(), ErrorCode::Unsupported);
 }
 
+/// Covers the case: static code renders templates and rejects unknown languages.
 #[test]
 fn static_code_renders_templates_and_rejects_unknown_languages() {
     let rust = LanguageId::new("rust").unwrap();
@@ -278,6 +290,7 @@ fn static_code_renders_templates_and_rejects_unknown_languages() {
     );
 }
 
+/// Covers the case: static git lists changed status only by default.
 #[test]
 fn static_git_lists_changed_status_only_by_default() {
     let status = |path: &str, worktree| GitPathStatus {
@@ -295,6 +308,7 @@ fn static_git_lists_changed_status_only_by_default() {
     assert_eq!(git.status(root, &["b".to_owned()]).unwrap().len(), 1);
 }
 
+/// Covers the case: text codec rejects other encodings.
 #[test]
 fn text_codec_rejects_other_encodings() {
     let latin = TextEncoding {
