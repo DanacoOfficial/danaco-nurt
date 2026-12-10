@@ -35,6 +35,7 @@ pub(crate) struct Specificity {
     has_user: bool,
 }
 
+/// Returns the default port of the scheme.
 fn default_port(scheme: &str) -> Option<u16> {
     match scheme {
         "http" => Some(80),
@@ -97,6 +98,7 @@ impl UrlParts {
     }
 }
 
+/// Returns whether the host matches the pattern.
 fn host_matches(pattern: &str, host: &str) -> bool {
     let pattern: Vec<&str> = pattern.split('.').collect();
     let host: Vec<&str> = host.split('.').collect();
@@ -107,6 +109,7 @@ fn host_matches(pattern: &str, host: &str) -> bool {
             .all(|(p, h)| label_matches(p.as_bytes(), h.as_bytes()))
 }
 
+/// Returns whether the label matches the pattern with wildcards.
 fn label_matches(pattern: &[u8], label: &[u8]) -> bool {
     match pattern.split_first() {
         None => label.is_empty(),
@@ -121,6 +124,7 @@ fn label_matches(pattern: &[u8], label: &[u8]) -> bool {
     }
 }
 
+/// Returns the length of the path match or none when it does not match.
 fn path_match(pattern: &str, path: &str) -> Option<usize> {
     let pattern = pattern.trim_end_matches('/');
     if pattern.is_empty() {
@@ -199,10 +203,12 @@ pub(crate) fn all_values(
 mod tests {
     use super::*;
 
+    /// Parses the configuration text for the tests.
     fn config(text: &str) -> gix::config::File {
         text.parse().expect("valid configuration")
     }
 
+    /// Covers the case: matches scheme host port and path components.
     #[test]
     fn matches_scheme_host_port_and_path_components() {
         assert!(matches(
@@ -224,6 +230,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: distinguishes ipv6 hosts with and without a port.
     #[test]
     fn distinguishes_ipv6_hosts_with_and_without_a_port() {
         assert!(matches("https://[2001:db8::1]", "https://[2001:db8::1]/r"));
@@ -238,6 +245,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: matches wildcard host labels.
     #[test]
     fn matches_wildcard_host_labels() {
         assert!(matches(
@@ -251,6 +259,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: requires equal user when the pattern has one.
     #[test]
     fn requires_equal_user_when_the_pattern_has_one() {
         assert!(matches(
@@ -267,6 +276,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: prefers longer path then user then later section.
     #[test]
     fn prefers_longer_path_then_user_then_later_section() {
         let url = "https://bob@example.com/org/repo";
@@ -287,6 +297,7 @@ mod tests {
         assert_eq!(best_value(&plain, "s", "missing", url), None);
     }
 
+    /// Covers the case: collects values of matching sections in order.
     #[test]
     fn collects_values_of_matching_sections_in_order() {
         let text = "[s]\n\tk = a\n[s \"https://other.com\"]\n\tk = b\n[s \"https://example.com\"]\n\tk = c\n";

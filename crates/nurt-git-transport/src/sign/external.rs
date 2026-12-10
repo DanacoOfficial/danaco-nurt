@@ -269,6 +269,7 @@ mod program_tests;
 mod tests {
     use super::split_words;
 
+    /// Covers the case: a command is split into words with quotes.
     #[test]
     fn a_command_is_split_into_words_with_quotes() {
         assert_eq!(split_words("ssh-add -L"), ["ssh-add", "-L"]);

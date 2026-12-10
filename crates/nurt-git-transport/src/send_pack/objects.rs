@@ -74,6 +74,7 @@ struct Walk<'a> {
 }
 
 impl<'a> Walk<'a> {
+    /// Classifies the tip as a commit or another object.
     fn classify_tip(
         &mut self,
         tip: ObjectId,
@@ -104,6 +105,7 @@ impl<'a> Walk<'a> {
         }
     }
 
+    /// Returns the known commits that exist in the repository.
     fn known_commits(&self, known: &[ObjectId]) -> Vec<ObjectId> {
         known
             .iter()
@@ -115,6 +117,7 @@ impl<'a> Walk<'a> {
             .collect()
     }
 
+    /// Adds the commits reachable from the tips and not from the known commits.
     fn add_commits(&mut self, tips: &[ObjectId], known: &[ObjectId]) -> Result<()> {
         let walk = self
             .repo
@@ -147,12 +150,14 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
+    /// Returns the tree of the commit.
     fn commit_tree(&self, id: ObjectId) -> Result<ObjectId> {
         let object = self.find(id)?;
         let commit = object.try_to_commit_ref().map_err(|_| missing(id))?;
         Ok(commit.tree())
     }
 
+    /// Adds the objects of the tree.
     fn add_tree(&mut self, root: ObjectId) -> Result<()> {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
@@ -178,6 +183,7 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
+    /// Marks the objects of the tree as present on the remote.
     fn mark_present(&mut self, root: ObjectId) -> Result<()> {
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
@@ -200,16 +206,19 @@ impl<'a> Walk<'a> {
         Ok(())
     }
 
+    /// Adds the object to the output once.
     fn emit(&mut self, id: ObjectId) {
         if self.seen.insert(id) {
             self.out.push(id);
         }
     }
 
+    /// Finds the object in the repository.
     fn find(&self, id: ObjectId) -> Result<gix::Object<'a>> {
         self.repo.find_object(id).map_err(|_| missing(id))
     }
 
+    /// Returns an error when the operation was interrupted.
     fn check_interrupt(&self) -> Result<()> {
         if self.interrupt.load(Ordering::Relaxed) {
             return Err(Error::new(ErrorCode::Cancelled, "the push was cancelled"));
@@ -218,6 +227,7 @@ impl<'a> Walk<'a> {
     }
 }
 
+/// Builds the error for the missing object.
 fn missing(id: ObjectId) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -227,6 +237,7 @@ fn missing(id: ObjectId) -> Error {
     .with_detail("object", serde_json::Value::String(id.to_string()))
 }
 
+/// Converts the error of the walk to an error of the subsystem.
 fn walk_error(error: &dyn std::fmt::Display) -> Error {
     let text = error.to_string();
     Error::new(
@@ -241,6 +252,7 @@ mod tests {
     use super::*;
     use crate::send_pack::testing::Fixture;
 
+    /// Covers the case: sends only objects unknown to the remote.
     #[test]
     fn sends_only_objects_unknown_to_the_remote() {
         let fixture = Fixture::new();
@@ -269,6 +281,7 @@ mod tests {
         assert!(none.is_empty());
     }
 
+    /// Covers the case: follows annotated tags and ignores unknown known ids.
     #[test]
     fn follows_annotated_tags_and_ignores_unknown_known_ids() {
         let fixture = Fixture::new();
@@ -283,6 +296,7 @@ mod tests {
         assert_eq!(objects.len(), 4);
     }
 
+    /// Covers the case: reports missing objects and cancellation.
     #[test]
     fn reports_missing_objects_and_cancellation() {
         let fixture = Fixture::new();
@@ -298,6 +312,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some(MISSING_OBJECT));
     }
 
+    /// Covers the case: sends blob and tree tips.
     #[test]
     fn sends_blob_and_tree_tips() {
         let fixture = Fixture::new();

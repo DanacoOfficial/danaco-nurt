@@ -69,6 +69,7 @@ pub(crate) fn attributes(query: &Query, user: Option<&str>) -> HashMap<String, S
     attributes
 }
 
+/// Opens the session of the secret service.
 async fn open(connection: &Connection) -> zbus::Result<(Proxy<'_>, OwnedObjectPath)> {
     let service = Proxy::new(connection, DESTINATION, SERVICE_PATH, SERVICE_INTERFACE).await?;
     let (_, session): (OwnedVariant, OwnedObjectPath) = service
@@ -77,6 +78,7 @@ async fn open(connection: &Connection) -> zbus::Result<(Proxy<'_>, OwnedObjectPa
     Ok((service, session))
 }
 
+/// Searches the secret service for the items with the attributes.
 async fn search(
     service: &Proxy<'_>,
     attributes: &HashMap<String, String>,
@@ -84,6 +86,7 @@ async fn search(
     service.call("SearchItems", attributes).await
 }
 
+/// Looks up the credentials of the query asynchronously.
 async fn get_async(query: &Query) -> zbus::Result<Lookup> {
     let connection = Connection::session().await?;
     let (service, session) = open(&connection).await?;
@@ -109,6 +112,7 @@ async fn get_async(query: &Query) -> zbus::Result<Lookup> {
     })
 }
 
+/// Stores the credentials of the query asynchronously.
 async fn store_async(query: &Query, username: &str, password: &str) -> zbus::Result<bool> {
     let connection = Connection::session().await?;
     let (_, session) = open(&connection).await?;
@@ -147,6 +151,7 @@ async fn store_async(query: &Query, username: &str, password: &str) -> zbus::Res
     Ok(prompt.as_str() == NO_PROMPT)
 }
 
+/// Erases the credentials of the query asynchronously.
 async fn erase_async(query: &Query, username: &str) -> zbus::Result<()> {
     let connection = Connection::session().await?;
     let (service, _) = open(&connection).await?;
@@ -177,6 +182,7 @@ pub(crate) fn erase(query: &Query, username: &str) -> Result<(), String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: builds the attributes of the libsecret helper.
     #[test]
     fn builds_the_attributes_of_the_libsecret_helper() {
         let query = Query {

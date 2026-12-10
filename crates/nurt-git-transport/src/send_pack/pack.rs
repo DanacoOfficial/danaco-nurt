@@ -123,6 +123,7 @@ pub fn write_pack(
     Ok(summary)
 }
 
+/// Converts the error to a missing object error or a library error.
 fn missing_or_library(
     context: &str,
     error: &dyn std::fmt::Display,
@@ -144,6 +145,7 @@ mod tests {
     use crate::send_pack::objects::objects_to_send;
     use crate::send_pack::testing::Fixture;
 
+    /// Covers the case: writes a pack that indexes back to the same objects.
     #[test]
     fn writes_a_pack_that_indexes_back_to_the_same_objects() {
         let fixture = Fixture::new();
@@ -161,6 +163,7 @@ mod tests {
         assert_eq!(written, 3);
     }
 
+    /// Covers the case: writes an empty pack.
     #[test]
     fn writes_an_empty_pack() {
         let fixture = Fixture::new();
@@ -177,6 +180,7 @@ mod tests {
         assert_eq!(pack.len(), 32, "header and trailer");
     }
 
+    /// Covers the case: fails for a missing object.
     #[test]
     fn fails_for_a_missing_object() {
         let fixture = Fixture::new();

@@ -29,6 +29,7 @@ pub(crate) struct TestRepo {
 }
 
 impl TestRepo {
+    /// Creates a repository in a temporary directory.
     pub(crate) fn init() -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
         let initialized = crate::send_pack::testing::init_isolated(dir.path(), false);
@@ -42,6 +43,7 @@ impl TestRepo {
         this
     }
 
+    /// Builds the signature for the tests.
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
             name: "Test".into(),

@@ -124,6 +124,7 @@ pub(crate) fn trim_newline(data: &[u8]) -> &[u8] {
     data.strip_suffix(b"\n").unwrap_or(data)
 }
 
+/// Decodes the length of the packet line.
 fn decode_length(prefix: &[u8; PREFIX]) -> io::Result<usize> {
     if !prefix.iter().all(u8::is_ascii_hexdigit) {
         return Err(invalid("packet length is not hexadecimal"));
@@ -138,10 +139,12 @@ fn decode_length(prefix: &[u8; PREFIX]) -> io::Result<usize> {
     Ok(length)
 }
 
+/// Builds the error for the invalid packet line.
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
 
+/// Builds the error for the truncated packet line.
 fn truncated() -> io::Error {
     io::Error::new(io::ErrorKind::UnexpectedEof, "packet line is truncated")
 }
@@ -150,6 +153,7 @@ fn truncated() -> io::Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: writes and reads text flush and delimiter.
     #[test]
     fn writes_and_reads_text_flush_and_delimiter() {
         let mut out = Vec::new();
@@ -170,6 +174,7 @@ mod tests {
         assert_eq!(trim_newline(b"ok"), b"ok");
     }
 
+    /// Covers the case: splits side band data into maximal packets.
     #[test]
     fn splits_side_band_data_into_maximal_packets() {
         let data = vec![7_u8; MAX_BAND_DATA + 10];
@@ -191,6 +196,7 @@ mod tests {
     }
 
     impl Read for InterruptedOnce {
+        /// Reads once and then fails to simulate an interrupted stream.
         fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
             if !self.fired {
                 self.fired = true;
@@ -200,6 +206,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an interrupted read of the length prefix is retried.
     #[test]
     fn an_interrupted_read_of_the_length_prefix_is_retried() {
         let mut input = InterruptedOnce {
@@ -212,6 +219,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects length prefixes with a sign.
     #[test]
     fn rejects_length_prefixes_with_a_sign() {
         assert!(parse_all(b"+004").is_err());
@@ -219,6 +227,7 @@ mod tests {
         assert_eq!(parse_all(b"0004").unwrap(), vec![Packet::Data(Vec::new())]);
     }
 
+    /// Covers the case: rejects malformed and truncated packets.
     #[test]
     fn rejects_malformed_and_truncated_packets() {
         assert!(parse_all(b"zzzz").is_err());

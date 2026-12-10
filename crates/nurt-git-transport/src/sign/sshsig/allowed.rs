@@ -82,6 +82,7 @@ pub(super) fn is_revoked(path: &Path, public: &PublicKey) -> Result<bool> {
         .any(|key| key.key_data() == public.key_data()))
 }
 
+/// Reads the file of the allowed signers.
 fn read(path: &Path) -> Result<Option<String>> {
     match std::fs::read(path) {
         Ok(bytes) => Ok(Some(String::from_utf8_lossy(&bytes).into_owned())),
@@ -117,6 +118,7 @@ struct Options {
 }
 
 impl Options {
+    /// Parses the options of the allowed signer entry.
     fn parse(text: &str, utc_offset: i32) -> Option<Self> {
         let mut options = Self::default();
         for option in split_unquoted(text, ',') {
@@ -140,6 +142,7 @@ impl Options {
 }
 
 impl Entry {
+    /// Returns whether the entry accepts the key at the signing time.
     fn accepts(&self, public: &PublicKey, signed_at: Option<i64>) -> bool {
         if self.options.cert_authority || self.key.key_data() != public.key_data() {
             return false;
@@ -156,6 +159,7 @@ impl Entry {
     }
 }
 
+/// Parses the line of the allowed signers file.
 fn parse_line(line: &str, utc_offset: i32) -> Option<Entry> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -213,6 +217,7 @@ fn split_unquoted(text: &str, separator: char) -> Vec<&str> {
     parts
 }
 
+/// Removes the surrounding quotes from the text.
 fn unquote(text: &str) -> &str {
     text.strip_prefix('"')
         .and_then(|inner| inner.strip_suffix('"'))
@@ -235,6 +240,7 @@ fn matches_pattern_list(name: &str, patterns: &str) -> bool {
     matched
 }
 
+/// Returns whether the text matches the pattern with wildcards.
 fn glob(text: &[u8], pattern: &[u8]) -> bool {
     match pattern.split_first() {
         None => text.is_empty(),

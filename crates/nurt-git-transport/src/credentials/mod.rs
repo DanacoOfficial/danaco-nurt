@@ -77,6 +77,7 @@ impl Secret {
 }
 
 impl fmt::Debug for Secret {
+    /// Writes the redacted form of the secret to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("Secret(<redacted>)")
     }
@@ -136,6 +137,7 @@ pub struct ProgramRunner {
 }
 
 impl fmt::Debug for ProgramRunner {
+    /// Writes the debug form of the program runner to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProgramRunner")
             .field("cwd", &self.cwd)
@@ -177,6 +179,7 @@ impl CredentialOptions {
 }
 
 impl fmt::Debug for CredentialOptions {
+    /// Writes the debug form of the options to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CredentialOptions")
             .field("provider_variables", &self.provider_variables)
@@ -200,6 +203,7 @@ pub struct StoreUpdate {
 }
 
 impl fmt::Debug for StoreUpdate {
+    /// Writes the debug form of the store update to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("StoreUpdate")
             .field("path", &self.path)
@@ -252,6 +256,7 @@ pub(crate) struct Query {
 }
 
 impl Query {
+    /// Builds the query from the credential context.
     fn from_context(context: &Context) -> Option<Self> {
         Some(Self {
             protocol: context.protocol.clone()?,
@@ -277,12 +282,14 @@ impl Query {
             reason = "only the Unix credential stores read it; the tests of every platform do"
         )
     )]
+    /// Returns the port of the host.
     pub(crate) fn port(&self) -> Option<u16> {
         self.host
             .rsplit_once(':')
             .and_then(|(_, port)| port.parse().ok())
     }
 
+    /// Builds the credential context of the query.
     fn context(&self, username: Option<&str>, password: Option<&str>) -> Context {
         Context {
             protocol: Some(self.protocol.clone()),
@@ -303,6 +310,7 @@ struct NoCredentials {
 }
 
 impl fmt::Display for NoCredentials {
+    /// Writes the message about the missing credentials to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "no credentials for `{}`", self.host)
     }
@@ -347,6 +355,7 @@ pub struct Credentials {
 }
 
 impl fmt::Debug for Credentials {
+    /// Writes the debug form of the credentials to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Credentials")
             .field("host", &self.host)
@@ -435,14 +444,17 @@ impl Credentials {
             .with_help("git.credentials")
     }
 
+    /// Locks the credential report.
     fn lock(&self) -> MutexGuard<'_, CredentialReport> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Returns the non-empty environment variable.
     fn env(&self, name: &str) -> Option<String> {
         (self.options.env)(name).filter(|value| !value.is_empty())
     }
 
+    /// Returns the home directory.
     fn home(&self) -> Option<PathBuf> {
         let home = self.env("HOME");
         #[cfg(windows)]
@@ -450,6 +462,7 @@ impl Credentials {
         home.map(PathBuf::from)
     }
 
+    /// Handles the credential action.
     fn handle(&self, action: Action) -> gix::error::Result<Option<Outcome>> {
         match action {
             Action::Get(mut context) => {
@@ -471,6 +484,7 @@ impl Credentials {
         }
     }
 
+    /// Returns the credentials of the context.
     fn get(&self, context: &Context) -> gix::error::Result<Option<Outcome>> {
         let missing = || {
             gix::error::Error::from_error(NoCredentials {
@@ -501,6 +515,7 @@ impl Credentials {
         Ok(Some(Outcome { credentials, next }))
     }
 
+    /// Looks up the credentials of the query in the helpers.
     fn lookup(&self, state: &mut CredentialReport, query: &Query) -> Option<Found> {
         state.consulted.push("environment".to_owned());
         let env = |name: &str| self.env(name);
@@ -529,6 +544,7 @@ impl Credentials {
         None
     }
 
+    /// Adds the detail to the report unless it is already there.
     fn note(state: &mut CredentialReport, detail: String) {
         if state
             .notable
@@ -542,6 +558,7 @@ impl Credentials {
         state.notable.push(entry);
     }
 
+    /// Asks the helper for the credentials of the query.
     fn ask(&self, state: &mut CredentialReport, helper: &Helper, query: &Query) -> HelperAnswer {
         state.consulted.push(helper.label());
         match &helper.kind {
@@ -554,6 +571,7 @@ impl Credentials {
         }
     }
 
+    /// Returns the credential store files.
     fn store_files(&self, file: Option<&str>) -> Vec<PathBuf> {
         let home = self.home();
         if let Some(file) = file {
@@ -571,6 +589,7 @@ impl Credentials {
         ]
     }
 
+    /// Asks the credential store files for the credentials of the query.
     fn ask_store(&self, file: Option<&str>, query: &Query) -> HelperAnswer {
         for path in self.store_files(file) {
             let Ok(content) = std::fs::read_to_string(&path) else {
@@ -587,12 +606,14 @@ impl Credentials {
         HelperAnswer::Nothing
     }
 
+    /// Returns the path of the cache socket.
     #[cfg(unix)]
     fn cache_socket(&self, socket: Option<&str>) -> Option<PathBuf> {
         let cache_home = self.env("XDG_CACHE_HOME").map(PathBuf::from);
         cache::socket_path(socket, self.home().as_deref(), cache_home.as_deref())
     }
 
+    /// Asks the cache helper for the credentials of the query.
     #[cfg(unix)]
     fn ask_cache(
         &self,
@@ -612,6 +633,7 @@ impl Credentials {
         }
     }
 
+    /// Asks the cache helper for the credentials of the query and records the failure.
     #[cfg(not(unix))]
     fn ask_cache(
         &self,
@@ -626,6 +648,7 @@ impl Credentials {
         HelperAnswer::Nothing
     }
 
+    /// Asks the system keychain for the credentials of the query.
     #[cfg(target_os = "macos")]
     fn ask_keychain(&self, state: &mut CredentialReport, query: &Query) -> HelperAnswer {
         if !self.options.keychain {
@@ -654,6 +677,7 @@ impl Credentials {
         }
     }
 
+    /// Reports that the keychain is not available on this platform.
     #[cfg(not(target_os = "macos"))]
     fn ask_keychain(&self, state: &mut CredentialReport, _query: &Query) -> HelperAnswer {
         Self::note(
@@ -663,6 +687,7 @@ impl Credentials {
         HelperAnswer::Nothing
     }
 
+    /// Asks the secret service for the credentials of the query.
     #[cfg(all(unix, not(target_os = "macos")))]
     fn ask_secret_service(&self, state: &mut CredentialReport, query: &Query) -> HelperAnswer {
         if !self.options.secret_service {
@@ -693,6 +718,7 @@ impl Credentials {
         }
     }
 
+    /// Reports that the secret service is not available on this platform.
     #[cfg(not(all(unix, not(target_os = "macos"))))]
     fn ask_secret_service(&self, state: &mut CredentialReport, _query: &Query) -> HelperAnswer {
         Self::note(
@@ -726,6 +752,7 @@ impl Credentials {
         self.ask_program(state, helper, &program, query)
     }
 
+    /// Asks the program helper for the credentials of the query.
     fn ask_program(
         &self,
         state: &mut CredentialReport,
@@ -759,6 +786,7 @@ impl Credentials {
         }
     }
 
+    /// Stores the credentials of the context after a successful use.
     fn approve(&self, context: &Context) {
         let (Some(query), Some(username), Some(password)) = (
             Query::from_context(context),
@@ -779,6 +807,7 @@ impl Credentials {
         }
     }
 
+    /// Erases the rejected credentials of the context.
     fn reject(&self, context: &Context) {
         let mut state = self.lock();
         state.rejected = true;
@@ -849,6 +878,7 @@ impl Credentials {
         }
     }
 
+    /// Returns the current content of the file from the report or from the disk.
     fn current_content(state: &CredentialReport, path: &Path) -> Option<String> {
         if let Some(update) = state.store_updates.iter().rev().find(|u| u.path == path) {
             return Some(String::from_utf8_lossy(&update.contents).into_owned());
@@ -856,6 +886,7 @@ impl Credentials {
         std::fs::read_to_string(path).ok()
     }
 
+    /// Records the update of the credential file.
     fn push_update(
         state: &mut CredentialReport,
         path: PathBuf,
@@ -878,6 +909,7 @@ impl Credentials {
         });
     }
 
+    /// Stores the credentials in the credential files.
     fn store_in_files(
         &self,
         state: &mut CredentialReport,
@@ -907,6 +939,7 @@ impl Credentials {
         Self::push_update(state, path, before, after);
     }
 
+    /// Erases the credentials from the credential files.
     fn erase_from_files(
         &self,
         state: &mut CredentialReport,
@@ -928,6 +961,7 @@ impl Credentials {
         }
     }
 
+    /// Changes the credentials in the cache helper.
     #[cfg(unix)]
     fn change_cache(
         &self,
@@ -942,6 +976,7 @@ impl Credentials {
         }
     }
 
+    /// Reports that the cache helper is not available on this platform.
     #[cfg(not(unix))]
     fn change_cache(
         &self,
@@ -953,6 +988,7 @@ impl Credentials {
     ) {
     }
 
+    /// Changes the credentials in the keychain.
     #[cfg(target_os = "macos")]
     fn change_keychain(
         &self,
@@ -975,6 +1011,7 @@ impl Credentials {
         }
     }
 
+    /// Reports that the keychain is not available on this platform.
     #[cfg(not(target_os = "macos"))]
     fn change_keychain(
         &self,
@@ -985,6 +1022,7 @@ impl Credentials {
     ) {
     }
 
+    /// Changes the credentials in the secret service.
     #[cfg(all(unix, not(target_os = "macos")))]
     fn change_secret_service(
         &self,
@@ -1007,6 +1045,7 @@ impl Credentials {
         }
     }
 
+    /// Reports that the secret service is not available on this platform.
     #[cfg(not(all(unix, not(target_os = "macos"))))]
     fn change_secret_service(
         &self,
@@ -1017,6 +1056,7 @@ impl Credentials {
     ) {
     }
 
+    /// Changes the credentials with the program helper.
     fn change_program(
         &self,
         state: &mut CredentialReport,
@@ -1061,6 +1101,7 @@ fn manager_program(helper: &Helper) -> ProgramHelper {
     ProgramHelper::Command { program, args }
 }
 
+/// Builds the answer of the helper from the context and the source.
 fn answer_from(context: Context, source: CredentialSource) -> HelperAnswer {
     if context.quit == Some(true) {
         return HelperAnswer::Quit;
@@ -1083,6 +1124,7 @@ mod tests {
     };
     use std::collections::HashMap;
 
+    /// Builds an environment lookup from the variables.
     fn env_of(vars: &[(&str, &str)]) -> EnvLookup {
         let vars: HashMap<String, String> = vars
             .iter()
@@ -1091,16 +1133,19 @@ mod tests {
         Arc::new(move |name: &str| vars.get(name).cloned())
     }
 
+    /// Builds the credentials for the configuration and the URL.
     fn credentials(config: &str, url: &str, options: CredentialOptions) -> Credentials {
         let config: gix::config::File = config.parse().expect("valid configuration");
         Credentials::new(&config, url, options)
     }
 
+    /// Returns the outcome of the credential lookup for the URL.
     fn get(credentials: &Credentials, url: &str) -> gix::error::Result<Option<Outcome>> {
         let mut authenticate = credentials.authenticate();
         authenticate(Action::get_for_url(url))
     }
 
+    /// Returns the user name and the password of the outcome.
     fn identity(outcome: gix::error::Result<Option<Outcome>>) -> (String, String) {
         let outcome = outcome.expect("credentials").expect("outcome");
         match outcome.credentials {
@@ -1121,6 +1166,7 @@ mod tests {
     }
 
     impl ProcessHost for FakeHost {
+        /// Resolves the program for the test host.
         fn resolve_program(
             &self,
             program: &str,
@@ -1129,6 +1175,7 @@ mod tests {
             Ok(PathBuf::from(program))
         }
 
+        /// Runs the program for the test host.
         fn run_program(
             &self,
             spec: &ProgramSpec,
@@ -1142,6 +1189,7 @@ mod tests {
             })
         }
 
+        /// Reports that services cannot be started by the test host.
         fn spawn_service(
             &self,
             _spec: &ServiceSpawnSpec,
@@ -1153,6 +1201,7 @@ mod tests {
         }
     }
 
+    /// Builds the program runner over the test host.
     fn runner(host: &Arc<FakeHost>) -> ProgramRunner {
         ProgramRunner {
             host: Arc::clone(host) as Arc<dyn ProcessHost>,
@@ -1161,6 +1210,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: environment token answers first.
     #[test]
     fn environment_token_answers_first() {
         let options = CredentialOptions::new(env_of(&[("GH_TOKEN", "gh-secret")]));
@@ -1183,6 +1233,7 @@ mod tests {
         assert!(!format!("{report:?}").contains("gh-secret"));
     }
 
+    /// Covers the case: store file answers with the configured user name.
     #[test]
     fn store_file_answers_with_the_configured_user_name() {
         let home = tempfile::tempdir().expect("temporary directory");
@@ -1208,6 +1259,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: approval and rejection produce store updates.
     #[test]
     fn approval_and_rejection_produce_store_updates() {
         let home = tempfile::tempdir().expect("temporary directory");
@@ -1252,6 +1304,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing credentials list consulted sources.
     #[test]
     fn missing_credentials_list_consulted_sources() {
         let options = CredentialOptions::new(env_of(&[]));
@@ -1274,6 +1327,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: program helpers run through the process host.
     #[test]
     fn program_helpers_run_through_the_process_host() {
         let host = Arc::new(FakeHost {
@@ -1302,6 +1356,7 @@ mod tests {
         assert_eq!(creds.report().programs_run, ["git-credential-netrc"]);
     }
 
+    /// Covers the case: failing program helper is reported and skipped.
     #[test]
     fn failing_program_helper_is_reported_and_skipped() {
         let host = Arc::new(FakeHost {
@@ -1321,6 +1376,7 @@ mod tests {
         assert_eq!(notable[0].detail.as_deref(), Some("!: exited with code 1"));
     }
 
+    /// Covers the case: program helpers without runner are ignored.
     #[test]
     fn program_helpers_without_runner_are_ignored() {
         let creds = credentials(
@@ -1334,6 +1390,7 @@ mod tests {
         assert!(report.programs_run.is_empty());
     }
 
+    /// Covers the case: quit from a helper stops the lookup.
     #[test]
     fn quit_from_a_helper_stops_the_lookup() {
         let host = Arc::new(FakeHost {
@@ -1349,6 +1406,7 @@ mod tests {
         assert_eq!(host.specs.lock().expect("lock").len(), 1);
     }
 
+    /// Covers the case: finds bearer tokens for https only.
     #[test]
     fn finds_bearer_tokens_for_https_only() {
         let env = env_of(&[("NURT_GIT_BEARER_TOKEN_EXAMPLE_COM", "bt")]);
@@ -1358,6 +1416,7 @@ mod tests {
         assert!(bearer_token(&*env, "https://other.com/r.git").is_none());
     }
 
+    /// Covers the case: query splits host and port.
     #[test]
     fn query_splits_host_and_port() {
         let query = Query {
@@ -1375,6 +1434,7 @@ mod tests {
         assert_eq!((plain.host_name(), plain.port()), ("example.com", None));
     }
 
+    /// Covers the case: secret is hidden from debug.
     #[test]
     fn secret_is_hidden_from_debug() {
         let secret = Secret::new("hidden-value");
@@ -1382,6 +1442,7 @@ mod tests {
         assert_eq!(secret.expose(), "hidden-value");
     }
 
+    /// Covers the case: manager helper names the program of git credential manager.
     #[test]
     fn manager_helper_names_the_program_of_git_credential_manager() {
         let helper = |definition: &str| Helper {
@@ -1404,6 +1465,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: manager helper keeps an absolute program path.
     #[cfg(unix)]
     #[test]
     fn manager_helper_keeps_an_absolute_program_path() {
@@ -1421,6 +1483,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a second update of a new file keeps it marked as not existing.
     #[test]
     fn a_second_update_of_a_new_file_keeps_it_marked_as_not_existing() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -1438,6 +1501,7 @@ mod tests {
         assert_eq!(state.store_updates[0].contents, b"b\n");
     }
 
+    /// Covers the case: expands home prefix.
     #[test]
     fn expands_home_prefix() {
         assert_eq!(

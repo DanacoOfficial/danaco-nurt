@@ -115,6 +115,7 @@ impl UrlRewrites {
     ///     "ssh://git@github.com/org/repo"
     /// );
     /// ```
+    /// The example shows the use of `rewrite`.
     #[must_use]
     pub fn rewrite(&self, url: &str, direction: Direction) -> String {
         if direction == Direction::Push
@@ -126,6 +127,7 @@ impl UrlRewrites {
     }
 }
 
+/// Applies the longest matching rewrite rule to the URL.
 fn apply_longest(rules: &[Rule], url: &str) -> Option<String> {
     rules
         .iter()
@@ -262,6 +264,7 @@ pub fn connect(
     }
 }
 
+/// Connects to the repository over SSH.
 #[cfg(feature = "git-ssh")]
 fn connect_ssh(
     url: &gix_url::Url,
@@ -277,6 +280,7 @@ fn connect_ssh(
         .map(|transport| Box::new(transport) as Box<dyn Transport>)
 }
 
+/// Reports that the SSH transport is not available in this build.
 #[cfg(not(feature = "git-ssh"))]
 fn connect_ssh(
     _url: &gix_url::Url,
@@ -288,6 +292,7 @@ fn connect_ssh(
     ))
 }
 
+/// Builds the error for the unsupported scheme.
 fn unsupported(scheme: &str, reason: &str) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -297,6 +302,7 @@ fn unsupported(scheme: &str, reason: &str) -> Error {
     .with_found(scheme)
 }
 
+/// Converts the local connection failure to an error.
 fn local_error(failure: &LocalError) -> Error {
     match failure {
         LocalError::NotRepository { path, .. } => Error::new(
