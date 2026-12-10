@@ -16,7 +16,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::Install;
-use super::engine_earlier::{is_setup_file, written_paths};
+use super::engine_previous_installation::{is_setup_file, written_paths};
 use super::engine_undo_entry::backup_of;
 use crate::error::{SetupError, SetupResult};
 use crate::model::{INTERPRETER_NAMES, LogLine, Tone};
