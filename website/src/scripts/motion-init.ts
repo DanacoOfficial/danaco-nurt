@@ -9,6 +9,7 @@
 // Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+// Marks the document as ready for the motion.
 (function markMotion() {
   var root = document.documentElement;
   var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,6 +17,7 @@
     return;
   }
   root.classList.add('motion');
+  // Withdraws the motion when the document is not ready.
   window.setTimeout(function withdrawWhenIdle() {
     if (!root.hasAttribute('data-motion-ready')) {
       root.classList.remove('motion');

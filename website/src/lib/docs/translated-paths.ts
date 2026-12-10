@@ -21,6 +21,7 @@ export function docsEntryId(section: string, sectionIndex: string | undefined, s
   return `${section}/${stem}`;
 }
 
+// Collects the paths of the translated documents.
 function collect(): Set<string> {
   const paths = new Set<string>();
   const root = process.cwd();

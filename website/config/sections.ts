@@ -43,10 +43,12 @@ export const sectionPages: Record<SectionKey, readonly string[]> = {
   legal: ['privacy', 'accessibility'],
 };
 
+// Returns the identifier of the page of the section.
 export function pageId(section: SectionKey, slug: string): string {
   return `${section}/${slug}`;
 }
 
+// Returns the identifiers of all pages.
 export function allPageIds(): string[] {
   return sectionKeys.flatMap((section) => sectionPages[section].map((slug) => pageId(section, slug)));
 }

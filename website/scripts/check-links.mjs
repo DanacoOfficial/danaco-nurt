@@ -17,6 +17,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(root, 'dist');
 const base = (process.env.SITE_BASE ?? '/').replace(/\/?$/, '/');
 
+// Returns the HTML files of the directory tree.
 function htmlFiles(directory) {
   return readdirSync(directory).flatMap((name) => {
     const full = path.join(directory, name);
@@ -29,6 +30,7 @@ function htmlFiles(directory) {
 
 const idCache = new Map();
 
+// Returns the identifiers of the elements of the file.
 function idsOf(file) {
   if (!idCache.has(file)) {
     const html = readFileSync(file, 'utf8');
@@ -37,6 +39,7 @@ function idsOf(file) {
   return idCache.get(file);
 }
 
+// Resolves the path of the link to the file.
 function resolveTarget(pathname) {
   if (!pathname.startsWith(base)) {
     return null;

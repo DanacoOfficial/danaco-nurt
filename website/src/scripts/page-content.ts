@@ -43,6 +43,7 @@ function fitTable(table: HTMLTableElement): void {
     return;
   }
   const [wholeCode, ...others] = tableMarks;
+  // Measures whether the table fits the width with the mark.
   const measure = (mark: string): { fits: boolean; height: number } => {
     table.classList.remove(...tableMarks);
     table.classList.add(mark);

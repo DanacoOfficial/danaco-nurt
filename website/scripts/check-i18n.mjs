@@ -17,6 +17,7 @@ import { parse } from 'yaml';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesRoot = join(root, 'src/content/pages');
 
+// Returns the files of the directory tree.
 function files(directory) {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
@@ -24,6 +25,7 @@ function files(directory) {
   });
 }
 
+// Reads the front matter and the body of the file.
 function read(path) {
   const text = readFileSync(path, 'utf8');
   const match = /^---\n([\s\S]*?)\n---\n/.exec(text);

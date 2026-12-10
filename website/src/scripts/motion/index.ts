@@ -31,6 +31,7 @@ function markSceneAllowed(): boolean {
 
 /** Runs the task after the load event, when the browser reports idle time. */
 function whenIdle(task: () => void): void {
+  // Schedules the task for the idle time of the browser.
   const schedule = (): void => {
     if ('requestIdleCallback' in window) {
       window.requestIdleCallback(task, { timeout: 4000 });
@@ -45,6 +46,7 @@ function whenIdle(task: () => void): void {
   }
 }
 
+// Starts the motion of the page.
 export function startMotion(): void {
   const root = document.documentElement;
   if (!root.classList.contains('motion')) {

@@ -22,10 +22,12 @@ export interface DocsGroup {
   readonly entries: DocsEntry[];
 }
 
+// Returns the address of the documentation entry.
 export function entryUrl(entry: DocsEntry): string {
   return docsUrl(entry.id);
 }
 
+// Compares two documentation entries by order and title.
 export function compareEntries(a: DocsEntry, b: DocsEntry): number {
   if (a.data.order !== undefined && b.data.order !== undefined && a.data.order !== b.data.order) {
     return a.data.order - b.data.order;
@@ -39,10 +41,12 @@ export function compareEntries(a: DocsEntry, b: DocsEntry): number {
   return a.data.title.localeCompare(b.data.title, 'en');
 }
 
+// Returns all documentation entries.
 export async function getDocs(): Promise<DocsEntry[]> {
   return getCollection('docs');
 }
 
+// Groups the documentation entries by source.
 export function groupDocs(entries: readonly DocsEntry[]): DocsGroup[] {
   return docsSources
     .map((source) => ({
@@ -65,12 +69,14 @@ export function neighbours(group: DocsGroup | undefined, entry: DocsEntry): { pr
   };
 }
 
+// Returns the prefix of the command of the entry.
 export function commandPrefix(entry: DocsEntry): string {
   const stem = entry.data.stem;
   const dot = stem.indexOf('.');
   return dot < 0 ? 'core' : stem.slice(0, dot);
 }
 
+// Groups the command entries by their prefix.
 export function groupCommands(entries: readonly DocsEntry[]): Map<string, DocsEntry[]> {
   const groups = new Map<string, DocsEntry[]>();
   for (const entry of entries.filter((candidate) => candidate.data.section === 'commands' && candidate.data.stem !== 'README')) {

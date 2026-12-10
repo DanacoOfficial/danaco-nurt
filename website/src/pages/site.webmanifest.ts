@@ -14,6 +14,7 @@ import { site } from '../../config/site';
 import { seo } from '../../config/seo';
 import { withBase } from '../lib/urls';
 
+// Returns the web manifest of the site.
 export const GET: APIRoute = () => {
   const manifest = {
     name: site.name,

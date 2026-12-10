@@ -21,6 +21,7 @@ const output = path.join(root, 'public/downloads');
 const archiveDate = new Date(config.archiveDate);
 const stored = new Set(['.png', '.pdf', '.ico', '.icns', '.webp', '.zip', '.woff2']);
 
+// Returns the files of the location.
 function filesOf(location) {
   if (statSync(location).isFile()) {
     return [location];
@@ -30,10 +31,12 @@ function filesOf(location) {
     .flatMap((name) => (name === '__pycache__' ? [] : filesOf(path.join(location, name))));
 }
 
+// Returns the SHA-256 checksum of the data.
 function sha256(data) {
   return createHash('sha256').update(data).digest('hex');
 }
 
+// Builds the archive of the entry.
 function archive(entry) {
   const entries = {};
   let count = 0;
@@ -55,6 +58,7 @@ function archive(entry) {
   return { path: `downloads/${entry.archive}`, bytes: data.length, sha256: sha256(data), files: count };
 }
 
+// Returns the existing file of the entry.
 function existing(entry) {
   const location = path.join(root, 'public', entry.file);
   if (!existsSync(location)) {

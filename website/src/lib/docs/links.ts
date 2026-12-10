@@ -16,6 +16,7 @@ export type UrlMap = ReadonlyMap<string, string>;
 const LINK = /(\]\()([^)\s]+)((?:\s+"[^"]*")?\))/g;
 const EXTERNAL = /^(?:[a-z][a-z0-9+.-]*:|\/\/|#)/i;
 
+// Normalises the path by resolving its dot segments.
 export function normalise(path: string): string {
   const parts: string[] = [];
   for (const part of path.split('/')) {
@@ -31,11 +32,13 @@ export function normalise(path: string): string {
   return parts.join('/');
 }
 
+// Returns the directory of the path.
 function directoryOf(path: string): string {
   const index = path.lastIndexOf('/');
   return index < 0 ? '' : path.slice(0, index);
 }
 
+// Rewrites the target of the link to the address of the page.
 export function rewriteTarget(target: string, sourcePath: string, urls: UrlMap): string {
   if (EXTERNAL.test(target)) {
     return target;
@@ -56,6 +59,7 @@ export function rewriteTarget(target: string, sourcePath: string, urls: UrlMap):
   return `${repository.url}/${kind}/main/${resolved}${fragment}`;
 }
 
+// Rewrites the links of the markdown outside the code fences.
 export function rewriteLinks(markdown: string, sourcePath: string, urls: UrlMap): string {
   let inFence = false;
   return markdown

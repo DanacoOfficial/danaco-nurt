@@ -40,6 +40,7 @@ ROLE_BY_COLOUR = {"#DDE1E6": "silver", "#C9A15A": "gold", "#C9CED5": "company", 
 
 
 def read_paths(path: Path) -> tuple[str, dict[str, str]]:
+    """Reads the view box and the paths of the vector file."""
     text = path.read_text(encoding="utf-8")
     view_box = re.search(r'<svg[^>]*viewBox="([^"]+)"', text)
     if view_box is None:
@@ -51,6 +52,7 @@ def read_paths(path: Path) -> tuple[str, dict[str, str]]:
 
 
 def main(argv: list[str]) -> int:
+    """Builds the brand data from the files of the command line."""
     if len(argv) != 3:
         print(__doc__)
         return 2

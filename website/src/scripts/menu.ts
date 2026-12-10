@@ -12,6 +12,7 @@
 const button = document.querySelector<HTMLButtonElement>('[data-menu-toggle]');
 const panel = document.getElementById('site-menu');
 
+// Opens or closes the menu.
 function setOpen(open: boolean): void {
   if (!button || !panel) {
     return;
@@ -52,6 +53,7 @@ function fitHeader(): void {
   if (!header || !navigation) {
     return;
   }
+  // Measures whether the navigation fits in the header.
   const measure = (): void => {
     header.classList.remove('is-compact');
     // On a narrow window the style sheet hides the navigation and shows the menu button; there is nothing to measure, and the open menu must stay open.

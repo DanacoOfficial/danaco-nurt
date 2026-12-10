@@ -14,6 +14,7 @@ import { revealSelectors } from './targets';
 const staggerStep = 70;
 const staggerLimit = 6;
 
+// Starts the reveal of the elements on scroll.
 export function startReveal(): void {
   const targets = Array.from(document.querySelectorAll<HTMLElement>(revealSelectors.join(',')));
   if (targets.length === 0) {

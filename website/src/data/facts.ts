@@ -40,6 +40,7 @@ export interface Fact {
 // The build runs in the website directory, so the repository is its parent; a module URL points into the bundle and cannot be used.
 const repositoryRoot = path.resolve(process.cwd(), '..');
 
+// Counts the entries of the directory that satisfy the predicate.
 function countEntries(directory: string, predicate: (name: string) => boolean): number {
   const location = path.join(repositoryRoot, directory);
   if (!existsSync(location)) {
@@ -52,6 +53,7 @@ const commandPages = countEntries('docs/commands', (name) => name.endsWith('.md'
 const crateDirectories = countEntries('crates', (name) => !name.startsWith('.'));
 const specificationFiles = countEntries('spec', (name) => name.endsWith('.md'));
 
+// Reads the JSON file of the repository.
 function readJson(file: string): Record<string, unknown> {
   const location = path.join(repositoryRoot, file);
   if (!existsSync(location)) {

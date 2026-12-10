@@ -19,6 +19,7 @@ export const localeSettings: Record<Locale, { label: string; shortLabel: string;
   pl: { label: 'Polski', shortLabel: 'PL', htmlLang: 'pl', openGraph: 'pl_PL', prefix: 'pl' },
 };
 
+// Returns whether the value is a supported locale.
 export function isLocale(value: string | undefined): value is Locale {
   return value !== undefined && (locales as readonly string[]).includes(value);
 }

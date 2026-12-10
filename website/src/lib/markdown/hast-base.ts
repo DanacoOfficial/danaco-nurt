@@ -19,6 +19,7 @@ export const baseLinks = defineHastPlugin({
   name: 'nurt-base-links',
   element: {
     filter: ['a', 'img'],
+    // Visits the node and prefixes its address with the base.
     visit(node, ctx) {
       if (base === '') {
         return;

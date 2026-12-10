@@ -9,6 +9,7 @@
 // Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+// Returns the label of the copy button for the state.
 function label(name: 'copy' | 'copied' | 'failed'): string {
   const root = document.documentElement;
   const map = { copy: root.dataset.labelCopy, copied: root.dataset.labelCopied, failed: root.dataset.labelCopyFailed };
@@ -45,6 +46,7 @@ function blockText(block: HTMLElement): string {
   return copy.textContent ?? '';
 }
 
+// Attaches the copy button to the code block.
 function attach(block: HTMLElement): void {
   if (block.querySelector('.copy-button')) {
     return;

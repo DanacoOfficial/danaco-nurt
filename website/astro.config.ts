@@ -26,6 +26,7 @@ const outsideSitemap = new Set(['/search/', '/pl/search/']);
 const errorPage = /^\/(pl\/)?404(\/|\.html|$)/;
 const distDirectory = fileURLToPath(new URL('./dist/', import.meta.url));
 
+// Returns the path of the page relative to the base of the site.
 function sitePath(page: string): string {
   const pathname = new URL(page).pathname;
   return `/${pathname.slice(site.base.length)}`.replace(/\/{2,}/g, '/');

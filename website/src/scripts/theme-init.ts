@@ -9,6 +9,7 @@
 // Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+// Applies the stored theme to the document.
 (function applyStoredTheme() {
   try {
     var stored = window.localStorage.getItem('nurt-theme');
