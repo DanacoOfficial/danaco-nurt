@@ -77,15 +77,19 @@ impl Binder<'_> {
         })
     }
 
-    /// Type error of a value; a bare word in a place of type `text` comes
-    /// with the program that writes it as a text.
+    /// Type error of a value; a bare word, an integer or a boolean in a place
+    /// of type `text` comes with the program that writes it as a text.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
         let error = type_error(expr, ty, place);
         match expr {
-            Expr::Ident { span, .. } if takes_text(ty) => match self.program_quoting(*span) {
-                Some(program) => error.fix(program),
-                None => error,
-            },
+            Expr::Ident { span, .. } | Expr::Int { span, .. } | Expr::Bool { span, .. }
+                if takes_text(ty) =>
+            {
+                match self.program_quoting(*span) {
+                    Some(program) => error.fix(program),
+                    None => error,
+                }
+            }
             Expr::Text { v, span } => match ty {
                 ParamType::Enum(values) if values.contains(v) => {
                     match self.program_unquoting(*span, v) {
