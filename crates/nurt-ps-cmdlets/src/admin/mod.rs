@@ -30,6 +30,7 @@ pub mod net_security;
 pub mod network;
 pub mod packages;
 pub mod remote;
+pub mod remote_wsman;
 pub mod scheduled_tasks;
 pub mod storage;
 pub(crate) mod support;

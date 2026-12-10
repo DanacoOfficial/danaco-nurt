@@ -3,19 +3,20 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-ps-cmdlets::admin::remote
-// Responsibility:   Remote execution over SSH: Invoke-Command, New-PSSession, Enter-PSSession, Remove-PSSession and Copy-Item -ToSession.
+// Responsibility:   Remote execution over SSH and WS-Management: Invoke-Command, New-PSSession, Enter-PSSession, Remove-PSSession and Copy-Item -ToSession.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Remote execution on the native commands of Nurt for SSH (package P9).
+//! Remote execution: over SSH on the native commands of Nurt (package P9)
+//! and over WS-Management with the PowerShell remoting protocol.
 //!
-//! The PowerShell remoting protocol (PSRP over WSMan) is not implemented.
-//! The cmdlets take `-HostName` as PowerShell 7 does and, as a decision of
-//! Danaco Official, also `-ComputerName`; both reach the computer over SSH.
-//! A session is an object that holds the connection parameters; the commands
-//! are
+//! `-HostName` (and `-ComputerName` with `-SSHTransport`) reach the computer
+//! over SSH as PowerShell 7 does. `-ComputerName` reaches it over
+//! WS-Management as PowerShell does ([`super::remote_wsman`]): HTTPS, NTLM or
+//! a user name and password, the account from `-Credential`. A session is an
+//! object that holds the connection parameters; the SSH commands are
 //!
 //! | Command | Meaning |
 //! |---|---|
@@ -31,6 +32,9 @@
 use nurt_ps_runtime::cmdlet::ConfirmImpact;
 use nurt_ps_runtime::gateway::nurt_string;
 use nurt_ps_runtime::{CallContext, CmdletContext, CommandRegistry, Platform, RuntimeError, Value};
+
+use super::remote_wsman::{self, Login};
+use crate::utility::secure::secure_string;
 
 use super::support::{
     Def, Prog, add_all, change, elements, emit, execute, flag, int, invalid_parameters,
@@ -51,6 +55,12 @@ pub struct Connection {
     pub port: Option<i64>,
     /// Private key file.
     pub key: Option<String>,
+    /// The computer is reached over WS-Management, not over SSH.
+    pub wsman: bool,
+    /// The account of a WS-Management connection.
+    pub login: Option<Login>,
+    /// The value of `-Authentication` of a WS-Management connection.
+    pub authentication: Option<String>,
 }
 
 /// Registers the cmdlets of remote execution.
@@ -64,7 +74,9 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
             p("KeyFilePath", "string").aliases(&["IdentityFilePath"]),
             p("Port", "int"),
             p("Credential", "object"),
-            p("SSHTransport", "switch"),
+            p("Authentication", "string"),
+            sw("UseSSL"),
+            sw("SSHTransport"),
         ]
     };
     let mut invoke = connection();
@@ -123,14 +135,51 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// The credential that a session of WS-Management keeps for its commands.
+fn credential_object(login: &Login) -> Value {
+    let name = if login.domain.is_empty() {
+        login.user.clone()
+    } else {
+        format!("{}\\{}", login.domain, login.user)
+    };
+    object(
+        vec![
+            ("UserName", Value::from(name.as_str())),
+            ("Password", secure_string(&login.password)),
+        ],
+        &["System.Management.Automation.PSCredential"],
+    )
+}
+
 fn session_object(connection: &Connection, id: i64, name: &str) -> Value {
     object(
         vec![
             ("Id", Value::Int32(i32::try_from(id).unwrap_or(1))),
             ("Name", Value::from(name)),
             ("ComputerName", Value::from(connection.host.as_str())),
-            ("ConfigurationName", Value::Null),
-            ("Transport", Value::from("SSH")),
+            (
+                "ConfigurationName",
+                if connection.wsman {
+                    Value::from("Microsoft.PowerShell")
+                } else {
+                    Value::Null
+                },
+            ),
+            (
+                "Transport",
+                Value::from(if connection.wsman { "WSMan" } else { "SSH" }),
+            ),
+            (
+                "Authentication",
+                connection
+                    .authentication
+                    .as_deref()
+                    .map_or(Value::Null, Value::from),
+            ),
+            (
+                "Credential",
+                connection.login.as_ref().map_or(Value::Null, credential_object),
+            ),
             ("State", Value::from("Opened")),
             ("Availability", Value::from("Available")),
             (
@@ -163,6 +212,14 @@ fn connection_of_session(
         key: property(session, "KeyFilePath")
             .filter(|value| !value.is_null())
             .map(|value| value_text(cx, &value)),
+        wsman: property(session, "Transport")
+            .is_some_and(|value| value_text(cx, &value).eq_ignore_ascii_case("WSMan")),
+        login: property(session, "Credential")
+            .filter(|value| !value.is_null())
+            .and_then(|value| remote_wsman::login_of(cx, &value)),
+        authentication: property(session, "Authentication")
+            .filter(|value| !value.is_null())
+            .map(|value| value_text(cx, &value)),
     })
 }
 
@@ -185,17 +242,28 @@ fn connections(cx: &mut dyn CmdletContext) -> Result<Vec<Connection>, RuntimeErr
             out.push(connection_of_session(cx, &session)?);
         }
     }
-    hosts.extend(computers);
-    for host in hosts {
+    let over_ssh = flag(cx, "SSHTransport");
+    let login = raw(cx, "Credential")
+        .and_then(|credential| remote_wsman::login_of(cx, &credential));
+    let authentication = text(cx, "Authentication");
+    hosts.retain(|host| !host.is_empty());
+    let named = hosts
+        .into_iter()
+        .map(|host| (host, false))
+        .chain(computers.into_iter().map(|host| (host, !over_ssh)));
+    for (host, wsman) in named {
         let (parsed_user, parsed_host) = match host.split_once('@') {
-            Some((name, rest)) => (Some(name.to_owned()), rest.to_owned()),
-            None => (None, host.clone()),
+            Some((name, rest)) if !wsman => (Some(name.to_owned()), rest.to_owned()),
+            _ => (None, host.clone()),
         };
         out.push(Connection {
             host: parsed_host,
             user: parsed_user.or_else(|| user.clone()),
             port,
             key: key.clone(),
+            wsman,
+            login: login.clone().filter(|_| wsman),
+            authentication: authentication.clone(),
         });
     }
     Ok(out)
@@ -235,6 +303,64 @@ fn run_program(connection: &Connection, script: &str) -> String {
     with_port(program, connection).build()
 }
 
+/// Runs `script` on the computer of `connection` over WS-Management and adds
+/// the lines of its output to `out`; its error records and warnings go to the
+/// streams of the cmdlet.
+fn run_wsman(
+    cx: &mut dyn CmdletContext,
+    connection: &Connection,
+    script: &str,
+    out: &mut Vec<Value>,
+) -> Result<(), RuntimeError> {
+    if let Some(name) = connection.authentication.as_deref()
+        && name.eq_ignore_ascii_case("Credssp")
+    {
+        return Err(psrp_unsupported("-Authentication Credssp"));
+    }
+    if connection.port == Some(5985) {
+        return Err(psrp_unsupported(
+            "WS-Management over HTTP (port 5985); use the HTTPS listener (port 5986)",
+        ));
+    }
+    let login = connection.login.clone();
+    let port = connection.port.and_then(|port| u16::try_from(port).ok());
+    let result = remote_wsman::run(
+        &connection.host,
+        port,
+        login,
+        connection.authentication.as_deref(),
+        script,
+    )?;
+    out.extend(
+        result
+            .output
+            .iter()
+            .flat_map(|text| text.lines())
+            .map(Value::from),
+    );
+    for error in &result.errors {
+        cx.write_error(
+            RuntimeError::new(
+                "System.Management.Automation.RemoteException",
+                error.trim().to_owned(),
+            )
+            .with_id("RemoteException")
+            .with_target(Value::from(connection.host.as_str())),
+        )?;
+    }
+    for warning in &result.warnings {
+        cx.write_warning(warning.trim());
+    }
+    if result.failed && result.errors.is_empty() {
+        return Err(RuntimeError::new(
+            "System.Management.Automation.RemoteException",
+            format!("The remote script on {} did not complete.", connection.host),
+        )
+        .with_id("RemoteScriptFailed"));
+    }
+    Ok(())
+}
+
 fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let block = match raw(cx, "ScriptBlock") {
         Some(Value::ScriptBlock(block)) => block,
@@ -261,6 +387,10 @@ fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let script = remote_script(&block_text, &rendered);
     let mut out = Vec::new();
     for connection in targets {
+        if connection.wsman {
+            run_wsman(cx, &connection, &script, &mut out)?;
+            continue;
+        }
         let program = run_program(&connection, &script);
         let result = execute(cx, "remote.run", &program, false)?;
         let mut produced = false;
@@ -322,16 +452,20 @@ fn new_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
                 connection.host
             )));
         }
-        let program = with_port(
-            Prog::new("remote.run")
-                .pos(&connection.host)
-                .word("command", "[\"true\"]")
-                .opt("user", connection.user.as_deref())
-                .opt("key", connection.key.as_deref()),
-            connection,
-        )
-        .build();
-        execute(cx, "remote.run", &program, false)?;
+        if connection.wsman {
+            run_wsman(cx, connection, "$true", &mut Vec::new())?;
+        } else {
+            let program = with_port(
+                Prog::new("remote.run")
+                    .pos(&connection.host)
+                    .word("command", "[\"true\"]")
+                    .opt("user", connection.user.as_deref())
+                    .opt("key", connection.key.as_deref()),
+                connection,
+            )
+            .build();
+            execute(cx, "remote.run", &program, false)?;
+        }
         let number = i64::try_from(index + 1).unwrap_or(1);
         let name = names
             .get(index)
@@ -351,6 +485,9 @@ fn enter_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             ));
         }
     };
+    if target.wsman {
+        return enter_wsman(cx, &target);
+    }
     let program = with_port(
         Prog::new("remote.shell")
             .pos(&target.host)
@@ -360,6 +497,25 @@ fn enter_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     )
     .build();
     execute(cx, "remote.shell", &program, false)?;
+    Ok(())
+}
+
+/// `Enter-PSSession` over WS-Management: each line that the host reads runs
+/// in a runspace pool of its own, and `exit` ends the session.
+fn enter_wsman(cx: &mut dyn CmdletContext, target: &Connection) -> Result<(), RuntimeError> {
+    let prompt = format!("[{}]: PS> ", target.host);
+    while let Some(line) = cx.host().read_line(Some(&prompt)) {
+        let line = line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.eq_ignore_ascii_case("exit") || line.eq_ignore_ascii_case("Exit-PSSession") {
+            break;
+        }
+        let mut out = Vec::new();
+        run_wsman(cx, target, line, &mut out)?;
+        emit(cx, out)?;
+    }
     Ok(())
 }
 
