@@ -151,6 +151,7 @@ fn credential_object(login: &Login) -> Value {
     )
 }
 
+/// Builds the object of the remote session.
 fn session_object(connection: &Connection, id: i64, name: &str) -> Value {
     object(
         vec![
@@ -196,6 +197,7 @@ fn session_object(connection: &Connection, id: i64, name: &str) -> Value {
     )
 }
 
+/// Returns the connection of the session object.
 fn connection_of_session(
     cx: &mut dyn CmdletContext,
     session: &Value,
@@ -269,6 +271,7 @@ fn connections(cx: &mut dyn CmdletContext) -> Result<Vec<Connection>, RuntimeErr
     Ok(out)
 }
 
+/// Adds the port of the connection to the program.
 fn with_port(program: Prog, connection: &Connection) -> Prog {
     match connection.port {
         Some(port) => program.int("port", port),
@@ -292,6 +295,7 @@ pub fn remote_script(block_text: &str, arguments: &[String]) -> String {
     }
 }
 
+/// Runs the script on the remote host and returns its output.
 fn run_program(connection: &Connection, script: &str) -> String {
     let argv = ["pwsh", "-NoProfile", "-NonInteractive", "-Command", script];
     let literals: Vec<String> = argv.iter().map(|part| nurt_string(part)).collect();
@@ -361,6 +365,7 @@ fn run_wsman(
     Ok(())
 }
 
+/// Implements the Invoke-Command cmdlet.
 fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let block = match raw(cx, "ScriptBlock") {
         Some(Value::ScriptBlock(block)) => block,
@@ -436,6 +441,7 @@ fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the New-PSSession cmdlet.
 fn new_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let targets = connections(cx)?;
     if targets.is_empty() {
@@ -476,6 +482,7 @@ fn new_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Enter-PSSession cmdlet.
 fn enter_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let target = match connections(cx)?.into_iter().next() {
         Some(connection) => connection,
@@ -519,6 +526,7 @@ fn enter_wsman(cx: &mut dyn CmdletContext, target: &Connection) -> Result<(), Ru
     Ok(())
 }
 
+/// Implements the Remove-PSSession cmdlet.
 fn remove_ps_session(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let sessions = raw(cx, "Session")
         .map(|value| elements(&value))

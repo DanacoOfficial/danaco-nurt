@@ -113,6 +113,7 @@ fn register_convertfrom_csv(registry: &mut CommandRegistry, platform: Platform) 
     });
 }
 
+/// Returns the delimiter of the arguments.
 fn delimiter_of(cx: &mut dyn CmdletContext, args: &Args) -> char {
     args.text(cx, "Delimiter")
         .and_then(|text| text.chars().next())
@@ -127,6 +128,7 @@ enum Quoting {
     AsNeeded,
 }
 
+/// Quotes the field according to the quoting mode.
 fn quote_field(field: &str, delimiter: char, mode: Quoting) -> String {
     let needs = match mode {
         Quoting::Always => true,
@@ -145,6 +147,7 @@ fn quote_field(field: &str, delimiter: char, mode: Quoting) -> String {
     }
 }
 
+/// Returns the type line of the item.
 fn type_line(item: &Value) -> String {
     let name = match item {
         Value::Object(object) => object
@@ -231,6 +234,7 @@ fn csv_lines(
     Ok(lines)
 }
 
+/// Finishes the ConvertTo-Csv cmdlet.
 fn to_csv_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     for line in csv_lines(cx, items, args)? {
         cx.write_object(Value::from(line))?;
@@ -238,6 +242,7 @@ fn to_csv_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Finishes the Export-Csv cmdlet.
 fn export_csv_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let literal = args.text(cx, "LiteralPath");
     let (text, is_literal) = match (literal, args.text(cx, "Path")) {
@@ -385,6 +390,7 @@ pub(crate) fn csv_objects(text: &str, delimiter: char, header: Option<Vec<String
     objects
 }
 
+/// Collects the input text of the ConvertFrom-Csv cmdlet.
 fn from_csv_step(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let value = match args.get("InputObject") {
         Some(value) => value.clone(),
@@ -399,6 +405,7 @@ fn from_csv_step(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Arg
     Ok(())
 }
 
+/// Finishes the ConvertFrom-Csv cmdlet.
 fn from_csv_done(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let delimiter = delimiter_of(cx, args);
     let header = if args.has("Header") {
@@ -413,6 +420,7 @@ fn from_csv_done(state: &mut Vec<String>, cx: &mut dyn CmdletContext, args: &Arg
     Ok(())
 }
 
+/// Implements the Import-Csv cmdlet.
 fn import_csv_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let delimiter = delimiter_of(cx, args);
     let header = if args.has("Header") {
@@ -447,6 +455,7 @@ fn import_csv_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
 mod tests {
     use super::{Quoting, quote_field, split_csv};
 
+    /// Covers the case: records with quotes delimiters and line breaks.
     #[test]
     fn records_with_quotes_delimiters_and_line_breaks() {
         let records = split_csv("a,\"b,c\",\"d\"\"e\"\n1,2,3\r\n\"x\ny\",,z", ',');
@@ -460,6 +469,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quoting modes.
     #[test]
     fn quoting_modes() {
         assert_eq!(quote_field("a\"b", ',', Quoting::Always), "\"a\"\"b\"");

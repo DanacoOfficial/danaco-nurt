@@ -144,6 +144,7 @@ pub fn secure_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Returns the bytes of the key value.
 fn key_bytes(value: Option<Value>) -> Result<Vec<u8>, RuntimeError> {
     let Some(value) = value else {
         return Ok(DEFAULT_KEY.to_vec());
@@ -258,6 +259,7 @@ pub(crate) fn sha256(data: &[u8]) -> [u8; 32] {
     digest
 }
 
+/// Returns the key stream of the requested length.
 fn keystream(key: &[u8], iv: &[u8], length: usize) -> Vec<u8> {
     let mut out = Vec::with_capacity(length + 32);
     let mut counter: u64 = 0;
@@ -342,6 +344,7 @@ pub(crate) fn open(sealed: &str, key: &[u8]) -> Result<String, RuntimeError> {
     String::from_utf8(plain).map_err(|_| invalid())
 }
 
+/// Implements the ConvertTo-SecureString cmdlet.
 fn to_secure_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(text) = args.text(cx, "String") else {
         return Ok(());
@@ -362,6 +365,7 @@ fn to_secure_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
     cx.write_object(secure_string(&plain))
 }
 
+/// Implements the ConvertFrom-SecureString cmdlet.
 fn from_secure_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(value) = args.value("SecureString") else {
         return Ok(());
@@ -383,6 +387,7 @@ fn from_secure_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     cx.write_object(Value::from(seal(&text, &key)))
 }
 
+/// Implements the Get-ExecutionPolicy cmdlet.
 fn get_policy_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.flag("List") {
         for scope in [
@@ -407,6 +412,7 @@ fn get_policy_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     cx.write_object(Value::from("Bypass"))
 }
 
+/// Implements the Set-ExecutionPolicy cmdlet.
 fn set_policy_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let policy = args.text(cx, "ExecutionPolicy").unwrap_or_default();
     let known = [
@@ -453,10 +459,12 @@ pub(crate) fn credential_parts(
 mod tests {
     use super::{open, seal, secure_string, secure_text, sha256};
 
+    /// Returns the hexadecimal form of the bytes.
     fn hex(bytes: &[u8]) -> String {
         bytes.iter().map(|b| format!("{b:02x}")).collect()
     }
 
+    /// Covers the case: sha256 of known inputs.
     #[test]
     fn sha256_of_known_inputs() {
         assert_eq!(
@@ -469,6 +477,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sealed text opens with the same key only.
     #[test]
     fn sealed_text_opens_with_the_same_key_only() {
         let key = b"0123456789abcdef";
@@ -478,6 +487,7 @@ mod tests {
         assert!(open(&sealed, b"fedcba9876543210").is_err());
     }
 
+    /// Covers the case: secure string keeps its text hidden from properties.
     #[test]
     fn secure_string_keeps_its_text_hidden_from_properties() {
         let secret = secure_string("abc");

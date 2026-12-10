@@ -82,6 +82,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     clippy::too_many_arguments,
     reason = "the call passes every part of the request as its own argument"
 )]
+/// Converts the value to an XML element.
 fn object_xml(
     cx: &mut dyn CmdletContext,
     value: &Value,
@@ -134,6 +135,7 @@ fn object_xml(
     Ok(())
 }
 
+/// Finishes the ConvertTo-Xml cmdlet.
 fn to_xml_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let depth = args.int("Depth").unwrap_or(2);
     let typed = !args.flag("NoTypeInformation");
@@ -157,6 +159,7 @@ fn to_xml_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) 
     cx.write_object(Value::from(text))
 }
 
+/// Finishes the Export-Clixml cmdlet.
 fn export_clixml_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let literal = args.text(cx, "LiteralPath");
     let (text, is_literal) = match (literal, args.text(cx, "Path")) {
@@ -188,6 +191,7 @@ fn export_clixml_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: 
     write_text(cx, &path, &body, mode, encoding.as_deref(), "Export-Clixml")
 }
 
+/// Implements the Import-Clixml cmdlet.
 fn import_clixml_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let literal = args.texts(cx, "LiteralPath");
     let (texts, is_literal) = if literal.is_empty() {

@@ -127,6 +127,7 @@ impl FakeGateway {
 }
 
 impl SystemGateway for FakeGateway {
+    /// Runs the program with the options and returns the prepared result.
     fn run_program(
         &self,
         program: &str,
@@ -160,14 +161,17 @@ pub struct FakeHost {
 }
 
 impl PsHost for FakeHost {
+    /// Returns the name of the test host.
     fn name(&self) -> &str {
         "ConsoleHost"
     }
 
+    /// Records the text written to the stream.
     fn write(&mut self, stream: HostStream, text: &str) {
         self.written.push((stream, text.to_owned()));
     }
 
+    /// Returns the next prepared input line.
     fn read_line(&mut self, _prompt: Option<&str>) -> Option<String> {
         if self.lines.is_empty() {
             None
@@ -176,18 +180,22 @@ impl PsHost for FakeHost {
         }
     }
 
+    /// Returns the next prepared input line as a secure line.
     fn read_line_secure(&mut self, prompt: Option<&str>) -> Option<String> {
         self.read_line(prompt)
     }
 
+    /// Returns the width of the test host.
     fn width(&self) -> usize {
         120
     }
 
+    /// Returns false because the test host is not interactive.
     fn is_interactive(&self) -> bool {
         false
     }
 
+    /// Returns false because the test host does not support ANSI sequences.
     fn supports_ansi(&self) -> bool {
         false
     }
@@ -268,6 +276,7 @@ impl FakeContext {
 }
 
 impl Default for FakeContext {
+    /// Returns the default fake context.
     fn default() -> Self {
         FakeContext::new()
     }
@@ -309,19 +318,23 @@ fn text_of(value: &Value) -> String {
     }
 }
 
+/// Returns the numeric value of the value.
 fn number_of(value: &Value) -> Option<f64> {
     crate::values::num_f64(value).filter(|_| !matches!(value, Value::String(_)))
 }
 
 impl CallContext for FakeContext {
+    /// Returns the type registry of the context.
     fn types(&self) -> &TypeRegistry {
         &self.types
     }
 
+    /// Returns the value without any conversion.
     fn convert(&mut self, value: &Value, _target: &TypeRef) -> Result<Value, RuntimeError> {
         Ok(value.clone())
     }
 
+    /// Converts the value to the named type.
     fn convert_to(&mut self, value: &Value, type_name: &str) -> Result<Value, RuntimeError> {
         match type_name.to_ascii_lowercase().as_str() {
             "string" => Ok(Value::from(text_of(value))),
@@ -337,10 +350,12 @@ impl CallContext for FakeContext {
         }
     }
 
+    /// Returns the text of the value.
     fn to_text(&mut self, value: &Value) -> String {
         text_of(value)
     }
 
+    /// Returns whether the value is true.
     fn to_bool(&mut self, value: &Value) -> bool {
         match value {
             Value::Null | Value::AutomationNull => false,
@@ -351,6 +366,7 @@ impl CallContext for FakeContext {
         }
     }
 
+    /// Compares the two values.
     fn compare(
         &mut self,
         left: &Value,
@@ -372,12 +388,14 @@ impl CallContext for FakeContext {
         }
     }
 
+    /// Returns whether the two values are equal.
     fn equals(&mut self, left: &Value, right: &Value, case_sensitive: bool) -> bool {
         self.compare(left, right, case_sensitive)
             .map(|order| order == Ordering::Equal)
             .unwrap_or(false)
     }
 
+    /// Reports that script blocks cannot be invoked in the test context.
     fn invoke_script_block(
         &mut self,
         _block: &ScriptBlockRef,
@@ -390,6 +408,7 @@ impl CallContext for FakeContext {
         ))
     }
 
+    /// Returns the value of the variable.
     fn get_variable(&self, name: &str) -> Option<Value> {
         self.variables
             .iter()
@@ -397,18 +416,22 @@ impl CallContext for FakeContext {
             .map(|variable| variable.value.clone())
     }
 
+    /// Returns the strict mode of the context.
     fn strict_mode(&self) -> u32 {
         0
     }
 
+    /// Returns the current location.
     fn location(&self) -> PathBuf {
         self.directory.clone()
     }
 
+    /// Returns the directory of the process.
     fn process_directory(&self) -> PathBuf {
         self.directory.clone()
     }
 
+    /// Resolves the path against the current location.
     fn resolve_path(&self, path: &str) -> PathBuf {
         if let Some(rest) = path.strip_prefix('~') {
             let home = self
@@ -435,6 +458,7 @@ impl CallContext for FakeContext {
         self.directory.join(trimmed)
     }
 
+    /// Returns the value of the environment variable.
     fn env_var(&self, name: &str) -> Option<String> {
         self.env
             .iter()
@@ -442,6 +466,7 @@ impl CallContext for FakeContext {
             .map(|(_, value)| value.clone())
     }
 
+    /// Sets or removes the environment variable.
     fn set_env_var(&mut self, name: &str, value: Option<String>) {
         self.env.retain(|(key, _)| !key.eq_ignore_ascii_case(name));
         if let Some(value) = value {
@@ -449,34 +474,41 @@ impl CallContext for FakeContext {
         }
     }
 
+    /// Returns all environment variables.
     fn environment(&self) -> Vec<(String, String)> {
         self.env.clone()
     }
 
+    /// Returns the platform of the context.
     fn platform(&self) -> Platform {
         self.os
     }
 
+    /// Returns the system gateway of the context.
     fn system(&self) -> Option<Arc<dyn SystemGateway>> {
         self.gateway
             .as_ref()
             .map(|gateway| gateway.clone() as Arc<dyn SystemGateway>)
     }
 
+    /// Returns the host of the context.
     fn host(&mut self) -> &mut dyn PsHost {
         &mut self.host_ui
     }
 
+    /// Returns false because the test context is never stopping.
     fn stopping(&self) -> bool {
         false
     }
 }
 
 impl SessionAccess for FakeContext {
+    /// Returns the value of the variable.
     fn get_variable(&self, name: &str) -> Option<Value> {
         CallContext::get_variable(self, name)
     }
 
+    /// Sets the value of the variable.
     fn set_variable(
         &mut self,
         name: &str,
@@ -493,6 +525,7 @@ impl SessionAccess for FakeContext {
         Ok(())
     }
 
+    /// Removes the variable and returns whether it existed.
     fn remove_variable(&mut self, name: &str, _scope: Option<&str>) -> Result<bool, RuntimeError> {
         let before = self.variables.len();
         self.variables
@@ -500,10 +533,12 @@ impl SessionAccess for FakeContext {
         Ok(self.variables.len() != before)
     }
 
+    /// Returns the variables of the context.
     fn variables(&self, _scope: Option<&str>) -> Vec<VariableInfo> {
         self.variables.clone()
     }
 
+    /// Returns the current location of the context.
     fn location(&self) -> PsLocation {
         PsLocation {
             drive: "/".to_owned(),
@@ -512,23 +547,28 @@ impl SessionAccess for FakeContext {
         }
     }
 
+    /// Sets the current location of the context.
     fn set_location(&mut self, location: PsLocation) {
         self.directory = PathBuf::from(location.path);
     }
 
+    /// Returns the location stack.
     fn location_stack(&mut self, _name: Option<&str>) -> &mut Vec<PsLocation> {
         &mut self.stack
     }
 
+    /// Returns the drives of the context.
     fn drives(&self) -> Vec<DriveInfo> {
         self.drive_table.clone()
     }
 
+    /// Adds the drive to the context.
     fn add_drive(&mut self, drive: DriveInfo) -> Result<(), RuntimeError> {
         self.drive_table.push(drive);
         Ok(())
     }
 
+    /// Removes the drive and returns whether it existed.
     fn remove_drive(&mut self, name: &str) -> bool {
         let before = self.drive_table.len();
         self.drive_table
@@ -536,6 +576,7 @@ impl SessionAccess for FakeContext {
         self.drive_table.len() != before
     }
 
+    /// Returns the target of the alias.
     fn get_alias(&self, name: &str) -> Option<String> {
         self.alias_table
             .iter()
@@ -543,6 +584,7 @@ impl SessionAccess for FakeContext {
             .map(|(_, target)| target.clone())
     }
 
+    /// Sets the alias to the target.
     fn set_alias(
         &mut self,
         name: &str,
@@ -555,6 +597,7 @@ impl SessionAccess for FakeContext {
         Ok(())
     }
 
+    /// Removes the alias and returns whether it existed.
     fn remove_alias(&mut self, name: &str) -> bool {
         let before = self.alias_table.len();
         self.alias_table
@@ -562,28 +605,34 @@ impl SessionAccess for FakeContext {
         self.alias_table.len() != before
     }
 
+    /// Returns the aliases of the context.
     fn aliases(&self) -> Vec<(String, String)> {
         self.alias_table.clone()
     }
 
+    /// Returns none because the test context has no functions.
     fn get_function(&self, _name: &str) -> Option<ScriptBlockRef> {
         None
     }
 
     fn set_function(&mut self, _name: &str, _body: ScriptBlockRef) {}
 
+    /// Returns false because the test context has no functions.
     fn remove_function(&mut self, _name: &str) -> bool {
         false
     }
 
+    /// Returns no commands because the test context has none.
     fn find_commands(&self, _pattern: &str, _kinds: &[CommandKind]) -> Vec<CommandSummary> {
         Vec::new()
     }
 
+    /// Returns no values because the test context does not run scripts.
     fn invoke_text(&mut self, _script: &str) -> Result<Vec<Value>, RuntimeError> {
         Ok(Vec::new())
     }
 
+    /// Reports that commands cannot be invoked in the test context.
     fn invoke_command(
         &mut self,
         _name: &str,
@@ -597,40 +646,49 @@ impl SessionAccess for FakeContext {
 }
 
 impl CmdletContext for FakeContext {
+    /// Returns the name of the command.
     fn command_name(&self) -> &str {
         "test"
     }
 
+    /// Returns the bound parameters.
     fn bound(&self) -> &BoundParameters {
         &self.parameters
     }
 
+    /// Returns the name of the parameter set.
     fn parameter_set(&self) -> &str {
         "__AllParameterSets"
     }
 
+    /// Returns the current input object.
     fn input(&self) -> Option<&Value> {
         self.current.as_ref()
     }
 
+    /// Returns whether the cmdlet expects input.
     fn expecting_input(&self) -> bool {
         self.expecting
     }
 
+    /// Writes the value to the output.
     fn write_object(&mut self, value: Value) -> Result<(), RuntimeError> {
         self.output.push(value);
         Ok(())
     }
 
+    /// Records the error written by the cmdlet.
     fn write_error(&mut self, error: RuntimeError) -> Result<(), RuntimeError> {
         self.errors.push(error);
         Ok(())
     }
 
+    /// Records the warning written by the cmdlet.
     fn write_warning(&mut self, message: &str) {
         self.warnings.push(message.to_owned());
     }
 
+    /// Records the verbose message written by the cmdlet.
     fn write_verbose(&mut self, message: &str) {
         self.verbose.push(message.to_owned());
     }
@@ -641,6 +699,7 @@ impl CmdletContext for FakeContext {
 
     fn write_progress(&mut self, _record: ProgressRecord) {}
 
+    /// Returns whether the action on the target should be processed.
     fn should_process(&mut self, target: &str, action: &str) -> Result<bool, RuntimeError> {
         self.asked.push((target.to_owned(), action.to_owned()));
         if self.whatif {
@@ -649,18 +708,22 @@ impl CmdletContext for FakeContext {
         Ok(self.confirm)
     }
 
+    /// Returns whether the what-if mode is set.
     fn what_if(&self) -> bool {
         self.whatif
     }
 
+    /// Returns whether the operation should continue.
     fn should_continue(&mut self, _query: &str, _caption: &str) -> Result<bool, RuntimeError> {
         Ok(true)
     }
 
+    /// Marks the upstream commands as stopped.
     fn stop_upstream(&mut self) {
         self.upstream_stopped = true;
     }
 
+    /// Returns the session access of the context.
     fn session(&mut self) -> &mut dyn SessionAccess {
         self
     }

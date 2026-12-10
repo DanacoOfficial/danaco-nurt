@@ -221,6 +221,7 @@ fn register_resolve_dnsname(registry: &mut CommandRegistry, platform: Platform) 
     });
 }
 
+/// Returns the record of the host.
 fn host_record(cx: &mut dyn CmdletContext) -> Result<serde_json::Value, RuntimeError> {
     let result = run_nurt(cx, &Prog::new("host").text(), false)?;
     Ok(result
@@ -230,6 +231,7 @@ fn host_record(cx: &mut dyn CmdletContext) -> Result<serde_json::Value, RuntimeE
         .unwrap_or(serde_json::Value::Null))
 }
 
+/// Returns the text of the key or a null value.
 fn text_or_null(record: &serde_json::Value, key: &str) -> Value {
     match jstr(record, key) {
         Some(text) => Value::from(text),
@@ -237,6 +239,7 @@ fn text_or_null(record: &serde_json::Value, key: &str) -> Value {
     }
 }
 
+/// Implements the Get-ComputerInfo cmdlet.
 fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let record = host_record(cx)?;
     let os = jstr(&record, "os").unwrap_or_default();
@@ -304,6 +307,7 @@ fn computer_info_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     cx.write_object(custom_owned(chosen))
 }
 
+/// Builds the program of the power command.
 fn power_program(command: &str, args: &Args) -> Prog {
     let program = Prog::new(command);
     match args.int("Delay") {
@@ -312,6 +316,7 @@ fn power_program(command: &str, args: &Args) -> Prog {
     }
 }
 
+/// Implements the Restart-Computer cmdlet.
 fn restart_computer_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("ComputerName") || args.has("Credential") {
         return Err(unsupported("Restarting a remote computer"));
@@ -321,6 +326,7 @@ fn restart_computer_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Arg
     Ok(())
 }
 
+/// Implements the Stop-Computer cmdlet.
 fn stop_computer_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("ComputerName") || args.has("Credential") {
         return Err(unsupported("Stopping a remote computer"));
@@ -330,6 +336,7 @@ fn stop_computer_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Builds the object of the time zone with the identifier.
 fn time_zone_object(id: &str) -> Value {
     custom_typed(
         &["System.TimeZoneInfo", "System.Object"],
@@ -343,6 +350,7 @@ fn time_zone_object(id: &str) -> Value {
     )
 }
 
+/// Implements the Get-TimeZone cmdlet.
 fn get_time_zone_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let wanted: Vec<String> = {
         let mut list = args.texts(cx, "Id");
@@ -364,6 +372,7 @@ fn get_time_zone_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Implements the Set-TimeZone cmdlet.
 fn set_time_zone_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let name = match args.text(cx, "Id").or_else(|| args.text(cx, "Name")) {
         Some(name) => name,
@@ -383,12 +392,14 @@ fn set_time_zone_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Implements the Get-Clipboard cmdlet.
 fn clipboard_step(_state: &mut (), _cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     Err(unsupported(
         "The clipboard (the engine has no command for it)",
     ))
 }
 
+/// Implements the Test-Connection cmdlet.
 fn test_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let count = args.int("Count").unwrap_or(4).max(1);
     let timeout = args.int("TimeoutSeconds").unwrap_or(2).max(1);
@@ -454,6 +465,7 @@ fn test_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args
     Ok(())
 }
 
+/// Converts the DNS record to its type name and its properties.
 fn dns_value(record: &serde_json::Value) -> (String, Vec<(&'static str, Value)>) {
     let kind = jstr(record, "type").unwrap_or_default().to_uppercase();
     let data = jstr(record, "value").unwrap_or_default();
@@ -478,6 +490,7 @@ fn dns_value(record: &serde_json::Value) -> (String, Vec<(&'static str, Value)>)
     (kind, extra)
 }
 
+/// Implements the Resolve-DnsName cmdlet.
 fn resolve_dns_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let kind = args
         .text(cx, "Type")
@@ -534,6 +547,7 @@ fn resolve_dns_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Implements the Test-NetConnection cmdlet.
 fn test_net_connection_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("Port") || args.has("CommonTCPPort") {
         return Err(unsupported(

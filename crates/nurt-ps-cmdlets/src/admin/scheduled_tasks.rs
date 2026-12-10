@@ -226,6 +226,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Implements the Get-ScheduledTask cmdlet.
 fn get_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let patterns = list(cx, "TaskName");
     let result = execute(
@@ -260,11 +261,13 @@ fn get_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &patterns, "TaskName", "MSFT_ScheduledTask", items)
 }
 
+/// Returns whether the context runs on Windows.
 fn is_windows(cx: &dyn CmdletContext) -> bool {
     use nurt_ps_runtime::CallContext;
     cx.platform() == Platform::Windows
 }
 
+/// Implements the Get-ScheduledTaskInfo cmdlet.
 fn get_scheduled_task_info(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let selected = select_schedules(cx)?;
     let mut out = Vec::new();
@@ -323,6 +326,7 @@ fn select_schedules(
     Ok(selected)
 }
 
+/// Runs the action on the selected scheduled tasks.
 fn act_on_schedules(
     cx: &mut dyn CmdletContext,
     command: &str,
@@ -337,22 +341,27 @@ fn act_on_schedules(
     Ok(())
 }
 
+/// Implements the Unregister-ScheduledTask cmdlet.
 fn unregister_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     act_on_schedules(cx, "schedule.remove", "Unregister-ScheduledTask")
 }
 
+/// Implements the Start-ScheduledTask cmdlet.
 fn start_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     act_on_schedules(cx, "schedule.run", "Start-ScheduledTask")
 }
 
+/// Implements the Enable-ScheduledTask cmdlet.
 fn enable_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     act_on_schedules(cx, "schedule.resume", "Enable-ScheduledTask")
 }
 
+/// Implements the Disable-ScheduledTask cmdlet.
 fn disable_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     act_on_schedules(cx, "schedule.pause", "Disable-ScheduledTask")
 }
 
+/// Implements the New-ScheduledTaskAction cmdlet.
 fn new_scheduled_task_action(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let execute_text = text(cx, "Execute").unwrap_or_default();
     let arguments = text(cx, "Argument").map_or(Value::Null, Value::from);
@@ -371,6 +380,7 @@ fn new_scheduled_task_action(cx: &mut dyn CmdletContext) -> Result<(), RuntimeEr
     emit(cx, vec![action])
 }
 
+/// Implements the New-ScheduledTaskTrigger cmdlet.
 fn new_scheduled_task_trigger(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let kinds = [
         ("Once", "MSFT_TaskTimeTrigger"),
@@ -430,6 +440,7 @@ fn new_scheduled_task_trigger(cx: &mut dyn CmdletContext) -> Result<(), RuntimeE
     emit(cx, vec![object_cim(properties, NAMESPACE, class)])
 }
 
+/// Returns the days of the week from the parameter.
 fn days_of_week(cx: &mut dyn CmdletContext) -> Vec<Value> {
     list(cx, "DaysOfWeek")
         .into_iter()
@@ -437,6 +448,7 @@ fn days_of_week(cx: &mut dyn CmdletContext) -> Vec<Value> {
         .collect()
 }
 
+/// Implements the New-ScheduledTaskPrincipal cmdlet.
 fn new_scheduled_task_principal(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let user = text(cx, "UserId").map_or(Value::Null, Value::from);
     let group = text(cx, "GroupId").map_or(Value::Null, Value::from);
@@ -456,6 +468,7 @@ fn new_scheduled_task_principal(cx: &mut dyn CmdletContext) -> Result<(), Runtim
     emit(cx, vec![principal])
 }
 
+/// Implements the New-ScheduledTaskSettingsSet cmdlet.
 fn new_scheduled_task_settings(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let limit = raw(cx, "ExecutionTimeLimit")
         .and_then(|value| duration_seconds(&value))
@@ -507,6 +520,7 @@ fn time_of_day(value: &Value) -> Option<(i64, i64)> {
     }
 }
 
+/// Returns the text of the instant value.
 fn at_instant(value: &Value, cx: &mut dyn CmdletContext) -> String {
     match value {
         Value::DateTime(date) => iso_time(*date),
@@ -514,6 +528,7 @@ fn at_instant(value: &Value, cx: &mut dyn CmdletContext) -> String {
     }
 }
 
+/// Returns the cron abbreviation of the weekday name.
 fn weekday_cron(day: &str) -> Option<&'static str> {
     match day.to_ascii_lowercase().as_str() {
         "monday" | "mon" => Some("mon"),
@@ -601,6 +616,7 @@ fn trigger_arguments(
     ))
 }
 
+/// Implements the Register-ScheduledTask cmdlet.
 fn register_scheduled_task(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "TaskName").unwrap_or_default();
     let actions = raw(cx, "Action")

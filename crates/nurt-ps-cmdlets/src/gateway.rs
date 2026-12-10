@@ -40,6 +40,7 @@ pub struct EngineGateway {
 }
 
 impl std::fmt::Debug for EngineGateway {
+    /// Writes the debug form of the gateway to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EngineGateway").finish_non_exhaustive()
     }
@@ -54,6 +55,7 @@ impl EngineGateway {
         }
     }
 
+    /// Returns the locked engine.
     fn engine(&self) -> MutexGuard<'_, Engine> {
         match self.engine.lock() {
             Ok(guard) => guard,
@@ -91,6 +93,7 @@ pub fn open_system_gateway() -> Result<Arc<dyn SystemGateway>, RuntimeError> {
 }
 
 impl SystemGateway for EngineGateway {
+    /// Runs the program of the engine with the options.
     fn run_program(
         &self,
         program: &str,
@@ -119,6 +122,7 @@ impl SystemGateway for EngineGateway {
     }
 }
 
+/// Applies the options of the gateway to the request.
 fn apply_options(request: &mut Request, options: &GatewayOptions) {
     if options.preview {
         request.options.preview = Some(true);

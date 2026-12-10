@@ -47,6 +47,7 @@ const PROG_ID: &str = "Shell.Application";
 #[derive(Debug)]
 pub(crate) struct ShellApplication;
 
+/// Returns the value of the environment variable.
 fn variable(cx: &dyn CallContext, name: &str) -> Option<String> {
     cx.environment()
         .into_iter()
@@ -90,6 +91,7 @@ fn constant_path(cx: &dyn CallContext, number: i64) -> Option<PathBuf> {
     }
 }
 
+/// Returns whether the path is a zip archive.
 fn is_zip(path: &std::path::Path) -> bool {
     path.is_file() && extension_name(&path_text(path)).eq_ignore_ascii_case("zip")
 }
@@ -101,6 +103,7 @@ struct ShellFolder {
     zip_prefix: Option<String>,
 }
 
+/// Returns the folder object for the argument of the namespace call.
 fn namespace(cx: &mut dyn CallContext, argument: &Value) -> Result<Value, RuntimeError> {
     let path = match argument {
         Value::String(text) => normalize(&cx.resolve_path(text)),
@@ -137,6 +140,7 @@ struct ZipChild {
     size: i64,
 }
 
+/// Returns the children of the folder inside the zip archive.
 fn zip_children(
     cx: &mut dyn CallContext,
     archive: &std::path::Path,
@@ -177,6 +181,7 @@ fn zip_children(
 }
 
 impl ShellFolder {
+    /// Returns the items of the folder.
     fn items(&self, cx: &mut dyn CallContext) -> Result<Vec<Value>, RuntimeError> {
         match &self.zip_prefix {
             None => {
@@ -207,6 +212,7 @@ impl ShellFolder {
         }
     }
 
+    /// Returns the title of the folder.
     fn title(&self) -> String {
         match &self.zip_prefix {
             Some(prefix) if !prefix.is_empty() => file_name(prefix.trim_end_matches('/')),
@@ -214,6 +220,7 @@ impl ShellFolder {
         }
     }
 
+    /// Returns the item that represents the folder.
     fn folder_item(&self) -> FolderItem {
         match &self.zip_prefix {
             Some(prefix) if !prefix.is_empty() => FolderItem {
@@ -241,6 +248,7 @@ fn flatten(source: Source, out: &mut Vec<Source>) {
     }
 }
 
+/// Transfers the items of the argument into the destination.
 fn transfer_into(
     cx: &mut dyn CallContext,
     destination: &std::path::Path,
@@ -303,10 +311,12 @@ fn transfer_into(
 }
 
 impl Node for ShellFolder {
+    /// Returns the class name of the folder object.
     fn class(&self) -> &'static str {
         "Folder3"
     }
 
+    /// Returns the members of the folder object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("ParentFolder", "Folder ParentFolder {get;}"),
@@ -320,6 +330,7 @@ impl Node for ShellFolder {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         match name.to_ascii_lowercase().as_str() {
@@ -336,6 +347,7 @@ impl Node for ShellFolder {
         }
     }
 
+    /// Calls the method of the folder object.
     fn call(
         &self,
         name: &str,
@@ -406,6 +418,7 @@ impl Node for ShellFolder {
         }
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         "System.__ComObject".to_owned()
     }
@@ -430,6 +443,7 @@ struct FolderItem {
 }
 
 impl FolderItem {
+    /// Creates the item of the file system path.
     fn file_system(path: PathBuf) -> Self {
         FolderItem {
             location: ItemLocation::FileSystem(path),
@@ -438,10 +452,12 @@ impl FolderItem {
 }
 
 impl Node for FolderItem {
+    /// Returns the class name of the item object.
     fn class(&self) -> &'static str {
         "FolderItem"
     }
 
+    /// Returns the members of the item object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("IsFolder", "bool IsFolder {get;}"),
@@ -455,6 +471,7 @@ impl Node for FolderItem {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         let lower = name.to_ascii_lowercase();
@@ -506,6 +523,7 @@ impl Node for FolderItem {
         Ok(Some(value))
     }
 
+    /// Calls the method of the item object.
     fn call(
         &self,
         name: &str,
@@ -539,6 +557,7 @@ impl Node for FolderItem {
         Ok(Some(folder))
     }
 
+    /// Returns the source of the item.
     fn source(&self) -> Option<Source> {
         Some(match &self.location {
             ItemLocation::FileSystem(path) => Source::Path(path.clone()),
@@ -555,6 +574,7 @@ impl Node for FolderItem {
         })
     }
 
+    /// Returns the text form of the item.
     fn text(&self) -> String {
         match &self.location {
             ItemLocation::FileSystem(path) => file_name(&display(path)),
@@ -571,10 +591,12 @@ struct FolderItems {
 }
 
 impl Node for FolderItems {
+    /// Returns the class name of the items collection.
     fn class(&self) -> &'static str {
         "FolderItems"
     }
 
+    /// Returns the members of the items collection.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("Count", "int Count {get;}"),
@@ -582,6 +604,7 @@ impl Node for FolderItems {
         ]
     }
 
+    /// Returns the value of the property.
     fn get(&self, name: &str, cx: &mut dyn CallContext) -> Result<Option<Value>, RuntimeError> {
         let _ = cx;
         if name.eq_ignore_ascii_case("Count") {
@@ -592,6 +615,7 @@ impl Node for FolderItems {
         Ok(None)
     }
 
+    /// Calls the method of the items collection.
     fn call(
         &self,
         name: &str,
@@ -608,11 +632,13 @@ impl Node for FolderItems {
         self.get(name, cx)
     }
 
+    /// Returns the items of the collection for enumeration.
     fn items(&self, cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         let _ = cx;
         Some(self.items.clone())
     }
 
+    /// Returns the item at the index.
     fn index(
         &self,
         index: &Value,
@@ -625,6 +651,7 @@ impl Node for FolderItems {
         Ok(Some(found.unwrap_or(Value::Null)))
     }
 
+    /// Returns the source of the collection.
     fn source(&self) -> Option<Source> {
         if let Some(archive) = &self.whole {
             return Some(Source::ZipAll {
@@ -656,10 +683,12 @@ fn start_argv(file: &str, arguments: &str) -> Vec<String> {
 }
 
 impl Node for ShellApplication {
+    /// Returns the class name of the application object.
     fn class(&self) -> &'static str {
         PROG_ID
     }
 
+    /// Returns the members of the application object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::method("Namespace", "Folder NameSpace (Variant)"),
@@ -672,6 +701,7 @@ impl Node for ShellApplication {
         ]
     }
 
+    /// Calls the method of the application object.
     fn call(
         &self,
         name: &str,
@@ -727,6 +757,7 @@ impl Node for ShellApplication {
         }
     }
 
+    /// Returns the text form of the object.
     fn text(&self) -> String {
         "System.__ComObject".to_owned()
     }
