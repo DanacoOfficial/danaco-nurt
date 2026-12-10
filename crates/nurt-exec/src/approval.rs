@@ -135,7 +135,7 @@ pub(crate) fn required(
         targets: u64::from(scope.approve_targets),
         bytes: scope.approve_bytes.bytes(),
     };
-    let verdict = zones::review(ctx, stage, plan);
+    let verdict = zones::review(ctx, stage);
     if verdict.is_none() && limits.targets == 0 && limits.bytes == 0 {
         return None;
     }
@@ -229,7 +229,6 @@ fn refusal(
     .with_detail("zone", json!(zone))
     .with_detail("reason", json!(reason))
     .with_detail("irreversible", json!(irreversible))
-    .with_detail("outside", json!(verdict.map_or(0, |verdict| verdict.outside)))
     .with_detail("targets", json!(total.targets))
     .with_detail("bytes", json!(total.bytes))
     .with_detail("effect_targets", json!(own.targets))

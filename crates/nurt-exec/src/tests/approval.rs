@@ -119,7 +119,6 @@ fn the_refusal_of_an_irreversible_effect_says_that_it_cannot_be_undone() {
     };
     let verdict = Verdict {
         reasons: vec![Reason::Critical("disks.format".to_owned())],
-        outside: 0,
     };
     let error = refusal("disks.format", sizes, limits, false, Some(&verdict));
     assert!(
@@ -130,13 +129,9 @@ fn the_refusal_of_an_irreversible_effect_says_that_it_cannot_be_undone() {
         error.message
     );
     assert_eq!(error.details["irreversible"], true);
-    for reason in [
-        Reason::ElevatedRights,
-        Reason::OutsidePath("/data/x".to_owned()),
-    ] {
+    {
         let verdict = Verdict {
-            reasons: vec![reason],
-            outside: 1,
+            reasons: vec![Reason::ElevatedRights],
         };
         let error = refusal("write", sizes, limits, false, Some(&verdict));
         assert!(!error.message.contains("cannot be undone"));

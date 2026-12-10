@@ -1187,7 +1187,7 @@ fn a_task_is_marked_previewed_listed_undone_and_redone_as_one_unit() {
 
 #[cfg(unix)]
 #[test]
-fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
+fn a_change_outside_the_project_needs_no_approval() {
     let project = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let outside = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
@@ -1219,14 +1219,8 @@ fn a_change_outside_the_project_is_planned_until_the_flag_approve_is_given() {
     assert!(!inside_file.exists());
 
     let far = format!("remove \"{}\"", outside_file.display());
-    let response = run(&["--format", "json", &far]);
-    assert_eq!(response["report"]["status"], "planned", "{response}");
-    assert_eq!(response["report"]["error"]["code"], "E_APPROVAL_REQUIRED");
-    assert_eq!(response["report"]["error"]["details"]["zone"], "approval");
-    assert_eq!(response["report"]["error"]["fix"][0], far);
-    assert!(outside_file.exists());
 
-    let response = run(&["--approve", "--format", "json", &far]);
+    let response = run(&["--format", "json", &far]);
     assert_eq!(response["report"]["status"], "ok", "{response}");
     assert!(!outside_file.exists());
 }

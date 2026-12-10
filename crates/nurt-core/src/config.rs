@@ -75,7 +75,6 @@ const PATH_KEYS: &[&str] = &[
 const PATH_LIST_KEYS: &[&str] = &[
     "scope.project_roots",
     "scope.trusted_projects",
-    "scope.free_dirs",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]

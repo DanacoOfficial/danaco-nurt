@@ -185,17 +185,12 @@ pub struct ScopeConfig {
     /// key of a project file. Default `10gib`.
     pub approve_bytes: SizeSetting,
     /// Key `scope.zones`: the rule of the zones of risk. With `true` a
-    /// program needs an approval, whatever its size, when it writes, removes
-    /// or moves a path outside the free zone (the project directory, the
-    /// entries of `scope.free_dirs` and the temporary directory), runs a
-    /// critical command (`git.push` with force or delete, `disks.format`,
-    /// `disks.partition`, `directory.remove`, `power.shutdown`), or runs with
+    /// program needs an approval, whatever its size, when it runs a critical
+    /// command (`git.push` with force or delete, `disks.format`,
+    /// `disks.partition`, `directory.remove`, `power.shutdown`) or runs with
     /// elevated rights; `false` leaves only the thresholds. Not a key of a
     /// project file. Default `true`.
     pub zones: bool,
-    /// Key `scope.free_dirs`: directories added to the free zone, absolute
-    /// paths. Not a key of a project file. Default empty.
-    pub free_dirs: Vec<String>,
 }
 
 impl Default for ScopeConfig {
@@ -207,7 +202,6 @@ impl Default for ScopeConfig {
             approve_targets: 5000,
             approve_bytes: SizeSetting::from_gib(10),
             zones: true,
-            free_dirs: Vec::new(),
         }
     }
 }

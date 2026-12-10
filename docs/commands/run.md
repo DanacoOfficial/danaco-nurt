@@ -814,7 +814,7 @@ repeats the same program and whose `details.approve` names the approval. The
 approval is the call option `approve: true`, or the variable `NURT_APPROVE` set
 to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
-`scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
+`scope.approve_targets` and `scope.approve_bytes` do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
 
 ### Paths outside the watched directories
