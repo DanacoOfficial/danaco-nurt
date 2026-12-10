@@ -122,18 +122,19 @@ def note_records(line, pending, sizes):
         if item.get("type") == "tool_use":
             pending[item["id"]] = (item["name"], item.get("input") or {})
         elif item.get("type") == "tool_result":
-            sizes[item.get("tool_use_id")] = text_length(item.get("content"))
+            sizes[item.get("tool_use_id")] = (text_length(item.get("content")), bool(item.get("is_error")))
 
 
 def calls_of(path):
-    """Yield (tool name, input, result characters) of every call of tool in a transcript."""
+    """Yield (tool name, input, result characters, whether the result is an error) of every call of tool in a transcript."""
     pending = {}
     sizes = {}
     with Path(path).open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             note_records(line, pending, sizes)
     for identifier, (name, arguments) in pending.items():
-        yield name.rsplit("__", 1)[-1], arguments, sizes.get(identifier, 0)
+        size, error = sizes.get(identifier, (0, False))
+        yield name.rsplit("__", 1)[-1], arguments, size, error
 
 
 def segment_program(tokens):
@@ -210,8 +211,10 @@ def analyse(paths):
     program_chars = collections.Counter()
     nurt = collections.Counter()
     shell_calls = 0
+    errors = 0
     for path in paths:
-        for tool, arguments, size in calls_of(path):
+        for tool, arguments, size, failed in calls_of(path):
+            errors += failed
             shape, names = classify(tool, arguments)
             shapes[shape] += 1
             shape_chars[shape] += size
@@ -224,7 +227,7 @@ def analyse(paths):
                     program_calls[name] += 1
                     program_chars[name] += size
     return {
-        "transcripts": len(paths), "calls": sum(shapes.values()), "shapes": shapes, "shape_chars": shape_chars,
+        "transcripts": len(paths), "calls": sum(shapes.values()), "errors": errors, "shapes": shapes, "shape_chars": shape_chars,
         "shell_calls": shell_calls, "programs": programs, "program_calls": program_calls,
         "program_chars": program_chars, "nurt_commands": nurt,
     }

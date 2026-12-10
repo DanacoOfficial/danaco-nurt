@@ -89,6 +89,7 @@ class ReportTest(unittest.TestCase):
             counts = activity.analyse([path])
         self.assertEqual(counts["calls"], 3)
         self.assertEqual(counts["shell_calls"], 2)
+        self.assertEqual(counts["errors"], 0)
         self.assertEqual(counts["program_calls"]["grep"], 2)
         self.assertEqual(counts["program_chars"]["grep"], 8)
         self.assertEqual(counts["shape_chars"]["tool Jobs"], 1)

@@ -30,6 +30,17 @@ python3 -I bench/activity/activity_map.py --format json --minimum 2
 
 A call that holds several programs counts once for each distinct program, so the shares of the programs add up to more than 100%. The characters of the results of such a call count for each of its programs.
 
+## Runs of the benchmark tasks by agents of the host
+
+The host holds no key of a provider of a model, so the tasks of [`../tasks/`](../tasks/) run with a background agent of Danaco and the model of the session, in two tool profiles: `bash` and `nurt-<version>`. `agent_runs.py` prepares the runs and collects their measures from the transcripts:
+
+```sh
+python3 -I bench/activity/agent_runs.py prepare --out runs --profiles bash,nurt-0.1.5,nurt-0.1.6,nurt-0.1.7,nurt-0.1.9 --per-domain 3
+python3 -I bench/activity/agent_runs.py collect --out runs
+```
+
+`prepare` takes the first tasks of every domain (public, platform linux; the held-out tasks of `holdout.json` list only identifiers and hashes, so they cannot be read) and writes, for every profile and task, `runs/<profile>/<task>/spec.json` (the prompt with the system message of the protocol, the tool of the profile, the limits and the expected result) and `runs/<profile>/<task>/root/` (the initial file tree). Whoever starts the agents gives each its prompt and its tool, writes the identifier of the session in `session.txt` and the verdict of the oracle of [`../oracles/`](../oracles/) in `verdict.txt` (`pass` or `fail`). `collect` reads the transcripts of those sessions and prints, for every profile, the number of runs, the completed ones and the mean calls, characters of the results, errors and shell calls. The tests are in `bench/activity/test_agent_runs.py`. The release 0.1.10 holds no results of these runs.
+
 ## Results
 
 | File | Content |
@@ -41,7 +52,7 @@ A call that holds several programs counts once for each distinct program, so the
 
 The table of the programs in `results/map-of-all-sessions.md` is the list of the gaps: for every program that takes at least 1% of the calls with a shell command it names the command of Nurt that takes its place. `exists` means that the command is in 0.1.9 and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing: the programs that build and test (`cargo`, `bun`, `tsc`, `npm`, `go`, `pytest`, `gh`: `run` gives no summary of the result), the computation and the comparison in `python3` and `awk`, and the programs that the table does not map. The work of the topic 18 closes the gaps in this order of the share of the calls.
 
-The tests: `cd bench/activity && python3 -B -m unittest test_activity_map`.
+The tests of the map are in `bench/activity/test_activity_map.py`: `cd bench/activity && python3 -B -m unittest test_activity_map test_agent_runs`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
