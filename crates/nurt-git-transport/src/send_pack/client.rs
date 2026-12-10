@@ -118,6 +118,7 @@ pub fn send(
 
 type Reader<'a> = dyn gix_transport::client::blocking_io::ExtendedBufRead<'a> + Unpin + 'a;
 
+/// Reads the response of the push for the commands.
 fn read_response(
     reader: &mut Reader<'_>,
     negotiated: &Negotiated,
@@ -198,6 +199,7 @@ struct RemoteMessages {
 }
 
 impl RemoteMessages {
+    /// Adds the text of the remote message to the collected output.
     fn push(&mut self, is_error: bool, text: &[u8]) {
         self.bytes = self.bytes.saturating_add(text.len());
         if self.bytes > MAX_REMOTE_MESSAGE_BYTES {
@@ -219,6 +221,7 @@ impl RemoteMessages {
         }
     }
 
+    /// Finishes the collection and returns the remaining text.
     fn finish(&mut self) -> Self {
         let rest = clean_remote_text(self.partial.trim());
         if !rest.is_empty() {
@@ -232,6 +235,7 @@ impl RemoteMessages {
 mod tests {
     use super::*;
 
+    /// Covers the case: splits remote messages into lines.
     #[test]
     fn splits_remote_messages_into_lines() {
         let mut messages = RemoteMessages::default();
@@ -256,6 +260,7 @@ mod tests {
         assert_eq!(fatal.finish().fatal.as_deref(), Some("disk full"));
     }
 
+    /// Covers the case: strips control characters from remote messages.
     #[test]
     fn strips_control_characters_from_remote_messages() {
         let mut messages = RemoteMessages::default();

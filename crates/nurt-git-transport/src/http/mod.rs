@@ -71,6 +71,7 @@ mod tests {
     use gix_transport::Service;
     use gix_transport::client::blocking_io::Transport as _;
 
+    /// Covers the case: handshake reads protocol v2 advertisement.
     #[test]
     fn handshake_reads_protocol_v2_advertisement() {
         let server = TestServer::start(|request: &Request| {
@@ -97,6 +98,7 @@ mod tests {
         assert!(response.capabilities.contains("ls-refs"));
     }
 
+    /// Covers the case: handshake rejects dumb servers.
     #[test]
     fn handshake_rejects_dumb_servers() {
         let server = TestServer::start(|_: &Request| Reply::ok("text/plain", "0000"));
@@ -106,6 +108,7 @@ mod tests {
         assert!(transport.handshake(Service::UploadPack, &[]).is_err());
     }
 
+    /// Covers the case: handshake failure keeps the network failure.
     #[test]
     fn handshake_failure_keeps_the_network_failure() {
         let server = TestServer::start(|_: &Request| Reply::status(503));

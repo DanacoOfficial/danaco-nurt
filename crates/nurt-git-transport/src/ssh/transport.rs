@@ -57,6 +57,7 @@ pub struct SshTransport {
 }
 
 impl std::fmt::Debug for SshTransport {
+    /// Writes the debug form of the transport to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SshTransport")
             .field("url", &self.url)
@@ -77,6 +78,7 @@ pub struct RemoteDiagnostics {
 }
 
 impl RemoteDiagnostics {
+    /// Replaces the current status and command.
     fn replace(&self, status: Status, command: String) {
         if let Ok(mut current) = self.current.lock() {
             *current = Some((status, command));
@@ -139,6 +141,7 @@ impl RemoteDiagnostics {
 ///     assert!(additions.iter().all(|addition| addition.fingerprint.starts_with("SHA256:")));
 /// }
 /// ```
+/// The example shows the use of `connect`.
 pub fn connect(
     url: &gix_url::Url,
     desired_version: Protocol,
@@ -222,6 +225,7 @@ fn host_key_policy(setting: KnownHostsSetting, strict: Option<StrictMode>) -> Po
     }
 }
 
+/// Builds the plan of the hop from the host configuration.
 fn plan_hop(config: HostConfig, options: &SshOptions) -> HopPlan {
     let mut files = config.user_known_hosts.clone();
     files.extend(config.global_known_hosts.iter().cloned());
@@ -271,6 +275,7 @@ impl SshTransport {
         }
     }
 
+    /// Opens the channel of the service.
     fn open_channel(&mut self, service: Service) -> std::result::Result<(), client::Error> {
         self.connection = None;
         let session = self
@@ -304,20 +309,24 @@ impl SshTransport {
 }
 
 impl TransportWithoutIO for SshTransport {
+    /// Returns the URL of the transport.
     fn to_url(&self) -> Cow<'_, BStr> {
         Cow::Borrowed(self.url.as_bstr())
     }
 
+    /// Returns true because the connection persists across requests.
     fn connection_persists_across_multiple_requests(&self) -> bool {
         true
     }
 
+    /// Accepts the configuration, which has no effect on the SSH transport.
     fn configure(&mut self, _config: &dyn Any) -> gix::Result {
         Ok(())
     }
 }
 
 impl Transport for SshTransport {
+    /// Performs the handshake of the service.
     fn handshake<'a>(
         &mut self,
         service: Service,
@@ -330,6 +339,7 @@ impl Transport for SshTransport {
             .handshake(service, extra_parameters)
     }
 
+    /// Sends a request to the service and returns the reader of the response.
     fn request(
         &mut self,
         write_mode: WriteMode,
@@ -347,6 +357,7 @@ impl Transport for SshTransport {
 mod tests {
     use super::*;
 
+    /// Covers the case: accept new setting does not weaken an explicit strict host.
     #[test]
     fn accept_new_setting_does_not_weaken_an_explicit_strict_host() {
         assert_eq!(

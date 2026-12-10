@@ -43,6 +43,7 @@ pub(crate) struct EnvToken {
 }
 
 impl std::fmt::Debug for EnvToken {
+    /// Writes the debug form of the value to the formatter without secrets.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EnvToken")
             .field("variable", &self.variable)
@@ -64,6 +65,7 @@ pub(crate) fn host_suffix(host: &str) -> String {
         .collect()
 }
 
+/// Returns the environment variable when it is not empty.
 fn non_empty(env: &dyn Fn(&str) -> Option<String>, name: &str) -> Option<String> {
     env(name).filter(|value| !value.is_empty())
 }
@@ -102,6 +104,7 @@ pub(crate) fn token(
     None
 }
 
+/// Returns the token of the provider for the host.
 fn provider_token(
     env: &dyn Fn(&str) -> Option<String>,
     host: &str,
@@ -153,6 +156,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    /// Builds an environment lookup from the variables.
     fn env(vars: &[(&str, &str)]) -> impl Fn(&str) -> Option<String> {
         let vars: HashMap<String, String> = vars
             .iter()
@@ -161,12 +165,14 @@ mod tests {
         move |name: &str| vars.get(name).cloned()
     }
 
+    /// Covers the case: builds host suffix from letters and digits.
     #[test]
     fn builds_host_suffix_from_letters_and_digits() {
         assert_eq!(host_suffix("github.com"), "GITHUB_COM");
         assert_eq!(host_suffix("git-01.example.org"), "GIT_01_EXAMPLE_ORG");
     }
 
+    /// Covers the case: host specific token precedes generic token.
     #[test]
     fn host_specific_token_precedes_generic_token() {
         let vars = env(&[
@@ -184,6 +190,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: username variables override known user.
     #[test]
     fn username_variables_override_known_user() {
         let vars = env(&[
@@ -205,6 +212,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: provider variables apply to their hosts only.
     #[test]
     fn provider_variables_apply_to_their_hosts_only() {
         let vars = env(&[("GITHUB_TOKEN", "gh"), ("GITLAB_TOKEN", "gl")]);
@@ -219,6 +227,7 @@ mod tests {
         assert!(token(&vars, "github.com", None, false).is_none());
     }
 
+    /// Covers the case: ci job token applies to the ci server.
     #[test]
     fn ci_job_token_applies_to_the_ci_server() {
         let vars = env(&[
@@ -233,6 +242,7 @@ mod tests {
         assert!(token(&vars, "other.example", None, true).is_none());
     }
 
+    /// Covers the case: empty variables are ignored.
     #[test]
     fn empty_variables_are_ignored() {
         let vars = env(&[("NURT_GIT_TOKEN_H", ""), ("NURT_GIT_TOKEN", "t")]);
@@ -242,6 +252,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: finds bearer token by host.
     #[test]
     fn finds_bearer_token_by_host() {
         let vars = env(&[
@@ -255,6 +266,7 @@ mod tests {
         assert_eq!(bearer(&vars, "x").map(|(_, t)| t), Some("b2".to_owned()));
     }
 
+    /// Covers the case: debug output hides the token.
     #[test]
     fn debug_output_hides_the_token() {
         let vars = env(&[("NURT_GIT_TOKEN", "hidden-value")]);

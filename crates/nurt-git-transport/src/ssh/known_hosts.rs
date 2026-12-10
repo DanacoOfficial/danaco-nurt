@@ -84,6 +84,7 @@ pub struct HostKeyAddition {
 ///     Ok(())
 /// }
 /// ```
+/// The example shows the use of `record_host_key`.
 pub fn record_host_key(tx: &mut dyn MutationTx, addition: &HostKeyAddition) -> Result<()> {
     reserve_host_key_file(tx, &addition.file)?.record(tx, std::slice::from_ref(addition))
 }
@@ -224,6 +225,7 @@ pub fn host_keys_plan(additions: &[HostKeyAddition]) -> Result<FilePlan> {
     Ok(plan)
 }
 
+/// Builds the target specification of the known hosts file.
 fn spec(path: AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path),
@@ -247,6 +249,7 @@ enum Hosts {
 }
 
 impl Hosts {
+    /// Returns whether the host name matches the entry.
     fn matches(&self, name: &str) -> bool {
         match self {
             Self::Patterns(patterns) => match_list(name, patterns.iter().map(String::as_str)),
@@ -350,6 +353,7 @@ impl KnownHosts {
     }
 }
 
+/// Parses the known hosts file into entries.
 fn parse(text: &str, file: &Path) -> Vec<Entry> {
     text.lines()
         .enumerate()
@@ -365,6 +369,7 @@ fn parse(text: &str, file: &Path) -> Vec<Entry> {
         .collect()
 }
 
+/// Parses the line of the known hosts file.
 fn parse_line(line: &str, location: Location) -> Option<Entry> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') {
@@ -391,6 +396,7 @@ fn parse_line(line: &str, location: Location) -> Option<Entry> {
     })
 }
 
+/// Parses the host field of the entry.
 fn parse_hosts(field: &str) -> Option<Hosts> {
     match field.strip_prefix("|1|") {
         Some(hashed) => {
@@ -430,10 +436,12 @@ fn hmac_sha1(key: &[u8], message: &[u8]) -> Vec<u8> {
     outer.finalize().to_vec()
 }
 
+/// Returns whether the two keys are the same.
 fn same_key(a: &PublicKey, b: &PublicKey) -> bool {
     a.key_data() == b.key_data()
 }
 
+/// Returns whether the two algorithms are of the same type.
 fn same_type(a: &Algorithm, b: &Algorithm) -> bool {
     match (a, b) {
         (Algorithm::Rsa { .. }, Algorithm::Rsa { .. }) => true,
@@ -516,6 +524,7 @@ impl HostKeyCheck {
         }
     }
 
+    /// Decides what to do with the key of an unknown host.
     fn unknown(&self, key: &PublicKey) -> Decision {
         let presented = fingerprint(key);
         let explicit = self.accept_fingerprint.as_deref() == Some(presented.as_str());
@@ -543,6 +552,7 @@ impl HostKeyCheck {
         Decision::Reject(self.unknown_error(&presented))
     }
 
+    /// Returns the addition of the host key to the known hosts file.
     fn addition(&self, key: &PublicKey, presented: &str) -> Result<Option<HostKeyAddition>> {
         let Some(file) = &self.record_file else {
             return Ok(None);
@@ -555,6 +565,7 @@ impl HostKeyCheck {
         }))
     }
 
+    /// Builds the error for the unknown host key.
     fn unknown_error(&self, presented: &str) -> Error {
         let mismatch = self.accept_fingerprint.is_some();
         let message = if mismatch {
@@ -585,6 +596,7 @@ impl HostKeyCheck {
         error
     }
 
+    /// Builds the error for the changed host key.
     fn changed(&self, key: &PublicKey, known: &[KnownKey]) -> Error {
         let mut error = Error::new(
             ErrorCode::GitHostKey,
@@ -608,6 +620,7 @@ impl HostKeyCheck {
         error
     }
 
+    /// Builds the error for the revoked host key.
     fn revoked(&self, key: &PublicKey, location: &Location) -> Error {
         Error::new(
             ErrorCode::GitHostKey,
@@ -628,6 +641,7 @@ mod tests {
     use super::*;
     use russh::keys::PrivateKey;
 
+    /// Builds the public key of the seed for the tests.
     fn key(seed: u8) -> PublicKey {
         let private = PrivateKey::from(russh::keys::ssh_key::private::Ed25519Keypair::from_seed(
             &[seed; 32],
@@ -635,16 +649,19 @@ mod tests {
         private.public_key().clone()
     }
 
+    /// Parses the known hosts text for the tests.
     fn known(text: &str) -> KnownHosts {
         KnownHosts {
             entries: parse(text, Path::new("/home/user/.ssh/known_hosts")),
         }
     }
 
+    /// Builds the known hosts line of the name and the seed key.
     fn line(name: &str, seed: u8) -> String {
         host_line(name, &key(seed)).unwrap()
     }
 
+    /// Builds the host key check with the known hosts and the policy.
     fn check(known: KnownHosts, policy: Policy) -> HostKeyCheck {
         HostKeyCheck {
             host: "example.com".into(),
@@ -660,6 +677,7 @@ mod tests {
         }
     }
 
+    /// Builds the addition of the line to the file.
     fn addition(file: &Path, line: &str) -> HostKeyAddition {
         HostKeyAddition {
             file: file.to_path_buf(),
@@ -669,6 +687,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reserved file takes keys after other changes.
     #[test]
     fn reserved_file_takes_keys_after_other_changes() {
         use crate::send_pack::testing::RecordingTx;
@@ -705,6 +724,7 @@ mod tests {
         reservation.record(&mut tx, &[]).unwrap();
     }
 
+    /// Covers the case: plan appends keys to one file with its directories.
     #[test]
     fn plan_appends_keys_to_one_file_with_its_directories() {
         use crate::send_pack::testing::RecordingTx;
@@ -727,6 +747,7 @@ mod tests {
         assert!(host_keys_plan(&[]).unwrap().is_empty());
     }
 
+    /// Covers the case: hmac sha1 matches rfc 2202 vectors.
     #[test]
     fn hmac_sha1_matches_rfc_2202_vectors() {
         let digest = hmac_sha1(&[0x0b; 20], b"Hi There");
@@ -744,12 +765,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: plain entry is trusted.
     #[test]
     fn plain_entry_is_trusted() {
         let known = known(&format!("{}\n", line("example.com", 1)));
         assert_eq!(known.check("EXAMPLE.com", &key(1)), Verdict::Trusted);
     }
 
+    /// Covers the case: pattern list with negation.
     #[test]
     fn pattern_list_with_negation() {
         let known = known(&format!(
@@ -760,6 +783,7 @@ mod tests {
         assert_eq!(known.check("build.example.com", &key(1)), Verdict::Unknown);
     }
 
+    /// Covers the case: non default port uses bracket form.
     #[test]
     fn non_default_port_uses_bracket_form() {
         let known = known(&format!("{}\n", line("[example.com]:2222", 1)));
@@ -767,6 +791,7 @@ mod tests {
         assert_eq!(known.check("example.com", &key(1)), Verdict::Unknown);
     }
 
+    /// Covers the case: hashed entry is matched.
     #[test]
     fn hashed_entry_is_matched() {
         let salt = [7u8; 20];
@@ -782,6 +807,7 @@ mod tests {
         assert_eq!(known.check("example.org", &key(1)), Verdict::Unknown);
     }
 
+    /// Covers the case: different key of same type is a change.
     #[test]
     fn different_key_of_same_type_is_a_change() {
         let known = known(&format!("# comment\n\n{}\n", line("example.com", 1)));
@@ -795,6 +821,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: revoked key is refused even when listed.
     #[test]
     fn revoked_key_is_refused_even_when_listed() {
         let text = format!(
@@ -808,12 +835,14 @@ mod tests {
         ));
     }
 
+    /// Covers the case: certificate authority lines do not trust keys.
     #[test]
     fn certificate_authority_lines_do_not_trust_keys() {
         let text = format!("@cert-authority * {}\n", &line("x", 1)[2..]);
         assert_eq!(known(&text).check("example.com", &key(1)), Verdict::Unknown);
     }
 
+    /// Covers the case: malformed lines are skipped.
     #[test]
     fn malformed_lines_are_skipped() {
         let text = format!(
@@ -823,6 +852,7 @@ mod tests {
         assert_eq!(known(&text).check("example.com", &key(1)), Verdict::Trusted);
     }
 
+    /// Covers the case: algorithms of known keys are listed once.
     #[test]
     fn algorithms_of_known_keys_are_listed_once() {
         let text = format!("{}\n{}\n", line("example.com", 1), line("example.com", 2));
@@ -833,6 +863,7 @@ mod tests {
         assert!(known(&text).algorithms_for("other").is_empty());
     }
 
+    /// Covers the case: load reads several files and skips missing ones.
     #[test]
     fn load_reads_several_files_and_skips_missing_ones() {
         let dir = tempfile::tempdir().unwrap();
@@ -842,6 +873,7 @@ mod tests {
         assert_eq!(known.check("one", &key(1)), Verdict::Trusted);
     }
 
+    /// Covers the case: strict policy refuses unknown host with fingerprint fix.
     #[test]
     fn strict_policy_refuses_unknown_host_with_fingerprint_fix() {
         let decision = check(KnownHosts::default(), Policy::Strict).decide(&key(1));
@@ -860,6 +892,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: accept new refuses a key that differs from the accepted fingerprint.
     #[test]
     fn accept_new_refuses_a_key_that_differs_from_the_accepted_fingerprint() {
         let mut pinned = check(KnownHosts::default(), Policy::AcceptNew);
@@ -882,6 +915,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: accept new records unknown host.
     #[test]
     fn accept_new_records_unknown_host() {
         let decision = check(KnownHosts::default(), Policy::AcceptNew).decide(&key(1));
@@ -897,6 +931,7 @@ mod tests {
         assert_eq!(addition.fingerprint, fingerprint(&key(1)));
     }
 
+    /// Covers the case: explicit fingerprint accepts only that key.
     #[test]
     fn explicit_fingerprint_accepts_only_that_key() {
         let mut check = check(KnownHosts::default(), Policy::Strict);
@@ -917,6 +952,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changed key is refused whatever the policy.
     #[test]
     fn changed_key_is_refused_whatever_the_policy() {
         let known = known(&format!("{}\n", line("example.com", 1)));
@@ -930,6 +966,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: off policy accepts with notice.
     #[test]
     fn off_policy_accepts_with_notice() {
         let decision = check(KnownHosts::default(), Policy::Off).decide(&key(1));
@@ -942,6 +979,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: off policy refuses a key that differs from the accepted fingerprint.
     #[test]
     fn off_policy_refuses_a_key_that_differs_from_the_accepted_fingerprint() {
         let mut pinned = check(KnownHosts::default(), Policy::Off);
@@ -955,6 +993,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: revoked decision is an error.
     #[test]
     fn revoked_decision_is_an_error() {
         let text = format!("@revoked example.com {}\n", &line("x", 1)[2..]);

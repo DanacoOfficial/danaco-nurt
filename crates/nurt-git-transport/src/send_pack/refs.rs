@@ -64,6 +64,7 @@ impl LogPolicy {
         }
     }
 
+    /// Returns whether the reference log is created for the name.
     fn creates_log_for(self, name: &[u8]) -> bool {
         match self {
             Self::Existing => false,
@@ -92,6 +93,7 @@ pub struct Identity {
 }
 
 impl Identity {
+    /// Returns the signature line of the log entry.
     fn signature(&self) -> Vec<u8> {
         let sign = if self.offset < 0 { '-' } else { '+' };
         let minutes = self.offset.unsigned_abs() / 60;
@@ -228,6 +230,7 @@ pub fn plan_ref_edits_in(
     Ok(())
 }
 
+/// Adds the check of the current value of the reference to the plan.
 fn add_value_check(git_dir: &Path, edit: &RefEdit, plan: &mut FilePlan) {
     let git_dir = git_dir.to_path_buf();
     let name = edit.name.clone();
@@ -251,6 +254,7 @@ fn add_value_check(git_dir: &Path, edit: &RefEdit, plan: &mut FilePlan) {
     }));
 }
 
+/// Appends the line to the log of the reference.
 fn append_log(
     git_dir: &Path,
     name: &[u8],
@@ -275,11 +279,13 @@ pub fn ref_path(git_dir: &Path, name: &[u8]) -> Result<PathBuf> {
     Ok(join_name(git_dir, name))
 }
 
+/// Returns the path of the log of the reference.
 fn log_path(git_dir: &Path, name: &[u8]) -> Result<PathBuf> {
     validate_name(name)?;
     Ok(join_name(&git_dir.join("logs"), name))
 }
 
+/// Joins the reference name to the base path.
 fn join_name(base: &Path, name: &[u8]) -> PathBuf {
     let mut path = base.to_path_buf();
     for component in name.split_str(b"/") {
@@ -314,6 +320,7 @@ pub fn validate_name(name: &[u8]) -> Result<()> {
     }
 }
 
+/// Parses the content of a loose reference.
 fn parse_loose(name: &[u8], bytes: &[u8]) -> Result<ObjectId> {
     let text = bytes.trim();
     ObjectId::from_hex(text).map_err(|_| {
@@ -328,6 +335,7 @@ fn parse_loose(name: &[u8], bytes: &[u8]) -> Result<ObjectId> {
     })
 }
 
+/// Returns the value of the reference from the packed references.
 fn packed_value(git_dir: &Path, name: &[u8]) -> Result<Option<ObjectId>> {
     let packed = git_dir.join(PACKED_REFS);
     let bytes = match std::fs::read(&packed) {
@@ -345,6 +353,7 @@ fn packed_value(git_dir: &Path, name: &[u8]) -> Result<Option<ObjectId>> {
     }))
 }
 
+/// Returns the packed references without the removed names.
 fn without_packed(bytes: &[u8], names: &[BString]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut skip_peeled = false;
@@ -366,6 +375,7 @@ fn without_packed(bytes: &[u8], names: &[BString]) -> Vec<u8> {
     out
 }
 
+/// Returns the branch that HEAD points to.
 fn symbolic_head(git_dir: &Path) -> Option<BString> {
     let bytes = std::fs::read(git_dir.join("HEAD")).ok()?;
     bytes
@@ -380,6 +390,7 @@ pub fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
 }
 
+/// Returns whether the error means that the file is absent.
 fn is_absent(error: &std::io::Error) -> bool {
     matches!(
         error.kind(),
@@ -387,6 +398,7 @@ fn is_absent(error: &std::io::Error) -> bool {
     )
 }
 
+/// Builds the error for the failed read of the path.
 fn read_error(path: &Path, error: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -403,10 +415,12 @@ mod tests {
     const A: &str = "1111111111111111111111111111111111111111";
     const B: &str = "2222222222222222222222222222222222222222";
 
+    /// Parses the object identifier from the hexadecimal text for the tests.
     fn id(hex: &str) -> ObjectId {
         ObjectId::from_hex(hex.as_bytes()).unwrap()
     }
 
+    /// Builds the identity for the tests.
     fn identity() -> Identity {
         Identity {
             name: "Ada".into(),
@@ -416,6 +430,7 @@ mod tests {
         }
     }
 
+    /// Creates a temporary git directory for the tests.
     fn git_dir() -> (tempfile::TempDir, PathBuf) {
         let dir = tempfile::tempdir().unwrap();
         let git = dir.path().join(".git");
@@ -424,6 +439,7 @@ mod tests {
         (dir, git)
     }
 
+    /// Covers the case: formats reflog lines like git.
     #[test]
     fn formats_reflog_lines_like_git() {
         let line = identity().reflog_line(id(A), id(B), "update by push");
@@ -434,6 +450,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: creates updates and undoes a branch with head log.
     #[test]
     fn creates_updates_and_undoes_a_branch_with_head_log() {
         let (_dir, git) = git_dir();
@@ -455,6 +472,7 @@ mod tests {
         assert!(!git.join("logs").exists());
     }
 
+    /// Covers the case: skips logs for bare policy and deletes packed refs.
     #[test]
     fn skips_logs_for_bare_policy_and_deletes_packed_refs() {
         let (_dir, git) = git_dir();
@@ -503,6 +521,7 @@ mod tests {
         assert_eq!(read_ref(&git, b"refs/heads/topic").unwrap(), Some(id(A)));
     }
 
+    /// Covers the case: detects a reference changed after planning.
     #[test]
     fn detects_a_reference_changed_after_planning() {
         let (_dir, git) = git_dir();
@@ -522,6 +541,7 @@ mod tests {
         assert_eq!(read_ref(&git, b"refs/heads/main").unwrap(), Some(id(B)));
     }
 
+    /// Covers the case: rejects invalid and symbolic references.
     #[test]
     fn rejects_invalid_and_symbolic_references() {
         let (_dir, git) = git_dir();
@@ -542,6 +562,7 @@ mod tests {
         assert!(validate_name(b"HEAD").is_ok());
     }
 
+    /// Covers the case: a new reference of a sha256 repository logs a null id of the same width.
     #[test]
     fn a_new_reference_of_a_sha256_repository_logs_a_null_id_of_the_same_width() {
         let (_dir, git) = git_dir();
@@ -563,6 +584,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads the log policy from configuration.
     #[test]
     fn reads_the_log_policy_from_configuration() {
         let dir = tempfile::tempdir().unwrap();

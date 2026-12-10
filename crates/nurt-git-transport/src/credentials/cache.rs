@@ -106,6 +106,7 @@ mod tests {
     use super::*;
     use std::os::unix::net::UnixListener;
 
+    /// Covers the case: prefers option then legacy directory then xdg cache.
     #[test]
     fn prefers_option_then_legacy_directory_then_xdg_cache() {
         let home = tempfile::tempdir().expect("temporary directory");
@@ -125,6 +126,7 @@ mod tests {
         assert_eq!(socket_path(None, None, None), None);
     }
 
+    /// Covers the case: exchanges a request with the daemon.
     #[test]
     fn exchanges_a_request_with_the_daemon() {
         let dir = tempfile::tempdir().expect("temporary directory");
@@ -154,6 +156,7 @@ mod tests {
     struct Dripping;
 
     impl Read for Dripping {
+        /// Reads from the socket after a delay.
         fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
             std::thread::sleep(Duration::from_millis(20));
             buffer[0] = b'x';
@@ -161,6 +164,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: oversized answer is refused.
     #[test]
     fn oversized_answer_is_refused() {
         let mut source = io::Cursor::new(vec![b'x'; 100]);
@@ -173,12 +177,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: answer that never ends times out.
     #[test]
     fn answer_that_never_ends_times_out() {
         let error = read_answer(&mut Dripping, usize::MAX, Duration::from_millis(100)).unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
     }
 
+    /// Covers the case: missing daemon is an error.
     #[test]
     fn missing_daemon_is_an_error() {
         let dir = tempfile::tempdir().expect("temporary directory");

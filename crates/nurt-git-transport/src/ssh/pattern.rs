@@ -65,6 +65,7 @@ pub(crate) fn match_list<'a>(text: &str, patterns: impl IntoIterator<Item = &'a 
 mod tests {
     use super::*;
 
+    /// Covers the case: star matches any sequence.
     #[test]
     fn star_matches_any_sequence() {
         assert!(wildcard_match("*.example.com", "git.example.com"));
@@ -73,6 +74,7 @@ mod tests {
         assert!(!wildcard_match("*.example.com", "example.org"));
     }
 
+    /// Covers the case: question mark matches one character.
     #[test]
     fn question_mark_matches_one_character() {
         assert!(wildcard_match("host?", "host1"));
@@ -80,11 +82,13 @@ mod tests {
         assert!(!wildcard_match("host?", "host12"));
     }
 
+    /// Covers the case: matching ignores ascii case.
     #[test]
     fn matching_ignores_ascii_case() {
         assert!(wildcard_match("GitHub.com", "github.COM"));
     }
 
+    /// Covers the case: bracketed port form is literal.
     #[test]
     fn bracketed_port_form_is_literal() {
         assert!(wildcard_match(
@@ -97,6 +101,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: negated pattern excludes a match.
     #[test]
     fn negated_pattern_excludes_a_match() {
         assert!(match_list("a.example.com", ["*.example.com"]));

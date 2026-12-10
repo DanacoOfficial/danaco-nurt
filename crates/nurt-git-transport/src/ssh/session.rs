@@ -163,6 +163,7 @@ impl Runtime {
 }
 
 impl Drop for Runtime {
+    /// Stops the session when it is dropped.
     fn drop(&mut self) {
         if let Some(stop) = self.stop.take() {
             stop.send(()).ok();
@@ -173,6 +174,7 @@ impl Drop for Runtime {
     }
 }
 
+/// Builds the error for the failed runtime.
 fn runtime_error(err: &std::io::Error) -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -189,6 +191,7 @@ pub(crate) struct ClientHandler {
 impl client::Handler for ClientHandler {
     type Error = russh::Error;
 
+    /// Checks the key of the server.
     async fn check_server_key(
         &mut self,
         key: &PublicKeyOrCertificate,
@@ -279,6 +282,7 @@ fn settle_hop<T, E>(
     }
 }
 
+/// Opens the connection to the hop.
 async fn open_hop(
     hop: &HopPlan,
     previous: Option<&SessionHandle>,
@@ -311,6 +315,7 @@ async fn open_hop(
     connected.map_err(|err| network_error(&hop.config, &err.to_string()))
 }
 
+/// Builds the client configuration of the hop.
 fn client_config(hop: &HopPlan) -> Arc<client::Config> {
     let known = hop.check.known.algorithms_for(&hop.check.name);
     let preferred = Preferred {
@@ -360,10 +365,12 @@ pub(crate) fn host_key_algorithms(spec: Option<&str>, known: &[Algorithm]) -> Ve
     first
 }
 
+/// Returns whether the algorithm is RSA.
 fn is_rsa(algorithm: &Algorithm) -> bool {
     matches!(algorithm, Algorithm::Rsa { .. })
 }
 
+/// Applies the algorithm filter of the specification to the defaults.
 fn apply_algorithm_filter(defaults: Vec<Algorithm>, spec: &str) -> Vec<Algorithm> {
     let names = |text: &str| -> Vec<Algorithm> {
         text.split(',')
@@ -418,6 +425,7 @@ async fn rsa_hash(
     }
 }
 
+/// Returns whether the configuration allows RSA with SHA-1.
 fn allows_sha1_rsa(config: &HostConfig) -> bool {
     config.pubkey_algorithms.as_deref().is_some_and(|spec| {
         spec.trim_start_matches(['+', '^'])
@@ -432,6 +440,7 @@ struct Attempts {
     publickey_refused: bool,
 }
 
+/// Authenticates the session with the identities.
 async fn authenticate(
     handle: &mut SessionHandle,
     config: &HostConfig,
@@ -482,6 +491,7 @@ async fn authenticate(
     Err(auth_error(config, &identities, &attempts))
 }
 
+/// Offers the credential to the server.
 async fn offer(
     handle: &mut SessionHandle,
     user: &str,
@@ -504,6 +514,7 @@ async fn offer(
     }
 }
 
+/// Builds the error for the failed authentication.
 fn auth_error(config: &HostConfig, identities: &Identities, attempts: &Attempts) -> Error {
     let account = format!("{}@{}", config.user, config.original_host);
     let mut error = if attempts.publickey_refused {
@@ -549,6 +560,7 @@ fn auth_error(config: &HostConfig, identities: &Identities, attempts: &Attempts)
     error.with_help("git.ssh")
 }
 
+/// Builds the error for the failed network connection.
 fn network_error(config: &HostConfig, reason: &str) -> Error {
     Error::new(
         ErrorCode::Network,
@@ -560,6 +572,7 @@ fn network_error(config: &HostConfig, reason: &str) -> Error {
     .with_problem("ssh_connect")
 }
 
+/// Builds the error for the host key that was not checked.
 fn unchecked_host_key_error(check: &HostKeyCheck) -> Error {
     Error::new(
         ErrorCode::GitHostKey,
@@ -572,6 +585,7 @@ fn unchecked_host_key_error(check: &HostKeyCheck) -> Error {
     .with_help("git.ssh")
 }
 
+/// Builds the error for the connection timeout.
 fn connect_timeout_error(config: &HostConfig, timeout: Duration) -> Error {
     Error::new(
         ErrorCode::Timeout,
@@ -589,6 +603,7 @@ fn connect_timeout_error(config: &HostConfig, timeout: Duration) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: a connection without a host key decision is refused.
     #[test]
     fn a_connection_without_a_host_key_decision_is_refused() {
         use super::super::config::tests_support::host_config;
@@ -620,6 +635,7 @@ mod tests {
         assert!(addition.is_none() && notice.is_none());
     }
 
+    /// Covers the case: defaults exclude sha1 rsa host keys.
     #[test]
     fn defaults_exclude_sha1_rsa_host_keys() {
         let list = host_key_algorithms(None, &[]);
@@ -630,6 +646,7 @@ mod tests {
         }));
     }
 
+    /// Covers the case: known algorithms are preferred.
     #[test]
     fn known_algorithms_are_preferred() {
         let list = host_key_algorithms(None, &[Algorithm::Rsa { hash: None }]);
@@ -638,6 +655,7 @@ mod tests {
         assert_eq!(list[2], Algorithm::Ed25519);
     }
 
+    /// Covers the case: filter appends removes prepends and replaces.
     #[test]
     fn filter_appends_removes_prepends_and_replaces() {
         let appended = host_key_algorithms(Some("+ssh-rsa"), &[]);
@@ -668,6 +686,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: runtime runs futures and honours cancellation.
     #[test]
     fn runtime_runs_futures_and_honours_cancellation() {
         let runtime = Runtime::start().unwrap();
@@ -691,6 +710,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Cancelled);
     }
 
+    /// Covers the case: runtime stops at the deadline.
     #[test]
     fn runtime_stops_at_the_deadline() {
         let runtime = Runtime::start().unwrap();
@@ -710,6 +730,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Timeout);
     }
 
+    /// Covers the case: sha1 rsa needs explicit algorithm.
     #[test]
     fn sha1_rsa_needs_explicit_algorithm() {
         let mut config = crate::ssh::config::tests_support::host_config("example.com");

@@ -24,10 +24,12 @@ pub(crate) const UNSUPPORTED_FORMAT: &str = "unsupported_format";
 pub(crate) const PROGRAM_UNAVAILABLE: &str = "program_unavailable";
 pub(crate) const PROGRAM_FAILED: &str = "program_failed";
 
+/// Builds the signing error with the problem and the message.
 pub(crate) fn sign_error(problem: &str, message: impl Into<String>) -> Error {
     Error::new(ErrorCode::GitSign, message).with_problem(problem)
 }
 
+/// Builds the error for the unsupported signature format.
 pub(crate) fn unsupported_format(format: SignatureFormat) -> Error {
     sign_error(
         UNSUPPORTED_FORMAT,
@@ -38,30 +40,37 @@ pub(crate) fn unsupported_format(format: SignatureFormat) -> Error {
     .with_detail("format", Value::String(format.as_str().to_owned()))
 }
 
+/// Builds the error for the missing signing key.
 pub(crate) fn no_key(message: impl Into<String>) -> Error {
     sign_error(NO_KEY, message)
 }
 
+/// Builds the error for the unavailable agent.
 pub(crate) fn agent_unavailable(message: impl Into<String>) -> Error {
     sign_error(AGENT_UNAVAILABLE, message)
 }
 
+/// Builds the error for the unavailable signing program.
 pub(crate) fn program_unavailable(message: impl Into<String>) -> Error {
     sign_error(PROGRAM_UNAVAILABLE, message)
 }
 
+/// Builds the error for the failed signing program.
 pub(crate) fn program_failed(message: impl Into<String>) -> Error {
     sign_error(PROGRAM_FAILED, message)
 }
 
+/// Builds the error for the locked key.
 pub(crate) fn key_locked(message: impl Into<String>) -> Error {
     sign_error(KEY_LOCKED, message)
 }
 
+/// Adds the path to the error as a detail.
 pub(crate) fn with_path(error: Error, name: &str, path: &Path) -> Error {
     error.with_detail(name, Value::String(path.display().to_string()))
 }
 
+/// Builds the error for the failed access to the path.
 pub(crate) fn io_error(path: &Path, source: &std::io::Error) -> Error {
     let code = match source.kind() {
         std::io::ErrorKind::PermissionDenied => ErrorCode::Permission,
@@ -72,6 +81,7 @@ pub(crate) fn io_error(path: &Path, source: &std::io::Error) -> Error {
         .with_detail("path", Value::String(path.display().to_string()))
 }
 
+/// Returns whether the error describes the problem.
 pub(crate) fn is_problem(error: &Error, problem: &str) -> bool {
     error.code() == ErrorCode::GitSign && error.data().problem.as_deref() == Some(problem)
 }

@@ -73,6 +73,7 @@ impl BearerToken {
 }
 
 impl fmt::Debug for BearerToken {
+    /// Writes the redacted form of the token to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("BearerToken(<redacted>)")
     }
@@ -126,6 +127,7 @@ pub struct HttpSettings {
 /// The extra headers may carry credentials, so only their number is shown, and
 /// the user name and password of the proxy address are removed.
 impl fmt::Debug for HttpSettings {
+    /// Writes the debug form of the settings to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HttpSettings")
             .field("extra_headers", &self.extra_headers.len())
@@ -146,6 +148,7 @@ impl fmt::Debug for HttpSettings {
 }
 
 impl Default for HttpSettings {
+    /// Returns the default HTTP settings.
     fn default() -> Self {
         Self {
             extra_headers: Vec::new(),
@@ -192,6 +195,7 @@ impl HttpSections<'_> {
     }
 }
 
+/// Parses the boolean value of the configuration.
 fn parse_bool(value: &str) -> Option<bool> {
     match value.trim().to_ascii_lowercase().as_str() {
         "" | "true" | "yes" | "on" | "1" => Some(true),
@@ -200,6 +204,7 @@ fn parse_bool(value: &str) -> Option<bool> {
     }
 }
 
+/// Parses the size with an optional unit suffix.
 fn parse_size(value: &str) -> Option<u64> {
     let value = value.trim();
     let (digits, factor) = match value.chars().last().map(|c| c.to_ascii_lowercase()) {
@@ -211,6 +216,7 @@ fn parse_size(value: &str) -> Option<u64> {
     digits.parse::<u64>().ok()?.checked_mul(factor)
 }
 
+/// Builds the failure for the invalid configuration value.
 fn invalid(url: &str, key: &str, value: &str) -> NetworkFailure {
     NetworkFailure::new(
         NetworkProblem::Connect,
@@ -219,6 +225,7 @@ fn invalid(url: &str, key: &str, value: &str) -> NetworkFailure {
     )
 }
 
+/// Adds the scheme to the proxy address when it is missing.
 fn normalize_proxy(proxy: &str) -> String {
     if proxy.contains("://") {
         proxy.to_owned()
@@ -273,6 +280,7 @@ impl HttpSettings {
     /// assert_eq!(settings.post_buffer, 2 * 1024 * 1024);
     /// assert!(!settings.ssl_verify);
     /// ```
+    /// The example shows the use of `resolve`.
     pub fn resolve(
         config: &gix::config::File,
         url: &str,
@@ -294,6 +302,7 @@ impl HttpSettings {
         Ok(settings)
     }
 
+    /// Applies the redirect and limit settings of the sections.
     fn apply_redirects_and_limits(
         &mut self,
         sections: &HttpSections<'_>,
@@ -332,6 +341,7 @@ impl HttpSettings {
         Ok(())
     }
 
+    /// Applies the TLS settings of the sections.
     fn apply_tls(
         &mut self,
         sections: &HttpSections<'_>,
@@ -359,6 +369,7 @@ impl HttpSettings {
         Ok(())
     }
 
+    /// Applies the proxy settings of the configuration.
     fn apply_proxy(
         &mut self,
         config: &gix::config::File,
@@ -415,6 +426,7 @@ impl HttpSettings {
         Ok(())
     }
 
+    /// Records the unsupported keys that are set in the sections.
     fn note_unsupported(&mut self, sections: &HttpSections<'_>) {
         for key in UNSUPPORTED_KEYS {
             if sections.value(key).is_some() {
@@ -434,6 +446,7 @@ impl HttpSettings {
     }
 }
 
+/// Returns the host of the URL.
 fn host_of(url: &str) -> String {
     url::Url::parse(url)
         .ok()
@@ -446,6 +459,7 @@ mod tests {
     use super::*;
     use std::collections::HashMap;
 
+    /// Resolves the HTTP settings of the URL from the configuration text.
     fn resolve(
         config: &str,
         url: &str,
@@ -460,6 +474,7 @@ mod tests {
         HttpSettings::resolve(&config, url, remote, &|name| env.get(name).cloned())
     }
 
+    /// Covers the case: uses defaults without configuration.
     #[test]
     fn uses_defaults_without_configuration() {
         let settings = resolve("", "https://h/r", None, &[]).expect("defaults");
@@ -469,6 +484,7 @@ mod tests {
         assert_eq!(settings.follow_redirects, FollowRedirects::Initial);
     }
 
+    /// Covers the case: most specific url section wins.
     #[test]
     fn most_specific_url_section_wins() {
         let config = "[http]\n\tproxy = global:1\n[http \"https://h\"]\n\tproxy = host:2\n[http \"https://h/org\"]\n\tproxy = org:3\n[http \"https://other\"]\n\tproxy = other:4\n";
@@ -478,6 +494,7 @@ mod tests {
         assert_eq!(settings.proxy.as_deref(), Some("http://host:2"));
     }
 
+    /// Covers the case: remote proxy precedes http proxy and empty disables.
     #[test]
     fn remote_proxy_precedes_http_proxy_and_empty_disables() {
         let config = "[http]\n\tproxy = http://p:1\n[remote \"origin\"]\n\tproxy = http://r:2\n";
@@ -493,6 +510,7 @@ mod tests {
         assert_eq!(settings.proxy, None);
     }
 
+    /// Covers the case: environment proxy respects scheme and no proxy.
     #[test]
     fn environment_proxy_respects_scheme_and_no_proxy() {
         let env = [
@@ -541,6 +559,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects unsupported proxy authentication.
     #[test]
     fn rejects_unsupported_proxy_authentication() {
         let error = resolve(
@@ -553,6 +572,7 @@ mod tests {
         assert_eq!(error.map(|e| e.problem()), Some(NetworkProblem::Proxy));
     }
 
+    /// Covers the case: collects extra headers and empty value clears.
     #[test]
     fn collects_extra_headers_and_empty_value_clears() {
         let config = "[http]\n\textraHeader = A: 1\n\textraHeader =\n\textraHeader = B: 2\n[http \"https://h\"]\n\textraHeader = C: 3\n[http \"https://x\"]\n\textraHeader = D: 4\n";
@@ -560,6 +580,7 @@ mod tests {
         assert_eq!(settings.extra_headers, ["B: 2", "C: 3"]);
     }
 
+    /// Covers the case: environment overrides tls and speed options.
     #[test]
     fn environment_overrides_tls_and_speed_options() {
         let config = "[http]\n\tsslCAInfo = /c.pem\n\tlowSpeedLimit = 10\n\tlowSpeedTime = 20\n";
@@ -578,6 +599,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses redirect policy and reports invalid values.
     #[test]
     fn parses_redirect_policy_and_reports_invalid_values() {
         let all = resolve(
@@ -608,6 +630,7 @@ mod tests {
         assert!(resolve("[http]\n\tpostBuffer = lots\n", "https://h/r", None, &[]).is_err());
     }
 
+    /// Covers the case: reports options without effect.
     #[test]
     fn reports_options_without_effect() {
         let settings = resolve(
@@ -628,6 +651,7 @@ mod tests {
         assert_eq!(keys, ["http.sslCert", "http.version"]);
     }
 
+    /// Covers the case: bearer token is hidden from debug.
     #[test]
     fn bearer_token_is_hidden_from_debug() {
         let token = BearerToken::new("secret");
@@ -635,6 +659,7 @@ mod tests {
         assert_eq!(token.expose(), "secret");
     }
 
+    /// Covers the case: debug output hides header values and proxy credentials.
     #[test]
     fn debug_output_hides_header_values_and_proxy_credentials() {
         let settings = HttpSettings {
@@ -647,6 +672,7 @@ mod tests {
         assert!(text.contains("proxy.example:3128"));
     }
 
+    /// Covers the case: matches hosts against no proxy lists.
     #[test]
     fn matches_hosts_against_no_proxy_lists() {
         assert!(no_proxy_matches(
@@ -659,6 +685,7 @@ mod tests {
         assert!(!no_proxy_matches("", "example.com"));
     }
 
+    /// Covers the case: parses sizes with suffixes.
     #[test]
     fn parses_sizes_with_suffixes() {
         assert_eq!(parse_size("3k"), Some(3072));

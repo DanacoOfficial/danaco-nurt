@@ -26,6 +26,7 @@ use super::Query;
 /// Status of the Security framework for a missing item.
 const ITEM_NOT_FOUND: i32 = -25300;
 
+/// Returns the keychain protocol of the query.
 fn protocol(query: &Query) -> SecProtocolType {
     if query.protocol == "http" {
         SecProtocolType::HTTP

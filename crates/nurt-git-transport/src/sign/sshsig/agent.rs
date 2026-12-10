@@ -69,6 +69,7 @@ pub(super) fn sign(socket: &Path, public: &PublicKey, data: &[u8]) -> Result<Sig
     }
 }
 
+/// Builds the error for the unavailable agent socket.
 fn unavailable(socket: &Path, detail: &str) -> Error {
     with_path(
         agent_unavailable(format!(
@@ -89,6 +90,7 @@ fn sign_flags(algorithm: &Algorithm) -> u32 {
     }
 }
 
+/// Builds the sign request for the agent.
 fn sign_request(blob: &[u8], data: &[u8], flags: u32) -> Result<Vec<u8>> {
     let mut body = vec![SSH_AGENTC_SIGN_REQUEST];
     put_string(&mut body, blob)?;
@@ -97,6 +99,7 @@ fn sign_request(blob: &[u8], data: &[u8], flags: u32) -> Result<Vec<u8>> {
     Ok(body)
 }
 
+/// Appends the length prefixed string to the output.
 fn put_string(out: &mut Vec<u8>, value: &[u8]) -> Result<()> {
     let length = u32::try_from(value.len()).map_err(|_| {
         sign_error(
@@ -117,6 +120,7 @@ fn get_string(bytes: &[u8]) -> Option<(&[u8], &[u8])> {
     Some((bytes.get(LENGTH_LEN..end)?, bytes.get(end..)?))
 }
 
+/// Decodes the signature of the agent response.
 fn decode_signature(body: &[u8]) -> Option<Signature> {
     let (mut blob, _) = get_string(body)?;
     Signature::decode(&mut blob).ok()
@@ -142,6 +146,7 @@ fn exchange(stream: &mut (impl Read + Write), body: &[u8]) -> std::io::Result<Ve
     Ok(answer)
 }
 
+/// Connects to the socket of the agent.
 #[cfg(unix)]
 fn connect(path: &Path) -> std::io::Result<std::os::unix::net::UnixStream> {
     let stream = std::os::unix::net::UnixStream::connect(path)?;
@@ -211,6 +216,7 @@ mod tests {
 
     const CREATED: i64 = 1_767_225_600;
 
+    /// Returns the signature used by the tests.
     fn fixture_signature() -> Vec<u8> {
         private_key()
             .sign(NAMESPACE, HashAlg::Sha512, PAYLOAD)
@@ -220,6 +226,7 @@ mod tests {
             .expect("encode")
     }
 
+    /// Covers the case: signs public key literal through agent like ssh keygen.
     #[test]
     fn signs_public_key_literal_through_agent_like_ssh_keygen() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -249,6 +256,7 @@ mod tests {
         assert_eq!(flags, [0, 0, 0, 0]);
     }
 
+    /// Covers the case: rejects agent signature that does not verify.
     #[test]
     fn rejects_agent_signature_that_does_not_verify() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -268,6 +276,7 @@ mod tests {
         agent.join().expect("agent");
     }
 
+    /// Covers the case: reports agent failure as missing key.
     #[test]
     fn reports_agent_failure_as_missing_key() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -278,6 +287,7 @@ mod tests {
         agent.join().expect("agent");
     }
 
+    /// Covers the case: reports unexpected and undecodable answers as unavailable.
     #[test]
     fn reports_unexpected_and_undecodable_answers_as_unavailable() {
         for answer in [vec![99_u8], mock::sign_response(b"\x00\x00\x00\x05bogus")] {
@@ -290,6 +300,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports missing socket as unavailable.
     #[test]
     fn reports_missing_socket_as_unavailable() {
         let dir = tempfile::tempdir().expect("tempdir");
@@ -310,21 +321,25 @@ mod tests {
     }
 
     impl Read for Duplex {
+        /// Reads the input of the test stream.
         fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
             self.input.read(buf)
         }
     }
 
     impl Write for Duplex {
+        /// Writes the output of the test stream.
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             self.output.write(buf)
         }
 
+        /// Flushes the test stream, which has no effect.
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
 
+    /// Covers the case: rejects answer longer than protocol limit.
     #[test]
     fn rejects_answer_longer_than_protocol_limit() {
         let oversized = u32::try_from(MAX_MESSAGE_LEN + 1)
@@ -346,6 +361,7 @@ mod tests {
         assert_eq!(error.kind(), std::io::ErrorKind::UnexpectedEof);
     }
 
+    /// Covers the case: requests sha2 512 for rsa keys only.
     #[test]
     fn requests_sha2_512_for_rsa_keys_only() {
         assert_eq!(
@@ -355,6 +371,7 @@ mod tests {
         assert_eq!(sign_flags(&Algorithm::Ed25519), 0);
     }
 
+    /// Covers the case: splits ssh strings and rejects truncated ones.
     #[test]
     fn splits_ssh_strings_and_rejects_truncated_ones() {
         assert_eq!(

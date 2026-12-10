@@ -212,10 +212,12 @@ pub trait Signer: Send + Sync {
 pub struct BuiltinSigner;
 
 impl Signer for BuiltinSigner {
+    /// Signs the payload without the program runner.
     fn sign(&self, payload: &[u8], config: &SigningConfig) -> Result<Signature> {
         sign_with(None, payload, config)
     }
 
+    /// Verifies the signature of the payload.
     fn verify(
         &self,
         payload: &[u8],
@@ -249,6 +251,7 @@ impl ProgramSigner {
         Self::new(ctx.services().process_host_shared(), ctx.cancel().clone())
     }
 
+    /// Returns the runner of the OpenPGP programs when the host is set.
     fn runner(&self) -> Option<openpgp::Runner<'_>> {
         self.host.as_deref().map(|host| openpgp::Runner {
             host,
@@ -258,10 +261,12 @@ impl ProgramSigner {
 }
 
 impl Signer for ProgramSigner {
+    /// Signs the payload with the runner of the host.
     fn sign(&self, payload: &[u8], config: &SigningConfig) -> Result<Signature> {
         sign_with(self.runner(), payload, config)
     }
 
+    /// Verifies the signature of the payload with the runner of the host.
     fn verify(
         &self,
         payload: &[u8],
@@ -272,6 +277,7 @@ impl Signer for ProgramSigner {
     }
 }
 
+/// Signs the payload in the format of the configuration.
 fn sign_with(
     runner: Option<openpgp::Runner<'_>>,
     payload: &[u8],
@@ -285,6 +291,7 @@ fn sign_with(
     }
 }
 
+/// Verifies the signature of the payload in its format.
 fn verify_with(
     runner: Option<openpgp::Runner<'_>>,
     payload: &[u8],
@@ -301,6 +308,7 @@ fn verify_with(
     }
 }
 
+/// Builds the signature result for the unsupported format.
 fn unsupported(format: Option<SignatureFormat>) -> CommitSignature {
     CommitSignature {
         status: SignatureStatus::Unsupported,

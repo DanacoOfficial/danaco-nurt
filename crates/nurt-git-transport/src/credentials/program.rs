@@ -86,6 +86,7 @@ pub(crate) fn run(
 mod tests {
     use super::*;
 
+    /// Covers the case: appends the action to program arguments.
     #[test]
     fn appends_the_action_to_program_arguments() {
         let helper = ProgramHelper::Command {
@@ -101,6 +102,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: runs scripts through the shell with positional action.
     #[test]
     fn runs_scripts_through_the_shell_with_positional_action() {
         let helper = ProgramHelper::Script("gh auth git-credential".to_owned());

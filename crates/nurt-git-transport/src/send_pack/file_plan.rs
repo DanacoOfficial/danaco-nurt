@@ -67,6 +67,7 @@ pub struct FilePlan {
 }
 
 impl std::fmt::Debug for FilePlan {
+    /// Writes the debug form of the plan to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("FilePlan")
             .field("targets", &self.targets)
@@ -217,6 +218,7 @@ impl FilePlan {
         Ok(())
     }
 
+    /// Plans the creation of the missing directories.
     fn ensure_dirs(&mut self, root: &Path, dir: &Path) -> Result<()> {
         let mut missing = Vec::new();
         let mut current = Some(dir);
@@ -247,6 +249,7 @@ impl FilePlan {
         Ok(())
     }
 
+    /// Adds the target with the action and the expectation to the plan.
     fn push_target(&mut self, path: &Path, action: TargetAction, expect: Expect) -> Result<u32> {
         let index = u32::try_from(self.targets.len())
             .map_err(|_| Error::new(ErrorCode::Internal, "the plan has too many targets"))?;
@@ -284,6 +287,7 @@ pub fn preserve_and_apply(tx: &mut dyn MutationTx, plans: &[&FilePlan]) -> Resul
     Ok(())
 }
 
+/// Applies the step of the plan to the transaction.
 fn apply_step(tx: &mut dyn MutationTx, first: TargetIndex, step: &Step) -> Result<()> {
     let at = |offset: u32| TargetIndex(first.0 + offset);
     let result = match step {
@@ -300,6 +304,7 @@ fn apply_step(tx: &mut dyn MutationTx, first: TargetIndex, step: &Step) -> Resul
     result.map(|_| ()).map_err(map_lock_exists)
 }
 
+/// Maps the error of the existing lock to the lock error.
 fn map_lock_exists(error: Error) -> Error {
     if error.code() == ErrorCode::Exists {
         return Error::new(
@@ -322,6 +327,7 @@ pub fn lock_path(file: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
+/// Builds the error for the lock that is held.
 fn locked_error(lock: &Path) -> Error {
     Error::new(
         ErrorCode::GitLocked,
@@ -336,6 +342,7 @@ fn locked_error(lock: &Path) -> Error {
     )
 }
 
+/// Converts the path to an absolute path.
 fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|error| {
         Error::new(

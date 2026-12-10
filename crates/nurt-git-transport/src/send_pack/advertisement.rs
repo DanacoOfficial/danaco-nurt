@@ -61,6 +61,7 @@ impl Advertisement {
     /// assert!(advertisement.supports("report-status"));
     /// assert_eq!(advertisement.capability("agent"), Some("git/2.53"));
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(refs: Vec<AdvertisedRef>, capabilities: Vec<(String, Option<String>)>) -> Self {
         Self {
@@ -122,6 +123,7 @@ impl Advertisement {
         }
     }
 
+    /// Adds the line of the advertisement.
     fn push_line(&mut self, line: &[u8]) -> Result<()> {
         let line = line.trim_end_with(|c| c == '\n');
         let Some((id, name)) = line.split_once_str(b" ") else {
@@ -189,6 +191,7 @@ pub fn discover(transport: &mut dyn Transport) -> Result<Advertisement> {
     Ok(advertisement)
 }
 
+/// Reads the reference lines of the advertisement.
 fn read_ref_lines(refs: &mut dyn ReadlineBufRead, advertisement: &mut Advertisement) -> Result<()> {
     let mut line = String::new();
     let mut total = 0_usize;
@@ -214,6 +217,7 @@ fn read_ref_lines(refs: &mut dyn ReadlineBufRead, advertisement: &mut Advertisem
     }
 }
 
+/// Builds the error for the malformed advertisement line.
 fn malformed(line: &[u8]) -> Error {
     protocol_error(
         "malformed_advertisement",
@@ -230,6 +234,7 @@ mod tests {
 
     const ID: &str = "1111111111111111111111111111111111111111";
 
+    /// Covers the case: parses refs alternates and placeholders.
     #[test]
     fn parses_refs_alternates_and_placeholders() {
         let mut advertisement = Advertisement::default();
@@ -254,6 +259,7 @@ mod tests {
         assert_eq!(advertisement.find(b"refs/heads/x".as_bstr()), None);
     }
 
+    /// Covers the case: rejects malformed lines.
     #[test]
     fn rejects_malformed_lines() {
         let mut advertisement = Advertisement::default();
@@ -262,6 +268,7 @@ mod tests {
         assert!(advertisement.push_line(b"zz refs/heads/main").is_err());
     }
 
+    /// Covers the case: reports object format.
     #[test]
     fn reports_object_format() {
         let sha256 = Advertisement::new(

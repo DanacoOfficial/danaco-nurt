@@ -48,6 +48,7 @@ pub(crate) struct RemoteStatus {
 }
 
 impl RemoteStatus {
+    /// Appends the standard error data within the size limit.
     fn push_stderr(&mut self, data: &[u8]) {
         let room = MAX_STDERR.saturating_sub(self.stderr.len());
         self.stderr
@@ -94,6 +95,7 @@ fn without_control_characters(text: &str) -> String {
     text.chars().filter(|c| !c.is_control()).collect()
 }
 
+/// Classifies the message and the standard error as an error of the subsystem.
 fn classify(message: String, stderr: &str) -> Error {
     let lower = stderr.to_ascii_lowercase();
     if lower.contains("permission denied") || lower.contains("access denied") {
@@ -131,6 +133,7 @@ pub(crate) struct ChannelReader {
 }
 
 impl Read for ChannelReader {
+    /// Reads the data of the channel into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -155,6 +158,7 @@ impl Read for ChannelReader {
 }
 
 impl ChannelReader {
+    /// Returns the end of the stream or the failure of the command.
     fn end(&self) -> io::Result<usize> {
         match self.status.lock().failure(&self.command) {
             Some(error) => Err(io_error(&error)),
@@ -172,6 +176,7 @@ pub(crate) struct ChannelWriter {
 }
 
 impl Write for ChannelWriter {
+    /// Writes the buffer to the channel.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -186,11 +191,13 @@ impl Write for ChannelWriter {
         Ok(buf.len())
     }
 
+    /// Flushes the channel, which has no effect.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
+/// Converts the error to an input and output error.
 fn io_error(error: &Error) -> io::Error {
     let kind = match error.code() {
         ErrorCode::Cancelled => io::ErrorKind::Interrupted,
@@ -255,6 +262,7 @@ pub(crate) async fn open(
     ))
 }
 
+/// Moves the data between the channel and the queues.
 async fn pump(
     mut read_half: ChannelReadHalf,
     write_half: ChannelWriteHalf<russh::client::Msg>,
@@ -274,6 +282,7 @@ async fn pump(
     }
 }
 
+/// Receives the data of the channel and passes it on.
 async fn receive(
     read_half: &mut ChannelReadHalf,
     incoming: &mpsc::Sender<Vec<u8>>,
