@@ -45,7 +45,7 @@ impl StageImpl for TestFailed {
 
 /// What the plan decided: run again, or report that nothing failed.
 enum Rerun {
-    Run(Prepared),
+    Run(Box<Prepared>),
     Nothing(Record),
 }
 
@@ -187,7 +187,7 @@ fn rerun(ctx: &ExecCtx, args: &BoundArgs) -> Result<Rerun> {
         retry_of: Some(entry.id),
         modes: launch::Modes::default(),
     };
-    Ok(Rerun::Run(launch::prepare(request)?))
+    Ok(Rerun::Run(Box::new(launch::prepare(request)?)))
 }
 
 impl EffectStage for TestFailed {

@@ -100,7 +100,7 @@ const FATAL: [ErrorCode; 5] = [
     ErrorCode::RolledBack,
     ErrorCode::StageFailed,
     ErrorCode::Cancelled,
-    ErrorCode::LogCorrupt,
+    ErrorCode::TrashCorrupt,
 ];
 
 /// Stage of `erase` for paths and entries.

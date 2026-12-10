@@ -78,16 +78,9 @@ without any network access. `unchanged_since` takes the `etag` of an earlier
 result; when the body is the same, the record has `unchanged: true` and an
 empty body.
 
-A request to a local address needs an approval, like an effect in the zone
-that needs approval: a loopback address, a private address (RFC 1918 and
-unique local `fc00::/7`), a link-local address (`169.254.0.0/16`, `fe80::/10`,
-which holds the metadata address `169.254.169.254` of cloud hosts) or an
-unspecified address. The address that is judged is the one the client connects
-to, after the name is resolved, on every redirect and every retry, so a name
-that resolves to a local address, or a redirect to one, is refused as well. Without the
-approval the request is not sent and fails with `E_APPROVAL_REQUIRED` and the
-reason `local address`; repeat it with the call option `approve: true`. With a proxy the proxy resolves the name, so only a
-target given as an IP address is judged. The check of a program
+A request to a local address (loopback, private, link-local, unique local or
+unspecified) is sent without an approval, like a request to any other
+address. The check of a program
 (`nurt_check`) lists every request in the `network` entry of its details with
 the normalized address, host, port, scheme, proxy, header names, body kind,
 cache mode and, for IP addresses, the address class. An embedding application
