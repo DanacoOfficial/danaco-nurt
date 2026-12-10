@@ -17,6 +17,7 @@ The order of a release, the branches and the rule that `main` equals the current
 
 | Script | Purpose |
 |---|---|
+| `release.sh <version> [--publish]` | The release command: preflight, version, full check and build at the same time, and with `--publish` the signed tag, the macOS archives, the signature of the checksums, the GitHub Release and the merge into `main`, in one run of 30 minutes. |
 | `full-check.sh [options of danaco-git-test]` | The full check of a release branch: one call of `danaco-git-test` with the scope `release`, which runs `tests/run-all.sh` in its area `shell-tests`. |
 | `tests/run-all.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
@@ -24,6 +25,22 @@ The order of a release, the branches and the rule that `main` equals the current
 | `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
+
+## release.sh
+
+```sh
+tools/release/release.sh 0.1.10            # prepares: version, check, build; publishes nothing
+tools/release/release.sh 0.1.10 --publish  # and publishes
+```
+
+One command takes the branch `release-<version>` from the end of the work with the code to the published release, without a question. The goal is 30 minutes. It runs on the branch `release-<version>` with a clean work tree, in this order:
+
+1. **Preflight** (about a minute): the toolchain (`build-release.sh --preflight`), `CHANGELOG.md`, the free space of the disk, the signatures (the release key signs a probe file, the PKCS#12 file opens, the certificate has not expired) and the versions of the components. Every problem is in one message, before anything is built.
+2. **Version**: `bump_version.py` raises the version in every place, the patterns that record the version are regenerated (the five commands of the step `patterns`), and one signed commit `chore(release): prepare release <version>` holds the change.
+3. **Check and build**, at the same time and once, from the warm build directory: `full-check.sh` and `build-release.sh <version> <output> --release --keep-output`. A step of the check that passed for the same git tree is not run again, so after a fix only the steps and the crates that the fix touches run. A failure prints the end of the log of the check or of the build and stops the command; the commit of the version stays.
+4. **Publish** (only with `--publish`): the signed tag `v<version>` and the release branch are pushed; the workflow `release.yml` builds the macOS archives, which the command downloads and adds to `checksums.txt`; `checksums.txt.asc` is signed with the release key of the server; the GitHub Release `v<version>` is created with every file and the notes of the section of the changelog; the release branch is merged into `main` with a pull request, without a new check of the same tree; the files of the release are downloaded and their sums and signature are verified.
+
+The artifacts live in a temporary directory that the command removes at its end, also after an error or an interrupt. The summary shows the seconds of every step against the budget of the release (1800 s).
 
 ## full-check.sh and tests/run-all.sh
 
