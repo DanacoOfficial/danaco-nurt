@@ -204,15 +204,19 @@ release_check_and_build() {
 }
 
 # Waits for the workflow of the macOS archives of the tag and downloads its artifacts.
-# Arguments: version, directory of the archives.
+# Arguments: version, directory of the archives. The run that is taken is the one that this call
+# started: its identifier is above the newest identifier before the start and its commit is the
+# commit of the tag, so the run of an earlier attempt is never taken.
 release_macos_archives() {
-  local version="$1" macos="$2" run_id="" field ref
-  field="version=$version"
-  ref="v$version"
-  gh workflow run release.yml -f "$field" --ref "$ref"
+  local version="$1" macos="$2" run_id="" before sha filter
+  sha="$(git -C "$root" rev-parse "v$version^{commit}")"
+  before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+  [[ "$before" =~ ^[0-9]+$ ]] || release_die "the newest run of the workflow release.yml cannot be read"
+  gh workflow run release.yml -f "version=$version" --ref "v$version"
+  printf -v filter '[.[] | select(.databaseId > %s and .headSha == "%s")] | first | .databaseId // empty' "$before" "$sha"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 6
-    run_id="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+    run_id="$(gh run list --workflow release.yml --event workflow_dispatch --limit 20 --json databaseId,headSha --jq "$filter")"
     [ -n "$run_id" ] && break
   done
   [ -n "$run_id" ] || release_die "the workflow of the macOS archives did not start"
@@ -232,13 +236,23 @@ release_verify_published() {
   gpg --batch --verify "$directory/checksums.txt.asc" "$directory/checksums.txt"
 }
 
-# Step 4: publishes the release. Arguments: version, output directory, work directory.
+# Sends the release branch: the status danaco/git-test that the full check posts belongs to a
+# commit that the server must know. Argument: version.
+release_push_branch() {
+  git -C "$root" push origin "release-$1"
+}
+
+# Step 4: publishes the release. Arguments: version, output directory, work directory. The head
+# of the release branch must have the status danaco/git-test with the state success before the
+# tag is made: the merge and the release rely on that result.
 release_publish() {
   local version="$1" output="$2" work="$3" branch notes title body
   branch="release-$version"
+  release_log "the status danaco/git-test of the head of $branch"
+  release_require_status
   release_log "tag v$version and push"
   git -C "$root" tag -s "v$version" -m "Danaco Nurt $version"
-  git -C "$root" push origin "$branch" "refs/tags/v$version"
+  git -C "$root" push origin "refs/tags/v$version"
   release_log "the archives of macOS"
   release_macos_archives "$version" "$work/macos"
   release_merge_checksums "$output" "$work/macos"
@@ -247,8 +261,6 @@ release_publish() {
   release_notes "$version" >"$notes"
   release_log "the GitHub Release v$version"
   gh release create "v$version" --title "Danaco Nurt $version" --notes-file "$notes" "$output"/nurt-* "$output/checksums.txt" "$output/checksums.txt.asc"
-  release_log "the status danaco/git-test of the head of $branch"
-  release_require_status
   release_log "the merge of $branch into main"
   printf -v title 'chore(release): release %s' "$version"
   printf -v body 'Merges the release %s into main.\n\nGenerated in Danaco Code CLI by Danaco Agent [danaco-agent-5-0]' "$version"
@@ -309,6 +321,7 @@ release_main() {
   release_step "preflight" cycle_preflight "$version"
   release_step "version $old -> $version" release_prepare_version "$old" "$version"
   if [ "$publish" -eq 1 ]; then
+    release_step "push of the branch" release_push_branch "$version"
     release_check_arguments=(--post-status)
   fi
   release_step "full check and build of the six targets" release_check_and_build "$version" "$output" "$logs"

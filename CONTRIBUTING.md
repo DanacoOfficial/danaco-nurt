@@ -194,7 +194,7 @@ branches and merges on the machine of the contributor. The git hooks `pre-commit
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and after the level `full` or `release` it posts the commit status
-`danaco/verification` (`--post-status`). Only the workflow `branch-policy.yml`
+`danaco/git-test` (`--post-status`). Only the workflow `branch-policy.yml`
 and the workflows that publish packages (`release: published`) run on GitHub
 for every change.
 

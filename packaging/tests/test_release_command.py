@@ -27,6 +27,35 @@ import packaging_support as support
 
 SCRIPT = support.PACKAGING.parent / "tools" / "release" / "release.sh"
 
+# Stand-in for the GitHub CLI: the run list holds only the run of an earlier attempt until the
+# second poll after `workflow run`, then the new run 101 for the commit of the tag.
+GITHUB_CLI_STUB = r'''
+root="$1"; dir="$2"; sha="$3"
+sleep() { :; }
+gh() {
+  case "$1 $2" in
+    "workflow run") touch "$dir/started" ;;
+    "run list")
+      local filter="" data
+      while [ $# -gt 0 ]; do if [ "$1" = --jq ]; then filter="$2"; fi; shift; done
+      if [ ! -e "$dir/started" ]; then
+        data='[{"databaseId":100,"headSha":"old"}]'
+      else
+        polls=$(( $(cat "$dir/polls" 2>/dev/null || echo 0) + 1 )); echo "$polls" > "$dir/polls"
+        if [ "$polls" -lt 2 ]; then
+          data='[{"databaseId":100,"headSha":"old"}]'
+        else
+          data="[{\"databaseId\":101,\"headSha\":\"$sha\"},{\"databaseId\":100,\"headSha\":\"old\"}]"
+        fi
+      fi
+      printf '%s' "$data" | jq -r "$filter" ;;
+    "run watch") echo "$3" > "$dir/watched" ;;
+    "run download") mkdir -p "$5/x"; touch "$5/x/nurt-0.1.10-aarch64-apple-darwin.tar.gz" ;;
+  esac
+}
+release_macos_archives 0.1.10 "$dir/macos"
+'''
+
 
 @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
 class ReleaseArgumentsTest(unittest.TestCase):
@@ -56,7 +85,7 @@ class ReleaseArgumentsTest(unittest.TestCase):
 
     def test_the_steps_of_the_release_are_in_the_documented_order(self):
         text = SCRIPT.read_text(encoding="utf-8")
-        order = [text.index(marker) for marker in ('release_step "preflight"', 'release_step "version', 'release_step "full check and build', 'release_step "publish"')]
+        order = [text.index(marker) for marker in ('release_step "preflight"', 'release_step "version', 'release_step "push of the branch"', 'release_step "full check and build', 'release_step "publish"')]
         self.assertEqual(order, sorted(order))
 
     def test_nothing_is_published_without_the_option(self):
@@ -102,8 +131,26 @@ class ReleaseFunctionsTest(unittest.TestCase):
         text = SCRIPT.read_text(encoding="utf-8")
         self.assertIn("release_check_arguments=(--post-status)", text)
         self.assertIn('"${release_check_arguments[@]}" >"$logs/check.log"', text)
-        self.assertLess(text.index("release_require_status\n  release_log \"the merge"), text.index("gh pr merge"))
+        publish = text[text.index("release_publish() {"):]
+        self.assertLess(publish.index("release_require_status"), publish.index('tag -s "v$version"'))
+        self.assertLess(publish.index('tag -s "v$version"'), publish.index("gh release create"))
+        self.assertNotIn('push origin "$branch"', publish)
 
+
+    def test_the_macos_archives_come_from_the_run_that_the_call_started(self):
+        """The run of an earlier attempt, still the newest while the new run is not registered, is never taken."""
+        repo = self.dir / "repo"
+        repo.mkdir()
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false", "-C", str(repo)]
+        for command in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["tag", "v0.1.10"]):
+            subprocess.run([*git, *command], check=True, capture_output=True)
+        sha = subprocess.run([*git, "rev-parse", "HEAD"], check=True, capture_output=True, text=True).stdout.strip()
+        stub = self.dir / "stub.sh"
+        stub.write_text(GITHUB_CLI_STUB, encoding="utf-8")
+        done = self.call(f'. "{stub}" "{repo}" "{self.dir}" "{sha}"')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((self.dir / "watched").read_text().strip(), "101")
+        self.assertTrue((self.dir / "macos" / "nurt-0.1.10-aarch64-apple-darwin.tar.gz").is_file())
 
     def test_the_macos_archives_replace_their_lines_and_the_checksums_stay_sorted_and_valid(self):
         output = self.dir / "output"
