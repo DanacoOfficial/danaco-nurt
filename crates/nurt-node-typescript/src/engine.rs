@@ -65,6 +65,7 @@ struct Collector {
 }
 
 impl Emitter for Collector {
+    /// Records the diagnostic of the compiler in the shared list in order of emission.
     fn emit(&mut self, builder: &mut DiagnosticBuilder<'_>) {
         let diagnostic = &**builder;
         let code = match &diagnostic.code {
@@ -100,6 +101,7 @@ impl Emitter for Collector {
         }
     }
 
+    /// Returns no diagnostics, because the collected ones are read from the shared list.
     fn take_diagnostics(&mut self) -> Vec<String> {
         Vec::new()
     }

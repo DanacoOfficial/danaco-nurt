@@ -148,6 +148,7 @@ def check(shell, path):
 
 
 def main():
+    """Checks every shell script of the system with the reference shell and the interpreter and prints the summary."""
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--shell", required=True)
     parser.add_argument("--list-differences", action="store_true")

@@ -69,8 +69,10 @@ def hidden(path: str) -> bool:
 
 
 def path_order(path: str) -> tuple[bytes, ...]:
-    """Returns the sort key of a path: its components in byte order, so that a directory
-    comes right before its contents, as `sort: path` of the specification requires."""
+    """Returns the sort key of a path: its components in byte order.
+
+    A directory comes right before its contents, as `sort: path` of the specification requires.
+    """
     return tuple(path.encode().split(b"/"))
 
 
@@ -236,6 +238,7 @@ def search_scenarios() -> Collection:
     fs = tree(SOURCES)
 
     def add(name: str, summary: str, program: str, rows: list[dict], **extra: object) -> None:
+        """Adds one search case with the expected report to the collection."""
         report = {"status": "ok", "kind": "search", "records": records("match", rows)}
         report.update(extra)
         c.add(name, summary, fs, program, report=report)

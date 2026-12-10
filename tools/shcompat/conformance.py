@@ -109,6 +109,7 @@ def parse_bundle(module, text):
     stdin = None
 
     def finish():
+        """Completes the current case with the collected script and standard input and appends it to the list."""
         if current is None:
             return
         script = "\n".join(body) + "\n" if body else ""
@@ -303,6 +304,7 @@ def generate(arguments):
         seen.add(key)
 
     def reference(case):
+        """Runs the case twice with the reference shell and returns both results."""
         command = reference_command(case)
         first = run_case(case, command)
         second = run_case(case, command)

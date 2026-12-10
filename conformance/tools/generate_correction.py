@@ -452,6 +452,7 @@ class Writer:
     """Collects the cases of one generated file."""
 
     def __init__(self, name: str, summary: str) -> None:
+        """Creates an empty collection of cases with the given name and summary."""
         self.name = name
         self.summary = summary
         self.lines: list[str] = []

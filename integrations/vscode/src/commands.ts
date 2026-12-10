@@ -76,6 +76,7 @@ async function runFile(resource?: vscode.Uri): Promise<void> {
   await vscode.tasks.executeTask(task);
 }
 
+/** Runs the formatter on the file and resolves with its output. */
 function runFormatter(executable: string, file: string): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(

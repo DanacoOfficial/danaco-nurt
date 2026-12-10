@@ -88,6 +88,7 @@ export class LanguageServer implements vscode.Disposable {
     return this.client !== undefined;
   }
 
+  /** Stops the client and releases the output channel. */
   dispose(): void {
     void this.stop();
     this.output.dispose();

@@ -82,6 +82,8 @@ pub struct StrippedSource {
 /// assert!(!stripped.code.contains("number"));
 /// assert!(!stripped.code.contains("interface"));
 /// ```
+///
+/// The result keeps the length of the source, because the types are replaced by blanks.
 pub fn strip_types(
     source: &str,
     options: &StripOptions,

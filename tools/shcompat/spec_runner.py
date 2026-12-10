@@ -144,6 +144,7 @@ class Tokens:
     """A cursor over the lines of a spec file."""
 
     def __init__(self, lines):
+        """Creates the cursor positioned on the first line of the spec."""
         self.lines = lines
         self.index = 0
         self.number = 0

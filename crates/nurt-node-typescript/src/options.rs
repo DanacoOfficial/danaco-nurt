@@ -199,6 +199,7 @@ pub struct TypeScriptOptions {
 }
 
 impl Default for TypeScriptOptions {
+    /// Returns the options that strip types and leave private modules untouched.
     fn default() -> Self {
         Self {
             strip_types: true,

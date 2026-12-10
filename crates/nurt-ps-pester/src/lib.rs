@@ -119,6 +119,7 @@ mod tests {
         "Invoke",
     ];
 
+    /// Covers the case: the module consists of the manifest and the script module, both not empty.
     #[test]
     fn files_are_the_manifest_and_the_script_module() {
         let names: Vec<&str> = module_files().iter().map(|(name, _)| *name).collect();
@@ -126,6 +127,7 @@ mod tests {
         assert!(module_files().iter().all(|(_, text)| !text.is_empty()));
     }
 
+    /// Covers the case: the manifest names the root module and the version of the module.
     #[test]
     fn manifest_names_the_root_module_and_the_version() {
         let (_, manifest) = module_files()[0];
@@ -133,6 +135,7 @@ mod tests {
         assert!(manifest.contains(&format!("'{MODULE_VERSION}'")));
     }
 
+    /// Covers the case: the manifest exports every command of the subset.
     #[test]
     fn manifest_exports_every_command_of_the_subset() {
         let (_, manifest) = module_files()[0];
@@ -141,6 +144,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the script module defines every exported function.
     #[test]
     fn script_module_defines_every_exported_function() {
         let (_, script) = module_files()[1];
@@ -152,6 +156,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the script module implements every operator of the subset.
     #[test]
     fn script_module_implements_every_operator_of_the_subset() {
         let (_, script) = module_files()[1];
@@ -164,6 +169,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the specification selects the module by name without a version.
     #[test]
     fn spec_selects_the_module_by_name() {
         let spec = module_spec();

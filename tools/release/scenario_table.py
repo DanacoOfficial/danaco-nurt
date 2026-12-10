@@ -93,6 +93,7 @@ def exit_code(results):
 
 
 def main(argv):
+    """Reads the results file given as the argument, prints the table of scenarios and returns the exit code."""
     if len(argv) != 2:
         print(__doc__.split("Usage:")[1].strip(), file=sys.stderr)
         return 2
