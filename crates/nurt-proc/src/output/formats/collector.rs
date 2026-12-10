@@ -13,7 +13,7 @@
 
 use nurt_contracts::record::ExecDiagnostics;
 
-use super::{Tally, cargo, cargo_tests, eslint, gcc, go, mypy, npm, pytest, ruff, tsc};
+use super::{Tally, cargo, cargo_tests, eslint, gcc, go, make, mypy, npm, pytest, ruff, tsc};
 
 /// Counts of the known tools, one tally for each.
 #[derive(Debug, Default)]
@@ -26,13 +26,14 @@ struct Tallies {
     eslint: Tally,
     npm: Tally,
     gcc: Tally,
+    make: Tally,
     go: Tally,
 }
 
 impl Tallies {
     /// The tallies with the names of their tools, in the order in which a tie
     /// of findings is decided.
-    fn named(self) -> [(&'static str, Tally); 9] {
+    fn named(self) -> [(&'static str, Tally); 10] {
         [
             ("cargo", self.cargo),
             ("pytest", self.pytest),
@@ -42,6 +43,7 @@ impl Tallies {
             ("eslint", self.eslint),
             ("npm", self.npm),
             ("gcc", self.gcc),
+            ("make", self.make),
             ("go", self.go),
         ]
     }
@@ -56,6 +58,7 @@ pub(in super::super) struct Collector {
     pytest: pytest::State,
     eslint: eslint::State,
     npm: npm::State,
+    make: make::State,
     go: go::State,
 }
 
@@ -75,6 +78,7 @@ impl Collector {
             || eslint::observe(&mut self.eslint, &mut tallies.eslint, line)
             || npm::observe(&mut self.npm, &mut tallies.npm, line)
             || gcc::observe(&mut tallies.gcc, line)
+            || make::observe(&mut self.make, &mut tallies.make, line)
             || go::observe(&mut self.go, &mut tallies.go, line);
     }
 
@@ -85,6 +89,7 @@ impl Collector {
         cargo_tests::finish(&mut self.cargo_tests, &mut self.tallies.cargo);
         pytest::finish(&mut self.pytest, &mut self.tallies.pytest);
         npm::finish(&mut self.npm, &mut self.tallies.npm);
+        make::finish(&mut self.make, &mut self.tallies.make);
         go::finish(&mut self.go, &mut self.tallies.go);
         let mut best: Option<(&'static str, Tally)> = None;
         for (name, tally) in self.tallies.named() {

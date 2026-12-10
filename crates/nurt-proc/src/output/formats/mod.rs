@@ -30,7 +30,8 @@
 //! | `ruff` | `ruff check` | `file:line:col: F401 message` and `Found 3 errors.` |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
 //! | `eslint` | `eslint` | the file, then `12:5  error  message  rule` |
-//! | `gcc` | `gcc`, `clang` | `file:line:col: error: message` |
+//! | `gcc` | `gcc`, `clang`, `ld` | `file:line:col: error: message` and `ld: message` |
+//! | `make` | `make` | `make: *** [Makefile:12: target] Error 2` |
 //! | `go` | `go` | `file.go:line:col: message` and `--- FAIL: TestName` |
 
 use std::collections::hash_map::DefaultHasher;
@@ -46,6 +47,7 @@ mod collector;
 mod eslint;
 mod gcc;
 mod go;
+mod make;
 mod mypy;
 mod npm;
 mod pytest;
