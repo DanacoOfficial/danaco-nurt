@@ -156,6 +156,30 @@ The rules are summarised here and described in
   [docs/conventions/licensing.md](docs/conventions/licensing.md), and are
   justified in the pull request.
 
+## Versions of the components
+
+Most components of the repository carry the version of the release of Nurt: the
+workspace and its crates, the lock files, the bindings (Node.js, Python, Go, Java and
+.NET), the package of the Windows setup wizard, the `Version` field of every file
+header and the examples of the documentation. The script
+`tools/release/bump_version.py` raises them together in the release command, and
+`tools/release/bump_version.py --components` and the preflight of the release stop a
+release in which one of them differs from the others.
+
+Four components have a numbering of their own, because they change on another
+schedule than the program. Their version changes with the change of the component,
+and the table is the record that the preflight compares with the files:
+
+| File | Version | Component |
+|---|---|---|
+| `integrations/vscode/package.json` | `0.1.0` | the extension of Visual Studio Code |
+| `editors/tree-sitter-nurt/package.json` | `0.1.0` | the grammar of tree-sitter, the package |
+| `editors/tree-sitter-nurt/tree-sitter.json` | `0.1.0` | the grammar of tree-sitter, the description |
+| `packaging/windows-installer/setup.manifest` | `0.1.3.0` | the manifest of the setup wizard (the four-part number of a Windows assembly) |
+
+The language, the syntax tree, the command catalog and the C interface carry their
+own version numbers, described in the specification.
+
 ## Checks before a pull request
 
 A pull request is merged only when all of the following succeed. Two levels of

@@ -135,6 +135,30 @@ class BumpVersionTest(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
 
 
+@unittest.skipIf(shutil.which("git") is None, "git is not installed")
+class ComponentsTest(unittest.TestCase):
+    """The check of the versions of the components on the repository itself."""
+
+    def test_the_components_of_this_repository_agree(self):
+        done = subprocess.run(
+            ["python3", "-I", str(SCRIPT), "--components", "--root", str(support.PACKAGING.parent)],
+            capture_output=True, text=True, check=False,
+        )
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+
+    def test_a_component_that_differs_is_named(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.1.10"\n', encoding="utf-8")
+            (root / "bindings/go").mkdir(parents=True)
+            (root / "bindings/go/nurt.go").write_text('const Version = "0.1.9"\n', encoding="utf-8")
+            (root / "CONTRIBUTING.md").write_text("| `integrations/vscode/package.json` | `0.1.0` | x |\n", encoding="utf-8")
+            done = subprocess.run(["python3", "-I", str(SCRIPT), "--components", "--root", str(root)], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("bindings/go/nurt.go: version 0.1.9, expected 0.1.10", done.stdout)
+        self.assertIn("integrations/vscode/package.json: no version found", done.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()
 

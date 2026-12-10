@@ -39,14 +39,23 @@ changed here.
 Usage:
 
   bump_version.py OLD NEW [--root DIR] [--date YYYY-MM-DD] [--check]
+  bump_version.py --components [--expect VERSION] [--root DIR]
 
   --root   the repository (default: the repository of this script)
   --date   the date of the section of the changelog (default: today)
   --check  change nothing; exit 1 when the old version is still found in a place
            that the rules change
 
-The exit code is 0 on success, 1 for --check with a place left and 2 on a usage
-error.
+  --components  check the versions of the components instead of changing them: every
+           component that follows the version of Nurt (the workspace, the
+           bindings, the installer package) has the same version, which is VERSION
+           with --expect, and every component with a numbering of its own (the
+           extension of VS Code, the grammar of tree-sitter, the manifest of the
+           setup wizard) has the version that the table "Versions of the
+           components" of CONTRIBUTING.md names; the problems are printed
+
+The exit code is 0 on success, 1 for --check with a place left or --components
+with a problem, and 2 on a usage error.
 """
 
 import datetime
@@ -186,8 +195,75 @@ def changes(root, old, new, date):
     return result
 
 
+# The components that follow the version of Nurt: the file and the pattern of the version.
+FOLLOWING_COMPONENTS = (
+    ("Cargo.toml", r'(?m)^version = "([^"]+)"$'),
+    ("packaging/windows-installer/Cargo.toml", r'(?m)^version = "([^"]+)"$'),
+    ("bindings/dotnet/Directory.Build.props", r"<Version Condition=\"[^\"]*\">([^<]+)</Version>"),
+    ("bindings/go/nurt.go", r'const Version = "([^"]+)"'),
+    ("bindings/java/pom.xml", r"(?m)^  <version>([^<]+)</version>$"),
+    ("bindings/java/nurt/src/main/java/pl/danacogroup/nurt/internal/ProcessBackend.java", r'CLIENT_VERSION = "([^"]+)"'),
+    ("bindings/node/package.json", r'"version":\s*"([^"]+)"'),
+    ("bindings/python/src/nurt/_version.py", r'__version__ = "([^"]+)"'),
+)
+
+# The components with a numbering of their own: the file and the pattern of the version.
+OWN_COMPONENTS = (
+    ("integrations/vscode/package.json", r'"version":\s*"([^"]+)"'),
+    ("editors/tree-sitter-nurt/package.json", r'"version":\s*"([^"]+)"'),
+    ("editors/tree-sitter-nurt/tree-sitter.json", r'"version":\s*"([^"]+)"'),
+    ("packaging/windows-installer/setup.manifest", r'name="pl\.danaco-group\.nurt\.setup" version="([^"]+)"'),
+)
+
+COMPONENT_TABLE = re.compile(r"^\| `([^`]+)` \| `([^`]+)` \|", re.MULTILINE)
+
+
+def found_version(root, name, pattern):
+    """Return the version that a file holds by the pattern, or None for a file or a version that is missing."""
+    path = root / name
+    if not path.is_file():
+        return None
+    match = re.search(pattern, path.read_text(encoding="utf-8"))
+    return match.group(1) if match else None
+
+
+def component_problems(root, expected=None):
+    """Return the problems of the versions of the components as a list of texts."""
+    problems = []
+    versions = {name: found_version(root, name, pattern) for name, pattern in FOLLOWING_COMPONENTS}
+    for path in sorted((root / "bindings/node/npm").glob("*/package.json")):
+        name = str(path.relative_to(root))
+        versions[name] = found_version(root, name, r'"version":\s*"([^"]+)"')
+    target = expected or versions.get("Cargo.toml")
+    for name, version in versions.items():
+        if version is None:
+            problems.append(f"{name}: no version found")
+        elif version != target:
+            problems.append(f"{name}: version {version}, expected {target}")
+    table = dict(COMPONENT_TABLE.findall(read_text(root / "CONTRIBUTING.md") or ""))
+    for name, pattern in OWN_COMPONENTS:
+        version = found_version(root, name, pattern)
+        if version is None:
+            problems.append(f"{name}: no version found")
+        elif table.get(name) != version:
+            problems.append(f"{name}: version {version}, but the table of CONTRIBUTING.md names {table.get(name)}")
+    return problems
+
+
 def parse_arguments(argv):
-    """Return (old, new, root, date, check) of the command line."""
+    """Return (old, new, root, date, check, components) of the command line; with --components old holds the expected version or None."""
+    if argv and argv[0] == "--components":
+        expect, root, index = None, ROOT, 1
+        while index < len(argv):
+            if argv[index] in ("--expect", "--root") and index + 1 < len(argv):
+                if argv[index] == "--expect":
+                    expect = argv[index + 1]
+                else:
+                    root = Path(argv[index + 1])
+                index += 2
+            else:
+                raise UsageError(f"unknown or incomplete option: {argv[index]}")
+        return expect, None, root, None, False, True
     if len(argv) < 2 or not VERSION_PATTERN.match(argv[0]) or not VERSION_PATTERN.match(argv[1]):
         raise UsageError("expected the old and the new version as MAJOR.MINOR.PATCH")
     root, date, check = ROOT, datetime.date.today().isoformat(), False
@@ -205,13 +281,17 @@ def parse_arguments(argv):
             index += 2
         else:
             raise UsageError(f"unknown or incomplete option: {name}")
-    return argv[0], argv[1], root, date, check
+    return argv[0], argv[1], root, date, check, False
 
 
 def main(argv):
     """Raise the version, print the files that changed and return the exit code of the script."""
     try:
-        old, new, root, date, check = parse_arguments(argv[1:])
+        old, new, root, date, check, components = parse_arguments(argv[1:])
+        if components:
+            problems = component_problems(root, old)
+            print("\n".join(problems) if problems else "the versions of the components agree")
+            return 1 if problems else 0
         planned = changes(root, old, new, date)
     except UsageError as error:
         print(f"bump_version.py: {error}", file=sys.stderr)

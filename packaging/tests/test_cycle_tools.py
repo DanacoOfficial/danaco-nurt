@@ -319,7 +319,7 @@ class CopyListedFilesTest(unittest.TestCase):
 
 @unittest.skipIf(shutil.which("bash") is None, "bash is not installed")
 class PreflightTest(unittest.TestCase):
-    """The preflight of the release in cycle-lib.sh, run in a repository of its own with a stand-in for build-release.sh."""
+    """The preflight of the release in cycle-lib.sh, run in a repository of its own with a stand-in for build-release.sh; the checks of the signatures and of the versions are replaced by empty ones, which have tests of their own."""
 
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -336,7 +336,8 @@ class PreflightTest(unittest.TestCase):
         (self.root / ".cargo" / "config.toml").write_text(f'[build]\ntarget-dir = "{self.temp.name}/target"\n', encoding="utf-8")
 
     def preflight(self, version="0.1.10", minimum="0", extra=""):
-        script = f'root="{self.root}"; cycle_name=test; . "{self.root}/tools/release/cycle-lib.sh"; {extra} cycle_preflight {version}'
+        quiet = "cycle_check_signing() { :; }; cycle_check_versions() { :; };"
+        script = f'root="{self.root}"; cycle_name=test; . "{self.root}/tools/release/cycle-lib.sh"; {quiet} {extra} cycle_preflight {version}'
         env = dict(os.environ, NURT_MIN_FREE_GIB=minimum)
         return subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False, env=env)
 

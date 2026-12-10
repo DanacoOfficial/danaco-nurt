@@ -343,6 +343,20 @@ cycle_check_signing() {
   fi
 }
 
+# Checks that the components that follow the version of Nurt agree and that the components
+# with a numbering of their own have the version of the table of CONTRIBUTING.md
+# (bump_version.py --components).
+cycle_versions_text() {
+  python3 -I "$root/tools/release/bump_version.py" --components --root "$root" 2>&1
+}
+
+cycle_check_versions() {
+  local text
+  if ! text="$(cycle_versions_text)"; then
+    cycle_problem "versions: $text"
+  fi
+}
+
 # Runs the checks of the release before the first build and prints the problems
 # together. A check of the signatures (cycle_check_signing) and a check of the versions of
 # the components (cycle_check_versions) run when the library defines them. Argument: the
