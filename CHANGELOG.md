@@ -69,6 +69,38 @@ their own version numbers, described in the specification.
   `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
   `journal` of a failed preservation is `trash`, and the operation of
   `nurt trash salvage` is recorded as `trash.salvage`.
+- `remove` of a directory that a build recreates (`node_modules`, a directory
+  with a `CACHEDIR.TAG` file such as the build directory of `cargo`, `target`
+  next to `Cargo.toml` or `pom.xml`) deletes it at once, without a copy in the
+  trash, so the space is freed. The result lists it under `irreversible`
+  (`previous_content_not_kept`) with the detail that the build recreates it,
+  and the plan does not count it in the size that the trash would take.
+
+### Fixed
+
+- `undo` with `on_conflict: partial` that finds items differing from the log
+  fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
+  the preview now say that `partial` applies only to items released for space
+  and name `force`, `restore` and `include_later` as the choices for
+  differences.
+- The conflict of an `undo` reports in `actual` the hash of a file that exists
+  also when the log expected no hash (for example a file created again after a
+  deletion), instead of `null`.
+- `copy` of a file keeps the permission bits of the source whatever the umask
+  of the process: a file with mode `0640` was copied with mode `0600` under a
+  umask of `0077`, because the bits were given to the creation of the copy and
+  the umask removed them; the bits are now set on the copy after the data.
+- `copy` of a read-only file (mode `0444`, for example the objects of `.git`)
+  and `write` with `file_mode: "0444"` no longer fail with `E_PERMISSION` from
+  `open_in_place` on the temporary file: the temporary file is opened with the
+  write bit of its owner and gets its final mode on the same handle before it is
+  switched in, and `privilege: elevated` is no longer proposed for it. A
+  temporary file of a copy is registered before it is created, so a failure
+  removes it.
+- `code.references` with a directory in `path` no longer fails with `E_IO`
+  `is_a_directory`: with `symbol` and `language` the file below the directory
+  that defines the symbol is the target and the directory is the project root.
+  A directory without `symbol` fails with `E_MISSING_PARAM`.
 
 ## [0.1.9] - 2026-12-09
 

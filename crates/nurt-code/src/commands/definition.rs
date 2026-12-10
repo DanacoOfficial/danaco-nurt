@@ -628,6 +628,48 @@ pub(crate) mod shared {
             )
         }
 
+        /// Target of a command whose `path` is a directory: the file below the
+        /// directory that defines `symbol`, with the directory as the project
+        /// root unless `root` is given. `Ok(None)` when `path` is not a
+        /// directory, so that the command resolves a file as before.
+        ///
+        /// # Errors
+        ///
+        /// Fails with `E_MISSING_PARAM` without `symbol`, and with the errors of
+        /// [`defining_file`].
+        pub(crate) fn in_directory(
+            args: &BoundArgs,
+            ctx: &ExecCtx,
+            files: &Files<'_>,
+            command: &str,
+        ) -> Result<Option<Self>> {
+            let Some(text) = path_arg(args, "path")? else {
+                return Ok(None);
+            };
+            let directory = resolve_path(ctx, &text)?;
+            if !files.is_dir(&directory) {
+                return Ok(None);
+            }
+            let Some(symbol) = word_arg(args, "symbol")? else {
+                return Err(Error::new(
+                    ErrorCode::MissingParam,
+                    format!(
+                        "`{command}` with the directory {} in `path` needs `symbol`; give the name of the symbol or the path of the file that defines it",
+                        directory.display()
+                    ),
+                ));
+            };
+            let requested = requested_language(args)?;
+            let root = if path_arg(args, "root")?.is_some() {
+                root_arg(args, ctx, files, &directory)?
+            } else {
+                directory.clone()
+            };
+            let file = defining_file(ctx, files, &directory, requested.as_ref(), &symbol)?;
+            let position = (None, None, Some(symbol.as_str()));
+            Self::at_position(ctx, files, file, requested, root, position, command).map(Some)
+        }
+
         /// Target of a symbol record of the input.
         pub(crate) fn from_parts(
             ctx: &ExecCtx,
@@ -772,6 +814,70 @@ pub(crate) mod shared {
         let code = ctx.code().ok_or_else(unsupported)?;
         let language = language.cloned().ok_or_else(unsupported)?;
         Ok((code, language))
+    }
+
+    /// The file below `directory`, in the given language, that defines
+    /// `symbol`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED_LANGUAGE` without a language (a directory has
+    /// none to detect), with `E_SYMBOL_NOT_FOUND` when no file defines the
+    /// symbol, with `E_SYMBOL_AMBIGUOUS` when several do (the paths are listed
+    /// as samples), and when the execution is cancelled.
+    fn defining_file(
+        ctx: &ExecCtx,
+        files: &Files<'_>,
+        directory: &Path,
+        language: Option<&LanguageId>,
+        symbol: &str,
+    ) -> Result<PathBuf> {
+        let (code, language) = require_code(ctx, language, directory)?;
+        let accept = |path: &Path| code.language_of(Some(path), &[]).as_ref() == Some(&language);
+        let (paths, _) = files.walk(directory, &accept)?;
+        let name = symbol
+            .rsplit(|character: char| !(character.is_alphanumeric() || character == '_'))
+            .next()
+            .unwrap_or(symbol);
+        let mut defining = Vec::new();
+        for path in paths {
+            ctx.checkpoint()?;
+            let Some(file) = files.get(&path) else {
+                continue;
+            };
+            if file.text.contains(name)
+                && !code
+                    .find_symbol(file.text.as_bytes(), &language, symbol)
+                    .unwrap_or_default()
+                    .is_empty()
+            {
+                defining.push(path);
+            }
+        }
+        match defining.as_slice() {
+            [] => Err(Error::new(
+                ErrorCode::SymbolNotFound,
+                format!(
+                    "no definition of `{symbol}` in {}; check the name with code.symbols or give the path of the file",
+                    directory.display()
+                ),
+            )),
+            [only] => Ok(only.clone()),
+            several => {
+                let mut error = Error::new(
+                    ErrorCode::SymbolAmbiguous,
+                    format!(
+                        "`{symbol}` is defined in {} files of {}; give the path of the file",
+                        several.len(),
+                        directory.display()
+                    ),
+                );
+                for path in several.iter().take(AMBIGUITY_SAMPLES) {
+                    error = error.with_sample(path.display().to_string());
+                }
+                Err(error)
+            }
+        }
     }
 
     fn symbol_position(

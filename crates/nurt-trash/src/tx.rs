@@ -81,6 +81,7 @@ use crate::overwrite::{self, Exchange, Plan, Switch};
 use crate::rescue;
 use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
+use crate::staging;
 use crate::store::{self, Fault, LogCtx, TrashLocation};
 
 /// Permission bits of directories created inside a log.
@@ -253,6 +254,9 @@ struct Target {
     adopted: bool,
     /// Paths of the cascade that did not accept the content.
     attempts: Vec<rescue::Attempt>,
+    /// The target is a directory that a build recreates, removed without a
+    /// copy in the trash (see [`nurt_contracts::reproducible`]).
+    reproducible: bool,
 }
 
 impl Target {
@@ -317,6 +321,9 @@ struct Staging {
     hasher: Sha256,
     /// Whether `hasher` saw the whole content.
     hashed: bool,
+    /// Permission bits of the staged file that refused writing, which are set
+    /// again on the handle before the file is switched in.
+    restore_mode: Option<u32>,
 }
 
 /// Mutation transaction.
@@ -1471,6 +1478,11 @@ impl Tx<'_> {
                 snapshot = Some(taken);
             }
         }
+        let reproducible = spec.action == TargetAction::Delete
+            && before.kind == Some(FileKind::Directory)
+            && path.as_ref().is_some_and(|path| {
+                nurt_contracts::reproducible::is_reproducible_directory(fs, path)
+            });
         let mut target = Target {
             spec: spec.clone(),
             record: TargetRecord {
@@ -1506,6 +1518,7 @@ impl Tx<'_> {
             rescued: None,
             adopted: false,
             attempts: Vec::new(),
+            reproducible,
         };
         if let TargetAction::Rename { to, replace } = &spec.action {
             let existing = match fs.metadata(to, Follow::NoFollow) {
@@ -1565,8 +1578,9 @@ impl Tx<'_> {
         // Asked for by the command, not a failure: nothing is kept and no path
         // of the cascade of preservation is tried; the entry records the target
         // as not kept and the target is removed directly.
-        let erased = self.request.kind.is_erase()
-            && table_at(&self.targets, position)?.spec.action == TargetAction::Delete;
+        let target = table_at(&self.targets, position)?;
+        let erased = (self.request.kind.is_erase() && target.spec.action == TargetAction::Delete)
+            || target.reproducible;
         let volume = match self.volume_of(position, &path) {
             Ok(volume) => volume,
             Err(_) if erased => {
@@ -2618,6 +2632,7 @@ impl Tx<'_> {
             mut handle,
             hasher,
             hashed,
+            restore_mode,
         } = match self.stage_content(position, &content, &staged) {
             Ok(staging) => staging,
             Err(error) => return self.write_without_room(position, &content, error),
@@ -2630,7 +2645,7 @@ impl Tx<'_> {
         let mut writable = true;
         let mut recorded_state: Option<ExtendedMeta> = None;
         let complete = match self
-            .metadata_for(index, previous, &staged, copied.as_ref())
+            .staged_metadata(index, previous, (&staged, restore_mode), copied.as_ref())
             .map_err(as_target)?
         {
             Some(meta) => {
@@ -2716,42 +2731,36 @@ impl Tx<'_> {
         let mut hasher = Sha256::new();
         let mut hashed = false;
         let mut cloned = false;
+        let mut restore_mode = None;
+        if !matches!(content, Content::Staged) {
+            // Registered before the file exists, so that a failure at any later
+            // step lets the rollback remove it.
+            table_at_mut(&mut self.targets, position)?.staged = Some(staged.clone());
+        }
         let mut handle = match content {
             Content::Staged => {
                 if table_at(&self.targets, position)?.staged.as_ref() != Some(staged) {
                     return Err(misuse("no staged file was opened for the target"));
                 }
-                fs.open_in_place(&scope, staged).map_err(as_target)?
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                restore_mode = restore;
+                handle
             }
             Content::Copy { source, clone } => {
                 blob::discard(fs, &scope, staged).ok();
-                // A copy by `copy_file` keeps the holes of a sparse file and
-                // does not pass the data through the process.
-                let shared = if *clone == CloneMode::Never {
-                    Err(FsError::new(FsErrorKind::Unsupported, "clone_file", None))
-                } else {
-                    fs.clone_file(&scope, source, staged)
-                };
-                match shared {
-                    Ok(()) => {}
-                    Err(error)
-                        if matches!(
-                            error.kind,
-                            FsErrorKind::Unsupported | FsErrorKind::CrossDevice
-                        ) && *clone != CloneMode::Always =>
-                    {
-                        fs.copy_file(&scope, source, staged).map_err(as_target)?;
-                    }
-                    Err(error) => return Err(as_target(error)),
-                }
+                staging::copy_into_staged(fs, &scope, source, staged, *clone).map_err(as_target)?;
                 cloned = true;
-                fs.open_in_place(&scope, staged).map_err(as_target)?
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                restore_mode = restore;
+                handle
             }
             Content::At { .. } | Content::Length(_) if existed => {
                 blob::discard(fs, &scope, staged).ok();
                 fs.copy_file(&scope, &path, staged).map_err(as_target)?;
                 cloned = true;
-                fs.open_in_place(&scope, staged).map_err(as_target)?
+                let (handle, restore) = staging::open_staged(fs, &scope, staged).map_err(as_target)?;
+                restore_mode = restore;
+                handle
             }
             _ => {
                 blob::discard(fs, &scope, staged).ok();
@@ -2784,6 +2793,7 @@ impl Tx<'_> {
             handle,
             hasher,
             hashed,
+            restore_mode,
         })
     }
 
@@ -3011,6 +3021,32 @@ impl Tx<'_> {
             meta.basic.modified_ns = modified_ns;
         }
         Ok(Some(meta))
+    }
+
+    /// Metadata to apply to the staged file `written` before it is switched in,
+    /// as [`Tx::metadata_for`] decides. A staged file whose permission bits were
+    /// made writable to be reopened (`restore_mode`) gets its own bits back,
+    /// when no other metadata sets them, so that the file is never switched in
+    /// writable.
+    fn staged_metadata(
+        &self,
+        index: TargetIndex,
+        previous: Option<&ExtendedMeta>,
+        (written, restore_mode): (&AbsPath, Option<u32>),
+        copied: Option<&ExtendedMeta>,
+    ) -> FsResult<Option<ExtendedMeta>> {
+        let meta = self.metadata_for(index, previous, written, copied)?;
+        match (meta, restore_mode) {
+            (None, Some(mode)) => {
+                let mut own = self
+                    .ctx
+                    .fs
+                    .extended_metadata(written, Follow::NoFollow)?;
+                own.basic.mode = mode;
+                Ok(Some(own))
+            }
+            (meta, _) => Ok(meta),
+        }
     }
 
     fn step(&mut self, point: FailPoint, index: TargetIndex) -> Result<()> {
@@ -4535,6 +4571,9 @@ impl Tx<'_> {
         }
     }
 
+    /// Builds the handle of the operation `op`: the outcome of every target
+    /// and the irreversible and notable entries of the report, with the alert
+    /// text that names why a target was not kept.
     fn handle(&self, op: Option<OpId>) -> OpHandle {
         let mut irreversible = Vec::new();
         let mut notable = Vec::new();
@@ -4544,7 +4583,10 @@ impl Tx<'_> {
             if let Some(reason) = record.irreversible {
                 let erased =
                     self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
-                let detail = if erased {
+                let detail = if target.reproducible && reason == Irreversible::PreviousContentNotKept
+                {
+                    rescue::alert_reproducible(&record_path(&target.spec.path))
+                } else if erased {
                     rescue::alert_erased(&record_path(&target.spec.path))
                 } else {
                     target.alert(reason)
@@ -4775,6 +4817,7 @@ fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
         rescued: None,
         adopted: false,
         attempts: Vec::new(),
+        reproducible: false,
     }
 }
 
@@ -5457,6 +5500,42 @@ mod tests {
         let handle = env.overwrite(&path, b"head body");
         assert_eq!(handle.targets[0].mode, PreserveMode::Exchange);
         assert_eq!(env.read(&path), b"head body");
+    }
+
+    /// Checks that a directory that a build recreates is removed without a copy
+    /// in the trash and the result says so, while another directory is kept.
+    #[test]
+    fn a_reproducible_directory_is_removed_without_a_copy_in_the_trash() {
+        let env = Env::new();
+        let dependencies = env.fixture.fs.path("vol-a/proj/node_modules");
+        let data = env.fixture.fs.path("vol-a/proj/data");
+        for (directory, name, content) in [
+            (&dependencies, "index.js", &b"module"[..]),
+            (&data, "notes.txt", &b"notes"[..]),
+        ] {
+            std::fs::create_dir_all(directory.as_path()).unwrap();
+            std::fs::write(directory.as_path().join(name), content).unwrap();
+        }
+        let mut tx = begin(&env.ctx, request("remove"));
+        tx.preserve(&[
+            spec(&dependencies, TargetAction::Delete),
+            spec(&data, TargetAction::Delete),
+        ])
+        .unwrap();
+        tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
+        tx.apply(TargetIndex(1), Mutation::Remove).unwrap();
+        let handle = tx.commit().unwrap();
+        assert!(!env.fixture.exists(&dependencies) && !env.fixture.exists(&data));
+        assert_eq!(handle.targets[0].mode, PreserveMode::None);
+        assert_eq!(
+            handle.targets[0].irreversible,
+            Some(Irreversible::PreviousContentNotKept)
+        );
+        assert_eq!(handle.targets[1].mode, PreserveMode::Moved);
+        assert_eq!(handle.irreversible.len(), 1);
+        let detail = handle.irreversible[0].detail.as_deref().unwrap();
+        assert!(detail.contains("can be recreated by the build"), "{detail}");
+        assert!(detail.contains("node_modules"), "{detail}");
     }
 
     #[test]
@@ -6642,6 +6721,69 @@ mod tests {
             },
         )
         .unwrap_err();
+    }
+
+    /// Checks that content staged with a read-only mode (`file_mode: "0444"`) is
+    /// switched in and keeps that mode: the commit reopens the staged file, which
+    /// the mode set on the staging handle no longer lets be opened for writing.
+    #[cfg(unix)]
+    #[test]
+    fn staged_content_with_a_read_only_mode_is_switched_in_with_that_mode() {
+        use std::os::unix::fs::PermissionsExt;
+        let env = Env::new();
+        let target = env.fixture.fs.path("vol-a/read-only.txt");
+        let mut tx = begin(&env.ctx, request("write"));
+        tx.preserve(&[spec(&target, TargetAction::Create)]).unwrap();
+        let mut handle = tx.stage(TargetIndex(0)).unwrap();
+        std::io::Write::write_all(&mut handle, b"fixed").unwrap();
+        let mut meta = env
+            .ctx
+            .fs
+            .extended_metadata(handle.path(), nurt_contracts::fs::Follow::NoFollow)
+            .unwrap();
+        meta.basic.mode = 0o444;
+        handle.apply_meta(&meta).unwrap();
+        drop(handle);
+        let applied = tx.apply(TargetIndex(0), Mutation::CommitStaged).unwrap();
+        assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"fixed")));
+        tx.commit().unwrap();
+        assert_eq!(env.read(&target), b"fixed");
+        let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o444);
+        let leftovers = std::fs::read_dir(target.as_path().parent().unwrap())
+            .unwrap()
+            .filter_map(|entry| entry.ok())
+            .filter(|entry| entry.file_name().to_string_lossy().starts_with(".nurt-tmp"))
+            .count();
+        assert_eq!(leftovers, 0);
+    }
+
+    /// Checks that the copy of a read-only file is made and keeps the mode of
+    /// the source.
+    #[cfg(unix)]
+    #[test]
+    fn copy_of_a_read_only_file_is_made_with_the_mode_of_the_source() {
+        use std::os::unix::fs::PermissionsExt;
+        let env = Env::new();
+        let source = env.file("vol-a/object", b"packed");
+        std::fs::set_permissions(source.as_path(), std::fs::Permissions::from_mode(0o444)).unwrap();
+        let target = env.fixture.fs.path("vol-a/object-copy");
+        let mut tx = begin(&env.ctx, request("copy"));
+        tx.preserve(&[spec(&target, TargetAction::Create)]).unwrap();
+        let applied = tx
+            .apply(
+                TargetIndex(0),
+                Mutation::CopyFrom {
+                    source,
+                    clone: CloneMode::Auto,
+                },
+            )
+            .unwrap();
+        assert_eq!(applied.after.hash, Some(manifest::hash_bytes(b"packed")));
+        tx.commit().unwrap();
+        assert_eq!(env.read(&target), b"packed");
+        let mode = std::fs::metadata(target.as_path()).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o444);
     }
 
     #[test]
