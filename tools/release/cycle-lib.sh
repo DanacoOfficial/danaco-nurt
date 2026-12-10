@@ -357,6 +357,41 @@ cycle_check_versions() {
   fi
 }
 
+# The directory of the recorded measures: files NAME-<version>.json of shell-replacement and of
+# bench/sessions/session_bench.py (see tools/release/measures_gate.py).
+cycle_measures_directory() {
+  printf '%s\n' "$root/bench/measures"
+}
+
+# Prints the result of the gate of the measures between the version of the work tree and the
+# version of the release (the variable cycle_version).
+cycle_measures_text() {
+  python3 -I "$root/tools/release/measures_gate.py" --directory "$root/bench/measures" --previous "$cycle_previous" --current "$cycle_version" 2>&1
+}
+
+cycle_previous=""
+
+# Checks that no measure of the shell replacement and of the long sessions is worse than in the
+# previous release. When the directory holds no report of the version of the release, the
+# measures were not run for it and the check says so without a problem. Argument: the version.
+cycle_check_measures() {
+  local text
+  cycle_version="$1"
+  cycle_previous="$(release_current_version_of_tree)"
+  if ! ls "$root"/bench/measures/*-"$cycle_version".json >/dev/null 2>&1; then
+    printf '%s: no measures are recorded for %s; the benchmark was not run for this release\n' "${cycle_name:-cycle}" "$cycle_version" >&2
+    return 0
+  fi
+  if ! text="$(cycle_measures_text)"; then
+    cycle_problem "measures: a measure is worse than in $cycle_previous: $text"
+  fi
+}
+
+# Prints the version of the workspace from Cargo.toml.
+release_current_version_of_tree() {
+  sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
+}
+
 # Runs the checks of the release before the first build and prints the problems
 # together. A check of the signatures (cycle_check_signing) and a check of the versions of
 # the components (cycle_check_versions) run when the library defines them. Argument: the
@@ -369,6 +404,7 @@ cycle_preflight() {
   cycle_check_disk
   if declare -F cycle_check_signing >/dev/null; then cycle_check_signing; fi
   if declare -F cycle_check_versions >/dev/null; then cycle_check_versions "$version"; fi
+  if declare -F cycle_check_measures >/dev/null; then cycle_check_measures "$version"; fi
   if [ "${#cycle_problems[@]}" -gt 0 ]; then
     printf '%s: the preflight found %s problem(s):\n' "${cycle_name:-cycle}" "${#cycle_problems[@]}" >&2
     for entry in "${cycle_problems[@]}"; do

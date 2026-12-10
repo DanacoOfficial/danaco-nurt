@@ -13,6 +13,7 @@
 
 import importlib.util
 import fcntl
+import json
 import os
 import shutil
 import signal
@@ -332,6 +333,8 @@ class PreflightTest(unittest.TestCase):
         self.toolchain = release / "build-release.sh"
         self.toolchain.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
         (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [Unreleased]\n\n## [0.1.9] - 2026-12-08\n", encoding="utf-8")
+        (self.root / "Cargo.toml").write_text('[workspace.package]\nversion = "0.1.9"\n', encoding="utf-8")
+        (release / "measures_gate.py").symlink_to(TOOLS / "measures_gate.py")
         (self.root / ".cargo").mkdir()
         (self.root / ".cargo" / "config.toml").write_text(f'[build]\ntarget-dir = "{self.temp.name}/target"\n', encoding="utf-8")
 
@@ -358,6 +361,28 @@ class PreflightTest(unittest.TestCase):
 
     def test_the_section_of_the_version_satisfies_the_changelog(self):
         (self.root / "CHANGELOG.md").write_text("# Changelog\n\n## [0.1.10] - 2026-12-10\n", encoding="utf-8")
+        self.assertEqual(self.preflight().returncode, 0)
+
+    def write_measures(self, name, report):
+        directory = self.root / "bench" / "measures"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / name).write_text(json.dumps(report), encoding="utf-8")
+
+    def test_without_measures_of_the_version_the_check_says_so_and_passes(self):
+        done = self.preflight()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("no measures are recorded for 0.1.10", done.stderr)
+
+    def test_a_measure_that_is_worse_than_in_the_previous_release_is_a_problem(self):
+        report = {"scenario": "s", "condition": "nurt", "steps": [], "totals": {"calls": 10, "chars": 100, "seconds": 1, "errors": 0, "repeats": 0, "disk": 0}}
+        self.write_measures("session-s-nurt-0.1.9.json", report)
+        worse = json.loads(json.dumps(report))
+        worse["totals"]["calls"] = 11
+        self.write_measures("session-s-nurt-0.1.10.json", worse)
+        done = self.preflight()
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("a measure is worse than in 0.1.9", done.stderr)
+        self.write_measures("session-s-nurt-0.1.10.json", report)
         self.assertEqual(self.preflight().returncode, 0)
 
     def test_the_checks_of_the_signatures_and_of_the_versions_run_when_they_are_defined(self):
