@@ -50,16 +50,19 @@ type NodeId = u64;
 struct NodeHasher(u64);
 
 impl std::hash::Hasher for NodeHasher {
+    /// Returns the value of the hash.
     fn finish(&self) -> u64 {
         self.0
     }
 
+    /// Feeds the bytes into the hash.
     fn write(&mut self, bytes: &[u8]) {
         for byte in bytes {
             self.0 = (self.0.rotate_left(8) ^ u64::from(*byte)).wrapping_mul(NODE_HASH_MULTIPLIER);
         }
     }
 
+    /// Feeds the number into the hash.
     fn write_u64(&mut self, value: u64) {
         self.0 = value.wrapping_mul(NODE_HASH_MULTIPLIER);
     }
@@ -276,6 +279,7 @@ impl VolumeSpec {
     /// # Ok(())
     /// # }
     /// ```
+    /// The example shows the use of `with_quota`.
     #[must_use]
     pub fn with_quota(mut self, bytes: u64) -> Self {
         self.quota_bytes = Some(bytes);
@@ -369,6 +373,7 @@ struct Shared {
 }
 
 impl Shared {
+    /// Locks the state of the file system.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -440,6 +445,7 @@ struct Meta {
 }
 
 impl Meta {
+    /// Creates the node metadata with the mode and the time.
     fn new(mode: u32, now: i64) -> Self {
         Self {
             mode,
@@ -520,6 +526,7 @@ enum Op {
 }
 
 impl Op {
+    /// Reports whether the operation changes file data.
     fn is_data(&self) -> bool {
         matches!(
             self,
@@ -527,6 +534,7 @@ impl Op {
         )
     }
 
+    /// Returns the node whose data the operation changes, if any.
     fn data_node(&self) -> Option<NodeId> {
         match self {
             Self::Write { id, .. } | Self::SetLen { id, .. } | Self::Content { id, .. } => {
@@ -536,6 +544,7 @@ impl Op {
         }
     }
 
+    /// Returns the directories that the operation changes.
     fn dirs(&self) -> Vec<NodeId> {
         let mut dirs = match self {
             Self::Link { at, .. } | Self::Unlink { at, .. } => vec![at.dir],
@@ -556,6 +565,7 @@ impl Op {
 }
 
 impl Image {
+    /// Creates the volume state with a root directory at the time.
     fn new(now: i64) -> Self {
         let mut nodes = NodeMap::default();
         nodes.insert(
@@ -574,6 +584,7 @@ impl Image {
         }
     }
 
+    /// Ensures the node exists, creating it from the initial nodes when needed.
     fn ensure(&mut self, id: NodeId, inits: &NodeMap) -> bool {
         if self.nodes.contains_key(&id) {
             return true;
@@ -589,6 +600,7 @@ impl Image {
         }
     }
 
+    /// Returns the node that the directory entry refers to.
     fn entry(&self, at: &Entry) -> Option<NodeId> {
         match self.nodes.get(&at.dir).map(|node| &node.body) {
             Some(Body::Dir(entries)) => entries.get(&at.name).copied(),
@@ -596,6 +608,7 @@ impl Image {
         }
     }
 
+    /// Returns the size of the node in bytes.
     fn node_size(node: &Node) -> u64 {
         match &node.body {
             Body::File(data) => data.len() as u64,
@@ -603,6 +616,7 @@ impl Image {
         }
     }
 
+    /// Increases or decreases the link count of the node.
     fn adjust_links(&mut self, id: NodeId, increment: bool) {
         let Some(node) = self.nodes.get_mut(&id) else {
             return;
@@ -623,6 +637,7 @@ impl Image {
         }
     }
 
+    /// Sets the directory entry to the node or removes it.
     fn set_entry(&mut self, at: &Entry, id: Option<NodeId>, inits: &NodeMap) {
         if !self.ensure(at.dir, inits) {
             return;
@@ -651,6 +666,7 @@ impl Image {
         }
     }
 
+    /// Changes the data of the node.
     fn set_data(&mut self, id: NodeId, change: impl FnOnce(&mut Vec<u8>)) {
         let Some(node) = self.nodes.get_mut(&id) else {
             return;
@@ -666,6 +682,7 @@ impl Image {
         }
     }
 
+    /// Applies the pending operation, which may be torn.
     fn apply(&mut self, pending: &Pending, inits: &NodeMap, torn: Option<usize>) {
         let seq = pending.seq;
         match &pending.op {
@@ -725,6 +742,7 @@ impl Image {
         }
     }
 
+    /// Applies the changes of entries made by the operation.
     fn apply_entries(&mut self, op: &Op, inits: &NodeMap) {
         match op {
             Op::Link { at, id } => self.set_entry(at, Some(*id), inits),
@@ -775,6 +793,7 @@ impl Image {
         }
     }
 
+    /// Removes the nodes that cannot be reached from the root.
     fn collect_garbage(&mut self) {
         let mut reachable = HashSet::new();
         let mut stack = vec![ROOT_NODE];
@@ -806,6 +825,7 @@ impl Image {
     }
 }
 
+/// Writes the bytes into the content at the offset, extending it when needed.
 fn write_at(content: &mut Vec<u8>, offset: u64, bytes: &[u8]) {
     let start = usize::try_from(offset).unwrap_or(usize::MAX);
     let end = start.saturating_add(bytes.len());
@@ -817,10 +837,12 @@ fn write_at(content: &mut Vec<u8>, offset: u64, bytes: &[u8]) {
     }
 }
 
+/// Creates the file system error for the operation and path.
 fn error(kind: FsErrorKind, op: &str, path: &AbsPath) -> FsError {
     FsError::new(kind, op, Some(path.as_path()))
 }
 
+/// Converts the file system error into an input and output error.
 fn io_error(err: FsError) -> io::Error {
     let kind = match err.kind {
         FsErrorKind::NoSpace | FsErrorKind::QuotaExceeded => io::ErrorKind::StorageFull,
@@ -850,21 +872,25 @@ struct Slot {
 }
 
 impl State {
+    /// Advances the clock and returns the time.
     fn now(&mut self) -> i64 {
         self.clock_ns += CLOCK_TICK_NS;
         self.clock_ns
     }
 
+    /// Returns the volume at the index or an error.
     fn volume_at(&self, vol: usize, op: &str, path: &AbsPath) -> FsResult<&Volume> {
         self.volumes
             .get(vol)
             .ok_or_else(|| error(FsErrorKind::Io, op, path))
     }
 
+    /// Creates the error returned when the file system is halted.
     fn halted_error(op: &str, path: &AbsPath) -> FsError {
         error(FsErrorKind::Io, op, path)
     }
 
+    /// Reports whether the file system has stopped.
     fn is_stopped(&mut self) -> bool {
         if !self.halted
             && let Some(failpoints) = &self.failpoints
@@ -888,6 +914,7 @@ impl State {
         Ok(())
     }
 
+    /// Halts the file system.
     fn halt(&mut self) {
         self.halted = true;
         if let Some(failpoints) = &self.failpoints {
@@ -895,6 +922,7 @@ impl State {
         }
     }
 
+    /// Checks that a read is allowed.
     fn check_read(&mut self, op: &str, path: &AbsPath) -> FsResult<()> {
         if self.is_stopped() {
             return Err(Self::halted_error(op, path));
@@ -902,6 +930,7 @@ impl State {
         Ok(())
     }
 
+    /// Returns the index of the volume that holds the path.
     fn volume_of(&self, path: &AbsPath) -> Option<usize> {
         self.volumes
             .iter()
@@ -913,6 +942,7 @@ impl State {
             .map(|(index, _)| index)
     }
 
+    /// Returns the names of the path below the mount point.
     fn names<'a>(mount: &AbsPath, path: &'a AbsPath) -> Vec<&'a OsStr> {
         path.as_path()
             .strip_prefix(mount.as_path())
@@ -927,10 +957,12 @@ impl State {
             .unwrap_or_default()
     }
 
+    /// Resolves the path to a node.
     fn resolve(&self, path: &AbsPath, follow: Follow, op: &str) -> FsResult<Located> {
         self.resolve_depth(path, follow, op, 0)
     }
 
+    /// Resolves the path to a node with the depth of the links followed so far.
     fn resolve_depth(
         &self,
         path: &AbsPath,
@@ -986,11 +1018,13 @@ impl State {
         })
     }
 
+    /// Joins the name to the base path.
     fn join(base: &AbsPath, name: &OsStr, op: &str, path: &AbsPath) -> FsResult<AbsPath> {
         AbsPath::new(base.as_path().join(name))
             .map_err(|_| error(FsErrorKind::InvalidPath, op, path))
     }
 
+    /// Resolves the target of a symbolic link relative to the directory.
     fn link_path(
         dir: &AbsPath,
         target: &Path,
@@ -1009,6 +1043,7 @@ impl State {
         AbsPath::new(next).map_err(|_| error(FsErrorKind::InvalidPath, op, path))
     }
 
+    /// Returns the node of the located path.
     fn node(&self, located: &Located) -> FsResult<&Node> {
         self.volumes
             .get(located.vol)
@@ -1038,6 +1073,7 @@ impl State {
         })
     }
 
+    /// Returns the slot of the path and the existing node.
     fn existing_slot(&self, path: &AbsPath, op: &str) -> FsResult<(Slot, NodeId)> {
         let slot = self.slot(path, op)?;
         let id = slot
@@ -1046,6 +1082,7 @@ impl State {
         Ok((slot, id))
     }
 
+    /// Returns the file metadata of the node.
     fn file_meta(&self, vol: usize, id: NodeId, node: &Node) -> FileMeta {
         let kind = match &node.body {
             Body::File(_) => FileKind::File,
@@ -1078,6 +1115,7 @@ impl State {
         }
     }
 
+    /// Checks that the volume has space for the bytes.
     fn check_space(
         &self,
         vol: usize,
@@ -1103,6 +1141,7 @@ impl State {
         Ok(())
     }
 
+    /// Adds the operation to the pending ones of the volume.
     fn push(&mut self, vol: usize, op: Op) {
         let Some(volume) = self.volumes.get_mut(vol) else {
             return;
@@ -1119,6 +1158,7 @@ impl State {
         volume.pending.push(pending);
     }
 
+    /// Creates a node with the body and the mode.
     fn new_node(&mut self, vol: usize, body: Body, mode: u32) -> NodeId {
         let now = self.now();
         let id = self.next_ino;
@@ -1136,6 +1176,7 @@ impl State {
         id
     }
 
+    /// Creates a file in the slot.
     fn create_file(&mut self, slot: &Slot, path: &AbsPath, op: &str) -> FsResult<NodeId> {
         if slot.existing.is_some() {
             return Err(error(FsErrorKind::Exists, op, path));
@@ -1156,6 +1197,7 @@ impl State {
         Ok(id)
     }
 
+    /// Makes the selected pending operations durable.
     fn make_durable(&mut self, vol: usize, selected: impl Fn(&Pending) -> bool) {
         let Some(volume) = self.volumes.get_mut(vol) else {
             return;
@@ -1170,12 +1212,14 @@ impl State {
         volume.pending = rest;
     }
 
+    /// Commits the pending metadata operations.
     fn commit_metadata(&mut self, vol: usize) {
         let rules = self.profile.rules();
         let everything = rules.data_with_commit || matches!(rules.order, Order::Global);
         self.make_durable(vol, |pending| everything || !pending.op.is_data());
     }
 
+    /// Synchronises the file according to the durability.
     fn sync_file(&mut self, vol: usize, id: NodeId, durability: Durability) {
         self.stats.file_syncs += 1;
         let rules = self.profile.rules();
@@ -1192,6 +1236,7 @@ impl State {
         });
     }
 
+    /// Synchronises the directory.
     fn sync_dir(&mut self, vol: usize, dir: NodeId) {
         self.stats.dir_syncs += 1;
         if self.profile.rules().flush_commits_metadata {
@@ -1209,6 +1254,7 @@ impl State {
         });
     }
 
+    /// Simulates a crash and returns its summary.
     fn crash(&mut self) -> CrashSummary {
         let seed = self.seed ^ (self.stats.crashes + 1).wrapping_mul(SEED_STRIDE);
         let mut rng = SplitMix64::new(seed);
@@ -1252,6 +1298,7 @@ enum Choice {
     Apply(Option<usize>),
 }
 
+/// Returns the length that survives of a torn write.
 fn torn_length(op: &Op, sector: Option<u64>, rng: &mut SplitMix64) -> Option<usize> {
     let (Op::Write { data, .. }, Some(sector)) = (op, sector) else {
         return None;
@@ -1263,6 +1310,7 @@ fn torn_length(op: &Op, sector: Option<u64>, rng: &mut SplitMix64) -> Option<usi
     usize::try_from(prefix - prefix % sector).ok()
 }
 
+/// Selects the pending operations that survive a crash.
 fn select(pending: &[Pending], rules: ProfileRules, rng: &mut SplitMix64) -> Vec<Choice> {
     let keep = u32::try_from(rng.below(PER_MILLION + 1)).unwrap_or(u32::MAX);
     match rules.order {

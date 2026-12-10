@@ -14,6 +14,7 @@ use nurt_contracts::log::OpId;
 
 use super::*;
 
+/// Returns the root of the volume used by the tests.
 fn root() -> AbsPath {
     AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
 }
@@ -24,18 +25,22 @@ fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
 }
 
+/// Creates a file system with the profile for the tests.
 fn new_fs(profile: CrashProfile) -> CrashFs {
     CrashFs::new(profile, 7, vec![VolumeSpec::new(root())]).unwrap()
 }
 
+/// Returns the path of the name below the root.
 fn at(name: &str) -> AbsPath {
     root().join_name(name).unwrap()
 }
 
+/// Returns the content of the file for the tests.
 fn content(fs: &CrashFs, path: &AbsPath) -> Vec<u8> {
     fs.open_read(path).unwrap().as_bytes().unwrap().to_vec()
 }
 
+/// Creates a pending link operation for the tests.
 fn link_op(seq: u64, name: &str, id: NodeId) -> Pending {
     Pending {
         seq,
@@ -50,6 +55,7 @@ fn link_op(seq: u64, name: &str, id: NodeId) -> Pending {
     }
 }
 
+/// Creates a pending write operation for the tests.
 fn write_op(seq: u64, id: NodeId) -> Pending {
     Pending {
         seq,
@@ -63,6 +69,7 @@ fn write_op(seq: u64, id: NodeId) -> Pending {
     }
 }
 
+/// Covers the case: a torn write grows the file only by the bytes that became durable.
 #[test]
 fn a_torn_write_grows_the_file_only_by_the_bytes_that_became_durable() {
     let id = 2;
@@ -99,6 +106,7 @@ fn a_torn_write_grows_the_file_only_by_the_bytes_that_became_durable() {
     assert_eq!(length(&whole), 18);
 }
 
+/// Covers the case: an older metadata snapshot does not move the times of a later write back.
 #[test]
 fn an_older_metadata_snapshot_does_not_move_the_times_of_a_later_write_back() {
     let id = 2;
@@ -140,6 +148,7 @@ fn an_older_metadata_snapshot_does_not_move_the_times_of_a_later_write_back() {
     assert_eq!(node.meta.modified_ns, 1_000);
 }
 
+/// Covers the case: ext4 data after the last committed metadata operation is not forced durable.
 #[test]
 fn ext4_data_after_the_last_committed_metadata_operation_is_not_forced_durable() {
     let rules = CrashProfile::Ext4Ordered.rules();
@@ -157,6 +166,7 @@ fn ext4_data_after_the_last_committed_metadata_operation_is_not_forced_durable()
     assert!(skipped);
 }
 
+/// Covers the case: ext4 data written before a committed metadata operation is durable.
 #[test]
 fn ext4_data_written_before_a_committed_metadata_operation_is_durable() {
     let rules = CrashProfile::Ext4Ordered.rules();
@@ -169,6 +179,7 @@ fn ext4_data_written_before_a_committed_metadata_operation_is_durable() {
     }
 }
 
+/// Covers the case: btrfs applies a prefix of all operations.
 #[test]
 fn btrfs_applies_a_prefix_of_all_operations() {
     let rules = CrashProfile::Btrfs.rules();
@@ -188,6 +199,7 @@ fn btrfs_applies_a_prefix_of_all_operations() {
     }
 }
 
+/// Covers the case: real path resolves links inside the path.
 #[cfg(unix)]
 #[test]
 fn real_path_resolves_links_inside_the_path() {
@@ -207,6 +219,7 @@ fn real_path_resolves_links_inside_the_path() {
     assert_eq!(fs.real_path(&file).unwrap(), file);
 }
 
+/// Covers the case: a rename is durable after the flush of its directory.
 #[test]
 fn a_rename_is_durable_after_the_flush_of_its_directory() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -223,6 +236,7 @@ fn a_rename_is_durable_after_the_flush_of_its_directory() {
     assert_eq!(content(&fs, &at("b")), b"data");
 }
 
+/// Covers the case: a new file without a flush of its directory can vanish in a crash.
 #[test]
 fn a_new_file_without_a_flush_of_its_directory_can_vanish_in_a_crash() {
     let vanished = (0..64).any(|seed| {
@@ -238,6 +252,7 @@ fn a_new_file_without_a_flush_of_its_directory_can_vanish_in_a_crash() {
     assert!(vanished);
 }
 
+/// Covers the case: sync all keeps every operation through a crash.
 #[test]
 fn sync_all_keeps_every_operation_through_a_crash() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -255,6 +270,7 @@ fn sync_all_keeps_every_operation_through_a_crash() {
     assert_eq!(content(&fs, &at("d").join_name("f").unwrap()), b"kept");
 }
 
+/// Covers the case: removal frees the space of the file.
 #[test]
 fn removal_frees_the_space_of_the_file() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -268,6 +284,7 @@ fn removal_frees_the_space_of_the_file() {
     assert_eq!(fs.space(&volume).unwrap().available, total);
 }
 
+/// Covers the case: directories report their state errors.
 #[test]
 fn directories_report_their_state_errors() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -282,6 +299,7 @@ fn directories_report_their_state_errors() {
     assert_eq!(file.kind, FsErrorKind::IsADirectory);
 }
 
+/// Covers the case: an exclusive lock is released on drop.
 #[test]
 fn an_exclusive_lock_is_released_on_drop() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -300,6 +318,7 @@ fn an_exclusive_lock_is_released_on_drop() {
     );
 }
 
+/// Covers the case: handles of an earlier generation fail after a crash.
 #[test]
 fn handles_of_an_earlier_generation_fail_after_a_crash() {
     let fs = new_fs(CrashProfile::PosixWorstCase);
@@ -312,6 +331,7 @@ fn handles_of_an_earlier_generation_fail_after_a_crash() {
     );
 }
 
+/// Covers the case: a volume set needs distinct mounts.
 #[test]
 fn a_volume_set_needs_distinct_mounts() {
     assert!(CrashFs::new(CrashProfile::Xfs, 1, Vec::new()).is_err());
@@ -319,6 +339,7 @@ fn a_volume_set_needs_distinct_mounts() {
     assert!(CrashFs::new(CrashProfile::Xfs, 1, twice).is_err());
 }
 
+/// Covers the case: seeks stay inside the addressable range.
 #[test]
 fn seeks_stay_inside_the_addressable_range() {
     assert_eq!(seek_position(5, 10, SeekFrom::End(-10)).unwrap(), 0);
@@ -327,6 +348,7 @@ fn seeks_stay_inside_the_addressable_range() {
     assert!(seek_position(0, 10, SeekFrom::End(-11)).is_err());
 }
 
+/// Covers the case: writes past the end extend the file with zeros.
 #[test]
 fn writes_past_the_end_extend_the_file_with_zeros() {
     let mut content = vec![1];
@@ -336,6 +358,7 @@ fn writes_past_the_end_extend_the_file_with_zeros() {
     assert_eq!(content.len(), 5);
 }
 
+/// Covers the case: profile names equal their serialized form.
 #[test]
 fn profile_names_equal_their_serialized_form() {
     for profile in CrashProfile::ALL {

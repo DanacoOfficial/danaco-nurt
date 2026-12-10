@@ -66,6 +66,7 @@ impl CrashFs {
         })
     }
 
+    /// Locks and returns the state of the file system.
     pub(super) fn state(&self) -> MutexGuard<'_, State> {
         self.shared.lock()
     }
@@ -149,6 +150,7 @@ impl CrashFs {
         self.state().stats = CrashStats::default();
     }
 
+    /// Creates the handle of the node.
     pub(super) fn handle(
         &self,
         vol: usize,
@@ -166,6 +168,7 @@ impl CrashFs {
         })
     }
 
+    /// Removes the entry at the path.
     pub(super) fn remove_entry(state: &mut State, path: &AbsPath, op: &str, directory: bool) -> FsResult<()> {
         let (slot, id) = state.existing_slot(path, op)?;
         let node = state
@@ -192,6 +195,7 @@ impl CrashFs {
         Ok(())
     }
 
+    /// Checks that the target of a rename is allowed.
     pub(super) fn check_rename_target(
         state: &State,
         from: &Located,
@@ -232,6 +236,7 @@ impl CrashFs {
         Ok(())
     }
 
+    /// Returns the located source of the path.
     pub(super) fn source(state: &State, path: &AbsPath, op: &str) -> FsResult<(Located, Entry)> {
         let located = state.resolve(path, Follow::NoFollow, op)?;
         let parent = located
@@ -241,6 +246,7 @@ impl CrashFs {
         Ok((located, parent))
     }
 
+    /// Returns the content of the file at the path.
     pub(super) fn file_content(
         state: &State,
         path: &AbsPath,
@@ -255,6 +261,7 @@ impl CrashFs {
         }
     }
 
+    /// Copies or clones the file to the destination.
     pub(super) fn duplicate(&self, src: &AbsPath, dst: &AbsPath, clone: bool) -> FsResult<u64> {
         let op = if clone { "clone_file" } else { "copy_file" };
         let mut state = self.state();
@@ -292,6 +299,7 @@ impl CrashFs {
         Ok(size)
     }
 
+    /// Returns the metadata restored from the extended metadata.
     pub(super) fn restored_meta(
         spec: &VolumeSpec,
         current: &Meta,
@@ -332,6 +340,7 @@ impl CrashFs {
         (next, report)
     }
 
+    /// Returns the metadata after the change.
     pub(super) fn changed_meta(
         spec: &VolumeSpec,
         current: &Meta,
@@ -366,6 +375,7 @@ impl CrashFs {
         Ok(next)
     }
 
+    /// Updates the metadata of the path.
     pub(super) fn update_meta(
         &self,
         path: &AbsPath,
@@ -389,6 +399,7 @@ impl CrashFs {
         Ok(report)
     }
 
+    /// Returns the entries of the tree to remove.
     pub(super) fn remove_tree_entries(state: &State, root: &Located) -> Vec<(Entry, NodeId, bool, u64)> {
         let Some(volume) = state.volumes.get(root.vol) else {
             return Vec::new();
@@ -427,6 +438,7 @@ impl CrashFs {
 }
 
 impl Fs for CrashFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         let mut state = self.state();
         state.check_read("metadata", path)?;
@@ -435,6 +447,7 @@ impl Fs for CrashFs {
         Ok(state.file_meta(located.vol, located.id, node))
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         let mut state = self.state();
         state.check_read("extended_metadata", path)?;
@@ -455,6 +468,7 @@ impl Fs for CrashFs {
         })
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         let mut state = self.state();
         state.check_read("open_read", path)?;
@@ -468,10 +482,12 @@ impl Fs for CrashFs {
         }))
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, _stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         Err(error(FsErrorKind::Unsupported, "open_stream_read", path))
     }
 
+    /// Lists the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -501,6 +517,7 @@ impl Fs for CrashFs {
         Ok(Box::new(listed.into_iter()))
     }
 
+    /// Returns the target of the symbolic link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         let mut state = self.state();
         state.check_read("read_link", path)?;
@@ -511,6 +528,7 @@ impl Fs for CrashFs {
         }
     }
 
+    /// Returns the resolved path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         let mut state = self.state();
         state.check_read("real_path", path)?;
@@ -529,6 +547,7 @@ impl Fs for CrashFs {
         Err(error(FsErrorKind::Loop, "real_path", path))
     }
 
+    /// Returns the hash of the content of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         let mut state = self.state();
         state.check_read("content_hash", path)?;
@@ -536,6 +555,7 @@ impl Fs for CrashFs {
         Ok(ContentHash(Sha256::digest(data.as_slice()).into()))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         let state = self.state();
         let vol = state
@@ -557,6 +577,7 @@ impl Fs for CrashFs {
         })
     }
 
+    /// Returns the space information of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         let state = self.state();
         let found = state
@@ -583,6 +604,7 @@ impl Fs for CrashFs {
         })
     }
 
+    /// Returns the key that identifies the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.volume(path)?;
         Ok(PathKey(
@@ -590,11 +612,13 @@ impl Fs for CrashFs {
         ))
     }
 
+    /// Returns the holders of the file.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.metadata(path, Follow::NoFollow)?;
         Ok(Vec::new())
     }
 
+    /// Reports whether the directory can be written.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         let meta = self.metadata(dir, Follow::Follow)?;
         if meta.kind != FileKind::Directory {
@@ -605,6 +629,7 @@ impl Fs for CrashFs {
 }
 
 impl FsWrite for CrashFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -649,6 +674,7 @@ impl FsWrite for CrashFs {
         Ok(self.handle(located.vol, id, path, generation))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let mut state = self.state();
         state.enter("create_new", path)?;
@@ -658,6 +684,7 @@ impl FsWrite for CrashFs {
         Ok(self.handle(slot.vol, id, path.clone(), generation))
     }
 
+    /// Opens the existing file for writing in place.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let mut state = self.state();
         state.enter("open_in_place", path)?;
@@ -666,6 +693,7 @@ impl FsWrite for CrashFs {
         Ok(self.handle(located.vol, located.id, path.clone(), generation))
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         _scope: &TxScope,
@@ -675,6 +703,7 @@ impl FsWrite for CrashFs {
         Err(error(FsErrorKind::Unsupported, "open_stream_write", path))
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -715,6 +744,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.enter("exchange", a)?;
@@ -746,6 +776,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Replaces the target and keeps a backup of it.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -804,6 +835,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Creates a hard link to the existing file.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.enter("hard_link", new)?;
@@ -836,26 +868,31 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Clones the file to the destination.
     fn clone_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         self.duplicate(src, dst, true).map(|_| ())
     }
 
+    /// Copies the file to the destination.
     fn copy_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         self.duplicate(src, dst, false)
     }
 
+    /// Removes the file.
     fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.enter("remove_file", path)?;
         Self::remove_entry(&mut state, path, "remove_file", false)
     }
 
+    /// Removes the empty directory.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.enter("remove_dir", path)?;
         Self::remove_entry(&mut state, path, "remove_dir", true)
     }
 
+    /// Removes the directory with its content.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -882,6 +919,7 @@ impl FsWrite for CrashFs {
         Ok(removed)
     }
 
+    /// Creates the directory.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         let mut state = self.state();
         state.enter("create_dir", path)?;
@@ -895,6 +933,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Creates a symbolic link to the target.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -914,6 +953,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         self.update_meta(path, "set_meta", Follow::NoFollow, |spec, current, now| {
             Self::changed_meta(spec, current, change, now, path)
@@ -922,6 +962,7 @@ impl FsWrite for CrashFs {
         .map(|_| ())
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -936,6 +977,7 @@ impl FsWrite for CrashFs {
         )
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         let mut state = self.state();
         state.enter("truncate", path)?;
@@ -954,6 +996,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Synchronises the directory to storage.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.enter("sync_dir", dir)?;
@@ -965,6 +1008,7 @@ impl FsWrite for CrashFs {
         Ok(())
     }
 
+    /// Takes an exclusive lock on the file.
     fn lock_exclusive(&self, path: &AbsPath, _timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         let mut state = self.state();
         state.enter("lock_exclusive", path)?;
@@ -982,6 +1026,7 @@ impl FsWrite for CrashFs {
         }))
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let hidden = MetaChange {
             set_windows_attributes: FILE_ATTRIBUTE_HIDDEN
@@ -1009,6 +1054,7 @@ pub(super) struct CrashWriter {
 }
 
 impl CrashWriter {
+    /// Enters the file system for the operation and returns its state.
     pub(super) fn enter<'a>(&'a self, op: &str) -> FsResult<MutexGuard<'a, State>> {
         let mut state = self.shared.lock();
         if state.generation != self.generation {
@@ -1018,6 +1064,7 @@ impl CrashWriter {
         Ok(state)
     }
 
+    /// Returns the size of the node.
     pub(super) fn size(state: &State, vol: usize, id: NodeId) -> u64 {
         state
             .volumes
@@ -1026,6 +1073,7 @@ impl CrashWriter {
             .map_or(0, Image::node_size)
     }
 
+    /// Writes the bytes and returns their number.
     pub(super) fn write_bytes(&mut self, buf: &[u8]) -> FsResult<usize> {
         let mut state = self.enter("write")?;
         let size = Self::size(&state, self.vol, self.id);
@@ -1049,6 +1097,7 @@ impl CrashWriter {
 }
 
 impl Write for CrashWriter {
+    /// Writes the bytes to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
@@ -1056,12 +1105,14 @@ impl Write for CrashWriter {
         self.write_bytes(buf).map_err(io_error)
     }
 
+    /// Flushes the written data.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl Seek for CrashWriter {
+    /// Moves the position within the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         let size = {
             let state = self.shared.lock();
@@ -1072,6 +1123,7 @@ impl Seek for CrashWriter {
     }
 }
 
+/// Returns the new position after a seek.
 pub(super) fn seek_position(current: u64, size: u64, pos: SeekFrom) -> io::Result<u64> {
     let target = match pos {
         SeekFrom::Start(offset) => Some(offset),
@@ -1087,16 +1139,19 @@ pub(super) fn seek_position(current: u64, size: u64, pos: SeekFrom) -> io::Resul
 }
 
 impl WriteHandle for CrashWriter {
+    /// Returns the path of the handle.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronises the file to storage with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         let mut state = self.enter("sync")?;
         state.sync_file(self.vol, self.id, durability);
         Ok(())
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         let mut state = self.enter("set_length")?;
         let size = Self::size(&state, self.vol, self.id);
@@ -1119,6 +1174,7 @@ impl WriteHandle for CrashWriter {
         Ok(())
     }
 
+    /// Applies the metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut state = self.enter("apply_meta")?;
         let current = state
@@ -1152,6 +1208,7 @@ pub(super) struct CrashReader {
 }
 
 impl Read for CrashReader {
+    /// Reads bytes from the file.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let start = usize::try_from(self.position).unwrap_or(usize::MAX);
         let available = self.data.get(start..).unwrap_or_default();
@@ -1165,6 +1222,7 @@ impl Read for CrashReader {
 }
 
 impl Seek for CrashReader {
+    /// Moves the position within the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.position = seek_position(self.position, self.data.len() as u64, pos)?;
         Ok(self.position)
@@ -1172,10 +1230,12 @@ impl Seek for CrashReader {
 }
 
 impl ReadHandle for CrashReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         Ok(self.meta.clone())
     }
 
+    /// Returns the content of the file as bytes.
     fn as_bytes(&self) -> Option<&[u8]> {
         Some(self.data.as_slice())
     }
@@ -1190,12 +1250,14 @@ pub(super) struct CrashLock {
 }
 
 impl FileLock for CrashLock {
+    /// Returns the path of the handle.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 }
 
 impl Drop for CrashLock {
+    /// Releases the handle.
     fn drop(&mut self) {
         let mut state = self.shared.lock();
         if state.generation == self.generation {
