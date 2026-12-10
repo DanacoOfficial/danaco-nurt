@@ -13,7 +13,7 @@
 
 use nurt_contracts::record::ExecDiagnostics;
 
-use super::{Tally, cargo, cargo_tests, eslint, gcc, go, mypy, pytest, ruff, tsc};
+use super::{Tally, cargo, cargo_tests, eslint, gcc, go, mypy, npm, pytest, ruff, tsc};
 
 /// Counts of the known tools, one tally for each.
 #[derive(Debug, Default)]
@@ -24,6 +24,7 @@ struct Tallies {
     ruff: Tally,
     tsc: Tally,
     eslint: Tally,
+    npm: Tally,
     gcc: Tally,
     go: Tally,
 }
@@ -31,7 +32,7 @@ struct Tallies {
 impl Tallies {
     /// The tallies with the names of their tools, in the order in which a tie
     /// of findings is decided.
-    fn named(self) -> [(&'static str, Tally); 8] {
+    fn named(self) -> [(&'static str, Tally); 9] {
         [
             ("cargo", self.cargo),
             ("pytest", self.pytest),
@@ -39,6 +40,7 @@ impl Tallies {
             ("ruff", self.ruff),
             ("tsc", self.tsc),
             ("eslint", self.eslint),
+            ("npm", self.npm),
             ("gcc", self.gcc),
             ("go", self.go),
         ]
@@ -53,6 +55,7 @@ pub(in super::super) struct Collector {
     cargo_tests: cargo_tests::State,
     pytest: pytest::State,
     eslint: eslint::State,
+    npm: npm::State,
     go: go::State,
 }
 
@@ -70,6 +73,7 @@ impl Collector {
             || pytest::observe(&mut self.pytest, &mut tallies.pytest, line)
             || tsc::observe(&mut tallies.tsc, line)
             || eslint::observe(&mut self.eslint, &mut tallies.eslint, line)
+            || npm::observe(&mut self.npm, &mut tallies.npm, line)
             || gcc::observe(&mut tallies.gcc, line)
             || go::observe(&mut self.go, &mut tallies.go, line);
     }
@@ -80,6 +84,7 @@ impl Collector {
         cargo::finish(&mut self.cargo, &mut self.tallies.cargo);
         cargo_tests::finish(&mut self.cargo_tests, &mut self.tallies.cargo);
         pytest::finish(&mut self.pytest, &mut self.tallies.pytest);
+        npm::finish(&mut self.npm, &mut self.tallies.npm);
         go::finish(&mut self.go, &mut self.tallies.go);
         let mut best: Option<(&'static str, Tally)> = None;
         for (name, tally) in self.tallies.named() {

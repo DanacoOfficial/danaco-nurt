@@ -26,6 +26,7 @@
 //! | `cargo_tests` | `cargo test`, `cargo nextest` | `test name ... FAILED`, `test result: ...`, `Summary [..] 3 tests run: ...` |
 //! | `pytest` | `pytest` | `FAILED file::test - message` and the traceback |
 //! | `mypy` | `mypy` | `file.py:12: error: message  [code]` and `Found 2 errors in 1 file` |
+//! | `npm` | `npm`, `jest`, `vitest`, `mocha`, `node --test` | `npm error code E404`, `npm warn`, `Tests: 1 failed, 9 passed, 10 total` |
 //! | `ruff` | `ruff check` | `file:line:col: F401 message` and `Found 3 errors.` |
 //! | `tsc` | `tsc` | `file(line,col): error TS2322: message` |
 //! | `eslint` | `eslint` | the file, then `12:5  error  message  rule` |
@@ -46,6 +47,7 @@ mod eslint;
 mod gcc;
 mod go;
 mod mypy;
+mod npm;
 mod pytest;
 mod ruff;
 mod tsc;
