@@ -73,7 +73,7 @@ pub(crate) fn spec_golden() -> PathBuf {
 }
 
 /// Golden files of the language crates.
-pub(crate) fn d1_golden() -> PathBuf {
+pub(crate) fn language_golden() -> PathBuf {
     workspace().join("tests/language/golden")
 }
 
@@ -279,10 +279,10 @@ pub(crate) fn spec_trees() -> Vec<GoldenFile> {
 
 /// Golden trees of `tests/language/golden`: surface trees under `ast/<variant>/`
 /// and bound trees under `bound/<variant>/`.
-pub(crate) fn d1_trees() -> Vec<GoldenFile> {
+pub(crate) fn language_trees() -> Vec<GoldenFile> {
     let mut trees = Vec::new();
     for (dir, format) in [("ast", Format::Surface), ("bound", Format::Bound)] {
-        for variant in subdirectories(&d1_golden().join(dir)) {
+        for variant in subdirectories(&language_golden().join(dir)) {
             trees.extend(trees_in(&variant, format));
         }
     }
@@ -290,8 +290,8 @@ pub(crate) fn d1_trees() -> Vec<GoldenFile> {
 }
 
 /// Bound golden trees of `tests/language/golden/bound/<variant>/`.
-pub(crate) fn d1_bound_trees() -> Vec<GoldenFile> {
-    d1_trees()
+pub(crate) fn language_bound_trees() -> Vec<GoldenFile> {
+    language_trees()
         .into_iter()
         .filter(|tree| tree.format == Format::Bound)
         .collect()
@@ -300,13 +300,13 @@ pub(crate) fn d1_bound_trees() -> Vec<GoldenFile> {
 /// Every golden tree.
 pub(crate) fn all_trees() -> Vec<GoldenFile> {
     let mut trees = spec_trees();
-    trees.extend(d1_trees());
+    trees.extend(language_trees());
     trees
 }
 
 /// Path relative to `tests/language/golden`, with `/` separators.
-pub(crate) fn d1_relative(path: &Path) -> String {
-    path.strip_prefix(d1_golden())
+pub(crate) fn language_relative(path: &Path) -> String {
+    path.strip_prefix(language_golden())
         .unwrap_or(path)
         .components()
         .map(|component| component.as_os_str().to_string_lossy().into_owned())

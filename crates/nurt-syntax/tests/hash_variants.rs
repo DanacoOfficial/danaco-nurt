@@ -24,7 +24,7 @@ mod hash_support;
 
 use std::path::{Path, PathBuf};
 
-use hash_support::{Tree, d1_golden, files, read_text, spec_golden};
+use hash_support::{Tree, files, language_golden, read_text, spec_golden};
 use nurt_syntax::parse::{ParseOptions, Variant, parse};
 
 /// Number of reference tasks written in every variant.
@@ -111,7 +111,7 @@ fn specification_variant_b_texts_have_the_surface_hash_of_variant_a() {
 
 #[test]
 fn language_variant_b_texts_have_the_surface_hash_of_variant_a() {
-    let tasks = files(&d1_golden().join("ast/b"), TEXT_EXTENSION)
+    let tasks = files(&language_golden().join("ast/b"), TEXT_EXTENSION)
         .iter()
         .filter_map(|path| {
             let name = text_stem(path);
