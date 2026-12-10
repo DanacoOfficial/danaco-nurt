@@ -518,6 +518,9 @@ impl Engine {
         }
     }
 
+    /// Validates a request and resolves what its execution needs: the
+    /// configuration of its project, its session, its options and its time
+    /// limit; returns the error of the envelope or of the configuration.
     pub(crate) fn prepare(&self, request: &Request) -> Result<Prepared, Error> {
         request
             .validate()

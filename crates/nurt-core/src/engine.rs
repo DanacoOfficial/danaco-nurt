@@ -1601,8 +1601,11 @@ impl Engine {
         let plan = self.plan(compiled, prepared)?;
         let planned = clock.monotonic();
         let params = self.script_params(compiled, prepared)?;
+        let facts =
+            crate::context::references_of(self.inner.state.as_ref(), prepared.session.as_ref());
         let env = self
             .exec_env(prepared, cancel, events)?
+            .with_values(facts)
             .with_params(params)
             .with_extension(Arc::new(compiled.bound.clone()))
             .with_extension(sink)

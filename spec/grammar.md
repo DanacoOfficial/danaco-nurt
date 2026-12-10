@@ -169,6 +169,29 @@ params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL }
 
 `params` is the first statement of a file.
 
+## 6a. Facts of the session
+
+```ebnf
+session_ref = "@" , ( "last" | "changed" | "failed" ) , { "." , IDENT } ;   (* a `ref` *)
+```
+
+The three names are known to every program without a `let`; they are the facts
+of the session of the call, as lists of records:
+
+| Name | Records |
+|---|---|
+| `@last` | the records of the last call of the session that returned records, at most 200 |
+| `@changed` | the files the session changed, one record `path`, `action`, `call` for each file, the file changed latest last, at most 500 |
+| `@failed` | the calls that ended with an error, one record `call`, `program`, `code`, `message` for each, the latest first, at most 20 |
+
+A call without a session, or an engine without a state directory, has empty
+lists. A `let` or a script parameter of the same name takes precedence, and the
+body of a function does not see the names (as it does not see any name of the
+caller). The facts are kept in the state directory, one file for each session
+(`<state>/context/<hash>.json`, the hash being the SHA-256 of the session
+identifier), so that they survive between calls and between processes; a lost
+or damaged file gives empty facts and is never an error of a call.
+
 ## 7. Stages and expressions
 
 ```ebnf

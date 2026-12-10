@@ -433,6 +433,9 @@ impl<'e> Execution<'e> {
             None => ExprBinding::new(),
         });
         binding.start_facts(Arc::clone(&env.host), Arc::clone(&env.clock));
+        for (name, value) in &env.values {
+            binding.define(name.clone(), value.clone());
+        }
         for (name, expr) in &env.params {
             let value = binding
                 .evaluate(expr, None, env.clock.as_ref())

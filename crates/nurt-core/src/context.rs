@@ -22,24 +22,17 @@
 
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::bound::{BoundExpr, BoundMapEntry};
+use nurt_contracts::bound::{SESSION_CHANGED, SESSION_FAILED, SESSION_LAST, SESSION_REFS};
 use nurt_contracts::report::Report;
+use nurt_contracts::value::{Record, RecordKind, Value};
 use serde::{Deserialize, Serialize};
 use serde_json::Value as Json;
 
+use crate::session::SessionId;
 use crate::state::{StateArea, StateDir, read_optional, sha256_hex, write_atomic};
 
-/// Name of the reference to the records of the last result of the session.
-pub const LAST: &str = "last";
-
-/// Name of the reference to the files changed in the session.
-pub const CHANGED: &str = "changed";
-
-/// Name of the reference to the calls of the session that failed.
-pub const FAILED: &str = "failed";
-
 /// Names of the references to the facts of a session.
-pub const REFERENCES: [&str; 3] = [LAST, CHANGED, FAILED];
+pub const REFERENCES: [&str; 3] = SESSION_REFS;
 
 /// Largest number of records kept as the last result.
 pub const MAX_ROWS: usize = 200;
@@ -179,20 +172,54 @@ impl SessionFacts {
 
     /// The facts as the values of the references `@last`, `@changed` and
     /// `@failed`: lists of records, empty when the session has no such fact.
+    /// The records of `@last` are the records of the call; the files and the
+    /// failed calls are records of the kind `map`, the latest failure first.
     #[must_use]
-    pub fn references(&self) -> Vec<(String, BoundExpr)> {
+    pub fn references(&self) -> Vec<(String, Value)> {
         let last = self.last.iter().flat_map(|last| last.rows.iter());
-        let changed = self.changed.iter().filter_map(as_json);
-        let failed = self.failed.iter().rev().filter_map(as_json);
+        let last: Vec<Value> = last
+            .filter_map(|row| serde_json::from_value::<Record>(row.clone()).ok())
+            .map(Value::Record)
+            .collect();
+        let changed: Vec<Value> = self.changed.iter().map(ChangedFile::record).collect();
+        let failed: Vec<Value> = self.failed.iter().rev().map(FailedCall::record).collect();
         vec![
-            (LAST.to_owned(), list(last.map(bound_of))),
-            (
-                CHANGED.to_owned(),
-                list(changed.map(|json| bound_of(&json))),
-            ),
-            (FAILED.to_owned(), list(failed.map(|json| bound_of(&json)))),
+            (SESSION_LAST.to_owned(), Value::List(last)),
+            (SESSION_CHANGED.to_owned(), Value::List(changed)),
+            (SESSION_FAILED.to_owned(), Value::List(failed)),
         ]
     }
+}
+
+impl ChangedFile {
+    /// The file as a record with the fields `path`, `action` and `call`.
+    fn record(&self) -> Value {
+        Value::Record(
+            Record::new(RecordKind::Map)
+                .with("path", Value::Text(self.path.clone()))
+                .with("action", Value::Text(self.action.clone()))
+                .with("call", number(self.call)),
+        )
+    }
+}
+
+impl FailedCall {
+    /// The call as a record with the fields `call`, `program`, `code` and
+    /// `message`.
+    fn record(&self) -> Value {
+        Value::Record(
+            Record::new(RecordKind::Map)
+                .with("call", number(self.call))
+                .with("program", Value::Text(self.program.clone()))
+                .with("code", Value::Text(self.code.clone()))
+                .with("message", Value::Text(self.message.clone())),
+        )
+    }
+}
+
+/// The integer value of a number of a call.
+fn number(call: u64) -> Value {
+    Value::Int(i64::try_from(call).unwrap_or(i64::MAX))
 }
 
 /// Keeps the last `limit` items of a list.
@@ -205,43 +232,6 @@ fn keep_latest<T>(items: &mut Vec<T>, limit: usize) {
 /// The text cut to [`MAX_TEXT`] characters.
 fn shorten(text: &str) -> String {
     text.chars().take(MAX_TEXT).collect()
-}
-
-/// A serializable item as JSON; `None` when it has no JSON form.
-fn as_json<T: Serialize>(item: &T) -> Option<Json> {
-    serde_json::to_value(item).ok()
-}
-
-/// A list expression of the items.
-fn list(items: impl Iterator<Item = BoundExpr>) -> BoundExpr {
-    BoundExpr::List {
-        items: items.collect(),
-    }
-}
-
-/// The literal expression with the value of a JSON document.
-fn bound_of(json: &Json) -> BoundExpr {
-    match json {
-        Json::Null => BoundExpr::Null,
-        Json::Bool(v) => BoundExpr::Bool { v: *v },
-        Json::Number(number) => match number.as_i64() {
-            Some(v) => BoundExpr::Int { v },
-            None => BoundExpr::Num {
-                v: number.as_f64().unwrap_or_default(),
-            },
-        },
-        Json::String(v) => BoundExpr::Text { v: v.clone() },
-        Json::Array(items) => list(items.iter().map(bound_of)),
-        Json::Object(fields) => BoundExpr::Map {
-            entries: fields
-                .iter()
-                .map(|(k, v)| BoundMapEntry {
-                    k: k.clone(),
-                    v: bound_of(v),
-                })
-                .collect(),
-        },
-    }
 }
 
 /// File of the facts of `session` in the directory of the area.
@@ -259,6 +249,20 @@ pub fn load(state: &StateDir, session: &str) -> SessionFacts {
         .flatten()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
         .unwrap_or_default()
+}
+
+/// The values of the references `@last`, `@changed` and `@failed` for a call
+/// of `session`: the facts kept for it, or empty lists when the call has no
+/// session or no state directory, so that a program that reads them still runs.
+#[must_use]
+pub(crate) fn references_of(
+    state: Option<&StateDir>,
+    session: Option<&SessionId>,
+) -> Vec<(String, Value)> {
+    match (state, session) {
+        (Some(state), Some(session)) => load(state, session.as_str()).references(),
+        _ => SessionFacts::default().references(),
+    }
 }
 
 /// Records one finished call of `session` in the facts kept for it. A failure
@@ -285,6 +289,7 @@ mod tests {
         report
     }
 
+    /// A failed call is kept with its program, the code of its error and its number.
     #[test]
     fn a_failed_call_is_kept_with_its_program_and_code() {
         let mut facts = SessionFacts::default();
@@ -296,6 +301,7 @@ mod tests {
         assert!(facts.last.is_none());
     }
 
+    /// Only the latest failed calls are kept, up to the bound.
     #[test]
     fn only_the_latest_failed_calls_are_kept() {
         let mut facts = SessionFacts::default();
@@ -306,6 +312,7 @@ mod tests {
         assert_eq!(facts.failed[MAX_FAILED - 1].call, (MAX_FAILED + 5) as u64);
     }
 
+    /// A file changed again moves to the end of the list and keeps one entry.
     #[test]
     fn a_file_changed_again_moves_to_the_end() {
         let mut facts = SessionFacts::default();
@@ -326,6 +333,7 @@ mod tests {
         assert_eq!(facts.changed[1].call, 3);
     }
 
+    /// The references are three lists, and the latest failed call comes first.
     #[test]
     fn the_references_are_lists_and_the_latest_failure_comes_first() {
         let mut facts = SessionFacts::default();
@@ -334,18 +342,17 @@ mod tests {
         let references = facts.references();
         let names: Vec<&str> = references.iter().map(|(name, _)| name.as_str()).collect();
         assert_eq!(names, REFERENCES);
-        let Some((_, BoundExpr::List { items })) = references.last() else {
+        let Some((_, Value::List(items))) = references.last() else {
             panic!("`@failed` is a list");
         };
         assert_eq!(items.len(), 2);
-        let BoundExpr::Map { entries } = &items[0] else {
-            panic!("a failed call is a map");
+        let Value::Record(latest) = &items[0] else {
+            panic!("a failed call is a record");
         };
-        assert!(entries
-            .iter()
-            .any(|entry| entry.k == "program" && entry.v == BoundExpr::Text { v: "two".into() }));
+        assert_eq!(latest.get("program"), Some(&Value::Text("two".into())));
     }
 
+    /// The facts survive between calls and belong to one session each.
     #[test]
     fn facts_survive_between_calls_and_are_per_session() {
         let temp = tempfile::tempdir().unwrap();
@@ -358,6 +365,7 @@ mod tests {
         assert_eq!(load(&state, "s-3"), SessionFacts::default());
     }
 
+    /// A damaged file gives empty facts and not an error.
     #[test]
     fn a_damaged_file_gives_empty_facts() {
         let temp = tempfile::tempdir().unwrap();

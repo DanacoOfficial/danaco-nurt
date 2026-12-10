@@ -16,6 +16,7 @@ use nurt_contracts::ast::{
 };
 use nurt_contracts::bound::{
     BoundDocument, BoundHead, BoundLet, BoundPipeline, BoundProgram, BoundRef, BoundStatement,
+    SESSION_REFS,
 };
 use nurt_contracts::error::{Error, ErrorCode, Stage as ExecStage};
 use nurt_contracts::kinds::SyntaxVariant;
@@ -373,7 +374,8 @@ impl<'a> Binder<'a> {
         })
     }
 
-    /// Returns the kind of the records of a named result.
+    /// Returns the kind of the records of a named result; the facts of the
+    /// session (`@last`, `@changed`, `@failed`) are known without a `let`.
     pub(crate) fn let_flow(&self, name: &str) -> Option<Flow> {
         self.lets
             .iter()
@@ -381,8 +383,10 @@ impl<'a> Binder<'a> {
             .find(|(known, _)| known == name)
             .map(|(_, flow)| flow.clone())
             .or_else(|| {
-                (!self.isolated && self.context.lets.iter().any(|known| known == name))
-                    .then(Flow::any)
+                (!self.isolated
+                    && (self.context.lets.iter().any(|known| known == name)
+                        || SESSION_REFS.contains(&name)))
+                .then(Flow::any)
             })
     }
 
