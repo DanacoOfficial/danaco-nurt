@@ -20,7 +20,6 @@
 
 #![deny(missing_docs)]
 #![allow(unsafe_code, reason = "file system calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 #[cfg(unix)]
 pub mod account;

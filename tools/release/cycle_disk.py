@@ -140,11 +140,38 @@ def profile_directories(build_dir):
     return found
 
 
+def remove_tree(path):
+    """Remove a directory tree; a path that cannot be removed is reported and left."""
+    if sys.version_info >= (3, 12):
+        shutil.rmtree(path, onexc=lambda function, name, error: warn(name, error))
+    else:
+        shutil.rmtree(path, onerror=lambda function, name, error: warn(name, error[1]))
+
+
+def timed_entries(directory):
+    """Return (modification time, path) of the entries of a directory; an entry that a build removed meanwhile is left out."""
+    found = []
+    for entry in os.scandir(directory):
+        try:
+            found.append((entry.stat(follow_symlinks=False).st_mtime, Path(entry.path)))
+        except OSError:
+            continue
+    return found
+
+
 def newest_time(path):
     """Return the latest modification time found in the first level of a directory."""
-    times = [path.stat().st_mtime]
-    times.extend(entry.stat(follow_symlinks=False).st_mtime for entry in os.scandir(path))
-    return max(times)
+    times = []
+    try:
+        times.append(path.stat().st_mtime)
+        for entry in os.scandir(path):
+            try:
+                times.append(entry.stat(follow_symlinks=False).st_mtime)
+            except OSError:
+                continue  # a build removed the entry while the directory was read
+    except OSError as error:
+        warn(path, error)
+    return max(times, default=0.0)
 
 
 def is_host_profile(build_dir, profile):
@@ -171,7 +198,7 @@ def remove(path, dry_run):
     if dry_run:
         print(f"would remove {path} ({size / GIB:.2f} GiB)")
     elif is_tree:
-        shutil.rmtree(path, onerror=lambda function, name, error: warn(name, error[1]))
+        remove_tree(path)
     else:
         path.unlink()
     return size
@@ -217,7 +244,7 @@ class Pruner:
             for part in PROFILE_PARTS:
                 directory = profile / part
                 if directory.is_dir():
-                    files.extend((entry.stat(follow_symlinks=False).st_mtime, Path(entry.path)) for entry in os.scandir(directory))
+                    files.extend(timed_entries(directory))
         for _, path in sorted(files):
             self.take(path)
 

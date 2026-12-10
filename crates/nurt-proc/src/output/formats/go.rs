@@ -11,7 +11,7 @@
 
 //! Output of `go build`, `go vet` and `go test`: the lines
 //! `file.go:line:col: message` of the compiler and of the vet checks, the
-//! lines `--- FAIL: TestName (0.00s)` of the failed tests and the package
+//! lines `--- FAIL: TestName (0.00s)` of the failed tests (the indented lines of the subtests are not counted again) and the package
 //! lines `ok  <tab>package` and `FAIL<tab>package`, which Go separates by a tab.
 //!
 //! A line of a failed test that names a file (`    x_test.go:12: message`)
@@ -38,7 +38,7 @@ fn patterns() -> Option<&'static Patterns> {
         .get_or_init(|| {
             Some(Patterns {
                 compiler: Regex::new(r"^(?:vet: )?(\S+\.go):(\d+):(\d+): (.+)$").ok()?,
-                failed_test: Regex::new(r"^\s*--- FAIL: (\S+)").ok()?,
+                failed_test: Regex::new(r"^--- FAIL: (\S+)").ok()?,
                 package: Regex::new(r"^(?:ok  |FAIL)\t\S+").ok()?,
             })
         })
@@ -110,6 +110,15 @@ mod tests {
             ("go", 1, Some(1))
         );
         assert_eq!(found.first[0].message, "test TestSum failed");
+    }
+
+    /// A failed test with two failed subtests counts once: the indented lines of the subtests are not tests of their own.
+    #[test]
+    fn a_failed_test_with_failed_subtests_counts_once() {
+        let found = collect(
+            "--- FAIL: TestSum (0.00s)\n    --- FAIL: TestSum/a (0.00s)\n    --- FAIL: TestSum/b (0.00s)\nFAIL\nFAIL\texample.com/app\t0.004s\n",
+        );
+        assert_eq!(found.failed, Some(1));
     }
 
     #[test]

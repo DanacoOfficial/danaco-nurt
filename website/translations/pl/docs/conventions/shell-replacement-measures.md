@@ -42,6 +42,10 @@ cargo run -p nurt-bench --bin shell-replacement -- \
 
 Pomiar wywołuje `nurt` jako osobny program, więc ten sam program mierzy każde wydanie: pomiar bazowy wydania 0.1.5 jest raportem `shell-replacement` uruchomionego z plikiem wykonywalnym wydania 0.1.5, a raport późniejszego wydania jest raportem tego samego programu uruchomionego z plikiem wykonywalnym tego wydania. Pomiar uruchamia około jednego procesu `nurt` na każde polecenie i skrypt korpusu; `--jobs` ogranicza obciążenie maszyny.
 
+## Warunek wydania
+
+Żadna miara nie może być gorsza niż w poprzednim wydaniu. Raporty `shell-replacement` (`--json`) i przebiegi benchmarku długich sesji (`bench/sessions/session_bench.py run`) wydania są przechowywane w `bench/measures/` jako `NAZWA-<wersja>.json`, na przykład `shell-replacement-0.1.10.json` i `session-change-and-release-nurt-0.1.10.json`. `tools/release/measures_gate.py --directory bench/measures --previous 0.1.9 --current 0.1.10` zestawia każdy plik poprzedniego wydania z plikiem o tej samej nazwie wydania i porównuje: udział poleceń wykonywanych bez powłoki (M1), wywołania i znaki Nurta w zadaniach wzorcowych oraz ich udział w bashu (M2), udział skryptów przetłumaczonych w całości (M3) oraz wywołania, znaki, błędy i powtórzenia każdego przebiegu sesji. Miara gorsza oraz plik poprzedniego wydania bez pliku wydania powodują niepowodzenie bramki; kontrola wstępna wydania (`tools/release/release.sh`) uruchamia ją, gdy `bench/measures/` zawiera plik wydania. Wydanie 0.1.10 nie zawiera raportów, bo jego benchmarki nie były uruchamiane.
+
 ## Korpus
 
 | Katalog | Zawartość |

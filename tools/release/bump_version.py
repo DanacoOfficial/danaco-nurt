@@ -23,7 +23,8 @@ one by the rule of the kind of the file:
     never the version of a package of another author;
   - package-lock.json: the version of the package and of its root entry;
   - the other text files (the manifests of the bindings, the installer, the
-    documentation, the examples, the scripts): the old version as a whole word;
+    documentation, the examples, the scripts): the old version as a whole word, except in the
+      files of HISTORICAL_FILES, which keep the version in their text;
     the files of test data (directories tests, corpus, golden and fixtures), the
     directories third_party and node_modules, the lock files of other ecosystems
     and the translations of the website are left out of this rule;
@@ -70,6 +71,17 @@ SKIPPED_PARTS = ("third_party/", "node_modules/")
 TEST_DATA_DIRECTORIES = ("tests/", "/corpus/", "/golden/", "/fixtures/", "/data/")
 OTHER_LOCK_FILES = ("go.sum", "yarn.lock", "pnpm-lock.yaml", "poetry.lock", "uv.lock", "packages.lock.json")
 MAXIMUM_BYTES = 2 * 1024 * 1024
+# Files that state what a release was or did (sizes, cases, behaviour of 0.1.9): the version in the
+# header follows the release, the version in the text stays as written.
+HISTORICAL_FILES = (
+    "docs/integrators/README.md",
+    "docs/integrators/library-acceptance.md",
+    "docs/architecture/library-modules.md",
+    "docs/conventions/shell-replacement-measures.md",
+    "tools/release/README.md",
+    "tools/release/size-budget.json",
+    "tools/release/duplicate-packages.md",
+)
 
 
 class UsageError(Exception):
@@ -158,7 +170,7 @@ def new_text(name, text, old, new):
         return bump_cargo_lock(result, old, new)
     if base == "package-lock.json":
         return bump_package_lock(result, old, new)
-    if is_test_data(name) or name.startswith("website/"):
+    if is_test_data(name) or name.startswith("website/") or name in HISTORICAL_FILES:
         return result
     return bump_words(result, old, new)
 
@@ -175,7 +187,8 @@ def bump_changelog(text, old, new, date):
     previous = f"[{old}]:"
     if previous in text:
         text = text.replace(previous, f"{link}\n{previous}", 1)
-    return text
+    unreleased = re.compile(r"^(\[Unreleased\]: .*/compare/)v" + re.escape(old) + r"(\.\.\.HEAD)$", re.MULTILINE)
+    return unreleased.sub(lambda match: match.group(1) + "v" + new + match.group(2), text)
 
 
 def changes(root, old, new, date):

@@ -19,7 +19,7 @@
 //! ```text
 //! nurt.trash/
 //!   VERSION  vol.json  service.hb  pins.json
-//!   lock/log.lock   trash-wide maintenance
+//!   lock/journal.lock   trash-wide maintenance (the on-disk name is kept)
 //!   lock/<N>.lock       held by the transaction of entry <N>
 //!   pending/<N>         marker of the non-terminal entry <N>
 //!   ops/<N>.tmp/        entry not yet prepared
@@ -867,7 +867,7 @@ mod tests {
                 layout.entry_lock(OpId(3)).unwrap(),
                 "lock/000000000003.lock",
             ),
-            (layout.log_lock().unwrap(), "lock/log.lock"),
+            (layout.log_lock().unwrap(), "lock/journal.lock"),
             (layout.tomb(OpId(3)).unwrap(), "tomb/000000000003.json"),
             (
                 layout.reaped(OpId(3)).unwrap().dir().clone(),

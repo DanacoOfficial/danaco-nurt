@@ -562,15 +562,19 @@ build_target() {
       resource_compiler_environment
       remove_stale_clang_cl_link
       PATH="$root/packaging/release/msvc-clang:$PATH" NURT_REQUIRE_RESOURCES=1 \
-        cargo xwin build --release --locked --target "$1" -p nurt-cli -p nurt-ffi ;;
+        cargo xwin build --release --locked --target "$1" -p nurt-cli
+      # The library has its own profile (Cargo.toml, [profile.library]).
+      PATH="$root/packaging/release/msvc-clang:$PATH" NURT_REQUIRE_RESOURCES=1 \
+        cargo xwin build --profile library --locked --target "$1" -p nurt-ffi ;;
     *)
       zig_environment "$1"
-      cargo build --release --locked --target "$1" -p nurt-cli -p nurt-ffi ;;
+      cargo build --release --locked --target "$1" -p nurt-cli
+      cargo build --profile library --locked --target "$1" -p nurt-ffi ;;
   esac
 }
 
 library_file() {
-  local dir="$target_dir/$1/release"
+  local dir="$target_dir/$1/library"
   case "$1" in
     *-windows-*) echo "$dir/nurt_ffi.dll" ;;
     *-apple-darwin) echo "$dir/libnurt_ffi.dylib" ;;

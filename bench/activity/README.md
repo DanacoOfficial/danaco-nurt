@@ -14,9 +14,9 @@
 `activity_map.py` counts what agents do in the transcripts of Danaco Code CLI (JSONL files, one per session): the calls of tools, the shape of every call of Nurt, the programs of the shell commands and the characters of the results. It writes only names and numbers, never the content of a command or of a result.
 
 ```sh
-python3 -I bench/activity/activity_map.py --session 5f04dac1        # one session, by the prefix of its file
-python3 -I bench/activity/activity_map.py                           # every transcript of the host
-python3 -I bench/activity/activity_map.py --format json --minimum 2
+python3 -I bench/activity/activity_map.py --root DIR --session 5f04dac1   # one session, by the prefix of its file
+python3 -I bench/activity/activity_map.py --root DIR                     # every transcript below DIR (a glob is allowed)
+python3 -I bench/activity/activity_map.py --root DIR --format json --minimum 2
 ```
 
 ## What it counts

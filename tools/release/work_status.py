@@ -144,7 +144,11 @@ def parse_region(lines: list[str], agents: list[Agent]) -> list[str]:
 
 
 def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
-    """Return the item IDs named in Item trailers in BASE..REF with the commit time."""
+    """Return the item IDs that an Item trailer in BASE..REF names as done, with the commit time.
+
+    An ID followed by "(part)" names a commit that does part of the item, so it
+    does not make the item done.
+    """
     found: dict[str, str] = {}
     for ref in refs:
         log = git(repo, "log", f"{base}..{ref}", "--format=%cI%x1f%(trailers:key=Item,valueonly,separator=%x2C)%x1e")
@@ -153,7 +157,7 @@ def done_items(repo: Path, base: str, refs: list[str]) -> dict[str, str]:
                 continue
             when, _, ids = record.strip("\n").partition("\x1f")
             when = when.strip()
-            for item_id in re.split(r"[,\s]+", ids.strip()):
+            for item_id in re.split(r"[,\s]+", re.sub(r"\S+\s*\(part\)", "", ids).strip()):
                 if ITEM_ID.match(item_id) and (item_id not in found or when < found[item_id]):
                     found[item_id] = when
     return found

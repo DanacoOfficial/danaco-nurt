@@ -143,7 +143,7 @@ hook `pre-push` runs only gitleaks and refuses a push to `main`, the script
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and after the level `full` or `release` it posts the commit status
-`danaco/verification` (`--post-status`). On GitHub remain the workflow
+`danaco/git-test` (`--post-status`). On GitHub remain the workflow
 `branch-policy.yml`, the workflows that publish packages
 (`release: published`) and the full run below.
 

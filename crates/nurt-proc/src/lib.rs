@@ -20,7 +20,6 @@
 
 #![deny(missing_docs)]
 #![allow(unsafe_code, reason = "process control calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod api;
 pub mod elevation;

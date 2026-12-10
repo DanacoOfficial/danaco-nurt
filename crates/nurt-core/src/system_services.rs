@@ -21,14 +21,18 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "code")]
 use nurt_code::service::CodeAnalysis;
 use nurt_contracts::config::Config;
 use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::fs::Fs;
 use nurt_contracts::services::Services;
+#[cfg(feature = "documents")]
 use nurt_doc::registry::{DocOptions, Registry};
+#[cfg(feature = "documents")]
 use nurt_doc::service::DocumentService;
 use nurt_files::walk::FileList;
+#[cfg(feature = "git")]
 use nurt_git::query::RepoQueries;
 use nurt_sys::open_files::SystemFileHolders;
 use nurt_text::TextCodec;
@@ -46,11 +50,15 @@ pub(crate) fn complete(
     host: &Arc<dyn Host>,
     config: &Config,
 ) -> Services {
+    #[cfg(not(feature = "git"))]
+    let _ = (clock, host);
     let mut services = services;
+    #[cfg(feature = "documents")]
     if services.doc().is_none() {
         let options = DocOptions::from_config(&config.documents);
         services = services.with_doc(Arc::new(DocumentService::new(Registry::builtin(), options)));
     }
+    #[cfg(feature = "code")]
     if services.code().is_none() {
         services = services.with_code(Arc::new(CodeAnalysis::builtin()));
     }
@@ -62,6 +70,7 @@ pub(crate) fn complete(
     {
         services = services.with_file_list(Arc::new(FileList::new(Arc::clone(fs))));
     }
+    #[cfg(feature = "git")]
     if services.git_query().is_none() {
         services = services.with_git_query(Arc::new(RepoQueries::new(
             Arc::clone(clock),

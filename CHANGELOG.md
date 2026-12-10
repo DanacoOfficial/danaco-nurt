@@ -31,6 +31,28 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- The library `libnurt` can be built in smaller variants: `nurt-core` has the
+  features `language`, `code`, `directory`, `documents`, `extensions`, `git`,
+  `log`, `network`, `remote`, `schedule` and `verify` (all in the default
+  feature `full`), and `nurt-ffi` forwards them, so that
+  `cargo build -p nurt-ffi --no-default-features --features language,git`
+  builds a library without the other command groups. The executable and the
+  default library are unchanged.
+
+### Changed
+
+- The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
+  (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
+  above it or above its statement. Eight crates denied it in their own source
+  file before; those attributes are removed.
+- `Cargo.lock` holds two packages less (997): `jaq-json` uses `foldhash` 0.2 like
+  `serde_json`, and `sysinfo` is built with the features `disk` and `system`,
+  the only ones that the code uses. `tools/release/duplicate-packages.md` lists
+  the 63 packages that remain in several versions and who keeps them.
+- The release builds `libnurt` with the profile `library` of `Cargo.toml`
+  (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`)
+  and the executable with the profile `release`, so the library is smaller; the
+  panic boundary of the library still relies on unwinding.
 - The stage `join` combines two streams of records by a key: `find DIR |>
   join (session.changes) on: path into: "change" kind: left` returns each
   file with the list of its matching records of the right side, a pipeline
