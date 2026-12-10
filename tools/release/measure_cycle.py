@@ -43,7 +43,7 @@ Usage:
   --steps    comma-separated steps; default: all
   --touch    source file of the step compile-one-file;
              default crates/nurt-cli/src/main.rs
-  --version  version that the release build is given; default 0.1.9
+  --version  version that the release build is given; default: the version of Cargo.toml
 
 The exit code is 0 when every step succeeded, 1 when a step failed and 2 on a
 usage error.
@@ -68,12 +68,18 @@ class UsageError(Exception):
     """An invalid command line."""
 
 
+def workspace_version():
+    """Return the version of the workspace from Cargo.toml."""
+    match = re.search(r'(?ms)^\[workspace\.package\].*?^version = "([^"]+)"', (ROOT / "Cargo.toml").read_text(encoding="utf-8"))
+    return match.group(1) if match else "0.0.0"
+
+
 def parse_arguments(argv):
     """Return (out, steps, touch, version) of the command line."""
     out = None
     steps = list(STEPS)
     touch = "crates/nurt-cli/src/main.rs"
-    version = "0.1.9"
+    version = workspace_version()
     index = 0
     while index < len(argv):
         name = argv[index]
