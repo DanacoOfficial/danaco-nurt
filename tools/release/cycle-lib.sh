@@ -12,8 +12,8 @@
 
 #
 # Functions that tools/release/full-check.sh and tools/release/build-release.sh
-# share. The file is sourced; it sets no shell option and runs nothing by
-# itself. The caller sets root (the repository) before it calls a function, and
+# share. The file is sourced; it sets the shell options -e, -u and pipefail of
+# the script that sources it and runs nothing else by itself. The caller sets root (the repository) before it calls a function, and
 # cycle_name (the name in the messages).
 #
 
@@ -257,6 +257,13 @@ cycle_sign_p12=""
 cycle_sign_pass_file=""
 cycle_config_error=""
 
+# Prints a value of the signing configuration without the double quotes around it.
+cycle_unquote() {
+  local value="$1"
+  value="${value#\"}"
+  printf '%s\n' "${value%\"}"
+}
+
 # Reads the signing configuration into cycle_sign_home, cycle_sign_id, cycle_sign_p12
 # and cycle_sign_pass_file. Returns 1 and sets cycle_config_error when the file is missing,
 # holds an unknown key, holds a pair with one key or holds no pair.
@@ -273,10 +280,10 @@ cycle_read_signing_config() {
   while IFS='=' read -r key value || [ -n "$key" ]; do
     case "$key" in
       "" | "#"*) ;;
-      GNUPGHOME) cycle_sign_home="$value" ;;
-      SIGNING_KEY_ID) cycle_sign_id="$value" ;;
-      CODESIGN_P12) cycle_sign_p12="$value" ;;
-      CODESIGN_PASSWORD_FILE) cycle_sign_pass_file="$value" ;;
+      GNUPGHOME) cycle_sign_home="$(cycle_unquote "$value")" ;;
+      SIGNING_KEY_ID) cycle_sign_id="$(cycle_unquote "$value")" ;;
+      CODESIGN_P12) cycle_sign_p12="$(cycle_unquote "$value")" ;;
+      CODESIGN_PASSWORD_FILE) cycle_sign_pass_file="$(cycle_unquote "$value")" ;;
       *)
         cycle_config_error="unknown key $key in $cycle_signing_config"
         return 1
@@ -325,7 +332,7 @@ cycle_check_signing() {
     return 0
   fi
   if [ -n "$cycle_sign_home" ]; then
-    cycle_probe="${TMPDIR:-/tmp}/nurt-probe-$$"
+    cycle_probe="$(mktemp "${TMPDIR:-/tmp}/nurt-probe.XXXXXX")"
     printf 'probe\n' >"$cycle_probe"
     if ! text="$(cycle_probe_gpg 2>&1)"; then
       cycle_problem "signing: gpg cannot sign a probe file with the key $cycle_sign_id in $cycle_sign_home: $text"
@@ -377,7 +384,7 @@ cycle_previous=""
 cycle_check_measures() {
   local text
   cycle_version="$1"
-  cycle_previous="$(release_current_version_of_tree)"
+  cycle_previous="$(cycle_workspace_version)"
   if ! ls "$root"/bench/measures/*-"$cycle_version".json >/dev/null 2>&1; then
     printf '%s: no measures are recorded for %s; the benchmark was not run for this release\n' "${cycle_name:-cycle}" "$cycle_version" >&2
     return 0
@@ -388,7 +395,7 @@ cycle_check_measures() {
 }
 
 # Prints the version of the workspace from Cargo.toml.
-release_current_version_of_tree() {
+cycle_workspace_version() {
   sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
 }
 

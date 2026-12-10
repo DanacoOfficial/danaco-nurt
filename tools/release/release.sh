@@ -144,7 +144,7 @@ release_require_status() {
 
 # Reads the version of the workspace from Cargo.toml.
 release_current_version() {
-  sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
+  cycle_workspace_version
 }
 
 # Regenerates the patterns that record the version: the same commands as the step patterns of
