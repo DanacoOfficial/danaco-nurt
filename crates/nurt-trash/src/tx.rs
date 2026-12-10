@@ -2615,8 +2615,7 @@ impl Tx<'_> {
     /// larger, the content is written into the file itself instead (see
     /// [`Tx::write_without_room`]).
     fn write(&mut self, position: usize, content: Content) -> Result<Applied> {
-        let ctx = self.ctx;
-        let fs = ctx.fs.as_ref();
+        let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
         let index = table_at(&self.targets, position)?.index();
         let path = table_at(&self.targets, position)?.fs_path()?.clone();
