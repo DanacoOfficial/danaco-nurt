@@ -92,6 +92,10 @@ verbosity `detailed`, the parameter `fields` and the JSON view give the records
 with all their fields. In Markdown the difference is a fenced block marked
 `diff`.
 
+The first line of a result that holds all the changes ends with a conclusion in one
+sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`. A result cut by `limit`
+has none.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

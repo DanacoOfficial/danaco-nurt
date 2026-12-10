@@ -52,6 +52,10 @@ records such as the matches of `search`, which have no field `directory` of thei
 The lines of the files of a tree per directory come from one call, without a shell:
 `search /^/ DIR glob: "**/*.rs" |> summarize by: directory`.
 
+The first line of a result that holds all its groups ends with a conclusion in one
+sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` and
+the statistics of `fields` have none.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

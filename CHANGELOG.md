@@ -29,6 +29,11 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The first line of a text result that holds all the changes of `git.diff` or
+  all the groups of `group` and `summarize` ends with a conclusion in one
+  sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`, `3 groups
+  hold 12 records; the largest is src (7)`. A result cut by `limit` and the
+  statistics of `fields` have none.
 - `run` recognises the output of `tsc` (`file(line,col): error TS2322: message`,
   `Found N errors`) and of `go` (the errors of the compiler and of `go vet`,
   `--- FAIL: TestName` of the tests), as it did of `cargo` and `pytest`. With

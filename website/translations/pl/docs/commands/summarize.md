@@ -53,6 +53,10 @@ rekordy takie jak trafienia `search`, które nie mają własnego pola `directory
 Wiersze plików drzewa według katalogu daje jedno wywołanie, bez powłoki:
 `search /^/ KATALOG glob: "**/*.rs" |> summarize by: directory`.
 
+Pierwszy wiersz wyniku, który zawiera wszystkie jego grupy, kończy się wnioskiem w jednym
+zdaniu: `3 groups hold 12 records; the largest is src (7)`. Wynik ucięty przez `limit` i
+statystyki z `fields` go nie mają.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |

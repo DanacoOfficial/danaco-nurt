@@ -29,6 +29,7 @@ pub mod rules;
 mod check;
 mod columns;
 mod compact;
+mod conclusion;
 mod facts;
 mod fold;
 mod headline;

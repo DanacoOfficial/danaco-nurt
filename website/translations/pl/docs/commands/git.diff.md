@@ -89,6 +89,10 @@ względne. Identyfikator i odcisk fragmentu nie są zapisywane; rekordy ze
 wszystkimi polami dają szczegółowość `detailed`, parametr `fields` i widok
 JSON. W Markdown różnica jest blokiem oznaczonym jako `diff`.
 
+Pierwszy wiersz wyniku, który zawiera wszystkie zmiany, kończy się wnioskiem w jednym
+zdaniu: `3 files changed: 1 new, 2 modified, +35 −3 lines`. Wynik ucięty przez `limit`
+go nie ma.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
