@@ -11,7 +11,7 @@
 
 # Map of the actions of the agents
 
-Measured on 2026-12-10 with `bench/activity/activity_map.py` on every transcript of Danaco Code CLI of the host (`/danaco-nexus/danaco-cache/accounts/*/code-cli/*/projects`). The table of the programs lists the programs that take at least 1% of the calls with a shell command, with the command of Nurt that takes the place of each; the state `gap` marks a program whose replacement is missing or gives no summary.
+Measured on 2026-12-10 with `bench/activity/activity_map.py` on every transcript of Danaco Code CLI of the build host. The table of the programs lists the programs that take at least 1% of the calls with a shell command, with the command of Nurt that takes the place of each; the state `gap` marks a program whose replacement is missing or gives no summary.
 
 Transcripts: 777; calls of tools: 76754; calls with a shell command: 29209.
 

@@ -29,8 +29,8 @@ Usage:
   activity_map.py [--session PREFIX] [--root DIR] [--format markdown|json] [--minimum PERCENT]
 
   --session  count only the transcripts whose file name starts with PREFIX
-  --root     a directory of transcripts (repeatable); default: the directories
-             /danaco-nexus/danaco-cache/accounts/*/code-cli/*/projects
+  --root     a directory or a glob of directories of transcripts (repeatable); required,
+             so that no path of a host is built into the tool
   --format   markdown (default) or json
   --minimum  list a program in the table of the gaps only when it takes at least this
              percent of the shell calls (default 1.0)
@@ -45,7 +45,6 @@ import re
 import sys
 from pathlib import Path
 
-DEFAULT_ROOTS = "/danaco-nexus/danaco-cache/accounts/*/code-cli/*/projects"
 SHELL_TOOLS = ("Bash", "PowerShell")
 NURT_TOOL = "Nurt"
 HEREDOC = re.compile(r"<<-?\s*['\"]?(\w+)['\"]?[^\n]*\n.*?\n\s*\1\b", re.DOTALL)
@@ -314,7 +313,9 @@ def parse_arguments(argv):
             minimum = float(value)
     if output not in ("markdown", "json"):
         raise UsageError("the format is markdown or json")
-    return session, roots or [DEFAULT_ROOTS], output, minimum
+    if not roots:
+        raise UsageError("give at least one --root: the directory of the transcripts")
+    return session, roots, output, minimum
 
 
 def main(argv):
