@@ -157,6 +157,7 @@ where
 {
     type Item = Result<LogEvent, Error>;
 
+    /// Returns the next event.
     fn next(&mut self) -> Option<Self::Item> {
         while !self.done {
             match self.items.next() {
@@ -184,6 +185,7 @@ where
     }
 }
 
+/// Creates the error of a cursor from another store.
 fn foreign_cursor(cursor: &Cursor) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -194,6 +196,7 @@ fn foreign_cursor(cursor: &Cursor) -> Error {
     .with_found(cursor.to_string())
 }
 
+/// Converts the error of the backend into an error.
 fn backend_error(error: &BackendError) -> Error {
     match error {
         BackendError::AccessDenied(requirement) => privilege_error(*requirement),
@@ -208,6 +211,7 @@ fn backend_error(error: &BackendError) -> Error {
     }
 }
 
+/// Creates the error of a missing requirement.
 fn privilege_error(requirement: Requirement) -> Error {
     let message = match requirement {
         Requirement::Root => "reading the unified log requires root; run the command with sudo",

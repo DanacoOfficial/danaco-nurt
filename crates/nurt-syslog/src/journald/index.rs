@@ -51,6 +51,7 @@ impl EntryIndex {
         Self::build(file, inline, data.entry_array_offset, bound)
     }
 
+    /// Builds the index of the file.
     fn build(
         file: &mut JournalFile,
         inline: Option<u64>,

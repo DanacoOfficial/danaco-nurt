@@ -49,6 +49,7 @@ impl ArchiveBackend {
 impl UnifiedBackend for ArchiveBackend {
     type Items<'a> = std::vec::IntoIter<Result<BackendItem, BackendError>>;
 
+    /// Returns the entries of the archive for the request.
     fn items<'a>(&'a self, request: &EntryRequest) -> Result<Self::Items<'a>, BackendError> {
         if !self.path.is_dir() {
             return Err(BackendError::Unavailable(format!(
@@ -89,6 +90,7 @@ impl UnifiedBackend for ArchiveBackend {
     }
 }
 
+/// Converts the log data into an archive record.
 fn archive_record(data: LogData) -> ArchiveRecord {
     ArchiveRecord {
         kind: Some(kind(data.event_type, data.log_type)),
@@ -109,6 +111,7 @@ fn archive_record(data: LogData) -> ArchiveRecord {
     }
 }
 
+/// Returns the kind of the archive record.
 const fn kind(event: EventType, log: LogType) -> ArchiveKind {
     match (event, log) {
         (EventType::Log, LogType::Debug) => ArchiveKind::Log(EntryLevel::Debug),
@@ -126,6 +129,7 @@ const fn kind(event: EventType, log: LogType) -> ArchiveKind {
 mod tests {
     use super::*;
 
+    /// Covers the case: log messages map to the levels of the reader.
     #[test]
     fn log_messages_map_to_the_levels_of_the_reader() {
         let cases = [
@@ -140,12 +144,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: loss records are counted whatever their type.
     #[test]
     fn loss_records_are_counted_whatever_their_type() {
         assert_eq!(kind(EventType::Loss, LogType::Default), ArchiveKind::Loss);
         assert_eq!(kind(EventType::Loss, LogType::Fault), ArchiveKind::Loss);
     }
 
+    /// Covers the case: backend over a missing directory is unavailable.
     #[test]
     fn backend_over_a_missing_directory_is_unavailable() {
         let backend = ArchiveBackend::new(Path::new("/nonexistent/none.logarchive"));

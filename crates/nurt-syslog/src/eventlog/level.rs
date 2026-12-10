@@ -46,6 +46,7 @@ pub const VERBOSE: u8 = 5;
 /// assert_eq!(priority(0), 6);
 /// assert_eq!(priority(16), 6);
 /// ```
+/// The example shows the use of `priority`.
 #[must_use]
 pub const fn priority(level: u8) -> u8 {
     match level {
@@ -72,6 +73,7 @@ pub const fn priority(level: u8) -> u8 {
 /// assert_eq!(xpath_condition(LogLevel::Error).as_deref(), Some("(Level=1 or Level=2)"));
 /// assert_eq!(xpath_condition(LogLevel::Debug), None);
 /// ```
+/// The example shows the use of `xpath_condition`.
 #[must_use]
 pub fn xpath_condition(threshold: LogLevel) -> Option<String> {
     let levels: &[u8] = match threshold {

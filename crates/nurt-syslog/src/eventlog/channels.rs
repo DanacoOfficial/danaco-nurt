@@ -37,6 +37,7 @@ pub const MAX_CANDIDATES: usize = 8;
 /// assert_eq!(nearest("Sytem", &available)[0], "System");
 /// assert_eq!(nearest("sysmon", &available)[0], "Microsoft-Windows-Sysmon/Operational");
 /// ```
+/// The example shows the use of `nearest`.
 #[must_use]
 pub fn nearest(name: &str, available: &[String]) -> Vec<String> {
     let wanted_text = name.to_lowercase();

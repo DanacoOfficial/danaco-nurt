@@ -163,18 +163,21 @@ impl Header {
     }
 }
 
+/// Reads a little-endian 64-bit number.
 fn le_u64(bytes: &[u8], offset: usize) -> Result<u64, Fault> {
     let slice = bytes.get(offset..offset + 8).ok_or(Fault::Truncated)?;
     let array: [u8; 8] = slice.try_into().map_err(|_| Fault::Truncated)?;
     Ok(u64::from_le_bytes(array))
 }
 
+/// Reads a little-endian 32-bit number.
 fn le_u32(bytes: &[u8], offset: usize) -> Result<u32, Fault> {
     let slice = bytes.get(offset..offset + 4).ok_or(Fault::Truncated)?;
     let array: [u8; 4] = slice.try_into().map_err(|_| Fault::Truncated)?;
     Ok(u32::from_le_bytes(array))
 }
 
+/// Reads a 128-bit identifier.
 fn id(bytes: &[u8], offset: usize) -> Result<Id128, Fault> {
     let slice = bytes.get(offset..offset + ID_LEN).ok_or(Fault::Truncated)?;
     let array: [u8; ID_LEN] = slice.try_into().map_err(|_| Fault::Truncated)?;
@@ -185,6 +188,7 @@ fn id(bytes: &[u8], offset: usize) -> Result<Id128, Fault> {
 mod tests {
     use super::*;
 
+    /// Builds the header bytes for the tests.
     fn header_bytes(header_size: u64, incompatible: u32) -> Vec<u8> {
         let mut bytes = vec![0_u8; num_traits::AsPrimitive::<usize>::as_(HEADER_READ_SIZE)];
         bytes[..8].copy_from_slice(SIGNATURE);
@@ -197,6 +201,7 @@ mod tests {
         bytes
     }
 
+    /// Covers the case: parses known flags and fields.
     #[test]
     fn parses_known_flags_and_fields() {
         let header = Header::parse(&header_bytes(
@@ -215,6 +220,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unkeyed header uses lookup3.
     #[test]
     fn unkeyed_header_uses_lookup3() {
         let header = Header::parse(&header_bytes(208, 0)).unwrap();
@@ -222,6 +228,7 @@ mod tests {
         assert_eq!(header.hash(b"MESSAGE=hello"), lookup3(b"MESSAGE=hello"));
     }
 
+    /// Covers the case: rejects unknown incompatible flag.
     #[test]
     fn rejects_unknown_incompatible_flag() {
         assert!(matches!(
@@ -230,6 +237,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: rejects bad signature and small header.
     #[test]
     fn rejects_bad_signature_and_small_header() {
         let mut bytes = header_bytes(272, 0);
@@ -245,6 +253,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: short input is truncated.
     #[test]
     fn short_input_is_truncated() {
         let bytes = header_bytes(272, 0);

@@ -114,6 +114,7 @@ impl UnifiedEntry {
     /// assert_eq!(event.level(), LogLevel::Error);
     /// assert_eq!(event.unit.as_deref(), Some("com.example.agent"));
     /// ```
+    /// The example shows the use of `to_event`.
     #[must_use]
     pub fn to_event(&self) -> LogEvent {
         let mut event = LogEvent::new(
@@ -155,6 +156,7 @@ impl UnifiedEntry {
     }
 }
 
+/// Returns the text when it is not empty.
 fn non_empty(text: Option<&str>) -> Option<String> {
     text.filter(|text| !text.is_empty()).map(str::to_owned)
 }
@@ -168,6 +170,7 @@ fn non_empty(text: Option<&str>) -> Option<String> {
 /// assert_eq!(digest(""), 0xcbf2_9ce4_8422_2325);
 /// assert_eq!(digest("a"), 0xaf63_dc4c_8601_ec8c);
 /// ```
+/// The example shows the use of `digest`.
 #[must_use]
 pub fn digest(message: &str) -> u64 {
     message.bytes().fold(FNV_OFFSET_BASIS, |hash, byte| {
@@ -190,6 +193,7 @@ pub fn digest(message: &str) -> u64 {
 /// assert_eq!(instant.as_unix_nanos(), 1_700_000_000_250_000_000);
 /// assert_eq!(instant_from_unix_seconds(f64::NAN), None);
 /// ```
+/// The example shows the use of `instant_from_unix_seconds`.
 #[must_use]
 pub fn instant_from_unix_seconds(seconds: f64) -> Option<Instant> {
     let micros = (seconds * MICROS_PER_SECOND).round();
@@ -214,6 +218,7 @@ pub fn instant_from_unix_seconds(seconds: f64) -> Option<Instant> {
 /// assert_eq!(instant.as_unix_nanos(), 1_500);
 /// assert_eq!(instant_from_unix_nanos_f64(f64::INFINITY), None);
 /// ```
+/// The example shows the use of `instant_from_unix_nanos_f64`.
 #[must_use]
 pub fn instant_from_unix_nanos_f64(nanos: f64) -> Option<Instant> {
     let nanos = nanos.round();
@@ -230,6 +235,7 @@ pub fn instant_from_unix_nanos_f64(nanos: f64) -> Option<Instant> {
 /// use nurt_syslog::unified::entry::unix_seconds;
 /// assert_eq!(unix_seconds(Instant::from_unix_nanos(1_500_000_000)), 1.5);
 /// ```
+/// The example shows the use of `unix_seconds`.
 #[must_use]
 pub fn unix_seconds(instant: Instant) -> f64 {
     let nanos = instant.as_unix_nanos();
