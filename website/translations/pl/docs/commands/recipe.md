@@ -74,6 +74,13 @@ przykład dlatego, że zmieniono nazwę parametru, kończy się zwykłym błęde
 który nazywa recepturę i jej plik oraz podaje pozycję w programie, który wypisuje
 `show`.
 
+Ścieżka względna w programie receptury jest rozwiązywana względem parametru
+wywołania `base` wywołania, które jej używa: `save` kompiluje program z `base`
+własnego wywołania i odrzuca ścieżkę względną, gdy wywołanie go nie ma
+(`E_PATH_RELATIVE`), a `run` rozwiązuje ścieżkę względem `base` wywołania
+`run`. `base` jest opcją wywołania, a nie parametrem `recipe`: zapisane w
+programie jako `base: "/srv/app"` daje `E_UNKNOWN_PARAM`; podaj je wywołaniu.
+
 `run` jest całym programem swojego wywołania. Nie stoi po innych etapach ani przed
 nimi i nie stoi wewnątrz `when`, `each` ani `steps`; etapów receptury używa się w
 samej recepturze. Programem receptury może być `run` innej receptury. Receptura,

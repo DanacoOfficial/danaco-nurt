@@ -115,6 +115,17 @@ their own version numbers, described in the specification.
   `is_a_directory`: with `symbol` and `language` the file below the directory
   that defines the symbol is the target and the directory is the project root.
   A directory without `symbol` fails with `E_MISSING_PARAM`.
+- `recipe save` compiles the program with the `base` of its call, so a recipe
+  with a relative path is saved when the call gives `base`; without `base` the
+  call still fails with `E_PATH_RELATIVE`. The documentation of `recipe` states
+  that a relative path resolves against the `base` of the call that uses the
+  recipe and that `base` is an option of the call, not a parameter of `recipe`.
+- The documentation of `undo` states how long an operation can be undone: 30
+  minutes by default (`nurt-trash.max_age`), shown by `history` in `expires`.
+- `lines` of a UTF-8 file reads only the start of the file when the rest of the
+  program uses only its first records and needs no entity tag (`first 5`, the
+  page limit of the call): a file of 50 MiB gave its first lines after about 10
+  seconds, because the whole file was read, hashed and decoded.
 
 ## [0.1.9] - 2026-12-09
 

@@ -54,6 +54,14 @@ kolejnego wiersza, więc pusty plik nie ma wierszy.
 nie są produkowane. Wiersze rekordu `content` zachowują numery z pliku, więc
 `read … lines: 10..20 |> lines` numeruje je od 10.
 
+Gdy reszta programu używa tylko pierwszych rekordów `lines` (`first 5` albo
+limit strony wywołania) i nie potrzebuje znacznika encji, `lines` pliku UTF-8
+czyta tylko początek pliku, do używanych wierszy i jeszcze jednego, a odpowiedź
+może zawierać więcej wierszy, niż jest używanych. Plik 50 MiB daje wtedy swoje
+pierwsze wiersze od razu, jak `read … lines: 1..3`. Plik w innym kodowaniu,
+program, po którym następuje zmiana, i plik, który kończy się w odczytanych
+bajtach, są czytane w całości.
+
 `start` i `end` są przesunięciami bajtowymi wiersza w pliku w postaci
 zapisanej, bez zakończenia wiersza, także dla plików, które nie są w UTF-8.
 Są pomijane w rekordach `content` zawierających zakres wierszy.

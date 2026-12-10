@@ -29,6 +29,12 @@ undo [<id>] [name: value]...
 the trash. It repairs a mistake; it does not replace checking the result of
 an operation before relying on it.
 
+An operation can be undone while the trash keeps it: by default for 30 minutes
+after the operation (`nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`); the
+step limit, the size budget and the need for free space can end it earlier.
+`history` shows the earliest time in `expires` for every operation that is
+still available. After that `undo` fails with `E_TRASH_EXPIRED`.
+
 Exactly one form selects the operations:
 
 | Form | Operations undone | Scope recorded |

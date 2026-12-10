@@ -29,6 +29,12 @@ undo [<id>] [name: value]...
 koszu. Naprawia pomyłkę; nie zastępuje sprawdzenia wyniku operacji, zanim
 się na nim oprze.
 
+Operację można cofnąć, dopóki kosz ją przechowuje: domyślnie przez 30 minut od
+operacji (`nurt-trash.max_age`, zmienna `NURT_TRASH_MAX_AGE`); limit kroków,
+budżet rozmiaru i potrzeba wolnego miejsca mogą zakończyć to wcześniej.
+`history` pokazuje najwcześniejszy czas w `expires` dla każdej operacji, która
+jest jeszcze dostępna. Potem `undo` kończy się błędem `E_TRASH_EXPIRED`.
+
 Dokładnie jedna forma wybiera operacje:
 
 | Forma | Cofane operacje | Zapisany zakres |

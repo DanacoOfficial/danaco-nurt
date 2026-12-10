@@ -54,6 +54,14 @@ ending does not start another line, so an empty file has no lines.
 not produced. Lines of a `content` record keep the numbers of the file, so
 `read … lines: 10..20 |> lines` numbers them from 10.
 
+When the rest of the program uses only the first records of `lines` (`first 5`,
+or the page limit of the call) and needs no entity tag, `lines` of a UTF-8 file
+reads only the start of the file, up to the lines that are used and one more,
+and the response can hold more lines than are used. A file of 50 MiB then gives
+its first lines at once, as `read … lines: 1..3` does. A file in another
+encoding, a program that follows with a change, and a file that ends in the
+bytes read are read whole.
+
 `start` and `end` are byte offsets of the line in the file as stored,
 without the line ending, also for files that are not UTF-8. They are left
 out for `content` records that hold a range of lines.
