@@ -923,7 +923,7 @@ impl<'a> Scanner<'a> {
         if is_trash_name(name) && !protect::is_empty_rescue_dir(self.fs, &found) {
             return Err(protected(
                 &found,
-                "log",
+                "trash",
                 "is a trash directory inside a target",
             ));
         }
