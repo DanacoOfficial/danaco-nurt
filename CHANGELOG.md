@@ -77,6 +77,9 @@ their own version numbers, described in the specification.
   the preview now say that `partial` applies only to items released for space
   and name `force`, `restore` and `include_later` as the choices for
   differences.
+- The conflict of an `undo` reports in `actual` the hash of a file that exists
+  also when the log expected no hash (for example a file created again after a
+  deletion), instead of `null`.
 
 ## [0.1.9] - 2026-12-09
 
