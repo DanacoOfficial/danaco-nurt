@@ -125,6 +125,7 @@ impl Config {
         config
     }
 
+    /// Reads the `.npmrc` file and adds its entries to the configuration.
     fn read_file(&mut self, file: &Path) {
         if let Ok(text) = std::fs::read_to_string(file) {
             for (key, value) in parse_npmrc(&text) {
@@ -248,6 +249,7 @@ pub fn write_setting(file: &Path, key: &str, value: Option<&str>) -> std::io::Re
 mod tests {
     use super::*;
 
+    /// Covers the case: lines are read without comments and with variables.
     #[test]
     fn lines_are_read_without_comments_and_with_variables() {
         let pairs = parse_npmrc("; comment\nregistry=https://r.example/\n# x\nkey = \"v\"\n");
@@ -258,6 +260,7 @@ mod tests {
         assert_eq!(pairs[1], ("key".to_owned(), "v".to_owned()));
     }
 
+    /// Covers the case: scopes and tokens select the registry.
     #[test]
     fn scopes_and_tokens_select_the_registry() {
         let mut config = Config::default();

@@ -56,6 +56,7 @@ pub struct Registry {
     offline: bool,
 }
 
+/// Encodes the slash of a scoped name.
 fn encode_name(name: &str) -> String {
     name.replace('/', "%2f")
 }
@@ -88,6 +89,7 @@ impl Registry {
         &self.config
     }
 
+    /// Fetches the URL and returns the body, failing when the registry is offline.
     fn get(&self, url: &str, accept: &str) -> Result<Vec<u8>, String> {
         if self.offline {
             return Err(format!("{url}: the request is not allowed with --offline"));
@@ -251,6 +253,7 @@ impl Registry {
         })
     }
 
+    /// Returns the path of the cache file for the integrity value.
     fn cache_file(&self, integrity: &str) -> PathBuf {
         let mut safe: String = integrity
             .chars()
@@ -305,12 +308,14 @@ impl Registry {
 mod tests {
     use super::*;
 
+    /// Covers the case: scoped names are encoded.
     #[test]
     fn scoped_names_are_encoded() {
         assert_eq!(encode_name("@types/node"), "@types%2fnode");
         assert_eq!(encode_name("lodash"), "lodash");
     }
 
+    /// Covers the case: versions follow latest then the highest match.
     #[test]
     fn versions_follow_latest_then_the_highest_match() {
         let mut registry = Registry::new(&Config::default());

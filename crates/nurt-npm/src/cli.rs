@@ -76,6 +76,7 @@ impl Line {
     }
 }
 
+/// Maps the short flag letter to the name of the option and its value.
 fn short(letter: char) -> Option<(&'static str, Option<&'static str>)> {
     Some(match letter {
         'D' => ("save-dev", None),
@@ -99,6 +100,7 @@ fn short(letter: char) -> Option<(&'static str, Option<&'static str>)> {
     })
 }
 
+/// Maps the abbreviations and common misspellings of a command to its canonical name.
 fn canonical_command(word: &str) -> &str {
     match word {
         "i" | "in" | "ins" | "inst" | "insta" | "instal" | "isnt" | "isntall" | "add" => "install",
@@ -208,10 +210,12 @@ fn takes_value(word: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: commands options and aliases are read.
     #[test]
     fn commands_options_and_aliases_are_read() {
         let line = parse(&words(
@@ -225,6 +229,7 @@ mod tests {
         assert_eq!(line.option("audit"), Some("false"));
     }
 
+    /// Covers the case: run passes the words after the script.
     #[test]
     fn run_passes_the_words_after_the_script() {
         let line = parse(&words("run build extra --watch -- --x"));
@@ -236,6 +241,7 @@ mod tests {
         assert_eq!(line.rest, ["--coverage"]);
     }
 
+    /// Covers the case: npx options stop at the program.
     #[test]
     fn npx_options_stop_at_the_program() {
         let line = parse_npx(&words("--yes -p typescript tsc --version"));
