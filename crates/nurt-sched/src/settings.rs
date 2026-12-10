@@ -71,6 +71,7 @@ pub struct ScheduleSettings {
 }
 
 impl Default for ScheduleSettings {
+    /// Returns the default settings.
     fn default() -> Self {
         Self {
             min_interval: Duration::from_secs(MIN_INTERVAL_SECS),

@@ -310,6 +310,7 @@ pub struct StateFile {
 }
 
 impl Default for StateFile {
+    /// Returns the empty state of the store.
     fn default() -> Self {
         Self {
             format: FORMAT.to_owned(),

@@ -112,6 +112,7 @@ pub struct ServiceCtx {
 }
 
 impl fmt::Debug for ServiceCtx {
+    /// Writes the context of the service for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ServiceCtx")
             .field("state_dir", &self.state_dir)

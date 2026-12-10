@@ -160,6 +160,7 @@ impl Scheduler {
         broken
     }
 
+    /// Applies the definition with the trigger to the slot of the schedule.
     fn apply_definition(
         &mut self,
         definition: &Definition,
@@ -223,6 +224,7 @@ impl Scheduler {
             .collect()
     }
 
+    /// Advances the schedule at the instant and returns the run to start, if any.
     fn tick_one(&mut self, id: &str, now: Instant) -> Option<Launch> {
         let slot = self.slots.get(id)?.clone();
         let definition = &slot.definition;
@@ -257,6 +259,7 @@ impl Scheduler {
         self.fire(&slot, trigger, due, RunTrigger::Schedule, now)
     }
 
+    /// Fires the trigger of the slot.
     fn fire(
         &mut self,
         slot: &Slot,
@@ -387,6 +390,7 @@ impl Scheduler {
         self.start_queued(&id, now)
     }
 
+    /// Starts the queued run of the schedule if there is capacity.
     fn start_queued(&mut self, id: &str, now: Instant) -> Option<Launch> {
         let slot = self.slots.get(id)?.clone();
         let entry = self.state.schedules.get_mut(id)?;
@@ -487,6 +491,7 @@ impl Scheduler {
         std::mem::take(&mut self.events)
     }
 
+    /// Returns the identifier of the run of the schedule that is running.
     fn running_of(&self, id: &str) -> Option<String> {
         self.running
             .values()
@@ -494,10 +499,12 @@ impl Scheduler {
             .map(Launch::id)
     }
 
+    /// Reports whether the limit of concurrent runs is reached.
     fn at_capacity(&self) -> bool {
         u32::try_from(self.running.len()).unwrap_or(u32::MAX) >= self.settings.max_parallel
     }
 
+    /// Creates the launch of the definition for the kind of trigger.
     fn launch(
         &mut self,
         definition: &Arc<Definition>,
@@ -531,6 +538,7 @@ impl Scheduler {
         launch
     }
 
+    /// Moves the schedule to its next due instant.
     fn advance(&mut self, id: &str, trigger: &Trigger, due: Instant, now: Instant, single: Status) {
         if let Some(entry) = self.state.schedules.get_mut(id) {
             entry.next_run = trigger.following(due, now);
@@ -545,6 +553,7 @@ impl Scheduler {
         }
     }
 
+    /// Marks the schedule as completed when it reached its maximum number of runs.
     fn complete_if_done(&mut self, id: &str) {
         let max_runs = self.slots.get(id).and_then(|slot| slot.definition.max_runs);
         if let (Some(max_runs), Some(entry)) = (max_runs, self.state.schedules.get_mut(id))
@@ -556,6 +565,7 @@ impl Scheduler {
         }
     }
 
+    /// Records a skipped run with the reason.
     fn skip(&mut self, id: &str, scheduled_for: Option<Instant>, reason: SkipReason, now: Instant) {
         let Some(entry) = self.state.schedules.get_mut(id) else {
             return;
@@ -576,6 +586,7 @@ impl Scheduler {
         self.dirty = true;
     }
 
+    /// Records a rejected run.
     fn reject(&mut self, id: &str, scheduled_for: Option<Instant>, kind: RunTrigger, now: Instant) {
         let Some(entry) = self.state.schedules.get_mut(id) else {
             return;
@@ -596,6 +607,7 @@ impl Scheduler {
         self.dirty = true;
     }
 
+    /// Appends the record to the history, keeping the configured number of records.
     fn push_history(&mut self, record: RunRecord) {
         let keep = usize::try_from(self.settings.history_keep).unwrap_or(usize::MAX);
         let history = self
@@ -611,6 +623,7 @@ impl Scheduler {
     }
 }
 
+/// Returns the instant from which the trigger resumes.
 fn resume_from(trigger: &Trigger, now: Instant) -> Option<Instant> {
     match trigger {
         Trigger::At { at } => Some(*at),
@@ -618,6 +631,7 @@ fn resume_from(trigger: &Trigger, now: Instant) -> Option<Instant> {
     }
 }
 
+/// Builds the history record of a run that did not start.
 fn idle_record(
     id: &str,
     run: u64,
