@@ -53,7 +53,7 @@ set -eu
 # Glob patterns are passed as data; pathname expansion is not used.
 set -f
 
-readonly GROUP_CONTENT="user-path private-address work-marker process-id process-word polish-text external-pattern"
+readonly GROUP_CONTENT="user-path private-address work-marker process-id process-word former-term polish-text external-pattern"
 readonly GROUP_STYLE="promotional-word hedging reader-address boilerplate tool-mention emoji allow-attribute history-comment placeholder-macro"
 readonly GROUP_HEADERS="producer-header spdx-line tool-mark"
 readonly CHECKS="$GROUP_CONTENT $GROUP_STYLE $GROUP_HEADERS"
@@ -81,6 +81,7 @@ describe() {
     work-marker) echo "unfinished-work markers" ;;
     process-id) echo "identifiers of the form P-n, D-n, V-n" ;;
     process-word) echo "vocabulary of the development process" ;;
+    former-term) echo "the former name of the operation log and the trash" ;;
     polish-text) echo "Polish letters with diacritical marks" ;;
     external-pattern) echo "patterns from NURT_HYGIENE_PATTERNS or NURT_HYGIENE_PATTERNS_FILE" ;;
     promotional-word) echo "promotional and evaluative adjectives and adverbs" ;;
@@ -375,6 +376,22 @@ check_process_word() {
   select_files process-word
   grep_files -iwE 'orch[e]strators?|sub-?[a]gents?|ork[i]estrator[a-z]*|pod[a]gent[a-z]*'
   report_hits process-word
+}
+
+# The former name of the operation log and the trash. The word stays where it
+# names something outside Nurt or a name kept for compatibility: the systemd
+# journal and its tools, the journal files and the journal mode of SQLite,
+# journaling of file systems, the on-disk names of the state (serde renames,
+# the lock, audit and limits files), the former configuration section and the
+# former commands that an error names. Whole files with such names are listed
+# in the allow list.
+check_former_term() {
+  select_files former-term
+  grep_files -iE 'j[o]urnal'
+  drop_hits -iE 'systemd|j[o]urnal(ctl|d)|sqlite|-j[o]urnal|j[o]urnal[_ ]mode|ext4|ntfs|j[o]urnaling|j[o]urnaled in|unj[o]urnaled|/log/j[o]urnal|\.j[o]urnal~'
+  drop_hits -E 'serde\(rename = "j[o]urnal"\)|FORMER_SECTION|\{"j[o]urnal":|\["j[o]urnal", "volume"|\[j[o]urnal\]|j[o]urnal\.lock|j[o]urnal-audit\.jsonl|j[o]urnal-limits|j[o]urnal\.(\*|status|space|pin|purge|limits|undo|compact|salvage)|"j[o]urnals"'
+  drop_hits -E 'database file and its j[o]urnal files|j[o]urnal_(file|object)|"j[o]urnal\."'
+  report_hits former-term
 }
 
 # Polish letters with diacritical marks, as UTF-8 byte sequences.
