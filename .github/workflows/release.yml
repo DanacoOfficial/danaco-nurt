@@ -24,13 +24,13 @@ on:
         description: Release version, for example 1.0.0
         required: true
         type: string
-        tag:
+      tag:
         description: Tag to build, when it is not v<version>
         required: false
         type: string
         default: ''
 
-        permissions:
+permissions:
   contents: read
 
 concurrency:
