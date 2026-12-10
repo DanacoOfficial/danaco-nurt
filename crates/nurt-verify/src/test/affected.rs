@@ -19,9 +19,11 @@
 //! packages that own changed files and every package that depends on them,
 //! directly or not, through any kind of dependency. A changed file outside
 //! every package (`Cargo.lock`, the manifest of the workspace, `catalog/`,
-//! `docs/`) can be read by any test, so it selects the whole workspace; files
-//! of documentation (`*.md`) and `LICENSE*` are not read by tests and are
-//! left out.
+//! `docs/`) can be read by any test, so it selects the whole workspace. Files
+//! of documentation (`*.md`) elsewhere and `LICENSE*` are not read by tests
+//! and are left out; a `*.md` file under `docs/`, `spec/` or `website/` is
+//! read by the tests of the documentation, so it counts as any other file
+//! outside every package.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -33,6 +35,9 @@ const DOCUMENT_EXTENSION: &str = "md";
 
 /// Prefix of the names of the files of a licence.
 const LICENSE_PREFIX: &str = "LICENSE";
+
+/// Directories whose `*.md` files the tests of the documentation read.
+const TESTED_DOCUMENT_DIRECTORIES: [&str; 3] = ["docs/", "spec/", "website/"];
 
 /// Why all the tests run instead of those of the affected packages.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,9 +114,16 @@ pub(crate) fn select(metadata: &Value, changed: &[String], root: &Path) -> Selec
     Selection::Packages { run, skipped }
 }
 
-/// Whether no test reads the file: documentation and licences.
+/// Whether no test reads the file: documentation and licences, except the
+/// `*.md` files under the directories that the tests of the documentation read.
 fn is_documentation(file: &str) -> bool {
     let name = file.rsplit('/').next().unwrap_or(file);
+    if TESTED_DOCUMENT_DIRECTORIES
+        .iter()
+        .any(|directory| file.starts_with(directory))
+    {
+        return false;
+    }
     name.starts_with(LICENSE_PREFIX)
         || Path::new(name)
             .extension()
@@ -265,7 +277,7 @@ mod tests {
     /// is chosen.
     #[test]
     fn documentation_is_left_out_and_without_changes_all_tests_run() {
-        let docs = changed(&["README.md", "docs/guide.MD", "LICENSE-MIT"]);
+        let docs = changed(&["README.md", "notes/guide.MD", "LICENSE-MIT"]);
         assert_eq!(
             select(&workspace(), &docs, Path::new("/repo")),
             Selection::All(Reason::NoChanges)
@@ -277,6 +289,31 @@ mod tests {
         let mixed = changed(&["README.md", "crates/alone/src/lib.rs"]);
         assert_eq!(
             run_of(&select(&workspace(), &mixed, Path::new("/repo"))),
+            ["alone"]
+        );
+    }
+
+    /// A `*.md` file that the tests of the documentation read selects the
+    /// whole workspace, also together with a change in a package.
+    #[test]
+    fn a_tested_document_runs_all_tests_also_in_a_mixed_change() {
+        let mixed = changed(&["docs/commands/summarize.md", "crates/alone/src/lib.rs"]);
+        assert_eq!(
+            select(&workspace(), &mixed, Path::new("/repo")),
+            Selection::All(Reason::OutsidePackage("docs/commands/summarize.md".to_owned()))
+        );
+        for file in ["spec/format.md", "website/translations/pl/docs/a.md"] {
+            assert!(
+                matches!(
+                    select(&workspace(), &changed(&[file]), Path::new("/repo")),
+                    Selection::All(Reason::OutsidePackage(_))
+                ),
+                "{file}"
+            );
+        }
+        let untested = changed(&["crates/alone/README.md", "crates/alone/src/lib.rs"]);
+        assert_eq!(
+            run_of(&select(&workspace(), &untested, Path::new("/repo"))),
             ["alone"]
         );
     }
