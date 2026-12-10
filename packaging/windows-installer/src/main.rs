@@ -79,6 +79,8 @@ mod sys;
 #[cfg(windows)]
 mod terminal;
 #[cfg(windows)]
+mod terminal_settings;
+#[cfg(windows)]
 mod textedit;
 #[cfg(windows)]
 mod ui;
