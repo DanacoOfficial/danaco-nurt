@@ -22,6 +22,9 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- PowerShell: `Add-Member -MemberType PropertySet -Name N -Value @('A', 'B')`
+  adds a `PropertySet` member that names the listed properties; `Get-Member
+  -MemberType PropertySet` lists it.
 - An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`,
   `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) offer the programs
   that write one value of `expected` in place of `found` and compile: one
