@@ -178,6 +178,11 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- A script (`script: true`) whose last pipeline starts a program in the
+  background no longer fails with `E_INTERNAL` (`a report with status running
+  must carry a job`): the report of the program has the status `running` and
+  names the job, as the report of a single pipeline does. A read of a job with
+  `jobs "<id>"` in a script, in `steps` and in `each` returns its state at once.
 - `undo` with `on_conflict: partial` that finds items differing from the log
   fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
   the preview now say that `partial` applies only to items released for space
