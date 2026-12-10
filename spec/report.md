@@ -469,7 +469,7 @@ command that observed the condition.
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
-| `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and, when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise); the note is given once for a session, in one line |
+| `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
 
