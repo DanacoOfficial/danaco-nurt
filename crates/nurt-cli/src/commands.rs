@@ -93,11 +93,14 @@ fn version(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
     Ok(exit::SUCCESS)
 }
 
+/// Builds the call options of a request from the options of the command line;
+/// an option that is not given stays unset, so that the engine applies its default.
 fn options_of(flags: &Flags) -> RequestOptions {
     RequestOptions {
         preview: flags.preview.then_some(true),
         approve: flags.approve.then_some(true),
         trace: flags.trace.then_some(true),
+        answer: flags.answer.then_some(true),
         format: flags.format,
         limit: flags.limit,
         verbosity: flags.verbosity,

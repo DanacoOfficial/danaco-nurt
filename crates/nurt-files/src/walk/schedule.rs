@@ -6,7 +6,7 @@
 // Responsibility:   Scheduling of a walk.
 // Dependencies:     ignore, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scheduling of a walk.
@@ -287,6 +287,11 @@ where
         Ok(ControlFlow::Continue(()))
     }
 
+    /// Walks one root: delivers the root itself when it is wanted and then lists the directory below it, following a link to a directory only when the walk follows links.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the metadata of the root cannot be read or the listing fails.
     fn walk_root(&mut self, index: usize, root: &AbsPath) -> Result<ControlFlow<()>> {
         let context = self.context;
         let options = context.walker.options();
@@ -344,6 +349,22 @@ where
         if directory_id.is_none() || options.max_depth == Some(0) {
             return Ok(ControlFlow::Continue(()));
         }
+        self.list_root(index, root, directory_id)
+    }
+
+    /// Lists the directory `root` of the root number `index` on the workers and delivers the events of the listing: first the problems of reading the ignore files above it, then the entries; `directory_id` is the identity of the directory that the walk follows links against.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the workers or of the listing of the directory.
+    fn list_root(
+        &mut self,
+        index: usize,
+        root: &AbsPath,
+        directory_id: Option<FileId>,
+    ) -> Result<ControlFlow<()>> {
+        let context = self.context;
+        let options = context.walker.options();
         let mut problems = Vec::new();
         let rules = if options.gitignore {
             rules::ancestor_frames(context.fs, root, &mut problems)

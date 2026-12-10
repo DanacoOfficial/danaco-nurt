@@ -99,6 +99,11 @@ their own version numbers, described in the specification.
   (a failed test or a failed build, also as a path relative to the project)
   counts as a file of the error, so `test X failed` is tied to the file that the
   session changed.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session (and at least 2 s) gets the entry
+  `session_conclusion` of `notable`: the sentence, and after `; next: ` the
+  program of the next step. The facts of a session keep the durations of the
+  last 20 runs (`timings`).
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
@@ -107,6 +112,9 @@ their own version numbers, described in the specification.
   the text of the result opens with that answer: `answer: true` gives it to an
   ordinary program too, in the language of `language`, and `answer: false` takes
   it from a sentence. Without it a sentence is answered and no other program.
+- The command line has the option `--answer` (no value) for `exec`, `script`,
+  `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
+  to `true`, in the usage, the table of subcommands and the manual.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the

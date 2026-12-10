@@ -6,7 +6,7 @@
 // Responsibility:   `move`: moves files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `move`: moves files, links and directory trees.
@@ -213,6 +213,11 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the move of `source` to `destination`: checks the protection of both ends, refuses a move into itself, decides about an entry already at the target and adds the rename step with the size that the check of the free space needs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the source or the target is protected or missing, the move is onto itself or into itself, or the conflict policy refuses the replacement.
     fn move_entry(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         protect::check(self.ctx, &source.path)?;
         let meta = source.require(self.fs)?;
@@ -225,41 +230,8 @@ impl Planner<'_> {
             return Err(into_itself_error(&source.path, &target));
         }
         self.placer.claim(&target, &source.path)?;
-        let replace = match self.placer.occupant(&meta, &target)? {
-            Occupant::Free => false,
-            Occupant::Same(_) if is_case_variant(&source.path, &target) => false,
-            // Renaming onto another hard link of the same file removes
-            // nothing, so the source would stay while the plan reports it
-            // moved.
-            Occupant::Same(_) => match self.on_conflict {
-                OnConflict::Skip => {
-                    self.summary.skipped += 1;
-                    return Ok(());
-                }
-                OnConflict::Overwrite | OnConflict::Error => {
-                    return Err(same_entry_error(&source.path));
-                }
-            },
-            Occupant::Directory(_) => return Err(directory_exists_error(&target)),
-            Occupant::Other(_) if meta.kind == FileKind::Directory => {
-                return Err(kind_mismatch_error(&target));
-            }
-            Occupant::Other(existing) => match self.on_conflict {
-                OnConflict::Overwrite => {
-                    self.summary.overwritten += 1;
-                    self.placer.note(
-                        Notable::OverwroteExisting,
-                        &target,
-                        Some(format!("replaced {} bytes", existing.size)),
-                    );
-                    true
-                }
-                OnConflict::Skip => {
-                    self.summary.skipped += 1;
-                    return Ok(());
-                }
-                OnConflict::Error => return Err(exists_error(&target)),
-            },
+        let Some(replace) = self.conflict_replaces(source, &meta, &target)? else {
+            return Ok(());
         };
         let crossing = !self.fs.same_volume(&source.path, &target)?;
         if crossing {
@@ -291,6 +263,56 @@ impl Planner<'_> {
         self.steps.push(step);
         self.summary.moved += 1;
         Ok(())
+    }
+
+    /// Decides what an entry already at the `target` means for the move of `source`: `Some(false)` when the target is free, `Some(true)` when the move replaces an entry, `None` when the move is skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target holds a directory or an entry of another kind, the same entry, or an entry that the conflict policy does not allow to replace.
+    fn conflict_replaces(
+        &mut self,
+        source: &Source,
+        meta: &FileMeta,
+        target: &AbsPath,
+    ) -> Result<Option<bool>> {
+        let replace = match self.placer.occupant(meta, target)? {
+            Occupant::Free => false,
+            Occupant::Same(_) if is_case_variant(&source.path, target) => false,
+            // Renaming onto another hard link of the same file removes
+            // nothing, so the source would stay while the plan reports it
+            // moved.
+            Occupant::Same(_) => match self.on_conflict {
+                OnConflict::Skip => {
+                    self.summary.skipped += 1;
+                    return Ok(None);
+                }
+                OnConflict::Overwrite | OnConflict::Error => {
+                    return Err(same_entry_error(&source.path));
+                }
+            },
+            Occupant::Directory(_) => return Err(directory_exists_error(target)),
+            Occupant::Other(_) if meta.kind == FileKind::Directory => {
+                return Err(kind_mismatch_error(target));
+            }
+            Occupant::Other(existing) => match self.on_conflict {
+                OnConflict::Overwrite => {
+                    self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
+                    true
+                }
+                OnConflict::Skip => {
+                    self.summary.skipped += 1;
+                    return Ok(None);
+                }
+                OnConflict::Error => return Err(exists_error(target)),
+            },
+        };
+        Ok(Some(replace))
     }
 
     /// Bytes of content that a file or a directory tree holds: the size of a
