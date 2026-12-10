@@ -50,6 +50,29 @@ fn text_of_a_replacement_follows_the_specified_layout() {
     assert_eq!(text_of(&golden_report("ok-replace")), fixture("ok-replace"));
 }
 
+/// The first line of the removal of a non-empty directory names the files, the
+/// directories and the size of the tree that was removed.
+#[test]
+fn text_of_a_removed_tree_names_its_files_directories_and_size() {
+    let report: Report = serde_json::from_value(json!({
+        "nurt": "1.0",
+        "status": "ok",
+        "kind": "remove",
+        "op": 7,
+        "targets": {"count": 1, "files": 3, "directories": 3, "bytes": 7},
+        "summary": {"files_deleted": 3, "directories_deleted": 3, "bytes_freed": 7},
+        "notable": [{"code": "delete_tree", "severity": "notice", "path": "/home/user/app/cache"}]
+    }))
+    .unwrap();
+    let text = text_of(&report);
+    let first = text.lines().next().unwrap();
+    assert!(
+        first.starts_with("OK remove \u{b7} 3 files \u{b7} 3 dirs \u{b7} "),
+        "{first}"
+    );
+    assert!(first.contains("freed"), "{first}");
+}
+
 #[test]
 fn text_of_a_bulk_operation_follows_the_specified_layout() {
     assert_eq!(
