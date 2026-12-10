@@ -3,38 +3,38 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-exec::approval
-// Responsibility:   Approval of changes that reach the thresholds of a large change.
+// Responsibility:   Approval of critical commands and elevated rights; thresholds of a large change.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Approval of changes that reach the thresholds of a large change.
+//! Approval of critical commands and of elevated rights, and the thresholds of
+//! a large change.
 //!
-//! A program whose effects reach `scope.approve_targets` targets or
-//! `scope.approve_bytes` bytes together are not applied unless the call is
-//! approved: the executor counts the targets and the bytes of every effect of
-//! the program or script ([`ApprovalTotals`]), and the effect that brings the
-//! sum to a threshold stops after its plan, as a preview does. The operation
-//! then ends with the status `planned` and the error `E_APPROVAL_REQUIRED`,
-//! which carries the way to repeat the program with the approval. The effect
-//! that was stopped changes nothing and the log is not asked to begin
-//! for it; effects of the program that were applied before it stay applied,
-//! except in a control construct, which is rolled back as a whole.
+//! An effect that the rule of the zones ([`crate::zones`]) holds back is not
+//! applied unless the call is approved: it stops after its plan, as a preview
+//! does, with the status `planned` and the error `E_APPROVAL_REQUIRED`, which
+//! carries the way to repeat the program with the approval. Effects of the
+//! program that were applied before it stay applied, except in a control
+//! construct, which is rolled back as a whole.
+//!
+//! The executor counts the targets and the bytes of every effect of the
+//! program or script ([`ApprovalTotals`]). When the sum reaches
+//! `scope.approve_targets` targets or `scope.approve_bytes` bytes, the change
+//! is applied and the report gets the entry `target_count_high`.
 //!
 //! The approval is, in this order: the extension [`ApprovalPolicy`] of the
 //! execution context, the request option `approve`, the host variable
-//! [`APPROVAL_ENV`] set to a true value. A call below both thresholds, a call
-//! with the request option `preview` and a configuration that sets both
-//! thresholds to `0` are never stopped. The command `erase` has its own
+//! [`APPROVAL_ENV`] set to a true value. The command `erase` has its own
 //! confirmation and is not counted.
 
 use std::sync::{Mutex, PoisonError};
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::record::Change;
-use nurt_contracts::report::IrreversibleEntry;
 use nurt_contracts::report::tree_counts;
+use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{EffectPlan, ExecCtx};
 use nurt_plan::PlannedStage;
 use serde_json::json;
@@ -42,9 +42,6 @@ use serde_json::json;
 use crate::space::size_text;
 use crate::zones::{self, Reason, Verdict};
 
-/// Zone of an effect that the rule of the zones lets run without approval and
-/// that needs one only because of a threshold of the size.
-const ZONE_FREE: &str = "free";
 /// Zone of an effect that the rule of the zones holds back.
 const ZONE_APPROVAL: &str = "approval";
 
@@ -110,16 +107,15 @@ pub(crate) fn extent(changes: &[Change]) -> Extent {
     extent
 }
 
-/// The error that stops a large change, or `None` when the change may be
-/// applied: the program stays below both thresholds with it, both thresholds
-/// are off, or the call is approved. A change that may be applied is added to
-/// the sum of the program; a change that is stopped is not.
+/// The error that stops a change which the rule of the zones
+/// ([`crate::zones`]) holds back and which is not approved; otherwise the
+/// change may be applied and is added to the sum of the program.
+///
+/// The thresholds of a large change do not stop a change: when the sum reaches
+/// one, the report of the operation gets an entry `target_count_high`.
 ///
 /// The check and the addition are one step under the lock, so effects that
-/// run on several threads cannot pass the threshold together.
-///
-/// The rule of the zones ([`crate::zones`]) is judged first and stops an
-/// effect whatever its size; the thresholds then apply to the sum.
+/// run on several threads are summed together.
 pub(crate) fn required(
     ctx: &ExecCtx,
     totals: &ApprovalTotals,
@@ -135,7 +131,7 @@ pub(crate) fn required(
         targets: u64::from(scope.approve_targets),
         bytes: scope.approve_bytes.bytes(),
     };
-    let verdict = zones::review(ctx, stage, plan);
+    let verdict = zones::review(ctx, stage);
     if verdict.is_none() && limits.targets == 0 && limits.bytes == 0 {
         return None;
     }
@@ -144,18 +140,32 @@ pub(crate) fn required(
     let total = sum.unwrap_or(Extent::NONE).plus(own);
     let by_targets = limits.targets > 0 && total.targets >= limits.targets;
     let by_bytes = limits.bytes > 0 && total.bytes >= limits.bytes;
-    if (by_targets || by_bytes || verdict.is_some()) && !policy_of(ctx).is_granted() {
-        let error = refusal(
-            command,
-            Sizes { total, own },
-            limits,
-            by_targets || by_bytes,
-            verdict.as_ref(),
-        );
+    if let Some(verdict) = verdict.as_ref()
+        && !policy_of(ctx).is_granted()
+    {
+        let error = refusal(command, Sizes { total, own }, limits, verdict);
         return Some(with_irreversible(error, &plan.irreversible));
     }
     *sum = Some(total);
+    if by_targets || by_bytes {
+        ctx.note(threshold_note(total, limits));
+    }
     None
+}
+
+/// The entry of the report that tells that the program reached a threshold of
+/// a large change; the change is applied and the entry only shows the size.
+fn threshold_note(total: Extent, limits: Limits) -> NotableEntry {
+    NotableEntry {
+        count: Some(total.targets),
+        detail: Some(format!(
+            "the program reaches {} targets and {}, at or above the threshold of {}",
+            total.targets,
+            size_text(total.bytes),
+            limits.text(),
+        )),
+        ..NotableEntry::new(Notable::TargetCountHigh)
+    }
 }
 
 /// Thresholds of a large change, `0` for one that is off.
@@ -185,34 +195,13 @@ struct Sizes {
 
 /// The error of an effect that needs an approval.
 ///
-/// The message is one line that names the zone and the reason; `reached`
-/// tells that a threshold of the size was reached.
-fn refusal(
-    command: &str,
-    sizes: Sizes,
-    limits: Limits,
-    reached: bool,
-    verdict: Option<&Verdict>,
-) -> Error {
+/// The message is one line that names the zone and the reason.
+fn refusal(command: &str, sizes: Sizes, limits: Limits, verdict: &Verdict) -> Error {
     let Sizes { total, own } = sizes;
-    let zone = if verdict.is_some() {
-        ZONE_APPROVAL
-    } else {
-        ZONE_FREE
-    };
-    let mut reasons: Vec<String> = verdict
-        .map(|verdict| verdict.reasons.iter().map(Reason::text).collect())
-        .unwrap_or_default();
-    if reached {
-        reasons.push(format!(
-            "the program reaches {} targets and {}, from {} a change needs approval",
-            total.targets,
-            size_text(total.bytes),
-            limits.text(),
-        ));
-    }
+    let zone = ZONE_APPROVAL;
+    let reasons: Vec<String> = verdict.reasons.iter().map(Reason::text).collect();
     let reason = reasons.join("; ");
-    let irreversible = verdict.is_some_and(is_critical);
+    let irreversible = is_critical(verdict);
     let cannot_undo = if irreversible {
         "; the change cannot be undone"
     } else {
@@ -229,7 +218,6 @@ fn refusal(
     .with_detail("zone", json!(zone))
     .with_detail("reason", json!(reason))
     .with_detail("irreversible", json!(irreversible))
-    .with_detail("outside", json!(verdict.map_or(0, |verdict| verdict.outside)))
     .with_detail("targets", json!(total.targets))
     .with_detail("bytes", json!(total.bytes))
     .with_detail("effect_targets", json!(own.targets))

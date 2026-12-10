@@ -190,8 +190,11 @@ fn job_finished(id: &str, summary: Option<&str>) -> Event {
         signal: None,
         elapsed: ValueDuration::from_millis(1500),
         output_file: None,
-        changes: 0,
+        changes: 2,
         summary: summary.map(str::to_owned),
+        stdout_tail: vec!["build finished".to_owned()],
+        stderr_tail: vec!["error[E0432]: unresolved import".to_owned()],
+        op: Some(7),
     })
 }
 

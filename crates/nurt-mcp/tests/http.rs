@@ -496,13 +496,18 @@ async fn sessions_are_independent() {
 }
 
 /// Next job notification of a session stream, with its level and logger
-/// checked: the text.
+/// checked: the text, that is the data of a start and the field `text` of the
+/// data of an end.
 async fn next_job_notice(stream: &mut Reply) -> String {
     let message = stream.next_message().await.unwrap();
     assert_eq!(message["method"], "notifications/message");
     assert_eq!(message["params"]["level"], "notice");
     assert_eq!(message["params"]["logger"], "nurt.job");
-    message["params"]["data"].as_str().unwrap().to_owned()
+    let data = &message["params"]["data"];
+    data.as_str()
+        .or_else(|| data["text"].as_str())
+        .unwrap()
+        .to_owned()
 }
 
 #[tokio::test]

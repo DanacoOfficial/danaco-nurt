@@ -231,7 +231,7 @@ kontraktu:
 | `job.started` | `id`, `label`, `command`, `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream`, `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 | `exec.finished` | `status`, `error` (kod błędu raportu, `null`, gdy raport go nie ma; także dla programu, który zakończył się niepowodzeniem przed zaplanowaniem, na przykład `E_SYNTAX`) |
 

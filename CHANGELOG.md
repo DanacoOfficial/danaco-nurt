@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
+  sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
+  and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
+  keying material of the session (RFC 5705).
+- PowerShell: `Add-Member -MemberType PropertySet -Name N -Value @('A', 'B')`
+  adds a `PropertySet` member that names the listed properties; `Get-Member
+  -MemberType PropertySet` lists it.
 - An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`,
   `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) offer the programs
   that write one value of `expected` in place of `found` and compile: one
@@ -58,6 +65,23 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `copy` and `move` no longer replace an existing target by default: the
+  default of `on_conflict` is `error`, as in `rename`; `on_conflict:
+  overwrite` keeps the old behaviour and `undo` restores the replaced file.
+- `rename` of a directory with `pattern` and `with` no longer walks hidden
+  entries and the directories of version control (`.git`, `.hg`, `.svn`)
+  unless `hidden: true` is given; the default of `hidden` of `rename` is
+  `false`.
+- The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call without a
+  setting. `mcp.notify_jobs = false` turns the notifications off.
+- The notification `job.finished` of the MCP server carries the result of the
+  job: its `data` is an object with the verdict (`text`), the state, the exit
+  code, the signal, the last lines of the standard output and of the standard
+  error (`stdout_tail`, `stderr_tail`), the number of the detected changes, the
+  number of the operation that `undo` takes (`op`) and the output file. The event
+  `job.finished` of `nurt serve` has the optional fields `stdout_tail`,
+  `stderr_tail` and `op`.
 - The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
   `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
   `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,
@@ -207,12 +231,21 @@ their own version numbers, described in the specification.
   program uses only its first records and needs no entity tag (`first 5`, the
   page limit of the call): a file of 50 MiB gave its first lines after about 10
   seconds, because the whole file was read, hashed and decoded.
+- The text of a report writes the notes of the severity `info` that only tell
+  the context of the run, `detection_scope` and `post_stages_deferred`, at the
+  verbosity `detailed` only. A `detection_scope` note that asks for action has
+  a higher severity: the skipped detection is a `notice`, the stopped scan a
+  `warning`. The JSON report is unchanged.
 
 ### Fixed
 
 - The next step of `git.stage` and `git.restore` for a file without hunks names
   the root of the repository and the absolute path of the file, so it runs as
   written.
+- The report of an effect that was not applied, such as a write rolled back by
+  `validate: reject`, no longer carries the notes `overwrote_existing`,
+  `file_emptied` and `size_shrunk` of the plan: nothing was replaced, emptied
+  or shrunk.
 
 ## [0.1.9] - 2026-12-09
 

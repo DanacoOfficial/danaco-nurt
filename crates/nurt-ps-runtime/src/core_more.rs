@@ -595,6 +595,86 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Builds the member that `Add-Member -MemberType` describes from the bound
+/// parameters `Name`, `Value` and `SecondValue`.
+///
+/// `PropertySet` takes the names of the referenced properties as `Value`, a
+/// single name or an array of names.
+fn typed_member(cx: &mut dyn CmdletContext, kind: &str) -> Result<PsMember, RuntimeError> {
+    let name = bound_text(cx, "Name").unwrap_or_default();
+    let value = cx.bound().get("Value").cloned();
+    let second = cx.bound().get("SecondValue").cloned();
+    let block = |v: &Option<Value>| match v {
+        Some(Value::ScriptBlock(block)) => Some(block.clone()),
+        _ => None,
+    };
+    match kind.to_ascii_lowercase().as_str() {
+        "noteproperty" => Ok(PsMember::NoteProperty {
+            name,
+            value: value.unwrap_or(Value::Null),
+        }),
+        "scriptproperty" => Ok(PsMember::ScriptProperty {
+            name,
+            getter: block(&value),
+            setter: block(&second),
+        }),
+        "scriptmethod" => match block(&value) {
+            Some(script) => Ok(PsMember::ScriptMethod { name, script }),
+            None => Err(RuntimeError::runtime(
+                "A ScriptMethod needs a script block as its value.",
+            )),
+        },
+        "aliasproperty" => {
+            let target = value.as_ref().map(|v| cx.to_text(v)).unwrap_or_default();
+            let conversion_type = second.as_ref().map(|v| cx.to_text(v));
+            Ok(PsMember::AliasProperty {
+                name,
+                target,
+                conversion_type,
+            })
+        }
+        "propertyset" => {
+            let items = match value {
+                Some(Value::Array(array)) => array.to_vec(),
+                Some(Value::Null) | None => Vec::new(),
+                Some(single) => vec![single],
+            };
+            let properties = items.iter().map(|item| cx.to_text(item)).collect();
+            Ok(PsMember::PropertySet { name, properties })
+        }
+        other => Err(RuntimeError::runtime(format!(
+            "The member type '{other}' is not supported by Danaco Nurt."
+        ))),
+    }
+}
+
+/// Collects the `NoteProperty` members that the parameters
+/// `NotePropertyMembers` and `NotePropertyName` with `NotePropertyValue`
+/// describe.
+fn note_members(cx: &mut dyn CmdletContext) -> Vec<PsMember> {
+    let mut members: Vec<PsMember> = Vec::new();
+    if let Some(Value::Hashtable(table)) = cx.bound().get("NotePropertyMembers").cloned() {
+        for (key, value) in table.entries() {
+            members.push(PsMember::NoteProperty {
+                name: cx.to_text(&key),
+                value,
+            });
+        }
+    }
+    if let Some(name) = bound_text(cx, "NotePropertyName") {
+        let value = cx
+            .bound()
+            .get("NotePropertyValue")
+            .cloned()
+            .unwrap_or(Value::Null);
+        members.push(PsMember::NoteProperty { name, value });
+    }
+    members
+}
+
+/// Runs `Add-Member`: adds the members that the parameters describe to the
+/// input object, replaces an existing member only with `-Force`, and writes
+/// the object with `-PassThru`; a duplicate name is a non-terminating error.
 fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let target = match cx.input() {
         Some(item) => item.clone(),
@@ -613,67 +693,9 @@ fn add_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             Arc::new(PsObject::wrap(other.clone(), names))
         }
     };
-    let mut members: Vec<PsMember> = Vec::new();
-    if let Some(Value::Hashtable(table)) = cx.bound().get("NotePropertyMembers").cloned() {
-        for (key, value) in table.entries() {
-            members.push(PsMember::NoteProperty {
-                name: cx.to_text(&key),
-                value,
-            });
-        }
-    }
-    if let Some(name) = bound_text(cx, "NotePropertyName") {
-        let value = cx
-            .bound()
-            .get("NotePropertyValue")
-            .cloned()
-            .unwrap_or(Value::Null);
-        members.push(PsMember::NoteProperty { name, value });
-    }
+    let mut members = note_members(cx);
     if let Some(kind) = bound_text(cx, "MemberType") {
-        let name = bound_text(cx, "Name").unwrap_or_default();
-        let value = cx.bound().get("Value").cloned();
-        let second = cx.bound().get("SecondValue").cloned();
-        let block = |v: &Option<Value>| match v {
-            Some(Value::ScriptBlock(block)) => Some(block.clone()),
-            _ => None,
-        };
-        match kind.to_ascii_lowercase().as_str() {
-            "noteproperty" => members.push(PsMember::NoteProperty {
-                name,
-                value: value.unwrap_or(Value::Null),
-            }),
-            "scriptproperty" => members.push(PsMember::ScriptProperty {
-                name,
-                getter: block(&value),
-                setter: block(&second),
-            }),
-            "scriptmethod" => match block(&value) {
-                Some(script) => members.push(PsMember::ScriptMethod { name, script }),
-                None => {
-                    return Err(RuntimeError::runtime(
-                        "A ScriptMethod needs a script block as its value.",
-                    ));
-                }
-            },
-            "aliasproperty" => {
-                let target_name = match &value {
-                    Some(v) => cx.to_text(v),
-                    None => String::new(),
-                };
-                let conversion = second.as_ref().map(|v| cx.to_text(v));
-                members.push(PsMember::AliasProperty {
-                    name,
-                    target: target_name,
-                    conversion_type: conversion,
-                });
-            }
-            other => {
-                return Err(RuntimeError::runtime(format!(
-                    "The member type '{other}' is not supported by Danaco Nurt."
-                )));
-            }
-        }
+        members.push(typed_member(cx, &kind)?);
     }
     if let Some(type_name) = bound_text(cx, "TypeName") {
         object.insert_type_name(&type_name);

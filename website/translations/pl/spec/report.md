@@ -184,7 +184,7 @@ kontynuacja, która wygasła, kończy się błędem `E_CONTINUATION_EXPIRED`.
 | Status | Znaczenie | Reguły |
 |---|---|---|
 | `ok` | program zakończył się; program zmieniający zastosował swój skutek | może nieść `error` dla sprawdzenia, które zawiodło po zastosowaniu skutku; skutek pozostaje |
-| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także zmiana, która osiąga `scope.approve_targets` lub `scope.approve_bytes` bez zatwierdzenia i zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
+| `planned` | podgląd (`preview: true`): cele i skutek obliczone, nic nie zmieniono; także polecenie krytyczne albo uruchomienie z podniesionymi uprawnieniami bez zatwierdzenia, które zawiera `error` `E_APPROVAL_REQUIRED` z problemem `approval_required` | brak `op`; werdykt to `DECISION` |
 | `running` | program uruchomiony w tle nadal działa | wymagane `job` |
 | `partial` | skutek zastosowano do części celów, na przykład cofnięcie wpisu zbiorczego, którego zachowana zawartość została częściowo zwolniona dla miejsca na dysku | wymagane `op`; `irreversible` lub `error` wymienia resztę |
 | `rolled_back` | skutek zastosowano i cofnięto, ponieważ późniejsze sprawdzenie zawiodło | wymagane `error` (`E_ROLLED_BACK` z `cause`) |
@@ -306,9 +306,11 @@ wierszem; liczniki i fakty o wywołaniu stoją na końcu:
    pomijane. Wiersz `digest` jest zapisywany tylko wtedy, gdy wiersze są pomijane, i
    zastępuje rozmiary. Blok `notable` nie powtarza wpisu, który pierwszy wiersz mówi
    w całości (wpis nie ma ścieżki, liczby ani szczegółu, a wiersz nazywa jego kod po
-   `warn:` albo mówi `nothing matched`), a uwaga `detection_scope` jest zapisywana przy
-   `normal` tylko wtedy, gdy uruchomienie zmieniło pliki, które zaobserwowano.
-   Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
+   `warn:` albo mówi `nothing matched`), a uwagi o ważności `info`, które tylko podają
+   kontekst uruchomienia, `detection_scope` i `post_stages_deferred`, są zapisywane
+   tylko przy `detailed`; uwaga `detection_scope`, która wymaga działania (wykrywanie
+   pominięto, ważność `notice`, albo skan przerwano, ważność `warning`), jest
+   zapisywana przy każdej szczegółowości. Szczegółowość `quiet` pomija uwagi o ważności `info`. Wiersz `defaulted
    cwd=<directory>` jest zapisywany przy `detailed` tylko wtedy, gdy katalogiem jest
    `base`. Szczegóły błędu, które powtarzają pola uruchomienia (`command`, `pid`,
    `exit_code`, `elapsed` i podobne), są zapisywane tylko przy `detailed`.
@@ -432,7 +434,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `semantic_fallback` | notice | command | operacja na kodzie przeszła na analizę składniową |
 | `references_left` | notice | command | tekstowe odwołania do starej nazwy pozostają |
 | `rename_incomplete` | warning | command | zmiana nazwy nie dotarła do każdego odwołania |
-| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić |
+| `detection_scope` | info | command | po `run`: zmiany poza `watch` nie są wykrywane; przy `track_changes: auto` uwaga wymienia też katalogi innych systemów plików, do których nie wchodzono, albo, gdy wykrywanie pominięto (korzeń systemu plików, ponad 200 000 wpisów, skan dłuższy niż 3 s), przyczynę i co zrobić; uwaga nie przypisuje zmiany do procesu: moduł śledzenia porównuje obserwowane katalogi, więc zmiany innych procesów w nich zostają na liście (przy `changes_scope: shared` uwaga to mówi), a pomijane i liczone w `other_sessions` są tylko zmiany, które kosz zapisał w operacji innej sesji |
 | `exit_nonzero` | notice | command | program zakończył się kodem innym niż zero; `count` zawiera kod |
 | `post_stages_deferred` | info | command | etapy po skutku zostały pominięte, ponieważ program przeszedł do tła |
 | `rollback_partial` | warning | command | wycofanie przywróciło tylko część zmian |
@@ -483,7 +485,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `opaque_script` | notice | command | program uruchomił skrypt podany w swoich argumentach (`bash -c`, `python -c`); skutki skryptu nie są klasyfikowane |
 | `low_space` | warning | command | zapis zostawia na swoim woluminie mniej wolnego miejsca niż `space.warn_below` (`path` wskazuje pierwszy cel na woluminie); zapis jest wykonywany, a nota pozostaje przy szczegółowości `quiet` |
 | `native_fallback` | notice | command | polecenie administracyjne uruchomiło program systemu, ponieważ interfejs natywny (wywołanie systemowe, netlink albo D-Bus) nie jest dostępny w tym systemie (`path` wskazuje cel, `detail` ma postać `fallback: program` z przyczyną) |
-| `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz, gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`); nota jest podawana raz dla sesji, w jednym wierszu |
+| `deprecated_shell` | warning | command | uruchomienie użyło powłoki: parametru `shell` albo wywołania `bash -c`, `sh -c`, `pwsh -Command` lub `cmd /C`; postać pozostaje dla zgodności, a `detail` zawiera `deprecated: shell` oraz zamiennik: gdy wiersz ma tłumaczenie, program Nurt, który go zastępuje, gdy mieści się w jednym wierszu do 120 znaków (w przeciwnym razie wskazanie `help skill: "bash-migration"`), a gdy go nie ma, zamiennik ogólny `use: run ["program", "argument"] or a command of Nurt`; nota jest podawana raz dla sesji, w jednym wierszu |
 
 ## 7. Skutki nieodwracalne (`irreversible`) {#7-irreversible-effects-irreversible}
 

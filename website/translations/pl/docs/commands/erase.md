@@ -34,30 +34,28 @@ opróżnienia zapełnionego dysku. Użyj `remove` dla wszystkiego, co ma pozosta
 możliwe do odzyskania; `remove` zachowuje swoje cele w koszu, `undo`
 przywraca je, a `erase` nie zmienia `remove`.
 
-Ponieważ niczego nie można przywrócić, wywołanie ma dwa kroki, a silnik nie
-przechowuje stanu między nimi.
+Wywołanie usuwa cele od razu; silnik niczego nie przechowuje między
+wywołaniami. Cele są najpierw skanowane i sprawdzane, a cel, który nie
+przechodzi kontroli, zatrzymuje całe wywołanie, zanim cokolwiek zostanie
+usunięte. Wynik podaje, co usunięto trwale: liczby plików, katalogów i
+dowiązań, łączny rozmiar i ścieżki, i oznacza operację jako nieodwracalną:
+`undo` nie może przywrócić celów. Wywołanie w trybie podglądu
+(`preview: true`) skanuje i sprawdza cele i pokazuje te same liczby, niczego
+nie usuwając.
 
-1. **Podgląd.** Wywołanie bez `confirm` i każde wywołanie w trybie podglądu
-   skanuje cele, wykonuje kontrole i niczego nie usuwa. Wywołanie bez `confirm`
-   kończy się błędem `E_CONFIRM`, który zawiera liczby plików, katalogów i
-   dowiązań, łączny rozmiar, największe wpisy, próbkę ścieżek, token, a w `fix`
-   pełne wywołanie z `confirm`. `fix` wymienia cele pojedynczo, także dla
-   programu, który otrzymuje je z `find`, dopóki jest ich co najwyżej 100; token
-   jest ten sam, więc powtórzonym programem może być oryginał z dodanym
-   `confirm`.
-2. **Usunięcie.** Wywołanie z `confirm: "<token>"` skanuje cele ponownie i
-   ponownie oblicza token. Token to pierwsze 16 cyfr szesnastkowych SHA-256
-   kanonicznej listy celów, liczb plików, katalogów i dowiązań, łącznego
-   rozmiaru, liczby wpisów w innych systemach plików i najnowszego znalezionego
-   czasu modyfikacji. Gdy token się zgadza, cele są usuwane. Gdy zbiór zmienił
-   się w międzyczasie, w liczbie, rozmiarze, najnowszym czasie modyfikacji albo
-   celach, wywołanie ponownie kończy się błędem `E_CONFIRM`, niczego nie
-   usuwa i podaje nowy token. Skanowanie jest powtarzane jeszcze raz
-   bezpośrednio przed pierwszym usunięciem.
+Opcjonalny `confirm` wiąże wywołanie ze znanym zbiorem celów. Token to
+pierwsze 16 cyfr szesnastkowych SHA-256 kanonicznej listy celów, liczb plików,
+katalogów i dowiązań, łącznego rozmiaru, liczby wpisów na innych systemach
+plików i najnowszego znalezionego czasu modyfikacji. Wywołanie z tokenem, który
+nie zgadza się z celami w ich bieżącym stanie, kończy się błędem `E_CONFIRM`,
+niczego nie usuwa i podaje bieżący token, liczby, największe wpisy, a w `fix`
+wywołanie do powtórzenia. Skanowanie jest powtarzane bezpośrednio przed
+pierwszym usunięciem, a zbiór, który zmienił się od planu, jest odrzucany w ten
+sam sposób.
 
 Brakujący cel jest liczony jako `missing` z `on_missing: skip`, a z
 `on_missing: error` kończy się błędem `E_NOT_FOUND`. Gdy żaden cel nie zawiera
-niczego do usunięcia, wywołanie nie wymaga potwierdzenia i zgłasza
+niczego do usunięcia, wywołanie zgłasza
 `nothing_matched`.
 
 ### Kontrole
@@ -98,7 +96,7 @@ próbką wpisów oraz przyczyn. Wpis, którego nie można odczytać, jest liczon
 | Zawartość | zachowana w koszu | niezachowana |
 | `undo` | przywraca ją | kończy się błędem `E_LOG_NOOP` |
 | Miejsce na dysku | niezwolnione do czyszczenia kosza | zwolnione od razu |
-| Potwierdzenie | brak | podgląd i token |
+| Potwierdzenie | brak | brak; opcjonalny token |
 | Chronione cele | zgłaszane jako godne uwagi skutki | odrzucane |
 | Rekordy | `entry`, `line`, `match`, `item`, `node`, `job`, rejestr | `entry` |
 
@@ -124,7 +122,7 @@ zgłasza powodzenia.
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
 | `path` | `list<path>` | wymagany | Ścieżki bezwzględne do usunięcia w postaci źródłowej; katalogi są usuwane rekurencyjnie, a dowiązania jako dowiązania. |
-| `confirm` | `text` | brak | Token potwierdzenia z podglądu tych samych celów; bez niego nic nie jest usuwane, a wywołanie zwraca E_CONFIRM z tokenem. |
+| `confirm` | `text` | brak | Opcjonalny token tych samych celów; token, który się z nimi nie zgadza, niczego nie usuwa, a wywołanie zwraca E_CONFIRM z bieżącym tokenem. |
 | `one_filesystem` | `bool` | `true` | Nie przechodzi do innego systemu plików pod celem; wpisy w nim są pomijane i zliczane. |
 | `on_missing` | `enum(skip\|error)` | `skip` | Zachowanie, gdy ścieżka nie istnieje. |
 
@@ -148,54 +146,47 @@ jednostki; katalog usunięty wraz z zawartością ma flagę `recursive`. Podsumo
 | Skutek | `local` |
 | Odwracalność | `irreversible` |
 | Implementacja | `builtin` |
-| Warunki odwracalności | Usunięte pliki i katalogi nie są nigdzie zachowywane, a `undo` nie może ich przywrócić; kosz zapisuje tylko operację. |
+| Warunki odwracalności | Usunięte pliki i katalogi nie są nigdzie zachowywane, a `undo` nie może ich przywrócić; log zapisuje tylko operację. |
 
 ## Przykłady {#examples}
 
-Krok 1, podgląd. Nic nie jest usuwane; wywołanie kończy się błędem `E_CONFIRM`,
-który zawiera liczby, największe wpisy, token oraz w `fix` wywołanie do
-powtórzenia:
+Usunięcie drzewa w jednym wywołaniu; wynik podaje liczby, rozmiar i ścieżki
+usunięte trwale:
 
 ```nurt example
 erase "/home/user/build-cache"
 ```
 
-```text
-DECISION erase · E_CONFIRM · 12 400 files · 310 dirs · 2.1gib · confirm: "3f9c1a7e52b04d68"
-  sample (3) /home/user/build-cache/a.o · /home/user/build-cache/b.o · /home/user/build-cache/c.o
-```
-
-Pierwszy wiersz podaje liczby i token; komunikat błędu, wywołanie do powtórzenia
-(`erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"`) i największe wpisy są
-polami błędu, które dają szczegółowość `detailed` i format `json`.
-
-Krok 2, usunięcie, z tokenem z podglądu. Gdy zbiór się zmienił, wywołanie
-ponownie kończy się błędem `E_CONFIRM` i podaje nowy token; nic nie jest
-usuwane:
+Pokazanie, co wywołanie usunęłoby, bez usuwania czegokolwiek:
 
 ```nurt example
-erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
+erase "/home/user/build-cache" preview: true
 ```
 
-Usunięcie plików wybranych przez `find`; token jest tym, który ten sam program
-`find` podał bez `confirm`:
+Usunięcie plików wybranych przez `find`:
 
 ```nurt example
-find "/home/user/scratch" glob: "*.tmp" |> erase confirm: "9a01c4d2e87b3f56"
+find "/home/user/scratch" glob: "*.tmp" |> erase
 ```
 
 Usunięcie drzewa ponad granicami systemów plików, z niepowodzeniem, gdy ścieżka
 nie istnieje:
 
 ```nurt example
-erase "/home/user/build-cache" one_filesystem: false on_missing: error confirm: "b7720de914ac05f1"
+erase "/home/user/build-cache" one_filesystem: false on_missing: error
+```
+
+Usunięcie tylko wtedy, gdy zbiór jest tym, dla którego podano token:
+
+```nurt example
+erase "/home/user/build-cache" confirm: "3f9c1a7e52b04d68"
 ```
 
 ## Błędy {#errors}
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_CONFIRM` | brak `confirm` albo token nie zgadza się z celami w ich bieżącym stanie; nic nie zostało usunięte | powtórz wywołanie z tokenem z błędu, po przeczytaniu liczb |
+| `E_CONFIRM` | token z `confirm` nie zgadza się z celami w ich bieżącym stanie; nic nie zostało usunięte | powtórz wywołanie z tokenem z błędu, po przeczytaniu liczb, albo bez `confirm` |
 | `E_INVALID_VALUE` | cel jest korzeniem, punktem montowania, katalogiem domowym, ścieżką systemową lub katalogiem kosza; `problem` wskazuje kontrolę | wskaż węższy cel |
 | `E_PATH_RELATIVE` | ścieżka względna | podaj ścieżkę bezwzględną |
 | `E_NOT_FOUND` | ścieżka nie istnieje przy `on_missing: error` | sprawdź ścieżkę lub użyj `on_missing: skip` |

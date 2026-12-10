@@ -622,6 +622,8 @@ pub(crate) struct Prepared {
     /// full result in the file and the text is never cut into parts.
     pub(crate) asked_save_to: bool,
     pub(crate) session: Option<SessionId>,
+    /// Text of the program of the request, for the facts of the session.
+    pub(crate) asked_program: Option<String>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
     /// Values given for the parameters of a script.
@@ -1599,8 +1601,11 @@ impl Engine {
         let plan = self.plan(compiled, prepared)?;
         let planned = clock.monotonic();
         let params = self.script_params(compiled, prepared)?;
+        let facts =
+            crate::context::references_of(self.inner.state.as_ref(), prepared.session.as_ref());
         let env = self
             .exec_env(prepared, cancel, events)?
+            .with_values(facts)
             .with_params(params)
             .with_extension(Arc::new(compiled.bound.clone()))
             .with_extension(sink)
@@ -1705,7 +1710,7 @@ impl Engine {
         if let Some(supervision) = &self.inner.supervision {
             env = env.with_extension(Arc::clone(supervision));
         }
-        env = with_job_finishers(env).with_extension(Arc::new(project_roots(prepared)));
+        env = with_job_finishers(env);
         if let Some(mark) = &prepared.elevation {
             env = env.with_extension(Arc::new(nurt_contracts::stage::ElevatedRun {
                 backend: mark.backend.as_str().to_owned(),

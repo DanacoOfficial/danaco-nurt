@@ -73,7 +73,8 @@ Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
 
 `wait` blokuje wywołanie do zakończenia zadania albo upływu czasu, zależnie od
 tego, co nastąpi wcześniej; rekord zadania jest wtedy zwracany w stanie, w jakim
-jest.
+jest. Bez `wait` wywołanie zwraca stan zadania od razu, także wewnątrz skryptu,
+`steps`, `each` i `repeat`: zadania czeka tylko `wait`.
 
 Rekord zadania, które się zakończyło, zawiera te same `diagnostics` i `digest`
 co rekord `exec` uruchomienia, na które czekano, więc liczbę błędów kompilacji w

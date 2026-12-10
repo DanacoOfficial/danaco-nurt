@@ -1,7 +1,7 @@
 ---
 command: code.references
 group: code
-summary: Find references to the symbol at a position, with a name or from the input.
+summary: Find references to the symbol at a position or named by symbol in a file or a directory of the project, or to each input symbol.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -26,8 +26,9 @@ symbol |> code.references [name: value]...
 
 ## Description
 
-Finds the references to the identifier at a position of `path`, or to the
-definition named by `symbol`. In the stage form every input `symbol` record
+Finds the references to the identifier at a position of `path` (`line` and
+`column`), or to the definition named by `symbol` in the file `path` or below
+the directory `path`. In the stage form every input `symbol` record
 is a target, at the position of its name.
 
 The language server answers first. Under `source: auto` without a usable
@@ -52,7 +53,7 @@ number of records of each role is the count of that role.
 
 | Parameter | Type | Default | Description |
 |---|---|---|---|
-| `path` | `path` | required | Source file in the source form, or a directory of the project: with a directory `symbol` and `language` are required, the file below the directory that defines the symbol is the target and the directory is the project root unless `root` is given. |
+| `path` | `path` | required | Source file in the source form, or a directory of the project when `symbol` and `language` are given: with a directory `symbol` and `language` are required, the file below the directory that defines the symbol is the target and the directory is the project root unless `root` is given. |
 | `line` | `int` | none | Line of the symbol, counted from 1. |
 | `column` | `int` | none | Column of the symbol, counted from 1. |
 | `symbol` | `text` | none | Symbol name, optionally qualified as Container.name, instead of a position. |

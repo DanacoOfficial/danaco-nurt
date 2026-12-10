@@ -1,4 +1,2 @@
 OK run · running · job j7 · wait 3s elapsed · next: jobs "j7"
 job j7  pid 4132  command ["npm","run","build"]  cwd /srv/app  started 2026-11-21T10:14:07Z
-notable
-  - post_stages_deferred  the program moved to the background after the wait of 3s

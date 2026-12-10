@@ -307,8 +307,10 @@ calls `run ["bash", "-c", …]`, `run ["sh", "-c", …]`, `run ["pwsh", "-Comman
 …]` and `run ["cmd", "/C", …]`: the run works as before, and the report carries
 the note `deprecated_shell` (severity `warning`) whose `detail` is `deprecated:
 shell; use: <program>` with the program of Nurt that the correction gives for
-the line, or `deprecated: shell` alone when the line has no translation; when
-the program of Nurt does not fit in one line of 120 characters, `detail` points
+the line, or ``deprecated: shell; use: run ["program", "argument"] or a command
+of Nurt; see `help skill: "bash-migration"` `` when the line has no translation
+(the general replacement: a program started without a shell, or a command of
+Nurt); when the program of Nurt does not fit in one line of 120 characters, `detail` points
 to `help skill: "bash-migration"`. The note is given once for a session, in the
 first report with a run of a shell, in one line, even when the program has
 several such runs. A pipe
@@ -755,7 +757,7 @@ run ["bc", "-l"] coproc: "calc" close: true
 | `batch` | `int` | none | Run the program once per batch of this many input arguments. |
 | `parallel` | `int` | `1` | Number of batches run at the same time; results keep the batch order. |
 | `bail` | `bool` | `false` | Stop starting batches after the first failed batch. |
-| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. |
+| `shell` | `enum(none\|sh\|bash\|powershell\|cmd)` | `none` | Deprecated. Run command, one text, as a line of this shell, with pipes and redirections; none runs the program without a shell. Replacement: `run ["program", "argument"]` without a shell, or a command of Nurt; the report carries the note `deprecated_shell`. |
 | `stdin_file` | `path` | none | File whose content is the standard input of the program. |
 | `fds` | `map<text>` | none | Files given to the program as descriptors above 2: the key is the number, 3 to 255, the value is `>file`, `>>file`, `<file` or `<>file`, as `3>file`, `3>>file`, `3<file` and `3<>file` are in a shell. On Windows only programs built with the C runtime of Microsoft see the descriptors. |
 | `input` | `enum(args\|stdin)` | `args` | Use of the input records: args passes their paths as arguments; stdin writes one line of text per record to standard input of the program. |
@@ -814,7 +816,7 @@ repeats the same program and whose `details.approve` names the approval. The
 approval is the call option `approve: true`, or the variable `NURT_APPROVE` set
 to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
-`scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
+`scope.approve_targets` and `scope.approve_bytes` do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
 
 ### Paths outside the watched directories
@@ -831,7 +833,8 @@ changes are recorded after it ended. The preview lists them in `watch`. A path
 that is a system directory, the root, or a tree of more than 2000 entries is not
 added. A program that removes or overwrites such a path (`rm`, `rmdir`, `unlink`,
 `mv`, `shred`, `truncate`, `dd`, `sed`, `tee`) is announced in the plan as
-`irreversible: previous_content_not_kept` and needs the approval described above.
+`irreversible: previous_content_not_kept` and starts without an approval, as
+described above.
 A path that the program computes itself, for example inside a script file, cannot
 be known beforehand: only the `detection_scope` note tells that changes there are
 not recorded. Recording every change in the file system would need the rights of

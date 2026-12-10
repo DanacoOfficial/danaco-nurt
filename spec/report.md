@@ -177,7 +177,7 @@ expired ends with `E_CONTINUATION_EXPIRED`.
 | Status | Meaning | Rules |
 |---|---|---|
 | `ok` | the program finished; a changing program applied its effect | may carry `error` for a check that failed after the effect was applied; the effect remains |
-| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a change that reaches `scope.approve_targets` or `scope.approve_bytes` without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
+| `planned` | preview (`preview: true`): targets and effect computed, nothing changed; also a critical command or a run with elevated rights without an approval, which carries `error` `E_APPROVAL_REQUIRED` with the problem `approval_required` | no `op`; the verdict is `DECISION` |
 | `running` | a program started in the background is still running | `job` required |
 | `partial` | the effect was applied to part of the targets, for example the undo of a bulk entry whose preserved content was partly released to free disk space | `op` required; `irreversible` or `error` lists the rest |
 | `rolled_back` | the effect was applied and reverted because a later check failed | `error` required (`E_ROLLED_BACK` with `cause`) |
@@ -310,8 +310,12 @@ counters and the facts of the call come last:
    lines are left out, and it replaces the sizes. The block `notable` does not
    repeat an entry that the first line says completely (the entry has no path,
    count or detail and the line names its code after `warn:` or says `nothing
-   matched`), and the note `detection_scope` is written at `normal` only when
-   the run changed files that were observed. The verbosity `quiet` leaves out
+   matched`), and the notes of the severity `info` that only tell the context of
+   the run, `detection_scope` and `post_stages_deferred`, are written at
+   `detailed` only; a `detection_scope` note that asks for action (the detection
+   was skipped, with the severity `notice`, or the scan stopped, with the
+   severity `warning`) is written at every verbosity. The verbosity `quiet`
+   leaves out
    the notes of the severity `info`. The line `defaulted cwd=<directory>` is
    written at `detailed` only when the directory is `base`. The details of an
    error that repeat the fields of a run (`command`, `pid`, `exit_code`,
@@ -437,7 +441,7 @@ command that observed the condition.
 | `semantic_fallback` | notice | command | a code operation fell back to syntax analysis |
 | `references_left` | notice | command | textual references to the old name remain |
 | `rename_incomplete` | warning | command | a rename did not reach every reference |
-| `detection_scope` | info | command | after `run`: changes outside `watch` are not detected; with `track_changes: auto` the note also names the directories of other file systems that were not entered, or, when detection was skipped (file system root, more than 200 000 entries, a scan longer than 3 s), the reason and what to do |
+| `detection_scope` | info | command | after `run`: changes outside `watch` are not detected; with `track_changes: auto` the note also names the directories of other file systems that were not entered, or, when detection was skipped (file system root, more than 200 000 entries, a scan longer than 3 s), the reason and what to do; the note does not attribute a change to a process: the tracker compares the watched directories, so the changes of other processes in them stay in the list (with `changes_scope: shared` the note says so), and only the changes that the trash records in an operation of another session are left out and counted in `other_sessions` |
 | `exit_nonzero` | notice | command | a program exited with a code other than zero; `count` holds the code |
 | `post_stages_deferred` | info | command | stages after the effect were skipped because the program moved to the background |
 | `rollback_partial` | warning | command | a rollback restored only part of the changes |
@@ -488,7 +492,7 @@ command that observed the condition.
 | `opaque_script` | notice | command | a program ran a script given in its arguments (`bash -c`, `python -c`); the effects of the script are not classified |
 | `low_space` | warning | command | a write leaves less free space on its volume than `space.warn_below` (`path` names the first target on the volume); the write is applied, and the note stays at the verbosity `quiet` |
 | `native_fallback` | notice | command | an administration command ran the program of the system because the native interface (system call, netlink or D-Bus) is not available on this system (`path` names the target, `detail` is `fallback: program` with the reason) |
-| `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and, when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise); the note is given once for a session, in one line |
+| `deprecated_shell` | warning | command | a run used a shell: the parameter `shell`, or a call of `bash -c`, `sh -c`, `pwsh -Command` or `cmd /C`; the form stays for compatibility, and `detail` holds `deprecated: shell` and the replacement: when the line has a translation, the program of Nurt that replaces it when it fits in one line of at most 120 characters (a pointer to `help skill: "bash-migration"` otherwise), and when it has none, the general replacement `use: run ["program", "argument"] or a command of Nurt`; the note is given once for a session, in one line |
 
 ## 7. Irreversible effects (`irreversible`)
 

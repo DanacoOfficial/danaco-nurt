@@ -102,7 +102,7 @@ impl EffectStage for Move {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let fs = ctx.require_fs()?;
-        let on_conflict = on_conflict_param(args, OnConflict::Overwrite)?;
+        let on_conflict = on_conflict_param(args, OnConflict::Error)?;
         let input = match registry::route(args, input, FROM)? {
             registry::Route::Registry(registered, destination) => {
                 return plan_registry(ctx, &registered, &destination);
