@@ -181,6 +181,8 @@ jobs:
           TARGET_LINKER: ${{ matrix.linker }}
         run: |
           if [ -n "$TARGET_CC" ]; then
+            # aws-lc-sys keeps only the file name of CC and looks it up in PATH.
+            export PATH="$PWD/packaging/release:$PATH"
             name="${LINUX_TARGET//-/_}"
             upper="$(printf '%s' "$name" | tr '[:lower:]' '[:upper:]')"
             export "CC_$name=$PWD/packaging/release/$TARGET_CC"
