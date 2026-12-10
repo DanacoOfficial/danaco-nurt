@@ -31,6 +31,10 @@ their own version numbers, described in the specification.
   `NURT_CMD_TRASH` and `NURT_NPM_TRASH`; the value `off` turns the trash of
   the cmd interpreter and of the npm commands off. The former names have no
   effect.
+- The Windows setup records an installation in `setup-log.jsonl` of the
+  format `nurt-setup-log/1` (formerly `setup-journal.jsonl`,
+  `nurt-setup-journal/1`). An installation made before 0.1.10 cannot be
+  undone or repaired by the setup of 0.1.10.
 
 ## [0.1.9] - 2026-12-09
 

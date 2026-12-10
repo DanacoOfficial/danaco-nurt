@@ -1440,7 +1440,7 @@ fn is_setup_file(path: &Path, layout: &Layout) -> bool {
     path.parent() == Some(layout.root.as_path())
         && matches!(
             name.as_str(),
-            "uninstall.exe" | "nurt.ico" | "setup-journal.jsonl"
+            "uninstall.exe" | "nurt.ico" | "setup-log.jsonl"
         )
 }
 
