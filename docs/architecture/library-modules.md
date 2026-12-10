@@ -62,3 +62,7 @@ The library of the musl targets is the static archive `libnurt.a` (304.5 MiB, th
 2. Measure first (item 8.10): the profile `library` against the baseline, then a variant without `git`, one without `extensions` and one without both, with `size_budget.py archives` and `crate_sizes.py`. The numbers decide whether a variant is worth a published archive.
 3. Decide with Danaco Official whether a release publishes a smaller variant of `nurt-lib` (the name of the archive and the groups it keeps are visible to integrators, so they need approval).
 4. Reconsider a module for `git` only if the measurement shows that the group is a large share of the shared library and the variant archive is not acceptable. The design then starts from a C interface for the stages of the group and from a check of the version of the interface and of the SHA-256 sum of the module, as the item states.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
