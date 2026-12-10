@@ -537,7 +537,7 @@ error_codes! {
     /// No such operation in the log, or nothing to undo or redo.
     LogNoop = "E_LOG_NOOP", [Plan], Ok;
     /// An entry of the trash has expired; nothing changed.
-    LogExpired = "E_TRASH_EXPIRED", [Plan], Ok;
+    TrashExpired = "E_TRASH_EXPIRED", [Plan], Ok;
     /// The current state differs from the state after the operation; the
     /// differences and the choices are listed; nothing changed.
     LogConflict = "E_LOG_CONFLICT", [Plan], Ok;
@@ -546,7 +546,7 @@ error_codes! {
     LogPartial = "E_LOG_PARTIAL", [Plan], Ok;
     /// An entry of the trash failed its integrity check; its data is kept
     /// for repair.
-    LogCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
+    TrashCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
     /// An unknown background job.
     UnknownJob = "E_UNKNOWN_JOB", [Read], Ok;
     /// The action is not allowed in the current state of the job, for

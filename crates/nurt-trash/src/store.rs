@@ -59,11 +59,11 @@ pub enum TrashLocation {
 /// Implemented by the volume registry, which chooses the anchor directory,
 /// creates the trash directory and records it in the account state.
 pub trait VolumeTrashes: Send + Sync {
-    /// Log directory of `volume`, or the reason the log is inactive
+    /// Trash directory of `volume`, or the reason the trash is inactive
     /// there.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation;
 
-    /// Log directory of `volume` for an operation that changes `path`
+    /// Trash directory of `volume` for an operation that changes `path`
     /// there. An implementation that chooses the anchor of a volume met for
     /// the first time also searches the ancestors of `path`, so a volume
     /// whose mount point the account cannot write still gets a log.

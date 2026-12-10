@@ -75,7 +75,7 @@ fn trash_root() -> AbsPath {
     path(HOME).join_name("nurt.trash").unwrap()
 }
 
-/// Log directory of the volume `/home` only.
+/// Trash directory of the volume `/home` only.
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {

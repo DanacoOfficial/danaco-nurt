@@ -1540,7 +1540,10 @@ fn bulk(out: &mut Lines, report: &Report) {
 /// Writes the block `notable`. At the verbosities `quiet` and `normal` an
 /// entry that the first line `first` says completely is left out (see
 /// [`headline::says_entry`]), and so is the note `detection_scope` of a run
-/// that changed nothing it could observe.
+/// that changed nothing it could observe. The notes of the severity `info` that
+/// tell where the run was observed and not what to do next (`detection_scope`,
+/// `post_stages_deferred`) are written only at the verbosity `detailed`; a
+/// `detection_scope` note that needs action has a higher severity.
 fn notable(
     out: &mut Lines,
     report: &Report,
@@ -1556,7 +1559,8 @@ fn notable(
         .filter(|entry| {
             !((terse
                 && (headline::says_entry(first, entry)
-                    || (entry.code == Notable::DetectionScope && !changed)))
+                    || (entry.code == Notable::DetectionScope && !changed)
+                    || is_context_note(entry)))
                 || (verbosity == Verbosity::Quiet && entry.severity == Severity::Info))
         })
         .collect();
@@ -1585,6 +1589,16 @@ fn notable(
             None => out.plain(text),
         }
     }
+}
+
+/// Whether a note only tells where the run was observed: the note
+/// `detection_scope` or `post_stages_deferred` of the severity `info`.
+fn is_context_note(entry: &NotableEntry) -> bool {
+    entry.severity == Severity::Info
+        && matches!(
+            entry.code,
+            Notable::DetectionScope | Notable::PostStagesDeferred
+        )
 }
 
 /// Writes the irreversible effects. The text that is not detailed has one
