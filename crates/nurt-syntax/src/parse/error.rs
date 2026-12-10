@@ -658,6 +658,27 @@ pub(crate) fn bad_pipeline_head(p: &Parser<'_>, span: Span, range: &Range<usize>
     .with_expected(["command", "`@name`"])
 }
 
+/// Error for an expression in parentheses followed by `|>`, which is most
+/// likely a `(` not closed before the next stage. The fix closes it before
+/// `|>` when the rest of the program closes no more parentheses than it
+/// opens.
+pub(crate) fn unclosed_before_pipe(p: &Parser<'_>, span: Span, range: &Range<usize>) -> SyntaxError {
+    let rest = p.text().get(range.end..).unwrap_or_default();
+    let closes_later = rest.matches(')').count() > rest.matches('(').count();
+    let error = at_node(
+        p,
+        span,
+        range,
+        "expected_command",
+        "`(` is not closed before `|>`: close the expression with `)`; a pipeline in parentheses starts with a command or a reference".to_owned(),
+    )
+    .with_expected(["`)`", "command", "`@name`"]);
+    if closes_later {
+        return error;
+    }
+    error.with_fix(edit(p.text(), &(range.end..range.end), ")"))
+}
+
 /// Error for `name :` with whitespace before the colon; `range` covers the
 /// name.
 pub(crate) fn space_before_colon(p: &Parser<'_>, range: &Range<usize>) -> SyntaxError {
