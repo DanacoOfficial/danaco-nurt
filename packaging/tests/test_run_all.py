@@ -347,6 +347,15 @@ class RunTest(unittest.TestCase):
         self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
         self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
 
+    def test_the_step_advisories_is_run_again_for_the_same_tree(self):
+        """The database of advisories changes daily, so a passed run is not kept."""
+        results = self.dir / "results"
+        for _ in range(2):
+            shutil.rmtree(self.out, ignore_errors=True)
+            done = self.run_script("--only", "advisories", NURT_CHECK_RESULTS_DIR=results)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.log.read_text().count("deny --locked check advisories"), 2)
+
     def test_a_failed_step_is_not_cached(self):
         results = self.dir / "results"
         self.run_script("--only", "fmt", STUB_CARGO_FAIL_WORD="fmt", NURT_CHECK_RESULTS_DIR=results)
