@@ -822,18 +822,22 @@ fn wall_clock_micros_at_start() -> f64 {
     (now - process_uptime_seconds()) * 1_000_000.0
 }
 
+/// Returns the time elapsed since process start in milliseconds.
 fn now(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(process_uptime_seconds() * 1000.0))
 }
 
+/// Returns the time origin of the performance timeline, which is zero.
 fn time_origin(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Returns the wall-clock time of the process start in milliseconds.
 fn time_origin_timestamp(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(wall_clock_micros_at_start() / 1000.0))
 }
 
+/// Records in the shared state that the bootstrap phase has completed.
 fn mark_bootstrap_complete(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let state = scope
         .host_data_as::<PerformanceState>(STATE_KEY)
@@ -850,10 +854,12 @@ fn mark_bootstrap_complete(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsRes
     Ok(scope.undefined())
 }
 
+/// Returns the idle time of the event loop, which is zero.
 fn loop_idle_time(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Accepts the call and returns undefined without any effect.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }

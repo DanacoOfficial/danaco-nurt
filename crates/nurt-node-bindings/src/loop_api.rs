@@ -282,6 +282,7 @@ impl LoopRemote {
 }
 
 impl std::fmt::Debug for LoopRemote {
+    /// Formats the value for debug output.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("LoopRemote")
     }
@@ -296,6 +297,7 @@ pub struct LoopConfig {
 }
 
 impl Default for LoopConfig {
+    /// Returns the default loop configuration.
     fn default() -> LoopConfig {
         LoopConfig {
             threadpool_size: DEFAULT_THREADPOOL_SIZE,

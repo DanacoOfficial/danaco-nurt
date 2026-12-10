@@ -56,11 +56,13 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     scope.set_named(exports, "PipeConnectWrap", connect)
 }
 
+/// Constructs a pipe handle with a new stream state.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(call.this, Rc::new(StreamState::new()))?;
     Ok(call.this)
 }
 
+/// Opens the pipe handle on the file descriptor given as the first argument.
 fn open(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let fd = call.arg(scope, 0);

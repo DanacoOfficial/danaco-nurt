@@ -47,11 +47,13 @@ fn error_code(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<i32> {
     Ok(num_traits::AsPrimitive::<i32>::as_(number))
 }
 
+/// Returns the name of the error with the code given as the first argument.
 fn errname(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = error_code(scope, call)?;
     scope.string(&uv::name(code))
 }
 
+/// Returns the message of the error with the code given as the first argument.
 fn error_message(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = error_code(scope, call)?;
     scope.string(&uv::message(code))

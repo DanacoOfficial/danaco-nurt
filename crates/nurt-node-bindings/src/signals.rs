@@ -77,10 +77,12 @@ mod console {
     static SUBSCRIBERS: OnceLock<Mutex<Vec<Subscriber>>> = OnceLock::new();
     static NEXT: Mutex<u64> = Mutex::new(1);
 
+    /// Returns the list of the signal subscribers.
     pub(super) fn subscribers() -> &'static Mutex<Vec<Subscriber>> {
         SUBSCRIBERS.get_or_init(|| Mutex::new(Vec::new()))
     }
 
+    /// Returns the next subscriber identifier.
     pub(super) fn next_id() -> u64 {
         let mut next = NEXT.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
         let id = *next;

@@ -100,6 +100,7 @@ pub(crate) struct Session {
     key_log: Option<Arc<LineLog>>,
 }
 
+/// Converts the text to the snake case.
 fn snake(text: &str) -> String {
     let mut out = String::new();
     let mut previous_lower = false;
@@ -178,6 +179,7 @@ fn describe_error(error: &Error) -> Failure {
     }
 }
 
+/// Moves the pending output of the connection to the output buffer.
 fn drain_output(connection: &mut Connection, out: &mut Vec<u8>) {
     while connection.wants_write() {
         if connection.write_tls(out).is_err() {
@@ -309,6 +311,7 @@ impl Session {
         self.failure.as_ref()
     }
 
+    /// Records the failure, moves the session to the failed stage and returns the status.
     fn fail(&mut self, failure: Failure) -> u32 {
         self.failure = Some(failure);
         self.stage = Stage::Closed;
@@ -377,6 +380,7 @@ impl Session {
         }
     }
 
+    /// Feeds the data to the acceptor until the client hello is complete.
     fn feed_hello(&mut self, mut acceptor: Box<Acceptor>, data: &[u8]) -> u32 {
         let mut cursor = Cursor::new(data);
         loop {
@@ -480,6 +484,7 @@ impl Session {
         }
     }
 
+    /// Feeds the data to the active connection and returns the status.
     fn feed_active(&mut self, data: &[u8]) -> u32 {
         let Stage::Active(connection) = &mut self.stage else {
             return 0;
@@ -537,6 +542,7 @@ impl Session {
         self.pump_plain();
     }
 
+    /// Moves the decrypted data of the connection to the plain output.
     fn pump_plain(&mut self) {
         let Stage::Active(connection) = &mut self.stage else {
             return;
@@ -577,6 +583,7 @@ impl Session {
         self.stage = Stage::Closed;
     }
 
+    /// Returns the active connection when the session has one.
     fn connection(&self) -> Option<&Connection> {
         match &self.stage {
             Stage::Active(connection) => Some(connection),

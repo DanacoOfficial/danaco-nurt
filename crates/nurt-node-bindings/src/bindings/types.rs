@@ -74,6 +74,7 @@ const PREDICATES: &[(&str, ClassTest)] = &[
     }),
 ];
 
+/// Returns whether the object class is a boxed primitive.
 fn is_boxed_primitive(class: ObjectClass) -> bool {
     matches!(
         class,
@@ -110,6 +111,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns whether the given value is an external value.
 fn is_external(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let answer = scope.kind(value) == ValueKind::External;
