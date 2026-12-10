@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Covers the case: durations accept fractions and units.
 #[test]
 fn durations_accept_fractions_and_units() {
     assert_eq!(parse_duration("300"), Some(300_000));
@@ -22,6 +23,7 @@ fn durations_accept_fractions_and_units() {
     assert_eq!(parse_duration("-1"), None);
 }
 
+/// Covers the case: durations reject malformed and huge values.
 #[test]
 fn durations_reject_malformed_and_huge_values() {
     assert_eq!(parse_duration("0"), Some(0));
@@ -33,6 +35,7 @@ fn durations_reject_malformed_and_huge_values() {
     assert_eq!(parse_duration("99999999999999999999"), None);
 }
 
+/// Builds a text expression for the tests.
 fn text(v: &str) -> Expr {
     Expr::Text {
         v: v.to_owned(),
@@ -40,6 +43,7 @@ fn text(v: &str) -> Expr {
     }
 }
 
+/// Builds a piece with the stage name for the tests.
 fn piece(name: &str) -> Piece {
     Piece {
         stages: vec![Stage {
@@ -52,6 +56,7 @@ fn piece(name: &str) -> Piece {
     }
 }
 
+/// Covers the case: a program after a program reads standard input.
 #[test]
 fn a_program_after_a_program_reads_standard_input() {
     let read = read_lines(piece("run"));
@@ -64,6 +69,7 @@ fn a_program_after_a_program_reads_standard_input() {
     );
 }
 
+/// Covers the case: a command of nurt after a program reads its lines.
 #[test]
 fn a_command_of_nurt_after_a_program_reads_its_lines() {
     let read = read_lines(piece("filter"));
@@ -75,6 +81,7 @@ fn a_command_of_nurt_after_a_program_reads_its_lines() {
     assert_eq!(names, ["lines", "filter"]);
 }
 
+/// Covers the case: a command of nurt after lines is left as it is.
 #[test]
 fn a_command_of_nurt_after_lines_is_left_as_it_is() {
     let read = read_stdin(piece("filter"));
@@ -82,6 +89,7 @@ fn a_command_of_nurt_after_lines_is_left_as_it_is() {
     assert_eq!(read.stages[0].args.len(), 1);
 }
 
+/// Covers the case: named arguments are not duplicated.
 #[test]
 fn named_arguments_are_not_duplicated() {
     let mut stage = Stage {
@@ -102,6 +110,7 @@ fn named_arguments_are_not_duplicated() {
     assert_eq!(stage.args[0].value, text("/a"));
 }
 
+/// Builds a stage that runs the program with the words for the tests.
 fn program(words: &[&str], later: bool) -> Stage {
     let mut args = vec![positional(Expr::List {
         items: words.iter().map(|word| text(word)).collect(),
@@ -123,6 +132,7 @@ fn program(words: &[&str], later: bool) -> Stage {
     }
 }
 
+/// Builds a piece that chains the programs for the tests.
 fn chain(programs: &[&[&str]]) -> Piece {
     Piece {
         stages: programs
@@ -135,10 +145,12 @@ fn chain(programs: &[&[&str]]) -> Piece {
     }
 }
 
+/// Returns the written text of the piece for the tests.
 fn written(piece: &Piece) -> String {
     super::super::tree::print_stage(&piece.stages[0])
 }
 
+/// Covers the case: a chain of plain programs is one line.
 #[test]
 fn a_chain_of_plain_programs_is_one_line() {
     let folded = fold_programs(chain(&[&["tar", "-cf", "-", "src"], &["gzip", "-9"]]));
@@ -146,12 +158,14 @@ fn a_chain_of_plain_programs_is_one_line() {
     assert_eq!(written(&folded), "run line: \"tar -cf - src | gzip -9\"");
 }
 
+/// Covers the case: a word that needs a quote is quoted in the line.
 #[test]
 fn a_word_that_needs_a_quote_is_quoted_in_the_line() {
     let folded = fold_programs(chain(&[&["grep", "a b"], &["wc", "-l"]]));
     assert_eq!(written(&folded), "run line: \"grep 'a b' | wc -l\"");
 }
 
+/// Covers the case: a word without a form in the line makes the list.
 #[test]
 fn a_word_without_a_form_in_the_line_makes_the_list() {
     let folded = fold_programs(chain(&[&["echo", "it's \"x\""], &["cat"]]));
@@ -161,6 +175,7 @@ fn a_word_without_a_form_in_the_line_makes_the_list() {
     assert!(compact.starts_with("run[[\"echo\""), "{text}");
 }
 
+/// Covers the case: a chain with options of its own stays a chain.
 #[test]
 fn a_chain_with_options_of_its_own_stays_a_chain() {
     let mut piece = chain(&[&["a"], &["b"]]);
@@ -177,6 +192,7 @@ fn a_chain_with_options_of_its_own_stays_a_chain() {
     assert_eq!(fold_programs(elsewhere).stages.len(), 2);
 }
 
+/// Covers the case: the options of the whole pipe stay on the folded stage.
 #[test]
 fn the_options_of_the_whole_pipe_stay_on_the_folded_stage() {
     let mut piece = chain(&[&["a", "x"], &["b", "y"]]);
@@ -194,6 +210,7 @@ fn the_options_of_the_whole_pipe_stay_on_the_folded_stage() {
     assert_eq!(names, [Some("line"), Some("cwd"), Some("stdout")]);
 }
 
+/// Covers the case: a stage that is not a program is not folded.
 #[test]
 fn a_stage_that_is_not_a_program_is_not_folded() {
     let mut piece = chain(&[&["a"], &["b"]]);
@@ -205,6 +222,7 @@ fn a_stage_that_is_not_a_program_is_not_folded() {
     assert_eq!(fold_programs(piece).stages.len(), 3);
 }
 
+/// Covers the case: an empty pipeline has an unnamed head.
 #[test]
 fn an_empty_pipeline_has_an_unnamed_head() {
     let built = pipeline(&[]);
@@ -212,6 +230,7 @@ fn an_empty_pipeline_has_an_unnamed_head() {
     assert!(built.stages.is_empty());
 }
 
+/// Covers the case: absolute paths accept both separators.
 #[test]
 fn absolute_paths_accept_both_separators() {
     assert!(is_absolute("C:\\x"));
@@ -221,6 +240,7 @@ fn absolute_paths_accept_both_separators() {
     assert_eq!(join_path("/srv/zażółć", "./ą/"), "/srv/zażółć/ą");
 }
 
+/// Covers the case: paths are joined without normalisation.
 #[test]
 fn paths_are_joined_without_normalisation() {
     assert_eq!(join_path("/srv/app", "./src/"), "/srv/app/src");
@@ -234,6 +254,7 @@ fn paths_are_joined_without_normalisation() {
     assert!(!is_absolute("x/y"));
 }
 
+/// Covers the case: alternatives join with the primary of the other side.
 #[test]
 fn alternatives_join_with_the_primary_of_the_other_side() {
     let piece = |name: &str| Piece {

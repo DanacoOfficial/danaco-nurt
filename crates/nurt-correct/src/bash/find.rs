@@ -41,6 +41,7 @@ enum Sign {
     Exactly,
 }
 
+/// Translates the find command to a pipeline.
 pub(crate) fn translate(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -122,6 +123,7 @@ struct Exec {
     span: Span,
 }
 
+/// Returns the predicates of the words.
 fn predicates_of(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -183,6 +185,7 @@ fn predicates_of(
     Ok((parsed, exec))
 }
 
+/// Returns the words of the exec action.
 fn exec_words(
     session: &Session<'_>,
     words: &[Located<Word>],
@@ -241,6 +244,7 @@ fn exec_words(
     ))
 }
 
+/// Applies the exec action to the pipeline.
 fn apply_exec(
     session: &Session<'_>,
     simple: &Simple,
@@ -321,6 +325,7 @@ fn bind_values(
     Ok(readings)
 }
 
+/// Translates the glob of the word.
 fn glob(session: &Session<'_>, value: &Located<Word>, text: &str) -> Result<Bound, Error> {
     if text.contains('/') {
         return Err(session.error(
@@ -337,6 +342,7 @@ fn glob(session: &Session<'_>, value: &Located<Word>, text: &str) -> Result<Boun
     })
 }
 
+/// Builds the error of an invalid value.
 fn invalid(session: &Session<'_>, span: Span, text: &str) -> Error {
     session.error(
         ErrorCode::Uncorrectable,
@@ -346,6 +352,7 @@ fn invalid(session: &Session<'_>, span: Span, text: &str) -> Error {
     )
 }
 
+/// Parses the text as a signed number.
 fn signed(text: &str) -> Option<(Sign, u64)> {
     let (sign, digits) = match text.as_bytes().first()? {
         b'+' => (Sign::More, &text[1..]),
@@ -411,6 +418,7 @@ fn size_readings(
     Ok(readings)
 }
 
+/// Builds the condition on the size.
 fn size_condition(sign: Sign, number: u64, factor: u64) -> Expr {
     let size = || Expr::Ident {
         v: "size".to_owned(),
@@ -432,6 +440,7 @@ fn size_condition(sign: Sign, number: u64, factor: u64) -> Expr {
     }
 }
 
+/// Builds a binary expression.
 fn binary(op: BinOp, left: Expr, right: Expr) -> Expr {
     Expr::Bin {
         op,
@@ -448,6 +457,7 @@ mod tests {
     use super::*;
     use nurt_contracts::ast::{Arg, Stage};
 
+    /// Returns a span for the tests.
     fn span() -> Span {
         Span {
             line: 1,
@@ -457,6 +467,7 @@ mod tests {
         }
     }
 
+    /// Returns the text of the expression as a stage for the tests.
     fn show(expr: Expr) -> String {
         let stage = Stage {
             name: "filter".to_owned(),
@@ -470,6 +481,7 @@ mod tests {
         print_stage(&stage)
     }
 
+    /// Covers the case: signs are parsed.
     #[test]
     fn signs_are_parsed() {
         assert_eq!(signed("+7"), Some((Sign::More, 7)));
@@ -479,6 +491,7 @@ mod tests {
         assert_eq!(signed("x1"), None);
     }
 
+    /// Covers the case: ages follow find rounding.
     #[test]
     fn ages_follow_find_rounding() {
         assert_eq!(
@@ -495,6 +508,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sizes follow find rounding.
     #[test]
     fn sizes_follow_find_rounding() {
         assert_eq!(
@@ -511,6 +525,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: size zero selects empty files.
     #[test]
     fn size_zero_selects_empty_files() {
         assert_eq!(
@@ -523,6 +538,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: glob of a name rejects a path and prefixes the tree.
     #[test]
     fn glob_of_a_name_rejects_a_path_and_prefixes_the_tree() {
         let table = BashTable::embedded().unwrap();
@@ -536,6 +552,7 @@ mod tests {
         assert!(glob(&session, &value, "a/b").is_err());
     }
 
+    /// Covers the case: reads the size unit after a multibyte character.
     #[test]
     fn reads_the_size_unit_after_a_multibyte_character() {
         let table = BashTable::embedded().unwrap();

@@ -105,6 +105,7 @@ pub trait ProgramFinder: std::fmt::Debug {
 pub struct NamedPrograms(pub Vec<String>);
 
 impl ProgramFinder for NamedPrograms {
+    /// Reports whether the name is a known program.
     fn is_program(&self, name: &str) -> bool {
         self.0.iter().any(|known| known == name)
     }
@@ -158,6 +159,7 @@ impl Translation {
     /// assert_eq!(translation.text(), "search \"oldName(\" \"/srv/app\" output: files");
     /// assert_eq!(translation.alternative_texts(), vec!["search /oldName\\(/ \"/srv/app\" output: files".to_owned()]);
     /// ```
+    /// The example shows the use of `alternative_texts`.
     #[must_use]
     pub fn alternative_texts(&self) -> Vec<String> {
         self.alternatives.iter().map(tree::print_document).collect()
@@ -171,6 +173,7 @@ impl Translation {
     /// let translation = nurt_correct::bash::translate("mkdir -p /srv/out").expect("a bash habit");
     /// assert_eq!(translation.text(), "create \"/srv/out\" type: directory");
     /// ```
+    /// The example shows the use of `text`.
     #[must_use]
     pub fn text(&self) -> String {
         tree::print_document(&self.tree)
@@ -198,6 +201,7 @@ pub struct Assumption {
 /// assert!(!detect("find \"/a\" glob: \"*.go\""));
 /// assert!(!detect("cat /a/b"));
 /// ```
+/// The example shows the use of `detect`.
 #[must_use]
 pub fn detect(input: &str) -> bool {
     let Ok(table) = BashTable::embedded() else {
@@ -222,6 +226,7 @@ pub fn detect(input: &str) -> bool {
 /// assert!(!detect("touch /srv/app/a.txt"));
 /// assert!(!detect_by_word("touch /srv/app/a.txt glob: \"*\""));
 /// ```
+/// The example shows the use of `detect_by_word`.
 #[must_use]
 pub fn detect_by_word(input: &str) -> bool {
     let Ok(table) = BashTable::embedded() else {
@@ -249,6 +254,7 @@ pub fn detect_by_word(input: &str) -> bool {
 ///     .expect("a translation");
 /// assert_eq!(translation.text(), "create \"/srv/app/a.txt\" type: file on_exists: touch");
 /// ```
+/// The example shows the use of `translate_by_word`.
 #[must_use]
 pub fn translate_by_word(
     input: &str,
@@ -289,6 +295,7 @@ pub fn translate_by_word(
 ///     .expect("a translation");
 /// assert_eq!(forced.text(), "run [\"sort\", \"-u\"]");
 /// ```
+/// The example shows the use of `translate_program`.
 #[must_use]
 pub fn translate_program(
     input: &str,
@@ -315,6 +322,7 @@ pub fn translate_program(
 /// let translation = nurt_correct::bash::translate("cd /srv/app && go test ./...").expect("a bash habit");
 /// assert_eq!(translation.text(), "run [\"go\", \"test\", \"./...\"] cwd: \"/srv/app\"");
 /// ```
+/// The example shows the use of `translate`.
 #[must_use]
 pub fn translate(input: &str) -> Option<Translation> {
     translate_with(input, &TranslateContext::default()).and_then(Result::ok)
@@ -348,6 +356,7 @@ pub fn translate(input: &str) -> Option<Translation> {
 ///     .expect_err("an elevated session is not a command");
 /// assert_eq!(error.code(), ErrorCode::Ambiguous);
 /// ```
+/// The example shows the use of `translate_with`.
 #[must_use]
 pub fn translate_with(
     input: &str,
@@ -406,6 +415,7 @@ pub fn translate_with_table(
 /// assert_eq!(translation.text(), "run [\"grep\", \"--null-data\", \"a\", \"/srv/app/a.txt\"]");
 /// assert_eq!(translation.rules[0].rule.to_string(), "B61");
 /// ```
+/// The example shows the use of `translate_with_programs`.
 #[must_use]
 pub fn translate_with_programs(
     input: &str,
@@ -449,12 +459,14 @@ mod tests {
 
     use super::*;
 
+    /// Returns the error of the translation of the input for the tests.
     fn failure(input: &str) -> Error {
         translate_with(input, &TranslateContext::default())
             .expect("a bash habit")
             .expect_err("an error")
     }
 
+    /// Covers the case: sed with several expressions is not translated.
     #[test]
     fn sed_with_several_expressions_is_not_translated() {
         assert_eq!(
@@ -464,6 +476,7 @@ mod tests {
         assert!(translate("sed -i -e 's/a/b/' /srv/f").is_some());
     }
 
+    /// Covers the case: sed replacement with case conversion is not translated.
     #[test]
     fn sed_replacement_with_case_conversion_is_not_translated() {
         assert_eq!(
@@ -472,6 +485,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: env prefix keeps the text of a quoted value.
     #[test]
     fn env_prefix_keeps_the_text_of_a_quoted_value() {
         let translation = translate("cd /srv/app && env FOO=\"a b\" make").expect("a bash habit");
@@ -481,6 +495,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: environment values with expansions are rejected.
     #[test]
     fn environment_values_with_expansions_are_rejected() {
         for input in [
@@ -491,6 +506,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: deeply nested prefixes are an error not a stack overflow.
     #[test]
     fn deeply_nested_prefixes_are_an_error_not_a_stack_overflow() {
         let nested = format!("cd /srv/app && {}make", "time ".repeat(200));
@@ -498,6 +514,7 @@ mod tests {
         assert!(translate("cd /srv/app && time time make").is_some());
     }
 
+    /// Covers the case: remote name of a download ignores the query.
     #[test]
     fn remote_name_of_a_download_ignores_the_query() {
         let context = TranslateContext {
@@ -511,6 +528,7 @@ mod tests {
         assert!(translation.text().contains("save: \"/srv/dl/a.tar.gz\""));
     }
 
+    /// Covers the case: multibyte text is kept in a translation.
     #[test]
     fn multibyte_text_is_kept_in_a_translation() {
         let translation = translate("rm -rf \"/srv/zażółć\"").expect("a bash habit");

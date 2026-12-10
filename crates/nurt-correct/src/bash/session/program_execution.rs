@@ -49,6 +49,7 @@ impl<'a> Session<'a> {
         self.job_control_result(span, stages, name)
     }
 
+    /// Builds the result of a job control command.
     pub(super) fn job_control_result(
         &self,
         span: Span,
@@ -633,6 +634,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Returns the arguments of the run command for the options.
     pub(super) fn run_args(&self, options: &RunOptions) -> Vec<Arg> {
         let mut args = Vec::new();
         if !options.env.is_empty() {
@@ -800,6 +802,7 @@ impl<'a> Session<'a> {
         Ok(Variants::one(vec![stage], "exec"))
     }
 
+    /// Builds the error of a missing directory.
     pub(super) fn missing_directory(
         &self,
         simple: &Simple,
@@ -875,6 +878,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the error of a pattern that cannot be translated.
     pub(crate) fn pattern_error(&self, word: &Located<Word>) -> Error {
         self.error(
             ErrorCode::Uncorrectable,
@@ -917,6 +921,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the error of a variable that cannot be translated.
     pub(crate) fn variable(&self, name: &str, word: &Located<Word>) -> Result<Bound, Error> {
         let lower = name.to_ascii_lowercase();
         if self.is_named(&lower) {
@@ -963,6 +968,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the error of an expansion that cannot be translated.
     pub(super) fn expansion_error(&self, word: &Located<Word>) -> Error {
         let variable = word.value.parts.iter().find_map(|part| match part {
             WordPart::Variable { name, .. } => Some(name.clone()),
@@ -1064,6 +1070,7 @@ impl<'a> Session<'a> {
         self.followed.get()
     }
 
+    /// Returns the current directory of the session, if it is known.
     pub(crate) fn directory(&self) -> Option<String> {
         self.cwd.borrow().clone()
     }
@@ -1106,6 +1113,7 @@ impl<'a> Session<'a> {
             || self.log.borrow().named.iter().any(|known| known == name)
     }
 
+    /// Records a correction of the rule.
     pub(crate) fn record(
         &self,
         rule: &str,
@@ -1131,6 +1139,7 @@ impl<'a> Session<'a> {
         });
     }
 
+    /// Records an assumption of the rule for the key.
     pub(crate) fn assume(&self, rule: &str, key: &str) {
         let Some(text) = self.table.assumption(key) else {
             return;
@@ -1214,6 +1223,7 @@ impl<'a> Session<'a> {
         )
     }
 
+    /// Returns the alternative branch of the steps from the index.
     pub(super) fn alternative_branch(&self, steps: &[Step<'_>], index: usize) -> Error {
         let span = steps.get(index).map_or(
             Span {
@@ -1266,6 +1276,7 @@ impl<'a> Session<'a> {
         print_program(statements)
     }
 
+    /// Finishes the translation of a live command.
     pub(super) fn finish_live(&self, statements: Vec<(Variants, Span)>) -> Result<Translation, Error> {
         if statements.len() > 1 {
             return Err(self.several_programs(&statements));
@@ -1286,6 +1297,7 @@ impl<'a> Session<'a> {
         Ok(self.translation(vec![variants]))
     }
 
+    /// Finishes the translation of a script.
     pub(super) fn finish_script(&self, statements: Vec<(Variants, Span)>) -> Result<Translation, Error> {
         if statements.is_empty() {
             return self.results_only();
@@ -1312,6 +1324,7 @@ impl<'a> Session<'a> {
         Ok(self.translation(Vec::new()))
     }
 
+    /// Builds the error of statements that run several programs.
     pub(super) fn several_programs(&self, statements: &[(Variants, Span)]) -> Error {
         let effects: Vec<String> = statements
             .iter()
@@ -1349,6 +1362,7 @@ impl<'a> Session<'a> {
         error
     }
 
+    /// Builds the error of ambiguous variants.
     pub(super) fn ambiguous(&self, variants: &Variants) -> Error {
         let span = self
             .log
@@ -1417,6 +1431,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Builds the correction of the pending item at the index.
     pub(super) fn correction(
         &self,
         index: usize,
@@ -1489,6 +1504,7 @@ impl<'a> Session<'a> {
         })
     }
 
+    /// Reports whether the piece has an effect.
     pub(crate) fn has_effect(&self, piece: &Piece) -> bool {
         piece
             .stages
@@ -1496,6 +1512,7 @@ impl<'a> Session<'a> {
             .any(|stage| self.table.has_effect(&stage.name))
     }
 
+    /// Returns the kind of the redirection operator.
     pub(crate) fn redirect_kind(op: RedirectOp) -> Option<&'static str> {
         match op {
             RedirectOp::Out | RedirectOp::Clobber | RedirectOp::OutErr => Some("overwrite"),

@@ -45,28 +45,34 @@ const MAX_INPUT: usize = 4096;
 struct Commands;
 
 impl CatalogView for Commands {
+    /// Reports whether the name is a command of the fuzz table.
     fn is_command(&self, name: &str) -> bool {
         COMMANDS.contains(&name)
     }
 
+    /// Returns the names of the commands of the fuzz table.
     fn command_names(&self) -> &[&str] {
         &COMMANDS
     }
 
+    /// Reports whether the command mutates.
     fn is_mutating(&self, name: &str) -> bool {
         MUTATING.contains(&name)
     }
 
+    /// Reports whether the command can take another argument.
     fn can_take_argument(&self, command: &str, _: usize, shape: ArgumentShape) -> bool {
         shape == ArgumentShape::Word && WORD_TAKING.contains(&command)
     }
 }
 
+/// Returns the tables of the corrector, building them once.
 fn tables() -> Option<&'static Tables> {
     static TABLES: OnceLock<Option<Tables>> = OnceLock::new();
     TABLES.get_or_init(|| load_embedded().ok()).as_ref()
 }
 
+/// Builds the configuration of the syntax of the variant.
 fn syntax(variant: SyntaxVariant) -> SyntaxConfig {
     let mut config = SyntaxConfig::default();
     config.variant = variant;

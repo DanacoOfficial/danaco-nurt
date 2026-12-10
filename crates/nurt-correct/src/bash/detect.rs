@@ -26,6 +26,7 @@ use super::catalog::is_parameter_name;
 use super::lex::{PosixToken, PosixTokenKind, Quoting, RedirectOp, Word, WordPart};
 use super::table::BashTable;
 
+/// Reports whether the tokens are a shell habit that needs translation.
 pub(crate) fn is_habit(table: &BashTable, tokens: &[PosixToken]) -> bool {
     let Some(first) = first_command_word(tokens) else {
         // Only assignments: `DIR=/srv/app` or `i=$((i + 1))`.
@@ -83,6 +84,7 @@ fn first_command_word(tokens: &[PosixToken]) -> Option<&Word> {
     })
 }
 
+/// Reports whether the word is an assignment.
 fn is_assignment(word: &Word) -> bool {
     word.raw.split_once('=').is_some_and(|(name, _)| {
         name.chars()
@@ -92,10 +94,12 @@ fn is_assignment(word: &Word) -> bool {
     })
 }
 
+/// Reports whether the tokens use the notation of Nurt.
 fn has_nurt_notation(tokens: &[PosixToken]) -> bool {
     has_block_header(tokens) || has_pipe_arrow(tokens) || has_named_argument(tokens)
 }
 
+/// Reports whether the tokens contain a pipe arrow.
 fn has_pipe_arrow(tokens: &[PosixToken]) -> bool {
     tokens.windows(2).any(|pair| {
         let [first, second] = pair else {
@@ -114,6 +118,7 @@ fn has_pipe_arrow(tokens: &[PosixToken]) -> bool {
     })
 }
 
+/// Reports whether the tokens contain a named argument.
 fn has_named_argument(tokens: &[PosixToken]) -> bool {
     tokens.iter().any(|token| match &token.kind {
         PosixTokenKind::Word(word) => is_named_argument(word),
@@ -157,6 +162,7 @@ fn is_named_argument(word: &Word) -> bool {
         })
 }
 
+/// Reports whether the tokens contain a feature of the shell.
 fn has_shell_feature(tokens: &[PosixToken]) -> bool {
     let mut seen_command = false;
     for token in tokens {
@@ -182,6 +188,7 @@ fn has_shell_feature(tokens: &[PosixToken]) -> bool {
     false
 }
 
+/// Reports whether the word is a feature of the shell.
 fn word_feature(word: &Word, after_command: bool) -> bool {
     if word.process_substitution().is_some() || word.has_expansion() || is_single_quoted(word) {
         return true;
@@ -217,6 +224,7 @@ fn is_bare_url(word: &Word) -> bool {
         })
 }
 
+/// Reports whether the word is a flag.
 fn is_flag(word: &Word) -> bool {
     let raw = &word.raw;
     let Some(rest) = raw.strip_prefix('-') else {
@@ -239,11 +247,13 @@ mod tests {
     use super::super::lex::lex;
     use super::*;
 
+    /// Reports whether the input is a shell habit for the tests.
     fn habit(input: &str) -> bool {
         let table = BashTable::embedded().unwrap();
         is_habit(table, &lex(input).unwrap())
     }
 
+    /// Covers the case: flags mark a habit.
     #[test]
     fn flags_mark_a_habit() {
         assert!(habit("find /a -name \"*.go\""));
@@ -252,6 +262,7 @@ mod tests {
         assert!(habit("kill -9 42"));
     }
 
+    /// Covers the case: nurt programs are not habits.
     #[test]
     fn nurt_programs_are_not_habits() {
         assert!(!habit("find \"/a\" glob: \"*.go\""));
@@ -260,6 +271,7 @@ mod tests {
         assert!(!habit("sort size order: desc"));
     }
 
+    /// Covers the case: a word that ends in a colon is a named argument only for a known parameter.
     #[test]
     fn a_word_that_ends_in_a_colon_is_a_named_argument_only_for_a_known_parameter() {
         assert!(habit("grep -i error: /var/log/x"));
@@ -268,6 +280,7 @@ mod tests {
         assert!(!habit("ls -l hidden: true"));
     }
 
+    /// Covers the case: plain words without features go the nurt way.
     #[test]
     fn plain_words_without_features_go_the_nurt_way() {
         assert!(!habit("cat /a/b"));
@@ -275,6 +288,7 @@ mod tests {
         assert!(!habit("cat /a | grep x"));
     }
 
+    /// Covers the case: operators expansions and patterns mark a habit.
     #[test]
     fn operators_expansions_and_patterns_mark_a_habit() {
         assert!(habit("mkdir /a && cp /b /a"));
@@ -289,6 +303,7 @@ mod tests {
         assert!(!habit("awk \"{print}\" /a"));
     }
 
+    /// Covers the case: a while with a block is the nurt construct.
     #[test]
     fn a_while_with_a_block_is_the_nurt_construct() {
         assert!(!habit("while @i < 3 {\n  evaluate 1\n}"));
@@ -298,6 +313,7 @@ mod tests {
         assert!(habit("while read -r line; do echo $line; done < /a/list"));
     }
 
+    /// Covers the case: assignment before a habit word.
     #[test]
     fn assignment_before_a_habit_word() {
         assert!(habit("LC_ALL=C sort /a"));
@@ -308,6 +324,7 @@ mod tests {
         assert!(habit("DIR=\"$BASE/app\""));
     }
 
+    /// Covers the case: shell keywords and builtins are habits.
     #[test]
     fn shell_keywords_and_builtins_are_habits() {
         assert!(habit("cd /srv/app"));
@@ -315,12 +332,14 @@ mod tests {
         assert!(habit("sudo apt update"));
     }
 
+    /// Covers the case: first word outside the habit set is not a habit.
     #[test]
     fn first_word_outside_the_habit_set_is_not_a_habit() {
         assert!(!habit("mytool test ./... && echo ok"));
         assert!(!habit(""));
     }
 
+    /// Covers the case: crlf and multibyte text do not change the decision.
     #[test]
     fn crlf_and_multibyte_text_do_not_change_the_decision() {
         assert!(habit("rm -rf \"/srv/zażółć\"\r\n"));
@@ -328,6 +347,7 @@ mod tests {
         assert!(!habit("\r\n"));
     }
 
+    /// Covers the case: named arguments and pipes of nurt are not habits.
     #[test]
     fn named_arguments_and_pipes_of_nurt_are_not_habits() {
         assert!(!habit("find \"/a\" glob: \"*.go\" |> count"));
@@ -335,6 +355,7 @@ mod tests {
         assert!(habit("cat /a | grep -i x"));
     }
 
+    /// Covers the case: negative number and quoted dash are not flags.
     #[test]
     fn negative_number_and_quoted_dash_are_not_flags() {
         let quoted = &lex("rm '-x'").unwrap()[1];

@@ -57,6 +57,7 @@ struct Unit {
 }
 
 impl Unit {
+    /// Builds a unit of one line with the number of changes.
     fn single(line: String, changes: usize) -> Self {
         Self {
             lines: vec![line],
@@ -64,6 +65,7 @@ impl Unit {
         }
     }
 
+    /// Appends the lines and the changes of the other unit.
     fn append(&mut self, other: Unit) {
         self.lines.extend(other.lines);
         self.changes += other.changes;
@@ -193,10 +195,12 @@ pub(crate) fn translate(
     session.construct_translation(text, constructs.rules, constructs.assumptions)
 }
 
+/// Returns the span of the first entry of the block.
 fn first_span(block: &Block) -> Span {
     block.entries.first().map_or(NO_SPAN, Entry::span)
 }
 
+/// Indents the lines.
 fn indent(lines: Vec<String>) -> Vec<String> {
     lines
         .into_iter()
@@ -210,6 +214,7 @@ fn indent(lines: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// Returns the literal text of the word, if it has one.
 fn word_text(word: &Word) -> Option<String> {
     word.literal()
 }
@@ -225,6 +230,7 @@ fn shell_variable(name: &str) -> Option<&'static str> {
     }
 }
 
+/// Returns the first word of the command as text.
 fn first_word(simple: &Simple) -> String {
     simple.words.first().and_then(word_text).unwrap_or_default()
 }

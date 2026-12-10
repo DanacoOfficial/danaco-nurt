@@ -127,6 +127,7 @@ static NO_PIECE: Piece = Piece {
 };
 
 impl Variants {
+    /// Builds the variants of one piece.
     pub(crate) fn one(stages: Vec<Stage>, kind: &str) -> Self {
         Self(vec![Piece {
             stages,
@@ -135,10 +136,12 @@ impl Variants {
         }])
     }
 
+    /// Returns the first piece.
     pub(crate) fn primary(&self) -> &Piece {
         self.0.first().unwrap_or(&NO_PIECE)
     }
 
+    /// Returns the first piece for modification.
     pub(crate) fn primary_mut(&mut self) -> Option<&mut Piece> {
         self.0.first_mut()
     }
@@ -160,6 +163,7 @@ impl Variants {
         Variants(pieces)
     }
 
+    /// Maps every piece of the variants.
     pub(crate) fn map(self, f: impl Fn(Piece) -> Piece) -> Variants {
         Variants(self.0.into_iter().map(f).collect())
     }
@@ -199,6 +203,7 @@ pub(crate) struct RunOptions {
 }
 
 impl RunOptions {
+    /// Reports whether the prefix has no environment, timeout or other settings.
     fn is_empty(&self) -> bool {
         self.env.is_empty()
             && self.timeout.is_none()
@@ -252,6 +257,7 @@ struct Socket {
     sent: String,
 }
 
+/// Translates the input to the notation of Nurt.
 pub(crate) fn translate(
     input: &str,
     context: &TranslateContext<'_>,
@@ -347,6 +353,7 @@ fn without_force_prefix(input: &str) -> (String, bool) {
     }
 }
 
+/// Translates the tokens to the notation of Nurt.
 fn translate_tokens(
     input: &str,
     tokens: &[super::lex::PosixToken],
@@ -436,6 +443,7 @@ fn calls_function(tokens: &[super::lex::PosixToken], context: &TranslateContext<
     false
 }
 
+/// Returns the need of constructs of the tokens.
 fn construct_need(
     tokens: &[super::lex::PosixToken],
     context: &TranslateContext<'_>,
@@ -482,6 +490,7 @@ struct Step<'s> {
     background: bool,
 }
 
+/// Returns the steps of the script.
 fn steps(script: &Script) -> Vec<Step<'_>> {
     let mut steps = Vec::new();
     for item in &script.items {
@@ -495,6 +504,7 @@ fn steps(script: &Script) -> Vec<Step<'_>> {
     steps
 }
 
+/// Adds the item to the steps.
 fn push_item<'s>(steps: &mut Vec<Step<'s>>, item: &'s Item, link: Link) {
     let background = item.separator == Some(Separator::Background);
     let count = item.rest.len() + 1;
@@ -516,6 +526,7 @@ fn push_item<'s>(steps: &mut Vec<Step<'s>>, item: &'s Item, link: Link) {
 }
 
 impl<'a> Session<'a> {
+    /// Creates the session of the translation.
     pub(crate) fn new(
         table: &'a BashTable,
         context: &'a TranslateContext<'a>,
@@ -601,6 +612,7 @@ impl<'a> Session<'a> {
         result
     }
 
+    /// Translates the script.
     fn script(&self, script: &Script) -> Result<Translation, Error> {
         let steps = steps(script);
         if let Some((span, keyword)) = compound(&steps) {
@@ -622,6 +634,7 @@ impl<'a> Session<'a> {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Translates the steps to statements.
     fn statements(&self, steps: &[Step<'_>]) -> Result<Vec<(Variants, Span)>, Error> {
         let mut env: Vec<(String, Bound)> = Vec::new();
         let mut results = Vec::new();
@@ -749,6 +762,7 @@ impl<'a> Session<'a> {
         Ok(results)
     }
 
+    /// Returns the text of the word of the command at the index.
     fn word(&self, simple: &Simple, index: usize) -> Option<String> {
         simple
             .words
@@ -788,6 +802,7 @@ impl<'a> Session<'a> {
         seen && !expecting_name
     }
 
+    /// Translates a change of the directory.
     fn change_directory(&self, simple: &Simple, last: bool) -> Result<(), Error> {
         let target = simple.words.get(1).and_then(|word| word.value.literal());
         let absolute = target.as_deref().is_some_and(is_absolute) && simple.words.len() == 2;
@@ -835,6 +850,7 @@ impl<'a> Session<'a> {
         self.export(simple)
     }
 
+    /// Translates the unset command.
     fn unset(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut entries = Vec::new();
         for (index, word) in simple.words.iter().enumerate().skip(1) {
@@ -877,6 +893,7 @@ impl<'a> Session<'a> {
         variants
     }
 
+    /// Translates the export command.
     fn export(&self, simple: &Simple) -> Result<Vec<(String, Bound)>, Error> {
         let mut env = Vec::new();
         for word in simple.words.get(1..).unwrap_or_default() {
@@ -912,6 +929,7 @@ impl<'a> Session<'a> {
         Ok(env)
     }
 
+    /// Builds the bound value of the text.
     pub(crate) fn text_bound(&self, text: String, span: Span) -> Bound {
         Bound::Word {
             text,
