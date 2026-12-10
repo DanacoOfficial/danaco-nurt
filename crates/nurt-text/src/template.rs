@@ -27,9 +27,6 @@
 //! pattern once, before any match is replaced; a reference to a missing group
 //! is an error with its position. [`Template::literal`] disables the syntax.
 
-use std::error::Error;
-use std::fmt;
-
 use nurt_contracts::error::ErrorCode;
 
 /// Capture groups of a pattern that a template may reference.
@@ -366,43 +363,8 @@ impl TemplateError {
     }
 }
 
-impl fmt::Display for TemplateError {
-    /// Writes the message of the error with the column in the template.
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let column = self.column;
-        match &self.kind {
-            TemplateErrorKind::LoneDollar => write!(
-                f,
-                "`$` at column {column} starts no group reference; write `$$` for a literal dollar sign"
-            ),
-            TemplateErrorKind::Unclosed => {
-                write!(f, "`${{` at column {column} is not closed; add `}}`")
-            }
-            TemplateErrorKind::EmptyReference => write!(
-                f,
-                "`${{}}` at column {column} names no group; give a group number or name"
-            ),
-            TemplateErrorKind::MissingGroup { reference, count } => {
-                write!(f, "group {reference} at column {column} does not exist; ")?;
-                match count {
-                    0 => f.write_str("the pattern has no groups"),
-                    1 => f.write_str("the pattern has 1 group"),
-                    _ => write!(f, "the pattern has groups 1 to {count}"),
-                }
-            }
-            TemplateErrorKind::UnknownName { name, names } => {
-                write!(f, "group `{name}` at column {column} does not exist; ")?;
-                if names.is_empty() {
-                    f.write_str("the pattern has no named groups")
-                } else {
-                    write!(f, "known names: {}", names.join(", "))
-                }
-            }
-        }
-    }
-}
-
-impl Error for TemplateError {}
+/// Message and error trait implementations of [`TemplateError`].
+mod display;
 
 #[cfg(test)]
 #[path = "tests/template.rs"]
