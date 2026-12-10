@@ -350,6 +350,9 @@ step_clippy() {
 step_build() {
   [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
   cargo build "${packages[@]}" --all-targets --locked
+  # The library without its default features, as docs/integrators/README.md
+  # describes it, builds as well.
+  cargo check -p nurt-ffi --no-default-features --locked
 }
 
 step_test() {
