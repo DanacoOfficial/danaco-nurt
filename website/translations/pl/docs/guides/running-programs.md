@@ -1,7 +1,7 @@
 ---
 name: running-programs
 description: Uruchamianie programów zewnętrznych, oczekiwanie na nie, odczyt ich wyjścia i rejestrowanie ich zmian.
-commands: [run, jobs, stop, retry, assert, sleep]
+commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -44,6 +44,25 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 ## Kody zakończenia {#exit-codes}
 
 Program, który kończy się kodem niezerowym, nie jest błędem `run`: kod jest polem wyniku. `assert exit_code: 0` zamienia nieoczekiwany kod w `E_ASSERT`, a `E_TIMEOUT` zgłasza program zatrzymany przez swój limit.
+
+## Ciąg zadań zależnych {#a-chain-of-dependent-tasks}
+
+Cel złożony z kroków zależnych (zbuduj, potem przetestuj, potem pierwsza przyczyna błędu) jest jednym poleceniem, które działa w tle i zwraca jeden wynik; kroki po nieudanym kroku nie są wykonywane.
+
+`project.check` jest ciągiem projektu. Formatuje, buduje, sprawdza i testuje w tej kolejności i zatrzymuje się na pierwszym nieudanym kroku (`stop_on: first_failure`, wartość domyślna). Wynikiem jest jeden werdykt `check_run`: wynik każdego kroku, pierwsze diagnostyki nieudanego kroku z plikiem, wierszem i komunikatem, program powtarzający ten krok (`rerun`) oraz w `not_run` kroki, które się nie wykonały, z powodem (`tool_missing`, `no_framework`, `after_failure`). `commands` zastępuje krok poleceniem z wywołania. Gdy kroki nie kończą się w czasie `wait` (domyślnie 120 s), reszta sprawdzenia trwa dalej jako jedno zadanie w tle: serwer MCP ogłasza jego koniec powiadomieniem o zadaniu (`mcp.notify_jobs`), a `jobs "<id>" view: result` zwraca ten sam werdykt.
+
+```nurt
+project.check path: "/srv/app" steps: [build, test]
+```
+
+`steps` jest ciągiem dowolnych programów. Wykonuje kroki po kolei i zatrzymuje się na pierwszym kroku, który się nie udał; wcześniejsze zmiany plików są cofane, a błąd wskazuje nieudany krok i niesie polecenie, kod zakończenia, pierwsze błędy zapisane przez znane narzędzie (`diagnostics`) oraz ostatnie wiersze wyjścia. Skrypt (`script: true`) także zatrzymuje się na pierwszym potoku, który się nie udał, i wymienia potoki, które się nie wykonały.
+
+```nurt
+steps {
+  run ["cargo", "build"] cwd: "/srv/app" |> assert exit_code: 0
+  run ["cargo", "test"] cwd: "/srv/app" |> assert exit_code: 0
+}
+```
 
 ## Wykrywanie zmian {#detecting-changes}
 
