@@ -22,6 +22,11 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`,
+  `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) offer the programs
+  that write one value of `expected` in place of `found` and compile: one
+  program is the `fix`, several are `candidates` that `accept` runs. The code
+  of the error is unchanged.
 - `by: directory` of `group` and `summarize` is the directory
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>

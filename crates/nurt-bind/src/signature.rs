@@ -646,13 +646,14 @@ impl<'a> Binder<'a> {
         let Some(safest) = safest_value(spec, &values) else {
             return error.expected(std::slice::from_ref(&param.name));
         };
-        let others: Vec<String> = values
-            .iter()
-            .filter(|value| **value != safest)
+        // The value of the fix comes first and every value is listed, so the
+        // accepted values and the program agree.
+        let accepted: Vec<String> = std::iter::once(safest)
+            .chain(values.iter().copied().filter(|value| *value != safest))
             .take(EXPECTED_LIMIT)
-            .map(|value| (*value).to_owned())
+            .map(str::to_owned)
             .collect();
-        error = error.expected(&others);
+        error = error.expected(&accepted);
         if let Some(program) = self.program_with(&param.name, safest) {
             error = error.fix(program);
         }

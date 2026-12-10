@@ -467,6 +467,19 @@ mod shared_grammar {
     }
 
     #[test]
+    fn closes_the_source_of_each_before_as() {
+        let error = assert_error(
+            Variant::A,
+            "each (find \"/a\" as f { info f.path }",
+            "unexpected_token",
+            6,
+            &["each (find \"/a\") as f { info f.path }"],
+        );
+        assert_eq!(error.expected, ["`)`"]);
+        assert!(parses(Variant::A, "each (find \"/a\") as f { info f.path }"));
+    }
+
+    #[test]
     fn a_missing_value_without_a_certain_closing_has_no_fix() {
         assert!(
             !format!(

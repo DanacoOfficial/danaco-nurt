@@ -125,10 +125,10 @@ fn worktree_content(
         .entry_by_path_and_stage(path, Stage::Unconflicted)
         .filter(|entry| !entry.flags.contains(Flags::INTENT_TO_ADD))
         .map(|entry| entry.mode.bits())
-        .ok_or_else(|| no_changes(path))?;
+        .ok_or_else(|| no_changes(ctx.repo(), path))?;
     let hunks = hunks_for(ctx.repo(), Side::Worktree, path)?;
     if hunks.is_empty() {
-        return Err(no_changes(path));
+        return Err(no_changes(ctx.repo(), path));
     }
     let (current, current_mode) = reader
         .worktree(path, Some(mode))?
@@ -220,14 +220,24 @@ fn ensure_selected(paths: &[BString], path: &BStr) -> Result<()> {
     .with_found(path.to_string()))
 }
 
-fn no_changes(path: &BStr) -> Error {
-    let quoted = serde_json::Value::String(path.to_str_lossy().into_owned());
+/// `E_NOT_FOUND` for a file without unstaged changes; the next step lists the
+/// hunks of the file by its absolute path, in the repository named by its root.
+fn no_changes(repo: &gix::Repository, path: &BStr) -> Error {
+    let root = repo.workdir().unwrap_or_else(|| repo.git_dir());
+    let quote = |path: &std::path::Path| {
+        serde_json::Value::String(path.to_string_lossy().replace('\\', "/")).to_string()
+    };
+    let file = root.join(path.to_str_lossy().as_ref());
     hunk_error(
         HunkProblem::NotFound,
         format!("{path} has no unstaged changes; list the hunks again"),
     )
     .with_found(path.to_str_lossy().into_owned())
-    .with_next_step(format!("git.stage action: list paths: [{quoted}]"))
+    .with_next_step(format!(
+        "git.stage {} action: list paths: [{}]",
+        quote(root),
+        quote(&file)
+    ))
 }
 
 fn unsupported(problem: &str, message: &str) -> Error {
