@@ -52,7 +52,10 @@ configuration. A name is looked up in the project first and then in the
 account; `scope:` restricts every action but `save` to one of them, and with
 `save` it chooses the file (the project by default). A recipe of the project
 is data that comes with a repository: it runs under the same checks as a
-program that the caller wrote, and `show` prints it before it runs.
+program that the caller wrote, and `show` prints it before it runs. The text
+of the result of `save` and `remove` names the recipe file by its absolute
+path, also when the file lies in the base directory of the call; the other
+commands write a path below `base` relative to it.
 
 The files are TOML documents of the format `nurt-recipes/1`, written whole by
 the command, with the recipes in the order of their names. `save` and `remove`
