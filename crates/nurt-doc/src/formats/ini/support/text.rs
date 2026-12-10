@@ -195,6 +195,7 @@ pub(crate) fn apply_splices(text: &str, splices: &[Splice]) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: splits lines with mixed terminators.
     #[test]
     fn splits_lines_with_mixed_terminators() {
         let text = "a\r\nb\nc";
@@ -204,6 +205,7 @@ mod tests {
         assert!(lines("").is_empty());
     }
 
+    /// Covers the case: picks the dominant line terminator.
     #[test]
     fn picks_the_dominant_line_terminator() {
         assert_eq!(dominant_newline("a\r\nb\r\nc\n"), "\r\n");
@@ -211,6 +213,7 @@ mod tests {
         assert_eq!(dominant_newline("a"), "\n");
     }
 
+    /// Covers the case: reports positions in characters.
     #[test]
     fn reports_positions_in_characters() {
         let text = "λé = 1\nb";
@@ -220,6 +223,7 @@ mod tests {
         assert_eq!(index.position(text, text.len()).line, 2);
     }
 
+    /// Covers the case: applies splices in offset order and rejects overlaps.
     #[test]
     fn applies_splices_in_offset_order_and_rejects_overlaps() {
         let text = "abcdef";
@@ -231,6 +235,7 @@ mod tests {
         assert_eq!(apply_splices(text, &same_point), None);
     }
 
+    /// Covers the case: appends on a new line only when needed.
     #[test]
     fn appends_on_a_new_line_only_when_needed() {
         assert_eq!(line_break_before_append("a", "\n"), "\n");

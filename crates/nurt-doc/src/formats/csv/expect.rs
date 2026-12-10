@@ -179,14 +179,17 @@ pub(crate) fn rows_value<'a>(
 mod tests {
     use super::*;
 
+    /// Parses the text into a table for the tests.
     fn table(text: &str, header: bool) -> Table {
         Table::parse(text.as_bytes(), header, None, b',').unwrap()
     }
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: matches the table value before a change.
     #[test]
     fn matches_the_table_value_before_a_change() {
         for (source, header) in [
@@ -200,6 +203,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: follows cell row and append changes.
     #[test]
     fn follows_cell_row_and_append_changes() {
         let table = table("a,b\n1,2\n3,4\n", true);
@@ -232,6 +236,7 @@ mod tests {
         assert_eq!(third.get("b"), Some(&text("y")));
     }
 
+    /// Covers the case: follows removals and new headers.
     #[test]
     fn follows_removals_and_new_headers() {
         let parsed = table("a,b\n1,2\n3,4\n", true);

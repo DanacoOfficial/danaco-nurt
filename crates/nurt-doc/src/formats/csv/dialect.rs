@@ -66,6 +66,7 @@ fn sample(text: &[u8]) -> &[u8] {
         .map_or(head, |end| head.get(..=end).unwrap_or(head))
 }
 
+/// Detects the delimiter of the sample, using the default when the sample is unclear.
 fn detect_delimiter(sample: &[u8], default_delimiter: u8) -> u8 {
     if score(sample, default_delimiter).is_some_and(|(consistency, _)| consistency == PER_MILLE) {
         return default_delimiter;
@@ -180,23 +181,27 @@ fn quoted_fields(sample: &[u8], dialect: Dialect) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// Covers the case: detects semicolon with decimal commas.
     #[test]
     fn detects_semicolon_with_decimal_commas() {
         let text = b"name;price\napple;1,50\npear;2,25\n";
         assert_eq!(detect(text, None, b',').delimiter, b';');
     }
 
+    /// Covers the case: detects tab and pipe.
     #[test]
     fn detects_tab_and_pipe() {
         assert_eq!(detect(b"a\tb\tc\n1\t2\t3\n", None, b',').delimiter, b'\t');
         assert_eq!(detect(b"a|b\n1|2\n", None, b',').delimiter, b'|');
     }
 
+    /// Covers the case: single column keeps default separator.
     #[test]
     fn single_column_keeps_default_separator() {
         assert_eq!(detect(b"name\nalpha\nbeta\n", None, b'\t').delimiter, b'\t');
     }
 
+    /// Covers the case: default separator wins when consistent.
     #[test]
     fn default_separator_wins_when_consistent() {
         let text = b"a\tb\n1,5\t2,5\n3,5\t4,5\n";
@@ -207,17 +212,20 @@ mod tests {
         assert!(!uniform(b"a,b\n1\n", b','));
     }
 
+    /// Covers the case: explicit separator wins.
     #[test]
     fn explicit_separator_wins() {
         assert_eq!(detect(b"a,b;c\n", Some(b';'), b',').delimiter, b';');
     }
 
+    /// Covers the case: quoted separator does not split.
     #[test]
     fn quoted_separator_does_not_split() {
         let text = b"\"a;b\",c\n\"d;e\",f\n";
         assert_eq!(detect(text, None, b',').delimiter, b',');
     }
 
+    /// Covers the case: single quote is detected only without double quotes.
     #[test]
     fn single_quote_is_detected_only_without_double_quotes() {
         assert_eq!(detect(b"'a,b',c\n'd',e\n", None, b',').quote, SINGLE_QUOTE);

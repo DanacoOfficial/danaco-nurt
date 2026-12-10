@@ -226,6 +226,7 @@ pub(crate) fn same_data(left: &Value, right: &Value) -> bool {
     }
 }
 
+/// Returns the text of the number, if the value is one.
 #[cfg(test)]
 fn number_text(value: &Value) -> Option<Cow<'_, str>> {
     match value {
@@ -264,6 +265,7 @@ fn decimal(text: &str) -> Option<(bool, String, i64)> {
 mod tests {
     use super::*;
 
+    /// Covers the case: strips comments and trailing commas keeping offsets.
     #[test]
     fn strips_comments_and_trailing_commas_keeping_offsets() {
         let text = "{\n  // c\n  \"a\": [1, 2,], /* b */\n  \"s\": \"//x,]\",\n}";
@@ -275,6 +277,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads jsonc through serde json.
     #[test]
     fn reads_jsonc_through_serde_json() {
         let value = read("[1, /* x */ 2,]", Dialect::Jsonc).unwrap();
@@ -282,6 +285,7 @@ mod tests {
         assert!(read("[1, 2,]", Dialect::Json).is_err());
     }
 
+    /// Covers the case: keeps numbers outside the binary range.
     #[test]
     fn keeps_numbers_outside_the_binary_range() {
         let value = read(
@@ -301,6 +305,7 @@ mod tests {
         assert!(read("[01]", Dialect::Json).is_err());
     }
 
+    /// Covers the case: compares numbers by exact value.
     #[test]
     fn compares_numbers_by_exact_value() {
         assert!(same_data(

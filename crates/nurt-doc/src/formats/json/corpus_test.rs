@@ -57,10 +57,12 @@ fn data_root() -> PathBuf {
     .join("../../tests/documents")
 }
 
+/// Returns the directory of the JSON test suite.
 fn json_test_suite() -> PathBuf {
     data_root().join("third_party/json/jsontestsuite")
 }
 
+/// Returns the files of the directory.
 fn files(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
@@ -91,6 +93,7 @@ fn decode(bytes: &[u8]) -> Option<&str> {
     .ok()
 }
 
+/// Builds the report of the failures.
 fn report(failures: &[String], total: usize) -> String {
     let mut message = format!("{} of {total} checks failed:\n", failures.len());
     for failure in failures.iter().take(MAX_REPORTED) {
@@ -99,6 +102,7 @@ fn report(failures: &[String], total: usize) -> String {
     message
 }
 
+/// Covers the case: reads every valid and rejects every invalid json test suite case.
 #[test]
 fn reads_every_valid_and_rejects_every_invalid_json_test_suite_case() {
     let suite = files(&json_test_suite());
@@ -123,6 +127,7 @@ fn reads_every_valid_and_rejects_every_invalid_json_test_suite_case() {
     assert!(failures.is_empty(), "{}", report(&failures, suite.len()));
 }
 
+/// Covers the case: edits every corpus document inside the target span.
 #[test]
 fn edits_every_corpus_document_inside_the_target_span() {
     let root = data_root();
@@ -186,6 +191,7 @@ enum Operation {
 }
 
 impl Run<'_> {
+    /// Runs the checks over the whole document.
     fn all(&mut self) {
         let model = self.document.to_value();
         match reference::read(self.document.text(), self.document.dialect()) {
@@ -213,6 +219,7 @@ impl Run<'_> {
         }
     }
 
+    /// Checks that the value at the key did not change.
     fn check_unchanged(&mut self, key: &KeyPath, current: &Value) {
         *self.operations += 1;
         match self.document.plan_set(key, current, false) {
@@ -224,6 +231,7 @@ impl Run<'_> {
         }
     }
 
+    /// Checks the edit of the value at the segments.
     fn check(
         &mut self,
         model: &Value,
@@ -298,6 +306,7 @@ impl Run<'_> {
         tree.nodes[chosen].span
     }
 
+    /// Verifies the outcome against the expected value and the bounds.
     fn verify(&self, outcome: &Outcome, expected: &Value, bounds: Span) -> Result<(), String> {
         let document = self.document;
         for change in &outcome.changes {

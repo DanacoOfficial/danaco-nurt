@@ -65,6 +65,7 @@ pub(crate) fn render_member(
     ))
 }
 
+/// Lowers the value into a JSON value.
 fn lower(value: &Value) -> Result<Json, Error> {
     Ok(match value {
         Value::Null => Json::Lexeme("null".to_owned()),
@@ -86,6 +87,7 @@ fn lower(value: &Value) -> Result<Json, Error> {
     })
 }
 
+/// Builds the error of a value that has no JSON form.
 fn no_json_form(value: &Value) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -96,11 +98,13 @@ fn no_json_form(value: &Value) -> Error {
     )
 }
 
+/// Returns the lexeme of the number text, after validating it.
 fn number_lexeme(text: &str) -> Result<String, Error> {
     lexeme::validate_number(text).map_err(|_| not_a_number(text))?;
     Ok(text.to_owned())
 }
 
+/// Builds the error of a text that is not a number.
 fn not_a_number(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -108,6 +112,7 @@ fn not_a_number(text: &str) -> Error {
     )
 }
 
+/// Writes the JSON value.
 fn write(json: &Json, indent: &str, style: &Style, multiline: bool, out: &mut String) {
     match json {
         Json::Lexeme(text) => out.push_str(text),
@@ -124,6 +129,7 @@ fn write(json: &Json, indent: &str, style: &Style, multiline: bool, out: &mut St
     }
 }
 
+/// Writes a container with its entries.
 fn write_container<'j>(
     (open, close): (char, char),
     entries: impl Iterator<Item = (Option<&'j str>, &'j Json)>,
@@ -172,6 +178,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the style for the tests.
     fn style(trailing_comma: bool) -> Style {
         Style {
             indent_unit: "  ".to_owned(),
@@ -183,6 +190,7 @@ mod tests {
         }
     }
 
+    /// Creates the sample value for the tests.
     fn sample() -> Value {
         let mut fields = IndexMap::new();
         fields.insert("a".to_owned(), Value::Int(1));
@@ -194,6 +202,7 @@ mod tests {
         Value::Map(fields)
     }
 
+    /// Covers the case: renders nested values on separate lines.
     #[test]
     fn renders_nested_values_on_separate_lines() {
         let text = render(&sample(), "  ", &style(false), true).unwrap();
@@ -203,12 +212,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: renders nested values on one line.
     #[test]
     fn renders_nested_values_on_one_line() {
         let text = render(&sample(), "", &style(false), false).unwrap();
         assert_eq!(text, "{\"a\": 1, \"b\": [true, null], \"c\": {}}");
     }
 
+    /// Covers the case: adds trailing commas in trailing comma style.
     #[test]
     fn adds_trailing_commas_in_trailing_comma_style() {
         let value = Value::List(vec![Value::Int(1)]);
@@ -218,6 +229,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps decimal lexemes and rejects non json numbers.
     #[test]
     fn keeps_decimal_lexemes_and_rejects_non_json_numbers() {
         assert_eq!(
@@ -233,6 +245,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: writes language values as document values.
     #[test]
     fn writes_language_values_as_document_values() {
         let duration = Value::Duration(nurt_contracts::value::Duration::from_millis(1500));

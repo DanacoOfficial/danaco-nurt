@@ -104,6 +104,7 @@ pub const TSV_EXTENSIONS: [&str; 2] = ["tsv", "tab"];
 /// let ids: Vec<String> = csv::formats().iter().map(|format| format.id().to_string()).collect();
 /// assert_eq!(ids, ["csv", "tsv"]);
 /// ```
+/// The example shows the use of `formats`.
 #[must_use]
 pub fn formats() -> Vec<Box<dyn DocFormat>> {
     vec![Box::new(CsvFormat::CSV), Box::new(CsvFormat::TSV)]
@@ -134,6 +135,7 @@ pub struct CsvOptions {
 }
 
 impl Default for CsvOptions {
+    /// Creates the default options of the format.
     fn default() -> Self {
         Self {
             header: true,
@@ -386,6 +388,7 @@ impl CsvDocument {
         )]
     }
 
+    /// Returns the item of the target.
     fn item(&self, target: Target) -> DocItem {
         let (value, range) = match target {
             Target::Table => (

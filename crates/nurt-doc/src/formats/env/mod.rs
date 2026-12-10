@@ -75,6 +75,7 @@ const VERIFY: &str = "env.verify";
 /// assert!(is_env_file_name(".env.production"));
 /// assert!(!is_env_file_name("env.txt"));
 /// ```
+/// The example shows the use of `is_env_file_name`.
 pub fn is_env_file_name(path: &str) -> bool {
     let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
     name == ".env" || name.starts_with(".env.")
@@ -320,6 +321,7 @@ impl EnvDocument {
         self.commit(plan)
     }
 
+    /// Returns the value of the node.
     fn node_value(&self, node: &Node) -> Value {
         match node {
             Node::Leaf(id) => self
@@ -338,6 +340,7 @@ impl EnvDocument {
         }
     }
 
+    /// Creates an empty plan of changes.
     fn plan(&self) -> Plan {
         Plan {
             splices: Vec::new(),
@@ -351,6 +354,7 @@ impl EnvDocument {
         }
     }
 
+    /// Plans the change of the value of the entry.
     fn plan_value(&self, plan: &mut Plan, id: usize, value: &str) {
         plan.count += 1;
         let entry = self.parsed.entry(id);
@@ -374,6 +378,7 @@ impl EnvDocument {
         }
     }
 
+    /// Plans the addition of a new entry.
     fn plan_new(&self, plan: &mut Plan, name: &str, value: &str) -> Result<(), Error> {
         if !is_key(name) {
             return Err(unsupported(
@@ -404,6 +409,7 @@ impl EnvDocument {
         Ok(())
     }
 
+    /// Applies the plan and returns the number of changes.
     fn commit(&mut self, plan: Plan) -> Result<usize, Error> {
         let splices: Vec<Splice> = plan
             .splices
@@ -477,6 +483,7 @@ fn is_plain(value: &str) -> bool {
         && !value.contains("\t#")
 }
 
+/// Parses the text into entries and comments.
 fn parse(text: &str) -> Result<Parsed, Error> {
     let lines = lines(text);
     let mut parsed = Parsed {
@@ -510,12 +517,14 @@ fn parse(text: &str) -> Result<Parsed, Error> {
     Ok(parsed)
 }
 
+/// Merges the trailing comment into the comments above the entry.
 fn merge_comment(above: &mut Vec<String>, trailing: Option<String>) -> Option<String> {
     let mut parts = std::mem::take(above);
     parts.extend(trailing);
     (!parts.is_empty()).then(|| parts.join("\n"))
 }
 
+/// Parses the entry that starts at the line.
 fn parse_entry(text: &str, lines: &[Line], index: usize, start: usize) -> Result<Entry, Error> {
     let Some(line) = lines.get(index) else {
         return Err(parse_error(FORMAT, "the line is missing", text, start));
@@ -574,6 +583,7 @@ fn parse_entry(text: &str, lines: &[Line], index: usize, start: usize) -> Result
     })
 }
 
+/// Parses an entry that has a name and no value.
 fn name_only(
     text: &str,
     key: &str,
@@ -666,6 +676,7 @@ fn comment_start(content: &str) -> Option<usize> {
         .map(|at| at + 1)
 }
 
+/// Returns the position of the closing quote.
 fn closing_quote(text: &str, start: usize, quote: Quote) -> Option<usize> {
     let mark = match quote {
         Quote::Single => '\'',
@@ -684,6 +695,7 @@ fn closing_quote(text: &str, start: usize, quote: Quote) -> Option<usize> {
     None
 }
 
+/// Removes the escapes of a double quoted value.
 fn unescape_double(inner: &str) -> String {
     let mut out = String::with_capacity(inner.len());
     let mut chars = inner.chars();
@@ -711,14 +723,17 @@ fn unescape_double(inner: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Returns the value of the variable in the document for the tests.
     fn value(doc: &EnvDocument, name: &str) -> Value {
         doc.get(&key(name)).unwrap().remove(0).value
     }
 
+    /// Covers the case: reads quoting styles comments and interpolation.
     #[test]
     fn reads_quoting_styles_comments_and_interpolation() {
         let text = "# db\nexport DB_URL=postgres://h/${DB} # main\nA='x # y'\nB=\"l1\nl2\\t\\$X\"\nC=a#b\nD=\nE\nF = spaced\n";
@@ -737,6 +752,7 @@ mod tests {
         assert_eq!(item.comment.as_deref(), Some("db\nmain"));
     }
 
+    /// Covers the case: a comment right after the separator blanks gives an empty value.
     #[test]
     fn a_comment_right_after_the_separator_blanks_gives_an_empty_value() {
         let doc = EnvDocument::parse("A= # c\nB=  # d\nC=#e\nD=x #f\n").unwrap();
@@ -748,6 +764,7 @@ mod tests {
         assert_eq!(item.comment.as_deref(), Some("c"));
     }
 
+    /// Covers the case: setting an empty value before a comment keeps the comment.
     #[test]
     fn setting_an_empty_value_before_a_comment_keeps_the_comment() {
         let mut doc = EnvDocument::parse("A= # c\n").unwrap();
@@ -756,6 +773,7 @@ mod tests {
         assert_eq!(value(&doc, "A"), Value::Text("x".into()));
     }
 
+    /// Covers the case: rejects malformed lines.
     #[test]
     fn rejects_malformed_lines() {
         for text in ["1A=x\n", "A='open\n", "A=\"x\" tail\n", "A b\n", "=x\n"] {
@@ -763,6 +781,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps the quote style when it holds the value.
     #[test]
     fn keeps_the_quote_style_when_it_holds_the_value() {
         let mut doc = EnvDocument::parse("A='x'\nB=plain\nC=\"q\"\n").unwrap();
@@ -781,6 +800,7 @@ mod tests {
         assert_eq!(value(&doc, "A"), Value::Text("it's".into()));
     }
 
+    /// Covers the case: keeps literal line breaks of multiline values.
     #[test]
     fn keeps_literal_line_breaks_of_multiline_values() {
         let mut doc = EnvDocument::parse("CERT=\"a\nb\"\nX=1\n").unwrap();
@@ -789,6 +809,7 @@ mod tests {
         assert_eq!(doc.text(), "CERT=\"c\nd\ne\"\nX=1\n");
     }
 
+    /// Covers the case: creates variables in the style of the file.
     #[test]
     fn creates_variables_in_the_style_of_the_file() {
         let mut doc = EnvDocument::parse("export A = 1").unwrap();
@@ -801,6 +822,7 @@ mod tests {
         assert_eq!(bare.text(), "FLAG=1\n");
     }
 
+    /// Covers the case: removes variables with their comments.
     #[test]
     fn removes_variables_with_their_comments() {
         let mut doc = EnvDocument::parse("# a\nA=1\n\nB=2\nA=3").unwrap();
@@ -810,6 +832,7 @@ mod tests {
         assert_eq!(doc.to_value().get("B"), Some(&Value::Text("2".into())));
     }
 
+    /// Covers the case: setting the same value changes no byte.
     #[test]
     fn setting_the_same_value_changes_no_byte() {
         let text = "A=\"x\"  # c\r\nB='y'\r\n";
@@ -825,6 +848,7 @@ mod tests {
         assert_eq!(same.text(), text);
     }
 
+    /// Covers the case: plain values round trip.
     #[test]
     fn plain_values_round_trip() {
         for sample in ["", "a b", "x#y", "${A}:${B}", "C:\\dir"] {

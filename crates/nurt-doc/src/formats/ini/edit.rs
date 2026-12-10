@@ -120,6 +120,7 @@ pub(crate) fn plan_remove(doc: &IniDocument, key: &KeyPath) -> Result<Plan, Erro
     Ok(planner.finish())
 }
 
+/// Collects the identifiers of the sections and entries below the node.
 fn collect_ids(node: &Node, sections: &mut Vec<usize>, entries: &mut Vec<usize>) {
     match node {
         Node::Leaf(id) => entries.push(*id),
@@ -167,6 +168,7 @@ fn append_parent(doc: &IniDocument, key: &KeyPath) -> Result<Option<KeyPath>, Er
     }
 }
 
+/// Returns the names of the segments of the key.
 fn key_names(key: &KeyPath) -> Result<Vec<String>, Error> {
     key.segments()
         .iter()
@@ -227,6 +229,7 @@ fn scalar_text(value: &Value) -> Option<String> {
     }
 }
 
+/// Returns the texts of the value, or of each item of a list.
 fn texts(value: &Value) -> Result<Vec<String>, Error> {
     let items: Vec<&Value> = match value {
         Value::List(items) => items.iter().collect(),
@@ -246,6 +249,7 @@ fn texts(value: &Value) -> Result<Vec<String>, Error> {
 }
 
 impl<'a> Planner<'a> {
+    /// Creates the planner of the document.
     fn new(doc: &'a IniDocument) -> Self {
         Self {
             doc,
@@ -256,6 +260,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Finishes the planning and returns the plan.
     fn finish(mut self) -> Plan {
         for (offset, text) in std::mem::take(&mut self.inserts) {
             self.plan.splices.push(Splice::insert(offset, text));
@@ -263,14 +268,17 @@ impl<'a> Planner<'a> {
         self.plan
     }
 
+    /// Returns the parsed document.
     fn parsed(&self) -> &'a Parsed {
         &self.doc.parsed
     }
 
+    /// Returns the text of the document.
     fn text(&self) -> &'a str {
         &self.doc.text
     }
 
+    /// Returns the name folded as the profile requires.
     fn folded(&self, name: &str) -> String {
         if self.rules.fold_key_names {
             name.to_ascii_lowercase()
@@ -279,14 +287,17 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Reports whether the profile repeats keys as lists.
     fn is_list_profile(&self) -> bool {
         self.rules.repeat == Repeat::List
     }
 
+    /// Plans the insertion of the text at the offset.
     fn insert(&mut self, offset: usize, text: &str) {
         self.inserts.entry(offset).or_default().push_str(text);
     }
 
+    /// Plans the replacement of the node with the value.
     fn replace(&mut self, node: &Node, section: &[String], value: &Value) -> Result<(), Error> {
         match (node, value) {
             (Node::Map(map), Value::Map(fields)) => self.replace_section(map, section, fields),
@@ -326,6 +337,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the change of the value of the entry.
     fn set_entry_value(&mut self, id: usize, value: &str) -> Result<(), Error> {
         let entry = self.parsed().entry(id);
         self.plan.count += 1;
@@ -361,6 +373,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the replacement of the occurrences of an entry with the values.
     fn replace_occurrences(&mut self, ids: &[usize], values: &[String]) -> Result<(), Error> {
         for (id, value) in ids.iter().zip(values) {
             self.set_entry_value(*id, value)?;
@@ -381,6 +394,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the replacement of the section with the map.
     fn replace_section(
         &mut self,
         map: &Map,
@@ -475,6 +489,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Builds the text of an entry line.
     fn entry_line(
         &mut self,
         name: &str,
@@ -518,6 +533,7 @@ impl<'a> Planner<'a> {
         Ok(format!("{indent}{name}{suffix}{separator}{encoded}"))
     }
 
+    /// Returns any entry of the section.
     fn any_entry(&self, section: Option<usize>) -> Option<usize> {
         let parsed = self.parsed();
         section
@@ -530,6 +546,7 @@ impl<'a> Planner<'a> {
             })
     }
 
+    /// Returns the indentation of the entry.
     fn indent_of(&self, id: usize) -> String {
         let entry = self.parsed().entry(id);
         let line = self.parsed().line(entry.first_line);
@@ -559,6 +576,7 @@ impl<'a> Planner<'a> {
             )
     }
 
+    /// Plans the insertion of the lines after the line.
     fn insert_after_line(&mut self, line: usize, lines: &[String]) {
         let target = self.parsed().line(line);
         let newline = self.newline;
@@ -576,6 +594,7 @@ impl<'a> Planner<'a> {
         self.insert(target.end, &text);
     }
 
+    /// Plans the insertion of the lines into the section.
     fn insert_into_section(&mut self, section: usize, lines: &[String]) {
         let section = self.parsed().section(section);
         let anchor = section
@@ -620,6 +639,7 @@ impl<'a> Planner<'a> {
         self.insert(offset, &text);
     }
 
+    /// Plans the appending of a section with the lines.
     fn append_section(&mut self, path: &[String], lines: &[String]) -> Result<(), Error> {
         let header = self.header_text(path)?;
         let text = self.text();
@@ -643,6 +663,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Returns the text of the header of the section.
     fn header_text(&self, path: &[String]) -> Result<String, Error> {
         let invalid = || {
             unsupported(
@@ -671,6 +692,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Checks that the name is valid for a key.
     fn check_key_name(&self, name: &str) -> Result<(), Error> {
         let valid = match self.doc.profile {
             IniProfile::Gitconfig => git_name(name, false),
@@ -693,6 +715,7 @@ impl<'a> Planner<'a> {
         }
     }
 
+    /// Plans the creation of the keys with the value.
     fn create(&mut self, names: &[String], value: &Value) -> Result<(), Error> {
         let git = self.doc.profile == IniProfile::Gitconfig;
         let (section, key) = match (names, value) {
@@ -736,6 +759,7 @@ impl<'a> Planner<'a> {
         Ok(())
     }
 
+    /// Plans the appending of the value to the parent.
     fn append(&mut self, parent: &KeyPath, value: &Value, create: bool) -> Result<(), Error> {
         let value_of = |node: &Node| self.doc.node_value(node);
         let hits = match resolve(&self.doc.tree, parent, &value_of) {
@@ -824,6 +848,7 @@ impl<'a> Planner<'a> {
     }
 }
 
+/// Returns the length of the byte order mark of the text.
 fn bom_len(text: &str) -> usize {
     if text.starts_with(super::BOM) {
         BOM_LEN
