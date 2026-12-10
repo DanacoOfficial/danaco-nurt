@@ -111,6 +111,7 @@ pub fn describe_received(scope: &mut dyn Scope, value: Value) -> String {
     }
 }
 
+/// Formats the number as text.
 fn format_number(number: f64) -> String {
     if number.is_nan() {
         "NaN".to_owned()
@@ -129,6 +130,7 @@ fn format_number(number: f64) -> String {
     }
 }
 
+/// Truncates the text to the given number of characters.
 fn truncate_chars(text: &str, limit: usize) -> String {
     if text.chars().count() <= limit {
         return text.to_owned();
@@ -137,6 +139,7 @@ fn truncate_chars(text: &str, limit: usize) -> String {
     format!("{kept}...")
 }
 
+/// Returns the name of the constructor or the function of the given value when it exists.
 fn constructor_or_function_name(scope: &mut dyn Scope, value: Value) -> Option<String> {
     let source = if scope.kind(value) == ValueKind::Function {
         value

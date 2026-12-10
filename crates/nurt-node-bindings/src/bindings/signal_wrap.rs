@@ -42,6 +42,7 @@ struct SignalState {
     referenced: Cell<bool>,
 }
 
+/// Returns the signal state wrapped in the given value.
 fn state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<SignalState>> {
     let wrapped = scope.wrapped(this)?;
     wrapped

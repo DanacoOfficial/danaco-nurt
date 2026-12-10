@@ -52,6 +52,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Stores the implementation given as the first argument.
 fn set_implementation(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = call.arg(scope, 0);
     if scope.kind(function) != ValueKind::Function {

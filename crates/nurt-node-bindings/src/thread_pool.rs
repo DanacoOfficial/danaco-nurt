@@ -122,6 +122,7 @@ impl ThreadPool {
 }
 
 impl Drop for ThreadPool {
+    /// Closes the queue and joins the worker threads.
     fn drop(&mut self) {
         {
             let mut queue = lock(&self.shared.queue);
@@ -136,6 +137,7 @@ impl Drop for ThreadPool {
     }
 }
 
+/// Locks the mutex and returns the guard, also when the mutex is poisoned.
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,
@@ -143,6 +145,7 @@ fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     }
 }
 
+/// Takes jobs from the queue and runs them until the pool closes.
 fn worker(shared: &Shared, sink: &dyn CompletionSink) {
     loop {
         let job = {

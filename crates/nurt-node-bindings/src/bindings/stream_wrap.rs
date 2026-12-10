@@ -105,6 +105,7 @@ pub(crate) fn state_array(scope: &mut dyn Scope) -> JsResult<Value> {
     Ok(array)
 }
 
+/// Stores the given value at the given index of the shared state array.
 fn set_state(scope: &mut dyn Scope, index: usize, value: i32) -> JsResult<()> {
     let array = state_array(scope)?;
     scope.with_bytes(array, &mut |bytes: &mut [u8]| {
@@ -175,6 +176,7 @@ impl Endpoint {
         self.read(buffer).map(|count| (count, None))
     }
 
+    /// Duplicates the endpoint by cloning its underlying handle.
     fn try_clone(&self) -> std::io::Result<Endpoint> {
         Ok(match self {
             Endpoint::File(file) => Endpoint::File(file.try_clone()?),
@@ -187,6 +189,7 @@ impl Endpoint {
         })
     }
 
+    /// Reads bytes from the endpoint into the buffer and returns their number.
     fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Endpoint::File(file) => file.read(buffer),
@@ -200,6 +203,7 @@ impl Endpoint {
         }
     }
 
+    /// Writes the whole data to the endpoint.
     fn write_all(&mut self, data: &[u8]) -> std::io::Result<()> {
         match self {
             Endpoint::File(file) => {
@@ -224,6 +228,7 @@ impl Endpoint {
         }
     }
 
+    /// Shuts down the endpoint.
     fn shutdown(&mut self) {
         match self {
             Endpoint::Tcp(stream) => {
@@ -355,6 +360,7 @@ pub(crate) fn endpoint_of_fd(fd: i32) -> std::io::Result<Endpoint> {
     Ok(Endpoint::File(std::fs::File::from(owned)))
 }
 
+/// Delivers the read event to the target callback.
 fn post_event(scope: &mut dyn Scope, target: Persistent, event: ReadEvent) -> JsResult<()> {
     let Some(this) = scope.persistent_get(target) else {
         return Ok(());
@@ -405,6 +411,7 @@ fn emit(scope: &mut dyn Scope, this: Value, state: &StreamState, event: ReadEven
     Ok(())
 }
 
+/// Ensures that the stream has a handle that keeps the event loop alive.
 fn ensure_loop_handle(scope: &mut dyn Scope, state: &StreamState) -> JsResult<()> {
     let environment = Environment::from_scope(scope)?;
     let core = environment.loop_core();
@@ -426,6 +433,7 @@ fn ensure_loop_handle(scope: &mut dyn Scope, state: &StreamState) -> JsResult<()
     Ok(())
 }
 
+/// Releases the loop handle of the stream when it exists.
 fn stop_loop_handle(scope: &mut dyn Scope, state: &StreamState) -> JsResult<()> {
     if let Some(id) = state.loop_handle.get() {
         let environment = Environment::from_scope(scope)?;
@@ -488,6 +496,7 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
     }
 }
 
+/// Starts reading from the stream and delivering the data to the callback.
 fn read_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     if state.closed.get() {
@@ -516,6 +525,7 @@ fn read_start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Stops reading from the stream.
 fn read_stop(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     state.reading.set(false);
@@ -544,6 +554,7 @@ fn write_bytes(scope: &mut dyn Scope, state: &StreamState, data: &[u8], handle: 
     }
 }
 
+/// Returns the bytes of the given typed array or buffer view.
 fn view_bytes(scope: &mut dyn Scope, value: Value) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     scope
@@ -551,6 +562,7 @@ fn view_bytes(scope: &mut dyn Scope, value: Value) -> Option<Vec<u8>> {
         .then_some(out)
 }
 
+/// Encodes the given string value into bytes using the given encoding.
 fn string_bytes(scope: &mut dyn Scope, value: Value, encoding: EncodingId) -> JsResult<Vec<u8>> {
     let units = match scope.as_utf16(value) {
         Some(units) => units,
@@ -562,6 +574,7 @@ fn string_bytes(scope: &mut dyn Scope, value: Value, encoding: EncodingId) -> Js
     Ok(encode_units(&units, encoding))
 }
 
+/// Returns the encoding identifier for the given encoding name.
 fn encoding_named(name: &str) -> EncodingId {
     match name.to_ascii_lowercase().as_str() {
         "latin1" | "binary" | "ascii" => EncodingId::Latin1,
@@ -638,6 +651,7 @@ fn writev(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     write_bytes(scope, &state, &bytes, None)
 }
 
+/// Shuts down the writing side of the stream.
 fn shutdown(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     if let Some(endpoint) = state.endpoint.borrow_mut().as_mut() {
@@ -684,6 +698,7 @@ pub(crate) fn close_stream(scope: &mut dyn Scope, state: &StreamState, callback:
     Ok(())
 }
 
+/// Closes the stream.
 fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let callback = call.arg(scope, 0);
@@ -691,6 +706,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets whether the stream keeps the event loop alive.
 pub(crate) fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     state.referenced.set(referenced);

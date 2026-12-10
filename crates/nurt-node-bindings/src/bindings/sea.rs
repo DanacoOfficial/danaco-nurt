@@ -32,14 +32,17 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns false.
 fn answer_false(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(false))
 }
 
+/// Returns an empty array of asset keys.
 fn asset_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array()
 }
 
+/// Returns undefined because no asset is embedded.
 fn asset(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }

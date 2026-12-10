@@ -34,6 +34,7 @@ pub(crate) const UDP_REUSEADDR: u32 = 4;
 /// `flags` of a UDP bind: sockets of one user may share the address and port.
 pub(crate) const UDP_REUSEPORT: u32 = 8;
 
+/// Returns the last error of the operating system.
 fn last_error() -> io::Error {
     io::Error::last_os_error()
 }
@@ -478,6 +479,7 @@ pub(crate) fn adopt_udp(fd: RawFd) -> io::Result<std::net::UdpSocket> {
 mod tests {
     use super::*;
 
+    /// Covers the case: unix address of a path counts the terminator.
     #[test]
     fn unix_address_of_a_path_counts_the_terminator() {
         let (address, length) = unix_address("/tmp/a.sock").unwrap();
@@ -488,6 +490,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unix address of an abstract name has no terminator.
     #[test]
     fn unix_address_of_an_abstract_name_has_no_terminator() {
         let (_, length) = unix_address("\0abc").unwrap();
@@ -499,6 +502,7 @@ mod tests {
         assert!(unix_address("").is_err());
     }
 
+    /// Covers the case: addresses with zones parse.
     #[test]
     fn addresses_with_zones_parse() {
         assert_eq!(
@@ -513,6 +517,7 @@ mod tests {
         assert_eq!(parse_address("nonsense"), None);
     }
 
+    /// Covers the case: udp socket binds with reuse.
     #[test]
     fn udp_socket_binds_with_reuse() {
         let first = udp_socket(&"127.0.0.1:0".parse().unwrap(), UDP_REUSEADDR).unwrap();
@@ -521,6 +526,7 @@ mod tests {
         let _second = udp_socket(&address, UDP_REUSEADDR);
     }
 
+    /// Covers the case: source membership joins and leaves on loopback.
     #[cfg(any(target_os = "linux", target_os = "android"))]
     #[test]
     fn source_membership_joins_and_leaves_on_loopback() {
@@ -536,6 +542,7 @@ mod tests {
         assert!(source_membership(fd, false, source, group, interface).is_err());
     }
 
+    /// Covers the case: unix sockets listen and accept.
     #[test]
     fn unix_sockets_listen_and_accept() {
         let directory = tempfile::tempdir().unwrap();

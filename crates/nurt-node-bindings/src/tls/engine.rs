@@ -55,6 +55,7 @@ struct EngineHandle {
     session: RefCell<Session>,
 }
 
+/// Returns the engine handle wrapped in the given value.
 fn engine_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<EngineHandle>> {
     if !matches!(scope.kind(value), ValueKind::Object) {
         return Err(errors::invalid_this("TlsEngine"));
@@ -65,6 +66,7 @@ fn engine_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<EngineHandle>> 
         .ok_or_else(|| errors::invalid_this("TlsEngine"))
 }
 
+/// Constructs the engine from the context given as the first argument.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = call.arg(scope, 0);
     let Some(context) = context_of(scope, context)? else {
@@ -85,10 +87,12 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Returns the given flags as a number value.
 fn flags(scope: &mut dyn Scope, value: u32) -> JsResult<Value> {
     Ok(scope.number(f64::from(value)))
 }
 
+/// Parses the length-prefixed list of the application protocols.
 fn parse_alpn(bytes: &[u8]) -> Vec<Vec<u8>> {
     let mut protocols = Vec::new();
     let mut index = 0;
@@ -103,6 +107,7 @@ fn parse_alpn(bytes: &[u8]) -> Vec<Vec<u8>> {
     protocols
 }
 
+/// Sets the server name of the engine.
 fn set_servername(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let name = call.arg(scope, 0);
@@ -111,6 +116,7 @@ fn set_servername(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(scope.undefined())
 }
 
+/// Sets the application protocols offered by the engine.
 fn set_alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let value = call.arg(scope, 0);
@@ -119,6 +125,7 @@ fn set_alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the certificate verification mode of the engine.
 fn set_verify_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let request = call.arg(scope, 0);
@@ -127,6 +134,7 @@ fn set_verify_mode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.undefined())
 }
 
+/// Sets the context used after the server name is known.
 fn set_sni_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let value = call.arg(scope, 0);
@@ -136,6 +144,7 @@ fn set_sni_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.undefined())
 }
 
+/// Enables the certificate callback of the engine.
 fn enable_cert_cb(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     engine.session.borrow_mut().set_cert_callback(true);
@@ -200,12 +209,14 @@ fn keylog(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_from(&values)
 }
 
+/// Starts the handshake of the engine.
 fn start(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let result = engine.session.borrow_mut().start();
     flags(scope, result)
 }
 
+/// Feeds the bytes received from the peer to the engine.
 fn feed(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let value = call.arg(scope, 0);
@@ -214,12 +225,14 @@ fn feed(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     flags(scope, result)
 }
 
+/// Signals that the client hello callback has finished.
 fn hello_done(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let result = engine.session.borrow_mut().client_hello_done();
     flags(scope, result)
 }
 
+/// Writes the application data to the engine.
 fn write(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let value = call.arg(scope, 0);
@@ -228,12 +241,14 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Shuts down the engine.
 fn shutdown(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     engine.session.borrow_mut().shutdown();
     Ok(scope.undefined())
 }
 
+/// Returns the bytes that the engine has produced for the peer.
 fn output(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let bytes = engine.session.borrow_mut().take_output();
@@ -243,6 +258,7 @@ fn output(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     codec::make_buffer(scope, bytes)
 }
 
+/// Returns the plain data that the engine has decrypted.
 fn plain(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let bytes = engine.session.borrow_mut().take_plain();
@@ -252,6 +268,7 @@ fn plain(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_buffer_from_vec(bytes)
 }
 
+/// Builds the object that describes the problem with the given code and reason.
 fn problem_object(
     scope: &mut dyn Scope,
     code: &str,
@@ -265,6 +282,7 @@ fn problem_object(
     Ok(object)
 }
 
+/// Returns the object that describes the failure of the engine.
 fn failure(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let found = engine.session.borrow().failure().cloned();
@@ -274,6 +292,7 @@ fn failure(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the object that describes the certificate verification error.
 fn verify_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let found = engine.session.borrow().verify_failure();
@@ -283,6 +302,7 @@ fn verify_error(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the text as a string value, or null when it is absent.
 fn text_or_null(scope: &mut dyn Scope, text: Option<&str>) -> JsResult<Value> {
     match text {
         Some(text) => scope.string(text),
@@ -290,18 +310,21 @@ fn text_or_null(scope: &mut dyn Scope, text: Option<&str>) -> JsResult<Value> {
     }
 }
 
+/// Returns the server name of the engine.
 fn servername(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let name = engine.session.borrow().servername().map(str::to_owned);
     text_or_null(scope, name.as_deref())
 }
 
+/// Returns the negotiated protocol version.
 fn protocol(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let name = engine.session.borrow().protocol();
     text_or_null(scope, name)
 }
 
+/// Returns the negotiated cipher.
 fn cipher(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let names = engine.session.borrow().cipher();
@@ -333,6 +356,7 @@ fn ephemeral_key_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(object)
 }
 
+/// Returns the negotiated application protocol.
 fn alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let negotiated = engine.session.borrow().alpn_protocol();
@@ -419,6 +443,7 @@ fn export_keying_material(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     }
 }
 
+/// Returns whether the peer has presented a certificate.
 fn has_peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let present = !engine.session.borrow().peer_certificates().is_empty();
@@ -545,6 +570,7 @@ pub(crate) fn certificate_object(scope: &mut dyn Scope, info: &CertInfo) -> JsRe
     Ok(object)
 }
 
+/// Returns the certificate presented by the peer.
 fn peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let detailed = call.arg(scope, 0);
@@ -585,6 +611,7 @@ fn peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     }
 }
 
+/// Closes the engine.
 fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     engine.session.borrow_mut().close();

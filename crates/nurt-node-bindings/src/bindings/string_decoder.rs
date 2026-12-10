@@ -64,6 +64,7 @@ struct State {
 }
 
 impl State {
+    /// Reads the decoder state from the given bytes.
     fn read(bytes: &[u8]) -> State {
         let buffered = usize::from(bytes.get(BUFFERED).copied().unwrap_or(0)).min(4);
         State {
@@ -73,6 +74,7 @@ impl State {
         }
     }
 
+    /// Writes the decoder state into the given bytes.
     fn write(&self, bytes: &mut [u8]) {
         if bytes.len() < SIZE {
             return;
@@ -153,6 +155,7 @@ fn split(encoding: EncodingId, data: &[u8]) -> (usize, u8) {
     }
 }
 
+/// Returns the state buffer and the data chunk given as the arguments of the call.
 fn state_and_chunk(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<(Value, State)> {
     let state = call.arg(scope, 0);
     let mut raw = Vec::new();
@@ -163,6 +166,7 @@ fn state_and_chunk(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<(Valu
     Ok((state, State::read(&raw)))
 }
 
+/// Decodes the given chunk and returns the decoded string.
 fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (state_value, mut state) = state_and_chunk(scope, call)?;
     let chunk = call.arg(scope, 1);
@@ -185,6 +189,7 @@ fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     decode_bytes(scope, combined.get(..ready).unwrap_or_default(), encoding)
 }
 
+/// Flushes the buffered bytes of the decoder and returns the remaining string.
 fn flush(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (state_value, mut state) = state_and_chunk(scope, call)?;
     let encoding = EncodingId::from_number(f64::from(state.encoding));
@@ -208,6 +213,7 @@ fn flush(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 mod tests {
     use super::*;
 
+    /// Covers the case: incomplete utf8 characters are held.
     #[test]
     fn incomplete_utf8_characters_are_held() {
         assert_eq!(utf8_tail(b"a\xe2\x82"), (2, 1));
@@ -216,6 +222,7 @@ mod tests {
         assert_eq!(utf8_tail(b"a\xff"), (0, 0));
     }
 
+    /// Covers the case: utf16 and base64 hold their partial units.
     #[test]
     fn utf16_and_base64_hold_their_partial_units() {
         assert_eq!(split(EncodingId::Ucs2, &[0x61, 0x00, 0x62]), (2, 1));
@@ -224,6 +231,7 @@ mod tests {
         assert_eq!(split(EncodingId::Hex, b"abc"), (3, 0));
     }
 
+    /// Covers the case: the state round trips through its bytes.
     #[test]
     fn the_state_round_trips_through_its_bytes() {
         let state = State {

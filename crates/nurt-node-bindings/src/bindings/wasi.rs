@@ -100,30 +100,36 @@ fn errno_of(error: &std::io::Error) -> u32 {
     }
 }
 
+/// Converts the input and output result into a result with a WASI error code.
 fn io<T>(result: std::io::Result<T>) -> Result<T, u32> {
     result.map_err(|error| errno_of(&error))
 }
 
+/// Reads the 32-bit number at the given position of the memory.
 fn u32_at(memory: &[u8], position: u32) -> Result<u32, u32> {
     let start = position as usize;
     let bytes = memory.get(start..start + 4).and_then(<[u8]>::first_chunk::<4>).ok_or(EFAULT)?;
     Ok(u32::from_le_bytes(*bytes))
 }
 
+/// Writes the bytes at the given position of the memory.
 fn put(memory: &mut [u8], position: u32, bytes: &[u8]) -> Result<(), u32> {
     let start = position as usize;
     memory.get_mut(start..start + bytes.len()).ok_or(EFAULT)?.copy_from_slice(bytes);
     Ok(())
 }
 
+/// Writes the 32-bit number at the given position of the memory.
 fn put_u32(memory: &mut [u8], position: u32, value: u32) -> Result<(), u32> {
     put(memory, position, &value.to_le_bytes())
 }
 
+/// Writes the 64-bit number at the given position of the memory.
 fn put_u64(memory: &mut [u8], position: u32, value: u64) -> Result<(), u32> {
     put(memory, position, &value.to_le_bytes())
 }
 
+/// Returns the part of the memory that starts at the given position and has the given length.
 fn slice(memory: &[u8], position: u32, length: u32) -> Result<&[u8], u32> {
     let start = position as usize;
     memory.get(start..start + length as usize).ok_or(EFAULT)
@@ -139,10 +145,12 @@ fn vectors(memory: &[u8], list: u32, count: u32) -> Result<Vec<(u32, u32)>, u32>
     Ok(found)
 }
 
+/// Converts the given time into nanoseconds since the Unix epoch.
 fn nanoseconds(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH).map_or(0, |elapsed| u64::try_from(elapsed.as_nanos()).unwrap_or(u64::MAX))
 }
 
+/// Returns the WASI file type code of the given metadata.
 fn filetype(metadata: &std::fs::Metadata) -> u8 {
     let kind = metadata.file_type();
     if kind.is_dir() {
@@ -206,6 +214,7 @@ fn resolve(root: &Path, path: &str) -> Result<PathBuf, u32> {
     Ok(resolved)
 }
 
+/// Returns the host file for the given descriptor.
 #[cfg(unix)]
 fn host_file(fd: i32) -> std::io::Result<File> {
     use std::os::fd::BorrowedFd;
@@ -218,21 +227,25 @@ fn host_file(fd: i32) -> std::io::Result<File> {
     Ok(File::from(borrowed.try_clone_to_owned()?))
 }
 
+/// Returns an error because the platform does not support host descriptors.
 #[cfg(not(unix))]
 fn host_file(_fd: i32) -> std::io::Result<File> {
     Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
 }
 
 impl Wasi {
+    /// Returns the identifier of the guest memory when it is set.
     fn memory_id(&self) -> Result<usize, u32> {
         self.memory.get().ok_or(EINVAL)
     }
 
+    /// Runs the action on the guest memory.
     fn with_mem<R>(&self, action: impl FnOnce(&mut [u8]) -> Result<R, u32>) -> Result<R, u32> {
         let id = self.memory_id()?;
         with_memory(id, action).ok_or(EFAULT)?
     }
 
+    /// Adds the descriptor to the table and returns its number.
     fn add(&self, descriptor: Descriptor) -> u32 {
         let number = self.next.get();
         self.next.set(number + 1);
@@ -240,6 +253,7 @@ impl Wasi {
         number
     }
 
+    /// Returns the host path of the directory with the given descriptor number.
     fn directory(&self, fd: u32) -> Result<PathBuf, u32> {
         match self.descriptors.borrow().get(&fd) {
             Some(Descriptor::Directory { host, .. }) => Ok(host.clone()),
@@ -248,6 +262,7 @@ impl Wasi {
         }
     }
 
+    /// Reads the guest path stored at the given pointer and length of the memory.
     fn guest_path(&self, memory: &[u8], pointer: u32, length: u32) -> Result<String, u32> {
         String::from_utf8(slice(memory, pointer, length)?.to_vec()).map_err(|_| EINVAL)
     }
@@ -288,6 +303,7 @@ impl Wasi {
         }
     }
 
+    /// Reads up to the given number of bytes from the descriptor, optionally at the given position.
     fn read_some(&self, fd: u32, length: usize, position: Option<u64>) -> Result<Vec<u8>, u32> {
         let mut table = self.descriptors.borrow_mut();
         let mut buffer = vec![0_u8; length];
@@ -312,6 +328,7 @@ impl Wasi {
         Ok(buffer)
     }
 
+    /// Calls the WASI function with the given name and arguments.
     #[allow(clippy::cognitive_complexity, reason = "one table of the system calls")]
     fn call(&self, scope: &mut dyn Scope, name: &str, a: &[u64]) -> JsResult<u32> {
         let arg = |index: usize| a.get(index).copied().unwrap_or(0);
@@ -401,6 +418,7 @@ impl Wasi {
         })
     }
 
+    /// Writes the sizes of the given strings and their number into the memory.
     fn sizes(&self, items: &[String], count_at: u32, size_at: u32) -> Result<(), u32> {
         let size: usize = items.iter().map(|item| item.len() + 1).sum();
         self.with_mem(|memory| {
@@ -409,6 +427,7 @@ impl Wasi {
         })
     }
 
+    /// Writes the given strings and their pointers into the memory.
     fn strings(&self, items: &[String], pointers: u32, buffer: u32) -> Result<(), u32> {
         self.with_mem(|memory| {
             let mut cursor = buffer;
@@ -422,6 +441,7 @@ impl Wasi {
         })
     }
 
+    /// Writes the buffers of the list to the descriptor and stores the number of written bytes.
     fn fd_write(&self, fd: u32, list: u32, count: u32, positioned: bool, offset: u64, result: u32) -> Result<(), u32> {
         let (data, vectors) = self.with_mem(|memory| {
             let vectors = vectors(memory, list, count)?;
@@ -436,6 +456,7 @@ impl Wasi {
         self.with_mem(|memory| put_u32(memory, result, num_traits::AsPrimitive::<u32>::as_(written)))
     }
 
+    /// Reads from the descriptor into the buffers of the list and stores the number of read bytes.
     fn fd_read(&self, fd: u32, list: u32, count: u32, positioned: bool, offset: u64, result: u32) -> Result<(), u32> {
         let vectors = self.with_mem(|memory| vectors(memory, list, count))?;
         let total: usize = vectors.iter().map(|(_, length)| *length as usize).sum();
@@ -451,6 +472,7 @@ impl Wasi {
         })
     }
 
+    /// Moves the position of the descriptor and stores the new position.
     fn fd_seek(&self, fd: u32, offset: i64, whence: u32, result: u32) -> Result<(), u32> {
         let position = {
             let mut table = self.descriptors.borrow_mut();
@@ -470,6 +492,7 @@ impl Wasi {
         self.with_mem(|memory| put_u64(memory, result, position))
     }
 
+    /// Stores the status of the descriptor in the memory.
     fn fd_fdstat_get(&self, fd: u32, result: u32) -> Result<(), u32> {
         let table = self.descriptors.borrow();
         let kind = match table.get(&fd).ok_or(EBADF)? {
@@ -485,6 +508,7 @@ impl Wasi {
         self.with_mem(|memory| put(memory, result, &out))
     }
 
+    /// Stores the file status of the descriptor in the memory.
     fn fd_filestat_get(&self, fd: u32, result: u32) -> Result<(), u32> {
         let metadata = {
             let table = self.descriptors.borrow();
@@ -502,6 +526,7 @@ impl Wasi {
         self.with_mem(|memory| put(memory, result, &filestat(&metadata)))
     }
 
+    /// Stores the pre-opened directory information of the descriptor in the memory.
     fn fd_prestat_get(&self, fd: u32, result: u32) -> Result<(), u32> {
         let table = self.descriptors.borrow();
         match table.get(&fd) {
@@ -516,6 +541,7 @@ impl Wasi {
         }
     }
 
+    /// Stores the name of the pre-opened directory of the descriptor in the memory.
     fn fd_prestat_dir_name(&self, fd: u32, path: u32, length: u32) -> Result<(), u32> {
         let table = self.descriptors.borrow();
         match table.get(&fd) {
@@ -533,6 +559,7 @@ impl Wasi {
         }
     }
 
+    /// Stores the directory entries of the descriptor in the buffer, starting at the cookie.
     fn fd_readdir(&self, fd: u32, buffer: u32, length: u32, cookie: u64, result: u32) -> Result<(), u32> {
         let host = self.directory(fd)?;
         let mut names: Vec<(String, u8, u64)> = vec![(".".to_owned(), FILETYPE_DIRECTORY, 0), ("..".to_owned(), FILETYPE_DIRECTORY, 0)];
@@ -573,6 +600,7 @@ impl Wasi {
         })
     }
 
+    /// Opens the file at the path given in the arguments.
     fn path_open(&self, a: &[u64]) -> Result<(), u32> {
         let arg = |index: usize| a.get(index).copied().unwrap_or(0);
         let (dirfd, path_at, path_len, oflags, rights, fdflags, result) =
@@ -611,6 +639,7 @@ impl Wasi {
         self.with_mem(|memory| put_u32(memory, result, number))
     }
 
+    /// Stores the file status of the given path in the memory.
     fn path_filestat_get(&self, fd: u32, flags: u32, path_at: u32, path_len: u32, result: u32) -> Result<(), u32> {
         let root = self.directory(fd)?;
         let guest = self.with_mem(|memory| self.guest_path(memory, path_at, path_len))?;
@@ -620,6 +649,7 @@ impl Wasi {
         self.with_mem(|memory| put(memory, result, &filestat(&metadata)))
     }
 
+    /// Runs the simple path operation with the given name on the given path.
     fn path_simple(&self, name: &str, fd: u32, path_at: u32, path_len: u32) -> Result<(), u32> {
         let root = self.directory(fd)?;
         let guest = self.with_mem(|memory| self.guest_path(memory, path_at, path_len))?;
@@ -631,6 +661,7 @@ impl Wasi {
         })
     }
 
+    /// Renames the path given in the arguments.
     fn path_rename(&self, a: &[u64]) -> Result<(), u32> {
         let arg = |index: usize| num_traits::AsPrimitive::<u32>::as_(a.get(index).copied().unwrap_or(0));
         let from_root = self.directory(arg(0))?;
@@ -641,6 +672,7 @@ impl Wasi {
         io(std::fs::rename(resolve(&from_root, &from)?, resolve(&to_root, &to)?))
     }
 
+    /// Waits for the events given in the arguments and stores the ready events.
     fn poll_oneoff(&self, a: &[u64]) -> Result<(), u32> {
         let arg = |index: usize| num_traits::AsPrimitive::<u32>::as_(a.get(index).copied().unwrap_or(0));
         let (input, output, count, result) = (arg(0), arg(1), arg(2), arg(3));
@@ -686,6 +718,7 @@ impl Wasi {
     }
 }
 
+/// Returns the monotonic time in nanoseconds.
 fn nanoseconds_monotonic() -> u64 {
     use std::sync::OnceLock;
     use std::time::Instant;
@@ -743,6 +776,7 @@ const SYSCALLS: [(&str, u32); 46] = [
     ("sock_shutdown", 2),
 ];
 
+/// Converts the given array value into a vector of strings.
 fn strings_of(scope: &mut dyn Scope, list: Value) -> JsResult<Vec<String>> {
     let count = scope.array_length(list)?;
     let mut out = Vec::new();
@@ -753,6 +787,7 @@ fn strings_of(scope: &mut dyn Scope, list: Value) -> JsResult<Vec<String>> {
     Ok(out)
 }
 
+/// Converts the given value into an unsigned 64-bit number.
 fn argument_number(scope: &mut dyn Scope, value: Value) -> u64 {
     if let Some((number, _)) = scope.as_bigint_i64(value) {
         return num_traits::AsPrimitive::<u64>::as_(number);
@@ -760,6 +795,7 @@ fn argument_number(scope: &mut dyn Scope, value: Value) -> u64 {
     scope.as_number(value).map_or(0, |number| if number < 0.0 { num_traits::AsPrimitive::<u64>::as_(num_traits::AsPrimitive::<i64>::as_(number)) } else { num_traits::AsPrimitive::<u64>::as_(number) })
 }
 
+/// Constructs the WASI instance from the options given in the arguments.
 fn construct(scope: &mut dyn Scope, call: &nurt_js::CallInfo<'_>) -> JsResult<Value> {
     let args_list = call.arg(scope, 0);
     let env_list = call.arg(scope, 1);

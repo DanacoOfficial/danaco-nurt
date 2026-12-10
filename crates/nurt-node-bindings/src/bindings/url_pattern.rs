@@ -835,6 +835,7 @@ fn parse_with_base(input: &str, base: Option<&str>) -> Option<Url> {
     }
 }
 
+/// Returns the string held by the value, or none when the value is not a string.
 fn optional_string(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
     match scope.kind(value) {
         ValueKind::Undefined | ValueKind::Null => Ok(None),
@@ -943,6 +944,7 @@ fn canonicalize(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Canonicalizes the text of the given component kind for the optional scheme.
 fn canonicalize_text(kind: u32, value: &str, scheme: Option<&str>) -> Option<String> {
     match kind {
         KIND_PROTOCOL => {

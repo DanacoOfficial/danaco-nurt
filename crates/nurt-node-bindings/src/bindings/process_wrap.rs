@@ -77,6 +77,7 @@ struct ProcessState {
     target: Cell<Option<Persistent>>,
 }
 
+/// Constructs a process handle with a new process state.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.wrap(
         call.this,
@@ -90,6 +91,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Returns the process state wrapped in the given value.
 fn process_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ProcessState>> {
     scope
         .wrapped(value)?
@@ -97,6 +99,7 @@ fn process_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ProcessState>>
         .ok_or_else(|| crate::errors::invalid_this("Process"))
 }
 
+/// Converts the given array value into a vector of strings.
 fn strings_of(scope: &mut dyn Scope, array: Value) -> JsResult<Vec<String>> {
     if !scope.is_array(array) {
         return Ok(Vec::new());
@@ -420,6 +423,7 @@ fn attach_extra_stdio(scope: &mut dyn Scope, extra: ExtraStdio) -> JsResult<()> 
     not(unix),
     allow(dead_code, reason = "only Unix reports the signal that ended a child")
 )]
+/// Returns the name of the signal with the given number.
 pub(crate) fn signal_name(number: i32) -> String {
     let name = match number {
         1 => "SIGHUP",
@@ -450,6 +454,7 @@ pub(crate) fn exit_parts(status: std::process::ExitStatus) -> (i32, Option<Strin
     (status.code().unwrap_or(1), None)
 }
 
+/// Starts the child process described by the options given as the first argument.
 fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = process_of(scope, call.this)?;
     let file = call.arg(scope, 0);
@@ -526,6 +531,7 @@ fn spawn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Delivers the exit code and the signal name of a finished child process to the target.
 fn deliver_exit(scope: &mut dyn Scope, target: Persistent, code: i32, signal: Option<String>) -> JsResult<()> {
     let Some(this) = scope.persistent_get(target) else {
         return Ok(());
@@ -551,6 +557,7 @@ fn deliver_exit(scope: &mut dyn Scope, target: Persistent, code: i32, signal: Op
     Ok(())
 }
 
+/// Sends the signal given as the first argument to the child process.
 fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = process_of(scope, call.this)?;
     let signal = call.arg(scope, 0);
@@ -563,6 +570,7 @@ fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(f64::from(code)))
 }
 
+/// Closes the process handle.
 fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = process_of(scope, call.this)?;
     if let Some(id) = state.loop_handle.take() {
@@ -575,6 +583,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets whether the process handle keeps the event loop alive.
 fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) -> JsResult<Value> {
     let state = process_of(scope, call.this)?;
     state.referenced.set(referenced);
@@ -589,6 +598,7 @@ fn set_referenced(scope: &mut dyn Scope, call: &CallInfo<'_>, referenced: bool) 
     Ok(scope.undefined())
 }
 
+/// Returns the environment of the child process as an array of key and value pairs.
 fn get_env_pairs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let env = call.arg(scope, 0);
     if !matches!(scope.kind(env), ValueKind::Object) {
@@ -612,6 +622,7 @@ fn get_env_pairs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
 mod tests {
     use super::*;
 
+    /// Covers the case: programs that exist are kept.
     #[test]
     fn programs_that_exist_are_kept() {
         let (program, arguments) = resolve_program("git", &["git".to_owned(), "status".to_owned()]);
@@ -619,6 +630,7 @@ mod tests {
         assert_eq!(arguments, ["status"]);
     }
 
+    /// Covers the case: signals have names.
     #[test]
     fn signals_have_names() {
         assert_eq!(signal_name(15), "SIGTERM");

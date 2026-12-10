@@ -99,6 +99,7 @@ pub struct NodeFlags {
 }
 
 impl Default for NodeFlags {
+    /// Returns the default Node flags.
     fn default() -> NodeFlags {
         NodeFlags {
             unhandled_rejections: UnhandledRejections::Throw,

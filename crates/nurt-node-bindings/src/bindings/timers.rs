@@ -49,15 +49,18 @@ struct TimersState {
 }
 
 impl TimersState {
+    /// Returns the identifier of the timer handle when it exists.
     fn timer_handle(&self) -> Option<HandleId> {
         self.timer.get()
     }
 
+    /// Returns the loop time elapsed since the base time.
     fn now(&self) -> u64 {
         self.lp.update_time();
         self.lp.now().saturating_sub(self.base)
     }
 
+    /// Sets whether the pending immediate callbacks keep the event loop alive.
     fn set_immediate_ref(&self, referenced: bool) {
         let Some(idle) = self.idle.get() else {
             return;
@@ -69,6 +72,7 @@ impl TimersState {
         }
     }
 
+    /// Schedules the timer to fire after the given duration.
     fn schedule(&self, duration: u64) {
         if let Some(timer) = self.timer_handle() {
             self.lp.timer_start(timer, duration, 0);
@@ -76,6 +80,7 @@ impl TimersState {
     }
 }
 
+/// Returns the timers state stored in the host data.
 fn state(scope: &mut dyn Scope) -> JsResult<Rc<TimersState>> {
     scope
         .host_data_as::<TimersState>(STATE_KEY)
@@ -93,6 +98,7 @@ fn read_info(scope: &mut dyn Scope, handle: Persistent) -> Option<[u32; 3]> {
     read.then_some(words)
 }
 
+/// Runs the timer callback for the timers that are due.
 fn fire_timers(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()> {
     let callback = timers.process_timers.borrow().and_then(|handle| scope.persistent_get(handle));
     let Some(callback) = callback else {
@@ -129,6 +135,7 @@ fn fire_timers(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()> {
     Ok(())
 }
 
+/// Runs the pending immediate callbacks.
 fn check_immediates(scope: &mut dyn Scope, timers: &TimersState) -> JsResult<()> {
     let Some(info) = read_info(scope, timers.immediate_info) else {
         return Ok(());
@@ -189,6 +196,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     Ok(())
 }
 
+/// Sets up the timers with the callbacks given as the arguments.
 fn setup_timers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (immediate, timers_callback) = (call.arg(scope, 0), call.arg(scope, 1));
     for (name, value) in [("processImmediate", immediate), ("processTimers", timers_callback)] {
@@ -204,6 +212,7 @@ fn setup_timers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Schedules the timer to fire after the duration given as the first argument.
 fn schedule_timer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let duration_value = call.arg(scope, 0);
     let Some(duration) = scope.as_number(duration_value) else {
@@ -215,6 +224,7 @@ fn schedule_timer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(scope.undefined())
 }
 
+/// Sets whether the timer keeps the event loop alive.
 fn toggle_timer_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let flag = call.arg(scope, 0);
     let referenced = scope.to_boolean(flag);
@@ -229,6 +239,7 @@ fn toggle_timer_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     Ok(scope.undefined())
 }
 
+/// Sets whether the pending immediate callbacks keep the event loop alive.
 fn toggle_immediate_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let flag = call.arg(scope, 0);
     let referenced = scope.to_boolean(flag);
@@ -236,6 +247,7 @@ fn toggle_immediate_ref(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     Ok(scope.undefined())
 }
 
+/// Returns the current loop time in milliseconds.
 fn get_libuv_now(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let timers = state(scope)?;
     Ok(scope.number(timers.now() as f64))

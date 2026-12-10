@@ -48,6 +48,7 @@ struct SuiteEntry {
     suite: SupportedCipherSuite,
 }
 
+/// Returns the table of the supported cipher suites.
 fn suite_table() -> Vec<SuiteEntry> {
     use aws_lc_rs::cipher_suite as cs;
     let entry = |openssl, standard, tls13, suite| SuiteEntry {
@@ -215,6 +216,7 @@ fn default_trust() -> Trust {
 struct SingleCertificate(Option<Arc<CertifiedKey>>);
 
 impl ResolvesServerCert for SingleCertificate {
+    /// Returns the certificate key held by the resolver.
     fn resolve(&self, _hello: ClientHello<'_>) -> Option<Arc<CertifiedKey>> {
         self.0.clone()
     }
@@ -253,14 +255,17 @@ impl ContextData {
         }
     }
 
+    /// Returns the minimum protocol version.
     pub(crate) fn min_version(&self) -> u32 {
         self.min_version
     }
 
+    /// Returns the maximum protocol version.
     pub(crate) fn max_version(&self) -> u32 {
         self.max_version
     }
 
+    /// Sets the minimum and the maximum protocol version when given.
     pub(crate) fn set_versions(&mut self, min: Option<u32>, max: Option<u32>) {
         if let Some(min) = min {
             self.min_version = min;
@@ -270,14 +275,17 @@ impl ContextData {
         }
     }
 
+    /// Sets the option flags of the context.
     pub(crate) fn set_options(&mut self, options: u32) {
         self.options = options;
     }
 
+    /// Sets the list of the allowed cipher names.
     pub(crate) fn set_cipher_list(&mut self, list: &str) {
         self.cipher_list = Some(list.to_owned());
     }
 
+    /// Sets the list of the allowed TLS 1.3 cipher suites.
     pub(crate) fn set_cipher_suites(&mut self, list: &str) {
         self.cipher_suites = Some(list.to_owned());
     }
@@ -399,6 +407,7 @@ impl ContextData {
         Ok(Arc::new(provider))
     }
 
+    /// Returns the protocol versions allowed by the context.
     fn versions(&self) -> Result<Vec<&'static SupportedProtocolVersion>, OsslError> {
         let mut versions = Vec::new();
         if self.min_version <= TLS1_2_VERSION && self.max_version >= TLS1_2_VERSION {
@@ -478,6 +487,7 @@ impl ContextData {
     }
 }
 
+/// Converts the rustls error into an internal error.
 fn internal(error: rustls::Error) -> OsslError {
     OsslError {
         code: "ERR_SSL_INTERNAL_ERROR",

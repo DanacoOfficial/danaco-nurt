@@ -75,6 +75,7 @@ pub fn apply_file(path: &str) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns the position of the first character that is not blank, starting at the given position.
 fn skip_blank(chars: &[char], mut position: usize) -> usize {
     while matches!(chars.get(position), Some(' ' | '\t' | '\n')) {
         position += 1;
@@ -82,6 +83,7 @@ fn skip_blank(chars: &[char], mut position: usize) -> usize {
     position
 }
 
+/// Returns the position of the start of the next line, starting at the given position.
 fn skip_line(chars: &[char], mut position: usize) -> usize {
     while chars.get(position).is_some_and(|c| *c != '\n') {
         position += 1;
@@ -93,6 +95,7 @@ fn skip_line(chars: &[char], mut position: usize) -> usize {
     }
 }
 
+/// Parses the value that starts at the given position and returns it with the position after it.
 fn parse_value(chars: &[char], start: usize) -> (String, usize) {
     let mut position = start;
     while matches!(chars.get(position), Some(' ' | '\t')) {

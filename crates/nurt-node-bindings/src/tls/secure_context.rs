@@ -53,6 +53,7 @@ pub(crate) fn context_of(scope: &mut dyn Scope, value: Value) -> JsResult<Option
         .map(|handle| handle.data.clone()))
 }
 
+/// Returns the context wrapped in the receiver of the call.
 fn this_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<SharedContext> {
     context_of(scope, call.this)?.ok_or_else(|| errors::invalid_this("SecureContext"))
 }
@@ -79,18 +80,21 @@ pub(crate) fn bytes_arg(scope: &mut dyn Scope, value: Value, name: &str) -> JsRe
     ))
 }
 
+/// Constructs the secure context from the arguments of the call.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let data: SharedContext = Rc::new(RefCell::new(ContextData::new()));
     scope.wrap(call.this, Rc::new(ContextHandle { data }))?;
     Ok(call.this)
 }
 
+/// Converts the given value into a protocol version when it is a number.
 fn version_of(scope: &mut dyn Scope, value: Value) -> Option<u32> {
     scope
         .as_number(value)
         .map(num_traits::AsPrimitive::<u32>::as_)
 }
 
+/// Initializes the context with the protocol method given in the arguments.
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let protocol = call.arg(scope, 0);
@@ -113,6 +117,7 @@ fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the option flags of the context.
 fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -123,6 +128,7 @@ fn set_options(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the list of the allowed ciphers of the context.
 fn set_ciphers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -131,6 +137,7 @@ fn set_ciphers(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the list of the allowed TLS 1.3 cipher suites of the context.
 fn set_cipher_suites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -139,6 +146,7 @@ fn set_cipher_suites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Returns the minimum or the maximum protocol version of the context.
 fn get_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let version = if max {
@@ -149,6 +157,7 @@ fn get_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<
     Ok(scope.number(f64::from(version)))
 }
 
+/// Sets the minimum or the maximum protocol version of the context.
 fn set_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -161,6 +170,7 @@ fn set_proto(scope: &mut dyn Scope, call: &CallInfo<'_>, max: bool) -> JsResult<
     Ok(scope.undefined())
 }
 
+/// Adds the trusted certificate authority certificate to the context.
 fn add_ca_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -169,12 +179,14 @@ fn add_ca_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Adds the root certificates to the context.
 fn add_root_certs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     context.borrow_mut().add_default_roots();
     Ok(scope.undefined())
 }
 
+/// Sets the certificate chain of the context.
 fn set_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -183,6 +195,7 @@ fn set_cert(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Sets the private key of the context.
 fn set_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let context = this_context(scope, call)?;
     let value = call.arg(scope, 0);
@@ -212,18 +225,21 @@ fn load_pkcs12(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the session ticket keys of the context.
 fn ticket_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut keys = vec![0_u8; 48];
     getrandom::fill(&mut keys).ok();
     codec::make_buffer(scope, keys)
 }
 
+/// Returns the function that reports the named operation as unavailable.
 fn unavailable(name: &'static str) -> nurt_js::NativeFn {
     native_fn(move |_scope: &mut dyn Scope, _call: &CallInfo<'_>| {
         Err(errors::method_not_implemented(name))
     })
 }
 
+/// Accepts the call and returns without any effect.
 fn accepted(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }

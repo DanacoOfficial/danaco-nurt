@@ -121,14 +121,17 @@ pub(crate) fn remember_class(scope: &mut dyn Scope, class: Value) -> JsResult<()
     Ok(())
 }
 
+/// Returns the numeric code of the error with the given name.
 fn error_value(scope: &mut dyn Scope, name: &str) -> Value {
     scope.number(f64::from(uv::code_of_name(name).unwrap_or(uv::UV_UNKNOWN)))
 }
 
+/// Returns the given error code as a number value.
 fn code_value(scope: &mut dyn Scope, code: i32) -> Value {
     scope.number(f64::from(code))
 }
 
+/// Returns the numeric code of the error with the given name, or the unknown code.
 fn code_of(name: &str) -> i32 {
     uv::code_of_name(name).unwrap_or(uv::UV_UNKNOWN)
 }
@@ -168,6 +171,7 @@ pub(crate) fn bind(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(code_value(scope, status))
 }
 
+/// Binds the listener to the path and returns the error code.
 #[cfg(unix)]
 fn bind_path(local: &LocalState, stream: &StreamState, path: &str) -> i32 {
     if local.bound.borrow().is_some() {
@@ -188,6 +192,7 @@ fn bind_path(local: &LocalState, stream: &StreamState, path: &str) -> i32 {
     }
 }
 
+/// Binds the listener to the path and returns the error code.
 #[cfg(windows)]
 fn bind_path(local: &LocalState, _stream: &StreamState, path: &str) -> i32 {
     if local.bound.borrow().is_some() {
@@ -265,6 +270,7 @@ fn prepare_accepting(local: &LocalState, backlog: i32) -> Option<Result<Acceptin
     Some(prepared.map_err(|error| uv::from_io_error(&error)))
 }
 
+/// Prepares the listener for accepting connections with the given backlog.
 #[cfg(windows)]
 fn prepare_accepting(local: &LocalState, _backlog: i32) -> Option<Result<Accepting, i32>> {
     let mut bound = local.bound.borrow_mut();
@@ -280,6 +286,7 @@ struct Started {
     remote: LoopRemote,
 }
 
+/// Starts the listener thread and returns its state.
 fn begin_listener(scope: &mut dyn Scope, this: Value, local: &LocalState) -> JsResult<Started> {
     let core = Environment::from_scope(scope)?.loop_core().clone();
     let idle: HandleCallback = Rc::new(|_scope: &mut dyn Scope| Ok(()));
@@ -324,6 +331,7 @@ fn accept_loop(listener: Accepting, stop: &AtomicBool, remote: &LoopRemote, targ
     }
 }
 
+/// Accepts connections until the stop flag is set and posts each one to the loop.
 #[cfg(windows)]
 fn accept_loop(accepting: Accepting, stop: &AtomicBool, remote: &LoopRemote, target_id: u64) {
     let (name, mut next) = accepting;
@@ -376,6 +384,7 @@ fn attach_stream(state: &StreamState, stream: Stream) {
     *state.endpoint.borrow_mut() = Some(Endpoint::Unix(stream));
 }
 
+/// Attaches the accepted stream to the endpoint of the stream state.
 #[cfg(windows)]
 fn attach_stream(state: &StreamState, stream: Stream) {
     *state.endpoint.borrow_mut() = Some(Endpoint::Pipe(Arc::new(stream)));
@@ -448,6 +457,7 @@ fn connect_work(local: Option<&LocalState>, path: String) -> WorkFn {
     })
 }
 
+/// Returns the work that connects to the path.
 #[cfg(windows)]
 fn connect_work(_local: Option<&LocalState>, path: String) -> WorkFn {
     Box::new(move || -> WorkOutput {
@@ -525,6 +535,7 @@ pub(crate) fn fchmod(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(code_value(scope, status))
 }
 
+/// Changes the permissions of the socket file to the given mode and returns the error code.
 #[cfg(unix)]
 fn change_mode(local: &LocalState, mode: i32) -> i32 {
     use std::os::unix::fs::PermissionsExt;
@@ -556,6 +567,7 @@ fn change_mode(local: &LocalState, mode: i32) -> i32 {
     }
 }
 
+/// Returns the code of the error that reports an unsupported operation.
 #[cfg(windows)]
 fn change_mode(_local: &LocalState, _mode: i32) -> i32 {
     code_of("ENOTSUP")

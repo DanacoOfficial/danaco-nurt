@@ -111,12 +111,14 @@ fn dlopen(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the process state stored in the host data.
 fn state(scope: &mut dyn Scope) -> JsResult<Rc<ProcessState>> {
     scope
         .host_data_as::<ProcessState>(STATE_KEY)
         .ok_or_else(|| errors::invalid_state("the process_methods binding is not registered"))
 }
 
+/// Writes the given numbers into the target typed array.
 fn write_f64s(scope: &mut dyn Scope, target: Value, values: &[f64]) -> JsResult<()> {
     let mut written = false;
     let wrote = scope.with_bytes(target, &mut |bytes| {
@@ -128,6 +130,7 @@ fn write_f64s(scope: &mut dyn Scope, target: Value, values: &[f64]) -> JsResult<
     if wrote && written { Ok(()) } else { Err(errors::invalid_arg_type(scope, "array", &["Float64Array"], target)) }
 }
 
+/// Returns the high-resolution time as seconds and nanoseconds.
 fn hrtime_fn(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let ns = hrtime_ns();
     let seconds = ns / 1_000_000_000;
@@ -145,6 +148,7 @@ fn hrtime_fn(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the high-resolution time in nanoseconds as a big integer.
 fn hrtime_bigint(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let ns = hrtime_ns();
     let handle = state(scope)?.hrtime;
@@ -159,6 +163,7 @@ fn hrtime_bigint(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value>
     Ok(scope.undefined())
 }
 
+/// Returns the current working directory of the process.
 fn cwd(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     match std::env::current_dir() {
         Ok(path) => scope.string(&path.to_string_lossy()),
@@ -166,6 +171,7 @@ fn cwd(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Changes the current working directory to the path given as the first argument.
 fn chdir(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let Some(directory) = scope.as_string(argument) else {
@@ -187,6 +193,7 @@ fn chdir(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the current file creation mask and sets a new one when the argument is given.
 fn umask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let requested = match scope.kind(argument) {
@@ -204,6 +211,7 @@ fn umask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(f64::from(old)))
 }
 
+/// Fills the target array with the memory usage of the process.
 fn memory_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let heap = scope
@@ -215,10 +223,12 @@ fn memory_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the resident set size of the process in bytes.
 fn rss(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(sys::rss_bytes() as f64))
 }
 
+/// Fills the target array with the processor usage of the process.
 fn cpu_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let usage = sys::resource_usage();
@@ -226,16 +236,19 @@ fn cpu_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Fills the target array with the resource usage of the process.
 fn resource_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     write_f64s(scope, target, &sys::resource_usage())?;
     Ok(scope.undefined())
 }
 
+/// Returns the process uptime in seconds.
 fn uptime(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(process_uptime_seconds()))
 }
 
+/// Converts the given value into an exit code.
 fn exit_code_of(scope: &mut dyn Scope, value: Value) -> i32 {
     match scope.kind(value) {
         ValueKind::Number => scope.as_number(value).map(|number| num_traits::AsPrimitive::<i32>::as_(num_traits::AsPrimitive::<i64>::as_(number))).unwrap_or(0),
@@ -243,6 +256,7 @@ fn exit_code_of(scope: &mut dyn Scope, value: Value) -> i32 {
     }
 }
 
+/// Terminates the process with the exit code given as the first argument.
 fn really_exit(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let code = exit_code_of(scope, argument);
@@ -256,6 +270,7 @@ fn really_exit(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Err(environment.request_exit(code))
 }
 
+/// Sends the signal given as the second argument to the process given as the first argument.
 fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (pid_value, signal_value) = (call.arg(scope, 0), call.arg(scope, 1));
     let (Some(pid), Some(signal)) = (scope.as_number(pid_value), scope.as_number(signal_value)) else {
@@ -265,10 +280,12 @@ fn kill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(f64::from(code)))
 }
 
+/// Aborts the process immediately.
 fn abort(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     std::process::abort()
 }
 
+/// Writes the text given as the first argument to the standard error stream.
 fn raw_debug(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let text = scope.to_rust_string(argument)?;
@@ -277,14 +294,17 @@ fn raw_debug(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the amount of available memory in bytes.
 fn available_memory(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(sys::available_memory() as f64))
 }
 
+/// Returns the memory limit imposed on the process.
 fn constrained_memory(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Loads environment variables from the file given as the first argument.
 fn load_env_file(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let argument = call.arg(scope, 0);
     let path = match scope.kind(argument) {
@@ -307,6 +327,7 @@ fn load_env_file(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> 
     Ok(scope.undefined())
 }
 
+/// Patches the process object with the values of the running process.
 fn patch_process_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let process = call.arg(scope, 0);
     let environment = Environment::from_scope(scope)?;
@@ -331,6 +352,7 @@ fn patch_process_object(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     Ok(scope.undefined())
 }
 
+/// Converts the given strings into an array value.
 fn string_array(scope: &mut dyn Scope, items: &[String]) -> JsResult<Value> {
     let mut values = Vec::with_capacity(items.len());
     for item in items {
@@ -339,10 +361,12 @@ fn string_array(scope: &mut dyn Scope, items: &[String]) -> JsResult<Value> {
     scope.new_array_from(&values)
 }
 
+/// Converts the given value into an environment variable name.
 fn env_key(scope: &mut dyn Scope, value: Value) -> Option<OsString> {
     scope.as_string(value).map(OsString::from)
 }
 
+/// Returns the value of the environment variable with the given name.
 fn env_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (target, key_value) = (call.arg(scope, 0), call.arg(scope, 1));
     if let Some(key) = env_key(scope, key_value)
@@ -355,6 +379,7 @@ fn env_get(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.call(getter, reflect, &[target, key_value])
 }
 
+/// Sets the environment variable with the given name to the given value.
 fn env_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let (key_value, value) = (call.arg(scope, 1), call.arg(scope, 2));
     let Some(key) = env_key(scope, key_value) else {
@@ -372,12 +397,14 @@ fn env_set(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(true))
 }
 
+/// Returns whether the environment variable with the given name exists.
 fn env_has(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key_value = call.arg(scope, 1);
     let present = env_key(scope, key_value).is_some_and(|key| std::env::var_os(key).is_some());
     Ok(scope.boolean(present))
 }
 
+/// Deletes the environment variable with the given name.
 fn env_delete(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key_value = call.arg(scope, 1);
     if let Some(key) = env_key(scope, key_value)
@@ -387,6 +414,7 @@ fn env_delete(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(true))
 }
 
+/// Returns the names of all environment variables.
 fn env_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let mut values = Vec::new();
     for (key, _) in std::env::vars_os() {
@@ -399,6 +427,7 @@ fn env_keys(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_from(&values)
 }
 
+/// Returns the property descriptor of the environment variable with the given name.
 fn env_descriptor(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let key_value = call.arg(scope, 1);
     let Some(key) = env_key(scope, key_value) else {
@@ -416,6 +445,7 @@ fn env_descriptor(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(descriptor)
 }
 
+/// Defines an environment variable from the given property descriptor.
 fn env_define(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let descriptor = call.arg(scope, 2);
     let value = scope.get_named(descriptor, "value")?;
@@ -425,6 +455,7 @@ fn env_define(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     env_set(scope, &forwarded)
 }
 
+/// Creates the object that exposes the environment variables.
 fn create_env(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let handler = scope.new_object()?;
     scope.set_method(handler, "get", 3, env_get)?;

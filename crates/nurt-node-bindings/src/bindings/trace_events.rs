@@ -47,18 +47,22 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Accepts the call and returns undefined without any effect.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Accepts the call on a member and returns undefined without any effect.
 fn ignore_member(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns false.
 fn answer_false(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(false))
 }
 
+/// Returns the buffer that holds the state of the trace categories.
 fn category_buffer(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = scope.new_array_buffer(1)?;
     scope.new_typed_array(TypedArrayKind::Uint8, buffer, 0, 1)

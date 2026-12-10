@@ -28,6 +28,7 @@ pub(crate) struct OsslError {
 }
 
 impl OsslError {
+    /// Creates the error with the given code and message.
     pub(crate) fn new(code: &'static str, message: &str) -> OsslError {
         OsslError {
             code,
