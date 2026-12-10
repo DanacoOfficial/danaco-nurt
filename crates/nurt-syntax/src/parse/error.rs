@@ -691,10 +691,7 @@ pub(crate) fn unclosed_before_as(p: &Parser<'_>, open: &Token) -> Option<SyntaxE
     if !rest.starts_with('(') {
         return None;
     }
-    let (at, _) = rest.match_indices(" as ").find(|(at, _)| {
-        let before = &rest[..*at];
-        before.matches('(').count() == before.matches(')').count() + 1
-    })?;
+    let at = as_with_one_open(rest)?;
     let end = open.range.start + rest[..at].trim_end().len();
     let message = "`(` of the source of `each` is not closed before `as`: close it with `)`";
     Some(
@@ -702,6 +699,34 @@ pub(crate) fn unclosed_before_as(p: &Parser<'_>, open: &Token) -> Option<SyntaxE
             .with_expected(["`)`"])
             .with_fix(edit(text, &(end..end), ")")),
     )
+}
+
+/// Byte offset in `rest` of the first ` as ` that lies outside a text literal
+/// while exactly the first parenthesis of `rest` is open; parentheses inside
+/// text literals do not count.
+fn as_with_one_open(rest: &str) -> Option<usize> {
+    let mut depth = 0_usize;
+    let mut in_text = false;
+    let mut escaped = false;
+    for (at, ch) in rest.char_indices() {
+        if in_text {
+            match (escaped, ch) {
+                (true, _) => escaped = false,
+                (false, '\\') => escaped = true,
+                (false, '"') => in_text = false,
+                _ => {}
+            }
+            continue;
+        }
+        match ch {
+            '"' => in_text = true,
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ' ' if depth == 1 && rest[at..].starts_with(" as ") => return Some(at),
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Error for `name :` with whitespace before the colon; `range` covers the
@@ -770,6 +795,17 @@ mod tests {
     fn keeps_neighbours_apart_when_removing_a_separator() {
         assert_eq!(remove_separator("a, b", &(1..2)), "a b");
         assert_eq!(remove_separator("a,b", &(1..2)), "a b");
+    }
+
+    /// ` as ` and parentheses inside a text literal are not counted; the
+    /// first ` as ` with only the first parenthesis open is found.
+    #[test]
+    fn finds_as_outside_text_literals() {
+        assert_eq!(as_with_one_open("(find \"/a\" as f"), Some(10));
+        assert_eq!(as_with_one_open("(find \"/a as b\" as f"), Some(15));
+        assert_eq!(as_with_one_open("(find \"/a ( as b\") as f"), None);
+        assert_eq!(as_with_one_open("(find \"/a\\\" as b\" as f"), Some(17));
+        assert_eq!(as_with_one_open("(f (g) as h"), Some(6));
     }
 }
 
