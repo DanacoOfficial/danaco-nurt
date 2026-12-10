@@ -19,7 +19,8 @@
 //! | Method | Use |
 //! |---|---|
 //! | `new TlsEngine(context, isServer)` | a session over a native `SecureContext` |
-//! | `setServername`, `setAlpn`, `setVerifyMode`, `setSniContext`, `enableCertCb` | configuration before the handshake |
+//! | `setServername`, `setAlpn`, `setVerifyMode`, `setSniContext`, `enableCertCb`, `enableAlpnCb` | configuration before the handshake |
+//! | `clientAlpn()`, `selectAlpn(offset)` | the protocols a ClientHello offers (a `Buffer` in the wire form, or `null`) and the choice of the `ALPNCallback`, by the offset of the protocol, or a negative number to reject all |
 //! | `start()` | starts a client; returns the flags |
 //! | `feed(bytes)`, `helloDone()` | advance the session; return the flags |
 //! | `write(bytes)`, `shutdown()` | application data and `close_notify` |
@@ -138,6 +139,42 @@ fn set_sni_context(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
 fn enable_cert_cb(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     engine.session.borrow_mut().set_cert_callback(true);
+    Ok(scope.undefined())
+}
+
+/// `enableAlpnCb()`: makes a server stop at a ClientHello that offers
+/// protocols, so that `clientAlpn()` and `selectAlpn(offset)` choose one.
+fn enable_alpn_cb(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    engine.session.borrow_mut().set_alpn_callback(true);
+    Ok(scope.undefined())
+}
+
+/// `clientAlpn()`: the protocols of the ClientHello in the wire form of the
+/// extension, as a `Buffer`, or `null` when the client offered none.
+fn client_alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let wire = engine.session.borrow().client_alpn_wire();
+    match wire {
+        Some(bytes) => codec::make_buffer(scope, bytes),
+        None => Ok(scope.null()),
+    }
+}
+
+/// Returns the offset in the wire form of the offered protocols that a number
+/// of the script names, or `None` for a negative number, a fraction and a
+/// number that no extension of a ClientHello can reach.
+fn alpn_offset(number: f64) -> Option<usize> {
+    format!("{number}").parse::<u16>().ok().map(usize::from)
+}
+
+/// `selectAlpn(offset)`: accepts the offered protocol that starts at `offset`
+/// of the wire form; a negative or an unknown offset rejects all of them.
+fn select_alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let value = call.arg(scope, 0);
+    let offset = alpn_offset(scope.to_number(value)?);
+    engine.session.borrow_mut().select_alpn(offset);
     Ok(scope.undefined())
 }
 
@@ -556,12 +593,15 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 /// Defines `TlsEngine` and the flag constants on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
-    let methods: [(&str, nurt_js::NativeFn); 25] = [
+    let methods: [(&str, nurt_js::NativeFn); 28] = [
         ("setServername", native_fn(set_servername)),
         ("setAlpn", native_fn(set_alpn)),
         ("setVerifyMode", native_fn(set_verify_mode)),
         ("setSniContext", native_fn(set_sni_context)),
         ("enableCertCb", native_fn(enable_cert_cb)),
+        ("enableAlpnCb", native_fn(enable_alpn_cb)),
+        ("clientAlpn", native_fn(client_alpn)),
+        ("selectAlpn", native_fn(select_alpn)),
         ("enableKeylog", native_fn(enable_keylog)),
         ("keylog", native_fn(keylog)),
         ("start", native_fn(start)),

@@ -22,6 +22,12 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: the `ALPNCallback` option of `tls.createServer` works: the server
+  calls it with the `servername` and the protocols that the client offered and
+  accepts the protocol that it returns; `undefined` rejects the handshake with
+  the alert `no_application_protocol`, and a protocol that is not offered throws
+  `ERR_TLS_ALPN_CALLBACK_INVALID_RESULT` in the socket. The callback is not
+  called for a client that offers no protocol.
 - Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
   a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
   descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
