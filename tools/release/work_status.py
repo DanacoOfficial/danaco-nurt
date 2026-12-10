@@ -55,7 +55,6 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -401,11 +400,11 @@ def main() -> int:
         return code
     updated = head + START + new_region + END + tail
     if updated != text:
-        handle, temporary = tempfile.mkstemp(dir=options.list.parent, prefix=".work-status-", suffix=".md")
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+        # Rewrite in place: a replaced file gets a new inode, and a viewer that
+        # watches the open file stops seeing the refreshes after the first one.
+        with options.list.open("r+", encoding="utf-8") as stream:
             stream.write(updated)
-        os.chmod(temporary, options.list.stat().st_mode & 0o777)
-        os.replace(temporary, options.list)
+            stream.truncate()
     return code
 
 
