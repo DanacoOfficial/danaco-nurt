@@ -32,6 +32,7 @@ use crate::iface::{EntryKind, StoredEntry};
 use crate::store::DirStore;
 
 mod causes;
+mod reuse;
 mod selection;
 
 const SHAPE: Shape = Shape {

@@ -94,6 +94,7 @@ fn request(ctx: &ExecCtx, args: &BoundArgs) -> Result<Request> {
         modes: Modes {
             affected: args::flag(args, "affected")?,
             affected_since: args::text(args, "affected_since")?,
+            cache: args::flag(args, "cache")?,
         },
     })
 }
@@ -105,7 +106,8 @@ impl EffectStage for TestRun {
         _input: StageInput<'a>,
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
-        let prepared = launch::with_selection(ctx, launch::prepare(request(ctx, args)?)?)?;
+        let prepared = launch::prepare(request(ctx, args)?)?;
+        let prepared = launch::with_reuse(ctx, launch::with_selection(ctx, prepared)?)?;
         Ok(launch::preview(ctx, &prepared))
     }
 

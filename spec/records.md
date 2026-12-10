@@ -1038,6 +1038,7 @@ Test run.
 | `causes` | list<object [`TestCause`](#testcause)> | no | Causes of the failed tests and errors, with their counts, at most 20; only when more tests failed than the command shows in detail. |
 | `causes_more` | int | no | Number of causes left out of `causes`. |
 | `selection` | object [`TestSelection`](#testselection) | no | Packages whose tests the run executed, when `affected` chose them or asked to. |
+| `reused_from` | text | no | Earlier run whose result answers this call, when `cache` reused it and started no tests. |
 
 ### test_result
 

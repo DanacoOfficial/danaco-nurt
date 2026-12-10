@@ -59,6 +59,10 @@ their own version numbers, described in the specification.
   the file did not change, so the caller does not carry etags. A call without a
   session, and a version that left the cache, give the text with
   `since_missing: true`.
+- `test.run cache: true` returns a stored run that passed for the same code
+  (`fingerprint`), directory, command, targets and filter instead of running
+  the tests again, with the field `reused_from` that names that run. Failed
+  runs, runs with coverage, reruns and truncated fingerprints are never reused.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was

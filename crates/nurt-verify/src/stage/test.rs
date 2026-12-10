@@ -30,6 +30,8 @@ mod launch;
 mod list;
 mod output;
 mod run;
+mod request;
+mod reuse;
 mod run_spec;
 mod selection;
 mod show;

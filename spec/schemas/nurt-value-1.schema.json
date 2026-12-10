@@ -9898,6 +9898,13 @@
             }
           ],
           "description": "Packages whose tests the run executed, when `affected` chose them\nor asked to."
+        },
+        "reused_from": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Earlier run whose result answers this call, when `cache` reused it\nand started no tests."
         }
       },
       "required": [

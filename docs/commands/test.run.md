@@ -89,6 +89,19 @@ run) and, for `all`, `reason`: `framework_unsupported`, `not_a_repository`,
 the choice and the command and starts no test. An `affected_since` that is not
 a revision fails with `E_INVALID_VALUE`.
 
+With `cache: true` a stored run answers the call without starting the tests
+when it passed for the same code and the same command: its `fingerprint`, its
+directory, its command, its `targets` and its `filter` equal those of the
+call. The answer is the header of the stored run with the field `reused_from`
+(the identifier of that run) and its results, shaped by `failures` and
+`message_lines`; nothing is stored again and the history of times does not
+change. A run that did not pass, a run with `coverage`, a rerun of failed
+tests, a run repeated more than once and a run whose fingerprint covers only
+part of the files are never reused. The environment and the versions of the
+tools are not part of the key, so `cache` is for tests that depend on the
+tracked files only. Without a match the tests run as without `cache`. A
+preview shows `reused_from` and starts nothing when a run fits.
+
 The `fingerprint` of the header is `sha256:` and the digest of the sorted list
 of file paths and content hashes. In a git repository the files are the
 tracked files and the changed untracked files; otherwise they are the files
@@ -163,6 +176,7 @@ has no `progress_line`.
 | `coverage_file` | `path` | none | Coverage report in LCOV, Cobertura or Go format produced by the tests; detected from the framework when omitted. |
 | `affected` | `bool` | `false` | Run only the tests of the Cargo packages that the files changed in the repository affect, and of the packages that depend on them; all the tests run when the choice is not certain. |
 | `affected_since` | `text` | HEAD, with the untracked files | Revision the changed files are counted from, with affected. |
+| `cache` | `bool` | `false` | Return a stored run that passed for the same code and command instead of running the tests again; for tests that depend on the tracked files only. |
 | `timeout` | `duration` | `30m` | Time limit of the test run. |
 | `wait` | `duration` | `3s` | Time to wait before the run continues in the background as a job. |
 | `slowest` | `int` | `0` | Number of slowest tests reported. |

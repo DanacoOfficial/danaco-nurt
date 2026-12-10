@@ -1031,6 +1031,7 @@ Przebieg testów.
 | `causes` | list<object [`TestCause`](#testcause)> | nie | Przyczyny testów zakończonych niepowodzeniem lub błędem wraz z liczbami, co najwyżej 20; tylko gdy niepowodzeń było więcej, niż polecenie pokazuje ze szczegółami. |
 | `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
 | `selection` | object [`TestSelection`](#testselection) | nie | Pakiety, których testy uruchomił przebieg, gdy `affected` je dobrał albo o to poproszono. |
+| `reused_from` | text | nie | Wcześniejszy przebieg, którego wynik odpowiada na to wywołanie, gdy `cache` go użył i nie uruchomiono testów. |
 
 ### test_result {#testresult}
 

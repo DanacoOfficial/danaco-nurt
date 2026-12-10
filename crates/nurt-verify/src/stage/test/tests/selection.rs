@@ -34,7 +34,7 @@ fn request(dir: &Path, framework: Framework, affected: bool) -> Request {
         retry_of: None,
         modes: Modes {
             affected,
-            affected_since: None,
+            ..Modes::default()
         },
     }
 }

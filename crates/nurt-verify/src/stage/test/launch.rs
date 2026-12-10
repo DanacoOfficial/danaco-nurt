@@ -17,19 +17,19 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Result};
-use nurt_contracts::record::{FieldValue, Job, TestResult};
+use nurt_contracts::record::{FieldValue, Job};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
     EffectOutcome, EffectPlan, Event, ExecCtx, LogEvent, LogLevel, RecordStream, StageOutput,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_proc::{ToolOutcome, ToolResult, ToolRun, run_tool};
-use serde::{Deserialize, Serialize};
 
 use super::args::TOOL_KIND;
 use super::finish;
+pub(super) use super::request::{Modes, Prepared, Request, Shape, with_reuse, with_selection};
 pub(super) use super::run_spec::RunSpec;
-use super::selection::{Chosen, choose};
+use super::selection::Chosen;
 use crate::fingerprint;
 use crate::iface::{EntryKind, verify_store};
 use crate::test::command::plan as build_command;
@@ -46,64 +46,6 @@ const QUIET_ENV: [(&str, &str); 2] = [("CI", "1"), ("NO_COLOR", "1")];
 /// Source of log events of the test commands.
 const LOG_SOURCE: &str = "test";
 
-/// What a run needs, gathered from the arguments.
-#[derive(Debug, Clone)]
-pub(super) struct Request {
-    pub(super) dir: PathBuf,
-    /// `None` detects the framework from the project.
-    pub(super) framework: Option<Framework>,
-    pub(super) targets: Vec<String>,
-    pub(super) filter: Option<String>,
-    pub(super) bail: bool,
-    /// Results to run again.
-    pub(super) only: Vec<TestResult>,
-    pub(super) command: Option<Vec<String>>,
-    pub(super) coverage: bool,
-    pub(super) coverage_file: Option<PathBuf>,
-    pub(super) timeout: Duration,
-    pub(super) wait: Option<Duration>,
-    pub(super) shape: Shape,
-    pub(super) retry_of: Option<String>,
-    /// Options that choose what runs.
-    pub(super) modes: Modes,
-}
-
-/// Options of a run that choose what runs.
-#[derive(Debug, Clone, Default)]
-pub(super) struct Modes {
-    /// Runs the tests of the packages that the changed files affect.
-    pub(super) affected: bool,
-    /// Revision the changed files are counted from; `None` is `HEAD`.
-    pub(super) affected_since: Option<String>,
-}
-
-/// How much of a run is shown in the output.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub(super) struct Shape {
-    pub(super) failures: usize,
-    pub(super) message_lines: usize,
-    pub(super) slowest: usize,
-}
-
-/// Request after the framework was chosen.
-#[derive(Debug, Clone)]
-pub(super) struct Prepared {
-    pub(super) request: Request,
-    pub(super) framework: Framework,
-    /// Packages chosen for a run that asked for `affected`.
-    pub(super) selection: Option<Chosen>,
-}
-
-/// Adds the choice of the affected packages to a prepared run that asked for
-/// it.
-///
-/// # Errors
-///
-/// Fails with `E_INVALID_VALUE` when `affected_since` is not a revision.
-pub(super) fn with_selection(ctx: &ExecCtx, mut prepared: Prepared) -> Result<Prepared> {
-    prepared.selection = choose(ctx, &prepared)?;
-    Ok(prepared)
-}
 
 /// Chooses the framework and checks that the run can start.
 ///
@@ -135,6 +77,7 @@ pub(super) fn prepare(request: Request) -> Result<Prepared> {
         request,
         framework,
         selection: None,
+        reuse: None,
     })
 }
 
@@ -202,7 +145,7 @@ fn is_script_runner(framework: Framework) -> bool {
 }
 
 /// Command of the run and the files it writes.
-fn command_for(ctx: &ExecCtx, prepared: &Prepared, run_id: &str) -> CommandPlan {
+pub(super) fn command_for(ctx: &ExecCtx, prepared: &Prepared, run_id: &str) -> CommandPlan {
     let request = &prepared.request;
     let reports = reports_dir(ctx);
     let framework = prepared.framework;
@@ -268,6 +211,10 @@ pub(super) fn preview(ctx: &ExecCtx, prepared: &Prepared) -> EffectPlan {
         .and_then(|chosen| chosen.record().to_field());
     let record = match selection {
         Some(selection) => record.with("selection", selection),
+        None => record,
+    };
+    let record = match &prepared.reuse {
+        Some(reuse) => record.with("reused_from", Value::Text(reuse.id.clone())),
         None => record,
     };
     let mut plan = EffectPlan::new();
@@ -362,8 +309,12 @@ pub(super) fn start(
     })
 }
 
-/// Starts the run and, when it ends within the waiting time, finishes it.
+/// Starts the run and, when it ends within the waiting time, finishes it; a
+/// run that has a stored run to reuse starts nothing.
 pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
+    if let Some(reuse) = prepared.reuse {
+        return Ok(reuse.into_outcome());
+    }
     match start(ctx, &prepared, prepared.request.wait, None)? {
         Started::Finished(spec, result) => {
             let finished = finish::finish(ctx, &spec, &result)?;

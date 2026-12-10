@@ -4036,6 +4036,9 @@ record_struct! {
         /// Packages whose tests the run executed, when `affected` chose them
         /// or asked to.
         selection: Option<TestSelection>,
+        /// Earlier run whose result answers this call, when `cache` reused it
+        /// and started no tests.
+        reused_from: Option<String>,
     }
 }
 

@@ -91,6 +91,20 @@ uruchomiono) oraz, dla `all`, `reason`: `framework_unsupported`,
 `no_changes`. Podgląd pokazuje dobór i polecenie i nie uruchamia żadnego testu.
 `affected_since`, które nie jest rewizją, kończy się błędem `E_INVALID_VALUE`.
 
+Przy `cache: true` zapisany przebieg odpowiada na wywołanie bez uruchamiania
+testów, gdy zakończył się powodzeniem dla tego samego kodu i tego samego
+polecenia: jego `fingerprint`, katalog, polecenie, `targets` i `filter` są równe
+wartościom wywołania. Odpowiedzią jest nagłówek zapisanego przebiegu z polem
+`reused_from` (identyfikator tego przebiegu) i jego wyniki, ukształtowane przez
+`failures` i `message_lines`; nic nie jest zapisywane ponownie, a historia
+czasów się nie zmienia. Nigdy nie jest używany przebieg, który nie zakończył się
+powodzeniem, przebieg z `coverage`, powtórzenie nieudanych testów, przebieg
+powtórzony więcej niż raz ani przebieg, którego odcisk obejmuje tylko część
+plików. Środowisko i wersje narzędzi nie należą do klucza, więc `cache` służy
+testom zależnym wyłącznie od plików śledzonych. Bez dopasowania testy działają
+jak bez `cache`. Podgląd pokazuje `reused_from` i niczego nie uruchamia, gdy
+przebieg pasuje.
+
 `fingerprint` nagłówka to `sha256:` i skrót posortowanej listy ścieżek plików
 i skrótów ich zawartości. W repozytorium git plikami są pliki śledzone i
 zmienione pliki niezśledzone; w przeciwnym razie są to pliki znalezione według
@@ -166,6 +180,7 @@ chwili i licznikami ostatniego zdarzenia postępu. Zadanie zakończone nie ma
 | `coverage_file` | `path` | brak | Raport pokrycia w formacie LCOV, Cobertura lub Go tworzony przez testy; pominięty jest wykrywany z frameworka. |
 | `affected` | `bool` | `false` | Uruchom tylko testy pakietów Cargo, których dotyczą pliki zmienione w repozytorium, oraz pakietów, które od nich zależą; gdy dobór nie jest pewny, uruchamiane są wszystkie testy. |
 | `affected_since` | `text` | HEAD, z plikami nieśledzonymi | Rewizja, względem której liczone są zmienione pliki, razem z affected. |
+| `cache` | `bool` | `false` | Zwróć zapisany przebieg, który zakończył się powodzeniem dla tego samego kodu i polecenia, zamiast uruchamiać testy ponownie; dla testów zależnych wyłącznie od plików śledzonych. |
 | `timeout` | `duration` | `30m` | Limit czasu przebiegu testów. |
 | `wait` | `duration` | `3s` | Czas oczekiwania, zanim przebieg będzie kontynuowany w tle jako zadanie. |
 | `slowest` | `int` | `0` | Liczba zgłaszanych najwolniejszych testów. |

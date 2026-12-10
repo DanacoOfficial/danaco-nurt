@@ -83,6 +83,12 @@ default_note = "HEAD, with the untracked files"
 summary = "Revision the changed files are counted from, with affected."
 
 [[command.param]]
+name = "cache"
+type = "bool"
+default = "false"
+summary = "Return a stored run that passed for the same code and command instead of running the tests again; for tests that depend on the tracked files only."
+
+[[command.param]]
 name = "timeout"
 type = "duration"
 default = "30m"
