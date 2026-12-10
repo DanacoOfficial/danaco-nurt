@@ -74,6 +74,10 @@ their own version numbers, described in the specification.
   of the form or every field of the records, the nearest first, and no longer
   only the eight nearest names; the list is the one of `usage` and of the
   message.
+- The library `nurt-archive` has no error `Unsupported` ("archives are not
+  supported by this build"): every format of `archive.list`, `archive.extract`
+  and `archive.create` is built into every build, so no build could raise it.
+  An archive of another format is still refused with `E_FORMAT`.
 - An approval (`approve: true`, `E_APPROVAL_REQUIRED`) is needed only for five
   critical commands (`git.push` with `force`, `force_with_lease`, `delete` or a
   refspec `+src`/`:dst`, `disks.format`, `disks.partition`, `directory.remove`,
