@@ -61,6 +61,8 @@ const PROGRESS_PHASE: &str = "echo";
 const PERCENT: f64 = 100.0;
 /// Milliseconds per second, for round-trip times.
 const MILLIS_PER_SECOND: f64 = 1000.0;
+/// Tenths of a millisecond in a millisecond, for the rounding of round-trip times.
+const TENTHS_PER_MILLISECOND: f64 = 10.0;
 /// Length of the payload of a request: an identifying token.
 pub(crate) const PAYLOAD_LEN: usize = 8;
 /// Longest wait between two checks of cancellation.
@@ -100,8 +102,7 @@ fn open(_address: IpAddr, _root: &SysRoot) -> Result<Box<dyn Echo>> {
 
 /// Statistics of a run of echo requests.
 ///
-/// `rtts` holds the round-trip times of the replies in milliseconds. The
-/// standard deviation is the population deviation, as reported by `ping`.
+/// `rtts` holds the round-trip times of the replies in milliseconds.
 ///
 /// ```
 /// use nurt_net::ping::statistics;
@@ -111,6 +112,9 @@ fn open(_address: IpAddr, _root: &SysRoot) -> Result<Box<dyn Echo>> {
 /// assert_eq!(result.loss, 25.0);
 /// assert_eq!(result.rtt_avg, Some(20.0));
 /// ```
+///
+/// The standard deviation is the population deviation, as reported by `ping`;
+/// the minimum, maximum, average and deviation are rounded to 0.1 ms.
 #[must_use]
 pub fn statistics(host: &str, address: IpAddr, sent: u64, rtts: &[f64]) -> PingResult {
     let received = u64::try_from(rtts.len()).unwrap_or(u64::MAX);
@@ -131,14 +135,29 @@ pub fn statistics(host: &str, address: IpAddr, sent: u64, rtts: &[f64]) -> PingR
         let count = rtts.len() as f64;
         let average = rtts.iter().sum::<f64>() / count;
         let variance = rtts.iter().map(|rtt| (rtt - average).powi(2)).sum::<f64>() / count;
-        result.rtt_min = rtts.iter().copied().reduce(f64::min);
-        result.rtt_max = rtts.iter().copied().reduce(f64::max);
-        result.rtt_avg = Some(average);
-        result.rtt_stddev = Some(variance.sqrt());
+        result.rtt_min = rtts
+            .iter()
+            .copied()
+            .reduce(f64::min)
+            .map(tenth_of_millisecond);
+        result.rtt_max = rtts
+            .iter()
+            .copied()
+            .reduce(f64::max)
+            .map(tenth_of_millisecond);
+        result.rtt_avg = Some(tenth_of_millisecond(average));
+        result.rtt_stddev = Some(tenth_of_millisecond(variance.sqrt()));
     }
     result
 }
 
+/// Rounds a time in milliseconds to a tenth of a millisecond, the precision
+/// that a round trip of a request has.
+fn tenth_of_millisecond(millis: f64) -> f64 {
+    (millis * TENTHS_PER_MILLISECOND).round() / TENTHS_PER_MILLISECOND
+}
+
+/// Returns a duration in milliseconds.
 fn millis(duration: Duration) -> f64 {
     duration.as_secs_f64() * MILLIS_PER_SECOND
 }

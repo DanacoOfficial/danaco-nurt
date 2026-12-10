@@ -737,6 +737,9 @@ fn plan_skip(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePl
     conclude(ctx, request, &session, replayed, Base::Reset)
 }
 
+/// Plans `action: abort`: returns the working tree, the index and `HEAD` to the
+/// state before the rebase, with the summary in the state `aborted`, or the
+/// error of a refusal when no rebase is stopped.
 fn plan_abort(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebasePlan> {
     let repo = ctx.repo();
     let label = request.repo.as_str();
@@ -744,7 +747,7 @@ fn plan_abort(ctx: &ApplyContext<'_>, request: &RebaseRequest) -> Result<RebaseP
     let head = read_head(repo)?.commit.unwrap_or(state.orig_head);
     let orig_tree = objects::tree_of(repo, state.orig_head)?;
     let branch = state.branch().map(str::to_owned);
-    let mut summary = RebaseSummary::new(GitEffectState::Completed, Some(head), branch.clone());
+    let mut summary = RebaseSummary::new(GitEffectState::Aborted, Some(head), branch.clone());
     summary.head_after = Some(state.orig_head);
     let mut apply = plan_reset(
         ctx,

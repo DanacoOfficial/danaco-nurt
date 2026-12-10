@@ -1118,7 +1118,7 @@ Skutek operacji na repozytorium.
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
 | `repo` | path | tak | Korzeń repozytorium. |
-| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do) | tak | Wynik. |
+| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do\|aborted) | tak | Wynik. |
 | `head_before` | text | nie | Commit `HEAD` przed operacją. |
 | `head_after` | text | nie | Commit `HEAD` po operacji. |
 | `branch` | text | nie | Bieżąca gałąź po operacji. |

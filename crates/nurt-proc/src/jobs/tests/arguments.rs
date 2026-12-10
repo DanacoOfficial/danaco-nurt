@@ -648,7 +648,7 @@ fn job_records(components: &Components, ctx: &ExecCtx, args: &BoundArgs) -> Vec<
 }
 
 #[test]
-fn every_job_record_has_the_field_label() {
+fn only_a_labelled_job_record_has_the_field_label() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
     let components = components();
@@ -661,13 +661,10 @@ fn every_job_record_has_the_field_label() {
     let records = job_records(&components, &ctx, &BoundArgs::new("jobs"));
     assert_eq!(records.len(), 2);
     let labels: Vec<Option<&Value>> = records.iter().map(|record| record.get("label")).collect();
-    assert_eq!(
-        labels,
-        vec![Some(&Value::Text("build".to_owned())), Some(&Value::Null)]
-    );
+    assert_eq!(labels, vec![Some(&Value::Text("build".to_owned())), None]);
     let by_id = BoundArgs::new("jobs").with("id", text(&unlabelled.id), false);
     let records = job_records(&components, &ctx, &by_id);
-    assert_eq!(records[0].get("label"), Some(&Value::Null));
+    assert_eq!(records[0].get("label"), None);
     let (jobs, _) = read_jobs(&components, &ctx, &by_id).unwrap();
     assert_eq!(jobs[0].label, None);
 }

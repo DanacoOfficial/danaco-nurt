@@ -106,6 +106,15 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- Small inconsistencies of results: `network.ping` gives the round trips
+  rounded to 0.1 ms and documents their unit; `git.rebase action: abort`
+  returns the state `aborted` instead of `completed` (`rebased <commit>`);
+  `git.stash action: pop` reports a file that it creates as `create`, not
+  `modify`; `git.log` leaves out `message` when it only repeats `subject`;
+  `hash` returns records with `path` and `hash` only; `jobs` leaves out the
+  field `label` of a job without one instead of `null`; `notebook.insert` gives
+  an identifier to the existing cells without one in a notebook that uses
+  identifiers.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
