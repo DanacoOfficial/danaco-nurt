@@ -9,7 +9,6 @@
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-use nurt_contracts::record::{Entry, EntryType};
 use nurt_contracts::stage::{ArgValue, CancelReason, Limits, StageData};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::vfs::test_path;
@@ -74,6 +73,14 @@ fn hash_of(record: &Record) -> Option<String> {
     }
 }
 
+/// Returns the text of the field `path` of a record.
+fn path_of(record: &Record) -> Option<String> {
+    match record.get(PATH) {
+        Some(Value::Path(text) | Value::Text(text)) => Some(text.clone()),
+        _ => None,
+    }
+}
+
 fn entry_input(paths: &[&str]) -> StageInput<'static> {
     let records = paths
         .iter()
@@ -99,7 +106,7 @@ fn descriptor_registers_source_and_entry_input() {
 }
 
 #[test]
-fn source_form_returns_entries_with_sha256_by_default() {
+fn source_form_returns_the_path_and_the_sha256_by_default() {
     let test = with_files(&[("/data/a.txt", b"abc")]);
     let output = run(
         &test.ctx(),
@@ -108,12 +115,14 @@ fn source_form_returns_entries_with_sha256_by_default() {
     )
     .unwrap();
     assert_eq!(output.len(), 1);
-    let entry = Entry::try_from(output[0].clone()).unwrap();
-    assert_eq!(entry.hash.as_deref(), Some(SAMPLE_SHA256));
-    assert_eq!(entry.name, "a.txt");
-    assert_eq!(entry.kind, Some(EntryType::File));
-    assert_eq!(entry.path.as_str(), abs("/data/a.txt").to_language_string());
-    assert!(entry.etag.is_some());
+    assert_eq!(hash_of(&output[0]).as_deref(), Some(SAMPLE_SHA256));
+    assert_eq!(
+        path_of(&output[0]),
+        Some(abs("/data/a.txt").to_language_string())
+    );
+    let mut fields: Vec<&str> = output[0].field_names().collect();
+    fields.sort_unstable();
+    assert_eq!(fields, [HASH_FIELD, PATH]);
 }
 
 #[test]
@@ -165,11 +174,14 @@ fn several_paths_keep_their_order() {
         StageInput::none(),
     )
     .unwrap();
-    let names: Vec<String> = output
-        .into_iter()
-        .map(|record| Entry::try_from(record).unwrap().name)
-        .collect();
-    assert_eq!(names, ["b.txt", "a.txt"]);
+    let paths: Vec<Option<String>> = output.iter().map(path_of).collect();
+    assert_eq!(
+        paths,
+        [
+            Some(abs("/data/b.txt").to_language_string()),
+            Some(abs("/data/a.txt").to_language_string())
+        ]
+    );
 }
 
 #[test]
@@ -254,9 +266,8 @@ fn links_are_hashed_by_the_content_of_their_target() {
         StageInput::none(),
     )
     .unwrap();
-    let entry = Entry::try_from(output[0].clone()).unwrap();
-    assert_eq!(entry.kind, Some(EntryType::Link));
-    assert_eq!(entry.hash.as_deref(), Some(SAMPLE_SHA256));
+    assert_eq!(path_of(&output[0]), Some(link.to_language_string()));
+    assert_eq!(hash_of(&output[0]).as_deref(), Some(SAMPLE_SHA256));
 }
 
 #[test]
@@ -395,8 +406,7 @@ fn an_empty_file_with_a_multibyte_name_is_hashed() {
         hash_of(&output[0]).as_deref(),
         Some("sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
     );
-    let entry = Entry::try_from(output[0].clone()).unwrap();
-    assert_eq!(entry.name, "pusty \u{142}\u{f3}d\u{17a}.txt");
+    assert_eq!(path_of(&output[0]), Some(abs(name).to_language_string()));
 }
 
 #[test]

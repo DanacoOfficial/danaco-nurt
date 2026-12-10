@@ -25,6 +25,7 @@ mod command;
 mod expr;
 mod stmt;
 mod types;
+mod workflow;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

@@ -225,7 +225,8 @@ fn text_hint(text: &str, start: usize) -> String {
     }
 }
 
-fn unterminated(text: &str, start: usize, message: &str) -> Box<scan::Rejected> {
+/// Returns the rejection of a literal that opens at `start` and is not closed on its line, with `message` as its text.
+pub(super) fn unterminated(text: &str, start: usize, message: &str) -> Box<scan::Rejected> {
     let first_line_end = line_end(text, start);
     let fault = Fault::lexical(
         start..first_line_end,
@@ -329,7 +330,8 @@ fn unescape(body: &str) -> String {
     value
 }
 
-fn not_literal(src: &str, what: &str) -> LexError {
+/// Returns the error of a source that is not exactly one literal of the kind `what`.
+pub(super) fn not_literal(src: &str, what: &str) -> LexError {
     Fault::lexical(
         0..src.len(),
         "not_a_literal",

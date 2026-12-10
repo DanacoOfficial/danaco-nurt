@@ -21,6 +21,7 @@ use nurt_contracts::bound::{
 use nurt_contracts::error::{Error, ErrorCode, Stage as ExecStage};
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_contracts::spec::IoSpec;
+use nurt_contracts::value::Bytes;
 use nurt_correct::distance::{EXPECTED_LIMIT, NameEntry, NameIndex, NameKind, expected};
 use nurt_syntax::print::try_print;
 
@@ -484,22 +485,25 @@ impl<'a> Binder<'a> {
         })
     }
 
-    /// Returns the program with the bare word written at `span` in the stage
-    /// being bound replaced by a text with the same characters, printed in
-    /// variant A; `None` inside a sub-pipeline or when no argument has that
-    /// span.
+    /// Returns the program with the bare word, the integer or the boolean
+    /// written at `span` in the stage being bound replaced by a text with the
+    /// same characters, printed in variant A; `None` inside a sub-pipeline or
+    /// when no such argument has that span.
     pub(crate) fn program_quoting(&self, span: Option<Span>) -> Option<String> {
         let span = span?;
         self.program_edited(|stage| {
             stage.args.iter_mut().any(|arg| {
-                let Expr::Ident { v, span: written } = &arg.value else {
-                    return false;
+                let (text, written) = match &arg.value {
+                    Expr::Ident { v, span } => (v.clone(), *span),
+                    Expr::Int { v, span } => (v.to_string(), *span),
+                    Expr::Bool { v, span } => (v.to_string(), *span),
+                    _ => return false,
                 };
-                if *written != Some(span) {
+                if written != Some(span) {
                     return false;
                 }
                 arg.value = Expr::Text {
-                    v: v.clone(),
+                    v: text,
                     span: None,
                 };
                 true
@@ -531,6 +535,27 @@ impl<'a> Binder<'a> {
                     .args
                     .iter_mut()
                     .any(|arg| unquote(&mut arg.value, *span, value))
+            })
+        })
+    }
+
+    /// Returns the program with the text written at `span` at the top of an
+    /// argument of the stage being bound replaced by the bytes literal of the
+    /// same characters (`"ab"` as `b"ab"`), printed in variant A; `None`
+    /// inside a sub-pipeline or when no argument has a text with that span.
+    pub(crate) fn program_bytes_of(&self, span: Option<Span>, text: &str) -> Option<String> {
+        let span = span?;
+        let replacement = Expr::Bytes {
+            v: Bytes::new(text.as_bytes().to_vec()),
+            span: None,
+        };
+        self.program_edited(|stage| {
+            stage.args.iter_mut().any(|arg| match &arg.value {
+                Expr::Text { span: written, .. } if *written == Some(span) => {
+                    arg.value = replacement.clone();
+                    true
+                }
+                _ => false,
             })
         })
     }

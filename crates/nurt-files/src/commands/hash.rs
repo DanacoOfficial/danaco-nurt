@@ -12,7 +12,7 @@
 //! `hash`: digests of file contents.
 //!
 //! The source form hashes the files given by `path` and returns one `entry`
-//! record per file. The stage form sets the `hash` field of the input
+//! record per file with the fields `path` and `hash`. The stage form sets the `hash` field of the input
 //! `entry` records and passes records of directories and other entries that
 //! are not regular files through unchanged. The digest has the form
 //! `<algorithm>:<hex>`, for example `sha256:ba78…`.
@@ -121,6 +121,19 @@ fn algorithm_param(args: &BoundArgs) -> Result<HashAlgorithm> {
     }
 }
 
+/// Returns the record of a hashed file with the fields `path` and `hash` only.
+fn path_and_digest(mut record: Record) -> Record {
+    let others: Vec<String> = record
+        .field_names()
+        .filter(|name| *name != PATH && *name != HASH_FIELD)
+        .map(str::to_owned)
+        .collect();
+    for name in others {
+        record.remove(&name);
+    }
+    record
+}
+
 /// One file to hash: a path of the source form or an input record.
 enum Job {
     Path(AbsPath),
@@ -158,7 +171,7 @@ impl Hashing<'_> {
         let digest = self.digest(path)?;
         let mut entry = entry_record(path, &meta);
         entry.hash = Some(digest.to_string());
-        Ok(entry.into())
+        Ok(path_and_digest(entry.into()))
     }
 
     /// The input record with its digest; records of entries that are not

@@ -303,6 +303,7 @@ impl Scope<'_> {
     }
 }
 
+/// Returns the value of a literal expression, reading an instant without a zone in `tz`, or the error of a literal that does not denote a value.
 pub(crate) fn literal_value(expr: &BoundExpr, tz: &TimeZone) -> Result<Value> {
     Ok(match expr {
         BoundExpr::Null => Value::Null,
@@ -310,6 +311,7 @@ pub(crate) fn literal_value(expr: &BoundExpr, tz: &TimeZone) -> Result<Value> {
         BoundExpr::Int { v } => Value::Int(*v),
         BoundExpr::Num { v } => Value::Number(*v),
         BoundExpr::Text { v } => Value::Text(v.clone()),
+        BoundExpr::Bytes { v } => Value::Bytes(v.clone()),
         BoundExpr::Path { v } => Value::Path(v.clone()),
         BoundExpr::Glob { v } => Value::Glob(v.clone()),
         BoundExpr::Key { v } => Value::Key(v.clone()),

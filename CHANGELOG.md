@@ -22,6 +22,59 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
+- Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
+  bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
+  trusted certificates of the context; a wrong passphrase throws
+  `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
+  `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
+  the new dependency.
+- PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
+  its statements on a thread of its own, `sequence { }` runs them in order,
+  `InlineScript { }` runs its statements in a scope of their own and
+  `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
+  body once per item. The output of the branches comes in the order of the
+  branches, and a variable that a branch assigns at the top level of its
+  block is visible after the statement.
+- Node.js: the permission model of `--permission` with `--allow-fs-read`,
+  `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
+  and `--allow-wasi`; a call of the files, the child processes, the workers, the
+  addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
+  the `permission` and the `resource`, and `process.permission.has()` and
+  `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
+- Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
+  `type`, the `name` and the `size` of the key exchange of the handshake, `null`
+  on a server socket and an empty object for a hybrid group; `renegotiate()`
+  fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
+  renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
+- PowerShell: `Add-Member` accepts every member type, including `MemberSet`
+  (items given as description objects or hashtables with `Name`,
+  `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
+  (static `Type::Method` references that receive the object) and
+  `ParameterizedProperty`.
+- Git: a repository with `extensions.refStorage = reftable` (names of 20
+  bytes) is read and written like one with files, without a new crate: the
+  tables of `reftable/` with their references and deflated logs, the stack
+  `tables.list` with its lock file, new tables for the changes and the merging
+  of tables of a similar size. A linked working tree of such a repository is
+  refused with `E_GIT_UNSUPPORTED`; a storage other than `files` and `reftable`
+  still is.
+- Bytes literal `b"..."`: printable ASCII and the escapes `\\`, `\"`, `\n`, `\r`,
+  `\t`, `\0` and `\xNN`. `write "/a/h.bin" data: b"MZ\x90\x00"` writes bytes; a
+  text given for `data` fails with `E_TYPE` and a `fix` that writes the same
+  text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
+  a `fix` that writes its UTF-8 bytes as `\xNN`.
 - `project.check commands:` accepts a name that is none of the steps `format`,
   `build`, `lint` and `test`: it defines a step of the call that runs after the
   steps of the table, in the order of the call. A chain of any programs is one
@@ -87,6 +140,11 @@ their own version numbers, described in the specification.
   (a failed test or a failed build, also as a path relative to the project)
   counts as a file of the error, so `test X failed` is tied to the file that the
   session changed.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session (and at least 2 s) gets the entry
+  `session_conclusion` of `notable`: the sentence, and after `; next: ` the
+  program of the next step. The facts of a session keep the durations of the
+  last 20 runs (`timings`).
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
@@ -121,9 +179,25 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
+- Small inconsistencies of results: `network.ping` gives the round trips
+  rounded to 0.1 ms and documents their unit; `git.rebase action: abort`
+  returns the state `aborted` instead of `completed` (`rebased <commit>`);
+  `git.stash action: pop` reports a file that it creates as `create`, not
+  `modify`; `git.log` leaves out `message` when it only repeats `subject`;
+  `hash` returns records with `path` and `hash` only; `jobs` leaves out the
+  field `label` of a job without one instead of `null`; `notebook.insert` gives
+  an identifier to the existing cells without one in a notebook that uses
+  identifiers.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
+- The fix of `E_PROGRAM_NOT_FOUND` keeps the absolute path of an existing
+  program with a space in one argument (`"/opt/My App/bin/app"`) and offers a
+  list of words only to a command whose first positional parameter takes a list.
+- A syntax error offers the programs that write one token of its `expected`
+  before `found` and compile (`[1, 2 3]` offers `[1, 2 ,3]`), and a type error
+  of an integer or a boolean in a place of text offers the program that writes
+  it as a text (`write "/a.txt" 42` offers `write "/a.txt" "42"`).
 
 ### Changed
 
@@ -334,6 +408,7 @@ their own version numbers, described in the specification.
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
 - On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
+- On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report

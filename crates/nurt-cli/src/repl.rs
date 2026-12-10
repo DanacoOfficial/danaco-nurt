@@ -1880,6 +1880,17 @@ fn print_banner(context: &Context, out: &mut dyn Write) -> Result<(), CliError> 
     Ok(())
 }
 
+/// Marks `session` as interactive, with the colours of the output style and the prompt that the configuration sets.
+fn interactive<'a>(session: Session<'a>, context: &Context) -> Session<'a> {
+    let mut session = session
+        .with_interactive(true)
+        .with_colour(context.out_style.is_enabled());
+    session
+        .shell_mut()
+        .set_configured_prompt(context.engine.config().session.prompt.as_deref());
+    session
+}
+
 /// Tells the person at once that the trash did not start, so that nothing a change replaces is kept until it starts again, with the causes and the command that lists the entries to repair.
 fn warn_trash_problem(context: &Context, err: &mut dyn Write) {
     if let Some(problem) = context.engine.log_problem() {
@@ -1993,12 +2004,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         let mut editor = history_editor(&context, &vocabulary, &mut **err)
             .with_colour(context.out_style.is_enabled())
             .with_completion(session.shell().completion.clone());
-        session = session
-            .with_interactive(true)
-            .with_colour(context.out_style.is_enabled());
-        session
-            .shell_mut()
-            .set_configured_prompt(context.engine.config().session.prompt.as_deref());
+        session = interactive(session, &context);
         load_history(&context, &mut session);
         run_startup_files(&mut session, &context, source, login, &mut **out, &mut **err)?;
         if session.shell_mut().take_editor_change() {

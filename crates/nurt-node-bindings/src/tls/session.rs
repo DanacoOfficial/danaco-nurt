@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::server::{Accepted, Acceptor};
@@ -37,6 +38,7 @@ use rustls::{
 };
 
 use crate::tls::context::{ContextData, suite_names};
+use crate::tls::key_log::LineLog;
 use crate::tls::verify::{SharedOutcome, VerifyFailure};
 
 /// The handshake completed.
@@ -93,6 +95,7 @@ pub(crate) struct Session {
     reported_handshake: bool,
     reported_close: bool,
     failure: Option<Failure>,
+    key_log: Option<Arc<LineLog>>,
 }
 
 fn snake(text: &str) -> String {
@@ -207,6 +210,7 @@ impl Session {
             reported_handshake: false,
             reported_close: false,
             failure: None,
+            key_log: None,
         }
     }
 
@@ -228,6 +232,19 @@ impl Session {
     /// Makes a server stop after the ClientHello that carries a server name.
     pub(crate) fn set_cert_callback(&mut self, enabled: bool) {
         self.cert_callback = enabled;
+    }
+
+    /// Keeps the key log of the handshake that starts after the call.
+    pub(crate) fn enable_key_log(&mut self) {
+        self.key_log.get_or_insert_with(Arc::default);
+    }
+
+    /// Takes the lines of the key log written since the last call.
+    pub(crate) fn take_key_log(&self) -> Vec<Vec<u8>> {
+        self.key_log
+            .as_ref()
+            .map(|log| log.take())
+            .unwrap_or_default()
     }
 
     /// Replaces the context after the ClientHello (`SNICallback`).
@@ -260,7 +277,7 @@ impl Session {
             .context
             .borrow()
             .client_config(&self.alpn, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -270,6 +287,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         let name = self
             .servername
             .as_deref()
@@ -368,7 +388,7 @@ impl Session {
             context
                 .borrow()
                 .server_config(&self.alpn, self.request_cert, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -378,6 +398,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         match accepted.into_connection(config) {
             Ok(connection) => {
                 let mut connection = Connection::Server(connection);
@@ -535,6 +558,31 @@ impl Session {
     pub(crate) fn cipher(&self) -> Option<(&'static str, &'static str)> {
         let suite = self.connection()?.negotiated_cipher_suite()?;
         suite_names(suite.suite())
+    }
+
+    /// The key exchange of the handshake, as Node.js describes the ephemeral
+    /// key: the kind (`ECDH` or `DH`), the name of the curve (none for `DH`)
+    /// and the size of the key in bits. `None` before the handshake and for a
+    /// group that Node.js does not describe, such as a hybrid group.
+    pub(crate) fn key_exchange(&self) -> Option<(&'static str, Option<&'static str>, u32)> {
+        use rustls::NamedGroup as Group;
+        let group = match self.connection()? {
+            Connection::Client(client) => client.negotiated_key_exchange_group(),
+            Connection::Server(server) => server.negotiated_key_exchange_group(),
+        }?;
+        Some(match group.name() {
+            Group::X25519 => ("ECDH", Some("X25519"), 253),
+            Group::secp256r1 => ("ECDH", Some("prime256v1"), 256),
+            Group::secp384r1 => ("ECDH", Some("secp384r1"), 384),
+            Group::secp521r1 => ("ECDH", Some("secp521r1"), 521),
+            Group::X448 => ("ECDH", Some("X448"), 448),
+            Group::FFDHE2048 => ("DH", None, 2048),
+            Group::FFDHE3072 => ("DH", None, 3072),
+            Group::FFDHE4096 => ("DH", None, 4096),
+            Group::FFDHE6144 => ("DH", None, 6144),
+            Group::FFDHE8192 => ("DH", None, 8192),
+            _ => return None,
+        })
     }
 
     /// The negotiated application protocol.

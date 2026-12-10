@@ -596,56 +596,13 @@ fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 }
 
 /// Builds the member that `Add-Member -MemberType` describes from the bound
-/// parameters `Name`, `Value` and `SecondValue`.
-///
-/// `PropertySet` takes the names of the referenced properties as `Value`, a
-/// single name or an array of names.
+/// parameters `Name`, `Value` and `SecondValue`; the types and their values
+/// are described in `member_build`.
 fn typed_member(cx: &mut dyn CmdletContext, kind: &str) -> Result<PsMember, RuntimeError> {
     let name = bound_text(cx, "Name").unwrap_or_default();
     let value = cx.bound().get("Value").cloned();
     let second = cx.bound().get("SecondValue").cloned();
-    let block = |v: &Option<Value>| match v {
-        Some(Value::ScriptBlock(block)) => Some(block.clone()),
-        _ => None,
-    };
-    match kind.to_ascii_lowercase().as_str() {
-        "noteproperty" => Ok(PsMember::NoteProperty {
-            name,
-            value: value.unwrap_or(Value::Null),
-        }),
-        "scriptproperty" => Ok(PsMember::ScriptProperty {
-            name,
-            getter: block(&value),
-            setter: block(&second),
-        }),
-        "scriptmethod" => match block(&value) {
-            Some(script) => Ok(PsMember::ScriptMethod { name, script }),
-            None => Err(RuntimeError::runtime(
-                "A ScriptMethod needs a script block as its value.",
-            )),
-        },
-        "aliasproperty" => {
-            let target = value.as_ref().map(|v| cx.to_text(v)).unwrap_or_default();
-            let conversion_type = second.as_ref().map(|v| cx.to_text(v));
-            Ok(PsMember::AliasProperty {
-                name,
-                target,
-                conversion_type,
-            })
-        }
-        "propertyset" => {
-            let items = match value {
-                Some(Value::Array(array)) => array.to_vec(),
-                Some(Value::Null) | None => Vec::new(),
-                Some(single) => vec![single],
-            };
-            let properties = items.iter().map(|item| cx.to_text(item)).collect();
-            Ok(PsMember::PropertySet { name, properties })
-        }
-        other => Err(RuntimeError::runtime(format!(
-            "The member type '{other}' is not supported by Danaco Nurt."
-        ))),
-    }
+    crate::member_build::build(kind, name, value, second, &mut |v| cx.to_text(v))
 }
 
 /// Collects the `NoteProperty` members that the parameters

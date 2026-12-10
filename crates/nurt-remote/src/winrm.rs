@@ -29,6 +29,8 @@ use crate::ntlm::{self, Identity};
 
 /// The namespace URI of the shell resource.
 const SHELL_URI: &str = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell/cmd";
+/// The resource of a PowerShell runspace pool, for the remoting protocol.
+pub(crate) const POWERSHELL_URI: &str = "http://schemas.microsoft.com/powershell/Microsoft.PowerShell";
 /// The prefix of the actions of the shell.
 const SHELL_ACTION: &str = "http://schemas.microsoft.com/wbem/wsman/1/windows/shell";
 /// The code of the fault that a `Receive` answers when nothing arrived in time.
@@ -115,6 +117,7 @@ pub struct Winrm<'a> {
     url: String,
     auth: Auth,
     env: Environment<'a>,
+    resource: &'static str,
 }
 
 /// The decoded text of an element with the attributes of its start tag.
@@ -216,6 +219,7 @@ pub(crate) fn uuid_of(first: u64, second: u64) -> String {
 /// A SOAP envelope for one action.
 pub(crate) fn envelope(
     url: &str,
+    resource: &str,
     action: &str,
     shell: Option<&str>,
     options: &[(&str, &str)],
@@ -245,7 +249,7 @@ pub(crate) fn envelope(
          xmlns:rsp=\"{SHELL_ACTION}\">\
          <s:Header>\
          <a:To>{}</a:To>\
-         <w:ResourceURI s:mustUnderstand=\"true\">{SHELL_URI}</w:ResourceURI>\
+         <w:ResourceURI s:mustUnderstand=\"true\">{resource}</w:ResourceURI>\
          <a:ReplyTo><a:Address s:mustUnderstand=\"true\">http://schemas.xmlsoap.org/ws/2004/08/addressing/role/anonymous</a:Address></a:ReplyTo>\
          <a:Action s:mustUnderstand=\"true\">{action}</a:Action>\
          <w:MaxEnvelopeSize s:mustUnderstand=\"true\">153600</w:MaxEnvelopeSize>\
@@ -284,7 +288,25 @@ impl<'a> Winrm<'a> {
             url: format!("https://{host}:{port}/wsman"),
             auth,
             env,
+            resource: SHELL_URI,
         }
+    }
+
+    /// The same connection, for the runspace pools of PowerShell.
+    #[must_use]
+    pub fn powershell(mut self) -> Self {
+        self.resource = POWERSHELL_URI;
+        self
+    }
+
+    /// A new identifier, in the form of the protocol.
+    pub(crate) fn new_guid(&self) -> String {
+        self.message_id()
+    }
+
+    /// Nanoseconds since the Unix epoch.
+    pub(crate) fn now(&self) -> i128 {
+        (self.env.now_nanos)()
     }
 
     fn message_id(&self) -> String {
@@ -366,7 +388,7 @@ impl<'a> Winrm<'a> {
     }
 
     /// Posts a message and returns the body of a successful answer.
-    fn call(
+    pub(crate) fn call(
         &self,
         action: &str,
         shell: Option<&str>,
@@ -374,7 +396,15 @@ impl<'a> Winrm<'a> {
         body: &str,
     ) -> Result<Reply> {
         (self.env.tick)()?;
-        let message = envelope(&self.url, action, shell, options, &self.message_id(), body);
+        let message = envelope(
+                    &self.url,
+                    self.resource,
+                    action,
+                    shell,
+                    options,
+                    &self.message_id(),
+                    body,
+                );
         let reply = self.post(&message)?;
         match reply.status {
             200 => Ok(reply),
@@ -644,6 +674,7 @@ mod tests {
     fn the_envelope_names_the_action_the_shell_and_the_options() {
         let text = envelope(
             "https://h:5986/wsman",
+            SHELL_URI,
             "ACTION",
             Some("S1"),
             &[("WINRS_CODEPAGE", "65001")],

@@ -462,7 +462,8 @@ fn apply_restores_untracked_files_and_refuses_existing_ones() {
         ..StashRequest::new(StashAction::Push)
     };
     run(&fx, &log, &request).unwrap();
-    run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
+    let applied = run(&fx, &log, &StashRequest::new(StashAction::Apply)).unwrap();
+    assert_eq!(applied.added, ["u/new.txt"]);
     assert_eq!(read(&fx, "u/new.txt").as_deref(), Some("u\n"));
     assert_eq!(index_id(&fx, "u/new.txt"), None);
     let before = state(&fx);

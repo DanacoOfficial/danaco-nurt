@@ -71,6 +71,7 @@ mod format;
 mod interp;
 mod jobs;
 mod lang_types;
+mod member_build;
 mod members;
 mod modules;
 mod native;
@@ -80,6 +81,7 @@ mod parse;
 mod scope;
 mod session;
 mod streams;
+mod workflow;
 
 pub use crate::cmdlet::{
     BoundParameters, Cmdlet, CmdletContext, CmdletInfo, CmdletInstance, ParameterSpec, Platforms,

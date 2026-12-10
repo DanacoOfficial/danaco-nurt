@@ -31,7 +31,9 @@ use std::str::FromStr;
 use gix::hash::ObjectId;
 use nurt_contracts::error::{ErrorCode, Result, Stage};
 use nurt_contracts::log::MutationTx;
-use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitStash};
+use nurt_contracts::record::{
+    Change as FileChange, ChangeAction, GitConflict, GitEffect, GitEffectState, GitStash,
+};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -196,6 +198,8 @@ pub struct StashOutcome {
     pub excluded: usize,
     /// Working tree paths written, relative to the root.
     pub written: Vec<String>,
+    /// Working tree paths created, a part of `written`, relative to the root.
+    pub added: Vec<String>,
     /// Working tree paths removed, relative to the root.
     pub removed: Vec<String>,
     /// Unusual effects of the merge.
@@ -576,7 +580,20 @@ impl ReadStage for StashCommand {
     }
 }
 
+/// File changes of a stash operation for the effect report: a path that the
+/// operation created is `create`, any other written path is `modify`.
+fn stash_changes(outcome: &StashOutcome) -> Vec<FileChange> {
+    let mut changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+    for (change, path) in changes.iter_mut().zip(&outcome.written) {
+        if outcome.added.contains(path) {
+            change.action = ChangeAction::Create;
+        }
+    }
+    changes
+}
+
 impl EffectStage for StashCommand {
+    /// Plans the stash operation and returns the file changes it would make.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -587,12 +604,14 @@ impl EffectStage for StashCommand {
         let planned = plan(&repo, &request, ctx)?;
         let outcome = planned.outcome();
         let mut effect = EffectPlan::new();
-        effect.changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+        effect.changes = stash_changes(outcome);
         effect.notable = outcome.notable();
         effect.bulk = planned.target_count() > 1;
         Ok(effect.with_state(planned))
     }
 
+    /// Applies the planned stash operation and returns its effect record, or
+    /// the conflict error when the merge of the entry stops with conflicts.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -607,7 +626,7 @@ impl EffectStage for StashCommand {
         if !outcome.conflicts.is_empty() {
             return Err(outcome.conflict_error());
         }
-        let changes = file_changes(&outcome.repo, &outcome.written, &outcome.removed);
+        let changes = stash_changes(&outcome);
         let notable = outcome.notable();
         let record = effect_record("git.stash", outcome.git_effect(), &changes, &notable);
         let mut result = EffectOutcome::new(StageOutput::records(RecordStream::once(record)));

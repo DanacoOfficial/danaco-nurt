@@ -45,8 +45,8 @@ odczytać, dodaj `all_sessions: true`. Żądanie, które nie niesie identyfikato
 sesji, nie ma według czego wybierać i wyświetla każde zadanie, tak jak
 `history`.
 
-Pole `label` występuje w każdym rekordzie zadania, z wartością `null` dla zadania
-uruchomionego bez etykiety, więc `select label` działa na każdej liście zadań.
+Pole `label` występuje w rekordzie zadania uruchomionego z etykietą i jest
+pomijane dla zadania uruchomionego bez niej.
 
 Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
 

@@ -11378,6 +11378,11 @@
           "type": "string",
           "const": "nothing_to_do",
           "description": "There was nothing to do."
+        },
+        {
+          "type": "string",
+          "const": "aborted",
+          "description": "The operation in progress was abandoned and the repository\nreturned to the state before it."
         }
       ],
       "description": "Outcome of a repository operation."
