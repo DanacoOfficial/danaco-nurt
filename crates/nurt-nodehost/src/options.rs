@@ -84,6 +84,7 @@ pub struct NodeOptions {
 }
 
 impl Default for NodeOptions {
+    /// Creates the default options.
     fn default() -> NodeOptions {
         NodeOptions {
             script: None,
@@ -258,6 +259,7 @@ fn take_value(
     }
 }
 
+/// Parses the value of the option as a size.
 fn parse_size(name: &str, value: &str) -> Result<usize, OptionsError> {
     value
         .trim()
