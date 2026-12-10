@@ -27,6 +27,12 @@ their own version numbers, described in the specification.
   text given for `data` fails with `E_TYPE` and a `fix` that writes the same
   text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
   a `fix` that writes its UTF-8 bytes as `\xNN`.
+- `project.check commands:` accepts a name that is none of the steps `format`,
+  `build`, `lint` and `test`: it defines a step of the call that runs after the
+  steps of the table, in the order of the call. A chain of any programs is one
+  check that stops at the first failed step, reports its first diagnostics and
+  the steps that did not run, and continues as one background job; `rerun` of a
+  failed step of the call is `project.check commands: {name: [...]}`.
 - The `effect` record has the field `path`, the path of the target of an effect
   that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
@@ -82,6 +88,10 @@ their own version numbers, described in the specification.
   the detail `conclusions` holds the sentences (the same error as an earlier
   call, a file of the error that the session changed, a change that precedes the
   failure of a run, a test or a build) and `next_steps` the programs to send.
+  A file that the errors of a known tool name in `exec.diagnostics.first[].file`
+  (a failed test or a failed build, also as a path relative to the project)
+  counts as a file of the error, so `test X failed` is tied to the file that the
+  session changed.
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
@@ -152,11 +162,13 @@ their own version numbers, described in the specification.
 - The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
   `job.started` and `job.finished` of a job that outlives its call without a
   setting. `mcp.notify_jobs = false` turns the notifications off.
-- The notification `job.finished` of the MCP server carries the result of the
-  job: its `data` is an object with the verdict (`text`), the state, the exit
-  code, the signal, the last lines of the standard output and of the standard
-  error (`stdout_tail`, `stderr_tail`), the number of the detected changes, the
-  number of the operation that `undo` takes (`op`) and the output file. The event
+- The notifications `job.started` and `job.finished` of the MCP server have a
+  `data` that is an object of one shape (`text`, `job`, `state`, `program`,
+  `label`, `started`); `job.finished` carries the result of the job: the
+  elapsed time, the exit code, the signal, the last lines of the standard
+  output and of the standard error (`stdout_tail`, `stderr_tail`), the number
+  of the detected changes, the number of the operation that `undo` takes (`op`)
+  and the output file. The `data` of `job.started` was one line of text. The event
   `job.finished` of `nurt serve` has the optional fields `stdout_tail`,
   `stderr_tail` and `op`.
 - The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
@@ -306,6 +318,7 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
+- On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report

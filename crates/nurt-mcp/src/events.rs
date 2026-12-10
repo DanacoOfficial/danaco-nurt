@@ -26,14 +26,14 @@
 //! its request does is part of the result of the request and is not
 //! announced. Only the jobs started through the connection are announced, so
 //! a connection never receives the notifications of another one. The `data`
-//! of the start is one line of text; the `data` of the end is the object of
-//! [`crate::job_result`] that carries the result of the job.
+//! of the start and of the end is an object of one shape, built by
+//! [`crate::job_result`]; the end carries the result of the job.
 
 // Logging notifications are deprecated in protocol revisions newer than the
 // ones this server negotiates; the revisions it serves still define them.
 #![allow(deprecated)]
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -48,7 +48,7 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 
-use crate::job_result::finished_data;
+use crate::job_result::{finished_data, started_data};
 
 /// Number of events buffered between the engine and the client. Progress
 /// and log messages are advisory, so events beyond the buffer are dropped
@@ -121,9 +121,9 @@ struct RequestJobs {
 struct RequestState {
     /// Whether the request has returned.
     ended: bool,
-    /// Jobs started by the request that have not finished, with the text of
+    /// Jobs started by the request that have not finished, with the data of
     /// their start notification, in the order of the start.
-    running: Vec<(String, String)>,
+    running: Vec<(String, Value)>,
 }
 
 impl RequestJobs {
@@ -140,12 +140,12 @@ impl RequestJobs {
     fn observe(&self, event: &Event) {
         match event {
             Event::JobStarted(started) => {
-                let text = started_text(started);
+                let data = started_data(started, started_text(started));
                 let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
                 if state.ended {
-                    self.notices.announce(&started.id, text);
+                    self.notices.announce(&started.id, data);
                 } else if state.running.len() < OWNED_JOBS_LIMIT {
-                    state.running.push((started.id.clone(), text));
+                    state.running.push((started.id.clone(), data));
                 }
             }
             Event::JobFinished(finished) => {
@@ -156,8 +156,9 @@ impl RequestJobs {
                     return;
                 }
                 drop(state);
-                let data = finished_data(finished, finished_text(finished));
-                self.notices.finish(&finished.id, data);
+                self.notices.finish(&finished.id, |started| {
+                    finished_data(finished, finished_text(finished), started)
+                });
             }
             _ => {}
         }
@@ -166,8 +167,8 @@ impl RequestJobs {
     fn end(&self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.ended = true;
-        for (id, text) in std::mem::take(&mut state.running) {
-            self.notices.announce(&id, text);
+        for (id, data) in std::mem::take(&mut state.running) {
+            self.notices.announce(&id, data);
         }
     }
 }
@@ -180,35 +181,36 @@ impl RequestJobs {
 /// dropped.
 pub(crate) struct JobNotices {
     sender: mpsc::Sender<Value>,
-    announced: Mutex<HashSet<String>>,
+    announced: Mutex<HashMap<String, Value>>,
 }
 
 impl JobNotices {
-    /// Queues the start notification of a job and remembers the job, so
+    /// Queues the start notification of a job and remembers its data, so
     /// that only its finish is announced afterwards.
-    fn announce(&self, id: &str, text: String) {
+    fn announce(&self, id: &str, data: Value) {
         let remembered = {
             let mut announced = self
                 .announced
                 .lock()
                 .unwrap_or_else(PoisonError::into_inner);
-            announced.len() < OWNED_JOBS_LIMIT && announced.insert(id.to_owned())
+            announced.len() < OWNED_JOBS_LIMIT
+                && announced.insert(id.to_owned(), data.clone()).is_none()
         };
         if remembered {
-            self.queue(Value::String(text));
+            self.queue(data);
         }
     }
 
-    /// Queues the finish notification of a job that was announced; `data`
-    /// carries the result of the job.
-    fn finish(&self, id: &str, data: Value) {
-        let announced = self
+    /// Queues the finish notification of a job that was announced; `build`
+    /// makes its data, with the result of the job, from the data of the start.
+    fn finish(&self, id: &str, build: impl FnOnce(&Value) -> Value) {
+        let started = self
             .announced
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .remove(id);
-        if announced {
-            self.queue(data);
+        if let Some(started) = started {
+            self.queue(build(&started));
         }
     }
 
@@ -237,7 +239,7 @@ impl JobSubscription {
         let (sender, receiver) = mpsc::channel(NOTICE_BUFFER);
         let notices = Arc::new(JobNotices {
             sender,
-            announced: Mutex::new(HashSet::new()),
+            announced: Mutex::new(HashMap::new()),
         });
         let task = tokio::spawn(deliver_notices(peer, threshold, receiver));
         Self { notices, task }

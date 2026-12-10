@@ -365,6 +365,7 @@ jego słów:
 | pliki większe niż rozmiar, pliki zmienione w ciągu liczby dni lub godzin | `filter size > 1mb`, `filter modified > ago(7d)` po `find` |
 | wiersze kodu, w każdym katalogu lub w sumie, danego języka | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
 | zbuduj, lint, przetestuj lub sprawdź, w zdaniu | `project.check steps: [build, test]` (`project.check` bez `steps` dla sprawdzenia; ścieżka po słowie miejsca to projekt) |
+| ile plików zmieniono, ile wywołań się nie udało | `@changed \|> count`, `@failed \|> count` |
 | co się zmieniło, co się nie udało, podsumowanie sesji | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
 
 `P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez
