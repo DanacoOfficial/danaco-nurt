@@ -92,6 +92,7 @@ pub enum NameMatch {
 /// let synonym = match_name("work", NameKind::Command, &index, &options);
 /// assert!(matches!(synonym, NameMatch::Corrected { rule: RuleId::L06, .. }));
 /// ```
+/// The example shows the use of `match_name`.
 #[must_use]
 pub fn match_name(
     written: &str,
@@ -123,6 +124,7 @@ pub fn match_name(
     }
 }
 
+/// Builds the result of a corrected name.
 fn corrected(
     to: String,
     rule: RuleId,
@@ -165,6 +167,7 @@ mod tests {
     use super::*;
     use crate::distance::NameEntry;
 
+    /// Builds the index of commands for the tests.
     fn commands() -> NameIndex {
         let mut entries: Vec<NameEntry> = [
             ("find", false),
@@ -194,6 +197,7 @@ mod tests {
         NameIndex::new(entries)
     }
 
+    /// Builds the index of parameters for the tests.
     fn params() -> NameIndex {
         let mut entries: Vec<NameEntry> = [
             "case_sensitive",
@@ -210,6 +214,7 @@ mod tests {
         NameIndex::new(entries)
     }
 
+    /// Returns the target and the rule of the match, if it was corrected.
     fn rule_of(result: &NameMatch) -> Option<(String, String)> {
         match result {
             NameMatch::Corrected { to, rule, .. } => Some((to.clone(), rule.to_string())),
@@ -217,18 +222,22 @@ mod tests {
         }
     }
 
+    /// Builds the target and the rule as a pair.
     fn pair(to: &str, rule: &str) -> Option<(String, String)> {
         Some((to.to_owned(), rule.to_owned()))
     }
 
+    /// Matches the written command name for the tests.
     fn command(written: &str) -> NameMatch {
         match_name(written, NameKind::Command, &commands(), &Options::default())
     }
 
+    /// Matches the written parameter name for the tests.
     fn param(written: &str) -> NameMatch {
         match_name(written, NameKind::Param, &params(), &Options::default())
     }
 
+    /// Covers the case: corrects misspelled commands with a unique candidate.
     #[test]
     fn corrects_misspelled_commands_with_a_unique_candidate() {
         assert_eq!(rule_of(&command("fnid")), pair("find", "L01"));
@@ -244,6 +253,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: replaces synonyms including work by jobs.
     #[test]
     fn replaces_synonyms_including_work_by_jobs() {
         assert_eq!(rule_of(&command("work")), pair("jobs", "L06"));
@@ -258,6 +268,7 @@ mod tests {
         assert_eq!(rule_of(&param("max_depth")), pair("depth", "L06"));
     }
 
+    /// Covers the case: keeps a tie between list and last uncorrected.
     #[test]
     fn keeps_a_tie_between_list_and_last_uncorrected() {
         assert!(
@@ -265,6 +276,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes case and convention as letter case rules.
     #[test]
     fn writes_case_and_convention_as_letter_case_rules() {
         assert_eq!(rule_of(&command("Find")), pair("find", "L03"));
@@ -275,6 +287,7 @@ mod tests {
         assert_eq!(command("find"), NameMatch::Exact);
     }
 
+    /// Covers the case: corrects parameters by distance and prefix.
     #[test]
     fn corrects_parameters_by_distance_and_prefix() {
         assert_eq!(
@@ -285,18 +298,21 @@ mod tests {
         assert_eq!(rule_of(&param("on_conf")), pair("on_conflict", "L05"));
     }
 
+    /// Covers the case: never completes a command from a prefix.
     #[test]
     fn never_completes_a_command_from_a_prefix() {
         assert!(!matches!(command("sea"), NameMatch::Corrected { .. }));
         assert!(!matches!(command("rem"), NameMatch::Corrected { .. }));
     }
 
+    /// Covers the case: short names are corrected only through the table.
     #[test]
     fn short_names_are_corrected_only_through_the_table() {
         assert!(!matches!(command("rnu"), NameMatch::Corrected { .. }));
         assert!(!matches!(command("ru"), NameMatch::Corrected { .. }));
     }
 
+    /// Covers the case: unknown names list the nearest names.
     #[test]
     fn unknown_names_list_the_nearest_names() {
         let result = command("xyzzy");
@@ -306,6 +322,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: fuzzy and synonym rules follow the kind of name.
     #[test]
     fn fuzzy_and_synonym_rules_follow_the_kind_of_name() {
         assert_eq!(fuzzy_rule(NameKind::Value), RuleId::V01);
@@ -320,6 +337,7 @@ mod tests {
         assert_eq!(rule_of(&result), pair("directory", "V01"));
     }
 
+    /// Covers the case: first character rule follows the configuration.
     #[test]
     fn first_character_rule_follows_the_configuration() {
         let index = commands();

@@ -69,6 +69,7 @@ pub(crate) fn offset_of(text: &str, line: u32, column: u32) -> usize {
 mod tests {
     use super::*;
 
+    /// Covers the case: finds offsets of lines and columns.
     #[test]
     fn finds_offsets_of_lines_and_columns() {
         let text = "ab\ncé d\n";

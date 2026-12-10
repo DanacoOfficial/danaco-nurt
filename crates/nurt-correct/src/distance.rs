@@ -75,6 +75,7 @@ pub const EXPECTED_LIMIT: usize = 8;
 /// assert_eq!(fold("LastWriteTime"), "last_write_time");
 /// assert_eq!(fold("git.Log"), "git.log");
 /// ```
+/// The example shows the use of `fold`.
 #[must_use]
 pub fn fold(name: &str) -> String {
     let chars: Vec<char> = name.chars().collect();
@@ -98,6 +99,7 @@ pub fn fold(name: &str) -> String {
     out
 }
 
+/// Reports whether the character starts a word.
 fn starts_word(prev: Option<char>, next: Option<char>) -> bool {
     match prev {
         Some(p) if p.is_lowercase() || p.is_numeric() => true,
@@ -123,6 +125,7 @@ fn starts_word(prev: Option<char>, next: Option<char>) -> bool {
 /// assert_eq!(osa("list", "last"), 1);
 /// assert_eq!(osa("ca", "abc"), 3);
 /// ```
+/// The example shows the use of `osa`.
 #[must_use]
 pub fn osa(a: &str, b: &str) -> usize {
     let a: Vec<char> = fold(a).chars().collect();
@@ -186,6 +189,7 @@ fn osa_chars(a: &[char], b: &[char], limit: usize) -> Option<usize> {
 /// assert_eq!(threshold(6), 1);
 /// assert_eq!(threshold(14), 2);
 /// ```
+/// The example shows the use of `threshold`.
 #[must_use]
 pub const fn threshold(len: usize) -> usize {
     if len <= EXACT_ONLY_MAX_LEN {
@@ -248,14 +252,17 @@ impl NameKind {
         Self::ALL.into_iter().find(|kind| kind.as_str() == text)
     }
 
+    /// Returns the index of the kind of the name.
     const fn index(self) -> usize {
         self as usize
     }
 
+    /// Reports whether the kind accepts a prefix.
     fn accepts_prefix(self) -> bool {
         matches!(self, Self::Param | Self::Value)
     }
 
+    /// Returns the largest distance that the kind accepts.
     fn max_distance(self) -> usize {
         if self == Self::Let {
             LET_MAX_DISTANCE
@@ -264,6 +271,7 @@ impl NameKind {
         }
     }
 
+    /// Reports whether the kind accepts the distance for the length.
     fn accepts(self, distance: usize, len: usize) -> bool {
         if self == Self::Let {
             distance <= LET_MAX_DISTANCE
@@ -358,6 +366,7 @@ pub struct Options {
 }
 
 impl Default for Options {
+    /// Returns the default options of the search.
     fn default() -> Self {
         Self {
             require_first_char: true,
@@ -366,6 +375,7 @@ impl Default for Options {
 }
 
 impl From<&CorrectionConfig> for Options {
+    /// Builds the options of the search from the configuration.
     fn from(config: &CorrectionConfig) -> Self {
         Self {
             require_first_char: config.require_first_char,
@@ -419,6 +429,7 @@ struct Indexed {
 }
 
 impl Indexed {
+    /// Returns the name that the entry stands for.
     fn target(&self) -> &str {
         match &self.entry.role {
             NameRole::Synonym { to } => to,
@@ -500,6 +511,7 @@ impl NameIndex {
         self.entries.iter().map(|indexed| &indexed.entry)
     }
 
+    /// Returns the indexed names of the kind.
     fn of_kind(&self, kind: NameKind) -> impl Iterator<Item = &Indexed> {
         self.by_len
             .get(kind.index())
@@ -509,6 +521,7 @@ impl NameIndex {
             .filter_map(|&id| self.entries.get(id))
     }
 
+    /// Returns the indexed names of the kind within the lengths.
     fn within_lengths(
         &self,
         kind: NameKind,
@@ -559,6 +572,7 @@ impl NameIndex {
 /// );
 /// assert_eq!(nearest("Find", &index, NameKind::Command, &options), Nearest::Exact { to: "find".into() });
 /// ```
+/// The example shows the use of `nearest`.
 #[must_use]
 pub fn nearest(s: &str, index: &NameIndex, kind: NameKind, options: &Options) -> Nearest {
     let folded_text = fold(s);
@@ -592,6 +606,7 @@ pub fn nearest(s: &str, index: &NameIndex, kind: NameKind, options: &Options) ->
     }
 }
 
+/// Returns the nearest name when the folded text matches exactly.
 fn exact_match(folded: &str, index: &NameIndex, kind: NameKind) -> Option<Nearest> {
     let ids = index.exact.get(&(kind, folded.to_owned()))?;
     let hits: Vec<&Indexed> = ids.iter().filter_map(|&id| index.entries.get(id)).collect();
@@ -614,6 +629,7 @@ fn exact_match(folded: &str, index: &NameIndex, kind: NameKind) -> Option<Neares
     Some(Nearest::None)
 }
 
+/// Returns the nearest name by the fuzzy distance.
 fn fuzzy_match(folded: &[char], index: &NameIndex, kind: NameKind, options: &Options) -> Nearest {
     let limit = kind.max_distance();
     let mut best = usize::MAX;
@@ -652,6 +668,7 @@ fn fuzzy_match(folded: &[char], index: &NameIndex, kind: NameKind, options: &Opt
     accept(folded, name, best, kind, options)
 }
 
+/// Accepts the winner when its distance is within the limit.
 fn accept(
     folded: &[char],
     winner: &Indexed,
@@ -675,6 +692,7 @@ fn accept(
     }
 }
 
+/// Returns the nearest name by a prefix match.
 fn prefix_match(folded: &[char], index: &NameIndex, kind: NameKind) -> Option<String> {
     if folded.len() < MIN_PREFIX_LEN {
         return None;
@@ -692,16 +710,19 @@ fn prefix_match(folded: &[char], index: &NameIndex, kind: NameKind) -> Option<St
     }
 }
 
+/// Returns the distinct names in order.
 fn distinct(items: impl Iterator<Item = String>) -> Vec<String> {
     sorted_unique(items.collect())
 }
 
+/// Returns the names sorted without duplicates.
 fn sorted_unique(mut items: Vec<String>) -> Vec<String> {
     items.sort();
     items.dedup();
     items
 }
 
+/// Returns the single name as the nearest or a tie of several names.
 fn one_or_tie(mut names: Vec<String>, one: impl FnOnce(String) -> Nearest) -> Nearest {
     if names.len() == 1 {
         names.pop().map_or(Nearest::None, one)
@@ -737,6 +758,7 @@ fn one_or_tie(mut names: Vec<String>, one: impl FnOnce(String) -> Nearest) -> Ne
 ///     ["program.catalog"]
 /// );
 /// ```
+/// The example shows the use of `expected`.
 #[must_use]
 pub fn expected(s: &str, index: &NameIndex, kind: NameKind, limit: usize) -> Vec<String> {
     let folded: Vec<char> = fold(s).chars().collect();
@@ -831,6 +853,7 @@ pub fn close_pairs(entries: &[NameEntry], max_distance: usize) -> Vec<NamePair> 
     pairs
 }
 
+/// Returns the two texts in order.
 fn ordered(first: &str, second: &str) -> (String, String) {
     if first <= second {
         (first.to_owned(), second.to_owned())
@@ -862,6 +885,7 @@ fn ordered(first: &str, second: &str) -> (String, String) {
 /// assert_eq!(check_names(&names, &[]).len(), 1);
 /// assert!(check_names(&names, &[("list", "last")]).is_empty());
 /// ```
+/// The example shows the use of `check_names`.
 #[must_use]
 pub fn check_names(entries: &[NameEntry], exceptions: &[(&str, &str)]) -> Vec<NamePair> {
     let allowed: Vec<(String, String)> = exceptions
@@ -878,6 +902,7 @@ pub fn check_names(entries: &[NameEntry], exceptions: &[(&str, &str)]) -> Vec<Na
 mod tests {
     use super::*;
 
+    /// Builds the index of commands for the tests.
     fn commands() -> NameIndex {
         NameIndex::new([
             NameEntry::command("remove", true),
@@ -900,6 +925,7 @@ mod tests {
         ])
     }
 
+    /// Builds the index of parameters for the tests.
     fn params() -> NameIndex {
         NameIndex::new(
             [
@@ -915,10 +941,12 @@ mod tests {
         )
     }
 
+    /// Finds the nearest name for the tests.
     fn find(s: &str, index: &NameIndex, kind: NameKind) -> Nearest {
         nearest(s, index, kind, &Options::default())
     }
 
+    /// Covers the case: folds conventions to snake case.
     #[test]
     fn folds_conventions_to_snake_case() {
         assert_eq!(fold("open-files"), "open_files");
@@ -929,6 +957,7 @@ mod tests {
         assert_eq!(fold("ÄBC"), "äbc");
     }
 
+    /// Covers the case: counts each edit operation once.
     #[test]
     fn counts_each_edit_operation_once() {
         assert_eq!(osa("remove", "remove"), 0);
@@ -942,6 +971,7 @@ mod tests {
         assert_eq!(osa("żółw", "żółe"), 1);
     }
 
+    /// Covers the case: stops early beyond the limit.
     #[test]
     fn stops_early_beyond_the_limit() {
         let a: Vec<char> = "abcdefgh".chars().collect();
@@ -951,6 +981,7 @@ mod tests {
         assert_eq!(osa_chars(&a, &a[..4], 2), None);
     }
 
+    /// Covers the case: thresholds follow name length.
     #[test]
     fn thresholds_follow_name_length() {
         assert_eq!(
@@ -959,6 +990,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: corrects document examples.
     #[test]
     fn corrects_document_examples() {
         let index = commands();
@@ -997,6 +1029,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: prefers exact names and synonyms.
     #[test]
     fn prefers_exact_names_and_synonyms() {
         let index = commands();
@@ -1019,6 +1052,7 @@ mod tests {
         assert_eq!(find("sed", &index, NameKind::Command), Nearest::None);
     }
 
+    /// Covers the case: never corrects short names by distance.
     #[test]
     fn never_corrects_short_names_by_distance() {
         let index = commands();
@@ -1028,6 +1062,7 @@ mod tests {
         assert_eq!(find("ru", &index, NameKind::Command), Nearest::None);
     }
 
+    /// Covers the case: requires the first character.
     #[test]
     fn requires_the_first_character() {
         let index = commands();
@@ -1051,6 +1086,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects effecting commands at distance two.
     #[test]
     fn rejects_effecting_commands_at_distance_two() {
         let index = commands();
@@ -1073,6 +1109,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: treats ties and habits as competitors.
     #[test]
     fn treats_ties_and_habits_as_competitors() {
         let index = commands();
@@ -1086,6 +1123,7 @@ mod tests {
         assert_eq!(find("deleet", &index, NameKind::Command), Nearest::None);
     }
 
+    /// Covers the case: selects unambiguous prefixes of parameters.
     #[test]
     fn selects_unambiguous_prefixes_of_parameters() {
         let params = params();
@@ -1107,6 +1145,7 @@ mod tests {
         assert_eq!(find("decomp", &index, NameKind::Command), Nearest::None);
     }
 
+    /// Covers the case: reports a tie when prefix and distance disagree.
     #[test]
     fn reports_a_tie_when_prefix_and_distance_disagree() {
         let values = NameIndex::new(
@@ -1124,6 +1163,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: corrects let names at distance one.
     #[test]
     fn corrects_let_names_at_distance_one() {
         let lets =
@@ -1147,6 +1187,7 @@ mod tests {
         assert_eq!(find("chngd", &lets, NameKind::Let), Nearest::None);
     }
 
+    /// Covers the case: lists expected names by distance.
     #[test]
     fn lists_expected_names_by_distance() {
         let index = commands();
@@ -1156,6 +1197,7 @@ mod tests {
         assert!(!names.contains(&"delete".to_owned()));
     }
 
+    /// Covers the case: expected names that contain the word come before closer unrelated names.
     #[test]
     fn expected_names_that_contain_the_word_come_before_closer_unrelated_names() {
         let index = NameIndex::new(
@@ -1173,6 +1215,7 @@ mod tests {
         assert_eq!(names.first().map(String::as_str), Some("program.catalog"));
     }
 
+    /// Covers the case: expected names with the word as prefix come first.
     #[test]
     fn expected_names_with_the_word_as_prefix_come_first() {
         let index = NameIndex::new(
@@ -1185,6 +1228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: short words are ranked by distance only.
     #[test]
     fn short_words_are_ranked_by_distance_only() {
         let index = NameIndex::new(
@@ -1197,6 +1241,7 @@ mod tests {
         assert_eq!(MIN_RELATED_LEN, 3);
     }
 
+    /// Covers the case: reports conflicts with synonyms and habits.
     #[test]
     fn reports_conflicts_with_synonyms_and_habits() {
         let entries = [
@@ -1228,6 +1273,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: options follow the configuration.
     #[test]
     fn options_follow_the_configuration() {
         let mut config = CorrectionConfig::default();
@@ -1236,6 +1282,7 @@ mod tests {
         assert!(Options::default().require_first_char);
     }
 
+    /// Covers the case: handles empty and multibyte names.
     #[test]
     fn handles_empty_and_multibyte_names() {
         let index = NameIndex::new(["żółw", "żółć"].map(|name| NameEntry::command(name, false)));
@@ -1255,6 +1302,7 @@ mod tests {
         assert_eq!(osa("żółw", ""), 4);
     }
 
+    /// Covers the case: index reports size.
     #[test]
     fn index_reports_size() {
         let index = commands();

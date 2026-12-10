@@ -130,6 +130,7 @@ pub struct Rewritten {
 /// assert_eq!(rewritten.text, "find \"/srv/app\" glob: \"*.go\" |> search /x/");
 /// assert_eq!(rewritten.corrections.len(), 4);
 /// ```
+/// The example shows the use of `rewrite`.
 #[must_use]
 pub fn rewrite(text: &str, context: &TokenContext<'_>) -> Rewritten {
     let locator = Locator::identity(text);
@@ -223,6 +224,7 @@ const LANGUAGE_UNITS: [&str; 15] = [
 ];
 
 impl Pass<'_, '_> {
+    /// Runs the repairs over the significant pieces.
     fn run(&mut self) {
         let mut index = 0;
         while index < self.significant.len() {
@@ -230,14 +232,17 @@ impl Pass<'_, '_> {
         }
     }
 
+    /// Returns the piece at the index.
     fn piece(&self, index: usize) -> Option<&Piece> {
         self.significant.get(index)
     }
 
+    /// Returns the text of the piece at the index.
     fn slice(&self, index: usize) -> &str {
         self.piece(index).map_or("", |piece| piece.text(self.text))
     }
 
+    /// Returns the kind of the piece at the index.
     fn kind(&self, index: usize) -> Option<PieceKind> {
         self.piece(index).map(|piece| piece.kind)
     }
@@ -250,6 +255,7 @@ impl Pass<'_, '_> {
         }
     }
 
+    /// Records a change of the range.
     fn change(&mut self, range: Range<usize>, rule: Rule, to: &str, kind: CorrectionKind) {
         let from = self.text.get(range.clone()).unwrap_or_default();
         let correction = rule.record(self.locator.at(range.clone()), from, to, kind);
@@ -358,6 +364,7 @@ impl Pass<'_, '_> {
         next + 1
     }
 
+    /// Repairs the punctuation at the index and returns the next index.
     fn punct(&mut self, index: usize) -> usize {
         let operator = self.slice(index).to_owned();
         match operator.as_str() {
@@ -407,6 +414,7 @@ impl Pass<'_, '_> {
             && self.units_known()
     }
 
+    /// Reports whether the units are known.
     fn units_known(&self) -> bool {
         self.context.units.is_some()
     }
@@ -430,6 +438,7 @@ impl Pass<'_, '_> {
         last + 1
     }
 
+    /// Reports whether the position is at the level of the stages.
     fn at_stage_level(&self) -> bool {
         self.brackets.iter().all(|&bracket| bracket == '(')
     }
@@ -492,6 +501,7 @@ impl Pass<'_, '_> {
         (last, name)
     }
 
+    /// Repairs a word at the index and returns the next index.
     fn word(&mut self, index: usize) -> usize {
         if self.command_expected {
             return self.command_word(index);
@@ -533,6 +543,7 @@ impl Pass<'_, '_> {
         last + 1
     }
 
+    /// Repairs a word in command position and returns the next index.
     fn command_word(&mut self, index: usize) -> usize {
         self.command_expected = false;
         let word = fold(self.slice(index));
@@ -634,6 +645,7 @@ impl Pass<'_, '_> {
         );
     }
 
+    /// Returns the kind of the correction of a value word.
     fn value_word_kind(&self, index: usize, last: usize) -> CorrectionKind {
         let after_at = index > 0 && self.slice(index - 1) == "@" && self.glued(index - 1);
         if after_at {
@@ -810,24 +822,30 @@ mod tests {
     struct Commands;
 
     impl CatalogView for Commands {
+        /// Reports whether the name is a command of the test table.
         fn is_command(&self, name: &str) -> bool {
             COMMANDS.contains(&name)
         }
+        /// Returns the names of the commands of the test table.
         fn command_names(&self) -> &[&str] {
             &COMMANDS
         }
+        /// Reports whether the command mutates.
         fn is_mutating(&self, name: &str) -> bool {
             name == "replace"
         }
+        /// Reports that no command takes another argument.
         fn can_take_argument(&self, _: &str, _: usize, _: ArgumentShape) -> bool {
             false
         }
     }
 
+    /// Reports whether the word is a shell habit for the tests.
     fn habit(word: &str) -> bool {
         ["grep", "ls"].contains(&word)
     }
 
+    /// Rewrites the text under the variant for the tests.
     fn run_in(variant: SyntaxVariant, text: &str) -> Rewritten {
         let context = TokenContext {
             variant,
@@ -838,10 +856,12 @@ mod tests {
         rewrite(text, &context)
     }
 
+    /// Rewrites the text under the first variant for the tests.
     fn run(text: &str) -> Rewritten {
         run_in(SyntaxVariant::A, text)
     }
 
+    /// Returns the identifiers of the rules that rewrote the text.
     fn rules(rewritten: &Rewritten) -> Vec<String> {
         rewritten
             .corrections
@@ -850,6 +870,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: folds names to snake case.
     #[test]
     fn folds_names_to_snake_case() {
         assert_eq!(fold("caseSensitive"), "case_sensitive");
@@ -861,6 +882,7 @@ mod tests {
         assert_eq!(fold("find"), "find");
     }
 
+    /// Covers the case: keys of a map keep their case.
     #[test]
     fn keys_of_a_map_keep_their_case() {
         let text = "run [\"env\"] cwd: \"/srv\" env: {CI: \"1\", NODE_ENV: \"test\"}";
@@ -872,6 +894,7 @@ mod tests {
         assert_eq!(rules(&named), ["L03"]);
     }
 
+    /// Covers the case: makes no correction in a valid program.
     #[test]
     fn makes_no_correction_in_a_valid_program() {
         let text = "find \"/srv/app\" glob: \"**/*.go\"\n|> filter size > 1mb and modified > ago(24h)\n|> first 20";
@@ -880,6 +903,7 @@ mod tests {
         assert!(rewritten.corrections.is_empty());
     }
 
+    /// Covers the case: writes names in lower case.
     #[test]
     fn writes_names_in_lower_case() {
         let rewritten = run("Find \"/srv/app\" Glob: \"*.go\" caseSensitive: false |> Count");
@@ -904,6 +928,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: joins hyphenated argument names and known commands.
     #[test]
     fn joins_hyphenated_argument_names_and_known_commands() {
         let rewritten = run("find \"/a\" case-sensitive: false\nopen-files \"/a\"");
@@ -914,18 +939,21 @@ mod tests {
         assert_eq!(rules(&rewritten), ["L04", "L04"]);
     }
 
+    /// Covers the case: keeps subtraction of hyphenated value words.
     #[test]
     fn keeps_subtraction_of_hyphenated_value_words() {
         let text = "filter open-files > 0";
         assert_eq!(run(text).text, text);
     }
 
+    /// Covers the case: keeps unknown hyphenated command words.
     #[test]
     fn keeps_unknown_hyphenated_command_words() {
         let text = "Get-ChildItem -Path x";
         assert_eq!(run(text).text, text);
     }
 
+    /// Covers the case: writes quotes as double quotes or raw text.
     #[test]
     fn writes_quotes_as_double_quotes_or_raw_text() {
         let rewritten = run("replace 'newName(' „say \"hi\"” 'C:\\temp'");
@@ -937,6 +965,7 @@ mod tests {
         assert_eq!(rewritten.corrections[0].class, CorrectionClass::Certain);
     }
 
+    /// Covers the case: writes every pipe notation between stages as pipe.
     #[test]
     fn writes_every_pipe_notation_between_stages_as_pipe() {
         for pipe in ["|", "| >", "|->", "->"] {
@@ -947,6 +976,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps arrows and bars inside literals and comments.
     #[test]
     fn keeps_arrows_and_bars_inside_literals_and_comments() {
         for text in [
@@ -962,6 +992,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps pipes not followed by a command.
     #[test]
     fn keeps_pipes_not_followed_by_a_command() {
         for text in [
@@ -974,6 +1005,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: corrects a pipe before a habit word and at line start.
     #[test]
     fn corrects_a_pipe_before_a_habit_word_and_at_line_start() {
         assert_eq!(run("find \"/a\" | grep x").text, "find \"/a\" |> grep x");
@@ -983,6 +1015,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes named argument separators per variant.
     #[test]
     fn writes_named_argument_separators_per_variant() {
         assert_eq!(
@@ -1005,6 +1038,7 @@ mod tests {
         assert_eq!(run("filter a == b").text, "filter a == b");
     }
 
+    /// Covers the case: quotes bare paths at argument start only.
     #[test]
     fn quotes_bare_paths_at_argument_start_only() {
         assert_eq!(
@@ -1016,6 +1050,7 @@ mod tests {
         assert_eq!(run("filter path == /a/b").text, "filter path == /a/b");
     }
 
+    /// Covers the case: lower cases keywords values functions and let names.
     #[test]
     fn lower_cases_keywords_values_functions_and_let_names() {
         let rewritten = run(
@@ -1036,6 +1071,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rewriting twice makes no further correction.
     #[test]
     fn rewriting_twice_makes_no_further_correction() {
         let first = run("Find /srv/app glob: '*.go' | Filter Size > 1 |-> Count");
@@ -1044,6 +1080,7 @@ mod tests {
         assert_eq!(second.text, first.text);
     }
 
+    /// Covers the case: positions point into the text as written.
     #[test]
     fn positions_point_into_the_text_as_written() {
         let rewritten = run("find \"αβγδεζ\" | search /x/");
@@ -1058,6 +1095,7 @@ mod tests {
         assert_eq!(rewritten.positions.to_original(rewritten.text.len()), 32);
     }
 
+    /// Covers the case: treats dotted command names as one name.
     #[test]
     fn treats_dotted_command_names_as_one_name() {
         assert_eq!(run("git.Status").text, "git.status");
@@ -1067,6 +1105,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sub pipeline in parentheses starts with a command.
     #[test]
     fn sub_pipeline_in_parentheses_starts_with_a_command() {
         assert_eq!(

@@ -74,6 +74,7 @@ impl ProgramKind {
     /// assert_eq!(ProgramKind::from_phases([Phase::Source, Phase::Transform]), ProgramKind::Read);
     /// assert_eq!(ProgramKind::from_phases([Phase::Source, Phase::Mutate]), ProgramKind::Effect);
     /// ```
+    /// The example shows the use of `from_phases`.
     #[must_use]
     pub fn from_phases(phases: impl IntoIterator<Item = Phase>) -> Self {
         if phases
@@ -94,6 +95,7 @@ impl ProgramKind {
     }
 }
 
+/// Returns the phases of the pipeline.
 fn phases(pipeline: &BoundPipeline) -> impl Iterator<Item = Phase> + '_ {
     let head = match &pipeline.head {
         BoundHead::Stage(stage) => Some(stage.phase),
@@ -158,6 +160,7 @@ impl Facts {
 }
 
 impl Default for Facts {
+    /// Returns the default policy.
     fn default() -> Self {
         Self {
             enabled: true,
@@ -196,6 +199,7 @@ pub enum Decision {
 /// let renamed = facts.fuzzy(true);
 /// assert_eq!(decide(Class::Fuzzy, ProgramKind::Effect, &renamed), Decision::Ambiguous);
 /// ```
+/// The example shows the use of `decide`.
 #[must_use]
 pub fn decide(class: Class, program: ProgramKind, facts: &Facts) -> Decision {
     if !facts.enabled {
@@ -240,6 +244,7 @@ impl Budget {
 }
 
 impl Default for Budget {
+    /// Returns the default budgets.
     fn default() -> Self {
         Self {
             max_read: DEFAULT_MAX_READ,
@@ -249,6 +254,7 @@ impl Default for Budget {
 }
 
 impl From<&CorrectionConfig> for Budget {
+    /// Builds the budgets from the configuration.
     fn from(config: &CorrectionConfig) -> Self {
         Self {
             max_read: config.max_read,
@@ -269,6 +275,7 @@ impl From<&CorrectionConfig> for Budget {
 /// assert!(!over_budget(8, ProgramKind::Read, &budget));
 /// assert!(over_budget(5, ProgramKind::Effect, &budget));
 /// ```
+/// The example shows the use of `over_budget`.
 #[must_use]
 pub fn over_budget(count: usize, program: ProgramKind, budget: &Budget) -> bool {
     count > usize::try_from(budget.limit(program)).unwrap_or(usize::MAX)
@@ -337,6 +344,7 @@ pub struct InvariantViolation {
 }
 
 impl InvariantViolation {
+    /// Creates a violation of the invariant with the detail.
     fn new(invariant: Invariant, detail: impl Into<String>) -> Self {
         Self {
             invariant,
@@ -358,6 +366,7 @@ impl InvariantViolation {
 }
 
 impl fmt::Display for InvariantViolation {
+    /// Writes the detail of the violation.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.detail)
     }
@@ -439,6 +448,7 @@ pub enum PathCheck {
 /// assert_eq!(path_check("src", "/srv/app/src", None), PathCheck::BaseChosen);
 /// assert_eq!(path_check("/Srv/App", "/srv/app", None), PathCheck::Changed);
 /// ```
+/// The example shows the use of `path_check`.
 #[must_use]
 pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
     let normalized = normalize_path(written);
@@ -497,6 +507,7 @@ fn collapse_parent_segments(path: &str) -> String {
     if rooted { format!("/{joined}") } else { joined }
 }
 
+/// Returns the path without the leading current directory segments.
 fn strip_current(path: &str) -> &str {
     let mut rest = path;
     while let Some(stripped) = rest.strip_prefix("./") {
@@ -505,23 +516,27 @@ fn strip_current(path: &str) -> &str {
     if rest == "." { "" } else { rest }
 }
 
+/// Reports whether the path starts with a drive letter.
 fn has_drive(path: &str) -> bool {
     let bytes = path.as_bytes();
     matches!(bytes, [letter, b':', ..] if letter.is_ascii_alphabetic())
 }
 
+/// Reports whether the path is absolute.
 fn is_absolute(path: &str) -> bool {
     path.starts_with('/')
         || (has_drive(path) && path.as_bytes().get(2) == Some(&b'/'))
         || is_scheme(path)
 }
 
+/// Reports whether the path starts with a scheme.
 fn is_scheme(path: &str) -> bool {
     path.split_once(":/").is_some_and(|(scheme, _)| {
         scheme.len() > 1 && scheme.bytes().all(|b| b.is_ascii_lowercase())
     })
 }
 
+/// Returns the normalized form of the path.
 fn normalize_path(path: &str) -> String {
     let slashed = path.replace('\\', "/");
     let unc = slashed.starts_with("//");
@@ -560,6 +575,7 @@ struct SurfaceFacts {
 }
 
 impl SurfaceFacts {
+    /// Collects the facts of the surface document.
     fn collect(document: &AstDocument, input: &InvariantInput<'_>) -> Self {
         let renames = command_renames(input.corrections);
         let mut facts = Self::default();
@@ -598,6 +614,7 @@ impl SurfaceFacts {
         facts
     }
 
+    /// Walks the stages of the pipeline.
     fn walk_pipeline(&mut self, pipeline: &Pipeline) {
         for stage in surface_stages(pipeline) {
             for arg in &stage.args {
@@ -606,6 +623,7 @@ impl SurfaceFacts {
         }
     }
 
+    /// Walks the expression and collects its facts.
     fn walk(&mut self, expr: &Expr) {
         match expr {
             Expr::Text { v, .. } | Expr::Ident { v, .. } | Expr::Regex { v, .. } => {
@@ -638,6 +656,7 @@ impl SurfaceFacts {
         }
     }
 
+    /// Adds the numbers that the texts contain.
     fn add_text_numbers(&mut self, tables: &Tables) {
         for text in &self.texts {
             for outcome in [
@@ -680,6 +699,7 @@ fn surface_pipelines(statements: &[Statement]) -> Vec<&Pipeline> {
     found
 }
 
+/// Collects the pipelines of the surface statements.
 fn collect_surface<'a>(statements: &'a [Statement], found: &mut Vec<&'a Pipeline>) {
     for statement in statements {
         match statement {
@@ -711,6 +731,7 @@ fn bound_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
     found
 }
 
+/// Returns the stages of the surface pipeline.
 fn surface_stages(pipeline: &Pipeline) -> impl Iterator<Item = &Stage> {
     let head = match &pipeline.head {
         Head::Stage(stage) => Some(stage),
@@ -719,6 +740,7 @@ fn surface_stages(pipeline: &Pipeline) -> impl Iterator<Item = &Stage> {
     head.into_iter().chain(pipeline.stages.iter())
 }
 
+/// Returns the stages of the bound pipeline.
 fn bound_stages(pipeline: &BoundPipeline) -> impl Iterator<Item = &BoundStage> {
     let head = match &pipeline.head {
         BoundHead::Stage(stage) => Some(stage),
@@ -727,6 +749,7 @@ fn bound_stages(pipeline: &BoundPipeline) -> impl Iterator<Item = &BoundStage> {
     head.into_iter().chain(pipeline.stages.iter())
 }
 
+/// Returns the renames of the commands of the corrections.
 fn command_renames(corrections: &[Correction]) -> HashMap<String, String> {
     corrections
         .iter()
@@ -735,6 +758,7 @@ fn command_renames(corrections: &[Correction]) -> HashMap<String, String> {
         .collect()
 }
 
+/// Returns the new name of the command.
 fn rename(renames: &HashMap<String, String>, name: &str) -> String {
     renames
         .get(&fold(name))
@@ -766,6 +790,7 @@ struct BoundFacts {
 }
 
 impl BoundFacts {
+    /// Collects the facts of the bound document.
     fn collect(document: &BoundDocument) -> Self {
         let mut facts = Self {
             literals: Vec::new(),
@@ -789,6 +814,7 @@ impl BoundFacts {
         facts
     }
 
+    /// Walks the bound pipeline.
     fn walk_pipeline(&mut self, pipeline: &BoundPipeline, position: usize, nested: bool) {
         for (index, stage) in bound_stages(pipeline).enumerate() {
             for arg in stage.args.iter().filter(|arg| !arg.default) {
@@ -798,6 +824,7 @@ impl BoundFacts {
         }
     }
 
+    /// Records the argument of the stage.
     fn add_arg(&mut self, stage: &BoundStage, arg: &BoundArg) {
         let protected = COUNTING_STAGES.contains(&stage.name.as_str())
             || NUMBER_PARAMS.contains(&arg.name.as_str());
@@ -810,6 +837,7 @@ impl BoundFacts {
         }
     }
 
+    /// Walks the bound expression and collects its facts.
     fn walk(&mut self, expr: &BoundExpr, protected: bool) {
         match expr {
             BoundExpr::Path { v } => self.literals.push((LiteralKind::Path, v.clone())),
@@ -844,6 +872,7 @@ impl BoundFacts {
     }
 }
 
+/// Returns the text of a scalar expression, if it is one.
 fn scalar_text(expr: &BoundExpr) -> Option<String> {
     match expr {
         BoundExpr::Enum { v } | BoundExpr::Text { v } => Some(v.clone()),
@@ -852,6 +881,7 @@ fn scalar_text(expr: &BoundExpr) -> Option<String> {
     }
 }
 
+/// Checks that the effects of the renamed commands are unchanged.
 fn check_renamed_effects(input: &InvariantInput<'_>) -> Result<(), InvariantViolation> {
     let renamed = input.corrections.iter().find(|correction| {
         correction.kind == CorrectionKind::Command
@@ -870,6 +900,7 @@ fn check_renamed_effects(input: &InvariantInput<'_>) -> Result<(), InvariantViol
     }
 }
 
+/// Checks that the literals are unchanged.
 fn check_literals(
     before: &SurfaceFacts,
     after: &BoundFacts,
@@ -922,6 +953,7 @@ fn expanded_heads(before: &SurfaceFacts, after: &BoundFacts) -> Vec<bool> {
         .collect()
 }
 
+/// Checks that the numbers are unchanged.
 fn check_numbers(before: &SurfaceFacts, after: &BoundFacts) -> Result<(), InvariantViolation> {
     let expanded = expanded_heads(before, after);
     let checked =
@@ -953,6 +985,7 @@ fn check_numbers(before: &SurfaceFacts, after: &BoundFacts) -> Result<(), Invari
     }
 }
 
+/// Checks that the stages are unchanged.
 fn check_stages(
     before: &SurfaceFacts,
     after: &BoundFacts,
@@ -971,6 +1004,7 @@ fn check_stages(
     Ok(())
 }
 
+/// Checks that the selecting stages are unchanged.
 fn check_selecting(
     written: &[String],
     bound: &[(String, Phase)],
@@ -1003,6 +1037,7 @@ fn check_selecting(
     }
 }
 
+/// Checks that the effecting stages are unchanged.
 fn check_effects(
     written: &[String],
     bound: &[(String, Phase)],
@@ -1032,6 +1067,7 @@ fn check_effects(
     }
 }
 
+/// Checks that the modes are unchanged.
 fn check_modes(
     before: &SurfaceFacts,
     after: &BoundFacts,
@@ -1070,6 +1106,7 @@ mod tests {
     const READ: ProgramKind = ProgramKind::Read;
     const EFFECT: ProgramKind = ProgramKind::Effect;
 
+    /// Builds the bound facts of the paths for the tests.
     fn bound_paths(paths: &[&str]) -> BoundFacts {
         BoundFacts {
             literals: paths
@@ -1084,6 +1121,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a written path may be repeated by the bound tree.
     #[test]
     fn a_written_path_may_be_repeated_by_the_bound_tree() {
         let before = SurfaceFacts {
@@ -1099,6 +1137,7 @@ mod tests {
         assert_eq!(violation.invariant, Invariant::LiteralBytes);
     }
 
+    /// Covers the case: applies certain corrections everywhere.
     #[test]
     fn applies_certain_corrections_everywhere() {
         let facts = Facts::default();
@@ -1106,6 +1145,7 @@ mod tests {
         assert_eq!(decide(Class::Certain, EFFECT, &facts), Decision::Apply);
     }
 
+    /// Covers the case: applies structural corrections of effects only without doubt.
     #[test]
     fn applies_structural_corrections_of_effects_only_without_doubt() {
         let facts = Facts::default();
@@ -1124,6 +1164,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: never applies fuzzy names of effecting stages.
     #[test]
     fn never_applies_fuzzy_names_of_effecting_stages() {
         let facts = Facts::default();
@@ -1139,6 +1180,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: never applies probable corrections of effects.
     #[test]
     fn never_applies_probable_corrections_of_effects() {
         let facts = Facts::default();
@@ -1149,6 +1191,7 @@ mod tests {
         assert_eq!(decide(Class::Probable, EFFECT, &facts), Decision::Ambiguous);
     }
 
+    /// Covers the case: respects the switch.
     #[test]
     fn respects_the_switch() {
         let mut config = CorrectionConfig::default();
@@ -1160,6 +1203,7 @@ mod tests {
         assert!(Facts::new(&CorrectionConfig::default()).enabled);
     }
 
+    /// Covers the case: counts the budget by program kind.
     #[test]
     fn counts_the_budget_by_program_kind() {
         let budget = Budget::from(&CorrectionConfig::default());
@@ -1178,6 +1222,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: classifies programs by phase.
     #[test]
     fn classifies_programs_by_phase() {
         assert_eq!(ProgramKind::from_phases([]), READ);
@@ -1188,6 +1233,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: compares changing stages that bind as a source.
     #[test]
     fn compares_changing_stages_that_bind_as_a_source() {
         let written = vec!["http.request".to_owned()];
@@ -1196,6 +1242,7 @@ mod tests {
         assert_eq!(check_effects(&written, &bound, &effecting), Ok(()));
     }
 
+    /// Covers the case: reports a changing stage that disappeared.
     #[test]
     fn reports_a_changing_stage_that_disappeared() {
         let written = vec!["remove".to_owned()];
@@ -1206,6 +1253,7 @@ mod tests {
         assert!(violation.detail.contains("[\"remove\"] to []"));
     }
 
+    /// Covers the case: reports a changing stage that was added.
     #[test]
     fn reports_a_changing_stage_that_was_added() {
         let written = vec!["find".to_owned()];
@@ -1218,6 +1266,7 @@ mod tests {
         assert_eq!(violation.invariant, Invariant::EffectKind);
     }
 
+    /// Covers the case: normalizes written paths.
     #[test]
     fn normalizes_written_paths() {
         assert_eq!(normalize_path("c:\\proj\\src\\"), "C:/proj/src");
@@ -1228,6 +1277,7 @@ mod tests {
         assert_eq!(normalize_path(""), "");
     }
 
+    /// Covers the case: classifies absolute paths and schemes.
     #[test]
     fn classifies_absolute_paths_and_schemes() {
         assert!(is_absolute("/srv"));
@@ -1238,6 +1288,7 @@ mod tests {
         assert!(!is_absolute(""));
     }
 
+    /// Covers the case: strips current directory prefixes.
     #[test]
     fn strips_current_directory_prefixes() {
         assert_eq!(strip_current("./././a"), "a");
@@ -1245,6 +1296,7 @@ mod tests {
         assert_eq!(strip_current("../a"), "../a");
     }
 
+    /// Covers the case: checks multibyte and home paths.
     #[test]
     fn checks_multibyte_and_home_paths() {
         assert_eq!(
@@ -1270,12 +1322,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: numbers the invariants.
     #[test]
     fn numbers_the_invariants() {
         assert_eq!(Invariant::LiteralBytes.number(), 1);
         assert_eq!(Invariant::Base.number(), 6);
     }
 
+    /// Covers the case: violations become internal correction errors.
     #[test]
     fn violations_become_internal_correction_errors() {
         let violation = InvariantViolation::new(
@@ -1289,6 +1343,7 @@ mod tests {
         assert_eq!(violation.to_error().code(), ErrorCode::InternalCorrection);
     }
 
+    /// Covers the case: a mode value from a prefix is a guess.
     #[test]
     fn a_mode_value_from_a_prefix_is_a_guess() {
         let exact = Correction::new(
@@ -1310,6 +1365,7 @@ mod tests {
         assert!(!is_mode_correction(&exact, "append"));
     }
 
+    /// Covers the case: renames commands by folded name.
     #[test]
     fn renames_commands_by_folded_name() {
         let corrections = [Correction::new(

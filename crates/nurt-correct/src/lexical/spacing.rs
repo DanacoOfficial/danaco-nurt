@@ -50,6 +50,7 @@ pub enum UnitPlace {
 /// assert_eq!(join_unit("10", "M", UnitPlace::Size), None);
 /// assert_eq!(join_unit("1.5", "h", UnitPlace::Duration), None);
 /// ```
+/// The example shows the use of `join_unit`.
 #[must_use]
 pub fn join_unit(number: &str, unit: &str, place: UnitPlace) -> Option<String> {
     let unit = unit.to_ascii_lowercase();
@@ -82,6 +83,7 @@ fn is_number(text: &str, fraction_allowed: bool) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: joins size units in any letter case.
     #[test]
     fn joins_size_units_in_any_letter_case() {
         assert_eq!(
@@ -102,6 +104,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: joins duration units of whole numbers.
     #[test]
     fn joins_duration_units_of_whole_numbers() {
         assert_eq!(
@@ -115,6 +118,7 @@ mod tests {
         assert_eq!(join_unit("1.5", "h", UnitPlace::Duration), None);
     }
 
+    /// Covers the case: rejects units of another place and ambiguous letters.
     #[test]
     fn rejects_units_of_another_place_and_ambiguous_letters() {
         assert_eq!(join_unit("10", "m", UnitPlace::Size), None);
@@ -123,6 +127,7 @@ mod tests {
         assert_eq!(join_unit("10", "megabytes", UnitPlace::Size), None);
     }
 
+    /// Covers the case: rejects words that are not numbers.
     #[test]
     fn rejects_words_that_are_not_numbers() {
         assert_eq!(join_unit("ten", "mb", UnitPlace::Size), None);
