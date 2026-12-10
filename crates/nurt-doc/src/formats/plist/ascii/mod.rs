@@ -77,6 +77,7 @@ pub(crate) fn build(text: &str, base: usize) -> Result<(DocTree, AsciiSyntax), E
     Ok((builder.finish(), syntax))
 }
 
+/// Adds the item to the tree.
 fn add(
     builder: &mut TreeBuilder<'_>,
     parent: Option<NodeId>,
@@ -141,6 +142,7 @@ struct Form {
 }
 
 impl Form {
+    /// Detects the style of the text.
     fn of(text: &str) -> Self {
         let bytes = text.as_bytes();
         match bytes.first() {
@@ -218,6 +220,7 @@ impl AsciiSyntax {
         Ok(text)
     }
 
+    /// Renders an array.
     fn array(&self, items: &[Value], indent: &str, multiline: bool) -> Result<String, Error> {
         if items.is_empty() {
             return Ok("()".to_owned());
@@ -239,6 +242,7 @@ impl AsciiSyntax {
         }
     }
 
+    /// Renders a dictionary.
     fn dictionary(
         &self,
         entries: &[(&str, &Value)],
@@ -341,6 +345,7 @@ impl AsciiSyntax {
         Ok(edit(interior, &new))
     }
 
+    /// Returns the edit that follows the last member.
     fn after_last(
         &self,
         text: &str,
@@ -379,6 +384,7 @@ impl AsciiSyntax {
 }
 
 impl TextSyntax for AsciiSyntax {
+    /// Plans the replacement of the node.
     fn replace(
         &self,
         text: &str,
@@ -400,6 +406,7 @@ impl TextSyntax for AsciiSyntax {
         Ok((new != old).then(|| edit(span.start..span.end, &new)))
     }
 
+    /// Plans the insertion of a member.
     fn insert(
         &self,
         text: &str,
@@ -425,6 +432,7 @@ impl TextSyntax for AsciiSyntax {
         self.add_member(text, tree, map, &member, ";")
     }
 
+    /// Plans the appending of a member.
     fn append(
         &self,
         text: &str,
@@ -436,6 +444,7 @@ impl TextSyntax for AsciiSyntax {
         self.add_member(text, tree, list, &member, "")
     }
 
+    /// Returns the range that removing the node deletes.
     fn removal(&self, text: &str, tree: &DocTree, node: NodeId) -> Range<usize> {
         let span = tree[node].span;
         let next = next_sibling(tree, node).map(|next| tree[next].span.start);
@@ -457,6 +466,7 @@ impl TextSyntax for AsciiSyntax {
     }
 }
 
+/// Creates the edit of the range with the text.
 fn edit(range: Range<usize>, text: &str) -> PlistEdit {
     PlistEdit {
         range,
@@ -474,6 +484,7 @@ fn string(text: &str, form: Form) -> String {
     }
 }
 
+/// Returns the text with its type prefix when the form requires it.
 fn typed_or_string(form: Form, letter: u8, text: &str) -> String {
     match form.typed {
         Some(typed) if typed == letter || (letter == b'I' && typed == b'R') => {
@@ -483,6 +494,7 @@ fn typed_or_string(form: Form, letter: u8, text: &str) -> String {
     }
 }
 
+/// Reports whether the text can be written without quotes.
 fn unquoted_allowed(text: &str) -> bool {
     !text.is_empty()
         && text.bytes().all(is_unquoted)
@@ -490,6 +502,7 @@ fn unquoted_allowed(text: &str) -> bool {
         && !text.starts_with("/*")
 }
 
+/// Returns the text in quotes with the escapes.
 fn quoted(text: &str, quote: char) -> String {
     let mut out = String::with_capacity(text.len() + 2);
     out.push(quote);
@@ -513,6 +526,7 @@ fn quoted(text: &str, quote: char) -> String {
     out
 }
 
+/// Renders the bytes as a data literal.
 fn data(bytes: &[u8], grouped: bool) -> String {
     let mut out = String::from("<");
     for (index, byte) in bytes.iter().enumerate() {
@@ -533,6 +547,7 @@ mod tests {
 
     use crate::formats::plist::plan::{Op, plan_remove, plan_set, text_remove, text_set};
 
+    /// Sets the value at the key and returns the new text for the tests.
     fn set(text: &str, key: &str, value: &Value, create: bool) -> String {
         let (tree, syntax) = build(text, 0).unwrap();
         let key = KeyPath::parse(key).unwrap();
@@ -541,6 +556,7 @@ mod tests {
         apply(text, &edits)
     }
 
+    /// Removes the key and returns the new text for the tests.
     fn remove(text: &str, key: &str) -> String {
         let (tree, syntax) = build(text, 0).unwrap();
         let key = KeyPath::parse(key).unwrap();
@@ -551,6 +567,7 @@ mod tests {
         )
     }
 
+    /// Applies the edits and returns the new text for the tests.
     fn apply(text: &str, edits: &[PlistEdit]) -> String {
         let mut out = text.as_bytes().to_vec();
         for edit in edits.iter().rev() {
@@ -559,10 +576,12 @@ mod tests {
         String::from_utf8(out).unwrap()
     }
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: replacing scalars keeps quoting and typed forms.
     #[test]
     fn replacing_scalars_keeps_quoting_and_typed_forms() {
         let source =
@@ -603,6 +622,7 @@ mod tests {
         assert_eq!(set(source, "a", &text("x"), false), source);
     }
 
+    /// Covers the case: numbers and truth values become strings.
     #[test]
     fn numbers_and_truth_values_become_strings() {
         let source = "{ n = old; }";
@@ -623,6 +643,7 @@ mod tests {
         assert_eq!(error.code().as_str(), "E_TYPE");
     }
 
+    /// Covers the case: new entries follow sibling layout.
     #[test]
     fn new_entries_follow_sibling_layout() {
         let lines = "{\n    a = 1;\n    b = (x);\n}\n";
@@ -638,6 +659,7 @@ mod tests {
         assert_eq!(set("", "b", &text("2"), true), "b = 2;\n");
     }
 
+    /// Covers the case: appending follows comma style.
     #[test]
     fn appending_follows_comma_style() {
         assert_eq!(set("(a, b)", "[+]", &text("c"), false), "(a, b, c)");
@@ -653,6 +675,7 @@ mod tests {
         assert_eq!(set("()", "[+]", &text("c"), false), "(c)");
     }
 
+    /// Covers the case: nested values and created paths.
     #[test]
     fn nested_values_and_created_paths() {
         let mut fields = Fields::new();
@@ -680,6 +703,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: removal takes separators and lines.
     #[test]
     fn removal_takes_separators_and_lines() {
         assert_eq!(remove("{ a = 1; b = 2; }", "a"), "{ b = 2; }");
@@ -699,6 +723,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: strings are escaped.
     #[test]
     fn strings_are_escaped() {
         assert_eq!(quoted("a\"b\\c\nd\u{1}", '"'), "\"a\\\"b\\\\c\\nd\\U0001\"");
@@ -707,6 +732,7 @@ mod tests {
         assert!(!unquoted_allowed(""));
     }
 
+    /// Covers the case: multiline containers are indented.
     #[test]
     fn multiline_containers_are_indented() {
         let source = "{\n\tlist = (\n\t\ta\n\t);\n}";

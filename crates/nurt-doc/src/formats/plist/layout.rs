@@ -46,6 +46,7 @@ fn rest_of_line(text: &str, offset: usize) -> Option<usize> {
     Some(text.len())
 }
 
+/// Reports whether the byte is a space or a tab.
 const fn is_blank(byte: u8) -> bool {
     byte == b' ' || byte == b'\t'
 }
@@ -107,6 +108,7 @@ pub(crate) fn removal(text: &str, span: &Range<usize>, next: Option<usize>) -> R
 mod tests {
     use super::*;
 
+    /// Covers the case: indentation and line starts.
     #[test]
     fn indentation_and_line_starts() {
         let text = "a\n\t\tb c\n";
@@ -116,6 +118,7 @@ mod tests {
         assert!(!starts_line(text, 6));
     }
 
+    /// Covers the case: detects line break and indent unit.
     #[test]
     fn detects_line_break_and_indent_unit() {
         assert_eq!(line_break("a\r\nb\r\n"), "\r\n");
@@ -125,6 +128,7 @@ mod tests {
         assert_eq!(indent_unit("{ a }"), "\t");
     }
 
+    /// Covers the case: removes own lines inline members and last members.
     #[test]
     fn removes_own_lines_inline_members_and_last_members() {
         let lines = "{\n\ta = 1;\n\tb = 2;\n}";
