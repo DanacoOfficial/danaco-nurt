@@ -1323,11 +1323,11 @@ impl<'a> Session<'a> {
     }
 
 }
-mod methods_three;
-mod methods_two;
+mod descriptors_and_coprocesses;
+mod program_execution;
 
-mod part_two;
-pub(crate) use self::part_two::*;
+mod conversion;
+pub(crate) use self::conversion::*;
 #[cfg(test)]
 mod tests;
 
