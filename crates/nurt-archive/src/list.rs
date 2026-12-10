@@ -56,6 +56,7 @@ impl Format {
     ///
     /// assert_eq!(Format::Tar(Some(Algorithm::Zstd)).name(), "tar_zst");
     /// ```
+    /// The example shows the use of `name`.
     #[must_use]
     pub fn name(self) -> &'static str {
         match self {
@@ -87,6 +88,7 @@ impl Format {
     /// assert_eq!(Format::from_file_name("app.JAR"), Some(Format::Zip));
     /// assert_eq!(Format::from_file_name("notes.txt"), None);
     /// ```
+    /// The example shows the use of `from_file_name`.
     #[must_use]
     pub fn from_file_name(name: &str) -> Option<Self> {
         let lower = name.to_lowercase();
@@ -119,6 +121,7 @@ impl Format {
 }
 
 impl fmt::Display for Format {
+    /// Writes the name of the format.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.name())
     }
@@ -240,6 +243,7 @@ impl ArchiveError {
         }
     }
 
+    /// Creates the error of an invalid format.
     pub(crate) fn format(format: Option<Format>, detail: impl Into<String>) -> Self {
         Self::Format {
             format,
@@ -261,6 +265,7 @@ impl ArchiveError {
 }
 
 impl fmt::Display for ArchiveError {
+    /// Writes the message of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Format {
@@ -334,6 +339,7 @@ impl fmt::Display for ArchiveError {
 }
 
 impl std::error::Error for ArchiveError {
+    /// Returns the underlying input and output error, if any.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -343,6 +349,7 @@ impl std::error::Error for ArchiveError {
 }
 
 impl From<io::Error> for ArchiveError {
+    /// Converts the input and output error.
     fn from(error: io::Error) -> Self {
         Self::Io(error)
     }
@@ -411,6 +418,7 @@ impl Member {
         self.exact_name
     }
 
+    /// Creates the member for the path and kind.
     pub(crate) fn new(path: Cow<'_, [u8]>, kind: MemberKind) -> Self {
         let (path, exact_name) = decode_name(path);
         Self {
@@ -428,6 +436,7 @@ impl Member {
         }
     }
 
+    /// Sets the target of the link member.
     pub(crate) fn set_link_target(&mut self, target: Cow<'_, [u8]>) {
         let (target, exact) = decode_name(target);
         self.exact_name &= exact;
@@ -435,6 +444,7 @@ impl Member {
     }
 }
 
+/// Decodes the bytes of a name and reports whether the decoding was exact.
 fn decode_name(bytes: Cow<'_, [u8]>) -> (String, bool) {
     let (mut text, exact) = match String::from_utf8(bytes.into_owned()) {
         Ok(text) => (text, true),
@@ -486,6 +496,7 @@ pub(crate) type Visitor<'v> = dyn FnMut(&Member, &mut dyn Body) -> Result<Flow, 
 /// let empty_zip = b"PK\x05\x06\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0".to_vec();
 /// assert_eq!(detect_format(&mut Cursor::new(empty_zip)).unwrap(), Format::Zip);
 /// ```
+/// The example shows the use of `detect_format`.
 pub fn detect_format<R: Read + Seek + Send>(reader: &mut R) -> Result<Format, ArchiveError> {
     reader.seek(SeekFrom::Start(0))?;
     let mut prefix = Vec::with_capacity(TAR_BLOCK);
@@ -559,6 +570,7 @@ fn is_tar_header(block: &[u8]) -> bool {
     stored == sum
 }
 
+/// Parses the octal number of a header field.
 fn parse_octal(field: &[u8]) -> Option<u32> {
     let text = std::str::from_utf8(field).ok()?;
     let digits = text.trim_matches(|c: char| c == ' ' || c == '\0');
@@ -617,6 +629,7 @@ pub(crate) fn visit<R: Read + Seek + Send>(
 /// assert_eq!(format, Format::Zip);
 /// assert_eq!(paths, ["docs", "docs/a.txt"]);
 /// ```
+/// The example shows the use of `list`.
 pub fn list<R, F>(
     reader: R,
     filter: Option<&dyn Fn(&str) -> bool>,
@@ -640,6 +653,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a tar archive with one file for the tests.
     fn tar_with_file() -> Vec<u8> {
         let mut builder = ::tar::Builder::new(Vec::new());
         let mut header = ::tar::Header::new_gnu();
@@ -651,12 +665,14 @@ mod tests {
         builder.into_inner().unwrap()
     }
 
+    /// Compresses the data with the algorithm for the tests.
     fn compress(algorithm: Algorithm, data: &[u8]) -> Vec<u8> {
         let mut encoder = codec::encoder(algorithm, None, Vec::new()).unwrap();
         encoder.write_all(data).unwrap();
         encoder.finish().unwrap()
     }
 
+    /// Covers the case: detects plain and compressed tar.
     #[test]
     fn detects_plain_and_compressed_tar() {
         let tar = tar_with_file();
@@ -674,6 +690,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: detects seven z and rejects a damaged header.
     #[test]
     fn detects_seven_z_and_rejects_a_damaged_header() {
         let mut bytes = SEVEN_Z_SIGNATURE.to_vec();
@@ -693,6 +710,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: rejects compressed stream without tar.
     #[test]
     fn rejects_compressed_stream_without_tar() {
         let bytes = compress(Algorithm::Gzip, b"plain text, not a tar archive");
@@ -700,6 +718,7 @@ mod tests {
         assert!(error.to_string().contains("use decompress"), "{error}");
     }
 
+    /// Covers the case: rejects unknown and empty content.
     #[test]
     fn rejects_unknown_and_empty_content() {
         for bytes in [b"hello world".to_vec(), Vec::new()] {
@@ -708,6 +727,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects block with wrong checksum.
     #[test]
     fn rejects_block_with_wrong_checksum() {
         let mut tar = tar_with_file();
@@ -715,6 +735,7 @@ mod tests {
         assert!(detect_format(&mut Cursor::new(tar)).is_err());
     }
 
+    /// Covers the case: maps file names to formats.
     #[test]
     fn maps_file_names_to_formats() {
         let cases = [
@@ -740,6 +761,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: format names round trip.
     #[test]
     fn format_names_round_trip() {
         for format in Format::ALL {
@@ -748,6 +770,7 @@ mod tests {
         assert_eq!(Format::from_name("rar"), None);
     }
 
+    /// Covers the case: decodes invalid utf8 names lossily.
     #[test]
     fn decodes_invalid_utf8_names_lossily() {
         let member = Member::new(Cow::Borrowed(b"dir/\xffname/"), MemberKind::Directory);

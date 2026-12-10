@@ -75,6 +75,7 @@ impl Violation {
         self != Self::InvalidName
     }
 
+    /// Returns the description of the violation.
     pub(crate) fn describe(self) -> &'static str {
         match self {
             Self::ParentComponent => "it contains a `..` component",
@@ -118,6 +119,7 @@ pub(crate) fn components(path: &str) -> Result<Vec<&str>, Violation> {
     Ok(parts)
 }
 
+/// Reports whether the path starts with a drive letter.
 fn has_drive_letter(path: &str) -> bool {
     let bytes = path.as_bytes();
     matches!(bytes, [first, b':', ..] if first.is_ascii_alphabetic())
@@ -153,6 +155,7 @@ pub struct Rules<'f> {
 }
 
 impl std::fmt::Debug for Rules<'_> {
+    /// Writes the debug form of the rules.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Rules")
@@ -196,6 +199,7 @@ pub(crate) struct Guard<'f> {
 }
 
 impl<'f> Guard<'f> {
+    /// Creates the checker with the rules.
     pub(crate) fn new(rules: Rules<'f>) -> Self {
         Self {
             rules,
@@ -210,6 +214,7 @@ impl<'f> Guard<'f> {
         self.files.contains(dest)
     }
 
+    /// Checks the member and returns the verdict.
     pub(crate) fn check(&mut self, member: &Member) -> Verdict {
         if self.rules.only.is_some_and(|only| !only(&member.path)) {
             return Verdict::Skip(SkipReason::NotSelected);
@@ -256,6 +261,7 @@ impl<'f> Guard<'f> {
         }
     }
 
+    /// Reports whether the path passes through a symbolic link.
     fn passes_through_link(&self, parts: &[&str]) -> bool {
         (1..parts.len()).any(|end| {
             parts
@@ -264,6 +270,7 @@ impl<'f> Guard<'f> {
         })
     }
 
+    /// Returns the checked target of a hard link or the violation.
     fn hard_link_target(&self, target: Option<&str>) -> Result<String, Violation> {
         let target = target.filter(|target| !target.is_empty());
         let parts = target
@@ -282,6 +289,7 @@ impl<'f> Guard<'f> {
         }
     }
 
+    /// Records the member at the destination for later checks.
     fn record(&mut self, kind: MemberKind, parts: &[&str], dest: &str) {
         self.files.remove(dest);
         match kind {

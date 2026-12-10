@@ -39,6 +39,7 @@ pub struct Compressed {
 /// assert_eq!(compressed_name("log.txt", Algorithm::Zstd).as_deref(), Some("log.txt.zst"));
 /// assert_eq!(compressed_name("", Algorithm::Gzip), None);
 /// ```
+/// The example shows the use of `compressed_name`.
 pub fn compressed_name(file_name: &str, algorithm: Algorithm) -> Option<String> {
     if file_name.is_empty() {
         return None;
@@ -69,6 +70,7 @@ pub fn compressed_name(file_name: &str, algorithm: Algorithm) -> Option<String> 
 /// assert_eq!(sizes.bytes_out, packed.len() as u64);
 /// # Ok::<(), nurt_archive::codec::Error>(())
 /// ```
+/// The example shows the use of `compress`.
 pub fn compress<R: Read, W: Write>(
     algorithm: Algorithm,
     level: Option<u32>,
@@ -104,12 +106,14 @@ struct CountingWriter<W> {
 }
 
 impl<W: Write> Write for CountingWriter<W> {
+    /// Writes the bytes and counts the written size.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let count = self.inner.write(buf)?;
         self.written += count as u64;
         Ok(count)
     }
 
+    /// Flushes the inner writer.
     fn flush(&mut self) -> io::Result<()> {
         self.inner.flush()
     }
@@ -120,6 +124,7 @@ mod tests {
     use super::*;
     use crate::codec::ALGORITHMS;
 
+    /// Covers the case: appends the extension of each algorithm.
     #[test]
     fn appends_the_extension_of_each_algorithm() {
         let expected = ["a.gz", "a.zst", "a.xz", "a.bz2", "a.lz4"];
@@ -128,6 +133,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps existing extensions and hidden names.
     #[test]
     fn keeps_existing_extensions_and_hidden_names() {
         assert_eq!(
@@ -144,11 +150,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects an empty name.
     #[test]
     fn rejects_an_empty_name() {
         assert_eq!(compressed_name("", Algorithm::Gzip), None);
     }
 
+    /// Covers the case: rejects a level outside the range.
     #[test]
     fn rejects_a_level_outside_the_range() {
         let error = compress(Algorithm::Gzip, Some(10), &b"x"[..], Vec::new()).unwrap_err();
@@ -157,6 +165,7 @@ mod tests {
         assert!(matches!(error, Error::InvalidLevel { high: 0, .. }));
     }
 
+    /// Covers the case: reports input and output sizes.
     #[test]
     fn reports_input_and_output_sizes() {
         let data = vec![b'a'; 10_000];
@@ -169,6 +178,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: empty input produces a valid stream.
     #[test]
     fn empty_input_produces_a_valid_stream() {
         for algorithm in ALGORITHMS {
@@ -179,13 +189,16 @@ mod tests {
         }
     }
 
+    /// Covers the case: write failure is an io error.
     #[test]
     fn write_failure_is_an_io_error() {
         struct Broken;
         impl Write for Broken {
+            /// Fails every write with a disk full error.
             fn write(&mut self, _: &[u8]) -> io::Result<usize> {
                 Err(io::Error::other("disk full"))
             }
+            /// Reports success because there is nothing to flush.
             fn flush(&mut self) -> io::Result<()> {
                 Ok(())
             }

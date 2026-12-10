@@ -95,6 +95,7 @@ pub enum Error {
 }
 
 impl fmt::Display for Error {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Format(reason) => write!(f, "invalid 7z archive: {reason}"),
@@ -109,6 +110,7 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {
+    /// Returns the underlying input and output error, if any.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -118,12 +120,14 @@ impl std::error::Error for Error {
 }
 
 impl From<io::Error> for Error {
+    /// Converts the input and output error.
     fn from(error: io::Error) -> Self {
         Self::Io(error)
     }
 }
 
 impl From<sevenz_rust2::Error> for Error {
+    /// Converts the error of the 7z library.
     fn from(error: sevenz_rust2::Error) -> Self {
         use sevenz_rust2::Error as Source;
         match error {
@@ -149,6 +153,7 @@ impl From<sevenz_rust2::Error> for Error {
     }
 }
 
+/// Describes the error with the context.
 fn describe(error: &io::Error, context: &str) -> String {
     if context.is_empty() {
         error.to_string()
@@ -213,6 +218,7 @@ pub struct Metadata {
     pub mode: Option<u32>,
 }
 
+/// Converts the 7z time into a system time.
 fn to_system_time(time: NtTime) -> Option<SystemTime> {
     let ticks = u64::from(time);
     let seconds = (ticks / NT_TICKS_PER_SEC).checked_sub(NT_EPOCH_OFFSET_SECS)?;
@@ -220,6 +226,7 @@ fn to_system_time(time: NtTime) -> Option<SystemTime> {
     SystemTime::UNIX_EPOCH.checked_add(Duration::new(seconds, nanos))
 }
 
+/// Converts the entry of the archive into the entry of the interface.
 fn convert(entry: &ArchiveEntry, encrypted: bool) -> Entry {
     let unix_mode = (entry.has_windows_attributes
         && entry.windows_attributes & ATTRIBUTE_UNIX_EXTENSION != 0)
@@ -262,10 +269,12 @@ fn decode_failure(error: sevenz_rust2::Error) -> Error {
     }
 }
 
+/// Reads the archive with the memory limit.
 fn read_archive<R: Read + Seek>(source: &mut R, password: &Password) -> Result<Archive, Error> {
     Archive::read_with_memory_limit(source, password, MEMORY_LIMIT_KB).map_err(decode_failure)
 }
 
+/// Reports whether the block uses encryption.
 fn is_encrypted(block: &Block) -> bool {
     block
         .coders
@@ -442,6 +451,7 @@ where
 /// assert_eq!(entries[0].size, 5);
 /// # Ok::<(), nurt_archive::sevenz::Error>(())
 /// ```
+/// The example shows the use of `list`.
 pub fn list<R: Read + Seek>(mut source: R) -> Result<Vec<Entry>, Error> {
     let archive = read_archive(&mut source, &Password::empty())?;
     Ok(archive
@@ -488,6 +498,7 @@ pub fn list<R: Read + Seek>(mut source: R) -> Result<Vec<Entry>, Error> {
 /// assert_eq!(total, 4);
 /// # Ok::<(), nurt_archive::sevenz::Error>(())
 /// ```
+/// The example shows the use of `read_entries`.
 pub fn read_entries<R, F>(mut source: R, limit: Option<u64>, mut each: F) -> Result<(), Error>
 where
     R: Read + Seek,
@@ -534,6 +545,7 @@ enum EntryBody<'c> {
 }
 
 impl Body for EntryBody<'_> {
+    /// Opens the content of the entry.
     fn open(&mut self) -> Result<&mut dyn Read, ArchiveError> {
         match self {
             Self::Content(content) => Ok(&mut **content),
@@ -544,6 +556,7 @@ impl Body for EntryBody<'_> {
     }
 }
 
+/// Converts the entry into a member.
 fn to_member(entry: &Entry, raw: &ArchiveEntry) -> Member {
     let kind = match entry.kind {
         EntryKind::File => MemberKind::File,
@@ -560,6 +573,7 @@ fn to_member(entry: &Entry, raw: &ArchiveEntry) -> Member {
     member
 }
 
+/// Reads the target of a link from the content.
 fn read_link_target(content: &mut dyn Read, path: &str) -> Result<Vec<u8>, ArchiveError> {
     let mut target = Vec::new();
     content
@@ -663,6 +677,7 @@ impl<W: Write + Seek> Creator<W> {
     /// assert_eq!(list(Cursor::new(archive))?[0].size, 4);
     /// # Ok::<(), nurt_archive::sevenz::Error>(())
     /// ```
+    /// The example shows the use of `with_level`.
     pub fn with_level(destination: W, level: u32) -> Result<Self, Error> {
         let mut writer = ArchiveWriter::new(destination)?;
         writer.set_content_methods(vec![Lzma2Options::from_level(level.min(LEVELS.1)).into()]);
@@ -723,6 +738,7 @@ impl<W: Write + Seek> Creator<W> {
     }
 }
 
+/// Creates an archive entry for the tests.
 fn new_entry(
     path: &str,
     metadata: Metadata,
@@ -759,12 +775,14 @@ mod tests {
     use sevenz_rust2::encoder_options::AesEncoderOptions;
     use sevenz_rust2::{EncoderConfiguration, EncoderMethod};
 
+    /// Builds an archive with the creator for the tests.
     fn build(populate: impl FnOnce(&mut Creator<Cursor<Vec<u8>>>)) -> Vec<u8> {
         let mut creator = Creator::new(Cursor::new(Vec::new())).unwrap();
         populate(&mut creator);
         creator.finish().unwrap().into_inner()
     }
 
+    /// Collects the entries with their content for the tests.
     fn collect(archive: &[u8], limit: Option<u64>) -> Result<Vec<(Entry, Vec<u8>)>, Error> {
         let mut seen = Vec::new();
         read_entries(Cursor::new(archive), limit, |entry, content| {
@@ -776,6 +794,7 @@ mod tests {
         Ok(seen)
     }
 
+    /// Lists the members of the archive for the tests.
     fn members(archive: &[u8]) -> Result<Vec<Member>, ArchiveError> {
         let mut found = Vec::new();
         crate::list::list(Cursor::new(archive), None, |member| {
@@ -785,6 +804,7 @@ mod tests {
         Ok(found)
     }
 
+    /// Builds an encrypted archive for the tests.
     fn encrypted_archive(encrypt_header: bool) -> Vec<u8> {
         let mut writer = ArchiveWriter::new(Cursor::new(Vec::new())).unwrap();
         writer.set_content_methods(vec![
@@ -808,6 +828,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: lists files directories and symlinks with metadata.
     #[test]
     fn lists_files_directories_and_symlinks_with_metadata() {
         let modified = UNIX_EPOCH + Duration::new(1_700_000_000, 500_000_000);
@@ -840,6 +861,7 @@ mod tests {
         assert_eq!(entries[2].kind, EntryKind::Symlink);
     }
 
+    /// Covers the case: reads entry content in archive order.
     #[test]
     fn reads_entry_content_in_archive_order() {
         let archive = build(|creator| {
@@ -862,6 +884,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: entries between blocks keep their header position.
     #[test]
     fn entries_between_blocks_keep_their_header_position() {
         let archive = build(|creator| {
@@ -893,6 +916,7 @@ mod tests {
         assert_eq!(visited, expected);
     }
 
+    /// Covers the case: visitor receives members with method checksum and link target.
     #[test]
     fn visitor_receives_members_with_method_checksum_and_link_target() {
         let archive = build(|creator| {
@@ -916,6 +940,7 @@ mod tests {
         assert_eq!(found[2].link_target.as_deref(), Some("file.txt"));
     }
 
+    /// Covers the case: returns hostile paths unchanged.
     #[test]
     fn returns_hostile_paths_unchanged() {
         let archive = build(|creator| {
@@ -928,6 +953,7 @@ mod tests {
         assert_eq!(entries[0].name, "passwd");
     }
 
+    /// Covers the case: empty archive lists no entries.
     #[test]
     fn empty_archive_lists_no_entries() {
         let archive = build(|_| {});
@@ -935,6 +961,7 @@ mod tests {
         assert!(members(&archive).unwrap().is_empty());
     }
 
+    /// Covers the case: refuses content above the limit before reading.
     #[test]
     fn refuses_content_above_the_limit_before_reading() {
         let archive = build(|creator| {
@@ -953,6 +980,7 @@ mod tests {
         assert_eq!(collect(&archive, Some(10_000)).unwrap().len(), 1);
     }
 
+    /// Covers the case: callback error stops the traversal and is returned.
     #[test]
     fn callback_error_stops_the_traversal_and_is_returned() {
         let archive = build(|creator| {
@@ -973,6 +1001,7 @@ mod tests {
         assert_eq!(visited, 1);
     }
 
+    /// Covers the case: encrypted content is listed and refused on read.
     #[test]
     fn encrypted_content_is_listed_and_refused_on_read() {
         let archive = encrypted_archive(false);
@@ -986,6 +1015,7 @@ mod tests {
         assert!(methods.contains("lzma2"), "{methods}");
     }
 
+    /// Covers the case: encrypted header is reported as encrypted.
     #[test]
     fn encrypted_header_is_reported_as_encrypted() {
         let archive = encrypted_archive(true);
@@ -999,6 +1029,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects data that is not an archive.
     #[test]
     fn rejects_data_that_is_not_an_archive() {
         for data in [&b""[..], b"not a 7z archive, plain text"] {
@@ -1007,6 +1038,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects truncated archives.
     #[test]
     fn rejects_truncated_archives() {
         let archive = build(|creator| {
@@ -1022,6 +1054,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: corrupted content is a format error.
     #[test]
     fn corrupted_content_is_a_format_error() {
         let data = noise(20_000);
@@ -1042,6 +1075,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format, "{error}");
     }
 
+    /// Covers the case: overlong link target is a format error.
     #[test]
     fn overlong_link_target_is_a_format_error() {
         let target = "t".repeat(5_000);
@@ -1055,6 +1089,7 @@ mod tests {
         assert!(error.to_string().contains("link target of link"), "{error}");
     }
 
+    /// Covers the case: level selects the lzma2 preset.
     #[test]
     fn level_selects_the_lzma2_preset() {
         let text = "the same line of text, again and again\n".repeat(2_000);
