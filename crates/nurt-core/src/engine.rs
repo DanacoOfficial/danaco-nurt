@@ -622,6 +622,8 @@ pub(crate) struct Prepared {
     /// full result in the file and the text is never cut into parts.
     pub(crate) asked_save_to: bool,
     pub(crate) session: Option<SessionId>,
+    /// Text of the program of the request, for the facts of the session.
+    pub(crate) asked_program: Option<String>,
     pub(crate) timeout: Duration,
     pub(crate) elevation: Option<Mark>,
     /// Values given for the parameters of a script.

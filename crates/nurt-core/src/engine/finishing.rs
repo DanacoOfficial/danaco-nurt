@@ -66,6 +66,7 @@ impl Engine {
         }
         if !prepared.options.preview() {
             self.keep_inverse(&mut report);
+            self.keep_facts(&report, prepared, program);
         }
         if prepared.options.verbosity == Some(Verbosity::Detailed) {
             let elapsed = self.inner.clock.monotonic().saturating_sub(started);
@@ -390,6 +391,19 @@ impl Engine {
         respond_with(&report, &prepared.options)
     }
 
+    /// Records the call in the facts of its session, so that `@last`,
+    /// `@changed` and `@failed` of the later calls can name what it produced.
+    /// A call without a session or without a state directory records nothing.
+    fn keep_facts(&self, report: &Report, prepared: &Prepared, program: Option<&ProgramRef>) {
+        if let (Some(state), Some(session)) = (self.inner.state.as_ref(), prepared.session.as_ref())
+        {
+            let text = program
+                .and_then(|program| program.text.as_deref())
+                .or(prepared.asked_program.as_deref());
+            crate::context::keep(state, session.as_str(), text, report);
+        }
+    }
+
     /// Corrects and binds the program `text` after its imports are expanded.
     /// A failed compilation keeps the candidates of its error for `accept`
     /// and returns the error, with the programs of a form error attached.
@@ -538,6 +552,7 @@ impl Engine {
             asked_limit: request.options.limit.is_some(),
             asked_save_to: request.options.save_to.is_some(),
             session,
+            asked_program: request.program.clone(),
             timeout,
             elevation: None,
             params: request.params.clone(),
