@@ -76,6 +76,8 @@ impl Codec {
     ///
     /// assert_eq!(Codec::Ibm852.label(), "ibm852");
     /// ```
+    ///
+    /// The example gives the label of the IBM 852 encoding.
     #[must_use]
     pub const fn label(self) -> &'static str {
         match self {
@@ -112,6 +114,8 @@ impl Codec {
     /// assert!(Codec::from_label("koi8-r").is_err());
     /// # Ok::<(), nurt_text::codec::CodecError>(())
     /// ```
+    ///
+    /// The example resolves the labels `CP1250` and `cp852` and rejects `koi8-r`.
     pub fn from_label(label: &str) -> Result<Self, CodecError> {
         let normalized = label.trim().to_ascii_lowercase();
         if matches!(normalized.as_str(), "ibm852" | "cp852" | "852" | "cspcp852") {
@@ -147,6 +151,8 @@ impl Codec {
     /// assert_eq!(Codec::from_encoding(&encoding)?, Codec::Utf16Be);
     /// # Ok::<(), nurt_text::codec::CodecError>(())
     /// ```
+    ///
+    /// The example resolves the codec of an encoding that has a byte order mark.
     pub fn from_encoding(encoding: &TextEncoding) -> Result<Self, CodecError> {
         let codec = Self::from_label(&encoding.label)?;
         if encoding.bom && codec.bom().is_none() {
@@ -166,6 +172,8 @@ impl Codec {
     /// let encoding = Codec::Utf8.text_encoding(true);
     /// assert_eq!((encoding.label.as_str(), encoding.bom), ("utf-8", true));
     /// ```
+    ///
+    /// The example describes UTF-8 with a byte order mark.
     #[must_use]
     pub fn text_encoding(self, bom: bool) -> TextEncoding {
         TextEncoding {
@@ -195,6 +203,8 @@ impl Codec {
     /// assert_eq!(Codec::from_bom(b"\xFF\xFEa\x00"), Some(Codec::Utf16Le));
     /// assert_eq!(Codec::from_bom(b"plain"), None);
     /// ```
+    ///
+    /// The example detects the UTF-16LE byte order mark and a text without one.
     #[must_use]
     pub fn from_bom(bytes: &[u8]) -> Option<Self> {
         [Self::Utf8, Self::Utf16Le, Self::Utf16Be]
@@ -257,6 +267,8 @@ struct Unmappable {
 /// assert_eq!(text, "Kůň\r\n");
 /// # Ok::<(), nurt_text::codec::CodecError>(())
 /// ```
+///
+/// The example decodes Windows-1250 bytes to text.
 pub fn decode(bytes: &[u8], encoding: &TextEncoding) -> Result<String, CodecError> {
     let codec = Codec::from_encoding(encoding)?;
     let body = match codec.bom() {
@@ -309,6 +321,8 @@ pub fn decode(bytes: &[u8], encoding: &TextEncoding) -> Result<String, CodecErro
 /// assert!(matches!(error, CodecError::Unrepresentable { character: '€', .. }));
 /// # Ok::<(), nurt_text::codec::CodecError>(())
 /// ```
+///
+/// The example encodes text to IBM 852 and shows the error for a character that the encoding cannot represent.
 pub fn encode(text: &str, encoding: &TextEncoding) -> Result<Vec<u8>, CodecError> {
     let codec = Codec::from_encoding(encoding)?;
     let mut out = Vec::with_capacity(text.len() + UTF8_BOM.len());
@@ -344,6 +358,11 @@ pub fn encode(text: &str, encoding: &TextEncoding) -> Result<Vec<u8>, CodecError
     Ok(out)
 }
 
+/// Decodes UTF-8 bytes and reports the first malformed sequence.
+///
+/// # Errors
+///
+/// Returns [`Malformed`] for an invalid sequence.
 fn decode_utf8(bytes: &[u8]) -> Result<String, Malformed> {
     match std::str::from_utf8(bytes) {
         Ok(text) => Ok(text.to_owned()),

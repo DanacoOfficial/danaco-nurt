@@ -22,6 +22,11 @@ use encoding_rs::{DecoderResult, EncoderResult, Encoding};
 use super::{Malformed, Unmappable};
 use crate::eol::end_position;
 
+/// Decodes the bytes of a single-byte encoding to text.
+///
+/// # Errors
+///
+/// Returns [`Malformed`] for a byte that the encoding does not define.
 pub(super) fn decode(bytes: &[u8], encoding: &'static Encoding) -> Result<String, Malformed> {
     let mut decoder = encoding.new_decoder_without_bom_handling();
     let capacity = decoder
@@ -48,6 +53,11 @@ pub(super) fn decode(bytes: &[u8], encoding: &'static Encoding) -> Result<String
     }
 }
 
+/// Appends the bytes of the text in a single-byte encoding to `out`.
+///
+/// # Errors
+///
+/// Returns [`Unmappable`] for a character that the encoding cannot represent.
 pub(super) fn encode(
     text: &str,
     encoding: &'static Encoding,

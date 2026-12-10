@@ -22,6 +22,7 @@ pub(super) enum ByteOrder {
 }
 
 impl ByteOrder {
+    /// Returns the code unit of the two bytes in this byte order.
     fn unit(self, pair: [u8; UNIT_SIZE]) -> u16 {
         match self {
             Self::Little => u16::from_le_bytes(pair),
