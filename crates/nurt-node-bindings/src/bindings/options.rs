@@ -230,6 +230,7 @@ pub enum Setting {
     List(Vec<String>),
 }
 
+/// Returns the default setting of the specification.
 fn default_setting(spec: Spec) -> Setting {
     match spec {
         Spec::Bool(value) => Setting::Bool(value),
@@ -239,10 +240,12 @@ fn default_setting(spec: Spec) -> Setting {
     }
 }
 
+/// Returns the position of the option with the name.
 fn position(name: &str) -> Option<usize> {
     OPTIONS.iter().position(|(candidate, _)| *candidate == name)
 }
 
+/// Applies the option to the settings.
 fn apply(settings: &mut [Setting], name: &str, value: Option<&str>, negated: bool) {
     let Some(index) = position(name) else {
         return;
@@ -327,6 +330,7 @@ pub fn current_settings(config: &ProcessConfig) -> Vec<Setting> {
     settings
 }
 
+/// Reads the arguments into the settings.
 fn read_arguments(settings: &mut [Setting], arguments: &[String]) {
     let mut index = 0;
     while let Some(argument) = arguments.get(index).map(String::as_str) {
@@ -455,10 +459,12 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the environment of the scope.
 fn environment(scope: &mut dyn Scope) -> JsResult<std::rc::Rc<Environment>> {
     Environment::from_scope(scope)
 }
 
+/// Returns the value of the setting.
 fn setting_value(scope: &mut dyn Scope, setting: &Setting) -> JsResult<Value> {
     match setting {
         Setting::Bool(flag) => Ok(scope.boolean(*flag)),
@@ -474,6 +480,7 @@ fn setting_value(scope: &mut dyn Scope, setting: &Setting) -> JsResult<Value> {
     }
 }
 
+/// Returns the values of the options.
 fn get_values(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let environment = environment(scope)?;
     let settings = current_settings(environment.config());
@@ -496,6 +503,7 @@ fn get_values(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(values)
 }
 
+/// Returns the code of the type of the specification.
 fn type_code(spec: Spec) -> f64 {
     match spec {
         Spec::Bool(_) => 2.0,
@@ -505,6 +513,7 @@ fn type_code(spec: Spec) -> f64 {
     }
 }
 
+/// Returns the name of the type of the specification.
 fn type_name(spec: Spec) -> &'static str {
     match spec {
         Spec::Bool(_) => "boolean",
@@ -514,12 +523,14 @@ fn type_name(spec: Spec) -> &'static str {
     }
 }
 
+/// Creates a new map.
 fn new_map(scope: &mut dyn Scope) -> JsResult<Value> {
     let global = scope.global();
     let constructor = scope.get_named(global, "Map")?;
     scope.construct(constructor, &[])
 }
 
+/// Returns the information about the options.
 fn get_info(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let options = new_map(scope)?;
     let set = scope.get_named(options, "set")?;
@@ -552,6 +563,7 @@ fn get_info(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(info)
 }
 
+/// Returns the options that are passed to the engine as flags.
 fn get_as_flags(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let environment = environment(scope)?;
     let mut flags = Vec::new();
@@ -561,6 +573,7 @@ fn get_as_flags(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> 
     scope.new_array_from(&flags)
 }
 
+/// Returns the options of the embedder.
 fn get_embedder_options(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let options = scope.new_object()?;
     scope.set_bool(options, "shouldNotRegisterESMLoader", false)?;
@@ -570,6 +583,7 @@ fn get_embedder_options(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult
     Ok(options)
 }
 
+/// Returns the input types of the options of the environment.
 fn get_env_options_input_type(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let types = scope.new_object()?;
     for (name, spec) in OPTIONS {
@@ -581,6 +595,7 @@ fn get_env_options_input_type(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> Js
     Ok(types)
 }
 
+/// Returns the input types of the options of the namespace.
 fn get_namespace_options_input_type(
     scope: &mut dyn Scope,
     _call: &CallInfo<'_>,
@@ -588,6 +603,7 @@ fn get_namespace_options_input_type(
     new_map(scope)
 }
 
+/// Parses the options of the environment variable.
 fn parse_node_options_env_var(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let text = call.arg(scope, 0);
     let text = scope.to_rust_string(text)?;

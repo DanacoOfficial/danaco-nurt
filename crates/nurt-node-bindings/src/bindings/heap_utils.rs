@@ -29,6 +29,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Reports that the function is unavailable.
 fn unavailable(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(errors::feature_unavailable_on_platform("v8.writeHeapSnapshot"))
 }

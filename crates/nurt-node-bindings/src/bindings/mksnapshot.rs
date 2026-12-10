@@ -40,10 +40,12 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Ignores the call and returns an undefined value.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Reports that the main function cannot be compiled for a snapshot.
 fn compile_serialize_main(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(errors::method_not_implemented("compileSerializeMain"))
 }

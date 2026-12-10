@@ -43,6 +43,7 @@ struct DirHandleState {
     shared: Arc<DirShared>,
 }
 
+/// Returns the state of the directory handle.
 fn handle_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<DirHandleState>> {
     match scope.wrapped(this)? {
         Some(data) => data
@@ -52,6 +53,7 @@ fn handle_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<DirHandleStat
     }
 }
 
+/// Opens the directory.
 fn open_directory(path: &Path) -> OpResult<Arc<DirShared>> {
     match std::fs::read_dir(path) {
         Ok(reader) => Ok(Arc::new(DirShared {
@@ -65,6 +67,7 @@ fn open_directory(path: &Path) -> OpResult<Arc<DirShared>> {
     }
 }
 
+/// Reads the entries of the directory up to the limit.
 fn read_entries(shared: &DirShared, encoding: Encoding, limit: usize) -> OpResult<Reply> {
     let mut guard = shared.reader.lock().unwrap_or_else(PoisonError::into_inner);
     let Some(reader) = guard.as_mut() else {
@@ -202,6 +205,7 @@ mod tests {
     use crate::bindings::fs::codec::Encoding;
     use crate::bindings::fs::ops::Reply;
 
+    /// Covers the case: a directory is read in batches until it is exhausted.
     #[test]
     fn a_directory_is_read_in_batches_until_it_is_exhausted() {
         let root = tempfile::tempdir().expect("temporary directory");
@@ -220,6 +224,7 @@ mod tests {
         assert!(matches!(done, Reply::Null));
     }
 
+    /// Covers the case: a missing directory reports enoent.
     #[test]
     fn a_missing_directory_reports_enoent() {
         let root = tempfile::tempdir().expect("temporary directory");

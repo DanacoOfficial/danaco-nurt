@@ -41,6 +41,7 @@ pub enum FsFailure {
 pub type OpResult<T> = Result<T, FsFailure>;
 
 impl From<UvException> for FsFailure {
+    /// Converts the exception of the library to a failure.
     fn from(exception: UvException) -> FsFailure {
         FsFailure::Uv(exception)
     }
@@ -95,6 +96,7 @@ impl FsFailure {
 }
 
 impl From<FsFailure> for Thrown {
+    /// Converts the failure to a thrown error.
     fn from(failure: FsFailure) -> Thrown {
         failure.into_thrown()
     }
@@ -106,11 +108,13 @@ pub fn named(name: &str) -> i32 {
     uv::code_of_name(name).unwrap_or(UV_UNKNOWN)
 }
 
+/// Returns the error number of the code on Unix.
 #[cfg(unix)]
 fn native_errno(code: i32) -> i32 {
     -code
 }
 
+/// Returns the error number of the code on Windows.
 #[cfg(not(unix))]
 fn native_errno(code: i32) -> i32 {
     uv::from_windows_error(u32::try_from(code).unwrap_or(u32::MAX))
@@ -189,6 +193,7 @@ mod tests {
     use super::{FsFailure, fs_errno, named};
     use nurt_contracts::fs::{FsError, FsErrorKind};
 
+    /// Covers the case: kinds map to the codes of libuv.
     #[test]
     fn kinds_map_to_the_codes_of_libuv() {
         let missing = FsError::new(FsErrorKind::NotFound, "stat", None);
@@ -197,6 +202,7 @@ mod tests {
         assert_eq!(fs_errno(&exists), named("EEXIST"));
     }
 
+    /// Covers the case: an operating system code wins over the kind.
     #[test]
     fn an_operating_system_code_wins_over_the_kind() {
         let mut error = FsError::new(FsErrorKind::Io, "rename", None);
@@ -206,6 +212,7 @@ mod tests {
         assert_ne!(code, named("EIO"));
     }
 
+    /// Covers the case: a coded failure reports its code.
     #[test]
     fn a_coded_failure_reports_its_code() {
         let failure = FsFailure::coded("ERR_FS_EISDIR", "Path is a directory");

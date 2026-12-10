@@ -208,6 +208,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     ports::register(scope, exports)
 }
 
+/// Ignores the call and returns an undefined value.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
@@ -226,6 +227,7 @@ fn define_lazy_export(scope: &mut dyn Scope, target: Value, name: &'static str) 
     Ok(())
 }
 
+/// Exposes the DOM exception class lazily.
 fn expose_lazy_dom_exception(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let target = call.arg(scope, 0);
     let getter = scope.function_from(
@@ -292,10 +294,12 @@ pub(crate) fn class_name(class: Option<ObjectClass>) -> &'static str {
     }
 }
 
+/// Returns the name of the typed array of the kind.
 fn typed_array_name(kind: TypedArrayKind) -> &'static str {
     kind.constructor_name()
 }
 
+/// Returns the function that clones values.
 fn clone_function(scope: &mut dyn Scope) -> JsResult<Value> {
     if let Some(holder) = scope.host_data_as::<CloneFunction>(CLONE_KEY)
         && let Some(function) = scope.persistent_get(holder.function) {
@@ -311,6 +315,7 @@ fn clone_function(scope: &mut dyn Scope) -> JsResult<Value> {
     Ok(function)
 }
 
+/// Clones the value with the structured clone algorithm.
 fn structured_clone(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     if call.is_empty() {
         return Err(errors::missing_args(&["value"]));

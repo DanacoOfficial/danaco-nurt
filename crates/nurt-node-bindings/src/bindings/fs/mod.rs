@@ -77,6 +77,7 @@ use crate::bindings::fs::request::FsState;
 use crate::environment::Environment;
 use stat::{STAT_FIELDS, STATFS_FIELDS};
 
+/// Returns the shared array with the name.
 fn shared_array(
     scope: &mut dyn Scope,
     exports: Option<Value>,

@@ -57,6 +57,7 @@ fn same_state(left: &StatRecord, right: &StatRecord) -> bool {
         .all(|index| left.fields.get(*index) == right.fields.get(*index))
 }
 
+/// Returns the state of the watcher.
 fn watcher_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<WatcherState>> {
     match scope.wrapped(this)? {
         Some(data) => data
@@ -75,6 +76,7 @@ enum Change {
     Report(i32, StatRecord, StatRecord),
 }
 
+/// Evaluates the change of the watched path.
 fn evaluate(watcher: &WatcherState) -> Change {
     let path = watcher.path.borrow().clone();
     let current: Result<StatRecord, i32> = ops::stat_path(&path, true)
@@ -106,6 +108,7 @@ fn evaluate(watcher: &WatcherState) -> Change {
     change
 }
 
+/// Polls the watched path.
 fn poll(scope: &mut dyn Scope, state: &FsState, watcher: &WatcherState) -> JsResult<()> {
     let Some(kept) = watcher.this.get() else {
         return Ok(());
@@ -134,6 +137,7 @@ fn poll(scope: &mut dyn Scope, state: &FsState, watcher: &WatcherState) -> JsRes
     Ok(())
 }
 
+/// Stops the watcher.
 fn stop(scope: &mut dyn Scope, state: &FsState, watcher: &WatcherState) {
     if let Some(id) = watcher.handle.take() {
         state.loop_core.handle_close(id, None);
@@ -230,6 +234,7 @@ mod tests {
     use super::{StatRecord, same_state};
     use crate::bindings::fs::stat::{ATIME_SEC, SIZE};
 
+    /// Covers the case: the access time does not count as a change.
     #[test]
     fn the_access_time_does_not_count_as_a_change() {
         let mut left = StatRecord::default();
