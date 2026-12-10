@@ -1611,8 +1611,8 @@ pub enum SessionReasonKind {
     CommitMessage,
 }
 
-mod part_two;
-pub use self::part_two::*;
+mod store;
+pub use self::store::*;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-git-ops::push::part_two
-// Responsibility:   Second part of push: the items that follow the first part
+// Module:           nurt-git-ops::push::planning_and_transfer
+// Responsibility:   Planning, application and transfer of a push: reference specifications, decisions, hooks and the command.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

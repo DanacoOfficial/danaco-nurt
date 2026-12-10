@@ -1064,8 +1064,8 @@ impl Drop for Run<'_> {
     }
 }
 
-mod part_two;
-use self::part_two::*;
+mod scanning;
+use self::scanning::*;
 #[cfg(test)]
 mod tests;
 

@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-correct::powershell::rules::part_two::methods_two
-// Responsibility:   Methods of the impl of part_two that follow the first part
+// Module:           nurt-correct::powershell::rules::translation::parameters
+// Responsibility:   Methods of the session that translate the parameters and values of cmdlets and the cmdlets with a form of their own.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10

@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-contracts::log::part_two
-// Responsibility:   Second part of log: the items that follow the first part
+// Module:           nurt-contracts::log::store
+// Responsibility:   Requests and outcomes of the log, the LogStore interface and the admission of operations.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
