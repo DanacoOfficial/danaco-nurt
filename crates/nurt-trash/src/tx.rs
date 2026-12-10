@@ -3408,6 +3408,9 @@ impl Tx<'_> {
             .is_some_and(|recorded| recorded.inline.is_some() || recorded.blob.is_some())
     }
 
+    /// Whether the file at `path` still has the security attributes (account, ACL, streams) that
+    /// the target at `position` recorded before the switch; false when nothing was recorded or
+    /// the metadata of the file cannot be read.
     fn security_kept(&self, position: usize, path: &AbsPath) -> bool {
         let Some(target) = self.targets.get(position) else {
             return false;
