@@ -41,41 +41,54 @@ pub(super) struct PurgeArgs {
     scope: LogScope,
 }
 
-/// Reads the arguments of `trash.purge`.
+/// Reads the arguments of `trash.purge`. The volume, the scope and the
+/// selector are read in this order, so the first fault in that order is the
+/// one that is reported.
 pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
     let params = Params::new(args);
-    let volume = match params.value("volume")? {
-        None => None,
-        Some(Value::Enum(word) | Value::Text(word)) if word == ALL_VOLUMES => None,
-        Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
-        Some(_) => return Err(params.type_error("volume", "path or `all`")),
-    };
-    let scope = match params.value("scope")? {
-        None => LogScope::default(),
-        Some(Value::Enum(word) | Value::Text(word)) => LogScope::from_word(word)
-            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
-        Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
-    };
-    let up_to = params.op("up_to")?;
-    let ids = params.ops("id")?;
-    let selector = match (up_to, ids) {
-        (Some(_), Some(_)) => {
-            return Err(params.invalid("give either `up_to` or `id`, not both"));
-        }
-        (Some(op), None) => PurgeSelector::UpTo(op),
-        (None, Some(ids)) if ids.is_empty() => {
-            return Err(
-                params.invalid("`id` lists no entry; give at least one number or remove `id`")
-            );
-        }
-        (None, Some(ids)) => PurgeSelector::Ids(ids),
-        (None, None) => PurgeSelector::All,
-    };
+    let volume = volume_of(&params)?;
+    let scope = scope_of(&params)?;
+    let selector = selector_of(&params)?;
     Ok(PurgeArgs {
         volume,
         selector,
         scope,
     })
+}
+
+/// The volume that `volume` names; `None` for `all` and for no value.
+fn volume_of(params: &Params<'_>) -> Result<Option<String>> {
+    match params.value("volume")? {
+        None => Ok(None),
+        Some(Value::Enum(word) | Value::Text(word)) if word == ALL_VOLUMES => Ok(None),
+        Some(Value::Path(path) | Value::Text(path)) => Ok(Some(path.clone())),
+        Some(_) => Err(params.type_error("volume", "path or `all`")),
+    }
+}
+
+/// Whose entries `scope` reaches; the default scope for no value.
+fn scope_of(params: &Params<'_>) -> Result<LogScope> {
+    match params.value("scope")? {
+        None => Ok(LogScope::default()),
+        Some(Value::Enum(word) | Value::Text(word)) => LogScope::from_word(word)
+            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`")),
+        Some(_) => Err(params.type_error("scope", "session, account or all_accounts")),
+    }
+}
+
+/// The entries that `up_to` and `id` select; every entry for neither.
+fn selector_of(params: &Params<'_>) -> Result<PurgeSelector> {
+    let up_to = params.op("up_to")?;
+    let ids = params.ops("id")?;
+    match (up_to, ids) {
+        (Some(_), Some(_)) => Err(params.invalid("give either `up_to` or `id`, not both")),
+        (Some(op), None) => Ok(PurgeSelector::UpTo(op)),
+        (None, Some(ids)) if ids.is_empty() => {
+            Err(params.invalid("`id` lists no entry; give at least one number or remove `id`"))
+        }
+        (None, Some(ids)) => Ok(PurgeSelector::Ids(ids)),
+        (None, None) => Ok(PurgeSelector::All),
+    }
 }
 
 /// The request of a purge for the call: the scope of the entries and the
