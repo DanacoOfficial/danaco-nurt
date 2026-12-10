@@ -21,6 +21,7 @@ use super::*;
 use crate::manifest::IndexRow;
 use crate::store::test_support::Fixture;
 
+/// Covers the case: sequence file round trips with checksum.
 #[test]
 fn sequence_file_round_trips_with_checksum() {
     for op in [0, 1, 18, u64::MAX] {
@@ -32,6 +33,7 @@ fn sequence_file_round_trips_with_checksum() {
     assert_eq!(decode(&encode(OpId(5))[..11]), None);
 }
 
+/// Covers the case: assigns consecutive numbers and replaces the file atomically.
 #[test]
 fn assigns_consecutive_numbers_and_replaces_the_file_atomically() {
     let fixture = Fixture::new();
@@ -50,6 +52,7 @@ fn assigns_consecutive_numbers_and_replaces_the_file_atomically() {
     assert!(log[rename..].iter().any(|op| op.starts_with("sync_dir ")));
 }
 
+/// Covers the case: the sequence is replaced when the command log is on another volume.
 #[cfg(unix)]
 #[test]
 fn the_sequence_is_replaced_when_the_command_log_is_on_another_volume() {
@@ -171,6 +174,7 @@ fn names_that_are_not_entries_do_not_raise_the_sequence() {
     assert_eq!(allocate(&ctx), Ok(OpId(2)));
 }
 
+/// Covers the case: sequence files of the wrong length or checksum are rejected.
 #[test]
 fn sequence_files_of_the_wrong_length_or_checksum_are_rejected() {
     assert_eq!(decode(&encode(OpId(0))), Some(OpId(0)));
@@ -185,6 +189,7 @@ fn sequence_files_of_the_wrong_length_or_checksum_are_rejected() {
     assert_eq!(decode(&other_checksum), None);
 }
 
+/// Covers the case: unreadable rebuild sources forbid assignment.
 #[test]
 fn unreadable_rebuild_sources_forbid_assignment() {
     let fixture = Fixture::new();
@@ -195,6 +200,7 @@ fn unreadable_rebuild_sources_forbid_assignment() {
     assert!(matches!(allocate(&ctx), Err(Fault::Fs(_))));
 }
 
+/// Covers the case: injected faults stop assignment and keep the previous number.
 #[test]
 fn injected_faults_stop_assignment_and_keep_the_previous_number() {
     for (point, action) in [
@@ -237,6 +243,7 @@ fn injected_faults_stop_assignment_and_keep_the_previous_number() {
     }
 }
 
+/// Covers the case: failed replacement removes the temporary file.
 #[test]
 fn failed_replacement_removes_the_temporary_file() {
     let fixture = Fixture::new();
@@ -250,6 +257,7 @@ fn failed_replacement_removes_the_temporary_file() {
     );
 }
 
+/// Covers the case: concurrent assignment yields unique numbers.
 #[test]
 fn concurrent_assignment_yields_unique_numbers() {
     let fixture = Fixture::new();
