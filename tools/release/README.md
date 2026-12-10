@@ -268,7 +268,7 @@ The budget is the baseline of the section below plus about 5%.
 
 ### Raising a budget and adding a dependency
 
-A budget rises only in the pull request that states the growth (the table of `archives`) and the reason, and a new direct external dependency is added to `added_dependencies` with the reason in one sentence: what the code needs it for and why the code of the repository or a dependency that is already present does not do it. The step `size-budget` fails without the entry. The share of every dependency in the size of the library (`cargo bloat --crates`) is the item 8.10 and needs the program `cargo-bloat`.
+A budget rises only in the pull request that states the growth (the table of `archives`) and the reason, and a new direct external dependency is added to `added_dependencies` with the reason in one sentence: what the code needs it for and why the code of the repository or a dependency that is already present does not do it. The step `size-budget` fails without the entry. The share of every dependency in the size of the library (`cargo bloat --crates`) is the item 8.10 and needs the program `cargo-bloat`. The packages that exist in several versions in `Cargo.lock`, and the dependents that keep the older versions, are listed in [`duplicate-packages.md`](duplicate-packages.md).
 
 ## Baseline of the size of the release
 

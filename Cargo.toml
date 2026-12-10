@@ -254,7 +254,9 @@ xattr = "1.7.0"
 file-id = "0.2.3"
 same-file = "1.0.6"
 notify = "9.0.0"
-sysinfo = "0.40.4"
+# The code reads the host name, the kernel version, the uptime, the processes and
+# the disks; the features component, gpu, network and user stay off.
+sysinfo = { version = "0.40.4", default-features = false, features = ["disk", "system"] }
 which = "8.0.6"
 cap-primitives = "4.0.3"
 camino = { version = "1.2.6", features = ["serde1"] }

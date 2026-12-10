@@ -36,6 +36,10 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `Cargo.lock` holds two packages less (997): `jaq-json` uses `foldhash` 0.2 like
+  `serde_json`, and `sysinfo` is built with the features `disk` and `system`,
+  the only ones that the code uses. `tools/release/duplicate-packages.md` lists
+  the 63 packages that remain in several versions and who keeps them.
 - The release builds `libnurt` with the profile `library` of `Cargo.toml`
   (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`)
   and the executable with the profile `release`, so the library is smaller; the
