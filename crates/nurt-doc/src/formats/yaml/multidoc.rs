@@ -141,6 +141,7 @@ fn first_token(model: &YamlModel, index: usize) -> Option<usize> {
     })
 }
 
+/// Returns the offset where the previous document ends.
 fn previous_document_end(model: &YamlModel, index: usize) -> usize {
     index
         .checked_sub(1)
@@ -152,6 +153,7 @@ fn previous_document_end(model: &YamlModel, index: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Parses the text as a model for the tests.
     fn parse(text: &str) -> YamlModel {
         YamlModel::parse(text).expect("valid YAML")
     }
@@ -163,6 +165,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: selects documents by index or all.
     #[test]
     fn selects_documents_by_index_or_all() {
         let model = parse(&stream(3));
@@ -176,6 +179,7 @@ mod tests {
         assert_eq!(selector_of(2), Some(DocSelector::Index(2)));
     }
 
+    /// Covers the case: offers the first documents as candidates of a missing document.
     #[test]
     fn offers_the_first_documents_as_candidates_of_a_missing_document() {
         let count = MAX_DOCUMENT_CANDIDATES + 2;
@@ -189,6 +193,7 @@ mod tests {
         assert!(error.message.contains(&format!("{count} documents")));
     }
 
+    /// Covers the case: reads the comment of a document with an empty root.
     #[test]
     fn reads_the_comment_of_a_document_with_an_empty_root() {
         let model = parse("---\n# reserved\n...\n");

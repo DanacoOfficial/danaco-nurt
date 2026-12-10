@@ -177,6 +177,7 @@ pub enum TagAction {
 ///     TagAction::Remove
 /// );
 /// ```
+/// The example shows the use of `on_set`.
 pub fn on_set(resolved: &str, shape: NodeShape, value: &Value) -> TagAction {
     let keeps = match CoreTag::of(resolved) {
         Some(core) => core.admits(value),
@@ -320,6 +321,7 @@ fn typed_bool(text: &str) -> Option<bool> {
     }
 }
 
+/// Returns the integer that the text denotes, if it is one.
 fn typed_int(text: &str) -> Option<Value> {
     let trimmed = text.trim();
     let (negative, digits) = match trimmed.strip_prefix('-') {
@@ -352,6 +354,7 @@ fn typed_int(text: &str) -> Option<Value> {
     }
 }
 
+/// Returns the float that the text denotes, if it is one.
 fn typed_float(text: &str) -> Option<Value> {
     let trimmed = text.trim();
     let number: f64 = trimmed.parse().ok()?;

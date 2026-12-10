@@ -44,6 +44,7 @@ enum Place {
 }
 
 impl Place {
+    /// Returns the description of the mapping node, if it is one.
     fn of(model: &YamlModel, node: NodeId, layout: &Layout) -> Option<Self> {
         let parent = model.parent(node);
         if let (Some(map), Some((index, entry))) = (parent, model.entry_position(node)) {
@@ -96,6 +97,7 @@ pub(crate) fn insert_entry(
     }
 }
 
+/// Plans the insertion of an entry into a block mapping.
 fn insert_block(
     mapping: &MappingNode,
     name: &str,
@@ -113,6 +115,7 @@ fn insert_block(
     Ok(vec![ByteEdit::insert(offset, text)])
 }
 
+/// Plans the insertion of an entry into a flow mapping.
 fn insert_flow(
     model: &YamlModel,
     mapping: &MappingNode,
@@ -171,6 +174,7 @@ pub(crate) fn remove_entry(
     }
 }
 
+/// Plans the removal of an entry of a block mapping.
 fn remove_block_entry(
     model: &YamlModel,
     mapping: &MappingNode,
@@ -189,6 +193,7 @@ fn remove_block_entry(
     vec![ByteEdit::delete(Span::new(removal.start, removal.end))]
 }
 
+/// Plans the removal of an entry of a flow mapping.
 fn remove_flow_entry(
     model: &YamlModel,
     mapping: &MappingNode,
@@ -206,6 +211,7 @@ fn remove_flow_entry(
     vec![ByteEdit::delete(Span::new(previous_end, entry.span.end))]
 }
 
+/// Returns the offset after the blank lines.
 fn skip_blanks(model: &YamlModel, offset: usize) -> usize {
     let bytes = model.source().as_bytes();
     let mut end = offset;
@@ -313,6 +319,7 @@ pub(crate) fn replace(
     replace_block(model, node, value, place, layout)
 }
 
+/// Plans the replacement of a block node.
 fn replace_block(
     model: &YamlModel,
     node: NodeId,
@@ -352,6 +359,7 @@ fn replace_block(
     Ok(vec![ByteEdit::replace(Span::new(start, end), text)])
 }
 
+/// Reports whether the value is written as a block collection.
 fn is_block_collection(value: &Value) -> bool {
     match value {
         Value::Map(fields) => !fields.is_empty(),
@@ -418,6 +426,7 @@ pub(crate) fn block_content(value: &Value, column: usize, layout: &Layout) -> Re
     }
 }
 
+/// Returns the lines of the block entries of the fields.
 fn block_entries(fields: &Fields, column: usize, layout: &Layout) -> Result<String> {
     let lines = fields
         .iter()
@@ -433,6 +442,7 @@ fn block_entries(fields: &Fields, column: usize, layout: &Layout) -> Result<Stri
     Ok(lines.join(&format!("{}{}", layout.eol, spaces(column))))
 }
 
+/// Returns the text of a leaf value.
 fn leaf_text(value: &Value, indent: usize, layout: &Layout) -> Result<String> {
     match value {
         Value::Map(_) | Value::List(_) => flow_value(value),
@@ -472,6 +482,7 @@ mod tests {
     use super::*;
     use crate::edit::apply;
 
+    /// Applies the planned edits to the text for the tests.
     fn edited(text: &str, plan: impl Fn(&YamlModel, NodeId, &Layout) -> Vec<ByteEdit>) -> String {
         let model = YamlModel::parse(text).unwrap();
         let layout = Layout::of(&model);
@@ -479,6 +490,7 @@ mod tests {
         String::from_utf8(apply(text.as_bytes(), &edits).unwrap().bytes).unwrap()
     }
 
+    /// Builds a map value from the pairs for the tests.
     fn map(pairs: &[(&str, Value)]) -> Value {
         Value::Map(
             pairs
@@ -488,10 +500,12 @@ mod tests {
         )
     }
 
+    /// Builds a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: inserts keys after the last entry at the sibling column.
     #[test]
     fn inserts_keys_after_the_last_entry_at_the_sibling_column() {
         let out = edited(
@@ -504,6 +518,7 @@ mod tests {
         assert_eq!(out, "a:\n  b: 1\n  c:\n    d: 2\n  e: 3\n# end\n");
     }
 
+    /// Covers the case: inserts keys into flow mappings.
     #[test]
     fn inserts_keys_into_flow_mappings() {
         let insert = |source: &str| {
@@ -518,6 +533,7 @@ mod tests {
         assert_eq!(insert("m: {\n  a: 1\n}\n"), "m: {\n  a: 1,\n  k: v\n}\n");
     }
 
+    /// Covers the case: writes nested values as block content.
     #[test]
     fn writes_nested_values_as_block_content() {
         let out = edited("a: 1\n", |model, root, layout| {
@@ -536,6 +552,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes entries with their comments.
     #[test]
     fn removes_entries_with_their_comments() {
         let out = edited(
@@ -549,6 +566,7 @@ mod tests {
         assert_eq!(out, "a: 1\n");
     }
 
+    /// Covers the case: removing the only entry leaves an empty mapping.
     #[test]
     fn removing_the_only_entry_leaves_an_empty_mapping() {
         let out = edited("k:\n  a: 1\nz: 0\n", |model, root, layout| {
@@ -563,6 +581,7 @@ mod tests {
         assert_eq!(out, "m: {}\n");
     }
 
+    /// Covers the case: removes flow entries with their commas.
     #[test]
     fn removes_flow_entries_with_their_commas() {
         let remove = |index: usize| {
@@ -575,6 +594,7 @@ mod tests {
         assert_eq!(remove(2), "m: {a: 1, b: 2}\n");
     }
 
+    /// Covers the case: removes the first entry of a mapping in a list item.
     #[test]
     fn removes_the_first_entry_of_a_mapping_in_a_list_item() {
         let out = edited("- a: 1\n  b: 2\n", |model, root, layout| {
@@ -584,6 +604,7 @@ mod tests {
         assert_eq!(out, "- b: 2\n");
     }
 
+    /// Covers the case: changes the kind of a value.
     #[test]
     fn changes_the_kind_of_a_value() {
         let out = edited("a: 1 # note\nb: x\n", |model, root, layout| {
@@ -603,6 +624,7 @@ mod tests {
         assert_eq!(out, "a: &x\n  k: 2\n");
     }
 
+    /// Covers the case: rewrites flow values in flow style.
     #[test]
     fn rewrites_flow_values_in_flow_style() {
         let out = edited("m: {a: 1, b: [x]}\n", |model, root, layout| {
@@ -613,6 +635,7 @@ mod tests {
         assert_eq!(out, "m: {a: 1, b: {k: []}}\n");
     }
 
+    /// Covers the case: writes mappings into list items after the dash.
     #[test]
     fn writes_mappings_into_list_items_after_the_dash() {
         let out = edited("- 1\n- 2\n", |model, root, layout| {
@@ -628,6 +651,7 @@ mod tests {
         assert_eq!(out, "- 1\n- a: 1\n  b: 2\n");
     }
 
+    /// Covers the case: clears block lists under keys.
     #[test]
     fn clears_block_lists_under_keys() {
         let out = edited("l:\n  - 1\n  - 2\nk: 0\n", |model, root, layout| {
@@ -637,6 +661,7 @@ mod tests {
         assert_eq!(out, "l: []\nk: 0\n");
     }
 
+    /// Covers the case: refuses single pair mappings and complex keys.
     #[test]
     fn refuses_single_pair_mappings_and_complex_keys() {
         let model = YamlModel::parse("[a: 1]\n").unwrap();
