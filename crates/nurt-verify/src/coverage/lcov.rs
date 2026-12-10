@@ -66,6 +66,7 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
+/// Parses the counter that follows the prefix of the line.
 fn counter(line: &str, prefix: &str) -> Option<u64> {
     line.strip_prefix(prefix)?.trim().parse().ok()
 }

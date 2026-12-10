@@ -74,6 +74,7 @@ pub(crate) fn findings_for(
     result
 }
 
+/// Creates the finding of a function whose complexity exceeds the threshold.
 fn finding(path: &str, function: &FunctionMetrics, threshold: u32) -> Finding {
     let name = match &function.container {
         Some(container) => format!("{container}.{}", function.name),

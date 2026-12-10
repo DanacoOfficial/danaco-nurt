@@ -70,6 +70,7 @@ pub(crate) fn parse(output: &ToolOutput, dir: &Path) -> Vec<Finding> {
         .collect()
 }
 
+/// Converts the diagnostic into a finding.
 fn convert(diagnostic: Diagnostic, dir: &Path) -> Option<Finding> {
     let severity = match diagnostic.level.as_str() {
         "error" | "error: internal compiler error" => FindingSeverity::Error,

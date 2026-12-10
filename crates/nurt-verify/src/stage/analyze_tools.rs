@@ -28,6 +28,7 @@ use crate::stage::analyze::{base_dir, bool_arg, list_arg};
 pub(crate) struct Tools;
 
 impl StageImpl for Tools {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "analyze.tools".to_owned(),
@@ -36,11 +37,13 @@ impl StageImpl for Tools {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
+/// Returns the check that the tool performs.
 fn check_of(tool: Tool) -> AnalyzeCheck {
     match tool.check() {
         FindingKind::Types => AnalyzeCheck::Types,
@@ -49,6 +52,7 @@ fn check_of(tool: Tool) -> AnalyzeCheck {
     }
 }
 
+/// Returns the version of the tool.
 fn version_of(
     ctx: &ExecCtx,
     dir: &std::path::Path,
@@ -70,6 +74,7 @@ fn version_of(
 }
 
 impl ReadStage for Tools {
+    /// Executes the stage and returns the available tools.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

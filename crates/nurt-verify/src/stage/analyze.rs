@@ -51,6 +51,7 @@ pub(crate) fn job_finisher() -> Arc<dyn JobFinisher> {
 struct AnalysisFinisher;
 
 impl JobFinisher for AnalysisFinisher {
+    /// Finishes the stage with the result of the tool.
     fn finish(
         &self,
         ctx: &ExecCtx,
@@ -268,6 +269,7 @@ mod tests {
     use super::*;
     use crate::stage::test::support::{ctx, write};
 
+    /// Creates the data of the run for the tests.
     fn data(dir: &Path, tool: &str, fail_on: &str) -> serde_json::Value {
         serde_json::to_value(FinishData {
             id: "an-7".to_owned(),
@@ -278,6 +280,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Creates the result of the tool for the tests.
     fn result(dir: &Path, stdout: &str) -> ToolResult {
         ToolResult {
             exec: Exec {
@@ -291,6 +294,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: finishes a background run into a stored analysis.
     #[test]
     fn finishes_a_background_run_into_a_stored_analysis() {
         let state = tempfile::tempdir().unwrap();
@@ -320,6 +324,7 @@ mod tests {
         assert_eq!(stored.items.len(), 1);
     }
 
+    /// Covers the case: the project is the nearest ancestor with a manifest.
     #[test]
     fn the_project_is_the_nearest_ancestor_with_a_manifest() {
         let outer = tempfile::tempdir().unwrap();
@@ -336,6 +341,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a path in no project or missing is a readable error.
     #[test]
     fn a_path_in_no_project_or_missing_is_a_readable_error() {
         let bare = tempfile::tempdir().unwrap();
@@ -350,6 +356,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects a job without run data.
     #[test]
     fn rejects_a_job_without_run_data() {
         let state = tempfile::tempdir().unwrap();
