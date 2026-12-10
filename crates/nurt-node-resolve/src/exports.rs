@@ -133,6 +133,7 @@ fn has_invalid_segment(text: &str, empty_counts: bool) -> bool {
         .any(|segment| is_invalid_segment(segment, empty_counts))
 }
 
+/// Reports whether the text has two separators in a row.
 fn has_double_separator(text: &str) -> bool {
     let bytes = text.as_bytes();
     bytes
@@ -313,6 +314,7 @@ impl Resolver {
         ))
     }
 
+    /// Turns the outcome of the resolution of the exports into the result or the error for the package subpath.
     fn exports_result(
         &self,
         outcome: Target,
@@ -327,6 +329,7 @@ impl Resolver {
         }
     }
 
+    /// Builds the error for a subpath that the exports of the package do not contain.
     fn exports_not_found(&self, subpath: &str, context: &TargetContext<'_>) -> ResolveError {
         let base = context.base.map(|base| self.url_to_path_for_message(base));
         ResolveError::package_path_not_exported(
@@ -345,6 +348,7 @@ impl Resolver {
         }
     }
 
+    /// Reports whether the exports are the shorthand of conditional exports for the main entry.
     fn is_conditional_exports_main_sugar(
         &self,
         exports: &Value,
@@ -381,6 +385,7 @@ impl Resolver {
         clippy::too_many_arguments,
         reason = "the parameters are those of the specified algorithm"
     )]
+    /// Resolves the target of the package for the subpath and the key.
     pub(crate) fn resolve_package_target(
         &self,
         context: &TargetContext<'_>,
@@ -468,6 +473,7 @@ impl Resolver {
         }
     }
 
+    /// Builds the error for an invalid target of the package.
     fn invalid_target(
         &self,
         context: &TargetContext<'_>,
@@ -483,6 +489,7 @@ impl Resolver {
         self.invalid_target_text(context, key, &text, internal)
     }
 
+    /// Builds the error for an invalid target of the package given as text.
     fn invalid_target_text(
         &self,
         context: &TargetContext<'_>,
@@ -504,6 +511,7 @@ impl Resolver {
         clippy::too_many_arguments,
         reason = "the parameters are those of the specified algorithm"
     )]
+    /// Resolves a string target of the package for the subpath and the key.
     fn resolve_target_string(
         &self,
         context: &TargetContext<'_>,
@@ -614,6 +622,7 @@ impl Resolver {
             .map_err(|_| ResolveError::invalid_url(&format!("{}{subpath}", resolved.as_str())))
     }
 
+    /// Emits the deprecation warning for a target pattern with a trailing slash.
     fn emit_trailing_slash_deprecation(&self, matched: &str, context: &TargetContext<'_>) {
         let package_json_path = self.url_to_path_for_message(context.package_json_url);
         let base = context
@@ -626,6 +635,7 @@ impl Resolver {
         self.warn_once(format!("{package_json_path}|{matched}"), "DEP0155", message);
     }
 
+    /// Emits the deprecation warning for a target that contains an invalid segment.
     fn emit_invalid_segment_deprecation(
         &self,
         context: &TargetContext<'_>,

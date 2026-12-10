@@ -177,6 +177,7 @@ impl ResolveOptions {
         conditions
     }
 
+    /// Adds the conditions that every resolution has, depending on the options.
     fn add_common_conditions(&self, conditions: &mut Conditions) {
         if !self.no_addons {
             conditions.insert("node-addons".to_string());

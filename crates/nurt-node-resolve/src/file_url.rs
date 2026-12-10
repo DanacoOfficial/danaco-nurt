@@ -79,15 +79,18 @@ pub fn path_to_file_url(style: PathStyle, path: &str) -> Result<Url, ResolveErro
     parse_file_url(&format!("file://{}", encode_path(style, &slashed)), path)
 }
 
+/// Reports whether the path is a UNC path.
 fn is_unc(path: &str) -> bool {
     path.starts_with("\\\\")
         || (path.starts_with("//") && path.len() > 2 && !path[2..].starts_with('/'))
 }
 
+/// Parses the URL text, naming the input in the error.
 fn parse_file_url(text: &str, input: &str) -> Result<Url, ResolveError> {
     Url::parse(text).map_err(|_| ResolveError::invalid_url(input))
 }
 
+/// Encodes the characters of the path that a file URL does not allow.
 fn encode_path(style: PathStyle, path: &str) -> String {
     let mut encoded = String::with_capacity(path.len());
     for c in path.chars() {
@@ -133,6 +136,7 @@ pub fn file_url_to_path(style: PathStyle, url: &Url) -> Result<String, ResolveEr
     }
 }
 
+/// Converts the path of a file URL to a Windows path, rejecting encoded separators.
 fn file_url_to_windows_path(
     url: &Url,
     hostname: &str,
@@ -178,6 +182,7 @@ fn has_encoded(pathname: &str, backslash: bool) -> bool {
     false
 }
 
+/// Percent-decodes the text of the URL.
 fn decode(text: &str, url: &Url) -> Result<String, ResolveError> {
     if !text.contains('%') {
         return Ok(text.to_string());
