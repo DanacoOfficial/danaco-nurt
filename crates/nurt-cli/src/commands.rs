@@ -56,6 +56,20 @@ pub fn run_subcommand(
         "schema" => schema(args, io, source),
         "catalog" => catalog(args, io, source),
         "help" => help(args, io, source),
+        other => run_support_subcommand(other, args, io, source),
+    }
+}
+
+/// Runs the subcommands that are not commands of the language: the shortcuts
+/// of the log, the extensions, the diagnosis, the setup, the version and the
+/// subcommands of the integrations.
+fn run_support_subcommand(
+    name: &str,
+    args: &[String],
+    io: &mut Io<'_>,
+    source: &dyn EngineSource,
+) -> Result<u8, CliError> {
+    match name {
         "history" | "undo" | "redo" => log_shortcut(name, args, io, source),
         "ext" => integrations::ext::run_with_engine(args, io, source),
         "doctor" => doctor::run(args, io, source),
