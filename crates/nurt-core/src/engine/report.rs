@@ -504,6 +504,84 @@ pub(super) fn pipeline_report(
     })
 }
 
+/// Reports of the pipelines of a script with several operations, in the order
+/// of the source; empty for a program with a single operation.
+fn pipeline_reports(
+    ctx: &ReportContext,
+    program: &ProgramKind,
+    compiled: &Compiled,
+    operations: &[OperationOutcome],
+) -> Result<Vec<Report>, Error> {
+    if operations.len() < 2 {
+        return Ok(Vec::new());
+    }
+    let kinds = pipeline_kinds(&compiled.bound);
+    operations
+        .iter()
+        .map(|operation| {
+            let own = kinds.get(operation.index as usize).unwrap_or(program);
+            pipeline_report(ctx, own, operation.clone())
+        })
+        .collect()
+}
+
+/// Adds to the report what the compiled program states: its effect, the
+/// corrections with the program that ran, and the hash of its tree.
+fn with_compiled<'c>(mut builder: ReportBuilder<'c>, compiled: &Compiled) -> ReportBuilder<'c> {
+    if let Some(effect) = effect_kind_of(&compiled.bound) {
+        builder = builder.effect(effect);
+    }
+    if !compiled.corrections.is_empty() {
+        builder = builder.corrections(compiled.corrections.clone());
+        if let Some(ran) = &compiled.ran {
+            builder = builder.ran(ran.clone());
+        }
+    }
+    if let Some(hash) = &compiled.ast_hash {
+        builder = builder.ast_hash(hash.clone());
+    }
+    builder
+}
+
+/// Adds the operations of the program to the report: what belongs to the
+/// program as a whole, and the job of an operation that continued in the
+/// background, for a script with several pipelines; the records of the
+/// operation otherwise. The parts of the constructs follow the operations.
+fn with_operations<'c>(
+    mut builder: ReportBuilder<'c>,
+    operations: Vec<OperationOutcome>,
+    several: bool,
+    status: ReportStatus,
+    empty_kind: Option<RecordKind>,
+) -> ReportBuilder<'c> {
+    let last = operations
+        .last()
+        .map(|operation| operation.index)
+        .filter(|_| !several);
+    let parts: Vec<ReportPart> = operations
+        .iter()
+        .filter_map(|operation| operation.construct.as_ref())
+        .flat_map(|construct| construct.parts.clone())
+        .collect();
+    for operation in operations {
+        builder = if several {
+            let job = background_job(&operation, status);
+            let shared = add_shared_operation(builder, operation);
+            match job {
+                Some(job) => shared.job(job),
+                None => shared,
+            }
+        } else {
+            add_operation(builder, operation, last, status, empty_kind)
+        };
+    }
+    if parts.is_empty() {
+        builder
+    } else {
+        builder.parts(parts)
+    }
+}
+
 /// Report of an executed program: the changes, notable and irreversible
 /// effects of every operation, the error that ended the execution and, for
 /// a program with a single operation, its records. A script with several
@@ -526,51 +604,20 @@ pub(super) fn report_of(
         trace,
         ..
     } = outcome;
-    let mut pipelines = Vec::new();
-    if operations.len() > 1 {
-        let kinds = pipeline_kinds(&compiled.bound);
-        for operation in &operations {
-            let own = kinds.get(operation.index as usize).unwrap_or(program);
-            pipelines.push(pipeline_report(ctx, own, operation.clone())?);
-        }
-    }
+    let pipelines = pipeline_reports(ctx, program, compiled, &operations)?;
     let several = !pipelines.is_empty();
-    let mut builder = if program.changing {
+    let builder = if program.changing {
         ReportBuilder::changing(ctx, program.kind.clone(), status)
     } else {
         ReportBuilder::reading(ctx, program.kind.clone(), status)
     };
-    if let Some(effect) = effect_kind_of(&compiled.bound) {
-        builder = builder.effect(effect);
-    }
-    if !compiled.corrections.is_empty() {
-        builder = builder.corrections(compiled.corrections.clone());
-        if let Some(ran) = &compiled.ran {
-            builder = builder.ran(ran.clone());
-        }
-    }
-    if let Some(hash) = &compiled.ast_hash {
-        builder = builder.ast_hash(hash.clone());
-    }
-    let last = operations
-        .last()
-        .map(|operation| operation.index)
-        .filter(|_| !several);
-    let parts: Vec<ReportPart> = operations
-        .iter()
-        .filter_map(|operation| operation.construct.as_ref())
-        .flat_map(|construct| construct.parts.clone())
-        .collect();
-    for operation in operations {
-        builder = if several {
-            add_shared_operation(builder, operation)
-        } else {
-            add_operation(builder, operation, last, status, empty_kind)
-        };
-    }
-    if !parts.is_empty() {
-        builder = builder.parts(parts);
-    }
+    let mut builder = with_operations(
+        with_compiled(builder, compiled),
+        operations,
+        several,
+        status,
+        empty_kind,
+    );
     if let Some(error) = error {
         builder = builder.error(error);
     }
@@ -583,13 +630,12 @@ pub(super) fn report_of(
     if let Some(timing) = timing {
         builder = builder.timing(timing);
     }
-    let report = builder.build().map_err(|violation| {
+    let mut report = builder.build().map_err(|violation| {
         Error::new(
             ErrorCode::Internal,
             format!("the report of the program breaks a rule of the format: {violation}"),
         )
     })?;
-    let mut report = report;
     report.projected = !several && ends_in_select(&compiled.bound);
     Ok((report, pipelines))
 }
@@ -629,6 +675,22 @@ pub(super) fn ends_in_select(bound: &BoundDocument) -> bool {
             _ => None,
         })
         .is_some_and(|pipeline| pipeline.stages.iter().any(|stage| stage.name == "select"))
+}
+
+/// The record of the job of an operation that continued in the background,
+/// when the report of the program has the status `running`: a script that ends
+/// in a program that moved to the background names its job in the report of the
+/// program, as the report of a single pipeline does.
+pub(super) fn background_job(operation: &OperationOutcome, status: ReportStatus) -> Option<Record> {
+    if status != ReportStatus::Running || operation.status != ReportStatus::Running {
+        return None;
+    }
+    operation
+        .result
+        .records
+        .iter()
+        .find(|record| record.kind == RecordKind::Job)
+        .cloned()
 }
 
 /// Adds to the report of a script with several pipelines what belongs to the
