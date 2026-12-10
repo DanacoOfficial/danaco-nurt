@@ -342,15 +342,18 @@ mod tests {
 
     use super::*;
 
+    /// Loads the catalog used by the tests.
     fn catalog() -> Catalog {
         Catalog::load_dir(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../catalog"))
             .expect("reference catalog")
     }
 
+    /// Quotes the places of the text for the tests.
     fn quoted_places(text: &str) -> Option<String> {
         quote_path_places(text, SyntaxVariant::A, &catalog(), false)
     }
 
+    /// Covers the case: quotes a single segment and a pattern in a path place.
     #[test]
     fn quotes_a_single_segment_and_a_pattern_in_a_path_place() {
         assert_eq!(quoted_places("info /tmp").as_deref(), Some("info \"/tmp\""));
@@ -364,6 +367,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves a quotable path to the rule unless asked.
     #[test]
     fn leaves_a_quotable_path_to_the_rule_unless_asked() {
         assert!(quoted_places("info /srv/app/a.md").is_none());
@@ -373,12 +377,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves a regular expression place alone.
     #[test]
     fn leaves_a_regular_expression_place_alone() {
         assert!(quoted_places("search /tmp \"/etc/hostname\"").is_none());
         assert!(quoted_places("search /a.*b/z \"/etc/hostname\"").is_none());
     }
 
+    /// Covers the case: needs variant a or c.
     #[test]
     fn needs_variant_a_or_c() {
         assert!(quote_path_places("info(/tmp)", SyntaxVariant::B, &catalog(), true).is_none());

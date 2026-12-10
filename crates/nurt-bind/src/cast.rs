@@ -58,6 +58,7 @@ enum Cast {
 type CastResult = Result<BoundExpr, Cast>;
 
 impl From<BindError> for Cast {
+    /// Converts the binding error into a failed result.
     fn from(error: BindError) -> Self {
         Self::Failed(error)
     }
@@ -207,6 +208,7 @@ impl Binder<'_> {
         self.value(expr, ty, place)
     }
 
+    /// Casts the expression to the type.
     fn cast(&mut self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> CastResult {
         match expr {
             Expr::Ref(reference) => return Ok(BoundExpr::Ref(self.reference(reference)?)),
@@ -272,6 +274,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts the expression to the first alternative that fits.
     fn first_fit(
         &mut self,
         expr: &Expr,
@@ -329,6 +332,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts the expression to a list of the inner type.
     fn list(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::List { items, .. } = expr else {
             // A map is not the single element of a list of any values:
@@ -391,6 +395,7 @@ impl Binder<'_> {
         Some(type_error(failed, inner, place).fix(program))
     }
 
+    /// Casts the expression to a map of the inner type.
     fn map(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::Map { entries, .. } = expr else {
             return Err(Cast::Mismatch);
@@ -409,6 +414,7 @@ impl Binder<'_> {
         Ok(BoundExpr::Map { entries: bound })
     }
 
+    /// Casts the expression to a path.
     fn path(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         let (written, span, reading) = match expr {
             Expr::Text { v, span } => (v.clone(), *span, PathReading::Text),
@@ -503,6 +509,7 @@ impl Binder<'_> {
             if self.functions.iter().any(|known| &known.name == function))
     }
 
+    /// Casts the expression to an instant.
     fn instant(&mut self, expr: &Expr) -> CastResult {
         match expr {
             Expr::Text { v, span } => match instant(v, &self.context.local_tz) {
@@ -517,6 +524,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts the expression to the value of a pipeline.
     fn pipeline_value(&mut self, expr: &Expr) -> CastResult {
         let pipeline = match expr {
             Expr::Sub { p, .. } => self.sub_pipeline(p)?,
@@ -555,6 +563,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts a map expression that names its entries.
     fn named_expression(&mut self, expr: &Expr) -> CastResult {
         let Expr::Map { entries, .. } = expr else {
             return Err(Cast::Mismatch);
@@ -624,6 +633,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Binds an operation expression.
     fn operation(&mut self, expr: &Expr) -> Result<BoundExpr, BindError> {
         match expr {
             Expr::Spread { x, .. } => Ok(BoundExpr::Spread {
@@ -750,6 +760,7 @@ impl Binder<'_> {
         })
     }
 
+    /// Checks that the operator is valid for the operands.
     fn check_operation(
         &self,
         op: BinOp,
@@ -877,6 +888,7 @@ impl Binder<'_> {
         self.expression(expr)
     }
 
+    /// Binds the entries of a map expression.
     fn expression_map(&mut self, entries: &[MapEntry]) -> Result<BoundExpr, BindError> {
         let mut bound: Vec<BoundMapEntry> = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -913,6 +925,7 @@ fn takes_number(ty: &ParamType) -> bool {
     })
 }
 
+/// Reports whether the type accepts text.
 fn takes_text(ty: &ParamType) -> bool {
     ty.alternatives()
         .iter()
@@ -1039,6 +1052,7 @@ fn is_text_join(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression is computed from names.
 fn is_computed_from_names(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_) => false,
@@ -1050,6 +1064,7 @@ fn is_computed_from_names(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression mentions a name.
 fn mentions_name(expr: &Expr) -> bool {
     match expr {
         // The value of a pipeline in parentheses is computed like a name.
@@ -1063,6 +1078,7 @@ fn mentions_name(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression is a record expression.
 fn is_record_expression(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -1070,6 +1086,7 @@ fn is_record_expression(expr: &Expr) -> bool {
     )
 }
 
+/// Casts the expression to text.
 fn text(expr: &Expr) -> CastResult {
     match expr {
         Expr::Text { v, .. } => Ok(BoundExpr::Text { v: v.clone() }),
@@ -1086,6 +1103,7 @@ fn bytes(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to an integer.
 fn integer(expr: &Expr) -> CastResult {
     match constant(expr) {
         Some(value @ BoundExpr::Int { .. }) => Ok(value),
@@ -1093,6 +1111,7 @@ fn integer(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a number.
 fn number(expr: &Expr) -> CastResult {
     match constant(expr) {
         Some(value @ (BoundExpr::Int { .. } | BoundExpr::Num { .. })) => Ok(value),
@@ -1100,6 +1119,7 @@ fn number(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a boolean.
 fn boolean(expr: &Expr) -> CastResult {
     match expr {
         Expr::Bool { v, .. } => Ok(BoundExpr::Bool { v: *v }),
@@ -1107,6 +1127,7 @@ fn boolean(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a glob.
 fn glob(expr: &Expr, place: Place<'_>) -> CastResult {
     let Expr::Text { v, span } = expr else {
         return Err(Cast::Mismatch);
@@ -1134,6 +1155,7 @@ fn glob(expr: &Expr, place: Place<'_>) -> CastResult {
     }
 }
 
+/// Casts the expression to a regular expression.
 fn regex(expr: &Expr) -> CastResult {
     match expr {
         Expr::Regex { v, flags, .. } => Ok(BoundExpr::Regex {
@@ -1144,6 +1166,7 @@ fn regex(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a size.
 fn size(expr: &Expr) -> CastResult {
     match expr {
         Expr::Size { v, .. } => Ok(BoundExpr::Size { v: *v }),
@@ -1154,6 +1177,7 @@ fn size(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a duration.
 fn duration(expr: &Expr) -> CastResult {
     match expr {
         Expr::Dur { v, .. } => Ok(BoundExpr::Dur { v: *v }),
@@ -1164,6 +1188,7 @@ fn duration(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a percentage.
 fn percent(expr: &Expr) -> CastResult {
     match expr {
         Expr::Text { v, .. } if is_percent(v) => Ok(BoundExpr::Text { v: v.clone() }),
@@ -1171,6 +1196,7 @@ fn percent(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a key.
 fn key(expr: &Expr, place: Place<'_>) -> CastResult {
     match expr {
         Expr::Text { v, span } => match KeyPath::parse(v) {
@@ -1191,6 +1217,7 @@ fn key(expr: &Expr, place: Place<'_>) -> CastResult {
     }
 }
 
+/// Binds the segments of a key.
 fn key_segments(segs: &[KeySeg], span: Option<Span>) -> Result<BoundExpr, BindError> {
     KeyPath::from_key_segs(segs)
         .map(|path| BoundExpr::Key {
@@ -1205,6 +1232,7 @@ fn key_segments(segs: &[KeySeg], span: Option<Span>) -> Result<BoundExpr, BindEr
         })
 }
 
+/// Casts the expression to a range.
 fn range(expr: &Expr) -> CastResult {
     match expr {
         Expr::Ident { v, .. } if v == ALL_RANGE => Ok(BoundExpr::Range { lo: None, hi: None }),
@@ -1219,6 +1247,7 @@ fn range(expr: &Expr) -> CastResult {
     }
 }
 
+/// Creates the error of a path problem.
 fn path_error(text: &str, problem: PathProblem, span: Option<Span>, place: Place<'_>) -> BindError {
     let error = match problem {
         PathProblem::Empty => BindError::new(
@@ -1245,6 +1274,7 @@ fn path_error(text: &str, problem: PathProblem, span: Option<Span>, place: Place
     error.at(span).found(text.to_owned()).help("paths")
 }
 
+/// Creates the error of a duplicate key.
 fn duplicate_key(entry: &MapEntry) -> BindError {
     BindError::new(
         ErrorCode::InvalidValue,
@@ -1282,6 +1312,7 @@ fn foreign_flag(
     }
 }
 
+/// Creates the error of an expression that does not fit the type.
 fn type_error(expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
     let accepted: Vec<String> = ty.alternatives().iter().map(ToString::to_string).collect();
     BindError::new(

@@ -120,6 +120,7 @@ struct Number<'t> {
     fraction: &'t str,
 }
 
+/// Splits the text into the number and the rest.
 fn split_number(text: &str) -> Option<(Number<'_>, &str)> {
     let end = text
         .find(|c: char| !(c.is_ascii_digit() || c == '.' || c == '_'))
@@ -153,6 +154,7 @@ fn scaled(number: Number<'_>, factor: u128) -> Option<u128> {
     Some(value)
 }
 
+/// Returns the value when it is a safe integer.
 fn safe(value: u128) -> Option<u64> {
     let limit = u128::try_from(MAX_SAFE_INTEGER).ok()?;
     if value > limit {
@@ -184,27 +186,33 @@ struct LiteralParser<'t> {
 }
 
 impl<'t> LiteralParser<'t> {
+    /// Creates the reader of the text.
     fn new(text: &'t str) -> Self {
         Self { text, pos: 0 }
     }
 
+    /// Returns the text that remains.
     fn rest(&self) -> &'t str {
         self.text.get(self.pos..).unwrap_or_default()
     }
 
+    /// Reports whether the text is used up.
     fn at_end(&self) -> bool {
         self.rest().is_empty()
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.rest().chars().next()
     }
 
+    /// Skips the spaces.
     fn skip_space(&mut self) {
         let trimmed = self.rest().trim_start();
         self.pos = self.text.len() - trimmed.len();
     }
 
+    /// Consumes the character when it is next.
     fn eat(&mut self, wanted: char) -> bool {
         self.skip_space();
         if self.peek() == Some(wanted) {
@@ -215,6 +223,7 @@ impl<'t> LiteralParser<'t> {
         }
     }
 
+    /// Reads a value.
     fn value(&mut self) -> Option<Expr> {
         self.skip_space();
         let rest = self.rest();
@@ -228,6 +237,7 @@ impl<'t> LiteralParser<'t> {
         }
     }
 
+    /// Reads a quoted text.
     fn quoted(&mut self) -> Option<Expr> {
         self.pos += 1;
         let mut text = String::new();
@@ -245,6 +255,7 @@ impl<'t> LiteralParser<'t> {
         None
     }
 
+    /// Reads a raw text.
     fn raw(&mut self) -> Option<Expr> {
         let after_r = self.rest().get(1..)?;
         let hashes = after_r.len() - after_r.trim_start_matches('#').len();
@@ -256,6 +267,7 @@ impl<'t> LiteralParser<'t> {
         Some(text_expr(text))
     }
 
+    /// Reads a list.
     fn list(&mut self) -> Option<Expr> {
         self.pos += 1;
         let mut items = Vec::new();
@@ -273,6 +285,7 @@ impl<'t> LiteralParser<'t> {
         }
     }
 
+    /// Reads a map.
     fn map(&mut self) -> Option<Expr> {
         self.pos += 1;
         let mut entries = Vec::new();
@@ -306,6 +319,7 @@ impl<'t> LiteralParser<'t> {
         }
     }
 
+    /// Reads a regular expression.
     fn regex(&mut self) -> Option<Expr> {
         self.pos += 1;
         let mut pattern = String::new();
@@ -334,6 +348,7 @@ impl<'t> LiteralParser<'t> {
         None
     }
 
+    /// Reads a word.
     fn word(&mut self) -> &'t str {
         let rest = self.rest();
         let end = rest
@@ -343,6 +358,7 @@ impl<'t> LiteralParser<'t> {
         rest.get(..end).unwrap_or_default()
     }
 
+    /// Reads a bare value.
     fn bare(&mut self) -> Option<Expr> {
         let rest = self.rest();
         let end = rest
@@ -354,10 +370,12 @@ impl<'t> LiteralParser<'t> {
     }
 }
 
+/// Creates a text expression.
 fn text_expr(v: String) -> Expr {
     Expr::Text { v, span: None }
 }
 
+/// Returns the character of an escape sequence.
 fn unescape(c: char) -> Option<char> {
     match c {
         '"' => Some('"'),
@@ -370,6 +388,7 @@ fn unescape(c: char) -> Option<char> {
     }
 }
 
+/// Creates the expression of a bare token.
 fn bare_expr(token: &str) -> Option<Expr> {
     match DefaultValue::new(token).kind() {
         DefaultKind::Bool => Some(Expr::Bool {
@@ -394,6 +413,7 @@ fn bare_expr(token: &str) -> Option<Expr> {
     }
 }
 
+/// Parses the token as an integer.
 fn integer(token: &str) -> Option<i64> {
     let value: i64 = token.replace('_', "").parse().ok()?;
     (-MAX_SAFE_INTEGER..=MAX_SAFE_INTEGER)
@@ -401,6 +421,7 @@ fn integer(token: &str) -> Option<i64> {
         .then_some(value)
 }
 
+/// Creates the range expression of the token.
 fn range_expr(token: &str) -> Option<Expr> {
     let (lo, hi) = token.split_once("..")?;
     let bound = |part: &str| {
@@ -421,10 +442,12 @@ fn range_expr(token: &str) -> Option<Expr> {
 mod tests {
     use super::*;
 
+    /// Parses the literal into an expression for the tests.
     fn parsed(literal: &str) -> Option<Expr> {
         default_expr(&DefaultValue::new(literal))
     }
 
+    /// Covers the case: decodes durations.
     #[test]
     fn decodes_durations() {
         assert_eq!(duration_ms("30s"), Some(30_000));
@@ -439,6 +462,7 @@ mod tests {
         assert_eq!(duration_ms("0.0001s"), None);
     }
 
+    /// Covers the case: decodes sizes.
     #[test]
     fn decodes_sizes() {
         assert_eq!(size_bytes("10mb"), Some(10_000_000));
@@ -450,6 +474,7 @@ mod tests {
         assert_eq!(size_bytes("99999999tb"), None);
     }
 
+    /// Covers the case: decodes day and week durations.
     #[test]
     fn decodes_day_and_week_durations() {
         assert_eq!(duration_ms("24h"), Some(86_400_000));
@@ -459,6 +484,7 @@ mod tests {
         assert_eq!(duration_ms("1W"), None);
     }
 
+    /// Covers the case: decodes the largest exact values.
     #[test]
     fn decodes_the_largest_exact_values() {
         assert_eq!(
@@ -472,6 +498,7 @@ mod tests {
         assert_eq!(size_bytes("0.0005kb"), None);
     }
 
+    /// Covers the case: rejects units and digits of multi byte text.
     #[test]
     fn rejects_units_and_digits_of_multi_byte_text() {
         assert_eq!(duration_ms("1é"), None);
@@ -486,6 +513,7 @@ mod tests {
         assert_eq!(instant("é", &TimeZone::UTC), None);
     }
 
+    /// Covers the case: recognises percentages.
     #[test]
     fn recognises_percentages() {
         assert!(is_percent("10%"));
@@ -494,6 +522,7 @@ mod tests {
         assert!(!is_percent("10"));
     }
 
+    /// Covers the case: converts instants to utc.
     #[test]
     fn converts_instants_to_utc() {
         let utc = TimeZone::UTC;
@@ -521,6 +550,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads default literals.
     #[test]
     fn reads_default_literals() {
         assert_eq!(
@@ -566,6 +596,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads lists maps and regular expressions.
     #[test]
     fn reads_lists_maps_and_regular_expressions() {
         let Some(Expr::List { items, .. }) = parsed("[path, package, \"x\"]") else {
@@ -586,6 +617,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects malformed literals.
     #[test]
     fn rejects_malformed_literals() {
         assert_eq!(parsed("\"open"), None);

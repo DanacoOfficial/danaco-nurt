@@ -75,6 +75,7 @@ fn scaled(value: u64, units: &[(&str, u64)]) -> String {
     format!("{}{name}", value / factor)
 }
 
+/// Returns the text of the default value.
 fn default_text(value: &BoundExpr) -> String {
     match value {
         BoundExpr::Null => "null".to_owned(),
@@ -114,6 +115,7 @@ fn default_text(value: &BoundExpr) -> String {
     }
 }
 
+/// Returns the listing of the declared parameters.
 fn listing(declared: &[BoundParam]) -> Vec<String> {
     describe_params(declared)
         .iter()
@@ -224,6 +226,7 @@ pub fn bind_params(
     Ok(bound)
 }
 
+/// Reports whether the type holds a boolean.
 fn ty_holds_bool(ty: &ParamType) -> bool {
     ty.alternatives().iter().any(|alternative| {
         matches!(
@@ -233,6 +236,7 @@ fn ty_holds_bool(ty: &ParamType) -> bool {
     })
 }
 
+/// Returns the details of the declared parameters.
 fn declaration_detail(declared: &[BoundParam]) -> serde_json::Value {
     serde_json::json!(listing(declared))
 }

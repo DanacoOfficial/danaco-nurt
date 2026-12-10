@@ -165,6 +165,7 @@ pub fn host_os() -> Os {
 mod tests {
     use super::*;
 
+    /// Covers the case: starts without base and corrections.
     #[test]
     fn starts_without_base_and_corrections() {
         let context = BindContext::new(Os::Windows);
@@ -174,6 +175,7 @@ mod tests {
         assert_eq!(context.corr_rev, UNCORRECTED_REV);
     }
 
+    /// Covers the case: named programs are looked up without the file system.
     #[test]
     fn named_programs_are_looked_up_without_the_file_system() {
         let programs = Programs::Named(vec!["make".to_owned()]);
@@ -183,6 +185,7 @@ mod tests {
         assert_eq!(context.programs, programs);
     }
 
+    /// Covers the case: records the correction revision.
     #[test]
     fn records_the_correction_revision() {
         let context = BindContext::for_host().with_corr_rev("sha256:00");

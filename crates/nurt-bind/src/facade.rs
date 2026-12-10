@@ -115,6 +115,7 @@ pub struct Outcome {
 /// assert!(outcome.canonical.ends_with("order: desc"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `bind_with_correction`.
 pub fn bind_with_correction(
     text: &str,
     variant: SyntaxVariant,
@@ -298,6 +299,7 @@ fn read_with_paths_quoted(
 /// assert_eq!(offered.candidates[0].reference.as_deref(), Some("c1"));
 /// assert_eq!(store.accept("c1").unwrap(), "remove \"/srv/a\"");
 /// ```
+/// The example shows the use of `offer_candidates`.
 #[must_use]
 pub fn offer_candidates<C: Clock>(mut error: Error, store: &mut Store<C>) -> Error {
     if error.code() != ErrorCode::Ambiguous || error.candidates.is_empty() {
@@ -509,6 +511,7 @@ impl Request<'_> {
         }
     }
 
+    /// Creates the error of a program that exceeds the budget.
     fn over_budget(&self, kind: ProgramKind, limit: u32, canonical: &str) -> Error {
         let program = match kind {
             ProgramKind::Read => "a program that reads",
@@ -531,6 +534,7 @@ impl Request<'_> {
         })
     }
 
+    /// Creates the error of an ambiguous correction.
     fn ambiguous(&self, first: &Correction, canonical: &str) -> Error {
         let probable = self
             .corrections
@@ -654,6 +658,7 @@ impl Request<'_> {
         programs
     }
 
+    /// Returns the text of the corrected reading, if there is one.
     fn corrected_reading(&self, reading: &Front) -> Option<String> {
         let corrector = Corrector::new(self.tables, &self.config.correction, &reading.source);
         let tree = bind_tree(
@@ -717,6 +722,7 @@ fn program_pipelines(statements: &[BoundStatement]) -> Vec<&BoundPipeline> {
     found
 }
 
+/// Returns the names and phases of the stages of the pipeline.
 fn stage_phases(pipeline: &BoundPipeline) -> impl Iterator<Item = (&str, Phase)> {
     let head = match &pipeline.head {
         BoundHead::Stage(stage) => Some(stage),
@@ -818,6 +824,7 @@ fn merged(lexical: &[Correction], applied: &[Applied]) -> Vec<Correction> {
     corrections
 }
 
+/// Prints the document in the variant.
 fn print(document: &AstDocument, variant: SyntaxVariant) -> Result<String, Error> {
     try_print(document, variant)
         .map(|text| text.trim_end().to_owned())
@@ -828,6 +835,7 @@ fn print(document: &AstDocument, variant: SyntaxVariant) -> Result<String, Error
         })
 }
 
+/// Creates the internal error of a correction.
 fn internal(problem: impl Into<String>) -> Error {
     Error::new(
         ErrorCode::InternalCorrection,
@@ -950,6 +958,7 @@ impl Editor<'_> {
         self.edits.get(position).map(|edit| edit.change.clone())
     }
 
+    /// Applies the corrections to the pipeline.
     fn pipeline(&mut self, pipeline: &mut Pipeline) {
         match &mut pipeline.head {
             Head::Stage(stage) => self.stage(stage),
@@ -961,6 +970,7 @@ impl Editor<'_> {
         }
     }
 
+    /// Applies the corrections to the stage.
     fn stage(&mut self, stage: &mut SurfaceStage) {
         if let Some(Change::Elevate {
             index,
@@ -990,6 +1000,7 @@ impl Editor<'_> {
         }
     }
 
+    /// Applies the corrections to the reference.
     fn reference(&mut self, reference: &mut Ref) {
         if let Some(Change::Ref(name)) =
             self.take(reference.span, |change| matches!(change, Change::Ref(_)))
@@ -998,6 +1009,7 @@ impl Editor<'_> {
         }
     }
 
+    /// Applies the corrections to the expression.
     fn expr(&mut self, expr: &mut Expr) {
         if let Some(Change::Expr(replacement)) =
             self.take(expr_span(expr), |change| matches!(change, Change::Expr(_)))
@@ -1052,6 +1064,7 @@ struct CommandView<'c> {
 }
 
 impl<'c> CommandView<'c> {
+    /// Creates the view of the catalog and the programs.
     fn new(catalog: &'c Catalog, programs: &'c Programs) -> Self {
         Self {
             catalog,
@@ -1066,22 +1079,27 @@ impl<'c> CommandView<'c> {
 }
 
 impl CatalogView for CommandView<'_> {
+    /// Reports whether the name is a command.
     fn is_command(&self, name: &str) -> bool {
         self.catalog.command(name).is_some()
     }
 
+    /// Returns the names of the commands.
     fn command_names(&self) -> &[&str] {
         &self.names
     }
 
+    /// Reports whether the command changes state.
     fn is_mutating(&self, name: &str) -> bool {
         self.catalog.command(name).is_some_and(is_effecting)
     }
 
+    /// Reports whether the name is a program.
     fn is_program(&self, name: &str) -> bool {
         self.programs.contains(name)
     }
 
+    /// Reports whether the command takes an argument of the shape at the position.
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool {
         let Some(spec) = self.catalog.command(command) else {
             return false;
@@ -1134,6 +1152,7 @@ fn takes(ty: &ParamType, shape: ArgumentShape) -> bool {
     }
 }
 
+/// Reports whether the scalar type takes an argument of the shape.
 fn scalar_takes(scalar: ScalarType, shape: ArgumentShape) -> bool {
     use ScalarType as S;
     let open = matches!(scalar, S::Any | S::Expression);
@@ -1170,6 +1189,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates a span for the tests.
     fn span(column: u32, end_column: u32) -> Option<Span> {
         Some(Span {
             line: 1,
@@ -1179,6 +1199,7 @@ mod tests {
         })
     }
 
+    /// Creates the document used by the tests.
     fn document() -> AstDocument {
         let stage = SurfaceStage {
             name: "sotr".to_owned(),
@@ -1201,6 +1222,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: writes names and values at their spans.
     #[test]
     fn writes_names_and_values_at_their_spans() {
         let mut tree = document();
@@ -1226,6 +1248,7 @@ mod tests {
         assert_eq!(printed, "sort order: desc");
     }
 
+    /// Covers the case: rejects an edit without its node.
     #[test]
     fn rejects_an_edit_without_its_node() {
         let mut tree = document();
@@ -1242,6 +1265,7 @@ mod tests {
         assert!(write_edits(&mut tree, unplaced.iter()).is_err());
     }
 
+    /// Covers the case: matches argument shapes to types.
     #[test]
     fn matches_argument_shapes_to_types() {
         let path: ParamType = "path".parse().unwrap();

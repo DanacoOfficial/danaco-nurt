@@ -130,6 +130,7 @@ pub(crate) fn bind_corrected(
     run(document, catalog, context, Some(corrector))
 }
 
+/// Binds the document against the catalog and the context.
 fn run(
     document: &AstDocument,
     catalog: &Catalog,
@@ -147,6 +148,7 @@ fn run(
     Ok((bound, binder.applied))
 }
 
+/// Checks that the version of the document is supported.
 fn check_version(version: &str) -> Result<(), BindError> {
     let major = version.split_once('.').map_or(version, |(major, _)| major);
     if major == AST_MAJOR {
@@ -174,6 +176,7 @@ impl<'a> Binder<'a> {
         Self::with_corrector(catalog, context, document, None)
     }
 
+    /// Creates the binder with the corrector.
     fn with_corrector(
         catalog: &'a Catalog,
         context: &'a BindContext,
@@ -202,6 +205,7 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Binds the statements of the document.
     fn statements(&mut self) -> Result<Vec<BoundStatement>, BindError> {
         let document = self.document;
         if document.program.statements.is_empty() {
@@ -223,6 +227,7 @@ impl<'a> Binder<'a> {
         Ok(bound)
     }
 
+    /// Binds the statement at the index.
     pub(crate) fn statement(
         &mut self,
         index: usize,

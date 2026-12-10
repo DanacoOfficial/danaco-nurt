@@ -127,18 +127,21 @@ impl From<Error> for BindError {
 }
 
 impl From<BindError> for Error {
+    /// Converts the binding error into its inner error.
     fn from(error: BindError) -> Self {
         error.0
     }
 }
 
 impl fmt::Display for BindError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
 }
 
 impl std::error::Error for BindError {
+    /// Returns the inner error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         Some(&self.0)
     }
@@ -175,6 +178,7 @@ pub(crate) fn join_spans(first: Option<Span>, last: Option<Span>) -> Option<Span
 mod tests {
     use super::*;
 
+    /// Creates a span for the tests.
     fn span(line: u32, column: u32, end_line: u32, end_column: u32) -> Span {
         Span {
             line,
@@ -184,6 +188,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: records the place and the bind stage.
     #[test]
     fn records_the_place_and_the_bind_stage() {
         let error = BindError::new(ErrorCode::Type, "wrong type").at(Some(span(2, 5, 2, 9)));
@@ -194,12 +199,14 @@ mod tests {
         assert_eq!(at.stage, Some(Stage::Bind));
     }
 
+    /// Covers the case: omits the length of a node over several lines.
     #[test]
     fn omits_the_length_of_a_node_over_several_lines() {
         let error = BindError::new(ErrorCode::Type, "wrong type").at(Some(span(1, 5, 3, 2)));
         assert_eq!(error.error().at.unwrap().length, None);
     }
 
+    /// Covers the case: omits the length of an empty node.
     #[test]
     fn omits_the_length_of_an_empty_node() {
         let error = BindError::new(ErrorCode::Type, "wrong type").at(Some(span(3, 7, 3, 7)));
@@ -207,6 +214,7 @@ mod tests {
         assert_eq!((at.line, at.column, at.length), (Some(3), Some(7), None));
     }
 
+    /// Covers the case: leaves the place unset without a span.
     #[test]
     fn leaves_the_place_unset_without_a_span() {
         let error = BindError::new(ErrorCode::Type, "wrong type").at(None);
@@ -220,6 +228,7 @@ mod tests {
         assert_eq!(join_spans(None, None), None);
     }
 
+    /// Covers the case: keeps the stage of a wrapped error.
     #[test]
     fn keeps_the_stage_of_a_wrapped_error() {
         let error = BindError::from(Error::new(ErrorCode::Internal, "x").with_stage(Stage::Parse));
@@ -228,6 +237,7 @@ mod tests {
         assert_eq!(error.stage(), Some(Stage::Bind));
     }
 
+    /// Covers the case: joins spans from the first to the last.
     #[test]
     fn joins_spans_from_the_first_to_the_last() {
         let joined = join_spans(Some(span(1, 3, 1, 5)), Some(span(1, 9, 1, 12)));

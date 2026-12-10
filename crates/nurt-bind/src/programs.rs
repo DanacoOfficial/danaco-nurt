@@ -81,12 +81,14 @@ fn is_program(candidate: &Path) -> bool {
     metadata.is_file() && is_executable(&metadata, candidate)
 }
 
+/// Reports whether the file is executable.
 #[cfg(unix)]
 fn is_executable(metadata: &std::fs::Metadata, _: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     metadata.permissions().mode() & 0o111 != 0
 }
 
+/// Reports that every file is executable on this platform.
 #[cfg(not(unix))]
 fn is_executable(_: &std::fs::Metadata, _: &Path) -> bool {
     true
@@ -104,6 +106,7 @@ mod tests {
     struct Scratch(PathBuf);
 
     impl Scratch {
+        /// Creates a temporary directory with the label for the tests.
         fn new(label: &str) -> Self {
             let path = std::env::temp_dir()
                 .join(format!("nurt-bind-programs-{label}-{}", std::process::id()));
@@ -111,6 +114,7 @@ mod tests {
             Self(path)
         }
 
+        /// Creates the file in the directory for the tests.
         fn file(&self, name: &str, executable: bool) {
             let path = self.0.join(name);
             fs::write(&path, b"#!/bin/sh\n").expect("a file");
@@ -124,17 +128,20 @@ mod tests {
             let _ = executable;
         }
 
+        /// Returns the search path of the directory.
         fn search_path(&self) -> OsString {
             std::env::join_paths([&self.0]).expect("a search path")
         }
     }
 
     impl Drop for Scratch {
+        /// Removes the temporary directory.
         fn drop(&mut self) {
             fs::remove_dir_all(&self.0).ok();
         }
     }
 
+    /// Covers the case: finds a program of the search path.
     #[test]
     fn finds_a_program_of_the_search_path() {
         let scratch = Scratch::new("found");
@@ -144,6 +151,7 @@ mod tests {
         assert!(!exists("other", Some(&path), None, false));
     }
 
+    /// Covers the case: a file without execute permission is not a program.
     #[cfg(unix)]
     #[test]
     fn a_file_without_execute_permission_is_not_a_program() {
@@ -152,6 +160,7 @@ mod tests {
         assert!(!exists("notes", Some(&scratch.search_path()), None, false));
     }
 
+    /// Covers the case: a name with a directory is not looked up.
     #[test]
     fn a_name_with_a_directory_is_not_looked_up() {
         let scratch = Scratch::new("directory");
@@ -162,11 +171,13 @@ mod tests {
         assert!(!exists("", Some(&path), None, false));
     }
 
+    /// Covers the case: a missing search path has no programs.
     #[test]
     fn a_missing_search_path_has_no_programs() {
         assert!(!exists("tool", None, None, false));
     }
 
+    /// Covers the case: windows tries the extensions after the name.
     #[test]
     fn windows_tries_the_extensions_after_the_name() {
         let scratch = Scratch::new("extension");
@@ -177,6 +188,7 @@ mod tests {
         assert!(!exists("tool", Some(&path), Some(".CMD"), false));
     }
 
+    /// Covers the case: relative entries of the search path are skipped.
     #[test]
     fn relative_entries_of_the_search_path_are_skipped() {
         let scratch = Scratch::new("relative");
