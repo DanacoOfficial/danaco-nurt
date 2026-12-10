@@ -855,7 +855,7 @@ fn process_directory() -> Result<PathBuf> {
         .ok_or_else(|| {
             Error::new(
                 ErrorCode::MissingParam,
-                "`run` has no working directory: the process has no current directory; give `cwd` or the call parameter `base`",
+                "`run` has no working directory of the program (`cwd`): the console has no current directory; give `cwd` or the call parameter `base`",
             )
         })
 }
