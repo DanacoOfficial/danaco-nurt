@@ -29,7 +29,7 @@ pub const FORMS: &[(&str, &str, &str)] = &[
     (
         "code.references",
         "source",
-        "Znajduje odwołania do symbolu w danym położeniu w path albo o nazwie podanej w symbol.",
+        "Znajduje odwołania do symbolu w danym położeniu w path albo o nazwie podanej w symbol w path (pliku albo katalogu projektu).",
     ),
     (
         "code.references",
