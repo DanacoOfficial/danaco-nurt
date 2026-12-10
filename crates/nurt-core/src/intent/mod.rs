@@ -43,6 +43,8 @@ pub use plan::Reading;
 /// );
 /// assert!(interpret("good evening").is_empty());
 /// ```
+///
+/// Each reading is an ordinary program, which the binder checks like any other.
 #[must_use]
 pub fn interpret(sentence: &str) -> Vec<Reading> {
     plan::readings(&lexicon::tokenize(sentence))
