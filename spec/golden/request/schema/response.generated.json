@@ -3059,6 +3059,11 @@
           "description": "A run used a shell: the parameter `shell`, or a call of `bash -c`,\n`sh -c`, `pwsh -Command` or `cmd /C`. The form is kept for\ncompatibility; `detail` names the program of Nurt that replaces it\nwhen the translation of the line has one.",
           "type": "string",
           "const": "deprecated_shell"
+        },
+        {
+          "description": "A conclusion that joins the result with the facts of its session, for\nexample a run that took longer than the one before it; `detail` is the\nsentence and, after `; next: `, the program of the next step.",
+          "type": "string",
+          "const": "session_conclusion"
         }
       ]
     },

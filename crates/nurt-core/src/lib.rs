@@ -66,6 +66,7 @@ mod shell_notice;
 pub mod state;
 pub mod system;
 mod system_services;
+pub mod timing;
 
 pub use elevation::{
     AccountLog, ElevatedEnvelope, ElevatedOwner, parse_envelope, verify_owner,

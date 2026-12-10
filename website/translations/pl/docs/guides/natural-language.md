@@ -44,11 +44,26 @@ zbuduj i przetestuj
 | pliki większe niż rozmiar albo zmienione w ostatnich dniach lub godzinach | `filter size > 1mb`, `filter modified > ago(7d)` |
 | wiersze kodu, w sumie lub w każdym katalogu | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory` |
 | co się zmieniło, co się nie udało, sesja | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+| ile plików zmieniono, ile wywołań się nie udało | `@changed \|> count`, `@failed \|> count` |
 | zbuduj, lint lub przetestuj | `project.check steps: [build, test]` |
 
 `P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez
 nich `.`. Język (`rust`, `python`, `typescript`, `javascript`, `go`, `java`)
 albo nazwa pliku (`main.rs`) wybiera pliki.
+
+## Odpowiedź zdaniami {#the-answer-in-sentences}
+
+Tekst wyniku zdania zaczyna się krótką odpowiedzią w języku zdania, najwyżej 300
+znaków, a szczegóły idą niżej:
+
+```text
+Liczba wyników: 10; pierwszy: /src/main.rs (41.2 KiB).
+```
+
+Parametr wywołania `answer` rozstrzyga dla każdego programu: `answer: true`
+otwiera odpowiedzią także wynik zwykłego programu (w języku parametru
+`language`, domyślnie po angielsku), a `answer: false` zdejmuje ją ze zdania.
+Bez parametru zdanie ma odpowiedź, a żaden inny program jej nie ma.
 
 ## Zdanie o kilku znaczeniach {#a-sentence-with-several-meanings}
 

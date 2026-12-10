@@ -175,19 +175,32 @@ pub(crate) fn readings(tokens: &[Token]) -> Vec<Reading> {
 /// The facts of the session: what changed, what failed, the summary.
 fn session(facts: &Facts) -> Vec<Reading> {
     let about_files = facts.has(Concept::Files) || facts.has(Concept::Lines);
+    let counting = facts.has(Concept::Count);
     if facts.has(Concept::Failed) && !about_files {
-        let program = "@failed |> first 20".to_owned();
-        return vec![Reading::new(
-            program,
-            "Lists the calls of the session that failed.",
-        )];
+        return vec![if counting {
+            Reading::new(
+                "@failed |> count".to_owned(),
+                "Counts the calls of the session that failed.",
+            )
+        } else {
+            Reading::new(
+                "@failed |> first 20".to_owned(),
+                "Lists the calls of the session that failed.",
+            )
+        }];
     }
     if facts.has(Concept::Changed) && facts.path.is_none() && facts.duration.is_none() {
-        let program = "@changed |> sort path".to_owned();
-        return vec![Reading::new(
-            program,
-            "Lists the files the session changed.",
-        )];
+        return vec![if counting {
+            Reading::new(
+                "@changed |> count".to_owned(),
+                "Counts the files the session changed.",
+            )
+        } else {
+            Reading::new(
+                "@changed |> sort path".to_owned(),
+                "Lists the files the session changed.",
+            )
+        }];
     }
     if facts.has(Concept::Session) && !about_files {
         return vec![Reading::new(

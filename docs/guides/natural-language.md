@@ -44,11 +44,26 @@ zbuduj i przetestuj
 | files larger than a size, or changed in the last days or hours | `filter size > 1mb`, `filter modified > ago(7d)` |
 | lines of code, in total or for each directory | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory` |
 | what changed, what failed, the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+| how many files changed, how many calls failed | `@changed \|> count`, `@failed \|> count` |
 | build, lint or test | `project.check steps: [build, test]` |
 
 `P` is the text after a word of place (`w`, `in`), or the first path of the
 sentence, and `.` without one. A language (`rust`, `python`, `typescript`,
 `javascript`, `go`, `java`) or a name of a file (`main.rs`) selects the files.
+
+## The answer in sentences
+
+The text of the result of a sentence starts with a short answer in the language
+of the sentence, at most 300 characters, and the details follow:
+
+```text
+Liczba wyników: 10; pierwszy: /src/main.rs (41.2 KiB).
+```
+
+The call parameter `answer` decides for any program: `answer: true` opens the
+result of an ordinary program with the answer too (in the language of the
+parameter `language`, English by default), and `answer: false` takes it from a
+sentence. Without the parameter a sentence is answered and no other program is.
 
 ## A sentence with several meanings
 

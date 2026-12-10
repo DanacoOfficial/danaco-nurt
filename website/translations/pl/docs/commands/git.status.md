@@ -123,7 +123,7 @@ git.status "/home/user/repo" untracked: no |> filter kind == "conflict"
 |---|---|---|
 | `E_GIT_NOT_REPOSITORY` | Ścieżka nie znajduje się w repozytorium albo repozytorium jest typu bare (problem `bare_repository`). | Podaj ścieżkę drzewa roboczego |
 | `E_INVALID_VALUE` | `untracked` nie jest `normal`, `all` ani `no` albo `limit` jest poza zakresem od 1 do 5000. | Użyj wartości z listy |
-| `E_GIT_UNSUPPORTED` | Repozytorium używa formatu, który nie jest zaimplementowany, takiego jak `reftable`. | Użyj repozytorium z silnikiem odwołań opartym na plikach |
+| `E_GIT_UNSUPPORTED` | Repozytorium używa formatu, który nie jest zaimplementowany, takiego jak nieznane rozszerzenie. | Użyj repozytorium z silnikiem odwołań opartym na plikach |
 | `E_STAGE_FAILED` | Nie można odczytać indeksu, obiektu lub pliku (problem `read_failed`). | Przywróć brakujące obiekty repozytorium |
 
 ## Powiązane {#related}

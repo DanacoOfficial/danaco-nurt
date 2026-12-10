@@ -271,6 +271,25 @@ two characters `{@`. A `{@` that is not followed by a name, optional fields and 
 is `E_SYNTAX`. A raw text holds no places. The printer writes the call of `format`
 and writes `{@` in a text as `{{@`.
 
+### 9a. Bytes literal
+
+```ebnf
+bytes       = "b" , '"' , { ascii-character | byte-escape } , '"' ;
+byte-escape = "\\" , ( "\\" | '"' | "n" | "r" | "t" | "0" | "x" , HEX , HEX ) ;
+```
+
+A bytes literal is the value of type `bytes`: `b"MZ\x90\x00"` is the four bytes
+`4D 5A 90 00`. The letter `b` opens a literal only when the quote follows it
+directly and no word precedes it without a space (`ab"x"` is not a literal). The
+characters between the quotes are printable ASCII or one of the escapes above; each
+escape is one byte, and `\xNN` takes two hexadecimal digits. A character outside
+ASCII is `E_SYNTAX` with the problem `non_ascii_in_bytes` and a `fix` that writes
+its UTF-8 bytes as `\xNN`; an unknown escape is `E_SYNTAX` with the problem
+`unknown_escape`. A bytes literal holds no places. The parameter `data` of `write`
+takes a bytes literal; a text written there is `E_TYPE`, and its `fix` is the same
+text written as `b"…"`. The printer writes every byte outside printable ASCII, the
+quote and the backslash as an escape.
+
 ## 10. Program lines
 
 ```ebnf
@@ -355,6 +374,7 @@ and not the order of its words:
 | files larger than a size, files changed in a number of days or hours | `filter size > 1mb`, `filter modified > ago(7d)` after `find` |
 | lines of code, for each directory or in total, of a language | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
 | build, lint, test or check, in a sentence | `project.check steps: [build, test]` (`project.check` without `steps` for check; a path after a word of place is the project) |
+| how many files changed, how many calls failed | `@changed \|> count`, `@failed \|> count` |
 | what changed, what failed, the summary of the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
 
 `P` is the text after a word of place (`w`, `in`) or the first path of the

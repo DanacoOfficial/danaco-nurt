@@ -33,6 +33,7 @@ pub const EXEC_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
     "--trace",
+    "--answer",
     "--json",
     "--format",
     "--limit",
@@ -47,6 +48,7 @@ pub const SCRIPT_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
     "--trace",
+    "--answer",
     "--json",
     "--format",
     "--limit",
@@ -68,6 +70,7 @@ pub const RUN_FLAGS: &[&str] = &[
     "--preview",
     "--approve",
     "--trace",
+    "--answer",
     "--json",
     "--format",
     "--limit",
@@ -199,6 +202,8 @@ pub struct Flags {
     pub approve: bool,
     /// Value of the option `--trace`.
     pub trace: bool,
+    /// Value of the option `--answer`.
+    pub answer: bool,
     /// Value of the options `--format` and `--json`.
     pub format: Option<OutputFormat>,
     /// Value of the option `--limit`.
@@ -262,6 +267,13 @@ pub fn parse_flags(
     Ok((flags, positional))
 }
 
+/// Applies one option to the flags: an option without a value sets its flag, and
+/// any other option reads its value from the inline text or from the next argument.
+///
+/// # Errors
+///
+/// Returns a usage error when a flag option has a value, or when a value is
+/// missing or invalid.
 fn apply(
     flags: &mut Flags,
     name: &str,
@@ -269,7 +281,7 @@ fn apply(
     rest: &mut std::slice::Iter<'_, String>,
 ) -> Result<(), CliError> {
     match name {
-        "--preview" | "--approve" | "--trace" | "--json" => {
+        "--preview" | "--approve" | "--trace" | "--answer" | "--json" => {
             if inline.is_some() {
                 return Err(CliError::Usage(format!("option `{name}` takes no value")));
             }
@@ -277,6 +289,7 @@ fn apply(
                 "--preview" => flags.preview = true,
                 "--approve" => flags.approve = true,
                 "--trace" => flags.trace = true,
+                "--answer" => flags.answer = true,
                 _ => flags.format = Some(OutputFormat::Json),
             }
             return Ok(());

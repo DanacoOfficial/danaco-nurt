@@ -46,6 +46,7 @@ pub mod tag;
 pub mod testutil;
 pub mod worktree;
 
+mod reftable;
 mod registry;
 
 pub use registry::register;

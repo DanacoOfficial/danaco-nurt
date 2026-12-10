@@ -541,7 +541,9 @@ fn limit_written_as_a_parameter_names_the_call_option_and_gives_the_program_with
 
 #[test]
 fn code_rename_written_with_the_path_first_gives_the_program_in_the_order_of_rename() {
-    let error = failed(&parsed("code.rename \"/src\" \"newName\" symbol: \"oldName\""));
+    let error = failed(&parsed(
+        "code.rename \"/src\" \"newName\" symbol: \"oldName\"",
+    ));
     assert_eq!(error.code(), ErrorCode::Arity);
     assert_eq!(
         error.error().fix,
@@ -552,6 +554,14 @@ fn code_rename_written_with_the_path_first_gives_the_program_in_the_order_of_ren
     let names = failed(&parsed("code.rename \"foo\" \"baz\" path: \"/src\""));
     assert_eq!(names.code(), ErrorCode::Arity);
     assert!(names.error().fix.is_empty());
+}
+
+#[test]
+fn text_given_for_data_gives_the_same_text_as_a_bytes_literal() {
+    let error = failed(&parsed("write \"/tmp/x\" data: \"ab\""));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.error().fix, ["write \"/tmp/x\" data: b\"ab\""]);
+    assert!(bind_with(&parsed("write \"/tmp/x\" data: b\"ab\\x00\""), &linux()).is_ok());
 }
 
 #[test]

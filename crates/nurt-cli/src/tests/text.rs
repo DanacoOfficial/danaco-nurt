@@ -46,6 +46,7 @@ fn usage_names_every_option_of_a_program() {
         "--variant",
         "--preview",
         "--approve",
+        "--answer",
         "--json",
         "--format",
         "--limit",

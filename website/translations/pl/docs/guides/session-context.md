@@ -49,6 +49,25 @@ z plikiem zmienionym w sesji jako ostatni, a tekst wyniku zaczyna się wierszem
 sesji albo sesja bez zmienionego pliku zachowuje błąd `E_MISSING_PARAM`.
 Katalogiem bazowym sesji jest ten, który ustawiło `session`.
 
+## Wnioski z faktów {#conclusions-from-the-facts}
+
+Wywołanie łączy swój wynik z faktami, które sesja zachowała przed nim, według
+reguł i bez modelu języka:
+
+- Nieudane wywołanie wskazuje ten sam błąd co wcześniejsze wywołanie
+  (`@failed |> first 5`), plik z błędu zmieniony w sesji (`session.changes
+  path: "…" diff: true`) oraz, dla `run`, przebiegu testów i kontroli, zmianę
+  poprzedzającą niepowodzenie. Plikami błędu są pliki w jego tekście i pliki,
+  które znane narzędzie podaje w `exec.diagnostics.first[].file`, więc test,
+  który padł, jest powiązany z plikiem zmienionym w sesji w wywołaniu N.
+  Zdania są szczegółem `conclusions` błędu, a programy jego `next_steps`.
+- `run`, przebieg testów albo kontrola, które trwały co najmniej o 50% dłużej niż
+  wcześniejsze tego samego rodzaju w sesji i co najmniej 2 s, dostają wpis
+  `session_conclusion` w `notable`: `detail` to zdanie, a po `; next: ` program
+  następnego kroku, `session.changes diff: true`, gdy między przebiegami
+  zmieniły się pliki, albo `context`. Fakty trzymają czasy 20 ostatnich
+  przebiegów (`timings`).
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->

@@ -270,6 +270,26 @@ znaki `{@`. `{@`, po którym nie następuje nazwa, opcjonalne pola i `}`, jest
 błędem `E_SYNTAX`. Tekst surowy nie zawiera miejsc. Drukarka zapisuje wywołanie
 `format` i zapisuje `{@` w tekście jako `{{@`.
 
+### 9a. Literał bajtów {#9a-bytes-literal}
+
+```ebnf
+bytes       = "b" , '"' , { ascii-character | byte-escape } , '"' ;
+byte-escape = "\\" , ( "\\" | '"' | "n" | "r" | "t" | "0" | "x" , HEX , HEX ) ;
+```
+
+Literał bajtów jest wartością typu `bytes`: `b"MZ\x90\x00"` to cztery bajty
+`4D 5A 90 00`. Litera `b` otwiera literał tylko wtedy, gdy cudzysłów następuje
+tuż po niej, a żadne słowo nie poprzedza jej bez odstępu (`ab"x"` nie jest
+literałem). Znaki między cudzysłowami to drukowalne znaki ASCII albo jedna z
+powyższych sekwencji; każda sekwencja to jeden bajt, a `\xNN` przyjmuje dwie cyfry
+szesnastkowe. Znak spoza ASCII jest błędem `E_SYNTAX` z problemem
+`non_ascii_in_bytes` i `fix`, który zapisuje jego bajty UTF-8 jako `\xNN`;
+nieznana sekwencja jest błędem `E_SYNTAX` z problemem `unknown_escape`. Literał
+bajtów nie zawiera miejsc. Parametr `data` polecenia `write` przyjmuje literał
+bajtów; tekst podany w jego miejscu to `E_TYPE`, a jego `fix` to ten sam tekst
+zapisany jako `b"…"`. Drukarka zapisuje jako sekwencję każdy bajt spoza
+drukowalnego ASCII, cudzysłów i ukośnik odwrotny.
+
 ## 10. Wiersze programów {#10-program-lines}
 
 ```ebnf
@@ -345,6 +365,7 @@ jego słów:
 | pliki większe niż rozmiar, pliki zmienione w ciągu liczby dni lub godzin | `filter size > 1mb`, `filter modified > ago(7d)` po `find` |
 | wiersze kodu, w każdym katalogu lub w sumie, danego języka | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
 | zbuduj, lint, przetestuj lub sprawdź, w zdaniu | `project.check steps: [build, test]` (`project.check` bez `steps` dla sprawdzenia; ścieżka po słowie miejsca to projekt) |
+| ile plików zmieniono, ile wywołań się nie udało | `@changed \|> count`, `@failed \|> count` |
 | co się zmieniło, co się nie udało, podsumowanie sesji | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
 
 `P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez

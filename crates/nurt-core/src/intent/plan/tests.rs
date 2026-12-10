@@ -85,6 +85,13 @@ fn the_facts_of_the_session() {
     assert_eq!(programs("podsumuj sesj\u{119}"), ["context"]);
 }
 
+/// A question about how many gives a count of the facts of the session.
+#[test]
+fn the_facts_of_the_session_are_counted() {
+    assert_eq!(programs("ile plik\u{f3}w zmieniono"), ["@changed |> count"]);
+    assert_eq!(programs("how many calls failed"), ["@failed |> count"]);
+}
+
 /// A chain of steps is one `project.check` with the steps named in order.
 #[test]
 fn a_chain_of_steps_is_one_check() {

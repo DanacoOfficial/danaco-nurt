@@ -2328,6 +2328,13 @@
             "boolean",
             "null"
           ]
+        },
+        "answer": {
+          "description": "Open the text of the result with a short answer in sentences, in the\nlanguage of the call, at most 300 characters. Default `true` for a\ncommand written as a sentence in natural language and `false` for any\nother program.",
+          "type": [
+            "boolean",
+            "null"
+          ]
         }
       },
       "additionalProperties": false

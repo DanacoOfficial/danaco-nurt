@@ -215,6 +215,7 @@ fn static_value(value: &BoundExpr) -> Option<Value> {
         BoundExpr::Int { v } => Some(Value::Int(*v)),
         BoundExpr::Num { v } => Some(Value::Number(*v)),
         BoundExpr::Text { v } => Some(Value::Text(v.clone())),
+        BoundExpr::Bytes { v } => Some(Value::Bytes(v.clone())),
         BoundExpr::Path { v } => Some(Value::Path(v.clone())),
         BoundExpr::Glob { v } => Some(Value::Glob(v.clone())),
         BoundExpr::Key { v } => Some(Value::Key(v.clone())),

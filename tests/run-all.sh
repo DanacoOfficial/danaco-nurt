@@ -350,6 +350,9 @@ step_clippy() {
 step_build() {
   [ "$scope_key" != none ] || skip_step "no crate is touched by the change"
   cargo build "${packages[@]}" --all-targets --locked
+  # The library without its default features, as docs/integrators/README.md
+  # describes it, builds as well.
+  cargo check -p nurt-ffi --no-default-features --locked
 }
 
 step_test() {
@@ -426,7 +429,7 @@ run_hygiene() {
 # The limits of the steps unused-dependencies and duplicate-dependencies: the numbers
 # of today, which only fall (a limit is lowered when a dependency is removed or two
 # versions are unified, and a change that adds one fails the step).
-UNUSED_DEPENDENCIES_LIMIT=11
+UNUSED_DEPENDENCIES_LIMIT=0
 DUPLICATE_DEPENDENCIES_LIMIT=50
 
 step_unused_dependencies() {
