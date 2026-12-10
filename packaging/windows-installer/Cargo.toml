@@ -6,7 +6,7 @@
 # Responsibility:   Package of the Windows setup wizard of Danaco Nurt: a drawn interface (egui) around the installation engine.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.9, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -81,6 +81,10 @@ lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# The dependency wgpu selects the Direct3D 12 backend of the window drawn by eframe; no source line names it.
+[package.metadata.cargo-machete]
+ignored = ["wgpu"]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
