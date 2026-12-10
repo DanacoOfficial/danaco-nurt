@@ -27,10 +27,14 @@
 //! transport; no thread is added.
 //!
 //! Not implemented: TLS session resumption and tickets (`getSession` returns
-//! `undefined`), OCSP stapling, renegotiation, pre-shared keys and `ALPNCallback`.
+//! `undefined`), OCSP stapling, renegotiation and pre-shared keys.
 //! The key log (`enableKeylogCallback`) gives every line of the NSS key log
 //! format to `onkeylog`, from which the `tls` module emits the event `keylog`. Constructing `TLSWrap` directly fails with
 //! `ERR_ILLEGAL_CONSTRUCTOR`.
+//! The `ALPNCallback` of a server (`enableALPNCb`) stops the handshake at a
+//! ClientHello that offers protocols, calls `ALPNCallback` with the offered
+//! protocols in the wire form and accepts the protocol at the offset it
+//! returns; `undefined` rejects them all with the alert `no_application_protocol`.
 
 use nurt_js::{JsResult, Scope, ScopeExt, ScriptOptions, Value};
 
@@ -85,6 +89,7 @@ class TLSWrap {
     this.bytesRead = 0;
     this.bytesWritten = 0;
     this.sni_context = undefined;
+    this._alpnCallback = false;
     source.onread = (buffer) => this._onSourceRead(buffer);
   }
 
@@ -208,7 +213,21 @@ class TLSWrap {
     for (const line of lines) this.onkeylog(line);
   }
 
+  // The `ALPNCallback` of the server chooses among the protocols of the
+  // ClientHello: it returns the offset of the chosen protocol in the wire form
+  // of the list, or `undefined` to reject them all.
+  _chooseAlpn() {
+    const offered = this._engine.clientAlpn();
+    if (offered === null || typeof this.ALPNCallback !== 'function') return;
+    const offset = this.ALPNCallback(offered);
+    if (this._engine !== null) this._engine.selectAlpn(offset === undefined ? -1 : offset);
+  }
+
   _clientHello() {
+    if (this._alpnCallback) {
+      this._chooseAlpn();
+      if (this._engine === null) return;
+    }
     const name = this._engine.servername();
     if (typeof this.oncertcb === 'function') {
       this.oncertcb({ servername: name === null ? undefined : name, OCSPRequest: undefined });
@@ -360,7 +379,10 @@ class TLSWrap {
     if (this._engine !== null) this._engine.enableKeylog();
   }
   enableSessionCallbacks() {}
-  enableALPNCb() {}
+  enableALPNCb() {
+    this._alpnCallback = true;
+    if (this._engine !== null) this._engine.enableAlpnCb();
+  }
   loadSession() {}
   newSessionDone() {}
   setOCSPResponse() {}
