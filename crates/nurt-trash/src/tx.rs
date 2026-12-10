@@ -779,7 +779,7 @@ impl<'a> Tx<'a> {
 
     /// Assigns a number that no active log names yet.
     ///
-    /// A log directory can be shared by accounts that keep separate
+    /// A trash directory can be shared by accounts that keep separate
     /// sequences. A number already named there is dropped and the sequence is
     /// rebuilt from the logs, so that an entry of another account is never
     /// overwritten or shadowed.
@@ -983,7 +983,7 @@ impl<'a> Tx<'a> {
         }
     }
 
-    /// Opens the part of the transaction that lies in the log directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
+    /// Opens the part of the transaction that lies in the trash directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
     ///
     /// # Errors
     ///
@@ -1611,7 +1611,7 @@ impl Tx<'_> {
         let target = table_at(&self.targets, position)?;
         let before = target.record.before.clone();
         // A pipe, a socket or a device node has no content to keep; a removal
-        // moves the node itself into the log by rename, which keeps it
+        // moves the node itself into the trash by rename, which keeps it
         // identical, so only a change of its content or metadata is lost.
         if before.kind == Some(FileKind::Special)
             && !matches!(action, TargetAction::Delete | TargetAction::Replace)
@@ -2905,7 +2905,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Copies the previous content of the target at `path` into the log
+    /// Copies the previous content of the target at `path` into the trash
     /// as the blob `blob_path`, when the plan did not keep the previous file
     /// itself. A copy that fails loses the previous content: the target is
     /// marked irreversible and the cascade of preservation paths keeps the
@@ -3233,7 +3233,7 @@ impl Tx<'_> {
         self.finish(position, Some(hash))
     }
 
-    /// Removes the target at `position` by moving it into the log, syncs the parent directory and returns the state after the change.
+    /// Removes the target at `position` by moving it into the trash, syncs the parent directory and returns the state after the change.
     ///
     /// # Errors
     ///
@@ -3253,7 +3253,7 @@ impl Tx<'_> {
         self.finish(position, None)
     }
 
-    /// Moves the entry at `path` into the log as the previous content of
+    /// Moves the entry at `path` into the trash as the previous content of
     /// the target, by rename or, across layers, by copy. A target the log
     /// was not asked to keep, or cannot hold for lack of space, is removed
     /// without preservation; any other failure of the log fails the
@@ -3370,7 +3370,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Renames the target at `position` to its destination, by a copy and a move into the log across volumes, and returns the state after the change.
+    /// Renames the target at `position` to its destination, by a copy and a move into the trash across volumes, and returns the state after the change.
     ///
     /// # Errors
     ///
@@ -3799,7 +3799,7 @@ impl Tx<'_> {
         target.record.before.blob = Some(rescue::external_name(&file));
         target.record.before.meta = None;
         target.record.before.inline = None;
-        // The content lies outside the log directory and outside its
+        // The content lies outside the trash directory and outside its
         // budget; the notable effect of the target records its size.
         target.record.bytes_held = 0;
         let late = self.phase == Phase::Applying
@@ -5769,7 +5769,7 @@ mod tests {
         assert_eq!(preserved[0].irreversible, Some(Irreversible::SpecialFile));
     }
 
-    /// Checks that a removed special file is moved into the log.
+    /// Checks that a removed special file is moved into the trash.
     #[test]
     fn a_removed_special_file_is_moved_into_the_log() {
         let env = Env::new();
@@ -7503,7 +7503,7 @@ mod tests {
         assert_eq!(env.read(&a), b"two");
     }
 
-    /// Checks that failed move of a removed file into the log keeps the file.
+    /// Checks that failed move of a removed file into the trash keeps the file.
     #[test]
     fn failed_move_of_a_removed_file_into_the_log_keeps_the_file() {
         let env = Env::new();

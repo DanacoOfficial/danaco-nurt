@@ -3,23 +3,23 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes::anchor
-// Responsibility:   Selection of the log anchor directory and creation of the log directory with its markers and format files.
+// Responsibility:   Selection of the trash anchor directory and creation of the trash directory with its markers and format files.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Selection of the log anchor directory and creation of the log
+//! Selection of the trash anchor directory and creation of the trash
 //! directory with its markers and format files.
 //!
-//! Previous content is moved into the log by renaming, which works only
+//! Previous content is moved into the trash by renaming, which works only
 //! within one mount of one file system (`EXDEV` otherwise). The anchor is
 //! therefore a directory of the same volume and mount as the target: the
 //! mount point when the account may write there, otherwise the highest
 //! writable ancestor of the target on that volume.
 //!
 //! Directories of an overlay mount report the device of the overlay itself, so
-//! the walk stays on the overlay mount and the log directory is created in
+//! the walk stays on the overlay mount and the trash directory is created in
 //! its upper layer.
 
 use std::io::{self, Write};
@@ -43,7 +43,7 @@ pub(crate) const HOST_OS: Os = if cfg!(target_os = "macos") {
     Os::Linux
 };
 
-/// Permission bits of the log directory and its subdirectories: the
+/// Permission bits of the trash directory and its subdirectories: the
 /// account only.
 pub(crate) const TRASH_DIR_MODE: u32 = 0o700;
 
@@ -67,7 +67,7 @@ const APPLE_NOINDEX_SUFFIX: &str = ".noindex";
 /// from iCloud synchronisation on macOS.
 const APPLE_MARKERS: [&str; 2] = [".metadata_never_index", ".nosync"];
 
-/// Name of the log directory: the configured name, with the `.noindex`
+/// Name of the trash directory: the configured name, with the `.noindex`
 /// suffix on macOS.
 pub(crate) fn trash_dir_name(configured: &str, os: Os) -> String {
     if os != Os::Macos || configured.ends_with(APPLE_NOINDEX_SUFFIX) {
@@ -77,7 +77,7 @@ pub(crate) fn trash_dir_name(configured: &str, os: Os) -> String {
     }
 }
 
-/// Marker files of the log directory with their content.
+/// Marker files of the trash directory with their content.
 fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     let mut markers = vec![
         (CACHEDIR_TAG_NAME, CACHEDIR_TAG),
@@ -89,7 +89,7 @@ fn markers(os: Os) -> Vec<(&'static str, &'static str)> {
     markers
 }
 
-/// Volume description kept in the log directory (`vol.json`).
+/// Volume description kept in the trash directory (`vol.json`).
 #[derive(Debug, Serialize)]
 struct VolumeDescription<'a> {
     dev: u64,
@@ -134,14 +134,14 @@ fn feature_names(features: &FsFeatures) -> Vec<&'static str> {
     .collect()
 }
 
-/// Selects the anchor of `volume` and makes sure the log directory `name`
-/// exists there; returns the log directory, or `None` when the volume has
+/// Selects the anchor of `volume` and makes sure the trash directory `name`
+/// exists there; returns the trash directory, or `None` when the volume has
 /// no usable anchor.
 ///
 /// Candidates are tried in order: the mount point, then for each path of
 /// `within` the path itself and its ancestors from the top. A candidate is
 /// used when it is a directory (not a link) of the same volume and mount, the
-/// account may write in it, and the log directory in it is a writable
+/// account may write in it, and the trash directory in it is a writable
 /// directory or can be created. The log itself uses [`select_nested`];
 /// this form keeps the order of the candidates under test.
 #[cfg(test)]
@@ -165,9 +165,9 @@ pub(crate) fn select(
     Ok(None)
 }
 
-/// Selects the anchor of `volume` as [`select`] does and keeps the log
+/// Selects the anchor of `volume` as [`select`] does and keeps the trash
 /// directory `name` inside the directory `holder` there, which is created
-/// first. The log of the account then lies next to its command log, for
+/// first. The trash of the account then lies next to its command log, for
 /// example `/data/.nurt/nurt.trash` next to `/data/.nurt/nurt.log`.
 pub(crate) fn select_nested(
     fs: &dyn FsWrite,
@@ -197,7 +197,7 @@ pub(crate) fn select_nested(
 
 /// Selects the anchor of `volume` as [`select_nested`] does and keeps the
 /// plain directory `name` inside the directory `holder` there. The command
-/// log of the account uses it: it has no log layout of its own.
+/// log of the account uses it: it has no trash layout of its own.
 pub(crate) fn select_plain(
     fs: &dyn FsWrite,
     volume: &VolumeInfo,
@@ -291,7 +291,7 @@ fn is_absent(kind: FsErrorKind) -> bool {
     )
 }
 
-/// Creates the log directory `name` in `anchor` with its markers, the
+/// Creates the trash directory `name` in `anchor` with its markers, the
 /// format version file, the volume description and the directories of the
 /// log layout, or completes an existing one; returns the log
 /// directory.
@@ -345,10 +345,10 @@ fn create_dir_once(fs: &dyn FsWrite, scope: &TxScope, dir: &AbsPath) -> FsResult
     }
 }
 
-/// Accepts an existing log directory only when it is a real directory of
+/// Accepts an existing trash directory only when it is a real directory of
 /// the account that the account may write in. A link planted under the
 /// log name is refused, and so is a directory of another user: a process
-/// of the administrator never writes into the log of an account with its
+/// of the administrator never writes into the trash of an account with its
 /// own rights.
 fn check_trash_dir(fs: &dyn Fs, dir: &AbsPath) -> FsResult<()> {
     let meta = fs.metadata(dir, Follow::NoFollow)?;
@@ -472,7 +472,7 @@ mod tests {
         purgeable_system: None,
     };
 
-    /// Entries of a complete log directory on Linux, in byte order.
+    /// Entries of a complete trash directory on Linux, in byte order.
     const LOG_ENTRIES: [&str; 9] = [
         ".gitignore",
         "CACHEDIR.TAG",

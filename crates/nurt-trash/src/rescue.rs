@@ -19,7 +19,7 @@
 //! content is kept at the first of these places that accepts it:
 //!
 //! 1. another place on the volume of the target (`.nurt-rescue` next to the
-//!    log directory of the volume; never next to the target, which lies
+//!    trash directory of the volume; never next to the target, which lies
 //!    in a place of the user);
 //! 2. the state directory of the account (`<state>/.nurt-rescue`);
 //! 3. another volume that is available to the account;

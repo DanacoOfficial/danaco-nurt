@@ -22,7 +22,7 @@
 //! birth time and the inode number change; that is accepted.
 //!
 //! When the exchange is not possible, the previous content is cloned or
-//! copied into the log before the target changes. A file with several
+//! copied into the trash before the target changes. A file with several
 //! hard links is always written in place after a clone or copy, so that
 //! every name sees the new content.
 
@@ -36,7 +36,7 @@ use nurt_contracts::log::PreserveMode;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Exchange {
     /// Atomic exchange of names; the previous file ends under the staged
-    /// name and is then moved into the log.
+    /// name and is then moved into the trash.
     Names,
     /// Replacement keeping the previous file under the blob name.
     Backup,
@@ -110,7 +110,7 @@ pub(crate) fn plan(strategy: OverwriteStrategy, features: &FsFeatures, links: u6
 /// `blob`.
 ///
 /// After a failure the target still holds the previous content, except
-/// when the move of the previous file from the staged name into the log
+/// when the move of the previous file from the staged name into the trash
 /// fails after an exchange; the error then tells the caller to exchange the
 /// names back ([`Switch::Exchanged`]).
 pub(crate) fn switch(

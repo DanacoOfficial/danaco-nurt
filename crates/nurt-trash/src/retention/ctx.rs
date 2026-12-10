@@ -11,7 +11,7 @@
 
 //! Retention over the shared context of the log store.
 //!
-//! [`CtxStore`] gives retention access to the log directories and the
+//! [`CtxStore`] gives retention access to the trash directories and the
 //! state directory of the account through the layout and file formats of the
 //! store. An entry moved to the reclaim area carries the reason of its expiry
 //! in the file [`EXPIRY_FILE`], written into the entry directory before the
@@ -110,7 +110,7 @@ impl CtxStore<'_> {
         ))
     }
 
-    /// Returns the path of the file `name` in the given area, which is the log directory of a volume or the state directory.
+    /// Returns the path of the file `name` in the given area, which is the trash directory of a volume or the state directory.
     ///
     /// # Errors
     ///
@@ -142,7 +142,7 @@ impl CtxStore<'_> {
         })
     }
 
-    /// Pins of a log directory and whether its pin file is damaged. The
+    /// Pins of a trash directory and whether its pin file is damaged. The
     /// pins of a damaged file are unknown, so the caller keeps every entry.
     fn pins(&self, layout: &TrashLayout) -> Result<(PinSet, bool)> {
         match manifest::read_bytes(self.fs(), &layout.pins()?) {

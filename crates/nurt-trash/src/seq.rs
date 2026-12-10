@@ -18,7 +18,7 @@
 //! largest number named by the account index or by any entry, temporary
 //! entry, reclaimed entry, tombstone or marker of the known logs; a
 //! number is never assigned twice. A recorded number below the largest number
-//! named by a known log is raised to it, because the log directory of
+//! named by a known log is raised to it, because the trash directory of
 //! a volume can be shared by several state directories of one account.
 
 use nurt_contracts::fs::{Durability, FsErrorKind, RenameMode, ScopePurpose};
@@ -40,7 +40,7 @@ const TEMP_HINT: &str = ".seq";
 pub(crate) fn allocate(ctx: &LogCtx) -> Result<OpId, Fault> {
     let path = ctx.state.seq()?;
     let current = match manifest::read_bytes(ctx.fs.as_ref(), &path) {
-        // A log directory is named by the volume, not by the state
+        // A trash directory is named by the volume, not by the state
         // directory, so entries of another state directory of the account
         // can hold numbers above the recorded one.
         Ok(bytes) => match decode(&bytes) {
@@ -94,7 +94,7 @@ fn rebuild(ctx: &LogCtx) -> Result<OpId, Fault> {
     Ok(highest.max(log_highest(ctx)?))
 }
 
-/// Largest number named by any known log directory; zero when they name
+/// Largest number named by any known trash directory; zero when they name
 /// none.
 fn log_highest(ctx: &LogCtx) -> Result<OpId, Fault> {
     let mut highest = OpId(0);

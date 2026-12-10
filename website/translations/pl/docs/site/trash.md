@@ -76,7 +76,7 @@ session.changes since: "refactor-config" diff: true
 undo since: "refactor-config" preview: true
 ```
 
-## Gdy kosz nie może zachować poprzedniej zawartości {#when-the-journal-cannot-keep-the-previous-content}
+## Gdy kosz nie może zachować poprzedniej zawartości {#when-the-trash-cannot-keep-the-previous-content}
 
 Awaria kosza nigdy nie odrzuca ani nie przerywa operacji. Zanim operacja zmieni cel, Nurt zachowuje poprzednią zawartość w pierwszym z tych miejsc, które ją przyjmie:
 

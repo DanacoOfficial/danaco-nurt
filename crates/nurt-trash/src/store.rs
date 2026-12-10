@@ -54,10 +54,10 @@ pub enum TrashLocation {
     Inactive(InactiveReason),
 }
 
-/// Locates the log directory of each volume.
+/// Locates the trash directory of each volume.
 ///
 /// Implemented by the volume registry, which chooses the anchor directory,
-/// creates the log directory and records it in the account state.
+/// creates the trash directory and records it in the account state.
 pub trait VolumeTrashes: Send + Sync {
     /// Log directory of `volume`, or the reason the log is inactive
     /// there.
@@ -95,8 +95,8 @@ pub trait VolumeTrashes: Send + Sync {
     /// active log.
     fn active(&self) -> Vec<AbsPath>;
 
-    /// Current log directory of a directory recorded in a manifest or in
-    /// the index. A log directory whose entries were moved into the trash
+    /// Current trash directory of a directory recorded in a manifest or in
+    /// the index. A trash directory whose entries were moved into the trash
     /// of the account is translated to that trash; any other directory is
     /// returned as it is.
     fn current_dir(&self, recorded: &AbsPath) -> AbsPath {
@@ -182,7 +182,7 @@ pub struct EntrySummary {
     /// Persistent state.
     pub state: EntryState,
     /// Logical bytes of preserved data still held; zero for data shared with
-    /// names outside the log.
+    /// names outside the trash.
     pub bytes: u64,
     /// Files in the entry directory.
     pub files: u64,
@@ -309,7 +309,7 @@ pub(crate) struct Settings {
 
 /// Context shared by all modules of the log store.
 pub(crate) struct LogCtx {
-    /// File system holding the targets and the log directories.
+    /// File system holding the targets and the trash directories.
     pub(crate) fs: Arc<dyn FsWrite>,
     /// Writable providers of path-like resources.
     pub(crate) providers: Vec<Arc<dyn ProviderWrite>>,
@@ -339,7 +339,7 @@ pub(crate) struct LogCtx {
 }
 
 impl LogCtx {
-    /// Layouts of the log directories of all volumes with an active
+    /// Layouts of the trash directories of all volumes with an active
     /// log.
     pub(crate) fn active_logs(&self) -> Vec<TrashLayout> {
         self.logs

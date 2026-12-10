@@ -46,9 +46,9 @@ Odczyt następujący po `E_STALE` zwraca bieżącą zawartość. `read` z parame
 read "/srv/app/config.toml" unchanged_since: "a41f9c"
 ```
 
-## Sesje i kosz {#sessions-and-the-journal}
+## Sesje i dziennik {#sessions-and-the-log}
 
-Parametr wywołania `session` nazywa sesję wywołania. Kosz rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
+Parametr wywołania `session` nazywa sesję wywołania. Dziennik rejestruje sesję każdej operacji, a `history` wyświetla operacje wszystkich sesji; `undo` cofa wyłącznie operacje bieżącej sesji, chyba że podano `all_sessions: true`. Cofnięcie operacji, której pliki zostały zmienione przez inną sesję, zgłasza konflikt zamiast odrzucać cudzą zmianę; zob. przewodnik `trash-undo`.
 
 ```nurt
 history limit: 20

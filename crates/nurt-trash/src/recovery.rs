@@ -303,7 +303,7 @@ const MAX_WORKERS: usize = 8;
 const REMOVE_WORKERS: usize = 1;
 /// Permission bits of the directory of displaced content.
 const DISPLACED_MODE: u32 = 0o700;
-/// Permission bits of a log directory created again by recovery.
+/// Permission bits of a trash directory created again by recovery.
 const TRASH_DIR_MODE: u32 = 0o700;
 /// Buffer size for hashing the kept prefix of an appended file.
 const HASH_BUFFER: usize = 64 * 1024;
@@ -457,7 +457,7 @@ enum EntryResult {
 ///
 /// # Errors
 ///
-/// Fails with `E_IO` when a log directory cannot be read and when the
+/// Fails with `E_IO` when a trash directory cannot be read and when the
 /// pass was interrupted. It also fails when an entry could not be recovered.
 /// Such an entry stays non-terminal, is listed in the details and is retried
 /// by the next pass.
@@ -622,7 +622,7 @@ fn recover_volume(
     Ok(outcome)
 }
 
-/// Whether the log directory has a format this implementation writes;
+/// Whether the trash directory has a format this implementation writes;
 /// a log without a version file is taken as current.
 fn version_supported(fs: &dyn Fs, log: &TrashLayout) -> std::result::Result<bool, Fault> {
     match manifest::read_bytes(fs, &log.version()?) {

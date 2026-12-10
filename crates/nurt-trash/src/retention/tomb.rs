@@ -11,7 +11,7 @@
 
 //! Tombstones of expired entries.
 //!
-//! An expired entry leaves `tomb/<N>.json` in the log directory of its
+//! An expired entry leaves `tomb/<N>.json` in the trash directory of its
 //! volume: the metrics shown by `history`, without data and without any
 //! expiry time. At most `nurt-log.history_keep` tombstones are kept per
 //! volume; older ones are removed first.
@@ -25,7 +25,7 @@ use serde::{Deserialize, Serialize};
 
 use super::port::{Area, EntryFacts, RetentionStore};
 
-/// Directory of tombstones in the log directory of a volume.
+/// Directory of tombstones in the trash directory of a volume.
 pub(crate) const TOMB_DIR: &str = "tomb";
 
 /// Width of the zero-padded operation number in file names.

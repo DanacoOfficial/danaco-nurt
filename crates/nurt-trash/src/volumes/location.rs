@@ -41,7 +41,7 @@ use nurt_contracts::fs::{
 
 use super::maintenance_scope;
 
-/// Name of the command log directory.
+/// Name of the command trash directory.
 pub const LOG_NAME: &str = "nurt.log";
 /// Name of the trash directory.
 pub const TRASH_NAME: &str = "nurt.trash";

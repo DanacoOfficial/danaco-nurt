@@ -612,7 +612,7 @@ na kod języka:
 Implementacje testowe muszą zachowywać się dokładnie tak, jak opisano poniżej,
 aby testy napisane względem nich obowiązywały dla implementacji rzeczywistych.
 
-### 12.1 Kosz przepustowy (`NoopLog`) {#121-pass-through-journal-noopjournal}
+### 12.1 Kosz przepustowy (`NoopLog`) {#121-pass-through-trash-nooplog}
 
 1. `begin` zwraca transakcję, która stosuje mutacje bezpośrednio do
    bazowego `FsWrite` z zakresem o przeznaczeniu `operation`.
