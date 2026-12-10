@@ -138,6 +138,7 @@ impl RtShared {
 }
 
 impl Drop for RtShared {
+    /// Releases the globals of the runtime.
     fn drop(&mut self) {
         // SAFETY: `globals` was made by `Box::into_raw` in the runtime constructor and is
         // freed only here; every value freed here was duplicated for this runtime; the

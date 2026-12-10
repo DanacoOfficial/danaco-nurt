@@ -104,6 +104,7 @@ impl QjsScope {
         self.check(rc).map(|_| ())
     }
 
+    /// Creates a weak reference to the object.
     pub(super) fn make_weakref(&self, object: JSValue) -> JsResult<JSValue> {
         let constructor = self.global_prop(c"WeakRef")?;
         let mut argv = [object];
@@ -116,6 +117,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the target of the weak reference.
     pub(super) fn deref_weak(&self, weak: JSValue) -> JsResult<Owned> {
         self.call_method(weak, c"deref", &[])
     }

@@ -30,6 +30,7 @@ type Registry = HashMap<usize, (SharedBlock, usize)>;
 
 static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
 
+/// Runs the access with the registry of shared blocks locked.
 fn with_registry<R>(access: impl FnOnce(&mut Registry) -> R) -> R {
     let mut guard = match REGISTRY.lock() {
         Ok(guard) => guard,
@@ -78,15 +79,18 @@ pub(crate) fn lookup(ptr: *mut u8) -> Option<SharedBlock> {
     })
 }
 
+/// Allocates a shared block for the engine.
 unsafe extern "C" fn sab_alloc(_opaque: *mut c_void, size: size_t) -> *mut c_void {
     let block = SharedBlock::allocate(num_traits::AsPrimitive::<usize>::as_(size));
     register(&block) as *mut c_void
 }
 
+/// Releases a shared block for the engine.
 unsafe extern "C" fn sab_free(_opaque: *mut c_void, ptr: *mut c_void) {
     release(ptr as *mut u8);
 }
 
+/// Adds a reference to a shared block for the engine.
 unsafe extern "C" fn sab_dup(_opaque: *mut c_void, ptr: *mut c_void) {
     let block = lookup(ptr as *mut u8);
     if let Some(block) = block {
