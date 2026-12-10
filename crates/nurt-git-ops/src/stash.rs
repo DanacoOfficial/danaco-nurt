@@ -215,6 +215,7 @@ pub struct PlannedStash {
 }
 
 impl std::fmt::Debug for PlannedStash {
+    /// Writes the debug form of the planned stash to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlannedStash")
             .field("targets", &self.change.target_count())
@@ -224,6 +225,7 @@ impl std::fmt::Debug for PlannedStash {
 }
 
 impl PlannedStash {
+    /// Creates the planned stash from the change and the outcome.
     fn new(repo: GitRepo, (change, outcome): (Change, StashOutcome)) -> Self {
         Self {
             repo,
@@ -280,6 +282,7 @@ pub fn show(path: &Path, entry: Option<&str>, ctx: &ExecCtx) -> Result<Vec<Stash
     entries::files(&repo, id)
 }
 
+/// Returns the token of the state of the repository.
 fn token_of(repo: &gix::Repository) -> Result<String> {
     let mut hasher = Sha256::new();
     for file in [repo.git_dir().join("HEAD"), repo.index_path()] {
@@ -313,6 +316,7 @@ pub fn state_token(path: &Path) -> Result<String> {
     token_of(&repo)
 }
 
+/// Checks that the state of the repository matches the expected token.
 fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     if token_of(repo.gix())? == expected {
         return Ok(());
@@ -326,6 +330,7 @@ fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     .with_fix(format!("git.stash {} action: list", root_literal(repo))))
 }
 
+/// Returns the position of the stash entry.
 fn entry_position(repo: &GitRepo, entry: Option<&str>) -> Result<usize> {
     let (position, id) = entries::resolve(repo, entry)?;
     position.ok_or_else(|| {
@@ -341,6 +346,7 @@ fn entry_position(repo: &GitRepo, entry: Option<&str>) -> Result<usize> {
     })
 }
 
+/// Builds the base outcome of the stash action.
 fn base_outcome(repo: &GitRepo, action: StashAction) -> Result<StashOutcome> {
     let head = repo::head(repo)?;
     Ok(StashOutcome {
@@ -352,6 +358,7 @@ fn base_outcome(repo: &GitRepo, action: StashAction) -> Result<StashOutcome> {
     })
 }
 
+/// Plans the drop of the stash entry.
 fn plan_drop(
     repo: &GitRepo,
     request: &StashRequest,
@@ -367,6 +374,7 @@ fn plan_drop(
     Ok((change, outcome))
 }
 
+/// Plans the removal of all stash entries.
 fn plan_clear(repo: &GitRepo, identity: &Identity) -> Result<(Change, StashOutcome)> {
     let mut change = Change::new();
     let mut refs = ref_tx(repo, &identity.committer)?;
@@ -420,6 +428,7 @@ pub fn plan(path: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Planne
 }
 
 impl StashOutcome {
+    /// Returns the notable entries of the stash.
     fn notable(&self) -> Vec<NotableEntry> {
         let mut notable = self.notable.clone();
         if !self.conflicts.is_empty() {
@@ -438,6 +447,7 @@ impl StashOutcome {
         notable
     }
 
+    /// Builds the effect of the stash on the repository.
     fn git_effect(&self) -> GitEffect {
         let state = if !self.conflicts.is_empty() {
             GitEffectState::Conflicts
@@ -459,6 +469,7 @@ impl StashOutcome {
         }
     }
 
+    /// Builds the error for the conflicts of the stash.
     fn conflict_error(&self) -> nurt_contracts::error::Error {
         let root = nurt_git::repo::error::quote_path(&self.repo);
         let paths: Vec<String> = self.conflicts.iter().map(|c| c.path.clone()).collect();
@@ -501,6 +512,7 @@ fn stash_record(entry: &StashEntry) -> Record {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct StashCommand;
 
+/// Builds the stash request from the arguments.
 fn request_of(args: &BoundArgs) -> Result<(PathBuf, StashRequest)> {
     let repo = args::path(args, "repo")?;
     let action = args::required_text(args, "action")?.parse()?;
@@ -519,6 +531,7 @@ fn request_of(args: &BoundArgs) -> Result<(PathBuf, StashRequest)> {
     Ok((repo, request))
 }
 
+/// Reads the records of the stash entries.
 fn read_records(repo: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let all = list(repo, ctx)?;
     if request.action == StashAction::List {
@@ -541,6 +554,7 @@ fn read_records(repo: &Path, request: &StashRequest, ctx: &ExecCtx) -> Result<Ve
 }
 
 impl StageImpl for StashCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.stash".to_owned(),
@@ -549,16 +563,19 @@ impl StageImpl for StashCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for StashCommand {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

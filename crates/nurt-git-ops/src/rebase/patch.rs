@@ -49,6 +49,7 @@ pub(super) fn patch_id(repo: &gix::Repository, old: ObjectId, new: ObjectId) -> 
     Ok(out)
 }
 
+/// Adds the change to the hash of the patch.
 fn hash_change(repo: &gix::Repository, change: &LeafChange, hasher: &mut Sha1) -> Result<()> {
     let path = strip_space(&change.path);
     hasher.update(b"diff--git");
@@ -170,6 +171,7 @@ struct LineDiff<'a> {
 }
 
 impl<'a> LineDiff<'a> {
+    /// Creates the line difference of the old and the new content.
     fn new(old: &'a [u8], new: &'a [u8]) -> Self {
         let old_lines: Vec<&[u8]> = old.split_inclusive(|byte| *byte == b'\n').collect();
         let new_lines: Vec<&[u8]> = new.split_inclusive(|byte| *byte == b'\n').collect();
@@ -243,6 +245,7 @@ impl<'a> LineDiff<'a> {
         }
     }
 
+    /// Returns the line of the old content.
     fn old_line(&self, index: u32) -> &'a [u8] {
         usize::try_from(index)
             .ok()
@@ -251,6 +254,7 @@ impl<'a> LineDiff<'a> {
             .unwrap_or_default()
     }
 
+    /// Returns the line of the new content.
     fn new_line(&self, index: u32) -> &'a [u8] {
         usize::try_from(index)
             .ok()
@@ -299,6 +303,7 @@ pub(super) fn patch_text(
     Ok(out)
 }
 
+/// Writes the change of the leaf as a patch.
 fn write_change(
     repo: &gix::Repository,
     short: &dyn Fn(ObjectId) -> String,
@@ -371,6 +376,7 @@ fn side_names(path: &BStr, change: &LeafChange) -> (Vec<u8>, Vec<u8>) {
     (old, new)
 }
 
+/// Writes the lines that describe the change of the mode.
 fn write_mode_lines(change: &LeafChange, out: &mut Vec<u8>) {
     match (change.old, change.new) {
         (None, Some(new)) => {
@@ -397,6 +403,7 @@ fn write_mode_lines(change: &LeafChange, out: &mut Vec<u8>) {
     }
 }
 
+/// Writes the hunks of the difference.
 fn write_hunks(diff: &LineDiff<'_>, out: &mut Vec<u8>) {
     for hunk in diff.hunks() {
         out.extend_from_slice(b"@@ -");
@@ -434,6 +441,7 @@ fn range_text(range: &Range<u32>) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the patch lines of the old and the new text.
     fn lines_of(old: &str, new: &str) -> Vec<String> {
         let diff = LineDiff::new(old.as_bytes(), new.as_bytes());
         let mut out = Vec::new();
@@ -454,6 +462,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: single change has three lines of context.
     #[test]
     fn single_change_has_three_lines_of_context() {
         let old = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
@@ -474,6 +483,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changes six lines apart share a hunk.
     #[test]
     fn changes_six_lines_apart_share_a_hunk() {
         let old = "a\n1\n2\n3\n4\n5\n6\nb\n";
@@ -485,6 +495,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changes seven lines apart use two hunks.
     #[test]
     fn changes_seven_lines_apart_use_two_hunks() {
         let old = "a\n1\n2\n3\n4\n5\n6\n7\nb\n";
@@ -496,22 +507,26 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty old range starts at zero.
     #[test]
     fn empty_old_range_starts_at_zero() {
         assert_eq!(lines_of("", "a\n")[0], "@@ -0,0 +1 @@");
     }
 
+    /// Covers the case: white space is removed for patch ids.
     #[test]
     fn white_space_is_removed_for_patch_ids() {
         assert_eq!(strip_space(b" a\tb \n"), b"ab".to_vec());
     }
 
+    /// Covers the case: nul bytes mark binary content.
     #[test]
     fn nul_bytes_mark_binary_content() {
         assert!(is_binary(b"a\0b"));
         assert!(!is_binary(b"text\n"));
     }
 
+    /// Covers the case: function context is the nearest identifier line.
     #[test]
     fn function_context_is_the_nearest_identifier_line() {
         let old = "fn a() {\n  x\n  y\n  z\n  w\n  v\n}\n";

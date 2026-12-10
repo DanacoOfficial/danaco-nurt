@@ -311,6 +311,7 @@ pub(super) fn read(
     }))
 }
 
+/// Builds the error for the missing state file.
 fn missing(name: &str) -> nurt_contracts::error::Error {
     error::corrupt(
         &format!("invalid state directory {DIR}"),
@@ -318,6 +319,7 @@ fn missing(name: &str) -> nurt_contracts::error::Error {
     )
 }
 
+/// Parses the object identifier of the state file.
 fn parse_object(text: &str) -> Result<ObjectId> {
     ObjectId::from_hex(text.as_bytes())
         .map_err(|cause| error::corrupt(&format!("invalid object name `{text}` in {DIR}"), cause))

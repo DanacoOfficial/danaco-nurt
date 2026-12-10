@@ -86,6 +86,7 @@ impl MergeAction {
     /// assert_eq!(MergeAction::parse("abort"), Some(MergeAction::Abort));
     /// assert_eq!(MergeAction::parse("skip"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -131,6 +132,7 @@ impl FastForward {
     /// assert_eq!(FastForward::parse("never"), Some(FastForward::Never));
     /// assert_eq!(FastForward::parse("no"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -258,6 +260,7 @@ pub struct MergePlan {
 }
 
 impl MergePlan {
+    /// Creates the plan of the merge from the state and the head.
     fn new(state: GitEffectState, head: &Head) -> Self {
         Self {
             state,
@@ -384,6 +387,7 @@ impl MergeResult {
         )
     }
 
+    /// Returns the records of the conflicts.
     fn records(&self) -> Vec<GitConflict> {
         self.conflicts
             .iter()
@@ -449,6 +453,7 @@ struct Head {
     branch: Option<String>,
 }
 
+/// Reads the head of the repository.
 fn read_head(repo: &gix::Repository) -> Result<Head> {
     let branch = repo
         .head_name()
@@ -468,6 +473,7 @@ fn read_head(repo: &gix::Repository) -> Result<Head> {
     })
 }
 
+/// Returns the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     repo.find_commit(commit)
         .map_err(revision_error("read a commit"))?
@@ -476,6 +482,7 @@ fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
         .map_err(revision_error("read the tree of a commit"))
 }
 
+/// Builds an empty plan of the changes.
 fn empty_plan() -> ApplyPlan {
     ApplyPlan {
         entries: Vec::new(),
@@ -487,6 +494,7 @@ fn empty_plan() -> ApplyPlan {
     }
 }
 
+/// Builds the plan of writing the state file.
 fn write_state(file: StateFile, content: Vec<u8>) -> StateFilePlan {
     StateFilePlan {
         path: file.file_name().to_owned(),
@@ -495,6 +503,7 @@ fn write_state(file: StateFile, content: Vec<u8>) -> StateFilePlan {
     }
 }
 
+/// Returns the hexadecimal form of the object identifier.
 fn hex(id: ObjectId) -> String {
     id.to_hex().to_string()
 }
@@ -541,6 +550,7 @@ fn plan_start(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePla
     plan_three_way(ctx, request, &sides)
 }
 
+/// Refuses to start when another operation is in progress.
 fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     match state::detect(repo.git_dir())? {
         None | Some(OpState::Bisect) => Ok(()),
@@ -548,6 +558,7 @@ fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     }
 }
 
+/// Refuses to start when the index has unmerged paths.
 fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
     let paths = ctx.unmerged_paths();
     if paths.is_empty() {
@@ -576,6 +587,7 @@ fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
         .with_next_step(format!("git.status {}", quote(label))))
 }
 
+/// Builds the error for the merge that is not a fast forward.
 fn not_fast_forward(label: &str, revision: &str) -> Error {
     Error::new(
         ErrorCode::GitNonFastForward,
@@ -593,6 +605,7 @@ fn not_fast_forward(label: &str, revision: &str) -> Error {
     .with_fix(format!("git.rebase {} onto: {}", quote(label), quote(revision)))
 }
 
+/// Adds the hints for the dirty paths to the error.
 fn with_dirty_fixes(error: Error, label: &str) -> Error {
     if error.code() != ErrorCode::GitDirty {
         return error;
@@ -612,6 +625,7 @@ fn plan_up_to_date(head: &Head, head_commit: ObjectId) -> MergePlan {
     plan
 }
 
+/// Plans the fast forward merge.
 fn plan_fast_forward(
     ctx: &ApplyContext<'_>,
     request: &MergeRequest,
@@ -712,6 +726,7 @@ fn plan_three_way(
     Ok(plan)
 }
 
+/// Writes the objects to the repository.
 fn persist_objects(repo: &gix::Repository, objects: &[(gix_object::Kind, Vec<u8>)]) -> Result<()> {
     for (kind, data) in objects {
         gix_object::Write::write_buf(repo, *kind, data)
@@ -720,6 +735,7 @@ fn persist_objects(repo: &gix::Repository, objects: &[(gix_object::Kind, Vec<u8>
     Ok(())
 }
 
+/// Plans the three way merge of the sides.
 fn plan_three_way_in(
     ctx: &ApplyContext<'_>,
     request: &MergeRequest,
@@ -795,6 +811,7 @@ fn plan_three_way_in(
     Ok(plan)
 }
 
+/// Builds the options of the merge.
 fn merge_options(
     repo: &gix::Repository,
     request: &MergeRequest,
@@ -810,6 +827,7 @@ fn merge_options(
     Ok(options)
 }
 
+/// Builds the message of the merge commit.
 fn commit_message(repo: &gix::Repository, request: &MergeRequest, sides: &Sides<'_>) -> String {
     match &request.message {
         Some(text) => clean_message(text, Cleanup::Whitespace, comment_char(repo)),
@@ -858,6 +876,7 @@ fn refuse_staged_changes(ctx: &ApplyContext<'_>, head_tree: ObjectId, label: &st
     Err(with_dirty_fixes(error, label))
 }
 
+/// Builds the map of the entries of the index.
 fn entry_map(index: &gix_index::State) -> BTreeMap<BString, (ObjectId, u32)> {
     index
         .entries()
@@ -904,6 +923,7 @@ fn conflict_index(
     }
 }
 
+/// Writes the commit with the tree and the parents.
 fn write_commit(
     repo: &gix::Repository,
     tree: ObjectId,
@@ -945,6 +965,7 @@ fn no_merge_error(label: &str, action: MergeAction, repo: &gix::Repository) -> E
     .with_next_step(format!("git.status {}", quote(label)))
 }
 
+/// Builds the error for the head without a commit.
 fn unborn_error() -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -1021,6 +1042,7 @@ fn index_tree(repo: &gix::Repository, index: &gix_index::State) -> Result<Object
         .map_err(io_error("write the tree of the index"))
 }
 
+/// Returns the kind of the tree entry for the index mode.
 fn tree_kind(mode: gix_index::entry::Mode) -> Option<gix_object::tree::EntryKind> {
     use gix_index::entry::Mode;
     use gix_object::tree::EntryKind;

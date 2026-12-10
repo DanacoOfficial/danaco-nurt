@@ -77,6 +77,7 @@ impl<'r> Worktree<'r> {
         })
     }
 
+    /// Probes the file of the work tree.
     fn probe(&self, rel: &BStr) -> Result<Probe> {
         let path = worktree_path(self.repo, rel);
         let meta = match std::fs::symlink_metadata(&path) {
@@ -107,11 +108,13 @@ impl<'r> Worktree<'r> {
         }
     }
 
+    /// Returns the identifier of the blob with the data.
     fn hash_blob(&self, data: &[u8]) -> Result<ObjectId> {
         gix::objs::compute_hash(self.repo.gix().object_hash(), gix::objs::Kind::Blob, data)
             .map_err(|cause| io_error("cannot hash content", cause))
     }
 
+    /// Returns the stored content and mode of the path.
     fn stored(&mut self, rel: &BStr, probe: &Probe) -> Result<Option<(Vec<u8>, Mode)>> {
         Ok(match probe {
             Probe::File { exec, data } => {
@@ -169,6 +172,7 @@ impl<'r> Worktree<'r> {
         }
     }
 
+    /// Returns whether the stat of the file matches the index.
     fn stat_matches(&self, rel: &BStr, stat: &Stat) -> bool {
         if *stat == Stat::default() {
             return false;
@@ -210,12 +214,14 @@ impl<'r> Worktree<'r> {
     }
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
     meta.permissions().mode() & 0o111 != 0
 }
 
+/// Returns false because executability is not available on this platform.
 #[cfg(not(unix))]
 fn is_executable(_meta: &std::fs::Metadata) -> bool {
     false

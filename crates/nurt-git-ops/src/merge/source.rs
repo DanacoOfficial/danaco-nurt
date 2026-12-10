@@ -128,6 +128,7 @@ enum Kind {
     Remote,
 }
 
+/// Returns whether the repository has the reference.
 fn has_ref(repo: &gix::Repository, name: &str) -> Result<bool> {
     if gix::refs::FullName::try_from(name).is_err() {
         return Ok(false);
@@ -214,12 +215,14 @@ mod tests {
     use super::super::fixture::Fixture;
     use super::*;
 
+    /// Writes the file of the fixture.
     fn write(fixture: &Fixture, name: &str, content: &str) {
         let path = fixture.repo.git_dir().join(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("directories");
         std::fs::write(path, content).expect("file");
     }
 
+    /// Covers the case: describes branches tags remotes and commits.
     #[test]
     fn describes_branches_tags_remotes_and_commits() {
         let fixture = Fixture::new();
@@ -261,6 +264,7 @@ mod tests {
         assert_eq!(caret.source, MergeSource::EarlyPart("next".into()));
     }
 
+    /// Covers the case: recognises ancestors of branches like git.
     #[test]
     fn recognises_ancestors_of_branches_like_git() {
         assert_eq!(ancestor_of_branch("topic^^"), Some(("topic", true)));
@@ -270,6 +274,7 @@ mod tests {
         assert_eq!(ancestor_of_branch("topic"), None);
     }
 
+    /// Covers the case: rejects revision without commit.
     #[test]
     fn rejects_revision_without_commit() {
         let fixture = Fixture::new();

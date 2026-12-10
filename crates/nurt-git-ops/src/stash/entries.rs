@@ -62,6 +62,7 @@ impl ReflogEntry {
         after_mail.split(' ').next()?.parse().ok()
     }
 
+    /// Returns the line of the entry in the reflog format.
     fn to_line(&self) -> Vec<u8> {
         let mut line = Vec::with_capacity(self.rest.len() + 2 * 41 + 1);
         line.extend_from_slice(self.old.to_hex().to_string().as_bytes());
@@ -347,6 +348,7 @@ pub enum StashFileChange {
     Untracked,
 }
 
+/// Adds the differences between the two index states to the output.
 fn differences(old: &State, new: &State, out: &mut Vec<StashFile>) {
     for entry in new.entries() {
         let path = entry.path(new);

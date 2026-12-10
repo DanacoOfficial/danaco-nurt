@@ -26,16 +26,19 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
+    /// Creates a fixture repository in a temporary directory.
     pub(crate) fn new() -> Self {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = nurt_git::testutil::init_isolated(dir.path()).expect("repository");
         Self { dir, repo }
     }
 
+    /// Returns the work directory of the fixture.
     pub(crate) fn workdir(&self) -> &Path {
         self.dir.path()
     }
 
+    /// Writes the blob and returns its identifier.
     pub(crate) fn blob(&self, data: &[u8]) -> ObjectId {
         self.repo.write_blob(data).expect("blob").detach()
     }
@@ -67,6 +70,7 @@ impl Fixture {
             .expect("tree")
     }
 
+    /// Writes the commit with the tree and the parents.
     pub(crate) fn commit(&self, tree: ObjectId, parents: &[ObjectId], message: &str) -> ObjectId {
         let signature = gix::actor::Signature {
             name: "A".into(),
@@ -93,6 +97,7 @@ impl Fixture {
         Some(blob.data.to_str_lossy().into_owned())
     }
 
+    /// Returns the kind of the entry of the path in the tree.
     pub(crate) fn mode(&self, tree: ObjectId, path: &str) -> Option<EntryKind> {
         let tree = self.repo.find_tree(tree).expect("tree");
         let entry = tree.lookup_entry_by_path(path).expect("lookup")?;

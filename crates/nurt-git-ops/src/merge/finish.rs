@@ -133,6 +133,7 @@ pub fn unmerged_error(paths: &[String], repo: &str) -> Error {
         .with_next_step(format!("git.merge {} action: abort", quote(repo)))
 }
 
+/// Returns the quoted list of the paths.
 fn quoted_list(paths: &[String]) -> String {
     paths
         .iter()
@@ -148,10 +149,12 @@ mod tests {
 
     const ONE: &str = "1111111111111111111111111111111111111111";
 
+    /// Returns an empty index.
     fn empty_index() -> gix_index::State {
         gix_index::State::new(gix_hash::Kind::Sha1)
     }
 
+    /// Covers the case: returns none without merge head.
     #[test]
     fn returns_none_without_merge_head() {
         let dir = tempfile::tempdir().unwrap();
@@ -161,6 +164,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: prepares parents message and state removals.
     #[test]
     fn prepares_parents_message_and_state_removals() {
         let dir = tempfile::tempdir().unwrap();
@@ -200,6 +204,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: refuses completion with unmerged paths.
     #[test]
     fn refuses_completion_with_unmerged_paths() {
         let dir = tempfile::tempdir().unwrap();

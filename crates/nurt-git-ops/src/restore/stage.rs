@@ -50,6 +50,7 @@ struct Planned {
 }
 
 impl StageImpl for RestoreCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -58,12 +59,14 @@ impl StageImpl for RestoreCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RestoreCommand {
+    /// Plans the restore for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -104,6 +107,7 @@ impl EffectStage for RestoreCommand {
         }))
     }
 
+    /// Applies the planned restore.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -148,6 +152,7 @@ impl EffectStage for RestoreCommand {
     }
 }
 
+/// Builds the restore request from the arguments.
 fn request_of(args: &BoundArgs, root: &Path) -> Result<RestoreRequest> {
     let paths = args::list(args, "paths")?
         .iter()
@@ -198,6 +203,7 @@ fn relative_path(root: &Path, path: &str) -> Result<BString> {
     })
 }
 
+/// Checks that the state of the repository matches the expected token.
 fn check_state(root: &Path, expected: &str) -> Result<()> {
     if state_token(root)? == expected {
         return Ok(());

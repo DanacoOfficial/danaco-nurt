@@ -41,6 +41,7 @@ const REMOTE_HEAD_REFLOG: &str = "fetch";
 pub struct PlanFetch;
 
 impl PullFetch for PlanFetch {
+    /// Fetches the remote into the repository.
     fn fetch(
         &self,
         repo: &GitRepo,
@@ -155,6 +156,7 @@ fn tracking_refspec(repo: &GitRepo, remote: &str, spec: &str) -> String {
 pub struct PlanRebase;
 
 impl PullRebase for PlanRebase {
+    /// Rebases the branch.
     fn rebase(
         &self,
         repo: &GitRepo,
@@ -234,6 +236,7 @@ fn replays_merge_commits(repo: &GitRepo, request: &RebaseRequest) -> Result<bool
     Ok(false)
 }
 
+/// Builds the error for the rebase that preserves merges, which is not supported.
 fn merges_unsupported() -> Error {
     Error::new(
         ErrorCode::GitUnsupported,

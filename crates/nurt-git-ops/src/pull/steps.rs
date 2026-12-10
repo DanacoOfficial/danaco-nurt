@@ -113,6 +113,7 @@ impl FetchOutcome {
     /// assert_eq!(plan.state_files[0].path, FETCH_HEAD);
     /// assert!(plan.entries.is_empty() && plan.index.is_none());
     /// ```
+    /// The example shows the use of `local_plan`.
     #[must_use]
     pub fn local_plan(&self) -> ApplyPlan {
         ApplyPlan {

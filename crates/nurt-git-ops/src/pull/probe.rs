@@ -77,6 +77,7 @@ pub(crate) struct Repo {
     root: PathBuf,
 }
 
+/// Builds the error for the failed read.
 fn read_error(what: &str, error: impl Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -105,6 +106,7 @@ pub(crate) fn open(path: &Path, ctx: &ExecCtx) -> Result<Repo> {
 }
 
 impl ConfigSource for Repo {
+    /// Returns the value of the configuration key.
     fn get(&self, key: &str) -> Option<String> {
         let config = self.repo.config();
         let truth = config.boolean(key);
@@ -116,6 +118,7 @@ impl ConfigSource for Repo {
         }
     }
 
+    /// Returns all values of the configuration key.
     fn get_all(&self, key: &str) -> Vec<String> {
         self.repo
             .config()
@@ -134,6 +137,7 @@ impl Repo {
         &self.repo
     }
 
+    /// Returns the repository of the library.
     fn gix(&self) -> &gix::Repository {
         self.repo.gix()
     }
@@ -163,6 +167,7 @@ impl Repo {
         }
     }
 
+    /// Returns whether the file exists in the Git directory.
     fn git_file_exists(&self, name: &str) -> bool {
         self.repo.git_dir().join(name).exists()
     }
@@ -177,6 +182,7 @@ impl Repo {
         self.git_file_exists("rebase-merge") || self.git_file_exists("rebase-apply")
     }
 
+    /// Returns the index file of the repository.
     fn index(&self) -> Result<gix::index::File> {
         self.repo.index_file()
     }
@@ -194,6 +200,7 @@ impl Repo {
         Ok(paths)
     }
 
+    /// Returns the entries of the head commit.
     fn head_entries(&self, head: Option<ObjectId>) -> Result<BTreeMap<String, (u32, ObjectId)>> {
         let mut entries = BTreeMap::new();
         let Some(head) = head else {
@@ -340,6 +347,7 @@ impl Repo {
             .map_err(|error| read_error("the history", error))
     }
 
+    /// Returns the identifiers recorded in the reflog of the reference.
     fn reflog_ids(&self, reference: &str) -> Result<Vec<ObjectId>> {
         let path = self.repo.common_dir().join("logs").join(reference);
         let text = match std::fs::read(&path) {
@@ -398,6 +406,7 @@ impl Repo {
     }
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn executable(metadata: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -406,6 +415,7 @@ fn executable(metadata: &std::fs::Metadata) -> bool {
     metadata.permissions().mode() & EXECUTE_BY_OWNER != 0
 }
 
+/// Returns false because executability is not available on this platform.
 #[cfg(not(unix))]
 fn executable(_metadata: &std::fs::Metadata) -> bool {
     false
@@ -432,6 +442,7 @@ pub(crate) mod tests {
     }
 
     impl Fixture {
+        /// Creates the fixture repository in a temporary directory.
         pub(crate) fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             let repo = nurt_git::testutil::init_isolated(dir.path()).unwrap();
@@ -443,14 +454,17 @@ pub(crate) mod tests {
             }
         }
 
+        /// Returns the root of the work tree.
         pub(crate) fn root(&self) -> &Path {
             self.dir.path()
         }
 
+        /// Returns the path of the Git directory.
         pub(crate) fn git_dir(&self) -> PathBuf {
             self.repo.git_dir().to_path_buf()
         }
 
+        /// Writes the tree of the files and returns its identifier.
         pub(crate) fn tree(&self, files: &[(&str, &str)]) -> ObjectId {
             let mut entries: Vec<Entry> = files
                 .iter()
@@ -467,6 +481,7 @@ pub(crate) mod tests {
                 .detach()
         }
 
+        /// Writes the commit with the files and the parents.
         pub(crate) fn commit(
             &mut self,
             files: &[(&str, &str)],
@@ -491,12 +506,14 @@ pub(crate) mod tests {
             self.repo.write_object(&commit).unwrap().detach()
         }
 
+        /// Sets the reference to the object.
         pub(crate) fn set_ref(&self, name: &str, id: ObjectId) {
             let path = self.repo.git_dir().join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
             fs::write(path, format!("{id}\n")).unwrap();
         }
 
+        /// Appends the entry to the reflog of the reference.
         pub(crate) fn append_reflog(&self, name: &str, old: ObjectId, new: ObjectId) {
             let path = self.repo.git_dir().join("logs").join(name);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -527,11 +544,13 @@ pub(crate) mod tests {
             Box::new(tx).commit().unwrap();
         }
 
+        /// Opens the repository of the fixture.
         pub(crate) fn open(&self) -> Repo {
             open(self.root(), &test_ctx()).unwrap()
         }
     }
 
+    /// Covers the case: reports the branch and its commit.
     #[test]
     fn reports_the_branch_and_its_commit() {
         let mut fixture = Fixture::new();
@@ -560,6 +579,7 @@ pub(crate) mod tests {
         assert_eq!(detached.branch(), None);
     }
 
+    /// Covers the case: rejects paths outside a repository.
     #[test]
     fn rejects_paths_outside_a_repository() {
         let dir = tempfile::tempdir().unwrap();
@@ -567,6 +587,7 @@ pub(crate) mod tests {
         assert_eq!(error.code, ErrorCode::GitNotRepository);
     }
 
+    /// Covers the case: rejects a bare repository.
     #[test]
     fn rejects_a_bare_repository() {
         let dir = tempfile::tempdir().unwrap();
@@ -576,6 +597,7 @@ pub(crate) mod tests {
         assert_eq!(error.problem.as_deref(), Some("bare_repository"));
     }
 
+    /// Covers the case: reads configuration values.
     #[test]
     fn reads_configuration_values() {
         let fixture = Fixture::new();
@@ -597,6 +619,7 @@ pub(crate) mod tests {
         assert!(repo.git().workdir().is_some());
     }
 
+    /// Covers the case: detects unfinished operations.
     #[test]
     fn detects_unfinished_operations() {
         let fixture = Fixture::new();
@@ -609,6 +632,7 @@ pub(crate) mod tests {
         assert!(repo.rebase_in_progress());
     }
 
+    /// Covers the case: finds staged and unstaged changes.
     #[test]
     fn finds_staged_and_unstaged_changes() {
         let mut fixture = Fixture::new();
@@ -636,6 +660,7 @@ pub(crate) mod tests {
         clippy::disallowed_methods,
         reason = "the fixture adds conflict stages by writing the index directly, outside a transaction"
     )]
+    /// Covers the case: unmerged paths are listed once.
     fn lists_unmerged_paths_once() {
         let mut fixture = Fixture::new();
         let first = fixture.commit(&[("a.txt", "a\n")], &[], "init");
@@ -662,6 +687,7 @@ pub(crate) mod tests {
         clippy::disallowed_methods,
         reason = "the fixture adds a submodule entry by writing the index directly, outside a transaction"
     )]
+    /// Covers the case: submodules are left out of the checks for changes.
     fn leaves_submodules_out_of_the_checks_for_changes() {
         let mut fixture = Fixture::new();
         let first = fixture.commit(&[("a.txt", "a\n")], &[], "init");
@@ -690,6 +716,7 @@ pub(crate) mod tests {
         clippy::disallowed_methods,
         reason = "the fixture adds an entry with a raw path by writing the index directly, outside a transaction"
     )]
+    /// Covers the case: unstaged changes are found in a path that is not UTF-8.
     fn finds_unstaged_changes_in_a_path_that_is_not_utf8() {
         use std::os::unix::ffi::OsStrExt;
         let mut fixture = Fixture::new();
@@ -718,6 +745,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: computes ancestry and merge bases.
     #[test]
     fn computes_ancestry_and_merge_bases() {
         let mut fixture = Fixture::new();
@@ -731,6 +759,7 @@ pub(crate) mod tests {
         assert_eq!(repo.merge_base(left, right).unwrap(), Some(base));
     }
 
+    /// Covers the case: finds the fork point of a rewritten upstream.
     #[test]
     fn finds_the_fork_point_of_a_rewritten_upstream() {
         let mut fixture = Fixture::new();

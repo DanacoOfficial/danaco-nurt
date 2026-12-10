@@ -47,6 +47,7 @@ struct Planned {
 }
 
 impl StageImpl for RebaseCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -55,12 +56,14 @@ impl StageImpl for RebaseCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RebaseCommand {
+    /// Plans the rebase for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -81,6 +84,7 @@ impl EffectStage for RebaseCommand {
         Ok(effect.with_state(Planned { root, label, plan }))
     }
 
+    /// Applies the planned rebase.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -106,6 +110,7 @@ impl EffectStage for RebaseCommand {
     }
 }
 
+/// Builds the outcome of the rebase.
 fn outcome<'a>(
     root: &Path,
     summary: &RebaseSummary,
@@ -125,6 +130,7 @@ fn outcome<'a>(
     outcome
 }
 
+/// Returns the text of the path.
 fn text(path: &BString) -> String {
     String::from_utf8_lossy(path).into_owned()
 }
@@ -143,6 +149,7 @@ fn planned_paths(plan: &ApplyPlan) -> (Vec<String>, Vec<String>) {
     (written, removed)
 }
 
+/// Builds the rebase request from the arguments.
 fn request_of(
     args: &BoundArgs,
     repo: &gix::Repository,

@@ -210,6 +210,7 @@ pub fn apply_switch(
     })
 }
 
+/// Builds the reflog line of the switch.
 fn line(request: &SwitchRequest, old: ObjectId, new: ObjectId, message: String) -> ReflogLine {
     ReflogLine {
         old,
@@ -219,10 +220,12 @@ fn line(request: &SwitchRequest, old: ObjectId, new: ObjectId, message: String) 
     }
 }
 
+/// Builds the input and output error with the description of the operation.
 fn io_error(err: impl std::fmt::Display, what: &str) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {err}"))
 }
 
+/// Refuses to switch when another operation is in progress.
 fn refuse_in_progress(repo: &gix::Repository) -> Result<()> {
     use gix::state::InProgress;
     let operation = match repo.state() {
@@ -240,10 +243,12 @@ fn refuse_in_progress(repo: &gix::Repository) -> Result<()> {
     .with_problem(operation))
 }
 
+/// Returns the short name of the branch.
 fn short_branch(name: &str) -> &str {
     name.strip_prefix(HEADS).unwrap_or(name)
 }
 
+/// Returns the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     let what = format!("read the tree of commit {commit}");
     repo.find_commit(commit)
@@ -253,6 +258,7 @@ fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
         .map_err(|err| io_error(err, &what))
 }
 
+/// Returns the commit of the specification.
 fn commit_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
     let id = repo
         .rev_parse_single(spec.as_bytes().as_bstr())
@@ -280,12 +286,14 @@ fn commit_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
         })
 }
 
+/// Returns whether the branch exists.
 fn branch_exists(repo: &gix::Repository, full: &str) -> Result<bool> {
     repo.try_find_reference(full)
         .map(|found| found.is_some())
         .map_err(|err| io_error(err, &format!("read {full}")))
 }
 
+/// Resolves the target of the switch.
 fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     let name = match request.branch.as_deref() {
         Some(PREVIOUS) => Some(previous_branch(repo)?),
@@ -346,6 +354,7 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     Err(not_a_branch(repo, &name))
 }
 
+/// Builds the target that creates the branch.
 fn create_target(
     repo: &gix::Repository,
     request: &SwitchRequest,
@@ -373,6 +382,7 @@ fn create_target(
     })
 }
 
+/// Builds the error for the name that is not a branch.
 fn not_a_branch(repo: &gix::Repository, name: &str) -> Error {
     if commit_of(repo, name).is_ok() {
         return Error::new(
@@ -440,6 +450,7 @@ fn previous_branch(repo: &gix::Repository) -> Result<String> {
         })
 }
 
+/// Writes the tracking configuration of the branch.
 fn tracking_config(
     repo: &gix::Repository,
     branch: &str,
@@ -484,6 +495,7 @@ fn config_value(text: &str) -> String {
     }
 }
 
+/// Adds the hints for the switch to the error.
 fn with_switch_fixes(error: Error, request: &SwitchRequest) -> Error {
     if error.code() != ErrorCode::GitDirty {
         return error;
@@ -502,6 +514,7 @@ mod tests {
     use gix::object::tree::EntryKind;
     use nurt_git::apply::testlog::{RecordingLog, tree_state};
 
+    /// Builds the signature for the tests.
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
             name: "Test".into(),
@@ -510,6 +523,7 @@ mod tests {
         }
     }
 
+    /// Builds the switch request of the branch.
     fn request(branch: &str) -> SwitchRequest {
         SwitchRequest {
             branch: Some(branch.to_owned()),
@@ -530,6 +544,7 @@ mod tests {
         side: ObjectId,
     }
 
+    /// Writes the commit with the files and the parents.
     fn commit(repo: &gix::Repository, files: &[(&str, &str)], parents: &[ObjectId]) -> ObjectId {
         let mut editor = repo.edit_tree(repo.empty_tree().id).expect("editor");
         for (path, content) in files {
@@ -548,6 +563,7 @@ mod tests {
         .id
     }
 
+    /// Writes the reference with the content.
     fn write_ref(repo: &gix::Repository, name: &str, content: &str) {
         let path = repo.git_dir().join(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
@@ -599,10 +615,12 @@ mod tests {
         Ok(outcome)
     }
 
+    /// Reads the file of the Git directory of the fixture.
     fn git_file(fixture: &Fixture, name: &str) -> String {
         std::fs::read_to_string(fixture.repo.git_dir().join(name)).expect("read")
     }
 
+    /// Covers the case: switch moves head and writes reflog.
     #[test]
     fn switch_moves_head_and_writes_reflog() {
         let fixture = fixture();
@@ -621,6 +639,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: switch to current branch still logs the move.
     #[test]
     fn switch_to_current_branch_still_logs_the_move() {
         let fixture = fixture();
@@ -628,6 +647,7 @@ mod tests {
         assert!(git_file(&fixture, "logs/HEAD").ends_with("moving from main to main\n"));
     }
 
+    /// Covers the case: switch create records branch creation.
     #[test]
     fn switch_create_records_branch_creation() {
         let fixture = fixture();
@@ -645,6 +665,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRef);
     }
 
+    /// Covers the case: switch detach points head at commit.
     #[test]
     fn switch_detach_points_head_at_commit() {
         let fixture = fixture();
@@ -663,6 +684,7 @@ mod tests {
         assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/main\n");
     }
 
+    /// Covers the case: switch refuses commit without detach and unknown names.
     #[test]
     fn switch_refuses_commit_without_detach_and_unknown_names() {
         let fixture = fixture();
@@ -672,6 +694,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRevision);
     }
 
+    /// Covers the case: switch refuses local change and discard changes overrides.
     #[test]
     fn switch_refuses_local_change_and_discard_changes_overrides() {
         let fixture = fixture();
@@ -689,6 +712,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: switch refuses during merge.
     #[test]
     fn switch_refuses_during_merge() {
         let fixture = fixture();
@@ -697,6 +721,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitInProgress);
     }
 
+    /// Covers the case: switch guess creates tracking branch.
     #[test]
     fn switch_guess_creates_tracking_branch() {
         let fixture = fixture();
@@ -720,6 +745,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tracking configuration quotes comment characters and quotes.
     #[test]
     fn tracking_configuration_quotes_comment_characters_and_quotes() {
         let fixture = fixture();

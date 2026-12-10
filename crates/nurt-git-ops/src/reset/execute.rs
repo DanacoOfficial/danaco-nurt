@@ -125,10 +125,12 @@ pub(crate) fn created(plan: &ApplyPlan) -> Vec<String> {
         .collect()
 }
 
+/// Returns the depth of the path.
 fn depth(path: &[u8]) -> usize {
     path.iter().filter(|byte| **byte == b'/').count()
 }
 
+/// Returns the parent directories of the path.
 fn parents(path: &[u8]) -> impl Iterator<Item = BString> + '_ {
     path.iter()
         .enumerate()
@@ -136,6 +138,7 @@ fn parents(path: &[u8]) -> impl Iterator<Item = BString> + '_ {
         .map(move |(at, _)| BString::from(path.get(..at).unwrap_or_default()))
 }
 
+/// Returns whether the directory is empty after the removal of the files.
 fn is_emptied(root: &Path, dir: &BString, gone: &BTreeSet<BString>) -> bool {
     let Ok(reader) = std::fs::read_dir(join_slash(root, dir)) else {
         return false;

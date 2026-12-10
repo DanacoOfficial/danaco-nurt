@@ -48,6 +48,7 @@ use crate::switch::SwitchCommand;
 /// assert!(stages.iter().any(|stage| stage.descriptor().command == "git.merge"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     for stage in stages() {
         registrar.register(stage)?;
@@ -101,12 +102,14 @@ mod tests {
             .collect()
     }
 
+    /// Returns the registered stages.
     fn registered() -> Vec<Arc<dyn StageImpl>> {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();
         register(&mut stages).expect("registration succeeds");
         stages
     }
 
+    /// Covers the case: registers only commands of the catalog.
     #[test]
     fn registers_only_commands_of_the_catalog() {
         let catalog = catalog_inputs();
@@ -119,6 +122,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: registers each command once.
     #[test]
     fn registers_each_command_once() {
         let names: Vec<String> = registered()
@@ -130,6 +134,7 @@ mod tests {
         assert_eq!(names.len(), 8);
     }
 
+    /// Covers the case: registered stages match the declared input.
     #[test]
     fn registered_stages_match_the_declared_input() {
         let catalog = catalog_inputs();
@@ -146,6 +151,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: registered stages provide an execution interface.
     #[test]
     fn registered_stages_provide_an_execution_interface() {
         for stage in registered() {
@@ -162,6 +168,7 @@ mod tests {
     }
 
     impl StageRegistrar for RejectingRegistrar {
+        /// Registers the stage.
         fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
             if self.accepted == 1 {
                 return Err(Error::new(
@@ -174,6 +181,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: stops at the first rejected stage.
     #[test]
     fn stops_at_the_first_rejected_stage() {
         let mut registrar = RejectingRegistrar { accepted: 0 };

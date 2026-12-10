@@ -181,6 +181,7 @@ fn path_list(paths: &[BString]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: dirty errors name the problem and offer a stash.
     #[test]
     fn dirty_errors_name_the_problem_and_offer_a_stash() {
         let error = dirty("/r", "staged_changes", &[BString::from("a.txt")]);
@@ -195,6 +196,7 @@ mod tests {
         assert!(error.data().message.contains("working tree"));
     }
 
+    /// Covers the case: unmerged error stages the listed paths.
     #[test]
     fn unmerged_error_stages_the_listed_paths() {
         let error = unmerged("/r", &[BString::from("a"), BString::from("b c")]);
