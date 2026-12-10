@@ -96,6 +96,17 @@ class MeasureTest(unittest.TestCase):
         self.assertEqual(totals["repeats"], 2)
         self.assertEqual([step["id"] for step in result["steps"]], ["t1", "t2", "t3", "t4"])
 
+    def test_a_command_over_the_time_limit_counts_as_an_error(self):
+        original = bench.TIMEOUT_SECONDS
+        bench.TIMEOUT_SECONDS = 0.2
+        try:
+            data = {"name": "slow", "steps": [{"id": "s1", "phase": "one", "intent": "i", "bash": ["sleep 5"], "nurt": ["list"]}]}
+            result = bench.run_scenario(data, "bash", None)
+        finally:
+            bench.TIMEOUT_SECONDS = original
+        self.assertEqual(result["totals"]["errors"], 1)
+        self.assertEqual(result["totals"]["calls"], 1)
+
     def test_the_nurt_run_uses_the_executable_and_the_disk_growth_is_counted(self):
         with tempfile.TemporaryDirectory() as directory:
             result = bench.run_scenario(self.scenario(), "nurt", self.fake_nurt(directory))

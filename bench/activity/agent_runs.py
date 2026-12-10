@@ -45,9 +45,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
+sys.path.insert(0, str(HERE.parent / "oracles"))
+
 import activity_map as activity  # noqa: E402 - the module sits next to this script
+from nurt_bench_oracle import snapshot as oracle_snapshot  # noqa: E402 - the package of the oracles
 
 TASKS = HERE.parent / "tasks"
+FIXTURES = HERE.parent / "fixtures"
 SYSTEM_MESSAGE = HERE.parent / "protocol" / "system-message.txt"
 PROFILE_TEXT = {
     "bash": "Your only tool is the Bash tool.",
@@ -78,16 +82,10 @@ def prompt_of(task, profile):
     return f"{system.strip()}\n\n{PROFILE_TEXT[kind].format(version=version)}\n\nTask: {task['nl']}\n"
 
 
-def materialize(snapshot, root):
-    """Write the initial file tree of a task into a directory."""
+def materialize(snapshot, root, fixtures=FIXTURES):
+    """Write the initial file tree of a task into a directory with the code of the oracle: fixtures, binary content, links and modes included."""
     root.mkdir(parents=True, exist_ok=True)
-    for entry in snapshot.get("entries", []):
-        target = root / entry["path"]
-        if entry["type"] == "dir":
-            target.mkdir(parents=True, exist_ok=True)
-        elif entry["type"] == "file":
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(entry.get("content_utf8", ""), encoding="utf-8")
+    oracle_snapshot.materialize(oracle_snapshot.resolve_fs_before(snapshot, Path(fixtures)), root)
 
 
 def prepare(out, profiles, per_domain, tasks):
