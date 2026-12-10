@@ -93,6 +93,7 @@ pub(super) fn loose_content(target: &Target) -> Vec<u8> {
     }
 }
 
+/// Builds the error that reports a corrupt reference.
 fn corrupt(name: &BStr) -> nurt_contracts::error::Error {
     ref_error(
         "corrupt",
@@ -128,6 +129,7 @@ impl Packed {
         }
     }
 
+    /// Parses the raw bytes of the packed references file.
     fn parse(raw: Vec<u8>) -> Result<Self> {
         let mut entries: Vec<PackedEntry> = Vec::new();
         let mut offset = 0;
@@ -194,10 +196,12 @@ mod tests {
     const ONE: &str = "1111111111111111111111111111111111111111";
     const TWO: &str = "2222222222222222222222222222222222222222";
 
+    /// Parses the text into packed references.
     fn packed(text: &str) -> Packed {
         Packed::parse(text.as_bytes().to_vec()).unwrap()
     }
 
+    /// Covers the case: removing a packed ref drops its peeled line.
     #[test]
     fn removing_a_packed_ref_drops_its_peeled_line() {
         let text = format!(
@@ -217,6 +221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: header is added to a file without one.
     #[test]
     fn header_is_added_to_a_file_without_one() {
         let packed = packed(&format!("{ONE} refs/heads/a\n{TWO} refs/heads/b\n"));
@@ -227,6 +232,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: malformed line is reported as corrupt.
     #[test]
     fn malformed_line_is_reported_as_corrupt() {
         let error = Packed::parse(b"zz refs/heads/a\n".to_vec()).unwrap_err();
@@ -235,6 +241,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("corrupt"));
     }
 
+    /// Covers the case: read loose distinguishes absent file and directory.
     #[test]
     fn read_loose_distinguishes_absent_file_and_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -252,6 +259,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: read loose rejects a file that is not regular.
     #[cfg(unix)]
     #[test]
     fn read_loose_rejects_a_file_that_is_not_regular() {
@@ -266,6 +274,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: loose content round trips.
     #[test]
     fn loose_content_round_trips() {
         let id = Target::Object(ObjectId::from_hex(ONE.as_bytes()).unwrap());

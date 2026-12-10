@@ -100,6 +100,7 @@ impl Step {
     }
 }
 
+/// Builds the target specification for the path, action and expectation.
 fn spec(path: &AbsPath, action: TargetAction, expect: Expect) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
@@ -157,10 +158,12 @@ fn lock_error(error: Error, steps: &[Step]) -> Error {
 }
 
 impl Plan {
+    /// Returns the target specifications of all steps.
     pub(in crate::refs_tx) fn target_specs(&self) -> Vec<TargetSpec> {
         self.steps.iter().map(Step::spec).collect()
     }
 
+    /// Declares the targets of all steps in the transaction.
     pub(in crate::refs_tx) fn declare(&mut self, tx: &mut dyn MutationTx) -> Result<()> {
         if self.declared.is_some() {
             return Ok(());
@@ -211,6 +214,7 @@ impl Plan {
     }
 }
 
+/// Applies the mutation to the target in the transaction.
 fn apply_at(tx: &mut dyn MutationTx, targets: &StepTargets, mutation: Mutation) -> Result<()> {
     let index = targets.first().copied().ok_or_else(|| {
         Error::new(
@@ -221,6 +225,7 @@ fn apply_at(tx: &mut dyn MutationTx, targets: &StepTargets, mutation: Mutation) 
     tx.apply(index, mutation).map(drop)
 }
 
+/// Applies the directory changes of the step.
 fn apply_directories(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::CreateDir(_) => apply_at(tx, targets, Mutation::CreateDir { mode: DIR_MODE }),
@@ -229,6 +234,7 @@ fn apply_directories(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets
     }
 }
 
+/// Applies the reference switch of the step.
 fn apply_switch(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::Write { content, .. } => apply_at(tx, targets, Mutation::WriteBytes(content.clone())),
@@ -237,6 +243,7 @@ fn apply_switch(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> 
     }
 }
 
+/// Applies the reflog changes of the step.
 fn apply_logs(tx: &mut dyn MutationTx, step: &Step, targets: &StepTargets) -> Result<()> {
     match step {
         Step::DeleteLog(_) => apply_at(tx, targets, Mutation::Remove),

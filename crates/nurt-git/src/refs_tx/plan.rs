@@ -86,6 +86,7 @@ struct LogWrite {
     replaces: Option<Vec<u8>>,
 }
 
+/// Prepares the reference transaction for application.
 pub(super) fn prepare(tx: RefTx) -> Result<super::PreparedRefTx> {
     let mut builder = Builder::new(&tx)?;
     let expanded = builder.expand(&tx.edits)?;
@@ -121,6 +122,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    /// Creates the planner for the transaction.
     fn new(tx: &'a RefTx) -> Result<Self> {
         let layout = &tx.layout;
         let packed_path = layout.packed_path()?;
@@ -151,6 +153,7 @@ impl<'a> Builder<'a> {
         Ok(builder)
     }
 
+    /// Returns the state of the loose reference at the path.
     fn loose(&mut self, path: &AbsPath) -> Result<Loose> {
         if let Some(state) = self.cache.get(path.as_path()) {
             return Ok(state.clone());
@@ -201,6 +204,7 @@ impl<'a> Builder<'a> {
         Err(symref_loop(Some(target)))
     }
 
+    /// Expands the edits into the edits that the transaction performs.
     fn expand(&mut self, edits: &[RefEdit]) -> Result<Vec<Expanded>> {
         let explicit_head = edits.iter().any(|edit| edit.name.as_bstr() == "HEAD");
         let mut out = Vec::with_capacity(edits.len());
@@ -246,6 +250,7 @@ impl<'a> Builder<'a> {
         Err(symref_loop(Some(&Target::Symbolic(name.to_owned()))))
     }
 
+    /// Returns whether the head points to the reference of the edit.
     fn head_points_to(&self, edit: &Expanded) -> bool {
         let applies = !edit.log_only && !matches!(edit.op, EditOp::Rename { .. });
         applies
@@ -281,6 +286,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Checks that no prefix of the name is an existing reference.
     fn check_prefixes(&mut self, name: &FullName) -> Result<()> {
         let bytes = name.as_bstr();
         let slashes = bytes
@@ -302,6 +308,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Checks that no reference exists below the name.
     fn check_below(&mut self, name: &FullName) -> Result<()> {
         let bytes = name.as_bstr();
         let packed_below = self
@@ -331,6 +338,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Plans the edit according to its operation.
     fn plan_edit(&mut self, edit: &Expanded) -> Result<()> {
         match &edit.op {
             EditOp::Set(new) if edit.log_only => self.plan_log_only(edit, new),
@@ -340,6 +348,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Plans the update of the reference to the new target.
     fn plan_set(&mut self, edit: &Expanded, new: &Target) -> Result<()> {
         let current = self.value(edit.name.as_ref())?;
         check_expected(&edit.name, &edit.expected, current.as_ref())?;
@@ -381,6 +390,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Plans the log-only entry for the new target.
     fn plan_log_only(&mut self, edit: &Expanded, new: &Target) -> Result<()> {
         let current = self.value(edit.name.as_ref())?;
         check_expected(&edit.name, &edit.expected, current.as_ref())?;
@@ -399,6 +409,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Plans the deletion of the reference of the edit.
     fn plan_delete(&mut self, edit: &Expanded) -> Result<()> {
         let current = self.value(edit.name.as_ref())?;
         check_expected(&edit.name, &edit.expected, current.as_ref())?;
@@ -454,6 +465,7 @@ impl<'a> Builder<'a> {
         Ok(Some(log))
     }
 
+    /// Plans the rename of the reference of the edit to the new name.
     fn plan_rename(&mut self, edit: &Expanded, to: &FullName) -> Result<()> {
         let current = self.value(edit.name.as_ref())?;
         let Some(Target::Object(id)) = current else {
@@ -619,6 +631,7 @@ impl<'a> Builder<'a> {
         self.append_log(path, exists, &entry)
     }
 
+    /// Appends the entry to the reflog file at the path.
     fn append_log(&mut self, path: AbsPath, exists: bool, bytes: &[u8]) -> Result<()> {
         if !exists && !self.logs.contains_key(&path) {
             let name = BString::from(path.to_language_string());
@@ -674,6 +687,7 @@ impl<'a> Builder<'a> {
         Ok(())
     }
 
+    /// Finishes the planning and returns the plan.
     fn finish(mut self) -> Result<Plan> {
         if !self.packed_removals.is_empty() {
             let content = self.packed.without(&self.packed_removals);
@@ -771,11 +785,13 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// Returns the full name of the head reference.
 fn head_name() -> Result<FullName> {
     FullName::try_from("HEAD")
         .map_err(|error| Error::new(ErrorCode::Internal, format!("invalid name HEAD: {error}")))
 }
 
+/// Checks that the reference name is supported by the transaction.
 fn check_supported(name: &FullNameRef) -> Result<()> {
     let other_worktree = matches!(
         name.category(),
@@ -800,6 +816,7 @@ fn check_supported(name: &FullNameRef) -> Result<()> {
     Ok(())
 }
 
+/// Checks that the edits do not name the same reference twice.
 fn check_duplicates(edits: &[Expanded]) -> Result<()> {
     let mut seen: HashSet<&BStr> = HashSet::new();
     for edit in edits.iter().filter(|edit| !edit.log_only) {
@@ -820,6 +837,7 @@ fn check_duplicates(edits: &[Expanded]) -> Result<()> {
     Ok(())
 }
 
+/// Checks that the current value matches the expected previous value.
 fn check_expected(
     name: &FullName,
     expected: &PreviousValue,
@@ -858,6 +876,7 @@ fn check_expected(
     }
 }
 
+/// Returns the description of the target as text.
 fn describe(target: &Target) -> String {
     match target {
         Target::Object(id) => id.to_hex().to_string(),
@@ -865,6 +884,7 @@ fn describe(target: &Target) -> String {
     }
 }
 
+/// Builds the error that reports that the reference does not exist.
 fn missing(name: &FullName) -> Error {
     ref_error(
         "missing",
@@ -876,6 +896,7 @@ fn missing(name: &FullName) -> Error {
     )
 }
 
+/// Builds the error that reports that the reference already exists.
 fn exists(name: &FullName) -> Error {
     ref_error(
         "exists",
@@ -887,6 +908,7 @@ fn exists(name: &FullName) -> Error {
     )
 }
 
+/// Builds the error that reports a conflict between the name and an existing reference.
 fn name_conflict(name: &BStr) -> Error {
     ref_error(
         "name_conflict",
@@ -897,6 +919,7 @@ fn name_conflict(name: &BStr) -> Error {
     )
 }
 
+/// Builds the error that reports a loop of symbolic references.
 fn symref_loop(target: Option<&Target>) -> Error {
     let name = target.map(describe).unwrap_or_default();
     ref_error(

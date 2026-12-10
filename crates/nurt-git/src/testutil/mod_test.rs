@@ -92,6 +92,7 @@ pub fn open_isolated(dir: impl AsRef<Path>) -> gix::Result<gix::Repository> {
     gix::open_opts(dir.as_ref(), fixture_options())
 }
 
+/// Initializes a repository of the given kind in the directory.
 fn init_with(dir: &Path, kind: gix::create::Kind) -> gix::Result<gix::Repository> {
     let repo = gix::ThreadSafeRepository::init_opts(
         dir,
@@ -131,14 +132,17 @@ impl FixedClock {
 }
 
 impl Clock for FixedClock {
+    /// Returns the fixed time of the test clock.
     fn now(&self) -> WallTime {
         self.now
     }
 
+    /// Returns zero elapsed monotonic time.
     fn monotonic(&self) -> Duration {
         Duration::ZERO
     }
 
+    /// Returns the stamp of the test clock.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.now,
@@ -148,6 +152,7 @@ impl Clock for FixedClock {
         }
     }
 
+    /// Returns without waiting, honouring the cancellation token.
     fn sleep(&self, _duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         cancel.reason().map_or(Ok(()), Err)
     }
@@ -213,10 +218,12 @@ impl TestHost {
 }
 
 impl Host for TestHost {
+    /// Returns the information about the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable of the test host.
     fn env_var(&self, name: &str) -> Option<OsString> {
         self.vars
             .iter()
@@ -224,6 +231,7 @@ impl Host for TestHost {
             .map(|(_, value)| value.clone())
     }
 
+    /// Returns the environment variables of the test host.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         self.vars.clone()
     }
@@ -354,6 +362,7 @@ pub fn snapshot(root: &Path) -> BTreeMap<PathBuf, TreeEntry> {
     entries
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -361,6 +370,7 @@ fn is_executable(meta: &std::fs::Metadata) -> bool {
     meta.permissions().mode() & EXECUTE_BITS != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_meta: &std::fs::Metadata) -> bool {
     false
@@ -527,6 +537,7 @@ struct BuildState {
 }
 
 impl BuildState {
+    /// Creates the builder for the repository in the root directory.
     fn new(root: &Path, bare: bool) -> Self {
         Self {
             root: root.to_path_buf(),
@@ -536,10 +547,12 @@ impl BuildState {
         }
     }
 
+    /// Opens the repository of the builder.
     fn repo(&self) -> gix::Repository {
         gix::open_opts(&self.root, fixture_options()).expect("fixture repository opens")
     }
 
+    /// Runs the build step.
     fn run(&mut self, step: Step) {
         match step {
             Step::File(path, bytes, executable) => {
@@ -577,6 +590,7 @@ impl BuildState {
         }
     }
 
+    /// Returns the git directory of the repository.
     fn git_dir(&self) -> PathBuf {
         if self.bare {
             self.root.clone()
@@ -585,6 +599,7 @@ impl BuildState {
         }
     }
 
+    /// Writes the file into the working tree.
     fn write_worktree(&self, path: &str, bytes: &[u8], executable: bool) {
         if self.bare {
             return;
@@ -597,6 +612,7 @@ impl BuildState {
         set_executable(&file, executable);
     }
 
+    /// Returns the time of the next commit as text.
     fn time(&self) -> String {
         format!(
             "{} +0000",
@@ -608,6 +624,7 @@ impl BuildState {
         clippy::disallowed_methods,
         reason = "fixtures are built with the repository library outside any log"
     )]
+    /// Creates a commit with the message.
     fn commit(&mut self, message: &str) {
         let repo = self.repo();
         let mut editor = repo.empty_tree().edit().expect("tree editor");
@@ -647,6 +664,7 @@ impl BuildState {
         }
     }
 
+    /// Creates the tag for the revision with the message.
     fn tag(&self, name: &str, revision: &str, message: &str) {
         let repo = self.repo();
         let target = repo.rev_parse_single(revision).expect("revision").detach();
@@ -668,6 +686,7 @@ impl BuildState {
         .expect("tag created");
     }
 
+    /// Sets the configuration key to the value.
     fn config(&self, key: &str, value: &str) {
         let path = self.git_dir().join("config");
         let mut file =
@@ -690,6 +709,7 @@ impl BuildState {
     }
 }
 
+/// Sets or clears the executable bit of the file.
 #[cfg(unix)]
 fn set_executable(path: &Path, executable: bool) {
     use std::os::unix::fs::PermissionsExt;
@@ -795,10 +815,12 @@ struct RecordingTx<'j> {
 }
 
 impl MutationTx for RecordingTx<'_> {
+    /// Returns the operation identifier of the inner log.
     fn op(&self) -> Option<OpId> {
         self.inner.op()
     }
 
+    /// Preserves the content of the targets in the inner log.
     fn preserve(
         &mut self,
         targets: &[TargetSpec],
@@ -815,6 +837,7 @@ impl MutationTx for RecordingTx<'_> {
         Ok(preserved)
     }
 
+    /// Stages the write of the target in the inner log.
     fn stage(
         &mut self,
         target: TargetIndex,
@@ -822,6 +845,7 @@ impl MutationTx for RecordingTx<'_> {
         self.inner.stage(target)
     }
 
+    /// Applies the mutation to the target in the inner log.
     fn apply(
         &mut self,
         index: TargetIndex,
@@ -830,6 +854,7 @@ impl MutationTx for RecordingTx<'_> {
         self.inner.apply(index, mutation)
     }
 
+    /// Records the external changes in the inner log.
     fn observe_external(
         &mut self,
         changes: &[ExternalChange],
@@ -837,10 +862,12 @@ impl MutationTx for RecordingTx<'_> {
         self.inner.observe_external(changes)
     }
 
+    /// Marks the entry as irreversible in the inner log.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.inner.mark_irreversible(marker);
     }
 
+    /// Records the exempt write in the inner log.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.inner.record_exempt(write);
     }
@@ -867,6 +894,7 @@ impl MutationTx for RecordingTx<'_> {
         Ok(handle)
     }
 
+    /// Rolls back the inner log.
     fn rollback(
         self: Box<Self>,
         reason: RollbackReason,
@@ -896,6 +924,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: builder creates commits with fixed identity and time.
     #[test]
     fn builder_creates_commits_with_fixed_identity_and_time() {
         let fixture = RepoBuilder::new()
@@ -916,6 +945,7 @@ mod tests {
         assert_eq!(index.entries().len(), 2);
     }
 
+    /// Covers the case: identical builders produce identical commits.
     #[test]
     fn identical_builders_produce_identical_commits() {
         let build = || {
@@ -931,6 +961,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: bare builder has no working tree.
     #[test]
     fn bare_builder_has_no_working_tree() {
         let fixture = RepoBuilder::bare()
@@ -992,6 +1023,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Exists);
     }
 
+    /// Covers the case: test host reports variables and home.
     #[test]
     fn test_host_reports_variables_and_home() {
         let host = TestHost::new("/home/user").with_var("X", "1");

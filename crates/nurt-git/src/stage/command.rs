@@ -46,6 +46,7 @@ struct Planned {
 }
 
 impl StageImpl for GitStageCommand {
+    /// Returns the descriptor of the stage command.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -54,16 +55,19 @@ impl StageImpl for GitStageCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitStageCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -89,6 +93,7 @@ impl ReadStage for GitStageCommand {
 }
 
 impl EffectStage for GitStageCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -144,6 +149,7 @@ impl EffectStage for GitStageCommand {
         Ok(effect.with_state(Planned { plan: planned }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -196,6 +202,7 @@ fn patterns(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Returns the number of the planned changes that the selector accepts.
 fn count(plan: &StagePlan, select: impl Fn(ChangeKind) -> bool) -> u64 {
     plan.changes()
         .iter()
@@ -227,6 +234,7 @@ pub(crate) fn relative_path(root: &Path, text: &str) -> Result<BString> {
     Ok(gix_path::to_unix_separators_on_windows(bytes).into_owned())
 }
 
+/// Builds the error that reports that the path lies outside the root.
 fn outside(root: &Path, text: &str) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -248,6 +256,7 @@ mod tests {
     use super::*;
     use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
+    /// Builds the bound arguments for the root from the given pairs.
     fn args(root: &Path, pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND).with(
             "repo",
@@ -260,6 +269,7 @@ mod tests {
         args
     }
 
+    /// Converts the strings into a list value.
     fn texts(items: &[&str]) -> Value {
         Value::List(
             items
@@ -269,6 +279,7 @@ mod tests {
         )
     }
 
+    /// Returns the records of the stage output.
     fn records(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             StageData::Records(stream) => stream.map(|record| record.unwrap()).collect(),
@@ -276,6 +287,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: list returns hunks with identifiers.
     #[test]
     fn list_returns_hunks_with_identifiers() {
         let fixture = RepoBuilder::new()
@@ -345,10 +357,12 @@ mod tests {
         assert_ne!(entry.id, effect_blob(&repo, b"b\n"));
     }
 
+    /// Returns the blob identifier that the effect assigns to the data.
     fn effect_blob(repo: &crate::repo::GitRepo, data: &[u8]) -> gix_hash::ObjectId {
         gix_object::compute_hash(repo.gix().object_hash(), gix_object::Kind::Blob, data).unwrap()
     }
 
+    /// Covers the case: absolute paths outside the working tree are rejected.
     #[test]
     fn absolute_paths_outside_the_working_tree_are_rejected() {
         let root = &nurt_testkit::paths::abs_path("/srv/repo");

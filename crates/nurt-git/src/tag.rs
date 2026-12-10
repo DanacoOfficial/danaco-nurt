@@ -58,6 +58,7 @@ pub struct TagSigning<'a> {
 }
 
 impl std::fmt::Debug for TagSigning<'_> {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("TagSigning").finish_non_exhaustive()
     }
@@ -211,6 +212,7 @@ fn record_message(message: impl AsRef<[u8]>) -> String {
         .to_owned()
 }
 
+/// Builds the lightweight tag with the name and the target.
 fn lightweight(name: String, id: ObjectId) -> GitTag {
     GitTag {
         name,
@@ -380,6 +382,7 @@ pub(crate) fn signs_tags(repo: &gix::Repository) -> bool {
         .unwrap_or(false)
 }
 
+/// Serializes the tag object into bytes.
 fn tag_bytes(tag: &gix_object::Tag) -> Result<Vec<u8>> {
     let mut bytes = Vec::new();
     tag.write_to(&mut bytes).map_err(|error| {
@@ -464,6 +467,7 @@ fn civil_from_days(days: i64) -> (i64, i64, i64) {
     (year, month, day)
 }
 
+/// Adds the fix to the error of an existing tag name.
 fn exists_fix(repo: &gix::Repository, name: &str, error: Error) -> Error {
     if error.problem.as_deref() == Some("exists") {
         return error.with_fix(format!(
@@ -475,6 +479,7 @@ fn exists_fix(repo: &gix::Repository, name: &str, error: Error) -> Error {
     error
 }
 
+/// Builds the error that reports a failure to read an object.
 fn read_error(error: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -487,6 +492,7 @@ mod tests {
     use super::*;
     use crate::branch::test_repo::TestRepo;
 
+    /// Covers the case: message is cleaned like git tag.
     #[test]
     fn message_is_cleaned_like_git_tag() {
         assert_eq!(
@@ -501,6 +507,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: short date is the utc date whatever the offset.
     #[test]
     fn short_date_is_the_utc_date_whatever_the_offset() {
         let time = gix_date::Time {
@@ -522,6 +529,7 @@ mod tests {
         assert_eq!(civil_from_days(-1), (1969, 12, 31));
     }
 
+    /// Covers the case: lightweight tag points to the commit.
     #[test]
     fn lightweight_tag_points_to_the_commit() {
         let repo = TestRepo::new();
@@ -547,6 +555,7 @@ mod tests {
         assert_eq!(tags[0].target, head.to_string());
     }
 
+    /// Covers the case: annotated tag object matches git format.
     #[test]
     fn annotated_tag_object_matches_git_format() {
         let repo = TestRepo::new();
@@ -579,6 +588,7 @@ mod tests {
         assert!(tags[0].time.is_some());
     }
 
+    /// Covers the case: tags are listed in byte order of their names.
     #[test]
     fn tags_are_listed_in_byte_order_of_their_names() {
         let repo = TestRepo::new();
@@ -606,6 +616,7 @@ mod tests {
         assert_eq!(names, ["Z", "a", "v1.10", "v1.2", "é"]);
     }
 
+    /// Covers the case: existing tag and invalid names are rejected.
     #[test]
     fn existing_tag_and_invalid_names_are_rejected() {
         let repo = TestRepo::new();
@@ -650,17 +661,20 @@ mod tests {
         assert_eq!(error.code, ErrorCode::GitRevision);
     }
 
+    /// Covers the case: signing requires a signer and reports its failure.
     #[test]
     fn signing_requires_a_signer_and_reports_its_failure() {
         use nurt_git_transport::sign::{CommitSignature, Signature, VerifyConfig};
 
         struct Refusing;
         impl Signer for Refusing {
+            /// Signs the payload with the test signer.
             fn sign(&self, payload: &[u8], _config: &SigningConfig) -> Result<Signature> {
                 assert!(payload.starts_with(b"object "));
                 Err(Error::new(ErrorCode::GitSign, "no key").with_problem("no_key"))
             }
 
+            /// Verifies the signature of the payload with the test signer.
             fn verify(
                 &self,
                 _payload: &[u8],
@@ -674,6 +688,7 @@ mod tests {
         repo.commit("first");
         repo.append_config("[tag]\n\tgpgSign = true\n");
         let config = SigningConfig::new(nurt_git_transport::sign::SignatureFormat::Openpgp, 0);
+        /// Builds the new tag for the repository with the optional signing.
         fn new<'a>(repo: &TestRepo, signing: Option<TagSigning<'a>>) -> NewTag<'a> {
             NewTag {
                 name: "s1",
@@ -713,6 +728,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("missing_message"));
     }
 
+    /// Covers the case: explicit sign overrides the configuration.
     #[test]
     fn explicit_sign_overrides_the_configuration() {
         let repo = TestRepo::new();
@@ -736,6 +752,7 @@ mod tests {
         assert!(!new(Some(false)).signs(&opened));
     }
 
+    /// Covers the case: deleting a packed tag rewrites packed refs and undo restores it.
     #[test]
     fn deleting_a_packed_tag_rewrites_packed_refs_and_undo_restores_it() {
         let repo = TestRepo::new();
@@ -755,6 +772,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("missing"));
     }
 
+    /// Covers the case: reflog message of a tag of a tree names the kind of object like git.
     #[test]
     fn reflog_message_of_a_tag_of_a_tree_names_the_kind_of_object_like_git() {
         let repo = TestRepo::new();
@@ -783,6 +801,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reflog message names the commit like git.
     #[test]
     fn reflog_message_names_the_commit_like_git() {
         let repo = TestRepo::new();

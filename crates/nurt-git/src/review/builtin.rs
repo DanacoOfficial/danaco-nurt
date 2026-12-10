@@ -132,6 +132,7 @@ struct RuleDef {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct TableError(pub(crate) String);
 
+/// Returns the severity with the given name when it exists.
 fn severity(name: &str) -> Option<FindingSeverity> {
     match name {
         "error" => Some(FindingSeverity::Error),
@@ -274,6 +275,7 @@ pub(crate) fn entropy(value: &[u8]) -> f64 {
 /// redact(b"abcdefgh")         == "ab... (8 characters)"
 /// redact(b"abc")              == "3 characters"
 /// ```
+/// The example shows the use of `redact`.
 pub(crate) fn redact(value: &[u8]) -> String {
     let text = String::from_utf8_lossy(value);
     let length = text.chars().count();
@@ -305,14 +307,17 @@ mod tests {
         parts: Vec<String>,
     }
 
+    /// Returns the cases of the test corpus.
     fn corpus() -> Vec<Case> {
         toml::from_str::<Corpus>(CORPUS).unwrap().case
     }
 
+    /// Returns the built-in rule with the given identifier.
     fn rule(id: &str) -> &'static ContentRule {
         builtin().iter().find(|rule| rule.id == id).unwrap()
     }
 
+    /// Covers the case: the table compiles and has unique identifiers.
     #[test]
     fn the_table_compiles_and_has_unique_identifiers() {
         let rules = parse_table(RULES).unwrap();
@@ -322,6 +327,7 @@ mod tests {
         assert!(rules.iter().any(|rule| rule.check == Check::WorkMarkers));
     }
 
+    /// Covers the case: the corpus holds a positive and a negative line for every rule.
     #[test]
     fn the_corpus_holds_a_positive_and_a_negative_line_for_every_rule() {
         let cases = corpus();
@@ -345,6 +351,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every rule reports the positive lines and leaves the negative ones.
     #[test]
     fn every_rule_reports_the_positive_lines_and_leaves_the_negative_ones() {
         for case in corpus() {
@@ -360,6 +367,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an ordinary line is reported by no rule.
     #[test]
     fn an_ordinary_line_is_reported_by_no_rule() {
         let clean = "let total = items.len() + 1;";
@@ -368,6 +376,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: redaction keeps a short prefix and the length.
     #[test]
     fn redaction_keeps_a_short_prefix_and_the_length() {
         assert_eq!(redact(b"abcdefghijklmnop"), "abcd... (16 characters)");
@@ -382,6 +391,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a found secret is displayed redacted and a marker whole.
     #[test]
     fn a_found_secret_is_displayed_redacted_and_a_marker_whole() {
         let key = ["AKIA", "Q7WXZ3M5N2LPD4RT"].concat();
@@ -394,6 +404,7 @@ mod tests {
         assert_eq!(found.display(rule("work_marker")), ["TO", "DO"].concat());
     }
 
+    /// Covers the case: entropy separates random values from repetitive ones.
     #[test]
     fn entropy_separates_random_values_from_repetitive_ones() {
         assert!(entropy(b"Zq8rT4vXm2LpW9sD") > 3.9);
@@ -402,6 +413,7 @@ mod tests {
         assert!(entropy(b"").total_cmp(&0.0).is_eq());
     }
 
+    /// Covers the case: a broken table is refused with the reason.
     #[test]
     fn a_broken_table_is_refused_with_the_reason() {
         let unknown_check = RULES.replace("check = \"work_markers\"", "check = \"style\"");

@@ -36,10 +36,12 @@ pub(crate) struct TestLog {
 }
 
 impl TestLog {
+    /// Creates an empty recording log.
     pub(crate) fn new() -> Self {
         Self::default()
     }
 
+    /// Begins a recording transaction.
     pub(crate) fn begin(&self) -> Box<RecordingTx<'_>> {
         Box::new(RecordingTx {
             inner: self.inner.begin(),
@@ -73,45 +75,55 @@ impl RecordingTx<'_> {
 }
 
 impl MutationTx for RecordingTx<'_> {
+    /// Returns the operation identifier of the inner transaction.
     fn op(&self) -> Option<OpId> {
         self.inner.op()
     }
 
+    /// Preserves the content of the targets and records them.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         let preserved = self.inner.preserve(targets)?;
         self.targets.extend_from_slice(targets);
         Ok(preserved)
     }
 
+    /// Stages the write of the target in the inner transaction.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.inner.stage(target)
     }
 
+    /// Applies the mutation to the target in the inner transaction.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.inner.apply(target, mutation)
     }
 
+    /// Records the external changes in the inner transaction.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.inner.observe_external(changes)
     }
 
+    /// Marks the entry as irreversible in the inner transaction.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.inner.mark_irreversible(marker);
     }
 
+    /// Records the exempt write in the inner transaction.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.inner.record_exempt(write);
     }
 
+    /// Commits the inner transaction.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Box::new(self.inner).commit()
     }
 
+    /// Rolls back the inner transaction.
     fn rollback(self: Box<Self>, reason: RollbackReason) -> Result<RollbackReport> {
         Box::new(self.inner).rollback(reason)
     }
 }
 
+/// Returns the file system path of the target specification.
 fn fs_path(spec: &TargetSpec) -> PathBuf {
     match &spec.path {
         TargetPath::Fs(path) => path.as_path().to_path_buf(),
@@ -126,6 +138,7 @@ pub(crate) fn tree_state(root: &Path) -> BTreeMap<PathBuf, Option<Vec<u8>>> {
     out
 }
 
+/// Collects the contents of the files below the directory.
 fn collect(dir: &Path, out: &mut BTreeMap<PathBuf, Option<Vec<u8>>>) {
     for entry in std::fs::read_dir(dir).unwrap() {
         let path = entry.unwrap().path();

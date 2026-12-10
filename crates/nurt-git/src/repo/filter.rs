@@ -102,6 +102,7 @@ pub struct FilterDriver {
 }
 
 impl FilterDriver {
+    /// Builds the driver description from the gix filter driver.
     fn from_gix(driver: &gix_filter::Driver) -> Self {
         let text =
             |value: &Option<bstr::BString>| value.as_ref().map(|v| v.to_str_lossy().into_owned());
@@ -146,6 +147,7 @@ pub struct LfsPointer {
 /// assert_eq!(pointer.size, 12345);
 /// assert!(lfs_pointer(b"plain text\n").is_none());
 /// ```
+/// The example shows the use of `lfs_pointer`.
 #[must_use]
 pub fn lfs_pointer(bytes: &[u8]) -> Option<LfsPointer> {
     if bytes.len() > LFS_POINTER_MAX || !bytes.starts_with(LFS_VERSION_LINE) {
@@ -183,6 +185,7 @@ pub fn lfs_pointer(bytes: &[u8]) -> Option<LfsPointer> {
 ///
 /// assert_eq!(shell_quote("it's"), r"'it'\''s'");
 /// ```
+/// The example shows the use of `shell_quote`.
 #[must_use]
 pub fn shell_quote(text: &str) -> String {
     format!("'{}'", text.replace('\'', r"'\''"))
@@ -223,6 +226,7 @@ enum Failure {
 }
 
 impl Failure {
+    /// Returns the reason of the failure as text.
     fn reason(&self) -> String {
         match self {
             Self::Start(_) => "the filter program could not be started".to_owned(),
@@ -253,6 +257,7 @@ pub struct Filters<'repo> {
 }
 
 impl std::fmt::Debug for Filters<'_> {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Filters")
             .field("drivers", &self.drivers)
@@ -337,6 +342,7 @@ impl Filters<'_> {
         Ok(name.and_then(|name| self.drivers.iter().find(|driver| driver.name == name)))
     }
 
+    /// Returns the attributes of the path.
     fn attributes_of(&mut self, path: &BStr) -> Result<PathAttributes, Error> {
         let repo = self.repo;
         let platform = self
@@ -348,6 +354,7 @@ impl Filters<'_> {
         Ok(PathAttributes::read(&platform))
     }
 
+    /// Converts the bytes to the repository form with the built-in filters.
     fn builtin_to_git(&mut self, path: &BStr, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         let repo = self.repo;
         let objects = &repo.gix().objects;
@@ -391,6 +398,7 @@ impl Filters<'_> {
         }
     }
 
+    /// Converts the bytes to the working tree form with the built-in filters.
     fn builtin_to_worktree(&mut self, path: &BStr, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         let converted = self.library_to_worktree(path, bytes)?;
         let attributes = self.attributes_of(path)?;
@@ -398,6 +406,7 @@ impl Filters<'_> {
         Ok(attributes.finish_worktree_content(converted, hex_len))
     }
 
+    /// Converts the bytes to the working tree form with the library filters.
     fn library_to_worktree(&mut self, path: &BStr, bytes: &[u8]) -> Result<Vec<u8>, Error> {
         let repo = self.repo;
         let platform = self
@@ -429,6 +438,7 @@ impl Filters<'_> {
         }
     }
 
+    /// Runs the filter driver on the bytes of the path.
     fn run_driver(
         &mut self,
         path: &BStr,
@@ -467,6 +477,7 @@ impl Filters<'_> {
         }
     }
 
+    /// Runs the long-running filter driver on the bytes of the path.
     fn run_long_running(
         &mut self,
         host: &dyn ProcessHost,
@@ -496,6 +507,7 @@ impl Filters<'_> {
         }
     }
 
+    /// Records that the driver was skipped for the path with the reason.
     fn skip(&mut self, driver: &str, path: &BStr, reason: String) {
         self.skipped
             .entry(driver.to_owned())
@@ -509,6 +521,7 @@ impl Filters<'_> {
 }
 
 impl Drop for Filters<'_> {
+    /// Reports the skipped drivers when the value is dropped.
     fn drop(&mut self) {
         for (name, skipped) in std::mem::take(&mut self.skipped) {
             let mut note = NotableEntry::new(Notable::FilterNotApplied);
@@ -593,6 +606,7 @@ fn complete_ident(bytes: &[u8], hex_len: usize) -> Vec<u8> {
     out
 }
 
+/// Builds the error that reports a failed conversion of the path.
 fn conversion_failed(path: &BStr, failure: &dyn std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -604,6 +618,7 @@ fn conversion_failed(path: &BStr, failure: &dyn std::fmt::Display) -> Error {
     .with_detail("path", Value::from(path.to_str_lossy().into_owned()))
 }
 
+/// Builds the error that reports a failure of the driver.
 fn driver_failed(driver: &str, direction: Direction, path: &BStr, reason: &str) -> Error {
     Error::new(
         ErrorCode::ExternalFailed,
@@ -617,6 +632,7 @@ fn driver_failed(driver: &str, direction: Direction, path: &BStr, reason: &str) 
     .with_detail("driver", Value::from(driver))
 }
 
+/// Runs the single-shot filter driver.
 fn run_single(
     host: &dyn ProcessHost,
     repo: &GitRepo,
@@ -675,6 +691,7 @@ struct LongRunning {
 }
 
 impl LongRunning {
+    /// Starts the long-running filter process.
     fn start(host: &dyn ProcessHost, repo: &GitRepo, command: &str) -> Result<Self, Failure> {
         let spec = ServiceSpawnSpec {
             program: SHELL.to_owned(),
@@ -704,6 +721,7 @@ impl LongRunning {
         Ok(process)
     }
 
+    /// Performs the handshake with the filter process.
     fn handshake(&mut self) -> io::Result<()> {
         write_text(self.input.as_mut(), "git-filter-client")?;
         write_text(self.input.as_mut(), "version=2")?;
@@ -732,12 +750,14 @@ impl LongRunning {
         Ok(())
     }
 
+    /// Returns whether the process supports the direction.
     fn supports(&self, direction: Direction) -> bool {
         self.capabilities
             .iter()
             .any(|capability| capability == direction.command())
     }
 
+    /// Sends the request for the path and returns the filtered bytes.
     fn request(
         &mut self,
         direction: Direction,
@@ -774,6 +794,7 @@ impl LongRunning {
         }
     }
 
+    /// Sends the bytes of the path to the filter process.
     fn send(&mut self, direction: Direction, path: &BStr, bytes: &[u8]) -> io::Result<()> {
         let input = self.input.as_mut();
         write_text(input, &format!("command={}", direction.command()))?;
@@ -787,21 +808,25 @@ impl LongRunning {
     }
 }
 
+/// Builds the error that reports invalid data.
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
 
+/// Returns the status found in the list of lines.
 fn status_of(list: &[String]) -> Option<&str> {
     list.iter()
         .rev()
         .find_map(|line| line.strip_prefix("status="))
 }
 
+/// Writes the data as a packet.
 fn write_packet(out: &mut dyn Write, data: &[u8]) -> io::Result<()> {
     out.write_all(format!("{:04x}", data.len() + PKT_HEADER_LEN).as_bytes())?;
     out.write_all(data)
 }
 
+/// Writes the line as a text packet.
 fn write_text(out: &mut dyn Write, line: &str) -> io::Result<()> {
     write_packet(out, format!("{line}\n").as_bytes())
 }
@@ -825,6 +850,7 @@ fn read_packet(input: &mut dyn Read) -> io::Result<Option<Vec<u8>>> {
     Ok(Some(data))
 }
 
+/// Reads the packet lines up to the flush packet.
 fn read_list(input: &mut dyn Read) -> io::Result<Vec<String>> {
     let mut lines = Vec::new();
     while let Some(data) = read_packet(input)? {
@@ -837,6 +863,7 @@ fn read_list(input: &mut dyn Read) -> io::Result<Vec<String>> {
     Ok(lines)
 }
 
+/// Reads the content packets up to the flush packet.
 fn read_content(input: &mut dyn Read) -> io::Result<Vec<u8>> {
     let mut content = Vec::new();
     while let Some(data) = read_packet(input)? {
@@ -869,6 +896,7 @@ mod tests {
     }
 
     impl ProcessHost for FakeHost {
+        /// Resolves the program to a path.
         fn resolve_program(
             &self,
             program: &str,
@@ -877,6 +905,7 @@ mod tests {
             Ok(PathBuf::from(program))
         }
 
+        /// Runs the program of the fake host and returns its result.
         fn run_program(
             &self,
             spec: &ProgramSpec,
@@ -893,6 +922,7 @@ mod tests {
             })
         }
 
+        /// Returns an error because the fake host cannot spawn services.
         fn spawn_service(
             &self,
             _spec: &ServiceSpawnSpec,
@@ -907,11 +937,13 @@ mod tests {
     struct SharedWriter(Arc<Mutex<Vec<u8>>>);
 
     impl Write for SharedWriter {
+        /// Appends the buffer to the shared output.
         fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
             self.0.lock().unwrap().extend_from_slice(buf);
             Ok(buf.len())
         }
 
+        /// Flushes the output, which has no effect.
         fn flush(&mut self) -> io::Result<()> {
             Ok(())
         }
@@ -923,32 +955,39 @@ mod tests {
     }
 
     impl ServiceChild for FakeChild {
+        /// Returns the process identifier of the fake process.
         fn pid(&self) -> u32 {
             1
         }
 
+        /// Returns the start time of the fake process.
         fn started(&self) -> WallTime {
             WallTime::from_unix_nanos(0)
         }
 
+        /// Takes the standard input of the fake process.
         fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>> {
             Some(Box::new(SharedWriter(Arc::clone(&self.sent))))
         }
 
+        /// Takes the standard output of the fake process.
         fn take_stdout(&mut self) -> Option<Box<dyn Read + Send>> {
             self.answer
                 .take()
                 .map(|bytes| Box::new(io::Cursor::new(bytes)) as Box<dyn Read + Send>)
         }
 
+        /// Returns no standard error stream.
         fn take_stderr(&mut self) -> Option<Box<dyn Read + Send>> {
             None
         }
 
+        /// Returns no exit status because the fake process has not ended.
         fn try_wait(&mut self) -> nurt_contracts::error::Result<Option<ChildExit>> {
             Ok(None)
         }
 
+        /// Returns no exit status because the fake process has not ended.
         fn wait_timeout(
             &mut self,
             _timeout: Duration,
@@ -956,11 +995,13 @@ mod tests {
             Ok(None)
         }
 
+        /// Ends the fake process tree, which has no effect.
         fn kill_tree(&mut self) -> nurt_contracts::error::Result<()> {
             Ok(())
         }
     }
 
+    /// Builds the execution context with the optional fake host.
     fn ctx(host: Option<Arc<FakeHost>>) -> ExecCtx {
         let mut services = Services::new();
         if let Some(host) = host {
@@ -974,6 +1015,7 @@ mod tests {
         .build()
     }
 
+    /// Encodes the lines as packets.
     fn packets(lines: &[&str]) -> Vec<u8> {
         let mut out = Vec::new();
         for line in lines {
@@ -986,6 +1028,7 @@ mod tests {
         out
     }
 
+    /// Builds the repository with a driver that converts text to upper case.
     fn upper_driver() -> RepoBuilder {
         RepoBuilder::new()
             .file(".gitattributes", "*.txt filter=upper\n")
@@ -993,6 +1036,7 @@ mod tests {
             .config("filter.upper.smudge", "upper")
     }
 
+    /// Covers the case: autocrlf converts line endings in both directions.
     #[test]
     fn autocrlf_converts_line_endings_in_both_directions() {
         let fixture = RepoBuilder::new().config("core.autocrlf", "true").build();
@@ -1008,6 +1052,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: eol attribute applies without configuration.
     #[test]
     fn eol_attribute_applies_without_configuration() {
         let fixture = RepoBuilder::new()
@@ -1025,6 +1070,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ident expands and collapses the object name.
     #[test]
     fn ident_expands_and_collapses_the_object_name() {
         let fixture = RepoBuilder::new()
@@ -1038,6 +1084,7 @@ mod tests {
         assert_eq!(filters.to_git("x.c".into(), &expanded).unwrap(), b"$Id$\n");
     }
 
+    /// Covers the case: working tree encoding converts to utf16.
     #[test]
     fn working_tree_encoding_converts_to_utf16() {
         let fixture = RepoBuilder::new()
@@ -1050,6 +1097,7 @@ mod tests {
         assert_eq!(filters.to_git("a.u16".into(), &encoded).unwrap(), b"hi\n");
     }
 
+    /// Covers the case: working tree encoding converts to utf16 big endian.
     #[test]
     fn working_tree_encoding_converts_to_utf16_big_endian() {
         let fixture = RepoBuilder::new()
@@ -1062,6 +1110,7 @@ mod tests {
         assert_eq!(filters.to_git("a.u16".into(), &encoded).unwrap(), b"hi\n");
     }
 
+    /// Covers the case: driver without program service is reported once with a count.
     #[test]
     fn driver_without_program_service_is_reported_once_with_a_count() {
         let fixture = upper_driver().build();
@@ -1083,6 +1132,7 @@ mod tests {
         assert_eq!(notes[0].path.as_deref(), Some("a.txt"));
     }
 
+    /// Covers the case: single file driver runs through the program service.
     #[test]
     fn single_file_driver_runs_through_the_program_service() {
         let fixture = upper_driver().build();
@@ -1099,6 +1149,7 @@ mod tests {
         assert_eq!(runs[0].cwd, fixture.path());
     }
 
+    /// Covers the case: failing optional driver passes content unfiltered.
     #[test]
     fn failing_optional_driver_passes_content_unfiltered() {
         let fixture = upper_driver().build();
@@ -1122,6 +1173,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: failing required driver fails the conversion.
     #[test]
     fn failing_required_driver_fails_the_conversion() {
         let fixture = upper_driver()
@@ -1138,6 +1190,7 @@ mod tests {
         assert_eq!(failure.problem.as_deref(), Some("filter_failed"));
     }
 
+    /// Covers the case: long running driver speaks protocol version two.
     #[test]
     fn long_running_driver_speaks_protocol_version_two() {
         let fixture = RepoBuilder::new()
@@ -1174,6 +1227,7 @@ mod tests {
         assert!(sent.ends_with(&expected_request));
     }
 
+    /// Covers the case: packet lines round trip.
     #[test]
     fn packet_lines_round_trip() {
         let bytes = packets(&["a\n", "", "bc"]);
@@ -1186,6 +1240,7 @@ mod tests {
         assert!(read_packet(&mut io::Cursor::new(b"zzzz".to_vec())).is_err());
     }
 
+    /// Covers the case: command expansion quotes the path.
     #[test]
     fn command_expansion_quotes_the_path() {
         assert_eq!(
@@ -1194,6 +1249,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lfs pointers require oid and size.
     #[test]
     fn lfs_pointers_require_oid_and_size() {
         let oid = "a".repeat(SHA256_HEX_LEN);

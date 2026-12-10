@@ -65,6 +65,7 @@ pub(crate) enum FileEdit {
 }
 
 impl FileEdit {
+    /// Returns the target specification of the resolved change.
     fn target(&self) -> Result<TargetSpec> {
         match self {
             Self::Write { path, bytes } => LockedWrite::new(path.clone(), bytes.clone()).target(),
@@ -82,6 +83,7 @@ impl FileEdit {
         }
     }
 
+    /// Returns the mutation of the resolved change.
     fn mutation(&self) -> Mutation {
         match self {
             Self::Write { bytes, .. } => Mutation::WriteBytes(bytes.clone()),
@@ -90,6 +92,7 @@ impl FileEdit {
     }
 }
 
+/// Converts the path into an absolute path.
 fn absolute(path: &std::path::Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|_| {
         Error::new(

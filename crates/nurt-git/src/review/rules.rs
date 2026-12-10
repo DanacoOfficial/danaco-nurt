@@ -88,6 +88,7 @@ struct AddedLine<'a> {
     hunk: &'a Hunk,
 }
 
+/// Returns the lines that the file adds.
 fn added_lines(file: &Changed) -> Vec<AddedLine<'_>> {
     let mut lines = Vec::new();
     for hunk in &file.hunks {
@@ -110,6 +111,7 @@ fn added_lines(file: &Changed) -> Vec<AddedLine<'_>> {
     lines
 }
 
+/// Applies the checks to the changed file and collects the findings.
 fn check_file(file: &Changed, settings: &Settings<'_>, out: &mut Vec<(Check, Finding)>) {
     let enabled = |check: Check| settings.checks.contains(&check);
     if enabled(Check::LargeFiles) && file.size > LARGE_FILE_BYTES {
@@ -151,6 +153,7 @@ fn check_file(file: &Changed, settings: &Settings<'_>, out: &mut Vec<(Check, Fin
     }
 }
 
+/// Builds the finding of the check for the file.
 fn finding(
     file: &Changed,
     check: Check,
@@ -176,12 +179,14 @@ fn at(mut finding: Finding, file: &Changed, line: u64, hunk: Option<&Hunk>) -> F
     finding
 }
 
+/// Returns the identifier of the hunk with its fingerprint.
 fn hunk_id(hunk: &Hunk) -> String {
     let mut id = hunk.id();
     id.fingerprint = Some(hunk.fingerprint());
     id.to_string()
 }
 
+/// Builds the finding that reports a large file.
 fn large_file(file: &Changed) -> Finding {
     let mut found = finding(
         file,
@@ -248,6 +253,7 @@ fn conflict_marker(text: &[u8]) -> Option<&str> {
     }
 }
 
+/// Reports the conflict markers in the added lines.
 fn conflict_markers(file: &Changed, added: &[AddedLine<'_>], out: &mut Vec<(Check, Finding)>) {
     for line in added {
         if let Some(marker) = conflict_marker(line.text) {
@@ -291,6 +297,7 @@ fn aggregate(
     Some(found)
 }
 
+/// Returns the number of added lines as text.
 fn lines_text(count: usize) -> String {
     if count == 1 {
         "1 added line".to_owned()
@@ -299,6 +306,7 @@ fn lines_text(count: usize) -> String {
     }
 }
 
+/// Reports the white space errors in the added lines.
 fn whitespace(file: &Changed, added: &[AddedLine<'_>], out: &mut Vec<(Check, Finding)>) {
     if !has_extension(file.path.as_bstr(), &MARKDOWN_EXTENSIONS)
         && let Some(found) = aggregate(
@@ -384,6 +392,7 @@ fn blank_at_eof<'a>(file: &Changed, added: &'a [AddedLine<'a>]) -> Option<&'a Ad
     first
 }
 
+/// Reports a missing final newline introduced by the file.
 fn final_newline(file: &Changed, out: &mut Vec<(Check, Finding)>) {
     let introduced = file.old.is_empty() || file.old.ends_with(b"\n");
     if file.new.is_empty() || file.new.ends_with(b"\n") || !introduced {
@@ -402,6 +411,7 @@ fn final_newline(file: &Changed, out: &mut Vec<(Check, Finding)>) {
     ));
 }
 
+/// Reports the debug statements in the added lines.
 fn debug_statements(file: &Changed, added: &[AddedLine<'_>], out: &mut Vec<(Check, Finding)>) {
     for line in added {
         if let Some(found) = DEBUG.find(line.text) {
@@ -426,6 +436,7 @@ fn debug_statements(file: &Changed, added: &[AddedLine<'_>], out: &mut Vec<(Chec
     }
 }
 
+/// Returns the last component of the path.
 fn file_name(path: &BStr) -> &BStr {
     path.rsplit_str("/")
         .next()
@@ -433,6 +444,7 @@ fn file_name(path: &BStr) -> &BStr {
         .as_bstr()
 }
 
+/// Returns whether the name of the path ends with one of the extensions.
 fn has_extension(path: &BStr, extensions: &[&str]) -> bool {
     let name = file_name(path);
     name.rfind_byte(b'.').is_some_and(|dot| {
@@ -445,6 +457,7 @@ fn has_extension(path: &BStr, extensions: &[&str]) -> bool {
     })
 }
 
+/// Returns whether the path is a source code file.
 fn is_code(path: &BStr) -> bool {
     has_extension(path, &CODE_EXTENSIONS)
 }
@@ -489,6 +502,7 @@ fn test_key(path: &BStr) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Reports the changed files that have no changed tests.
 fn tests(files: &[Changed], tracked: &[BString], out: &mut Vec<(Check, Finding)>) {
     let changed_tests: Vec<String> = files
         .iter()
@@ -536,6 +550,7 @@ fn tests(files: &[Changed], tracked: &[BString], out: &mut Vec<(Check, Finding)>
 mod tests {
     use super::*;
 
+    /// Covers the case: conflict markers need seven signs and a space or the end of the line.
     #[test]
     fn conflict_markers_need_seven_signs_and_a_space_or_the_end_of_the_line() {
         assert_eq!(conflict_marker(b"<<<<<<< HEAD"), Some("<<<<<<<"));
@@ -548,6 +563,7 @@ mod tests {
         assert_eq!(conflict_marker(b"<<<>>>> x"), None);
     }
 
+    /// Covers the case: debug pattern finds the calls of the supported languages.
     #[test]
     fn debug_pattern_finds_the_calls_of_the_supported_languages() {
         for line in [
@@ -569,6 +585,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: recognizes test paths by directory and name.
     #[test]
     fn recognizes_test_paths_by_directory_and_name() {
         for path in [
@@ -588,6 +605,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: test keys use the directory for generic stems.
     #[test]
     fn test_keys_use_the_directory_for_generic_stems() {
         assert_eq!(test_key("src/Parser.rs".into()).as_deref(), Some("parser"));
@@ -599,6 +617,7 @@ mod tests {
         assert_eq!(test_key("main.go".into()), None);
     }
 
+    /// Covers the case: carriage return before the line feed is trailing white space.
     #[test]
     fn carriage_return_before_the_line_feed_is_trailing_white_space() {
         assert!(ends_with_white_space(b"text\r"));
@@ -608,6 +627,7 @@ mod tests {
         assert!(!ends_with_white_space(b""));
     }
 
+    /// Covers the case: counts lines with and without a final line feed.
     #[test]
     fn counts_lines_with_and_without_a_final_line_feed() {
         assert_eq!(line_count(b""), 0);

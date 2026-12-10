@@ -34,6 +34,7 @@ pub const MAX_CANDIDATES: usize = 8;
 ///
 /// assert_eq!(quote(r#"a "b" \c"#), r#""a \"b\" \\c""#);
 /// ```
+/// The example shows the use of `quote`.
 #[must_use]
 pub fn quote(text: &str) -> String {
     let mut quoted = String::with_capacity(text.len() + 2);
@@ -301,6 +302,7 @@ pub fn from_gix(what: &str, error: &gix::Error) -> Error {
     .with_detail("operation", Value::from(what))
 }
 
+/// Returns the error code and the reason for the input and output error kind.
 fn io_code(kind: io::ErrorKind) -> (ErrorCode, &'static str) {
     match kind {
         io::ErrorKind::NotFound => (ErrorCode::NotFound, "not_found"),
@@ -311,6 +313,7 @@ fn io_code(kind: io::ErrorKind) -> (ErrorCode, &'static str) {
     }
 }
 
+/// Returns the first line of the text.
 fn first_line(text: &str) -> &str {
     text.lines().next().unwrap_or(text)
 }

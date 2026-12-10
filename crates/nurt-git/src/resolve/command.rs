@@ -46,6 +46,7 @@ struct Planned {
 }
 
 impl StageImpl for GitResolveCommand {
+    /// Returns the descriptor of the resolve stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -54,16 +55,19 @@ impl StageImpl for GitResolveCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitResolveCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -92,6 +96,7 @@ impl ReadStage for GitResolveCommand {
 }
 
 impl EffectStage for GitResolveCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -134,6 +139,7 @@ impl EffectStage for GitResolveCommand {
         Ok(effect.with_state(Planned { plans }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -160,6 +166,7 @@ impl EffectStage for GitResolveCommand {
     }
 }
 
+/// Builds the error that reports an invalid path.
 fn bad_path(path: &bstr::BStr) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -197,6 +204,7 @@ fn clean_path(root: &std::path::Path, text: &str) -> Result<BString> {
     Ok(BString::from(trimmed))
 }
 
+/// Parses the text into the side of the conflict.
 fn side(text: &str, what: &str) -> Result<Side> {
     Side::named(text).ok_or_else(|| {
         Error::new(
@@ -208,6 +216,7 @@ fn side(text: &str, what: &str) -> Result<Side> {
     })
 }
 
+/// Returns the text of the scalar value when the value is a scalar.
 fn scalar(value: &Value) -> Option<&str> {
     match value {
         Value::Text(text) | Value::Enum(text) => Some(text),
@@ -215,6 +224,7 @@ fn scalar(value: &Value) -> Option<&str> {
     }
 }
 
+/// Parses the text into a hunk number.
 fn hunk_number(text: &str) -> Result<u64> {
     text.trim()
         .parse::<u64>()

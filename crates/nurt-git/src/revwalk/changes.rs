@@ -199,6 +199,7 @@ fn similarity(old: &[u8], new: &[u8]) -> f32 {
     (new.len() - changed.min(new.len())) as f32 / largest as f32
 }
 
+/// Returns the rewrite detection settings for the detection mode.
 fn rewrites(detect: Detect) -> Option<gix::diff::Rewrites> {
     let copies = match detect {
         Detect::Nothing => return None,
@@ -216,6 +217,7 @@ fn rewrites(detect: Detect) -> Option<gix::diff::Rewrites> {
     })
 }
 
+/// Converts the change into a file change when it is relevant.
 fn convert(change: Change) -> Option<FileChange> {
     match change {
         Change::Addition {
@@ -284,6 +286,7 @@ fn convert(change: Change) -> Option<FileChange> {
     }
 }
 
+/// Builds the modification change from the previous and the new state.
 fn modification(
     location: BString,
     previous_mode: EntryMode,

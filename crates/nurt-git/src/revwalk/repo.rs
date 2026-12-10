@@ -271,6 +271,7 @@ impl OpenRepo {
             )
     }
 
+    /// Returns the sorted identifiers of all objects when they can be listed.
     fn sorted_ids(&self) -> Option<Vec<ObjectId>> {
         let mut ids: Vec<ObjectId> = self
             .repo
@@ -335,6 +336,7 @@ pub(crate) enum RevisionProblem {
 }
 
 impl RevisionProblem {
+    /// Classifies the error message.
     fn classify(message: &str) -> Self {
         let lower = message.to_ascii_lowercase();
         if lower.contains("ambiguous") {
@@ -349,6 +351,7 @@ impl RevisionProblem {
         }
     }
 
+    /// Returns the name of the error kind.
     fn as_str(self) -> &'static str {
         match self {
             Self::NotFound => "not_found",
@@ -394,6 +397,7 @@ pub(crate) fn display_path(path: &Path) -> String {
         .map_or(text.clone(), str::to_owned)
 }
 
+/// Returns the nearest existing directory of the path.
 fn existing_directory(path: &Path) -> Option<PathBuf> {
     let mut current = Some(path);
     while let Some(candidate) = current {
@@ -433,6 +437,7 @@ mod tests {
     use super::*;
     use crate::revwalk::fixture::{Fixture, exec_ctx};
 
+    /// Covers the case: quote escapes quotes and backslashes.
     #[test]
     fn quote_escapes_quotes_and_backslashes() {
         assert_eq!(quote(r#"a"b\c"#), r#""a\"b\\c""#);

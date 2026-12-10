@@ -71,6 +71,7 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 pub struct GitShow;
 
 impl StageImpl for GitShow {
+    /// Returns the descriptor of the show stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -79,6 +80,7 @@ impl StageImpl for GitShow {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
@@ -123,6 +125,7 @@ struct Query {
 }
 
 impl Query {
+    /// Builds the query from the bound arguments.
     fn from_args(bound: &BoundArgs) -> Result<Self, Error> {
         let repo = args::required_path(bound, "repo")?;
         let mut revisions =
@@ -189,6 +192,7 @@ impl Query {
     }
 }
 
+/// Runs the query and returns its records.
 fn run(repo: &OpenRepo, query: &Query, ctx: &ExecCtx) -> Result<Vec<Record>, Error> {
     if let Some(file) = &query.file {
         return file_content(repo, query, file).map(|content| vec![Record::from(content)]);
@@ -268,6 +272,7 @@ impl Show<'_> {
         }
     }
 
+    /// Reads the tag object and returns it with the identifier of its target.
     fn tag(&self, id: ObjectId, data: &[u8]) -> Result<(GitTag, ObjectId), Error> {
         let tag = gix::objs::TagRef::from_bytes(data, self.repo.repo.object_hash())
             .map_err(|err| self.repo.read_error(format_args!("tag {id}"), err))?;
@@ -293,6 +298,7 @@ impl Show<'_> {
         Ok((record, tag.target()))
     }
 
+    /// Adds the records of the commit.
     fn commit(&mut self, id: ObjectId) -> Result<(), Error> {
         let repo = self.repo;
         let mut commit = self.records.commit(id)?;
@@ -345,6 +351,7 @@ impl Show<'_> {
         }
     }
 
+    /// Adds the hunks of the file change.
     fn file_hunks(&mut self, change: &FileChange) -> Result<(), Error> {
         let old = self.records.content(change.old)?;
         let new = self.records.content(change.new)?;
@@ -446,6 +453,7 @@ impl Show<'_> {
         Ok(())
     }
 
+    /// Adds the combined difference of the file.
     fn combined_file(
         &mut self,
         path: &BString,
@@ -499,6 +507,7 @@ impl Show<'_> {
     }
 }
 
+/// Converts the file state into the hunk status.
 fn hunk_status(status: GitFileState) -> HunkStatus {
     match status {
         GitFileState::Added => HunkStatus::Added,
@@ -524,6 +533,7 @@ fn with_modes(mut hunk: Hunk, old: Option<Side>, new: Option<Side>) -> Hunk {
     hunk
 }
 
+/// Returns the content of the file for the query.
 fn file_content(repo: &OpenRepo, query: &Query, file: &str) -> Result<Content, Error> {
     let revision = query.revisions.first().map_or("HEAD", String::as_str);
     let id = repo.resolve_object(revision)?;
@@ -655,6 +665,7 @@ fn decode(utf8: bool, bytes: &[u8]) -> (String, &'static str) {
     }
 }
 
+/// Returns the line ending style of the bytes.
 fn line_ending(bytes: &[u8]) -> LineEnding {
     let (mut crlf, mut lf, mut cr) = (false, false, false);
     let mut index = 0;
@@ -686,16 +697,19 @@ mod tests {
     use nurt_contracts::record::Commit;
     use nurt_contracts::value::Value;
 
+    /// Runs the show stage in the fixture with the context and returns its records.
     fn show_with(fixture: &Fixture, values: &[(&str, Value)], ctx: &ExecCtx) -> Vec<Record> {
         let mut all = vec![("repo", Value::Path(fixture.root()))];
         all.extend(values.iter().cloned());
         execute(&GitShow, &bound(COMMAND, &all), ctx).unwrap()
     }
 
+    /// Runs the show stage in the fixture and returns its records.
     fn show(fixture: &Fixture, values: &[(&str, Value)]) -> Vec<Record> {
         show_with(fixture, values, &exec_ctx(None))
     }
 
+    /// Runs the show stage in the fixture and returns the error code.
     fn show_error(fixture: &Fixture, values: &[(&str, Value)]) -> ErrorCode {
         let mut all = vec![("repo", Value::Path(fixture.root()))];
         all.extend(values.iter().cloned());
@@ -704,10 +718,12 @@ mod tests {
             .code()
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Returns the hunks held by the records.
     fn hunks(records: &[Record]) -> Vec<Hunk> {
         records
             .iter()
@@ -715,10 +731,12 @@ mod tests {
             .collect()
     }
 
+    /// Returns the content held by the first record.
     fn content(records: &[Record]) -> Content {
         Content::try_from(records[0].clone()).unwrap()
     }
 
+    /// Covers the case: without hunks every record is a commit whose fields can be selected.
     #[test]
     fn without_hunks_every_record_is_a_commit_whose_fields_can_be_selected() {
         let fixture = linear();
@@ -777,6 +795,7 @@ mod tests {
         fixture
     }
 
+    /// Covers the case: shows a commit with hunks against its parent.
     #[test]
     fn shows_a_commit_with_hunks_against_its_parent() {
         let fixture = linear();
@@ -807,6 +826,7 @@ mod tests {
         assert_eq!(narrow[0].lines, ["-two", "+TWO"]);
     }
 
+    /// Covers the case: root commit adds every line.
     #[test]
     fn root_commit_adds_every_line() {
         let fixture = linear();
@@ -819,6 +839,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: renamed file keeps its old path.
     #[test]
     fn renamed_file_keeps_its_old_path() {
         let fixture = linear();
@@ -829,6 +850,7 @@ mod tests {
         assert_eq!(found[0].lines.last().map(String::as_str), Some("+seven"));
     }
 
+    /// Covers the case: stat lists files without hunks.
     #[test]
     fn stat_lists_files_without_hunks() {
         let fixture = linear();
@@ -842,6 +864,7 @@ mod tests {
         assert_eq!(commit.files.unwrap()[0].path, "b.txt");
     }
 
+    /// Covers the case: paths and exclude limit the files.
     #[test]
     fn paths_and_exclude_limit_the_files() {
         let mut fixture = Fixture::new();
@@ -876,6 +899,7 @@ mod tests {
         assert_eq!(notes[0].count, Some(2));
     }
 
+    /// Covers the case: merge shows the combined difference.
     #[test]
     fn merge_shows_the_combined_difference() {
         let fixture = conflicted("a\nM\nc\n");
@@ -903,6 +927,7 @@ mod tests {
         assert_eq!(commit.files.unwrap()[0].path, "f");
     }
 
+    /// Covers the case: annotated tag is shown before its commit.
     #[test]
     fn annotated_tag_is_shown_before_its_commit() {
         let mut fixture = linear();
@@ -923,6 +948,7 @@ mod tests {
         assert_eq!(hunks(&records).len(), 1);
     }
 
+    /// Covers the case: shows several revisions in order.
     #[test]
     fn shows_several_revisions_in_order() {
         let fixture = linear();
@@ -941,6 +967,7 @@ mod tests {
         assert_eq!(subjects, ["rename a", "add a"]);
     }
 
+    /// Covers the case: binary and mode changes have no lines.
     #[test]
     fn binary_and_mode_changes_have_no_lines() {
         let mut fixture = Fixture::new();
@@ -957,6 +984,7 @@ mod tests {
         assert!(link[0].lines.contains(&"+elsewhere".to_owned()));
     }
 
+    /// Covers the case: rejects trees and unknown revisions.
     #[test]
     fn rejects_trees_and_unknown_revisions() {
         let fixture = linear();
@@ -977,6 +1005,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: returns file content with offset and limit.
     #[test]
     fn returns_file_content_with_offset_and_limit() {
         let fixture = linear();
@@ -1019,6 +1048,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: file content of binary files and directories.
     #[test]
     fn file_content_of_binary_files_and_directories() {
         let mut fixture = Fixture::new();
@@ -1056,6 +1086,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects arguments that cannot be combined.
     #[test]
     fn rejects_arguments_that_cannot_be_combined() {
         let fixture = linear();
@@ -1102,6 +1133,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: decodes text and line endings.
     #[test]
     fn decodes_text_and_line_endings() {
         assert_eq!(line_ending(b"a\r\nb\n"), LineEnding::Mixed);
@@ -1124,6 +1156,7 @@ mod tests {
         assert_eq!(bom.size, Size::from_bytes(8));
     }
 
+    /// Covers the case: exclusion patterns match names and paths.
     #[test]
     fn exclusion_patterns_match_names_and_paths() {
         let patterns = vec![BString::from("*.lock"), BString::from("vendor/**")];

@@ -95,6 +95,7 @@ pub(crate) fn combine(parents: &[&[u8]], result: &[u8], context: u32) -> Vec<Com
         .collect()
 }
 
+/// Returns the mask that marks all the parents.
 fn all_parents(count: usize) -> u64 {
     if count >= MAX_PARENTS {
         u64::MAX
@@ -132,6 +133,7 @@ fn cell(grid: &[u32], width: usize, i: usize, j: usize) -> u32 {
     grid.get(i * width + j).copied().unwrap_or_default()
 }
 
+/// Returns whether the slot differs from a parent.
 fn is_changed(slot: &Slot) -> bool {
     slot.added != 0 || !slot.dropped.is_empty()
 }
@@ -287,6 +289,7 @@ fn drop_plain_choices(slots: &[Slot], marked: &mut [bool], all: u64, context: u3
     }
 }
 
+/// Returns the parent masks of the slots.
 fn masks(slots: &[Slot]) -> impl Iterator<Item = u64> + '_ {
     slots.iter().flat_map(|slot| {
         let added = (slot.added != 0).then_some(slot.added);
@@ -296,6 +299,7 @@ fn masks(slots: &[Slot]) -> impl Iterator<Item = u64> + '_ {
     })
 }
 
+/// Returns whether the group holds more than one version of the lines.
 fn has_several_versions(group: &[Slot]) -> bool {
     let mut seen = masks(group);
     let Some(first) = seen.next() else {
@@ -304,6 +308,7 @@ fn has_several_versions(group: &[Slot]) -> bool {
     seen.any(|mask| mask != first)
 }
 
+/// Returns the parent mask of the group.
 fn group_mask(group: &[Slot]) -> u64 {
     masks(group).next().unwrap_or(0)
 }
@@ -350,6 +355,7 @@ fn paint_context(slots: &[Slot], marked: &[bool], context: u32) -> (Vec<bool>, V
     (painted, quiet)
 }
 
+/// Returns the ranges of consecutive painted lines.
 fn runs(painted: &[bool]) -> Vec<std::ops::Range<usize>> {
     let mut out = Vec::new();
     let mut index = 0;
@@ -367,6 +373,7 @@ fn runs(painted: &[bool]) -> Vec<std::ops::Range<usize>> {
     out
 }
 
+/// Renders the slots as the lines of the combined difference.
 fn render(
     slots: &[Slot],
     result: &[&[u8]],
@@ -458,6 +465,7 @@ fn render(
     }
 }
 
+/// Returns the number of the lines of the parent that the slot loses.
 fn lost_count(slot: &Slot, parent: usize) -> u32 {
     let bit = 1u64 << parent;
     u32::try_from(
@@ -469,6 +477,7 @@ fn lost_count(slot: &Slot, parent: usize) -> u32 {
     .unwrap_or(u32::MAX)
 }
 
+/// Appends the line with the prefix to the output.
 fn push_line(out: &mut Vec<String>, prefix: &str, line: &[u8]) {
     let body = line.strip_suffix(b"\n").unwrap_or(line);
     let mut text = String::with_capacity(prefix.len() + body.len());
@@ -484,6 +493,7 @@ fn push_line(out: &mut Vec<String>, prefix: &str, line: &[u8]) {
 mod tests {
     use super::*;
 
+    /// Joins the lines into bytes, each ending with a newline.
     fn text(lines: &[&str]) -> Vec<u8> {
         lines
             .iter()
@@ -491,6 +501,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: result taken from one parent has no hunks.
     #[test]
     fn result_taken_from_one_parent_has_no_hunks() {
         let first = text(&["a", "b", "c"]);
@@ -499,6 +510,7 @@ mod tests {
         assert!(combine(&[&first, &second], &first, 3).is_empty());
     }
 
+    /// Covers the case: conflict resolution shows both parents.
     #[test]
     fn conflict_resolution_shows_both_parents() {
         let first = text(&["a", "ours", "c"]);
@@ -512,6 +524,7 @@ mod tests {
         assert_eq!((hunk.new_start, hunk.new_len), (1, 3));
     }
 
+    /// Covers the case: equal dropped lines are shared.
     #[test]
     fn equal_dropped_lines_are_shared() {
         let first = text(&["a", "old", "x"]);
@@ -524,6 +537,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: line added to both sides is shown.
     #[test]
     fn line_added_to_both_sides_is_shown() {
         let first = text(&["a", "b"]);
@@ -536,6 +550,7 @@ mod tests {
         assert!(hunks[0].lines.contains(&"+ c".to_owned()));
     }
 
+    /// Covers the case: distant changes form separate hunks.
     #[test]
     fn distant_changes_form_separate_hunks() {
         let base: Vec<String> = (1..=30).map(|n| n.to_string()).collect();
@@ -555,6 +570,7 @@ mod tests {
         assert_eq!(hunks[1].parents[0], (23, 7));
     }
 
+    /// Covers the case: missing final line break is marked.
     #[test]
     fn missing_final_line_break_is_marked() {
         let first = b"a\nx".to_vec();
@@ -565,6 +581,7 @@ mod tests {
         assert_eq!(hunks[0].lines.last().map(String::as_str), Some(NO_NEWLINE));
     }
 
+    /// Covers the case: new file in every parent is all added.
     #[test]
     fn new_file_in_every_parent_is_all_added() {
         let result = text(&["x", "y"]);
@@ -573,6 +590,7 @@ mod tests {
         assert_eq!(hunks[0].parents, vec![(0, 0), (0, 0)]);
     }
 
+    /// Covers the case: deletion against both parents lists dropped lines.
     #[test]
     fn deletion_against_both_parents_lists_dropped_lines() {
         let first = text(&["keep", "gone one"]);
@@ -584,6 +602,7 @@ mod tests {
         assert_eq!((hunks[0].new_start, hunks[0].new_len), (1, 1));
     }
 
+    /// Covers the case: rejects too many parents.
     #[test]
     fn rejects_too_many_parents() {
         let parents: Vec<&[u8]> = vec![b"a\n"; MAX_PARENTS + 1];
@@ -592,6 +611,7 @@ mod tests {
         assert_eq!(all_parents(MAX_PARENTS), u64::MAX);
     }
 
+    /// Covers the case: later parents share equal dropped lines.
     #[test]
     fn later_parents_share_equal_dropped_lines() {
         let mut list = vec![Dropped {
