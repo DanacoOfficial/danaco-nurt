@@ -161,6 +161,7 @@ impl StatusRequest {
 }
 
 impl std::fmt::Debug for StatusRequest {
+    /// Writes the debug form of the status request.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StatusRequest")
             .field("paths", &self.paths)
@@ -237,6 +238,7 @@ pub fn status(request: &StatusRequest) -> Result<ServiceStatus, Error> {
 mod tests {
     use super::*;
 
+    /// Creates the heartbeat of the process at the time for the tests.
     fn beat(at: WallTime, pid: u32) -> Heartbeat {
         Heartbeat {
             pid,
@@ -248,6 +250,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: heartbeat rules in order.
     #[test]
     fn heartbeat_rules_in_order() {
         let at = WallTime::from_unix_nanos(1_795_000_000_000_000_000);
@@ -285,6 +288,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: heartbeat dated ahead of the limit is stale.
     #[test]
     fn heartbeat_dated_ahead_of_the_limit_is_stale() {
         let now = WallTime::from_unix_nanos(1_795_000_000_000_000_000);
@@ -314,6 +318,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: status without installation or service.
     #[test]
     fn status_without_installation_or_service() {
         let dir = tempfile::tempdir().unwrap();

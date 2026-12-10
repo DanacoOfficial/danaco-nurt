@@ -59,6 +59,7 @@ pub(crate) struct BusError {
 }
 
 impl From<zbus::Error> for BusError {
+    /// Converts the error of the bus into a bus error with its name.
     fn from(error: zbus::Error) -> Self {
         let name = match &error {
             zbus::Error::MethodError(name, _, _) => Some(name.to_string()),
@@ -73,6 +74,7 @@ impl From<zbus::Error> for BusError {
 }
 
 impl BusError {
+    /// Reports whether the error is a denial of access.
     fn denied(&self) -> bool {
         self.name
             .as_deref()
@@ -123,6 +125,7 @@ impl DbusPeer {
         }
     }
 
+    /// Calls the method of the destination object on the bus.
     fn call<B>(
         &self,
         destination: &str,
@@ -142,6 +145,7 @@ impl DbusPeer {
         .map_err(BusError::from)
     }
 
+    /// Calls the method of the manager.
     fn manager<B>(&self, method: &str, body: &B) -> Result<Message, BusError>
     where
         B: serde::Serialize + zbus::DynamicType,
@@ -157,37 +161,45 @@ impl DbusPeer {
 }
 
 impl Manager for DbusPeer {
+    /// Reloads the manager.
     fn reload(&self) -> Result<(), BusError> {
         self.manager("Reload", &()).map(drop)
     }
 
+    /// Enables the unit.
     fn enable(&self, unit: &str) -> Result<(), BusError> {
         self.manager("EnableUnitFiles", &(vec![unit], false, true))
             .map(drop)
     }
 
+    /// Disables the unit.
     fn disable(&self, unit: &str) -> Result<(), BusError> {
         self.manager("DisableUnitFiles", &(vec![unit], false))
             .map(drop)
     }
 
+    /// Starts the unit.
     fn start(&self, unit: &str) -> Result<(), BusError> {
         self.manager("StartUnit", &(unit, JOB_MODE)).map(drop)
     }
 
+    /// Restarts the unit.
     fn restart(&self, unit: &str) -> Result<(), BusError> {
         self.manager("RestartUnit", &(unit, JOB_MODE)).map(drop)
     }
 
+    /// Stops the unit.
     fn stop(&self, unit: &str) -> Result<(), BusError> {
         self.manager("StopUnit", &(unit, JOB_MODE)).map(drop)
     }
 
+    /// Returns the default target.
     fn default_target(&self) -> Result<String, BusError> {
         let reply = self.manager("GetDefaultTarget", &())?;
         reply.body().deserialize::<String>().map_err(BusError::from)
     }
 
+    /// Returns the unit search path.
     fn unit_path(&self) -> Result<Vec<String>, BusError> {
         let reply = self.call(
             SYSTEMD_DESTINATION,
@@ -202,6 +214,7 @@ impl Manager for DbusPeer {
 }
 
 impl Login for DbusPeer {
+    /// Enables linger for the user.
     fn set_linger(&self, uid: u32) -> Result<(), BusError> {
         self.call(
             LOGIN_DESTINATION,
@@ -213,6 +226,7 @@ impl Login for DbusPeer {
         .map(drop)
     }
 
+    /// Returns whether linger is enabled for the user.
     fn linger(&self, uid: u32) -> Result<bool, BusError> {
         let reply = self.call(
             LOGIN_DESTINATION,
@@ -237,20 +251,24 @@ impl Login for DbusPeer {
 /// The session and system buses of the host.
 pub(crate) struct SystemBuses;
 
+/// Connects to the bus.
 fn connect(builder: Builder<'_>) -> Result<DbusPeer, BusError> {
     let connection = block_on(builder.method_timeout(BUS_TIMEOUT).build())?;
     Ok(DbusPeer::new(connection, false))
 }
 
 impl Buses for SystemBuses {
+    /// Connects to the session bus.
     fn session(&self) -> Result<Box<dyn Manager>, BusError> {
         connect(Builder::session()).map(|peer| Box::new(peer) as Box<dyn Manager>)
     }
 
+    /// Connects to the system bus.
     fn system(&self) -> Result<Box<dyn Manager>, BusError> {
         connect(Builder::system()).map(|peer| Box::new(peer) as Box<dyn Manager>)
     }
 
+    /// Connects to the login manager on the system bus.
     fn login(&self) -> Result<Box<dyn Login>, BusError> {
         connect(Builder::system()).map(|peer| Box::new(peer) as Box<dyn Login>)
     }
@@ -390,6 +408,7 @@ fn environment_line(name: &str, value: &str) -> String {
     format!("Environment=\"{assignment}\"\n")
 }
 
+/// Builds the text of the unit file.
 fn unit(
     executable: &Path,
     account: Option<(&str, &str)>,
@@ -422,6 +441,7 @@ pub(crate) fn system_unit(executable: &Path, user: &str, group: &str) -> String 
     unit(executable, Some((user, group)), "multi-user.target", &[])
 }
 
+/// Creates the error of a failed action of the service manager.
 fn service_error(action: &str, error: &BusError) -> Error {
     Error::new(
         ErrorCode::Service,
@@ -438,6 +458,7 @@ fn write_unit(unit_file: &Path, content: &str) -> Result<bool, Error> {
     Ok(previous.is_some_and(|old| old != content.as_bytes()))
 }
 
+/// Registers the unit with the manager, reloading it when changed.
 fn register(manager: &dyn Manager, changed: bool) -> Result<(), Error> {
     manager
         .reload()
@@ -472,6 +493,7 @@ pub(crate) fn install_with(
     }
 }
 
+/// Installs the service for the user.
 fn install_user(
     request: &InstallRequest,
     executable: &Path,
@@ -544,6 +566,7 @@ fn install_user(
     })
 }
 
+/// Installs the service for the system.
 fn install_system(
     request: &InstallRequest,
     executable: &Path,
@@ -588,6 +611,7 @@ fn install_system(
     })
 }
 
+/// Returns the primary group of the user.
 fn primary_group(user: &str) -> Result<String, Error> {
     let account = nix::unistd::User::from_name(user)
         .ok()
@@ -659,6 +683,7 @@ mod tests {
     }
 
     impl Buses for FakeBuses {
+        /// Returns the manager of the session bus for the tests.
         fn session(&self) -> Result<Box<dyn Manager>, BusError> {
             if !self.session_available {
                 return Err(BusError {
@@ -669,15 +694,18 @@ mod tests {
             Ok(Box::new(DbusPeer::new(self.system.client(), true)))
         }
 
+        /// Returns the manager of the system bus for the tests.
         fn system(&self) -> Result<Box<dyn Manager>, BusError> {
             Ok(Box::new(DbusPeer::new(self.system.client(), true)))
         }
 
+        /// Returns the login manager for the tests.
         fn login(&self) -> Result<Box<dyn Login>, BusError> {
             Ok(Box::new(DbusPeer::new(self.system.client(), true)))
         }
     }
 
+    /// Creates the install request and the layout for the tests.
     fn fixture(dir: &Path) -> (InstallRequest, Layout) {
         let request = InstallRequest::new(ServicePaths::new(dir.join("state")));
         let layout = Layout {
@@ -691,6 +719,7 @@ mod tests {
         (request, layout)
     }
 
+    /// Returns the mode choice for a user installation for the tests.
     fn user_choice() -> ModeChoice {
         ModeChoice {
             mode: ServiceMode::User,
@@ -698,6 +727,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install linux user unit golden.
     #[test]
     fn install_linux_user_unit_golden() {
         assert_eq!(
@@ -725,6 +755,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the unit environment is quoted and escaped.
     #[test]
     fn the_unit_environment_is_quoted_and_escaped() {
         assert_eq!(
@@ -748,6 +779,7 @@ mod tests {
         assert!(!user_unit(Path::new("/opt/nurt/bin/nurt"), &[]).contains("Environment="));
     }
 
+    /// Covers the case: the service environment follows the installing account.
     #[test]
     fn the_service_environment_follows_the_installing_account() {
         let dir = tempfile::tempdir().unwrap();
@@ -764,6 +796,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the manager unit path selects the unit directory of the account.
     #[test]
     fn the_manager_unit_path_selects_the_unit_directory_of_the_account() {
         let unit_path: Vec<String> = [
@@ -793,6 +826,7 @@ mod tests {
         assert_eq!(manager_user_unit_dir(&[]), None);
     }
 
+    /// Covers the case: install writes the unit where the manager reads it.
     #[test]
     fn install_writes_the_unit_where_the_manager_reads_it() {
         let dir = tempfile::tempdir().unwrap();
@@ -830,6 +864,7 @@ mod tests {
         assert_eq!(manifest.files, [unit_file]);
     }
 
+    /// Covers the case: install linux system unit golden.
     #[test]
     fn install_linux_system_unit_golden() {
         assert_eq!(
@@ -838,6 +873,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install linger via login1 p2p.
     #[test]
     fn install_linger_via_login1_p2p() {
         let dir = tempfile::tempdir().unwrap();
@@ -880,6 +916,7 @@ mod tests {
         ]));
     }
 
+    /// Covers the case: uninstall linux removes only the unit file of the manifest.
     #[test]
     fn uninstall_linux_removes_only_the_unit_file_of_the_manifest() {
         let dir = tempfile::tempdir().unwrap();
@@ -908,6 +945,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install linger denied continues with message.
     #[test]
     fn install_linger_denied_continues_with_message() {
         let dir = tempfile::tempdir().unwrap();
@@ -930,6 +968,7 @@ mod tests {
         assert!(report.notes[0].contains("service_not_running"));
     }
 
+    /// Covers the case: install again with another program restarts the unit.
     #[test]
     fn install_again_with_another_program_restarts_the_unit() {
         let dir = tempfile::tempdir().unwrap();
@@ -969,6 +1008,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install no user bus service error with fix.
     #[test]
     fn install_no_user_bus_service_error_with_fix() {
         let dir = tempfile::tempdir().unwrap();
@@ -996,6 +1036,7 @@ mod tests {
         assert_eq!(manifest.files.len(), 1);
     }
 
+    /// Covers the case: install system mode needs privilege and writes system unit.
     #[test]
     fn install_system_mode_needs_privilege_and_writes_system_unit() {
         let dir = tempfile::tempdir().unwrap();

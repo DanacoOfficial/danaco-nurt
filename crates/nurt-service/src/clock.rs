@@ -42,12 +42,14 @@ impl SystemClock {
 }
 
 impl Default for SystemClock {
+    /// Creates the default clock.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Clock for SystemClock {
+    /// Returns the current wall-clock time.
     fn now(&self) -> WallTime {
         let nanos = match SystemTime::now().duration_since(UNIX_EPOCH) {
             Ok(after) => i128::try_from(after.as_nanos()).unwrap_or(i128::MAX),
@@ -56,10 +58,12 @@ impl Clock for SystemClock {
         WallTime::from_unix_nanos(nanos)
     }
 
+    /// Returns the time elapsed on the monotonic clock.
     fn monotonic(&self) -> Duration {
         self.origin.elapsed()
     }
 
+    /// Returns the stamp of the wall and monotonic time.
     fn stamp(&self) -> ClockStamp {
         let elapsed = self.monotonic();
         ClockStamp {
@@ -70,6 +74,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Sleeps for the duration or until the cancellation.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         match cancel.wait_timeout(duration) {
             Some(reason) => Err(reason),
@@ -78,6 +83,7 @@ impl Clock for SystemClock {
     }
 }
 
+/// Reads the identifier of the current boot.
 #[cfg(target_os = "linux")]
 fn read_boot_id() -> String {
     std::fs::read_to_string(BOOT_ID_FILE)
@@ -85,6 +91,7 @@ fn read_boot_id() -> String {
         .unwrap_or_default()
 }
 
+/// Returns an empty boot identifier because the platform has none.
 #[cfg(not(target_os = "linux"))]
 fn read_boot_id() -> String {
     String::new()
@@ -94,6 +101,7 @@ fn read_boot_id() -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: sleep returns cancellation reason.
     #[test]
     fn sleep_returns_cancellation_reason() {
         let clock = SystemClock::new();
@@ -110,6 +118,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: wall time is after 2020 and monotonic grows.
     #[test]
     fn wall_time_is_after_2020_and_monotonic_grows() {
         let clock = SystemClock::default();

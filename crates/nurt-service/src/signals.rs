@@ -77,6 +77,7 @@ impl SignalGuard {
 }
 
 impl Drop for SignalGuard {
+    /// Restores the previous signal mask.
     fn drop(&mut self) {
         self.previous.thread_set_mask().ok();
     }

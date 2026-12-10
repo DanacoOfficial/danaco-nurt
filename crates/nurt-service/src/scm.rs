@@ -95,6 +95,7 @@ pub(crate) fn dispatch(setup: ServiceSetup, modules: Vec<Arc<dyn ServiceModule>>
     }
 }
 
+/// Creates the status of the service.
 fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     let controls_accepted = if state == ServiceState::Running {
         ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN
@@ -112,6 +113,7 @@ fn status(state: ServiceState, exit_code: ServiceExitCode) -> ServiceStatus {
     }
 }
 
+/// Runs the service under the control manager.
 fn service_main(_arguments: Vec<OsString>) {
     let Some((setup, modules)) = PENDING
         .lock()

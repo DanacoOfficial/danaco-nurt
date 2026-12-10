@@ -134,6 +134,7 @@ pub fn default_state_dir() -> std::io::Result<PathBuf> {
         .ok_or_else(|| missing("HOME is not set"))
 }
 
+/// Creates the error of a missing item.
 fn missing(message: &str) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::NotFound, message.to_owned())
 }
@@ -142,6 +143,7 @@ fn missing(message: &str) -> std::io::Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: files live in the configured state directory.
     #[test]
     fn files_live_in_the_configured_state_directory() {
         let mut config = Config::default();
@@ -167,6 +169,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: default state directory follows the system convention.
     #[test]
     fn default_state_directory_follows_the_system_convention() {
         let Ok(dir) = default_state_dir() else {
