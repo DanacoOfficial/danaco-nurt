@@ -41,6 +41,11 @@ their own version numbers, described in the specification.
   addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
   the `permission` and the `resource`, and `process.permission.has()` and
   `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
 - Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
   `type`, the `name` and the `size` of the key exchange of the handshake, `null`
   on a server socket and an empty object for a hybrid group; `renegotiate()`

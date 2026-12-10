@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::server::{Accepted, Acceptor};
@@ -37,6 +38,7 @@ use rustls::{
 };
 
 use crate::tls::context::{ContextData, suite_names};
+use crate::tls::key_log::LineLog;
 use crate::tls::verify::{SharedOutcome, VerifyFailure};
 
 /// The handshake completed.
@@ -93,6 +95,7 @@ pub(crate) struct Session {
     reported_handshake: bool,
     reported_close: bool,
     failure: Option<Failure>,
+    key_log: Option<Arc<LineLog>>,
 }
 
 fn snake(text: &str) -> String {
@@ -207,6 +210,7 @@ impl Session {
             reported_handshake: false,
             reported_close: false,
             failure: None,
+            key_log: None,
         }
     }
 
@@ -228,6 +232,19 @@ impl Session {
     /// Makes a server stop after the ClientHello that carries a server name.
     pub(crate) fn set_cert_callback(&mut self, enabled: bool) {
         self.cert_callback = enabled;
+    }
+
+    /// Keeps the key log of the handshake that starts after the call.
+    pub(crate) fn enable_key_log(&mut self) {
+        self.key_log.get_or_insert_with(Arc::default);
+    }
+
+    /// Takes the lines of the key log written since the last call.
+    pub(crate) fn take_key_log(&self) -> Vec<Vec<u8>> {
+        self.key_log
+            .as_ref()
+            .map(|log| log.take())
+            .unwrap_or_default()
     }
 
     /// Replaces the context after the ClientHello (`SNICallback`).
@@ -260,7 +277,7 @@ impl Session {
             .context
             .borrow()
             .client_config(&self.alpn, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -270,6 +287,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         let name = self
             .servername
             .as_deref()
@@ -368,7 +388,7 @@ impl Session {
             context
                 .borrow()
                 .server_config(&self.alpn, self.request_cert, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -378,6 +398,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         match accepted.into_connection(config) {
             Ok(connection) => {
                 let mut connection = Connection::Server(connection);
