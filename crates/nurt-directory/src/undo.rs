@@ -53,6 +53,7 @@ pub enum Undo {
 /// assert!(!handles("directory.find"));
 /// assert!(!handles("firewall.allow"));
 /// ```
+/// The example shows the use of `handles`.
 #[must_use]
 pub fn handles(kind: &str) -> bool {
     kind.starts_with("directory.") && kind != "directory.find"
@@ -60,6 +61,7 @@ pub fn handles(kind: &str) -> bool {
 
 const NOT_WRITABLE: &str = "a name of the change cannot be written in a program";
 
+/// Creates the undo of an irreversible change with the reason.
 fn irreversible(reason: &str) -> Undo {
     Undo::Irreversible(reason.to_owned())
 }
@@ -99,10 +101,12 @@ pub fn derive(kind: &str, changes: &[Change], markers: &[IrreversibleEntry]) -> 
     })
 }
 
+/// Returns the object of the change.
 fn object_of(change: &Change) -> Option<&str> {
     change.path.as_str().strip_prefix(TARGET_PREFIX)
 }
 
+/// Returns the programs that undo the created objects.
 fn created(changes: &[Change], parameters: &str) -> Result<Vec<String>, String> {
     let mut programs = Vec::new();
     for change in changes {
@@ -134,6 +138,7 @@ fn literal(value: &Value) -> Option<String> {
     }
 }
 
+/// Returns the programs that undo the modified objects.
 fn modified(changes: &[Change], parameters: &str) -> Result<Vec<String>, String> {
     let mut programs = Vec::new();
     for change in changes {
@@ -184,6 +189,7 @@ fn modified(changes: &[Change], parameters: &str) -> Result<Vec<String>, String>
     Ok(programs)
 }
 
+/// Returns the programs that undo the membership changes.
 fn membership(changes: &[Change], parameters: &str) -> Result<Vec<String>, String> {
     let mut groups: Vec<(String, &'static str, Vec<String>)> = Vec::new();
     for change in changes {
@@ -219,6 +225,7 @@ fn membership(changes: &[Change], parameters: &str) -> Result<Vec<String>, Strin
     Ok(programs)
 }
 
+/// Returns the programs that undo the account changes.
 fn account(changes: &[Change], parameters: &str) -> Result<Vec<String>, String> {
     let mut programs = Vec::new();
     for change in changes {
