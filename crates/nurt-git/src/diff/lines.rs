@@ -50,6 +50,7 @@ impl Algorithm {
         }
     }
 
+    /// Returns the engine of the algorithm.
     fn engine(self) -> Engine {
         match self {
             Self::Myers => Engine::Myers,
@@ -71,6 +72,7 @@ pub struct LineOptions {
 }
 
 impl Default for LineOptions {
+    /// Returns the default line options.
     fn default() -> Self {
         Self {
             algorithm: Algorithm::Myers,
@@ -131,6 +133,7 @@ pub(crate) fn changes(old: &[&[u8]], new: &[&[u8]], options: &LineOptions) -> Ve
     }
 }
 
+/// Computes the changes between the old and the new lines.
 fn compute(old: &[&[u8]], new: &[&[u8]], options: &LineOptions) -> Vec<Change> {
     let mut input: InternedInput<&[u8]> = InternedInput::default();
     input.update_before(old.iter().copied());
@@ -153,12 +156,14 @@ fn compute(old: &[&[u8]], new: &[&[u8]], options: &LineOptions) -> Vec<Change> {
 mod tests {
     use super::*;
 
+    /// Computes the changes between the old and the new text.
     fn run(old: &str, new: &str, options: &LineOptions) -> Vec<Change> {
         let old = split_lines(old.as_bytes());
         let new = split_lines(new.as_bytes());
         changes(&old, &new, options)
     }
 
+    /// Covers the case: reports replaced line.
     #[test]
     fn reports_replaced_line() {
         let found = run("a\nb\nc\n", "a\nB\nc\n", &LineOptions::default());
@@ -171,6 +176,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing final line feed is a change.
     #[test]
     fn missing_final_line_feed_is_a_change() {
         let found = run("a\nb", "a\nb\n", &LineOptions::default());
@@ -183,6 +189,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ignores whitespace only changes when asked.
     #[test]
     fn ignores_whitespace_only_changes_when_asked() {
         let options = LineOptions {
@@ -193,6 +200,7 @@ mod tests {
         assert_eq!(run("a\n", "b\n", &options).len(), 1);
     }
 
+    /// Covers the case: indentation heuristic places inserted block after closing line.
     #[test]
     fn indentation_heuristic_places_inserted_block_after_closing_line() {
         let old = "fn a() {\n    x\n}\n\nfn c() {\n    z\n}\n";
@@ -207,6 +215,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses configured algorithms.
     #[test]
     fn parses_configured_algorithms() {
         assert_eq!(
@@ -228,6 +237,7 @@ mod tests {
         assert_eq!(Algorithm::from_config("other"), None);
     }
 
+    /// Covers the case: classifies white space like git.
     #[test]
     fn classifies_white_space_like_git() {
         assert!(is_blank(b" \t\r\n"));

@@ -134,6 +134,7 @@ impl<'r> Worktree<'r> {
         Ok(Some(WorkFile { data, kind, stat }))
     }
 
+    /// Returns the entry kind of the file from its metadata and its tracked kind.
     fn file_kind(&self, metadata: &std::fs::Metadata, tracked: Option<EntryKind>) -> EntryKind {
         if !self.symlinks && tracked == Some(EntryKind::Link) {
             return EntryKind::Link;
@@ -244,11 +245,13 @@ fn native_name(part: &[u8]) -> PathBuf {
     PathBuf::from(std::ffi::OsStr::from_bytes(part))
 }
 
+/// Converts the path part into a native path.
 #[cfg(not(unix))]
 fn native_name(part: &[u8]) -> PathBuf {
     PathBuf::from(String::from_utf8_lossy(part).into_owned())
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(metadata: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -256,6 +259,7 @@ fn is_executable(metadata: &std::fs::Metadata) -> bool {
     metadata.permissions().mode() & OWNER_EXECUTE != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_metadata: &std::fs::Metadata) -> bool {
     false
@@ -423,6 +427,7 @@ pub(crate) fn line_counts(old: &[u8], new: &[u8]) -> Option<(u64, u64)> {
 mod tests {
     use super::*;
 
+    /// Covers the case: binary detection and line counts.
     #[test]
     fn binary_detection_and_line_counts() {
         assert!(is_binary(b"a\0b"));
@@ -431,6 +436,7 @@ mod tests {
         assert_eq!(line_counts(b"", b"\0"), None);
     }
 
+    /// Covers the case: entries are replaced and removed with all stages.
     #[test]
     fn entries_are_replaced_and_removed_with_all_stages() {
         let mut state = gix::index::State::new(gix::hash::Kind::Sha1);
@@ -470,6 +476,7 @@ mod tests {
         assert_eq!(index_paths(&state), vec![BString::from("b/c.txt")]);
     }
 
+    /// Covers the case: blob ids match git.
     #[test]
     fn blob_ids_match_git() {
         assert_eq!(

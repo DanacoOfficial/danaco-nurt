@@ -31,12 +31,14 @@ use super::worktree::{Node, Observation, native_path, observe_native};
 /// Device and inode of a directory; zero on systems without them.
 type DirKey = (u64, u64);
 
+/// Returns the identity key of the directory from its metadata.
 #[cfg(unix)]
 fn key_of(meta: &std::fs::Metadata) -> DirKey {
     use std::os::unix::fs::MetadataExt;
     (meta.dev(), meta.ino())
 }
 
+/// Returns the placeholder key on platforms without directory identity.
 #[cfg(not(unix))]
 fn key_of(_meta: &std::fs::Metadata) -> DirKey {
     (0, 0)
@@ -103,6 +105,7 @@ impl DirGuards {
     }
 }
 
+/// Builds the error that reports that the path changed during the operation.
 fn stale(path: &Path, what: &str) -> Error {
     Error::new(
         ErrorCode::Stale,

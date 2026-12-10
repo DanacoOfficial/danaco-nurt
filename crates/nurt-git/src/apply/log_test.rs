@@ -116,17 +116,20 @@ impl Snapshot {
     }
 }
 
+/// Returns the mode of the file from its metadata.
 #[cfg(unix)]
 fn mode_of(meta: &std::fs::Metadata) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     meta.permissions().mode() & 0o7777
 }
 
+/// Returns zero because the platform has no file modes.
 #[cfg(not(unix))]
 fn mode_of(_meta: &std::fs::Metadata) -> u32 {
     0
 }
 
+/// Sets the mode of the file.
 #[cfg(unix)]
 fn set_mode(path: &Path, mode: u32) {
     use std::os::unix::fs::PermissionsExt;
@@ -136,16 +139,19 @@ fn set_mode(path: &Path, mode: u32) {
 #[cfg(not(unix))]
 fn set_mode(_path: &Path, _mode: u32) {}
 
+/// Creates a symbolic link to the target.
 #[cfg(unix)]
 fn make_symlink(target: &Path, path: &Path) {
     std::os::unix::fs::symlink(target, path).expect("create link");
 }
 
+/// Creates a symbolic link to the target file.
 #[cfg(windows)]
 fn make_symlink(target: &Path, path: &Path) {
     std::os::windows::fs::symlink_file(target, path).expect("create link");
 }
 
+/// Removes the file, the link or the directory at the path.
 fn remove_any(path: &Path) {
     match std::fs::symlink_metadata(path) {
         Ok(meta) if meta.is_dir() => std::fs::remove_dir_all(path).expect("remove directory"),
@@ -163,6 +169,7 @@ pub fn tree_state(root: &Path) -> BTreeMap<PathBuf, Snapshot> {
     out
 }
 
+/// Collects the snapshots of the entries under the path into the map.
 fn collect(root: &Path, rela: &Path, out: &mut BTreeMap<PathBuf, Snapshot>) {
     let path = root.join(rela);
     if rela == Path::new(".git/objects") {
@@ -295,38 +302,45 @@ struct StagedFile {
 }
 
 impl Write for StagedFile {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for StagedFile {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl WriteHandle for StagedFile {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the file with the storage.
     fn sync(&mut self, _durability: Durability) -> FsResult<()> {
         self.file
             .sync_all()
             .map_err(|_| FsError::new(FsErrorKind::Io, "sync", Some(self.path.as_path())))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.file
             .set_len(length)
             .map_err(|_| FsError::new(FsErrorKind::Io, "set_length", Some(self.path.as_path())))
     }
 
+    /// Applies the extended metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         set_mode(self.path.as_path(), meta.basic.mode);
         Ok(MetaTransferReport {
@@ -344,11 +358,13 @@ pub struct RecordingTx<'j> {
     exempt: Vec<ExemptWrite>,
 }
 
+/// Builds the input and output error for the path.
 fn io(err: &std::io::Error, path: &Path) -> Error {
     Error::new(ErrorCode::Io, format!("{}: {err}", path.display()))
 }
 
 impl RecordingTx<'_> {
+    /// Validates the target specification against the path.
     fn validate(spec: &TargetSpec, path: &Path) -> Result<()> {
         let exists = std::fs::symlink_metadata(path).is_ok();
         match &spec.action {
@@ -371,6 +387,7 @@ impl RecordingTx<'_> {
         }
     }
 
+    /// Checks that the path matches the expectation.
     fn check_expect(path: &Path, expect: &Expect) -> Result<()> {
         let observation = observe_native(path)?;
         let matches = match expect {
@@ -434,6 +451,7 @@ impl RecordingTx<'_> {
         }
     }
 
+    /// Performs the target action on the path.
     fn perform(
         path: &Path,
         action: &TargetAction,
@@ -499,10 +517,12 @@ impl RecordingTx<'_> {
 }
 
 impl MutationTx for RecordingTx<'_> {
+    /// Returns the operation identifier when targets are declared.
     fn op(&self) -> Option<OpId> {
         (!self.declared.is_empty()).then_some(OpId(1))
     }
 
+    /// Preserves the content of the targets before they change.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         assert!(!self.changed, "preserve after the first change");
         let mut out = Vec::with_capacity(targets.len());
@@ -548,6 +568,7 @@ impl MutationTx for RecordingTx<'_> {
         Ok(out)
     }
 
+    /// Stages the write of the target and returns its handle.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         let position = usize::try_from(target.0).expect("target index");
         let declared = self
@@ -576,6 +597,7 @@ impl MutationTx for RecordingTx<'_> {
         Ok(Box::new(StagedFile { file, path }))
     }
 
+    /// Applies the mutation to the target.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         if self.failed {
             return Err(Error::new(
@@ -623,12 +645,14 @@ impl MutationTx for RecordingTx<'_> {
         })
     }
 
+    /// Accepts the external changes and reports no applied changes.
     fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         Ok(Vec::new())
     }
 
     fn mark_irreversible(&mut self, _marker: IrreversibleEntry) {}
 
+    /// Records the write that is exempt from the log.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.exempt.push(write);
     }
@@ -671,6 +695,7 @@ impl MutationTx for RecordingTx<'_> {
         })
     }
 
+    /// Rolls back the applied changes.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         let mut restored = Vec::new();
         for declared in self.declared.iter().rev() {

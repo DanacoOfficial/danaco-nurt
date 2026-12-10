@@ -168,6 +168,7 @@ fn observed_expect(path: &Path) -> Result<Expect> {
     }
 }
 
+/// Returns the apply kind that corresponds to the entry kind.
 fn apply_kind(kind: EntryKind) -> Option<ApplyKind> {
     match kind {
         EntryKind::Blob => Some(ApplyKind::File),
@@ -429,10 +430,12 @@ fn collapse_directories(
     Ok(())
 }
 
+/// Returns whether the path lies inside the directory.
 fn is_inside(path: &BString, dir: &BString) -> bool {
     path.starts_with(dir.as_slice()) && path.get(dir.len()) == Some(&b'/')
 }
 
+/// Returns whether the directory contains only the deleted files.
 fn only_deleted_files(dir: &Path, rela: &BString, deleted: &BTreeSet<BString>) -> Result<bool> {
     let read_error = |err: std::io::Error| repo_error(&format!("read `{}`", dir.display()), err);
     for entry in std::fs::read_dir(dir).map_err(read_error)? {
@@ -499,6 +502,7 @@ pub fn apply_restore(plan: &RestorePlan, tx: &mut dyn MutationTx) -> Result<()> 
     saved.apply_rest(tx)
 }
 
+/// Builds the index state that results from the restore plan.
 fn restored_index(
     repo: &gix::Repository,
     current: &gix::index::State,
@@ -532,6 +536,7 @@ fn restored_index(
     Ok(state)
 }
 
+/// Returns the index mode that corresponds to the entry kind.
 fn index_mode(kind: EntryKind) -> gix::index::entry::Mode {
     use gix::index::entry::Mode;
     match kind {
@@ -573,6 +578,7 @@ mod tests {
         log.commit(tx);
     }
 
+    /// Builds the restore request for the given paths.
     fn request(paths: &[&str], index: bool) -> RestoreRequest {
         RestoreRequest {
             checkpoint: "cp-1".into(),
@@ -581,6 +587,7 @@ mod tests {
         }
     }
 
+    /// Returns the last component of the path.
     fn last_name(path: &str) -> String {
         path.rsplit('/').next().unwrap_or_default().to_owned()
     }
@@ -715,6 +722,7 @@ mod tests {
         assert_eq!(fixture.state(), before);
     }
 
+    /// Returns the mode of the file in the fixture.
     #[cfg(unix)]
     fn mode(fixture: &Fixture, path: &str) -> u32 {
         use std::os::unix::fs::PermissionsExt;

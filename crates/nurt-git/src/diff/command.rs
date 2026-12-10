@@ -208,6 +208,7 @@ impl DiffRequest {
         Ok(())
     }
 
+    /// Returns whether the request uses the canonical layout.
     fn canonical_layout(&self) -> bool {
         self.context == CANONICAL_CONTEXT
             && !self.function_context
@@ -216,6 +217,7 @@ impl DiffRequest {
     }
 }
 
+/// Builds the error that reports an invalid context size.
 fn context_error(value: i64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -224,10 +226,12 @@ fn context_error(value: i64) -> Error {
     .with_problem("out_of_range")
 }
 
+/// Builds the error that reports a missing argument.
 fn missing(name: &str) -> Error {
     Error::new(ErrorCode::MissingParam, format!("`{name}` is required")).with_problem("missing")
 }
 
+/// Returns the path held by the value when it is a path or a text.
 fn path_value(value: &Value) -> Option<PathBuf> {
     match value {
         Value::Path(text) | Value::Text(text) => Some(PathBuf::from(text)),
@@ -236,6 +240,7 @@ fn path_value(value: &Value) -> Option<PathBuf> {
     }
 }
 
+/// Returns the strings held by the optional list value.
 fn list_value(value: Option<&Value>) -> Vec<String> {
     match value {
         Some(Value::List(items)) => items.iter().filter_map(text_of).collect(),
@@ -244,6 +249,7 @@ fn list_value(value: Option<&Value>) -> Vec<String> {
     }
 }
 
+/// Returns the text held by the value when it is a path or a text.
 fn text_of(value: &Value) -> Option<String> {
     match value {
         Value::Path(text) | Value::Text(text) | Value::Glob(text) => Some(text.clone()),
@@ -392,6 +398,7 @@ enum NewSide {
     Worktree,
 }
 
+/// Returns the old and the new side of the request.
 fn sides(repo: &gix::Repository, request: &DiffRequest) -> Result<(OldSide, NewSide), Error> {
     let from = request
         .from
@@ -471,6 +478,7 @@ struct Sides {
     worktree_data: HashMap<BString, Vec<u8>>,
 }
 
+/// Collects the contents of the old and the new side.
 fn collect_sides(
     reader: &mut Reader<'_>,
     old: OldSide,
@@ -523,6 +531,7 @@ fn collect_sides(
     })
 }
 
+/// Returns the file pairs of the sides.
 fn pairs_of(sides: &Sides) -> Vec<FilePair> {
     let paths: BTreeSet<&BString> = sides.old.keys().chain(sides.new.keys()).collect();
     paths
@@ -544,6 +553,7 @@ fn pairs_of(sides: &Sides) -> Vec<FilePair> {
         .collect()
 }
 
+/// Loads the content of the path of one side.
 fn load_side(
     reader: &mut Reader<'_>,
     data: &HashMap<BString, Vec<u8>>,
@@ -699,6 +709,7 @@ fn split_type_changes(pairs: Vec<FilePair>) -> Vec<FilePair> {
     out
 }
 
+/// Records a note when the driver of the path changes the output.
 fn note_driver(driver: &Driver, path: &BString, notes: &mut Vec<NotableEntry>) {
     if driver.textconv_skipped {
         let mut note = NotableEntry::new(Notable::FilterNotApplied);
@@ -756,6 +767,7 @@ fn symbol_lines(
     Ok(Some(first..last))
 }
 
+/// Builds the hunk records of the files.
 fn hunk_records(
     files: &[FileDiff],
     words: &[Option<String>],
@@ -823,6 +835,7 @@ fn header_record(file: &FileDiff) -> Record {
     hunk.to_record(false)
 }
 
+/// Builds the change record of the file.
 fn change_record(file: &FileDiff) -> Record {
     let pair = &file.pair;
     let action = match (&pair.old, &pair.new) {
@@ -886,6 +899,7 @@ pub fn is_generated(path: &BStr) -> bool {
 pub struct GitDiff;
 
 impl StageImpl for GitDiff {
+    /// Returns the descriptor of the diff stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.diff".to_owned(),
@@ -894,17 +908,20 @@ impl StageImpl for GitDiff {
         }
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo, Error> {
         DiffRequest::from_args(args)?.validate()?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitDiff {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -928,14 +945,17 @@ mod tests {
     use super::*;
     use crate::diff::fixture::Fixture;
 
+    /// Returns the execution context used by the tests.
     fn ctx() -> ExecCtx {
         crate::testutil::test_ctx()
     }
 
+    /// Builds the diff request for the fixture.
     fn request(fixture: &Fixture) -> DiffRequest {
         DiffRequest::new(fixture.root())
     }
 
+    /// Returns the strings of the field of the record.
     fn texts(record: &Record, field: &str) -> Vec<String> {
         match record.get(field) {
             Some(Value::List(items)) => items
@@ -949,6 +969,7 @@ mod tests {
         }
     }
 
+    /// Returns the text of the field of the record when it is set.
     fn text(record: &Record, field: &str) -> Option<String> {
         match record.get(field) {
             Some(Value::Text(text) | Value::Path(text) | Value::Enum(text)) => Some(text.clone()),
@@ -956,6 +977,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: validates parameter combinations.
     #[test]
     fn validates_parameter_combinations() {
         let mut bad = DiffRequest::new("/tmp");
@@ -983,6 +1005,7 @@ mod tests {
         assert_eq!(symbol.validate().unwrap_err().code(), ErrorCode::Arity);
     }
 
+    /// Covers the case: worktree difference has canonical identifiers.
     #[test]
     fn worktree_difference_has_canonical_identifiers() {
         let fixture = Fixture::new();
@@ -1004,6 +1027,7 @@ mod tests {
         assert!(text(record, "fingerprint").is_some_and(|value| value.len() == 6));
     }
 
+    /// Covers the case: staged and revision sides.
     #[test]
     fn staged_and_revision_sides() {
         let fixture = Fixture::new();
@@ -1047,6 +1071,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: paths select files and reject outside paths.
     #[test]
     fn paths_select_files_and_reject_outside_paths() {
         let fixture = Fixture::new();
@@ -1066,6 +1091,7 @@ mod tests {
         assert!(run_diff(&parent, &ctx()).is_err());
     }
 
+    /// Covers the case: reports unknown revision.
     #[test]
     fn reports_unknown_revision() {
         let fixture = Fixture::new();
@@ -1092,6 +1118,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: detects staged rename.
     #[test]
     fn detects_staged_rename() {
         let fixture = Fixture::new();
@@ -1128,6 +1155,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: word difference and whitespace options.
     #[test]
     fn word_difference_and_whitespace_options() {
         let fixture = Fixture::new();
@@ -1147,6 +1175,7 @@ mod tests {
         assert!(run_diff(&whitespace, &ctx()).unwrap().records.is_empty());
     }
 
+    /// Covers the case: symbol without code service falls back to function context.
     #[test]
     fn symbol_without_code_service_falls_back_to_function_context() {
         let fixture = Fixture::new();
@@ -1174,6 +1203,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: stat flags lock generated and binary files.
     #[test]
     fn stat_flags_lock_generated_and_binary_files() {
         let fixture = Fixture::new();
@@ -1213,6 +1243,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: canonical hunks ignore the inter hunk context of the configuration.
     #[test]
     fn canonical_hunks_ignore_the_inter_hunk_context_of_the_configuration() {
         use std::io::Write;
@@ -1242,6 +1273,7 @@ mod tests {
         assert_eq!(text(&joined.records[0], "id"), None);
     }
 
+    /// Covers the case: mode change yields record without lines.
     #[test]
     fn mode_change_yields_record_without_lines() {
         let fixture = Fixture::new();
@@ -1261,6 +1293,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: type change is a deletion and an addition.
     #[cfg(unix)]
     #[test]
     fn type_change_is_a_deletion_and_an_addition() {
@@ -1299,6 +1332,7 @@ mod tests {
     #[cfg(unix)]
     const NO_NEWLINE_LINE: &str = "\\ No newline at end of file";
 
+    /// Covers the case: matches glob patterns.
     #[test]
     fn matches_glob_patterns() {
         assert!(glob_match("*.lock".into(), "dir/bun.lock".into()));

@@ -324,6 +324,7 @@ impl Update<'_> {
         }
     }
 
+    /// Builds the result of the reference update.
     fn result(
         &self,
         old: Option<ObjectId>,
@@ -500,6 +501,7 @@ pub(crate) fn shallow_commits(content: &[u8]) -> HashSet<ObjectId> {
 mod tests {
     use super::*;
 
+    /// Covers the case: local names that are not reference names are refused.
     #[test]
     fn local_names_that_are_not_reference_names_are_refused() {
         checked_local("refs/remotes/origin/main").unwrap();
@@ -508,6 +510,7 @@ mod tests {
             assert_eq!(error.problem.as_deref(), Some("invalid_name"), "{name}");
         }
     }
+    /// Covers the case: reverse map inverts glob refspecs.
     #[test]
     fn reverse_map_inverts_glob_refspecs() {
         assert_eq!(
@@ -539,6 +542,7 @@ mod tests {
         assert_eq!(reverse_map("refs/heads/*", "refs/x", "refs/x"), None);
     }
 
+    /// Covers the case: unborn remote branches have no identifiers.
     #[test]
     fn unborn_remote_branches_have_no_identifiers() {
         let unborn = Ref::Unborn {

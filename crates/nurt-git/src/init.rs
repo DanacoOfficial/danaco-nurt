@@ -68,6 +68,7 @@ impl InitRequest {
     /// assert!(!request.bare);
     /// assert_eq!(request.initial_branch, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {

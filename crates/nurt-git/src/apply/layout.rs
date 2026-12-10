@@ -75,6 +75,7 @@ struct Layout {
 }
 
 impl Layout {
+    /// Returns the observation of the path in the working tree.
     fn observe(&self, worktree: &Worktree<'_>, path: &BStr) -> Result<Observation> {
         if ancestors(path).any(|dir| self.fresh.contains(dir)) {
             return Ok(Observation {
@@ -85,6 +86,7 @@ impl Layout {
         worktree.observe(path)
     }
 
+    /// Plans the removals of the paths that the changes delete.
     fn removals(&mut self, worktree: &Worktree<'_>, changes: &Changes) -> Result<()> {
         for path in &changes.removals {
             if changes.writes.contains_key(path)
@@ -112,6 +114,7 @@ impl Layout {
         Ok(())
     }
 
+    /// Plans the directories that the changes require.
     fn directories(&mut self, worktree: &Worktree<'_>, changes: &Changes) -> Result<()> {
         let needed: BTreeSet<&BStr> = changes
             .writes
@@ -135,6 +138,7 @@ impl Layout {
         Ok(())
     }
 
+    /// Plans the writes that the changes require.
     fn writes(&mut self, worktree: &Worktree<'_>, changes: &Changes) -> Result<()> {
         for (path, write) in &changes.writes {
             let observation = self.observe(worktree, path.as_bstr())?;
@@ -167,6 +171,7 @@ impl Layout {
         self.fresh.insert(dir.to_owned());
     }
 
+    /// Plans the removal of the directories that became empty.
     fn empty_directories(&mut self, worktree: &Worktree<'_>) -> Result<()> {
         let mut candidates: Vec<BString> = self
             .gone
@@ -188,6 +193,7 @@ impl Layout {
         Ok(())
     }
 
+    /// Returns whether the directory is empty after the planned removals.
     fn is_emptied(&self, worktree: &Worktree<'_>, dir: &BStr) -> Result<bool> {
         let native = worktree.path(dir)?;
         let Ok(reader) = std::fs::read_dir(&native) else {
@@ -235,6 +241,7 @@ impl Layout {
         Ok(())
     }
 
+    /// Converts the layout into the ordered plan entries.
     fn into_entries(self) -> Vec<PlanEntry> {
         let mut entries: Vec<PlanEntry> = self.deletes.into_values().collect();
         entries.extend(self.rmdirs);
@@ -257,6 +264,7 @@ fn has_symlink_leading_path(worktree: &Worktree<'_>, path: &BStr) -> Result<bool
     Ok(false)
 }
 
+/// Returns the entry action for the write on the given node.
 fn write_action(worktree: &Worktree<'_>, write: &Write, node: Node) -> Option<EntryAction> {
     let link = write.kind == EntryKind::Symlink && worktree.caps.symlink;
     Some(match (write.kind, node) {
@@ -274,6 +282,7 @@ fn write_action(worktree: &Worktree<'_>, write: &Write, node: Node) -> Option<En
     })
 }
 
+/// Creates the plan entry with the given path, action and expectation.
 fn entry(
     path: &BString,
     action: EntryAction,

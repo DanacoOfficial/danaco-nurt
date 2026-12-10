@@ -125,6 +125,7 @@ impl CreatePlan {
         self.excluded
     }
 
+    /// Returns the path of the file that stores the reference.
     pub(crate) fn reference_file(&self) -> PathBuf {
         ref_path(&self.common_dir, &self.reference)
     }
@@ -481,6 +482,7 @@ pub(crate) fn read_commit(
     })
 }
 
+/// Builds the checkpoint description from the stored reference.
 fn describe(repo: &gix::Repository, found: &CheckpointRef) -> Result<GitCheckpoint> {
     let commit = read_commit(repo, found)?;
     let files = support::flatten_tree(repo, commit.tree)?.len() as u64;
@@ -495,6 +497,7 @@ fn describe(repo: &gix::Repository, found: &CheckpointRef) -> Result<GitCheckpoi
     })
 }
 
+/// Parses the checkpoint number from its identifier.
 fn parse_id(id: &str) -> Option<u64> {
     let digits = id.strip_prefix(ID_PREFIX)?;
     if digits.is_empty() || digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -503,6 +506,7 @@ fn parse_id(id: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// Parses the object identifier from the text, or none for the empty value.
 fn parse_oid(text: &str) -> Option<ObjectId> {
     if text == NONE_VALUE {
         return None;
@@ -510,6 +514,7 @@ fn parse_oid(text: &str) -> Option<ObjectId> {
     ObjectId::from_hex(text.as_bytes()).ok()
 }
 
+/// Parses the metadata lines of the message into a map.
 fn parse_metadata(message: &str) -> BTreeMap<String, String> {
     message
         .lines()
@@ -519,16 +524,19 @@ fn parse_metadata(message: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// Returns the label of the checkpoint from the message.
 fn label_of(message: &str, id: &str) -> String {
     let subject = message.lines().next().unwrap_or_default();
     let own = format!("{SUBJECT_PREFIX}{id}: ");
     subject.strip_prefix(&own).unwrap_or(subject).to_owned()
 }
 
+/// Returns the trimmed first line of the text.
 fn first_line(text: &str) -> &str {
     text.lines().next().unwrap_or_default().trim()
 }
 
+/// Builds the message of the checkpoint commit from its identifier, label and metadata.
 fn checkpoint_message(
     id: &str,
     label: &str,
@@ -596,6 +604,7 @@ fn check_expected(args: &BoundArgs, repo_path: &Path) -> Result<()> {
     check_expected_state(expected.as_deref(), &state_token(repo_path)?, repo_path)
 }
 
+/// Writes the commit with the given tree and parents and returns its identifier.
 fn write_commit(
     repo: &gix::Repository,
     tree: ObjectId,
@@ -617,6 +626,7 @@ fn write_commit(
         .map_err(|err| repo_error("write the checkpoint commit", err))
 }
 
+/// Returns the name of the current branch when the head is attached.
 pub(crate) fn current_branch(repo: &gix::Repository) -> Option<String> {
     repo.head_name()
         .ok()
@@ -624,6 +634,7 @@ pub(crate) fn current_branch(repo: &gix::Repository) -> Option<String> {
         .map(|name| name.shorten().to_str_lossy().into_owned())
 }
 
+/// Returns the number of the next checkpoint.
 fn next_number(repo: &gix::Repository) -> Result<u64> {
     Ok(checkpoint_refs(repo)?
         .iter()
@@ -633,10 +644,12 @@ fn next_number(repo: &gix::Repository) -> Result<u64> {
         + 1)
 }
 
+/// Converts the seconds since the Unix epoch into an instant.
 fn instant(seconds: i64) -> Instant {
     Instant::from_unix_nanos(seconds.saturating_mul(NANOSECONDS_PER_SECOND))
 }
 
+/// Returns the path of the reference file in the common directory.
 fn ref_path(common_dir: &Path, reference: &str) -> PathBuf {
     let mut path = common_dir.to_path_buf();
     for part in reference.split('/') {
@@ -702,6 +715,7 @@ enum Planned {
 }
 
 impl StageImpl for CheckpointCommand {
+    /// Returns the descriptor of the checkpoint stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -710,16 +724,19 @@ impl StageImpl for CheckpointCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CheckpointCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -740,6 +757,7 @@ impl ReadStage for CheckpointCommand {
 }
 
 impl EffectStage for CheckpointCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -816,6 +834,7 @@ impl EffectStage for CheckpointCommand {
         }
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -861,6 +880,7 @@ impl EffectStage for CheckpointCommand {
     }
 }
 
+/// Builds the effect record of the checkpoint operation.
 fn effect_record(
     repo_path: &Path,
     state: GitEffectState,
@@ -905,6 +925,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an argument of the wrong type.
     fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
         Error::new(
             ErrorCode::Type,
@@ -1076,6 +1097,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Returns the identifier of the single checkpoint selected by the arguments.
     fn single_checkpoint(args: &BoundArgs, repo: &Path) -> Result<String> {
         let mut ids = checkpoint_ids(args, repo)?;
         match ids.len() {
@@ -1094,6 +1116,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an unsupported option.
     fn unsupported_option(name: &str) -> Error {
         Error::new(
             ErrorCode::GitUnsupported,
@@ -1110,6 +1133,7 @@ mod tests {
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
 
+    /// Builds the bound arguments from the given pairs.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         for (name, value) in pairs {
@@ -1118,6 +1142,7 @@ mod tests {
         args
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
@@ -1261,6 +1286,7 @@ mod tests {
         assert!(none.references().is_empty());
     }
 
+    /// Covers the case: delete rejects missing conflicting and unknown selection.
     #[test]
     fn delete_rejects_missing_conflicting_and_unknown_selection() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1431,6 +1457,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitUnsupported);
     }
 
+    /// Returns the records of the stage output.
     fn records_of(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             nurt_contracts::stage::StageData::Records(stream) => {
@@ -1440,6 +1467,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: identifiers and messages round trip.
     #[test]
     fn identifiers_and_messages_round_trip() {
         assert_eq!(parse_id("cp-12"), Some(12));
@@ -1560,6 +1588,7 @@ mod tests {
         assert_eq!(plan.changes.len(), 1);
     }
 
+    /// Covers the case: create rejects exclude pattern with line break.
     #[test]
     fn create_rejects_exclude_pattern_with_line_break() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);

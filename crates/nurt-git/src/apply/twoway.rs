@@ -141,6 +141,7 @@ enum Decision {
     Reject,
 }
 
+/// Decides how the two-way merge handles the path.
 fn decide(
     ctx: &ApplyContext<'_>,
     worktree: &mut Worktree<'_>,

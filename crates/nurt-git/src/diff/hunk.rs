@@ -157,6 +157,7 @@ impl Hunk {
     /// hunk.lines = vec![HunkLine { kind: LineKind::Added, text: "x".into() }];
     /// assert_eq!(hunk.fingerprint().len(), 6);
     /// ```
+    /// The example shows the use of `fingerprint`.
     #[must_use]
     pub fn fingerprint(&self) -> String {
         let mut hasher = Sha256::new();
@@ -273,6 +274,7 @@ fn raw_bytes(path: &BString) -> Option<Bytes> {
     path.to_str().is_err().then(|| Bytes::new(path.to_vec()))
 }
 
+/// Converts the moved block into the moved record.
 fn moved_record(block: &MovedBlock) -> MovedRecord {
     MovedRecord {
         from_path: Path::from(block.from_path.to_str_lossy().into_owned()),
@@ -283,6 +285,7 @@ fn moved_record(block: &MovedBlock) -> MovedRecord {
     }
 }
 
+/// Formats the start and the length of a hunk range as text.
 fn range_text(start: u32, len: u32) -> String {
     if len == 1 {
         start.to_string()
@@ -303,6 +306,7 @@ pub struct Layout {
 }
 
 impl Default for Layout {
+    /// Returns the default hunk options.
     fn default() -> Self {
         Self {
             context: CANONICAL_CONTEXT,
@@ -375,6 +379,7 @@ impl<'a> TextDiff<'a> {
             .collect()
     }
 
+    /// Splits the changes into groups that form the hunks.
     fn groups(&self, layout: &Layout, funcs: &FuncMatcher) -> Vec<Group> {
         let mut groups = Vec::new();
         let mut index = 0;
@@ -396,6 +401,7 @@ impl<'a> TextDiff<'a> {
         self.new.get(index).copied().unwrap_or_default()
     }
 
+    /// Builds the group that starts at the given change.
     fn group_from(&self, first: usize, layout: &Layout, funcs: &FuncMatcher) -> Group {
         let context = layout.context as usize;
         let join = 2 * context + layout.inter_hunk_context as usize;
@@ -431,6 +437,7 @@ impl<'a> TextDiff<'a> {
         }
     }
 
+    /// Returns the position of the last change of the group.
     fn group_end(
         &self,
         mut last: usize,
@@ -468,6 +475,7 @@ impl<'a> TextDiff<'a> {
         }
     }
 
+    /// Returns the start of the function that contains the change.
     fn function_start(&self, head: &Change, funcs: &FuncMatcher) -> Option<usize> {
         let mut probe = head.old.start;
         if probe >= self.old.len() {
@@ -492,6 +500,7 @@ impl<'a> TextDiff<'a> {
         Some(start)
     }
 
+    /// Returns the end of the function that starts at the given position.
     fn function_end(&self, from: usize, funcs: &FuncMatcher) -> usize {
         let found = (from..self.old.len()).find(|&index| funcs.is_function(self.old_line(index)));
         match found {
@@ -505,6 +514,7 @@ impl<'a> TextDiff<'a> {
         }
     }
 
+    /// Builds the hunk of the group.
     fn emit(&self, path: &BString, index: usize, group: &Group, funcs: &FuncMatcher) -> Hunk {
         let mut lines = Vec::new();
         let mut new_pos = group.new.start;
@@ -558,6 +568,7 @@ struct Group {
     new: Range<usize>,
 }
 
+/// Converts the number into a 32-bit number, saturating at the maximum.
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
@@ -572,6 +583,7 @@ fn header_start(start: usize, len: usize) -> u32 {
     }
 }
 
+/// Appends the line of the given kind to the hunk lines.
 fn push_line(lines: &mut Vec<HunkLine>, kind: LineKind, line: &[u8]) {
     let body = line_body(line);
     lines.push(HunkLine {
@@ -591,6 +603,7 @@ mod tests {
     use super::*;
     use crate::diff::text_hunks;
 
+    /// Covers the case: deleting every line writes an empty new range.
     #[test]
     fn deleting_every_line_writes_an_empty_new_range() {
         let hunks = text_hunks("f", b"a\nb\n", b"");
@@ -598,6 +611,7 @@ mod tests {
         assert_eq!(hunks[0].counts(), (0, 2));
     }
 
+    /// Covers the case: adding to an empty file writes an empty old range.
     #[test]
     fn adding_to_an_empty_file_writes_an_empty_old_range() {
         let hunks = text_hunks("f", b"", b"a\n");
@@ -605,6 +619,7 @@ mod tests {
         assert_eq!(hunks[0].counts(), (1, 0));
     }
 
+    /// Covers the case: a missing final line feed adds a marker row.
     #[test]
     fn a_missing_final_line_feed_adds_a_marker_row() {
         let with = text_hunks("f", b"a\nb\n", b"a\nc\n");
@@ -616,6 +631,7 @@ mod tests {
         assert_eq!(without[0].counts(), (1, 1));
     }
 
+    /// Covers the case: carriage returns stay in the text of a line.
     #[test]
     fn carriage_returns_stay_in_the_text_of_a_line() {
         let hunks = text_hunks("f", b"a\r\nb\r\n", b"a\r\nc\r\n");
@@ -633,6 +649,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: retains only changes that touch the given new lines.
     #[test]
     fn retains_only_changes_that_touch_the_given_new_lines() {
         let old = b"a\nb\nc\nd\ne\n";
@@ -646,6 +663,7 @@ mod tests {
         assert!(diff.is_empty());
     }
 
+    /// Covers the case: header text names the function line above the hunk.
     #[test]
     fn header_text_names_the_function_line_above_the_hunk() {
         let old: String = ["fn one() {\n"]

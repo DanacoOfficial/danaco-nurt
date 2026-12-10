@@ -113,6 +113,7 @@ impl FetchRequest {
     /// assert!(request.refspecs.is_empty());
     /// assert_eq!(request.prune, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(remote: impl Into<String>) -> Self {
         Self {

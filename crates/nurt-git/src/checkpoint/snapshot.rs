@@ -116,6 +116,7 @@ struct TrackedOptions {
     stat: gix::index::entry::stat::Options,
 }
 
+/// Records the tracked entry of the index in the snapshot.
 fn record_tracked(
     root: &Path,
     index: &gix::index::State,
@@ -159,6 +160,7 @@ fn record_tracked(
     )
 }
 
+/// Hashes the file and returns its object identifier.
 fn hash_file(
     file: &Path,
     path: &BStr,
@@ -208,6 +210,7 @@ fn hash_file(
     Ok(Some((kind, id)))
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(metadata: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -215,6 +218,7 @@ fn is_executable(metadata: &std::fs::Metadata) -> bool {
     metadata.permissions().mode() & OWNER_EXECUTE != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_metadata: &std::fs::Metadata) -> bool {
     false
@@ -227,6 +231,7 @@ struct BlobHasher<'repo> {
 }
 
 impl BlobHasher<'_> {
+    /// Stores the content as a blob and returns its identifier.
     fn blob(&mut self, content: &[u8]) -> Result<ObjectId> {
         match self.blobs {
             Blobs::Write => {
@@ -314,6 +319,7 @@ pub(crate) fn ignored_paths(
     Ok(out)
 }
 
+/// Collects the files below the directory.
 fn files_below(dir: &Path, rela: &BString, out: &mut Vec<BString>) -> Result<()> {
     let read_error = |err: std::io::Error| repo_error(&format!("read `{}`", dir.display()), err);
     for item in std::fs::read_dir(dir).map_err(read_error)? {
@@ -355,6 +361,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns whether a file created with the mode is executable.
     #[allow(clippy::unwrap_used, reason = "test helper")]
     fn executable_with_mode(mode: u32) -> bool {
         let dir = tempfile::tempdir().unwrap();
@@ -364,6 +371,7 @@ mod tests {
         is_executable(&std::fs::symlink_metadata(&file).unwrap())
     }
 
+    /// Covers the case: only the owner execute bit makes a file executable.
     #[test]
     fn only_the_owner_execute_bit_makes_a_file_executable() {
         assert!(executable_with_mode(0o755));
