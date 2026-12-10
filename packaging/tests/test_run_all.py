@@ -2,14 +2,14 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 #
-# Module:           packaging/tests/test_full_check.py
-# Responsibility:   Tests of tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
+# Module:           packaging/tests/test_run_all.py
+# Responsibility:   Tests of tests/run-all.sh and tools/release/full-check.sh: the list of steps, the coverage of the workflows of the bindings, the arguments, the log files, the summary and the exit code.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.9, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
-"""Tests of the full check of a release branch, tools/release/full-check.sh.
+"""Tests of the steps of the check of the repository, tests/run-all.sh, and of the full check, tools/release/full-check.sh.
 
 The tests run the script with a stand-in for cargo that records its arguments
 and fails on demand, so that the steps, the logs, the summary and the exit code
@@ -17,6 +17,7 @@ are checked without a build. The step that scans the repository for generated
 files reads files only and runs on the repository itself.
 """
 
+import json
 import os
 import re
 import shutil
@@ -29,7 +30,8 @@ from pathlib import Path
 import packaging_support as support
 
 ROOT = support.PACKAGING.parent
-SCRIPT = ROOT / "tools" / "release" / "full-check.sh"
+SCRIPT = ROOT / "tests" / "run-all.sh"
+FULL_CHECK = ROOT / "tools" / "release" / "full-check.sh"
 WORKFLOWS = ROOT / ".github" / "workflows"
 
 REQUIRED_STEPS = (
@@ -47,7 +49,6 @@ REQUIRED_STEPS = (
     "hygiene-content",
     "hygiene-style",
     "hygiene-headers",
-    "commits",
     "shell-scripts",
     "actionlint",
     "release-tests",
@@ -55,10 +56,19 @@ REQUIRED_STEPS = (
 
 # Tools that the script itself needs; the tests give it these and nothing else
 # when a step must find a tool missing.
-SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "sha256sum")
+SCRIPT_TOOLS = ("bash", "env", "dirname", "sed", "tr", "ls", "date", "mkdir", "cat", "rm", "uname", "grep", "head", "tail", "sha256sum", "python3", "git", "stat", "seq", "tee", "cut", "sort", "uniq", "wc", "awk")
 
 CARGO = """#!/bin/bash
 echo "cargo $*" >> "$STUB_LOG"
+if [ "$1" = machete ]; then
+  echo "nurt-doc -- ./crates/nurt-doc/Cargo.toml:"
+  for index in $(seq 1 "${STUB_UNUSED:-0}"); do printf '\\tunused%s\\n' "$index"; done
+  exit 0
+fi
+if [ "$1" = tree ]; then
+  for index in $(seq 1 "${STUB_DUPLICATES:-0}"); do printf 'package%s v1.0.0\\npackage%s v2.0.0\\n' "$index" "$index"; done
+  exit 0
+fi
 if [ -n "${STUB_CARGO_FAIL_WORD:-}" ]; then
   case " $* " in *" $STUB_CARGO_FAIL_WORD "*) echo "stub failure" >&2; exit 1 ;; esac
 fi
@@ -90,18 +100,19 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_commands_of_the_continuous_integration_are_run(self):
         for command in (
             "cargo fmt --all --check",
-            "cargo clippy --workspace --all-targets --locked -- -D warnings",
-            "cargo build --workspace --all-targets --locked",
-            "cargo test --workspace --locked --no-fail-fast",
-            "cargo test --workspace --doc --locked",
+            'cargo clippy "${packages[@]}" --all-targets --locked -- -D warnings',
+            'cargo build "${packages[@]}" --all-targets --locked',
+            "cargo nextest run --workspace --locked --no-fail-fast --no-tests=fail",
+            'cargo nextest run "${packages[@]}" --locked --no-fail-fast --no-tests=pass',
+            'cargo test "${library_packages[@]}" --doc --locked',
             "cargo test -p nurt-files --features differential --locked --no-fail-fast --test 'differential_*'",
-            'RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked',
+            'RUSTDOCFLAGS="-D warnings" cargo doc "${packages[@]}" --no-deps --locked',
             "cargo deny --locked check bans licenses sources",
             "cargo deny --locked check advisories",
-            "bash tools/ci/repo-hygiene.sh --only content",
-            "bash tools/ci/repo-hygiene.sh --only style",
-            "bash tools/ci/repo-hygiene.sh --only headers",
-            'bash tools/ci/check-commits.sh "$base..HEAD"',
+            'bash tools/ci/repo-hygiene.sh --only "$group"',
+            "run_hygiene content",
+            "run_hygiene style",
+            "run_hygiene headers",
         ):
             with self.subTest(command=command):
                 self.assertIn(command, self.text)
@@ -175,8 +186,61 @@ class ScriptTextTest(unittest.TestCase):
     def test_the_usage_names_the_options(self):
         done = subprocess.run(["bash", str(SCRIPT), "--help"], capture_output=True, text=True, check=False)
         self.assertEqual(done.returncode, 2)
-        for text in ("--out", "--base", "--only", "--skip", "--allow-dirty", "--list"):
+        for text in ("--out", "--base", "--only", "--skip", "--scope", "--allow-dirty", "--keep-logs", "--list"):
             self.assertIn(text, done.stderr)
+
+
+class FullCheckTest(unittest.TestCase):
+    """The full check is one call of danaco-git-test with the scope release."""
+
+    def test_the_script_is_valid_bash_and_executable(self):
+        done = subprocess.run(["bash", "-n", str(FULL_CHECK)], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertTrue(FULL_CHECK.stat().st_mode & stat.S_IXUSR)
+
+    def test_the_script_calls_the_program_with_the_scope_release(self):
+        text = FULL_CHECK.read_text(encoding="utf-8")
+        self.assertIn('tools/verify/verify.py" --scope release --mode block', text)
+
+    def test_the_check_names_the_platforms_of_the_release(self):
+        configuration = json.loads((ROOT / ".github" / "git-test.json").read_text(encoding="utf-8"))
+        self.assertEqual(configuration["platforms"], ["linux", "windows-x64", "windows-arm64"])
+
+    def test_the_budgets_of_the_levels_are_those_of_the_cycle(self):
+        code = (
+            "import sys, os; sys.path.insert(0, sys.argv[1]); import verify; verify.set_budgets(); "
+            "print(*[os.environ[f'DANACO_CODE_MCP_GIT_TEST_BUDGET_{name}_SECONDS'] for name in ('PRE_COMMIT', 'PRE_PUSH', 'FULL', 'RELEASE')])"
+        )
+        environment = {key: value for key, value in os.environ.items() if "BUDGET" not in key}
+        done = subprocess.run(
+            ["python3", "-I", "-c", code, str(ROOT / "tools" / "verify")],
+            capture_output=True, text=True, check=True, env=environment,
+        )
+        self.assertEqual(done.stdout.split(), ["30", "300", "900", "1800"])
+
+    def test_a_budget_that_the_caller_set_is_kept(self):
+        code = (
+            "import sys, os; sys.path.insert(0, sys.argv[1]); import verify; verify.set_budgets(); "
+            "print(os.environ['DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS'])"
+        )
+        environment = dict(os.environ, DANACO_CODE_MCP_GIT_TEST_BUDGET_RELEASE_SECONDS="60")
+        done = subprocess.run(
+            ["python3", "-I", "-c", code, str(ROOT / "tools" / "verify")],
+            capture_output=True, text=True, check=True, env=environment,
+        )
+        self.assertEqual(done.stdout.strip(), "60")
+
+    def test_the_scope_of_the_program_reaches_the_script_of_the_steps(self):
+        done = subprocess.run(
+            ["python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import verify; print(verify.check_scope(sys.argv[2:]))", str(ROOT / "tools" / "verify"), "--level", "pre-push"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(done.stdout.strip(), "changed")
+        done = subprocess.run(
+            ["python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import verify; print(verify.check_scope(sys.argv[2:]))", str(ROOT / "tools" / "verify"), "--scope", "release"],
+            capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(done.stdout.strip(), "full")
 
 
 class GeneratedFilesTest(unittest.TestCase):
@@ -208,6 +272,9 @@ class RunTest(unittest.TestCase):
         cargo = self.bin / "cargo"
         cargo.write_text(CARGO, encoding="utf-8")
         cargo.chmod(cargo.stat().st_mode | stat.S_IXUSR)
+        machete = self.bin / "cargo-machete"
+        machete.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
+        machete.chmod(machete.stat().st_mode | stat.S_IXUSR)
         self.log = self.dir / "stub.log"
         self.log.write_text("")
         self.out = self.dir / "out"
@@ -216,7 +283,7 @@ class RunTest(unittest.TestCase):
         env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir)}
         env.update({key: str(value) for key, value in extra.items()})
         return subprocess.run(
-            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), *arguments],
+            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--keep-logs", *arguments],
             capture_output=True,
             text=True,
             check=False,
@@ -247,6 +314,55 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", (self.out / "fmt.log").read_text())
         self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "1")
 
+    def test_the_logs_are_printed_in_the_summary_and_removed_without_keep_logs(self):
+        env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "STUB_CARGO_FAIL_WORD": "fmt"}
+        done = subprocess.run(
+            [shutil.which("bash"), str(SCRIPT), "--out", str(self.out), "--only", "fmt"],
+            capture_output=True, text=True, check=False, env=env,
+        )
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertIn("last lines of the log of fmt", done.stdout)
+        self.assertIn("stub failure", done.stdout)
+        self.assertFalse(self.out.exists())
+
+    def test_a_step_that_passed_for_the_tree_is_not_run_again(self):
+        results = self.dir / "results"
+        first = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(first.returncode, 0, first.stdout + first.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        shutil.rmtree(self.out)
+        second = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(second.returncode, 0, second.stdout + second.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 1)
+        self.assertIn("cached", self.summary()["fmt"][1])
+        shutil.rmtree(self.out)
+        third = self.run_script("--only", "fmt", "--no-cache", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
+    def test_a_failed_step_is_not_cached(self):
+        results = self.dir / "results"
+        self.run_script("--only", "fmt", STUB_CARGO_FAIL_WORD="fmt", NURT_CHECK_RESULTS_DIR=results)
+        shutil.rmtree(self.out)
+        again = self.run_script("--only", "fmt", NURT_CHECK_RESULTS_DIR=results)
+        self.assertEqual(again.returncode, 0, again.stdout + again.stderr)
+        self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
+    def test_the_unused_dependencies_may_not_exceed_the_limit(self):
+        passing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=16)
+        self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
+        shutil.rmtree(self.out)
+        failing = self.run_script("--only", "unused-dependencies", "--no-cache", STUB_UNUSED=17)
+        self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
+        self.assertEqual(self.summary()["unused-dependencies"][0], "FAIL")
+
+    def test_the_packages_in_two_versions_may_not_exceed_the_limit(self):
+        passing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=50)
+        self.assertEqual(passing.returncode, 0, passing.stdout + passing.stderr)
+        shutil.rmtree(self.out)
+        failing = self.run_script("--only", "duplicate-dependencies", "--no-cache", STUB_DUPLICATES=51)
+        self.assertEqual(failing.returncode, 1, failing.stdout + failing.stderr)
+
     def test_a_missing_tool_skips_the_step_with_the_tool_in_the_reason(self):
         done = self.run_script("--only", "actionlint")
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
@@ -258,17 +374,6 @@ class RunTest(unittest.TestCase):
         done = self.run_script("--skip", ",".join(step for step in listed_steps() if step not in ("fmt", "doctest")))
         self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
         self.assertEqual(sorted(self.summary()), ["doctest", "fmt"])
-
-    def test_a_missing_base_fails_the_step_commits(self):
-        done = subprocess.run(
-            ["bash", str(SCRIPT), "--only", "commits", "--base", "no-such-ref-for-the-test", "--out", str(self.out)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
-        self.assertEqual(self.summary()["commits"][0], "FAIL")
-        self.assertIn("does not exist", (self.out / "commits.log").read_text())
 
     def test_an_unknown_step_is_a_usage_error(self):
         done = self.run_script("--only", "no-such-step")

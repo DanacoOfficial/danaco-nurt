@@ -65,7 +65,7 @@ set -euo pipefail
 #
 #   tools/release/build-release.sh <version> <output-dir>
 #       [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>]
-#       [--no-windows] [--no-setup]
+#       [--release] [--no-windows] [--no-setup] [--keep-output] [--preflight]
 #
 #   --sign         sign checksums.txt with the key <key-id> of the GnuPG home
 #                  <gnupg-home> (checksums.txt.asc) and verify the signature
@@ -73,15 +73,35 @@ set -euo pipefail
 #                  after it is built with Authenticode (osslsigncode), using
 #                  the PKCS#12 file <p12-file> and the password that the file
 #                  <password-file> holds
+#   --release      build a release and sign it with the signing configuration of
+#                  the account, so that no key is named in the command: the file
+#                  $NURT_RELEASE_SIGNING_CONFIG, default
+#                  ~/.config/danaco-nurt/release-signing.conf, holds lines KEY=VALUE
+#                  (paths and identifiers, never the content of a key):
+#                  GNUPGHOME and SIGNING_KEY_ID (checksums.txt.asc), CODESIGN_P12 and
+#                  CODESIGN_PASSWORD_FILE (Authenticode); a pair is used when it is
+#                  complete, and --sign and --codesign given in the same command
+#                  replace the pair of the file
+#   --preflight    check the toolchain, the tools and the signing options and end
+#                  without building anything; the release command runs it first
 #   --no-windows   skip the Windows targets (and so the setup wizards); not
 #                  allowed with --sign or --codesign
 #   --no-setup     build the Windows archives but not the setup wizards
+#   --keep-output  keep the output directory; without it the script prints the
+#                  summary (the time of every step, the artifacts with their
+#                  sizes and the checksums, the step that failed) and then
+#                  removes the output directory, also after an error or an
+#                  interrupt; the release command keeps the directory until the
+#                  artifacts are published
 #
 # Environment (all optional):
 #
 #   NURT_RELEASE_MUSL   auto (default), 1 or 0: build the musl target of x86_64
 #                       (build mode, auto: when the target is installed; a
 #                       release always builds it and rejects 0)
+#   NURT_RELEASE_PARALLEL  auto (default) or 1: build the targets at the same time
+#                       (the Linux targets one process each, the Windows targets
+#                       one after another); 0: one after another
 #   NURT_RELEASE_AARCH64  auto (default), 1 or 0: build the aarch64 Linux
 #                       targets (glibc and musl); build mode, auto: needs both
 #                       installed targets and zig; a release always builds
@@ -102,6 +122,9 @@ set -euo pipefail
 #                       when unset
 #   CARGO_TARGET_DIR    build directory; the target directory of the workspace
 #                       when unset
+#   NURT_MIN_FREE_GIB, NURT_TARGET_LIMIT_GIB  least free space of the disk
+#                       before the build and size limit of the build directory
+#                       in GiB (150 each); see tools/release/cycle-lib.sh
 #
 # The output directory receives the archives, the setup wizards, checksums.txt
 # and, with --sign, checksums.txt.asc. The directory must not exist or must be
@@ -120,13 +143,23 @@ WINDOWS=x86_64-pc-windows-msvc
 WINDOWS_ARM=aarch64-pc-windows-msvc
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+cycle_name=build-release
+# shellcheck source=tools/release/cycle-lib.sh
+. "$root/tools/release/cycle-lib.sh"
 
 usage() {
   sed -n '/^# Usage:/,/^# The output/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
-log() { printf '[build-release] %s\n' "$*" >&2; }
+# Every message is a step of the run; the summary lists the steps with their times.
+step_log=()
+current_step="start"
+log() {
+  printf '[build-release] %s\n' "$*" >&2
+  current_step="$*"
+  step_log+=("$SECONDS|$*")
+}
 die() { printf '[build-release] error: %s\n' "$*" >&2; exit 1; }
 
 version=""
@@ -136,6 +169,9 @@ gnupg_home=""
 key_id=""
 windows=1
 setup=1
+keep_output=0
+use_config=0
+preflight_only=0
 codesign=0
 codesign_p12=""
 codesign_pass=""
@@ -158,6 +194,9 @@ while [ $# -gt 0 ]; do
       ;;
     --no-windows) windows=0; shift ;;
     --no-setup) setup=0; shift ;;
+    --keep-output) keep_output=1; shift ;;
+    --release) use_config=1; shift ;;
+    --preflight) preflight_only=1; shift ;;
     -h | --help) usage ;;
     -*) usage ;;
     *)
@@ -170,6 +209,23 @@ while [ $# -gt 0 ]; do
   esac
 done
 [ -n "$version" ] && [ -n "$output" ] || usage
+
+# Sets the signing options that the command line did not set from the signing
+# configuration of the account (cycle_read_signing_config of cycle-lib.sh).
+load_signing_config() {
+  cycle_read_signing_config || die "$cycle_config_error"
+  if [ -n "$cycle_sign_home" ] && [ "$sign" -eq 0 ]; then
+    sign=1
+    gnupg_home="$cycle_sign_home"
+    key_id="$cycle_sign_id"
+  fi
+  if [ -n "$cycle_sign_p12" ] && [ "$codesign" -eq 0 ]; then
+    codesign=1
+    codesign_p12="$cycle_sign_p12"
+    codesign_pass="$cycle_sign_pass_file"
+  fi
+}
+if [ "$use_config" -eq 1 ]; then load_signing_config; fi
 printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' \
   || die "invalid version: $version"
 
@@ -375,12 +431,61 @@ preflight() {
   fi
 }
 preflight
+if [ "$preflight_only" -eq 1 ]; then
+  log "the preflight passed"
+  exit 0
+fi
 
 mkdir -p "$output"
 output="$(cd "$output" && pwd)"
 work="$output/.work"
 mkdir -p "$work"
-trap 'rm -rf "$work"' EXIT
+# The work directory goes at the end of the run, also after an error, an interrupt or a
+# termination; it is removed permanently, not to the trash.
+cycle_remove_at_exit "$work"
+
+# Prints the summary of the run when the script ends: the time of every step, the
+# step that failed, the artifacts with their sizes, the checksums and the disk use.
+# The artifacts are read from the output directory, which is removed right after
+# the summary unless --keep-output was given.
+summarize_build() {
+  local index=0 count="${#step_log[@]}" entry next started file file_size
+  printf '\n[build-release] summary: version %s, exit code %s\n' "$version" "$cycle_exit_code" >&2
+  if [ "$cycle_exit_code" -ne 0 ]; then
+    printf '[build-release] failed during: %s\n' "$current_step" >&2
+  fi
+  while [ "$index" -lt "$count" ]; do
+    entry="${step_log[$index]}"
+    started="${entry%%|*}"
+    if [ "$((index + 1))" -lt "$count" ]; then
+      next="${step_log[$((index + 1))]%%|*}"
+    else
+      next="$SECONDS"
+    fi
+    printf '[build-release]   %5ss  %s\n' "$((next - started))" "${entry#*|}" >&2
+    index=$((index + 1))
+  done
+  for file in "$output"/*; do
+    if [ -f "$file" ]; then
+  file_size=$(stat -c %s "$file") || file_size=unknown
+  printf '[build-release]   %12s bytes  %s\n' "$file_size" "${file##*/}" >&2
+fi
+  done
+  if [ -f "$output/checksums.txt" ]; then
+    printf '[build-release] checksums.txt:\n' >&2
+    sed 's/^/[build-release]   /' "$output/checksums.txt" >&2
+  fi
+  printf '[build-release] ' >&2
+  cycle_budget_text "$SECONDS" "$cycle_budget_release_build" "release build" >&2
+  printf '\n[build-release] ' >&2
+  cycle_disk_line "$target_dir" >&2
+  printf '\n' >&2
+}
+target_dir=""
+cycle_summarize_at_exit summarize_build
+if [ "$keep_output" -eq 0 ]; then
+  cycle_remove_at_exit "$output"
+fi
 
 cd "$root"
 
@@ -390,6 +495,11 @@ date_text="$(date -u -d "@$epoch" +%Y-%m-%d)"
 
 target_dir="${CARGO_TARGET_DIR:-$(cargo metadata --no-deps --format-version 1 \
   | python3 -I -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')}"
+
+# The free space of the disk is checked before the first target is built: below the
+# minimum (NURT_MIN_FREE_GIB, default 150 GiB) the build directory is pruned inside,
+# and when that does not suffice the script stops instead of filling the disk.
+cycle_disk_guard "$target_dir"
 
 log "version $version, targets: ${targets[*]}"
 for entry in ${skipped[@]+"${skipped[@]}"}; do log "skipped target: $entry"; done
@@ -434,8 +544,9 @@ remove_stale_clang_cl_link() {
   cache="${XWIN_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/cargo-xwin}"
   link="$cache/clang-cl"
   if [ -L "$link" ] && [ ! -e "$link" ]; then
-    echo "[build-release] removing the broken link $link -> $(readlink "$link")"
-    rm -f "$link"
+  broken_target="$(readlink -- "$link")"
+  echo "[build-release] removing the broken link $link -> $broken_target"
+  rm -f "$link"
   fi
 }
 
@@ -597,6 +708,59 @@ docgen="$target_dir/release/nurt-docgen"
 "$docgen" completions --root "$root" --out "$work/completions"
 "$docgen" site --root "$root" --out "$work/site" --version "$version"
 
+# Builds the targets at the same time: the Linux targets one process each, the Windows
+# targets one after another in one process (cargo-xwin fills its cache of the Windows
+# SDK on the first use, which two processes must not do together). The final link of
+# the program uses one core for minutes (lto thin, codegen-units 1), so the targets
+# overlap there. The loop below builds every target again and finds it up to date,
+# so the packing, the signing and the checks stay in the order of the targets. The
+# logs of the builds are in the work directory; the last lines of a failed one are
+# printed. NURT_RELEASE_PARALLEL=0 builds the targets one after another.
+build_targets_in_parallel() {
+  local target index status=0 pids=() names=() windows_chain=()
+  mkdir -p "$work/build-logs"
+  for target in "${targets[@]}"; do
+    case "$target" in
+      *-windows-*) windows_chain+=("$target") ;;
+      *)
+        build_target "$target" >"$work/build-logs/$target.log" 2>&1 &
+        pids+=("$!")
+        names+=("$target")
+        ;;
+    esac
+  done
+  if [ "${#windows_chain[@]}" -gt 0 ]; then
+    build_windows_chain >"$work/build-logs/windows.log" 2>&1 &
+    pids+=("$!")
+    names+=(windows)
+  fi
+  for index in "${!pids[@]}"; do
+    if ! wait "${pids[$index]}"; then
+      status=1
+      log "the build of ${names[$index]} failed; the last lines of its log:"
+      tail -n 20 "$work/build-logs/${names[$index]}.log" >&2
+    fi
+  done
+  [ "$status" -eq 0 ] || die "the parallel build failed"
+}
+
+# Builds the Windows targets of the run one after another.
+build_windows_chain() {
+  local target
+  for target in "${targets[@]}"; do
+    case "$target" in
+      *-windows-*) build_target "$target" ;;
+    esac
+  done
+}
+
+parallel_mode="${NURT_RELEASE_PARALLEL:-auto}"
+case "$parallel_mode" in auto | 1 | 0) ;; *) die "NURT_RELEASE_PARALLEL must be auto, 1 or 0" ;; esac
+if [ "$parallel_mode" != 0 ] && [ "${#targets[@]}" -gt 1 ]; then
+  log "build the targets in parallel: ${targets[*]}"
+  build_targets_in_parallel
+fi
+
 for target in "${targets[@]}"; do
   log "build $target"
   build_target "$target"
@@ -647,6 +811,10 @@ log "checksums"
   sha256sum --check --strict checksums.txt
 )
 
+log "size budget"
+python3 -I "$root/tools/release/size_budget.py" archives "$output" --version "$version" \
+  || die "an archive is over the size budget (tools/release/size-budget.json)"
+
 if [ "$sign" -eq 1 ]; then
   log "sign checksums.txt"
   export GNUPGHOME="$gnupg_home"
@@ -689,12 +857,14 @@ check_c_example() {
   done
   if [ -e "$dir/lib/libnurt.so.1" ]; then ln -sf libnurt.so.1 "$dir/lib/libnurt.so"; fi
   case "$target" in *-linux-musl) static=(--static) ;; esac
-  local flags
-  flags="$(PKG_CONFIG_PATH="$lib" pkg-config --define-variable=libdir="$dir/lib" \
-    --define-variable=includedir="$lib" ${static[@]+"${static[@]}"} --cflags --libs nurt)"
-  # The flags are words of one command line; the paths hold no spaces.
-  # shellcheck disable=SC2086
-  $compiler $extra "$root/examples/c/hello.c" $flags -o "$dir/hello"
+  local flags compiler_words flag_words
+flags="$(PKG_CONFIG_PATH="$lib" pkg-config --define-variable=libdir="$dir/lib" \
+  --define-variable=includedir="$lib" "${static[@]}" --cflags --libs nurt)"
+# The compiler, the extra flags and the flags of pkg-config are words of one
+# command line; the paths hold no spaces.
+read -r -a compiler_words <<<"$compiler $extra"
+read -r -a flag_words <<<"$flags"
+"${compiler_words[@]}" "$root/examples/c/hello.c" "${flag_words[@]}" -o "$dir/hello"
   LD_LIBRARY_PATH="$dir/lib" "$dir/hello" | tee "$dir/hello.out"
   grep -Eqx 'nurt [0-9]+\.[0-9]+\.[0-9]+.*' "$dir/hello.out" || die "the C example of $target printed no version"
 }
