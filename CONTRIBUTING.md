@@ -226,6 +226,13 @@ build directory of the project configuration (`.cargo/config.toml`) and do not s
 The scripts of `tools/release` remove their temporary files and their results when
 they end; remove what you create besides them.
 
+The check of a pull request is the commit status `danaco/git-test` of its head: the
+check runs once, on this machine, with `tools/release/full-check.sh --post-status`, and
+posts its result as the status; the agent does not wait for it. The protection of the
+branches `release-*` and `main` requires that status (a setting of the GitHub repository),
+so a pull request is merged on the result of that check and the merge runs none again.
+GitHub runs for a pull request only the workflow `branch-policy.yml`.
+
 The second level is the full run (`ci.yml` and the workflows of the bindings,
 of the integrations and of the benchmark oracles): it compiles, lints and tests
 on Linux, macOS and Windows. It is started manually, once, at the release, on
