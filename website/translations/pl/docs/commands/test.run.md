@@ -105,6 +105,20 @@ testom zależnym wyłącznie od plików śledzonych. Bez dopasowania testy dzia�
 jak bez `cache`. Podgląd pokazuje `reused_from` i niczego nie uruchamia, gdy
 przebieg pasuje.
 
+Przy `repetitions: n` (od 1 do 100) polecenie działa `n` razy, jedno po drugim,
+aby znaleźć testy o różnych wynikach. `timeout` ogranicza każdy przebieg, a
+`wait` całe wywołanie; gdy `wait` upłynie, trwający przebieg jest kontynuowany
+jako zadanie, które wykonuje pozostałe powtórzenia i zapisuje wynik. Przebiegi
+są zapisywane jako jeden przebieg. Jego wyniki to wyniki powtórzeń scalone
+według identyfikatora testu, każdy z pierwszego przebiegu, w którym test nie
+przeszedł (z pierwszego przebiegu, gdy zawsze przechodził); `status` to status
+pierwszego przebiegu, który nie zakończył się powodzeniem. Nagłówek zawiera
+`repetitions` (liczbę przebiegów) oraz, gdy test przechodził w niektórych
+przebiegach, a w innych nie, `unstable`, listę `{id, passed, failed}` z
+liczbami przebiegów, i `flaky`, liczbę takich testów. `coverage: true` nie może
+występować z `repetitions` większym niż 1 (`E_PARAM_CONFLICT`), a wywołanie z
+`repetitions` większym niż 1 nigdy nie używa zapisanego przebiegu przez `cache`.
+
 `fingerprint` nagłówka to `sha256:` i skrót posortowanej listy ścieżek plików
 i skrótów ich zawartości. W repozytorium git plikami są pliki śledzone i
 zmienione pliki niezśledzone; w przeciwnym razie są to pliki znalezione według
@@ -180,6 +194,7 @@ chwili i licznikami ostatniego zdarzenia postępu. Zadanie zakończone nie ma
 | `coverage_file` | `path` | brak | Raport pokrycia w formacie LCOV, Cobertura lub Go tworzony przez testy; pominięty jest wykrywany z frameworka. |
 | `affected` | `bool` | `false` | Uruchom tylko testy pakietów Cargo, których dotyczą pliki zmienione w repozytorium, oraz pakietów, które od nich zależą; gdy dobór nie jest pewny, uruchamiane są wszystkie testy. |
 | `affected_since` | `text` | HEAD, z plikami nieśledzonymi | Rewizja, względem której liczone są zmienione pliki, razem z affected. |
+| `repetitions` | `int` | `1` | Liczba uruchomień tego samego polecenia, od 1 do 100, jedno po drugim; testy o różnych wynikach w uruchomieniach są zgłaszane jako niestabilne. |
 | `cache` | `bool` | `false` | Zwróć zapisany przebieg, który zakończył się powodzeniem dla tego samego kodu i polecenia, zamiast uruchamiać testy ponownie; dla testów zależnych wyłącznie od plików śledzonych. |
 | `timeout` | `duration` | `30m` | Limit czasu przebiegu testów. |
 | `wait` | `duration` | `3s` | Czas oczekiwania, zanim przebieg będzie kontynuowany w tle jako zadanie. |
@@ -247,7 +262,8 @@ test.run affected: true |> select id selection
 | `E_TEST_NO_FRAMEWORK` | Nie rozpoznano żadnego frameworka. | Wskaż framework lub podaj `command:`. |
 | `E_EXTERNAL_MISSING` | Program testowy nie jest zainstalowany. | Zainstaluj go lub podaj `command:`. |
 | `E_OUTPUT_PARSE` | Nie można odczytać raportu ani wyjścia. | Uruchom z `command:`, aby zobaczyć wyjście; błąd zawiera rekord wykonania. |
-| `E_INVALID_VALUE` | Cel wygląda jak opcja albo `affected_since` nie jest rewizją repozytorium. | Przekaż opcje przez `command:`; podaj istniejącą rewizję. |
+| `E_INVALID_VALUE` | Cel wygląda jak opcja, `affected_since` nie jest rewizją repozytorium albo `repetitions` nie mieści się w zakresie od 1 do 100. | Przekaż opcje przez `command:`; podaj istniejącą rewizję; podaj liczbę od 1 do 100. |
+| `E_PARAM_CONFLICT` | `coverage` połączono z `repetitions` większym niż 1. | Zmierz pokrycie w osobnym przebiegu. |
 
 ## Powiązane {#related}
 

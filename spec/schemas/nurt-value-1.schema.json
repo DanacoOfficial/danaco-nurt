@@ -9905,6 +9905,25 @@
             "null"
           ],
           "description": "Earlier run whose result answers this call, when `cache` reused it\nand started no tests."
+        },
+        "repetitions": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of times the command ran, when `repetitions` asked for\nmore than one."
+        },
+        "unstable": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/$defs/TestUnstable"
+          },
+          "description": "Tests with different results in the repetitions."
         }
       },
       "required": [
@@ -10185,6 +10204,33 @@
         "skipped_packages"
       ],
       "description": "Choice of the packages whose tests a run executed."
+    },
+    "TestUnstable": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable identifier of the test."
+        },
+        "passed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of repetitions in which the test passed."
+        },
+        "failed": {
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0,
+          "description": "Number of repetitions in which the test failed or ended with an\nerror."
+        }
+      },
+      "required": [
+        "id",
+        "passed",
+        "failed"
+      ],
+      "description": "Test whose results differed between the repetitions of a run."
     },
     "TestResult": {
       "type": "object",

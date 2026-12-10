@@ -1032,6 +1032,8 @@ Przebieg testów.
 | `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
 | `selection` | object [`TestSelection`](#testselection) | nie | Pakiety, których testy uruchomił przebieg, gdy `affected` je dobrał albo o to poproszono. |
 | `reused_from` | text | nie | Wcześniejszy przebieg, którego wynik odpowiada na to wywołanie, gdy `cache` go użył i nie uruchomiono testów. |
+| `repetitions` | int | nie | Liczba uruchomień polecenia, gdy `repetitions` żądało więcej niż jednego. |
+| `unstable` | list<object [`TestUnstable`](#testunstable)> | nie | Testy o różnych wynikach w powtórzeniach. |
 
 ### test_result {#testresult}
 
@@ -1711,6 +1713,16 @@ Dobór pakietów, których testy uruchomił przebieg.
 | `packages` | list<text> | tak | Pakiety, których testy uruchomiono; puste dla trybu `all`. |
 | `skipped_packages` | int | tak | Liczba pakietów obszaru roboczego, których testów nie uruchomiono. |
 | `reason` | text | nie | Dlaczego uruchomiono wszystkie testy, dla trybu `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` albo `no_changes`. |
+
+### TestUnstable {#testunstable}
+
+Test, którego wyniki różniły się między powtórzeniami przebiegu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `id` | text | tak | Stabilny identyfikator testu. |
+| `passed` | int | tak | Liczba powtórzeń, w których test przeszedł. |
+| `failed` | int | tak | Liczba powtórzeń, w których test zakończył się niepowodzeniem lub błędem. |
 
 ### TestCause {#testcause}
 

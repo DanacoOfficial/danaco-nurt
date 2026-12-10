@@ -1039,6 +1039,8 @@ Test run.
 | `causes_more` | int | no | Number of causes left out of `causes`. |
 | `selection` | object [`TestSelection`](#testselection) | no | Packages whose tests the run executed, when `affected` chose them or asked to. |
 | `reused_from` | text | no | Earlier run whose result answers this call, when `cache` reused it and started no tests. |
+| `repetitions` | int | no | Number of times the command ran, when `repetitions` asked for more than one. |
+| `unstable` | list<object [`TestUnstable`](#testunstable)> | no | Tests with different results in the repetitions. |
 
 ### test_result
 
@@ -1718,6 +1720,16 @@ Choice of the packages whose tests a run executed.
 | `packages` | list<text> | yes | Packages whose tests ran; empty for the mode `all`. |
 | `skipped_packages` | int | yes | Number of packages of the workspace whose tests did not run. |
 | `reason` | text | no | Why all the tests ran, for the mode `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` or `no_changes`. |
+
+### TestUnstable
+
+Test whose results differed between the repetitions of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Stable identifier of the test. |
+| `passed` | int | yes | Number of repetitions in which the test passed. |
+| `failed` | int | yes | Number of repetitions in which the test failed or ended with an error. |
 
 ### TestCause
 

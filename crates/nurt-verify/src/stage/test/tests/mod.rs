@@ -584,6 +584,10 @@ fn spec(run_id: &str, framework: &str, dir: &Path) -> RunSpec {
         shape: SHAPE,
         packages: Vec::new(),
         selection: None,
+        env: Vec::new(),
+        timeout: std::time::Duration::from_secs(60),
+        repetitions: 0,
+        rounds: Vec::new(),
     }
 }
 
