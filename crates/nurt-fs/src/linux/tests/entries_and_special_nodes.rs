@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-fs::linux::tests::mod::part_two
-// Responsibility:   Second part of mod: the items that follow the first part
+// Module:           nurt-fs::linux::tests::mod::entries_and_special_nodes
+// Responsibility:   Tests of the Linux file system: entries, volumes, links, special nodes, metadata and locks.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
