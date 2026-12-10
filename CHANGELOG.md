@@ -27,9 +27,28 @@ their own version numbers, described in the specification.
   that write one value of `expected` in place of `found` and compile: one
   program is the `fix`, several are `candidates` that `accept` runs. The code
   of the error is unchanged.
+- `by: directory` of `group` and `summarize` is the directory
+  of the `path` of a record, also for records that have no field `directory`,
+  such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
+  summarize by: directory` counts the lines of a tree per directory.
 
 ### Changed
 
+- `libnurt` carries the language front end of the executable, so the calls that
+  need a program (`parse`, `check`, running a program) work in the library;
+  up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was
+  built for production.
+- The first line of a text result that holds all the changes of `git.diff` or
+  all the groups of `group` and `summarize` ends with a conclusion in one
+  sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`, `3 groups
+  hold 12 records; the largest is src (7)`. A result cut by `limit` and the
+  statistics of `fields` have none.
+- `run` recognises the output of `tsc` (`file(line,col): error TS2322: message`,
+  `Found N errors`) and of `go` (the errors of the compiler and of `go vet`,
+  `--- FAIL: TestName` of the tests), as it did of `cargo` and `pytest`. With
+  `show: summary` the field `diagnostics` is also returned for a failed run of
+  any length, because the last 5 lines that `summary` shows do not hold the
+  errors.
 - The feature `journal` is `log`: in the member `features` of the answer to
   `initialize` of `nurt serve` and in the record of `host`. A client that
   looks for `journal` no longer finds it. The conformance collection

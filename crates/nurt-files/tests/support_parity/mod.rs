@@ -12,7 +12,10 @@
 //! Data model and validation of the parity scenario files.
 
 // Each test target links a different subset of the model.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;

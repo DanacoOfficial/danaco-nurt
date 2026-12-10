@@ -29,7 +29,6 @@ nurt-js = { path = "../nurt-js", version = "0.1.6" }
 nurt-node-lib = { path = "../third_party/nurt-node-lib", version = "0.1.6" }
 libc = { workspace = true }
 mio = { version = "1.2.5", default-features = false, features = ["os-poll", "os-ext", "net"] }
-thiserror = { workspace = true }
 nurt-contracts = { workspace = true }
 nurt-fs = { workspace = true }
 notify = { workspace = true }
@@ -54,7 +53,6 @@ aws-lc-rs = { version = "1.19.0", features = ["unstable"] }
 aws-lc-sys = "0.47.0"
 dsa = { version = "0.7.0", default-features = false, features = ["hazmat"] }
 ed448-goldilocks = { version = "=0.14.0-pre.15", features = ["signing"] }
-crypto-bigint = "0.7.11"
 argon2 = { version = "0.6.0", default-features = false, features = ["alloc"] }
 blake2 = { version = "0.11.0", default-features = false }
 keccak = "0.2.2"

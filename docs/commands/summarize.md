@@ -47,6 +47,15 @@ Without `fields`, each group gives one record with the number of its records
 in `count`. Groups are ordered by their value. An empty input without `by`
 gives one record per field with `count` 0.
 
+`by: directory` groups records that have a `path` by the directory of the path, also
+records such as the matches of `search`, which have no field `directory` of their own.
+The lines of the files of a tree per directory come from one call, without a shell:
+`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`.
+
+The first line of a result that holds all its groups ends with a conclusion in one
+sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` and
+the statistics of `fields` have none.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |
@@ -87,6 +96,12 @@ Count the files per extension:
 
 ```nurt example
 find "/home/user/project" |> summarize by: extension
+```
+
+Count the lines of the Rust files per directory:
+
+```nurt example
+search /^/ "/home/user/project/src" glob: "**/*.rs" |> summarize by: directory
 ```
 
 ## Errors

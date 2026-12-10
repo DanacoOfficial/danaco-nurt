@@ -21,7 +21,10 @@
 // Test helpers report setup failures by panicking; clippy exempts only `#[test]` functions.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 // Each test file includes this module and uses a part of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -233,10 +236,7 @@ impl Fixture {
         }
         let abs = test_path(path).unwrap();
         fs.write_file(&abs, content).unwrap();
-        let _ = self
-            .log
-            .clone()
-            .with_file(abs.as_path(), content.to_vec());
+        let _ = self.log.clone().with_file(abs.as_path(), content.to_vec());
     }
 
     /// Content of a file of the file system.

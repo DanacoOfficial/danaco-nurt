@@ -14,7 +14,10 @@
 //! on a virtual file system.
 
 // Each test crate uses a part of the helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::io::{Cursor, Write};
 use std::sync::Arc;

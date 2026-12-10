@@ -11,7 +11,10 @@
 
 //! Shared fixtures of the XML entity, encoding and differential tests.
 // Each test target compiles this module and uses a different subset of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::path::{Path, PathBuf};
 
@@ -98,7 +101,9 @@ pub(crate) fn repository_root() -> PathBuf {
 
 /// Directory of the test corpus of a format.
 pub(crate) fn corpus_dir(format: &str) -> PathBuf {
-    repository_root().join("tests/documents/corpus").join(format)
+    repository_root()
+        .join("tests/documents/corpus")
+        .join(format)
 }
 
 /// Data directory of the XML entity and encoding tests.

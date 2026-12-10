@@ -52,8 +52,8 @@ use nurt_contracts::envelope::{
 };
 use nurt_contracts::error::{Error, ErrorCode, USAGE_DETAIL};
 use nurt_contracts::fs::{AbsPath, Fs, RegistryAccess};
-use nurt_contracts::log::{HistoryQuery, LogStore, OperationRecord, VolumeSpace};
 use nurt_contracts::kinds::{EffectKind, SyntaxVariant};
+use nurt_contracts::log::{HistoryQuery, LogStore, OperationRecord, VolumeSpace};
 use nurt_contracts::report::{
     ChangeAction, Notable, NotableEntry, REPORT_VERSION, RecordsPage, Report, ReportPart,
     ReportStatus, Timing,
@@ -670,6 +670,44 @@ impl fmt::Debug for Engine {
     }
 }
 
+/// The components that run as processes: the extensions that the configuration
+/// locates and the semantic provider; none when the engine does not run them.
+fn process_components(
+    config: &EngineConfig,
+    loaded: &LoadedConfig,
+) -> Result<ProcessComponents, EngineError> {
+    if !config.process_components {
+        return Ok(ProcessComponents::default());
+    }
+    Ok(ProcessComponents {
+        extensions: extensions::locations(config.host.as_ref(), &loaded.config().ext)
+            .map_err(|error| EngineError::registry(&error))?,
+        semantic: Some(Arc::new(LspProvider::new(
+            nurt_proc::process_host(),
+            Arc::clone(&config.clock),
+            &loaded.config().code,
+        ))),
+    })
+}
+
+/// The root of the state directory: the one the caller gave, else the one of the
+/// configuration, else the default of the platform; none when the engine keeps
+/// no state.
+fn state_root(
+    config: &EngineConfig,
+    loaded: &LoadedConfig,
+    loader: &ConfigLoader,
+) -> Option<PathBuf> {
+    if !config.use_state_dir {
+        return None;
+    }
+    config
+        .state_dir
+        .clone()
+        .or_else(|| loaded.config().state.dir.clone().map(PathBuf::from))
+        .or_else(|| loader.default_state_dir().map(PathBuf::from))
+}
+
 impl Engine {
     /// Opens an engine of the running process: system clock and host, the
     /// platform configuration sources, the given language front end and the
@@ -703,34 +741,14 @@ impl Engine {
         let loader = ConfigLoader::new(&config.sources, config.host.as_ref())?;
         let project = loader.project_for(None);
         let loaded = Arc::new(loader.load(project.as_deref())?);
-        let components = if config.process_components {
-            ProcessComponents {
-                extensions: extensions::locations(config.host.as_ref(), &loaded.config().ext)
-                    .map_err(|error| EngineError::registry(&error))?,
-                semantic: Some(Arc::new(LspProvider::new(
-                    nurt_proc::process_host(),
-                    Arc::clone(&config.clock),
-                    &loaded.config().code,
-                ))),
-            }
-        } else {
-            ProcessComponents::default()
-        };
+        let components = process_components(&config, &loaded)?;
         let registry = registry_with(&config.stages, components)
             .map(Arc::new)
             .map_err(|error| EngineError::registry(&error))?;
         let catalog_rev = registry
             .catalog_rev()
             .map_err(|error| EngineError::registry(&error))?;
-        let root = if config.use_state_dir {
-            config
-                .state_dir
-                .clone()
-                .or_else(|| loaded.config().state.dir.clone().map(PathBuf::from))
-                .or_else(|| loader.default_state_dir().map(PathBuf::from))
-        } else {
-            None
-        };
+        let root = state_root(&config, &loaded, &loader);
         let state = match &config.account {
             Some(account) => Some(StateDir::open_for_account(account)?),
             None => root.map(StateDir::open).transpose()?,
@@ -2321,10 +2339,7 @@ impl Engine {
     ///
     /// Returns an error when the engine was opened without an operation log.
     fn log(&self) -> Result<&dyn LogStore, Error> {
-        self.inner
-            .log
-            .as_deref()
-            .ok_or_else(|| unavailable("log"))
+        self.inner.log.as_deref().ok_or_else(|| unavailable("log"))
     }
 
     fn projects(&self) -> MutexGuard<'_, HashMap<Option<PathBuf>, CachedConfig>> {

@@ -24,7 +24,10 @@
 //! stage, `expected`, `actual` and `sample` of the error.
 
 // Each test binary uses a different part of the harness.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};

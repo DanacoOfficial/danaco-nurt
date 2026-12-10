@@ -12,7 +12,10 @@
 // A failed assertion is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 // Every test crate that includes this module uses a part of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 //! Checks of the report rules on the changes of a stage: the changes of a
 //! plan or of an effect record are put into a report that the engine would

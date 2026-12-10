@@ -360,8 +360,8 @@ pub(super) fn respond(
         Mode::Since { from: None } | Mode::Whole { .. } => Cursor::default(),
     };
     let failed = matches!(mode, Mode::Whole { exit_code } if exit_code != Some(0));
-    let mut collector = (matches!(mode, Mode::Whole { .. }) && view.show == ShowMode::Auto)
-        .then(Collector::default);
+    let collects = matches!(view.show, ShowMode::Auto | ShowMode::Summary);
+    let mut collector = (matches!(mode, Mode::Whole { .. }) && collects).then(Collector::default);
     let mut output = base_output(snapshot);
     let mut cursor = start;
     let mut observers: Vec<Observer<'_>> = Vec::new();
@@ -472,7 +472,9 @@ fn shape(
         && view.show == ShowMode::Auto
         && view.filter.is_none()
         && diagnostics.as_ref().is_some_and(|found| found.errors > 0);
-    if failed && !diagnosed {
+    // `show: summary` shows only the last lines, so the errors of a short failed
+    // output are not in the text and stay in the diagnostics.
+    if failed && !diagnosed && view.show != ShowMode::Summary {
         diagnostics = None;
     }
     let mut shown: Shown = held

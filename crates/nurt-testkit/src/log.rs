@@ -58,8 +58,8 @@ use nurt_contracts::fs::{
 };
 use nurt_contracts::log::{
     Admission, AdmissionDecision, AdmissionRequest, AfterState, Applied, BeforeState, BeginRequest,
-    CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, LogState,
-    LogStore, LimitsOutcome, LimitsRequest, Mutation, MutationTx, OpHandle, OpId, OpKind,
+    CloneMode, Eligibility, ExemptWrite, Expect, ExternalChange, HistoryQuery, LimitsOutcome,
+    LimitsRequest, LogState, LogStore, Mutation, MutationTx, OpHandle, OpId, OpKind,
     OperationDetails, OperationRecord, PinOutcome, PinRequest, PreserveMode, Preserved,
     PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest, RollbackReason,
     RollbackReport, ServiceLiveness, StatusRequest, SweepReport, TargetAction, TargetIndex,
@@ -1475,6 +1475,83 @@ impl NoopTx<'_> {
         }
     }
 
+    /// Commits the staged file of the target `index` over `path`, with the
+    /// metadata of the file it replaces.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target has no staged file or the file system operation fails.
+    fn commit_staged(&mut self, index: usize, path: &AbsPath) -> Result<()> {
+        let scope = self.scope();
+        let log = self.log;
+        let fs = log.fs.as_ref();
+        let Some(staged) = self
+            .targets
+            .get_mut(index)
+            .and_then(|target| target.staged.take())
+        else {
+            return Err(self.misuse("commit_staged without a staged file"));
+        };
+        if let Ok(previous) = fs.extended_metadata(path, Follow::NoFollow)
+            && previous.basic.kind == FileKind::File
+        {
+            let mut handle = fs.open_in_place(&scope, &staged).map_err(convert)?;
+            handle.apply_meta(&previous).map_err(convert)?;
+        }
+        fs.rename(&scope, &staged, path, RenameMode::Replace)
+            .map_err(convert)
+    }
+
+    /// Copies the content of `source` over `path` and takes over its metadata; with
+    /// `CloneMode::Always` the volume of the source must support reflinks.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a clone is required and unsupported or the file system operation fails.
+    fn copy_from(&mut self, path: &AbsPath, source: &AbsPath, clone: &CloneMode) -> Result<()> {
+        let scope = self.scope();
+        let log = self.log;
+        let fs = log.fs.as_ref();
+        if *clone == CloneMode::Always {
+            let reflink = fs.volume(source).map_err(convert)?.features.reflink;
+            if !reflink {
+                return Err(fs_error_to_error(&FsError::new(
+                    FsErrorKind::Unsupported,
+                    "clone_file",
+                    Some(source.as_path()),
+                )));
+            }
+        }
+        let bytes = self.read_all(source)?;
+        let origin = fs.metadata(source, Follow::NoFollow).map_err(convert)?;
+        let replaced = self
+            .meta(path)?
+            .is_some_and(|meta| meta.kind == FileKind::File);
+        self.write_content(&scope, path, &bytes)?;
+        self.take_over(&scope, path, &origin, !replaced)
+    }
+
+    /// Removes the file or the directory tree at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the file system operation fails.
+    fn remove_target(&mut self, path: &AbsPath) -> Result<()> {
+        let scope = self.scope();
+        let log = self.log;
+        let fs = log.fs.as_ref();
+        let is_dir = self
+            .meta(path)?
+            .is_some_and(|meta| meta.kind == FileKind::Directory);
+        if is_dir {
+            fs.remove_tree(&scope, path, REMOVE_PARALLELISM)
+                .map(|_| ())
+                .map_err(convert)
+        } else {
+            fs.remove_file(&scope, path).map_err(convert)
+        }
+    }
+
     /// Performs `mutation` on the file system target at `path` in the scope of the transaction.
     ///
     /// # Errors
@@ -1491,23 +1568,7 @@ impl NoopTx<'_> {
         let log = self.log;
         let fs = log.fs.as_ref();
         match mutation {
-            Mutation::CommitStaged => {
-                let Some(staged) = self
-                    .targets
-                    .get_mut(index)
-                    .and_then(|target| target.staged.take())
-                else {
-                    return Err(self.misuse("commit_staged without a staged file"));
-                };
-                if let Ok(previous) = fs.extended_metadata(path, Follow::NoFollow)
-                    && previous.basic.kind == FileKind::File
-                {
-                    let mut handle = fs.open_in_place(&scope, &staged).map_err(convert)?;
-                    handle.apply_meta(&previous).map_err(convert)?;
-                }
-                fs.rename(&scope, &staged, path, RenameMode::Replace)
-                    .map_err(convert)
-            }
+            Mutation::CommitStaged => self.commit_staged(index, path),
             Mutation::WriteBytes(bytes) => self.write_content(&scope, path, bytes),
             Mutation::AppendBytes(bytes) => {
                 self.write_in_place(&scope, path, SeekFrom::End(0), bytes)
@@ -1516,37 +1577,8 @@ impl NoopTx<'_> {
                 self.write_in_place(&scope, path, SeekFrom::Start(*offset), bytes)
             }
             Mutation::SetLength(length) => fs.truncate(&scope, path, *length).map_err(convert),
-            Mutation::CopyFrom { source, clone } => {
-                if *clone == CloneMode::Always {
-                    let reflink = fs.volume(source).map_err(convert)?.features.reflink;
-                    if !reflink {
-                        return Err(fs_error_to_error(&FsError::new(
-                            FsErrorKind::Unsupported,
-                            "clone_file",
-                            Some(source.as_path()),
-                        )));
-                    }
-                }
-                let bytes = self.read_all(source)?;
-                let origin = fs.metadata(source, Follow::NoFollow).map_err(convert)?;
-                let replaced = self
-                    .meta(path)?
-                    .is_some_and(|meta| meta.kind == FileKind::File);
-                self.write_content(&scope, path, &bytes)?;
-                self.take_over(&scope, path, &origin, !replaced)
-            }
-            Mutation::Remove => {
-                let is_dir = self
-                    .meta(path)?
-                    .is_some_and(|meta| meta.kind == FileKind::Directory);
-                if is_dir {
-                    fs.remove_tree(&scope, path, REMOVE_PARALLELISM)
-                        .map(|_| ())
-                        .map_err(convert)
-                } else {
-                    fs.remove_file(&scope, path).map_err(convert)
-                }
-            }
+            Mutation::CopyFrom { source, clone } => self.copy_from(path, source, clone),
+            Mutation::Remove => self.remove_target(path),
             Mutation::Rename => match action {
                 TargetAction::Rename { to, replace } => self.rename(&scope, path, to, *replace),
                 _ => Err(self.misuse("rename for a target not declared as rename")),
@@ -1864,8 +1896,7 @@ impl MutationTx for NoopTx<'_> {
         if self.rolled_back {
             return;
         }
-        self.log
-            .record(LogCall::RecordExempt { op: self.op });
+        self.log.record(LogCall::RecordExempt { op: self.op });
         self.exempt.push(write);
     }
 

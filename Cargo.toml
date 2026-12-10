@@ -42,6 +42,7 @@ print_stderr = "warn"
 todo = "warn"
 unimplemented = "warn"
 cognitive_complexity = "warn"
+ignore_without_reason = "deny"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "warn"
@@ -227,7 +228,6 @@ adobe-cmap-parser = "0.4.1"
 cff-parser = "0.2.0"
 euclid = "0.20.5"
 log = "0.4.22"
-postscript = "0.14"
 type1-encoding-parser = "0.1.1"
 
 # System logs.

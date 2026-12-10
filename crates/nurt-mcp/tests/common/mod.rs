@@ -31,7 +31,10 @@
 //! | `job-foreground:<id>` | starts and finishes the job `<id>` within the call |
 
 // Every test crate uses a different subset of these helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 // Helpers abort the test on a broken expectation, as test code does.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 

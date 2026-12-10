@@ -34,12 +34,15 @@ use nurt_contracts::env::Clock;
 use nurt_contracts::envelope::{Language, Request, RequestOptions, Response};
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::spec::CORE_GROUP;
 use nurt_core::config::ConfigSources;
 use nurt_core::session::SessionId;
-use nurt_core::{CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle};
+use nurt_core::{
+    CatalogQuery, Engine, EngineConfig, EngineError, EventListener, ExecHandle, Frontend,
+    LanguageFrontend, UnavailableFrontend,
+};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -79,7 +82,8 @@ impl EngineBackend {
         }
         let engine = Engine::open(
             EngineConfig::new(Arc::clone(&clock), Arc::new(SystemHost::detect()))
-                .with_sources(sources),
+                .with_sources(sources)
+                .with_frontend(language_frontend()),
         )
         .map_err(|error| open_failure(&error))?;
         Ok(Self::new(engine, clock))
@@ -330,6 +334,16 @@ fn failure(function: Function, error: &Error) -> CallError {
     };
     CallError::new(status, error.message.clone())
         .with_detail("error", serde_json::to_value(error).unwrap_or(Value::Null))
+}
+
+/// Language front end of the engine of the library: the one of the
+/// executable. When the embedded catalog or tables cannot be loaded, every
+/// request that needs a program is answered with `E_UNSUPPORTED`.
+fn language_frontend() -> Arc<dyn Frontend> {
+    match LanguageFrontend::new() {
+        Ok(frontend) => Arc::new(frontend),
+        Err(_) => Arc::new(UnavailableFrontend),
+    }
 }
 
 fn open_failure(error: &EngineError) -> CallError {
@@ -761,6 +775,17 @@ mod tests {
                 .iter()
                 .all(|event| event.request_id == run.request_id())
         );
+    }
+
+    #[test]
+    fn opening_connects_the_language_front_end() {
+        let temp = tempfile::tempdir().unwrap();
+        let state = temp.path().join("state");
+        let config = json!({"state": {"dir": state.to_string_lossy()}});
+        let backend = EngineBackend::open(&config).unwrap();
+        let outputs = call(&backend, Function::Parse, program("find \"/tmp\" |> count"));
+        assert_eq!(outputs[1], json!({"diagnostics": []}));
+        assert_ne!(outputs[0], Value::Null);
     }
 
     #[test]

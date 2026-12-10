@@ -35,6 +35,10 @@ of the input; the output declares this order. `group` reads the whole input;
 the number of groups, and with `keep_items` the number of held records, is
 bounded by the record limit of the request. An empty input gives no groups.
 
+The first line of a result that holds all its groups ends with a conclusion in one
+sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` has
+none.
+
 ## Parameters
 
 | Parameter | Type | Default | Description |

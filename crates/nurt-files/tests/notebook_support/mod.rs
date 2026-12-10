@@ -17,7 +17,10 @@
 //! image output in base64.
 
 // Each test binary uses a different part of these helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::sync::Arc;
 
@@ -270,12 +273,11 @@ pub(crate) fn applied(test: &TestContext) -> Vec<TargetIndex> {
 
 /// Whether the log received any call that changes a target.
 pub(crate) fn log_untouched(test: &TestContext) -> bool {
-    !test.log().calls().iter().any(|call| {
-        matches!(
-            call,
-            LogCall::Preserve { .. } | LogCall::Apply { .. }
-        )
-    })
+    !test
+        .log()
+        .calls()
+        .iter()
+        .any(|call| matches!(call, LogCall::Preserve { .. } | LogCall::Apply { .. }))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

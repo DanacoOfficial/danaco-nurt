@@ -22,7 +22,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 // Each test crate uses a different part of the shared helpers.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file uses a different part of the shared helpers"
+)]
 mod common;
 
 use nurt_contracts::envelope::Language;

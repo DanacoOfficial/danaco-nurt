@@ -53,6 +53,18 @@ find "/srv/app" |> summarize size by: type
 search "deprecated" "/srv/app/src" |> group path
 ```
 
+Pytania, na które zwykle odpowiada łańcuch programów powłoki, mają postać jednego wywołania: wiersze plików drzewa według katalogu, commity gałęzi przed inną i za nią, pliki różnicy dwóch rewizji oraz wyniki testów w logu.
+
+```nurt
+search /^/ "/srv/app/src" glob: "**/*.rs" |> summarize by: directory
+git.log "/srv/app" revision: "origin/main..HEAD" |> count
+git.log "/srv/app" revision: "HEAD..origin/main" |> count
+git.diff "/srv/app" from: "origin/main" to: "HEAD" stat: true
+search /\.\.\. (ok|FAILED|ignored)$/ "/srv/app/test.log" |> group groups.1
+```
+
+`by: directory` grupuje dowolne rekordy, które mają `path`, według katalogu tej ścieżki. Przechwycenie `groups.1` trafienia to tekst pierwszej grupy wzorca.
+
 ## Wczesne zawężanie {#narrowing-early}
 
 Warunek umieszczony blisko źródła zmniejsza ilość danych przetwarzanych przez kolejne etapy. `first` z `sort` zwraca największe lub najnowsze wpisy, a `search` z `output: counts` lub `output: files` zwraca liczby albo nazwy plików zamiast wierszy.

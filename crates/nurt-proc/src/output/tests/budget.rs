@@ -301,6 +301,27 @@ fn a_short_failed_output_is_shown_whole_without_diagnostics() {
     assert_eq!(out.stdout.lines().count(), 12);
 }
 
+const GO_FAILURE: &str = "# example.com/app\n./main.go:5:2: undefined: helper\n./main.go:9:14: cannot use x (variable of type int) as string value\nFAIL\texample.com/app [build failed]\n";
+
+#[test]
+fn the_summary_of_a_short_failed_run_keeps_the_errors_of_the_tool() {
+    let bench = Bench::new();
+    let store = bench.finished("go-summary", b"", GO_FAILURE.as_bytes());
+    let summary = OutputView {
+        show: ShowMode::Summary,
+        ..budgeted(4096)
+    };
+    let found = store
+        .render(&summary, Some(1))
+        .unwrap()
+        .diagnostics
+        .unwrap();
+    assert_eq!((found.tool.as_str(), found.errors), ("go", 2));
+    assert_eq!(found.first[0].file.as_deref(), Some("./main.go"));
+    let auto = store.render(&budgeted(4096), Some(1)).unwrap();
+    assert_eq!(auto.diagnostics, None);
+}
+
 #[test]
 fn the_budget_keeps_the_errors_before_the_text() {
     let bench = Bench::new();
