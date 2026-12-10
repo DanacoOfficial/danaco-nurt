@@ -10,6 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
+use crate::natural_language::Understood;
 
 impl Engine {
     /// Completes a report: durations, result file, the first page and the
@@ -423,6 +424,11 @@ impl Engine {
             Err(mut error) => {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
                     return Ok(compiled);
+                }
+                match self.natural_language(&error, text, variant, prepared) {
+                    Understood::Program(compiled) => return Ok(*compiled),
+                    Understood::Choices(candidates) => error.candidates = candidates,
+                    Understood::Nothing => {}
                 }
                 self.add_form_candidates(&mut error, &source, variant, prepared);
                 self.offer(&mut error, prepared);

@@ -54,6 +54,25 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- The facts of a session: `@last` (the records of the last call that returned
+  records), `@changed` (the files the session changed) and `@failed` (the calls
+  that ended with an error) are known to every program without a `let`, and the
+  command `context` summarizes them in one record. They are kept in the state
+  directory (`<state>/context`), so they survive between calls and processes.
+- The first line of the result of `diff` ends with a conclusion in one sentence
+  (`3 hunks in 2 files: +12 −3 lines`), and so does the result of `summarize`
+  with `fields` and without `by` (`size: 12 values, 3.2mib in total, …`).
+- A sentence in Polish or in English that is not a program (`pokaż 10
+  największych plików w crates`, `how many python files in src`) runs as the
+  program that the rules of intents give, with no language model; `ran` names
+  the program. A sentence with several meanings is an error whose `candidates`
+  are the programs, and `accept` runs the chosen one.
+
+### Fixed
+
+- `by: directory` of `group` and `summarize` binds for records that have a
+  `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
+  binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
 
 ### Changed
 

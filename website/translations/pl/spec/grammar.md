@@ -324,6 +324,39 @@ char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
 
 `#` na początku słowa również nie jest `char`. Przekierowania opisują cały potok: `>`, `>>` i `2>` to `stdout`, `stderr` i `mode`, `2>&1` to `merge_stderr`, a `<` to `stdin_file` pierwszego programu; przekierowanie wejścia po `|` jest błędem. Wiersz jest tekstem parametru, a nie składnią języka: drzewo powierzchniowe zawiera `run` z argumentem `line: "…"`, a wykonawca zamienia go na `command` i przekierowania przed zaplanowaniem programu. Wiersz jest najkrótszą formą potoku programów; zmierzone rozmiary są w `docs/commands/run.md`.
 
+## 11. Zdania w języku naturalnym {#11-sentences-in-natural-language}
+
+Tekst, który się nie kompiluje i ma postać zdania po polsku lub po angielsku,
+czytają reguły intencji silnika. Żaden model języka w tym nie uczestniczy:
+reguły i słownik intencji (rdzenie słów obu języków, sprowadzone do małych liter
+bez polskich znaków diakrytycznych) dają ten sam program dla tego samego zdania
+w każdym systemie.
+
+Tekst jest zdaniem, gdy ma co najmniej dwa słowa, żadnego ze znaków programu
+(`|>`, `{`, `}`, `=`, `[`, `]`, `(`, `)`, `@`, `$`, słowa zakończonego `:`,
+`#` ani cudzysłowu na początku), a jego kompilacja kończy się błędem składni,
+leksykalnym, nazwy albo formy. Reguły czytają, co zdanie mówi, a nie kolejność
+jego słów:
+
+| Zdanie nazywa | Program |
+|---|---|
+| największe, najmniejsze, najnowsze lub najstarsze pliki, z liczbą | `find "P" type: file \|> sort size order: desc \|> first N` (`sort modified` dla najnowszych i najstarszych; `N` to 10 bez liczby) |
+| ile plików lub katalogów | `find "P" type: file \|> count` |
+| pliki większe niż rozmiar, pliki zmienione w ciągu liczby dni lub godzin | `filter size > 1mb`, `filter modified > ago(7d)` po `find` |
+| wiersze kodu, w każdym katalogu lub w sumie, danego języka | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
+| co się zmieniło, co się nie udało, podsumowanie sesji | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+
+`P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez
+nich `.`. Nazwa języka (`rust`, `python`, `typescript`, `javascript`, `go`,
+`java`) lub pliku (`main.rs`) jest wzorcem glob plików.
+
+Zdanie z jednym programem, który się kompiluje, wykonuje się jako ten program,
+a `ran` raportu jest tym programem. Zdanie z kilkoma programami, które się
+kompilują (wiersze kodu bez języka mają po jednym dla `rs`, `py`, `ts` i `go`),
+jest błędem, którego `candidates` to te programy, każdy ze zdaniem mówiącym, co
+robi; `accept` wykonuje wybrany. Zdanie, którego żadna reguła nie rozumie,
+zachowuje błąd swojej analizy.
+
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- Support: support@danaco-group.pl -->
