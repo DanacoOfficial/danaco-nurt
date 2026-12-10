@@ -55,6 +55,7 @@ fn define_readonly(scope: &mut dyn Scope, object: Value, name: &str, value: Valu
         .map(|_| ())
 }
 
+/// Defines a read-only string property on the object.
 fn define_readonly_string(
     scope: &mut dyn Scope,
     object: Value,

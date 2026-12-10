@@ -39,6 +39,7 @@ fn failed(message: &str) -> WorkerOutcome {
     }
 }
 
+/// Creates the outcome of a worker that exited with the code.
 fn outcome(exit_code: i32) -> WorkerOutcome {
     WorkerOutcome {
         exit_code,
@@ -129,6 +130,7 @@ pub(crate) fn run(launch: WorkerLaunch) -> WorkerOutcome {
     result
 }
 
+/// Runs the worker and returns its outcome.
 fn run_worker(launch: WorkerLaunch) -> WorkerOutcome {
     let control = launch.control.clone();
     let flags = launch.config.flags.clone();
