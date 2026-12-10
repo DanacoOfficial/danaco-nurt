@@ -67,7 +67,7 @@ impl Engine {
         }
         if !prepared.options.preview() {
             self.keep_inverse(&mut report);
-            self.keep_facts(&report, prepared, program);
+            self.keep_facts(&mut report, prepared, program);
         }
         if prepared.options.verbosity == Some(Verbosity::Detailed) {
             let elapsed = self.inner.clock.monotonic().saturating_sub(started);
@@ -199,6 +199,7 @@ impl Engine {
         }
         attach_pipelines(&mut response, &pipelines, &prepared.options);
         let mut response = self.fit_text(response, read, prepared, program);
+        self.add_answer(&mut response, prepared);
         crate::recipe::expand::tag_response(&mut response, &prepared.recipes);
         response
     }
@@ -400,12 +401,18 @@ impl Engine {
     /// Records the call in the facts of its session, so that `@last`,
     /// `@changed` and `@failed` of the later calls can name what it produced.
     /// A call without a session or without a state directory records nothing.
-    fn keep_facts(&self, report: &Report, prepared: &Prepared, program: Option<&ProgramRef>) {
+    /// The error of a failed call first gets the conclusions that join it with
+    /// the facts the session kept before the call.
+    fn keep_facts(&self, report: &mut Report, prepared: &Prepared, program: Option<&ProgramRef>) {
         if let (Some(state), Some(session)) = (self.inner.state.as_ref(), prepared.session.as_ref())
         {
             let text = program
                 .and_then(|program| program.text.as_deref())
                 .or(prepared.asked_program.as_deref());
+            if report.error.is_some() && report.kind != crate::context::CONTEXT_COMMAND {
+                let before = crate::context::load(state, session.as_str());
+                crate::insight::attach(report, crate::insight::of_failure(&before, report));
+            }
             crate::context::keep(state, session.as_str(), text, report);
         }
     }
@@ -428,6 +435,9 @@ impl Engine {
             Ok(compiled) => Ok(compiled),
             Err(mut error) => {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
+                    return Ok(compiled);
+                }
+                if let Some(compiled) = self.fill_from_context(&error, text, variant, prepared) {
                     return Ok(compiled);
                 }
                 match self.natural_language(&error, text, variant, prepared) {
@@ -567,6 +577,7 @@ impl Engine {
             asked_save_to: request.options.save_to.is_some(),
             session,
             asked_program: request.program.clone(),
+            shown_program: None,
             timeout,
             elevation: None,
             params: request.params.clone(),
