@@ -17,6 +17,7 @@ impl<'a> Session<'a> {
         clippy::too_many_arguments,
         reason = "a parameter is placed by its entry, the variant, the other arguments and the place in the pipeline"
     )]
+    /// Translates a bound parameter.
     pub(in super::super) fn bound_param(
         &mut self,
         item: &BoundParam<'a>,
@@ -208,6 +209,7 @@ impl<'a> Session<'a> {
         );
     }
 
+    /// Merges the variant into the translation of the command.
     pub(in super::super) fn merge(
         &mut self,
         variant: &Variant,
@@ -253,6 +255,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Translates the parameter that is absent.
     pub(in super::super) fn absent(
         &self,
         absent: &Absent,
@@ -363,6 +366,7 @@ impl<'a> Session<'a> {
             .any(|common| std::ptr::eq(common, param))
     }
 
+    /// Builds the error of a value of a parameter that is not known.
     pub(in super::super) fn unknown_value(&self, item: &BoundParam<'_>, written: &str) -> Error {
         let param = item.param;
         let values: Vec<&str> = param.values.iter().map(|(name, _)| name.as_str()).collect();
@@ -564,6 +568,7 @@ impl<'a> Session<'a> {
         Ok(vec![expr])
     }
 
+    /// Translates the value as a pattern.
     pub(in super::super) fn pattern(&self, value: &Value, literal: bool) -> Result<Expr, Error> {
         let span = self.span(value.start, value.end);
         let pattern = self.plain(value)?;
@@ -586,6 +591,7 @@ impl<'a> Session<'a> {
         })
     }
 
+    /// Builds the error of a value of a parameter.
     pub(in super::super) fn value_error(&self, item: &BoundParam<'_>, message: &str) -> Error {
         self.uncorrectable(
             "invalid_value",
@@ -596,6 +602,7 @@ impl<'a> Session<'a> {
         )
     }
 
+    /// Returns the plain text of the value.
     pub(in super::super) fn plain(&self, value: &Value) -> Result<String, Error> {
         match &value.kind {
             ValueKind::Number(_) => Ok(self.source(value.start, value.end).to_owned()),
@@ -631,6 +638,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Translates the value as a number.
     pub(in super::super) fn number(&self, value: &Value) -> Result<f64, Error> {
         match &value.kind {
             ValueKind::Number(number) if number.exponent == 0 => Ok(number.value),
@@ -646,6 +654,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Translates the value as an integer.
     pub(in super::super) fn int(&self, value: &Value) -> Result<i64, Error> {
         let invalid = || {
             self.uncorrectable(
@@ -684,6 +693,7 @@ impl<'a> Session<'a> {
         Ok(text(path.text, span))
     }
 
+    /// Builds the error of a path that cannot be converted.
     pub(in super::super) fn path_error(&self, problem: &PathProblem, value: &Value) -> Error {
         let (start, end) = (value.start, value.end);
         match problem {
@@ -1029,6 +1039,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Translates the value as a map.
     pub(in super::super) fn map(&self, value: &Value) -> Result<Expr, Error> {
         let span = self.span(value.start, value.end);
         let ValueKind::Hash(entries) = &value.kind else {
@@ -1092,6 +1103,7 @@ impl<'a> Session<'a> {
         Ok(exprs)
     }
 
+    /// Translates the record of the input.
     pub(in super::super) fn input_record(
         &self,
         record: Option<&str>,
@@ -1110,6 +1122,7 @@ impl<'a> Session<'a> {
         })
     }
 
+    /// Builds the error of an unknown property.
     pub(crate) fn unknown_property(
         &self,
         property: &str,
@@ -1130,6 +1143,7 @@ impl<'a> Session<'a> {
         )
     }
 
+    /// Translates the Where-Object command.
     pub(in super::super) fn where_object(
         &mut self,
         command: &Command,
@@ -1167,6 +1181,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Translates the ForEach-Object command.
     pub(in super::super) fn foreach_object(
         &mut self,
         command: &Command,
@@ -1688,6 +1703,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Translates the form of the schtasks command.
     pub(in super::super) fn schtasks_form(&mut self, range: (usize, usize)) -> Error {
         self.uncorrectable(
             "system_task",

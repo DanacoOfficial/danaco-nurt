@@ -181,6 +181,7 @@ struct Chain {
 }
 
 impl Chain {
+    /// Pushes the stage to the pipeline.
     fn push(&mut self, stage: NurtStage) {
         if self.head.is_none() {
             self.head = Some(Head::Stage(stage));
@@ -189,14 +190,17 @@ impl Chain {
         }
     }
 
+    /// Reports whether the pipeline is empty.
     fn is_empty(&self) -> bool {
         self.head.is_none()
     }
 
+    /// Returns the number of stages of the pipeline.
     fn len(&self) -> usize {
         usize::from(self.head.is_some()) + self.stages.len()
     }
 
+    /// Returns the last stage for modification.
     fn last_mut(&mut self) -> Option<&mut NurtStage> {
         match self.stages.last_mut() {
             Some(stage) => Some(stage),
@@ -218,6 +222,7 @@ impl Chain {
             .collect()
     }
 
+    /// Builds the pipeline with the span.
     fn pipeline(self, span: Span) -> Option<NurtPipeline> {
         Some(NurtPipeline {
             head: self.head?,
@@ -242,28 +247,33 @@ struct Bound<'t> {
 }
 
 impl<'t> Bound<'t> {
+    /// Reports whether the parameter with the name was bound.
     fn has(&self, name: &str) -> bool {
         self.items
             .iter()
             .any(|item| item.param.name.eq_ignore_ascii_case(name))
     }
 
+    /// Returns the bound parameter with the name.
     fn get(&self, name: &str) -> Option<&BoundParam<'t>> {
         self.items
             .iter()
             .find(|item| item.param.name.eq_ignore_ascii_case(name))
     }
 
+    /// Returns the bound value of the parameter.
     fn of(&self, param: &Param) -> Option<&BoundParam<'t>> {
         self.items
             .iter()
             .find(|item| std::ptr::eq(item.param, param))
     }
 
+    /// Returns the text of the bound parameter with the name.
     fn text_of(&self, name: &str) -> Option<String> {
         self.get(name)?.value.as_ref()?.plain_text()
     }
 
+    /// Returns the bound parameter with the role.
     fn with_role(&self, role: Role) -> Option<&BoundParam<'t>> {
         self.items.iter().find(|item| item.param.role == Some(role))
     }
@@ -286,6 +296,7 @@ struct StageArgs {
 }
 
 impl StageArgs {
+    /// Creates the builder of the stage with the name.
     fn new(name: &str) -> Self {
         Self {
             name: name.to_owned(),
@@ -294,12 +305,14 @@ impl StageArgs {
         }
     }
 
+    /// Reports whether the named argument is present.
     fn has_named(&self, name: &str) -> bool {
         self.named
             .iter()
             .any(|arg| arg.name.as_deref() == Some(name))
     }
 
+    /// Places the values as a named or a positional argument.
     fn place(&mut self, arg: Option<&str>, values: Vec<Expr>) {
         match arg {
             Some(name) => self
@@ -309,6 +322,7 @@ impl StageArgs {
         }
     }
 
+    /// Builds the stage with the span.
     fn into_stage(self, span: Span) -> NurtStage {
         let mut args = self.positional;
         args.extend(self.named);
@@ -331,6 +345,7 @@ struct Built {
     class: Class,
 }
 
+/// Builds a text expression.
 pub(crate) fn text(v: impl Into<String>, span: Span) -> Expr {
     Expr::Text {
         v: v.into(),
@@ -338,6 +353,7 @@ pub(crate) fn text(v: impl Into<String>, span: Span) -> Expr {
     }
 }
 
+/// Builds an identifier expression.
 pub(crate) fn ident(v: impl Into<String>, span: Span) -> Expr {
     Expr::Ident {
         v: v.into(),
@@ -345,6 +361,7 @@ pub(crate) fn ident(v: impl Into<String>, span: Span) -> Expr {
     }
 }
 
+/// Builds a positional argument.
 fn positional(value: Expr) -> Arg {
     Arg {
         name: None,
@@ -353,6 +370,7 @@ fn positional(value: Expr) -> Arg {
     }
 }
 
+/// Builds a named argument.
 fn named(name: &str, value: Expr) -> Arg {
     Arg {
         name: Some(name.to_owned()),
@@ -387,6 +405,7 @@ fn fragment_text(stages: &[NurtStage]) -> String {
     statement_text(&NurtStatement::Pipeline(pipeline)).replace("\n|> ", " |> ")
 }
 
+/// Returns the text of the expression.
 fn expr_text(expr: &Expr) -> String {
     print_expr(expr, SyntaxVariant::A)
 }

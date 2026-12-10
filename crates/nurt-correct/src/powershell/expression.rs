@@ -79,6 +79,7 @@ impl Session<'_> {
         }
     }
 
+    /// Builds the error of an unsupported value.
     fn unsupported_value(&self, value: &Value, reason: &str) -> Error {
         self.uncorrectable(
             "expression",
@@ -89,6 +90,7 @@ impl Session<'_> {
         )
     }
 
+    /// Translates a number literal.
     fn number_expr(&self, number: &NumberLit, value: &Value) -> Result<Expr, Error> {
         if number.exponent > 0 {
             return number
@@ -113,6 +115,7 @@ impl Session<'_> {
         })
     }
 
+    /// Translates a variable reference.
     fn variable_expr(&self, var: &super::lex::VarRef, value: &Value) -> Result<Expr, Error> {
         if var.scope.is_none() {
             match var.name.to_ascii_lowercase().as_str() {
@@ -202,6 +205,7 @@ impl Session<'_> {
         Ok(expr)
     }
 
+    /// Parses the operators of the run by precedence climbing.
     fn climb(&self, run: &mut Run<'_>, minimum: u8) -> Result<Expr, Error> {
         let operand = run
             .operands
@@ -229,6 +233,7 @@ impl Session<'_> {
         Ok(left)
     }
 
+    /// Builds the error of an expression range that cannot be translated.
     fn expression_range(&self, run: &Run<'_>) -> Error {
         self.uncorrectable(
             "expression",
@@ -239,6 +244,7 @@ impl Session<'_> {
         )
     }
 
+    /// Applies the operator to the operands.
     fn apply(&self, operator: &str, left: Expr, right: Expr, run: &Run<'_>) -> Result<Expr, Error> {
         let fail = |reason: &str| {
             self.uncorrectable(
@@ -397,6 +403,7 @@ impl Session<'_> {
         Some(call("format", all))
     }
 
+    /// Translates a member access of the base.
     fn member_expr(
         &self,
         base: &Value,
@@ -438,6 +445,7 @@ impl Session<'_> {
         Ok(call(function, all))
     }
 
+    /// Translates a static member of the type.
     fn static_member(
         &self,
         type_name: &str,
@@ -525,6 +533,7 @@ fn environment_value(name: &str) -> Expr {
     call("env", vec![text_expr(name.to_owned())])
 }
 
+/// Builds a call of the function.
 fn call(function: &str, args: Vec<Expr>) -> Expr {
     Expr::Call {
         function: function.to_owned(),
@@ -534,6 +543,7 @@ fn call(function: &str, args: Vec<Expr>) -> Expr {
     }
 }
 
+/// Builds a text expression.
 fn text_expr(text: String) -> Expr {
     Expr::Text {
         v: text,
@@ -541,6 +551,7 @@ fn text_expr(text: String) -> Expr {
     }
 }
 
+/// Builds the arithmetic negation of the expression.
 fn negated(expr: Expr) -> Expr {
     Expr::Un {
         op: UnOp::Neg,
@@ -549,6 +560,7 @@ fn negated(expr: Expr) -> Expr {
     }
 }
 
+/// Builds the logical negation of the expression.
 fn negated_not(expr: Expr) -> Expr {
     Expr::Un {
         op: UnOp::Not,
@@ -557,6 +569,7 @@ fn negated_not(expr: Expr) -> Expr {
     }
 }
 
+/// Escapes the braces of the text.
 fn escape_braces(text: &str) -> String {
     text.replace('{', "{{").replace('}', "}}")
 }
@@ -650,6 +663,7 @@ fn regex_escape_text(text: &str) -> String {
     escaped
 }
 
+/// Returns the regular expression of the pattern, if it is one.
 fn regex_of(pattern: Expr) -> Option<Expr> {
     match pattern {
         Expr::Text { v, .. } => Some(Expr::Regex {

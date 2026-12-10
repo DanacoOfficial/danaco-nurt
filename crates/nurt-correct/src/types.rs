@@ -113,6 +113,7 @@ impl<'a> Written<'a> {
         Self { text, quoted: true }
     }
 
+    /// Returns the text as it was written, with quotes when it was quoted.
     fn display(&self) -> String {
         if self.quoted {
             format!("\"{}\"", self.text)
@@ -226,6 +227,7 @@ pub enum Outcome {
 /// assert_eq!(size.value, BoundExpr::Size { v: 10_000_000 });
 /// assert_eq!(size.correction().to_string(), "T01  \"10 MB\" → 10mb  size");
 /// ```
+/// The example shows the use of `correct`.
 #[must_use]
 pub fn correct(written: Written<'_>, target: &TypeTarget, context: &Context<'_>) -> Outcome {
     match target {
@@ -372,6 +374,7 @@ pub fn integer(written: Written<'_>) -> Outcome {
     plain_integer(written, &signed)
 }
 
+/// Returns the outcome of a plain integer.
 fn plain_integer(written: Written<'_>, digits: &str) -> Outcome {
     digits.parse::<i64>().map_or(Outcome::NotApplicable, |v| {
         Outcome::Converted(Converted {
@@ -510,6 +513,7 @@ struct Decimal<'a> {
     scale: u32,
 }
 
+/// Parses the text as a decimal number.
 fn parse_decimal(text: &str) -> Option<Decimal<'_>> {
     let (whole, fraction) = text.split_once('.').unwrap_or((text, ""));
     if whole.is_empty()
@@ -542,6 +546,7 @@ impl Decimal<'_> {
     }
 }
 
+/// Splits the number from the unit of the text.
 fn split_number(text: &str) -> Option<(Decimal<'_>, &str)> {
     let text = text.trim();
     let end = text
@@ -555,6 +560,7 @@ fn split_number(text: &str) -> Option<(Decimal<'_>, &str)> {
     Some((parse_decimal(number)?, unit))
 }
 
+/// Returns the size in bytes of the number with the unit.
 fn size_value(number: &Decimal<'_>, unit: &str) -> Option<u64> {
     let factor = match unit {
         "b" => 1,
@@ -571,6 +577,7 @@ fn size_value(number: &Decimal<'_>, unit: &str) -> Option<u64> {
     number.times(factor)
 }
 
+/// Returns the number of milliseconds of the unit.
 fn unit_millis(unit: &str) -> Option<u64> {
     DURATION_UNITS
         .iter()
@@ -608,6 +615,7 @@ pub(crate) fn parse_canonical_duration(text: &str) -> Option<u64> {
     Some(total)
 }
 
+/// Parses the text as a duration of words.
 fn parse_word_duration(text: &str, tables: &Tables) -> Option<Result<u64, String>> {
     let normalized = text.replace(',', " ");
     let tokens: Vec<&str> = normalized
@@ -645,6 +653,7 @@ fn parse_word_duration(text: &str, tables: &Tables) -> Option<Result<u64, String
     Some(Ok(total))
 }
 
+/// Parses the text as a duration of ISO 8601.
 fn parse_iso_duration(text: &str) -> Option<Result<u64, String>> {
     let upper = text.to_ascii_uppercase();
     let body = upper.strip_prefix('P')?;
@@ -669,6 +678,7 @@ fn parse_iso_duration(text: &str) -> Option<Result<u64, String>> {
     Some(Ok(date_millis.checked_add(time_millis)?))
 }
 
+/// Returns the milliseconds of the components of the text.
 fn iso_components(text: &str, units: &[(char, u64)]) -> Option<u64> {
     let mut rest = text;
     let mut total: u64 = 0;
@@ -705,10 +715,12 @@ pub fn format_duration(millis: u64) -> String {
     text
 }
 
+/// Parses the text as a time ago in milliseconds.
 fn parse_ago(text: &str) -> Option<u64> {
     parse_canonical_duration(text.strip_prefix("ago(")?.strip_suffix(')')?)
 }
 
+/// Returns the digits without the zero fraction, if the fraction is zero.
 fn zero_fraction(digits: &str) -> Option<String> {
     let (whole, fraction) = digits.split_once('.')?;
     let valid = !whole.is_empty()
@@ -719,6 +731,7 @@ fn zero_fraction(digits: &str) -> Option<String> {
     valid.then(|| whole.to_owned())
 }
 
+/// Returns the digits without the thousands separators.
 fn without_thousands(digits: &str) -> Option<String> {
     let separator = digits.chars().find(|c| !c.is_ascii_digit())?;
     if !matches!(separator, ',' | ' ' | '\u{a0}' | '\u{202f}' | '_') {
@@ -735,6 +748,7 @@ fn without_thousands(digits: &str) -> Option<String> {
     valid.then(|| groups.concat())
 }
 
+/// Parses the text as a bound of a range.
 fn parse_bound(text: &str) -> Option<i64> {
     let text = text.trim();
     if text.is_empty() || !text.bytes().all(|b| b.is_ascii_digit()) {
@@ -743,6 +757,7 @@ fn parse_bound(text: &str) -> Option<i64> {
     text.parse().ok()
 }
 
+/// Splits the text into the bounds of a range.
 fn split_range(text: &str) -> Option<(Option<i64>, Option<i64>)> {
     let separator = text.find(['-', ':', ','])?;
     let (low, high) = (text.get(..separator)?, text.get(separator + 1..)?);
@@ -750,6 +765,7 @@ fn split_range(text: &str) -> Option<(Option<i64>, Option<i64>)> {
     (lo <= hi).then_some((Some(lo), Some(hi)))
 }
 
+/// Returns the local instant of the text in the time zone.
 fn local_instant(text: &str, time_zone: &TimeZone) -> Option<String> {
     // A field is exactly `width` digits: `str::parse` also accepts a sign, so
     // `+123` would read as a year.
@@ -783,6 +799,7 @@ mod tests {
     use super::*;
     use crate::tables::load_embedded;
 
+    /// Returns the converted value of the outcome for the tests.
     fn converted(outcome: Outcome) -> Converted {
         match outcome {
             Outcome::Converted(converted) => converted,
@@ -790,6 +807,7 @@ mod tests {
         }
     }
 
+    /// Returns the size, the text, the rule and the class of the text for the tests.
     fn sized(text: &str) -> (u64, String, RuleId, Class) {
         let tables = load_embedded().unwrap();
         let found = converted(size(Written::bare(text), &tables));
@@ -799,11 +817,13 @@ mod tests {
         (v, found.to, found.rule, found.class)
     }
 
+    /// Returns the outcome of the duration of the text for the tests.
     fn millis(text: &str) -> Outcome {
         let tables = load_embedded().unwrap();
         duration(Written::quoted(text), &tables)
     }
 
+    /// Returns the milliseconds and the text of the duration for the tests.
     fn duration_text(text: &str) -> (u64, String) {
         let found = converted(millis(text));
         let BoundExpr::Dur { v } = found.value else {
@@ -812,6 +832,7 @@ mod tests {
         (v, found.to)
     }
 
+    /// Covers the case: rewrites size units.
     #[test]
     fn rewrites_size_units() {
         assert_eq!(
@@ -835,6 +856,7 @@ mod tests {
         assert_eq!(sized("1 TB").0, 1_000_000_000_000);
     }
 
+    /// Covers the case: reads single letter units as binary with a decimal alternative.
     #[test]
     fn reads_single_letter_units_as_binary_with_a_decimal_alternative() {
         let tables = load_embedded().unwrap();
@@ -864,6 +886,7 @@ mod tests {
         assert_eq!(sized("2G").1, "2gib");
     }
 
+    /// Covers the case: leaves valid or unknown sizes.
     #[test]
     fn leaves_valid_or_unknown_sizes() {
         let tables = load_embedded().unwrap();
@@ -884,6 +907,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rewrites durations.
     #[test]
     fn rewrites_durations() {
         assert_eq!(duration_text("1 hour"), (3_600_000, "1h".into()));
@@ -908,6 +932,7 @@ mod tests {
         assert_eq!(duration_text("250 ms"), (250, "250ms".into()));
     }
 
+    /// Covers the case: refuses months and years.
     #[test]
     fn refuses_months_and_years() {
         for text in ["2 months", "1 year", "P1M", "P1Y2D"] {
@@ -919,6 +944,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: leaves canonical or unknown durations.
     #[test]
     fn leaves_canonical_or_unknown_durations() {
         for text in [
@@ -937,6 +963,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rewrites boolean words.
     #[test]
     fn rewrites_boolean_words() {
         let tables = load_embedded().unwrap();
@@ -966,6 +993,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rewrites integers without changing the value.
     #[test]
     fn rewrites_integers_without_changing_the_value() {
         for (text, expected) in [
@@ -991,6 +1019,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rewrites ranges.
     #[test]
     fn rewrites_ranges() {
         for (text, lo, hi, to) in [
@@ -1012,6 +1041,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads texts as regular expressions outside literal commands.
     #[test]
     fn reads_texts_as_regular_expressions_outside_literal_commands() {
         let found = converted(regex(Written::quoted("a/b+"), Some("filter")));
@@ -1038,6 +1068,7 @@ mod tests {
         assert_eq!(regex(Written::bare("x"), None), Outcome::NotApplicable);
     }
 
+    /// Covers the case: reads relative and local instants.
     #[test]
     fn reads_relative_and_local_instants() {
         let tables = load_embedded().unwrap();
@@ -1095,6 +1126,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: dispatches by target.
     #[test]
     fn dispatches_by_target() {
         let tables = load_embedded().unwrap();
@@ -1121,6 +1153,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: dispatches scalar targets.
     #[test]
     fn dispatches_scalar_targets() {
         let tables = load_embedded().unwrap();
@@ -1151,6 +1184,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: formats durations with largest units first.
     #[test]
     fn formats_durations_with_largest_units_first() {
         assert_eq!(format_duration(0), "0s");
@@ -1164,6 +1198,7 @@ mod tests {
         assert_eq!(parse_canonical_duration(""), None);
     }
 
+    /// Covers the case: leaves numbers that overflow.
     #[test]
     fn leaves_numbers_that_overflow() {
         let tables = load_embedded().unwrap();
@@ -1189,6 +1224,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: leaves multibyte literals untouched.
     #[test]
     fn leaves_multibyte_literals_untouched() {
         let tables = load_embedded().unwrap();
@@ -1210,6 +1246,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a signed field is not a date or a time.
     #[test]
     fn a_signed_field_is_not_a_date_or_a_time() {
         let utc = &TimeZone::UTC;
@@ -1226,6 +1263,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: displays the literal as written.
     #[test]
     fn displays_the_literal_as_written() {
         assert_eq!(Written::bare("x").display(), "x");

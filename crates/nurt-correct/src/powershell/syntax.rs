@@ -215,6 +215,7 @@ struct Parser<'a> {
     in_arguments: bool,
 }
 
+/// Reports whether the token kind ends a command.
 fn is_terminator(kind: &TokenKind) -> bool {
     matches!(
         kind,
@@ -227,20 +228,24 @@ fn is_terminator(kind: &TokenKind) -> bool {
 }
 
 impl<'a> Parser<'a> {
+    /// Returns the current token without consuming it.
     fn peek(&self) -> Option<&'a Token> {
         self.tokens.get(self.pos)
     }
 
+    /// Returns the kind of the current token.
     fn peek_kind(&self) -> Option<&'a TokenKind> {
         self.peek().map(|token| &token.kind)
     }
 
+    /// Consumes and returns the next token.
     fn next(&mut self) -> Option<&'a Token> {
         let token = self.tokens.get(self.pos)?;
         self.pos += 1;
         Some(token)
     }
 
+    /// Returns the end of the last consumed token.
     fn last_end(&self) -> usize {
         self.pos
             .checked_sub(1)
@@ -248,6 +253,7 @@ impl<'a> Parser<'a> {
             .map_or(0, |token| token.end)
     }
 
+    /// Builds the error of an unexpected token.
     fn unexpected(&self, token: &Token) -> SyntaxError {
         SyntaxError {
             message: format!("unexpected {}", describe(&token.kind)),
@@ -256,6 +262,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds the error of an input that ends too early.
     fn end_of_input(&self, what: &str) -> SyntaxError {
         let end = self.last_end();
         SyntaxError {
@@ -265,6 +272,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Skips the separators.
     fn skip_separators(&mut self) {
         while matches!(
             self.peek_kind(),
@@ -274,6 +282,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a script.
     fn script(&mut self) -> Result<Script, SyntaxError> {
         let mut statements = Vec::new();
         loop {
@@ -286,6 +295,7 @@ impl<'a> Parser<'a> {
         Ok(Script { statements })
     }
 
+    /// Parses a statement.
     fn statement(&mut self) -> Result<Statement, SyntaxError> {
         let first = self.peek().ok_or_else(|| self.end_of_input("statement"))?;
         let start = first.start;
@@ -391,6 +401,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a pipeline.
     fn pipeline(&mut self) -> Result<Pipeline, SyntaxError> {
         let start = self
             .peek()
@@ -411,6 +422,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses an element of a pipeline.
     fn element(&mut self) -> Result<Element, SyntaxError> {
         let token = self.peek().ok_or_else(|| self.end_of_input("command"))?;
         match &token.kind {
@@ -450,6 +462,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the arguments of the command.
     fn arguments(&mut self, command: &mut Command) -> Result<(), SyntaxError> {
         while let Some(token) = self.peek() {
             match &token.kind {
@@ -577,6 +590,7 @@ impl<'a> Parser<'a> {
         Ok(left)
     }
 
+    /// Parses a list of values.
     fn list_value_expr(&mut self) -> Result<Value, SyntaxError> {
         let first = self.value(true)?;
         if self.in_arguments || self.peek_kind() != Some(&TokenKind::Comma) {
@@ -595,6 +609,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a value.
     fn value(&mut self, expression_mode: bool) -> Result<Value, SyntaxError> {
         if self.depth >= MAX_NESTING {
             let token = self.peek().ok_or_else(|| self.end_of_input("value"))?;
@@ -606,6 +621,7 @@ impl<'a> Parser<'a> {
         value
     }
 
+    /// Parses a nested value.
     fn nested_value(&mut self, expression_mode: bool) -> Result<Value, SyntaxError> {
         let token = self.next().ok_or_else(|| self.end_of_input("value"))?;
         let kind = match &token.kind {
@@ -636,6 +652,7 @@ impl<'a> Parser<'a> {
         self.members(value)
     }
 
+    /// Consumes the closing token of the opener.
     fn close(&mut self, closer: TokenKind, opener: &Token) -> Result<(), SyntaxError> {
         match self.next() {
             Some(token) if token.kind == closer => Ok(()),
@@ -648,6 +665,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Returns the tokens of the block of the opener.
     fn block_tokens(&mut self, opener: &Token) -> Result<Vec<Token>, SyntaxError> {
         let mut depth = 1_usize;
         let start = self.pos;
@@ -674,6 +692,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the entries of a hash table.
     fn hash_entries(&mut self, opener: &Token) -> Result<Vec<(String, Value)>, SyntaxError> {
         let mut entries = Vec::new();
         loop {
@@ -703,6 +722,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the member accesses that follow the value.
     fn members(&mut self, mut value: Value) -> Result<Value, SyntaxError> {
         let mut accesses = 0_usize;
         while let Some(token) = self.peek() {
@@ -767,6 +787,7 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Builds the error of values that are nested too deeply.
 fn too_deep(token: &Token) -> SyntaxError {
     SyntaxError {
         message: "values are nested too deeply".to_owned(),
@@ -775,6 +796,7 @@ fn too_deep(token: &Token) -> SyntaxError {
     }
 }
 
+/// Returns the description of the token kind.
 fn describe(kind: &TokenKind) -> String {
     match kind {
         TokenKind::Word(word) => format!("word `{word}`"),
@@ -828,6 +850,7 @@ mod tests {
     use super::super::lex::lex;
     use super::*;
 
+    /// Parses the input as a script for the tests.
     fn script(input: &str) -> Script {
         let tokens = lex(input).unwrap_or_default();
         parse(&tokens).unwrap_or(Script {
@@ -835,6 +858,7 @@ mod tests {
         })
     }
 
+    /// Returns the only pipeline of the input for the tests.
     fn only_pipeline(input: &str) -> Pipeline {
         match script(input).statements.into_iter().next().map(|s| s.kind) {
             Some(StatementKind::Pipeline(pipeline)) => pipeline,
@@ -842,6 +866,7 @@ mod tests {
         }
     }
 
+    /// Returns the command of the element for the tests.
     fn command(element: &Element) -> &Command {
         match element {
             Element::Command(command) => command,
@@ -849,6 +874,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: splits statements and pipelines.
     #[test]
     fn splits_statements_and_pipelines() {
         let parsed = script("a | b -X 1; c\n\nd");
@@ -859,6 +885,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps parameters apart from values.
     #[test]
     fn keeps_parameters_apart_from_values() {
         let pipeline = only_pipeline("Copy-Item -Path a -Destination:b -Force");
@@ -873,6 +900,7 @@ mod tests {
         assert!(matches!(&args[3], RawArg::Param { name, value: None, .. } if name == "Force"));
     }
 
+    /// Covers the case: comma lists span white space.
     #[test]
     fn comma_lists_span_white_space() {
         let pipeline = only_pipeline("Select-Object Id, Name, WorkingSet");
@@ -882,6 +910,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: assignment takes a pipeline.
     #[test]
     fn assignment_takes_a_pipeline() {
         let parsed = script("$files = Get-ChildItem C:\\a | Sort-Object Name");
@@ -894,6 +923,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a property assignment keeps the member and the value.
     #[test]
     fn a_property_assignment_keeps_the_member_and_the_value() {
         let parsed = script("$p.PriorityClass = 'High'");
@@ -908,6 +938,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: script block keeps inner tokens.
     #[test]
     fn script_block_keeps_inner_tokens() {
         let pipeline = only_pipeline("Where-Object { $_.Length -gt 1MB }");
@@ -920,6 +951,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: method call on parenthesized command.
     #[test]
     fn method_call_on_parenthesized_command() {
         let tokens = lex("(Get-Date).AddDays(-1)").unwrap_or_default();
@@ -944,6 +976,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: expression element with operator.
     #[test]
     fn expression_element_with_operator() {
         let pipeline = only_pipeline("(Get-Content a) -replace 'x','y' | Set-Content a");
@@ -959,6 +992,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: call operator with program and arguments.
     #[test]
     fn call_operator_with_program_and_arguments() {
         let pipeline = only_pipeline("& 'C:\\Tools\\x.exe' a b");
@@ -968,6 +1002,7 @@ mod tests {
         assert_eq!(element.args.len(), 2);
     }
 
+    /// Covers the case: hash table entries.
     #[test]
     fn hash_table_entries() {
         let pipeline = only_pipeline("iwr -Headers @{ Accept = 'text/plain'; 'X-Id' = \"7\" }");
@@ -983,6 +1018,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: redirection target is read.
     #[test]
     fn redirection_target_is_read() {
         let pipeline = only_pipeline("Get-Process > C:\\p.txt");
@@ -991,6 +1027,7 @@ mod tests {
         assert!(element.redirections[0].target.is_some());
     }
 
+    /// Covers the case: reports unbalanced parenthesis.
     #[test]
     fn reports_unbalanced_parenthesis() {
         let tokens = lex("Get-Item (a").unwrap_or_default();
@@ -998,6 +1035,7 @@ mod tests {
         assert!(error.is_some_and(|e| e.message.contains("without its closing pair")));
     }
 
+    /// Covers the case: deeply nested values are a syntax error.
     #[test]
     fn deeply_nested_values_are_a_syntax_error() {
         let nested = format!("a {}b{}", "(".repeat(10_000), ")".repeat(10_000));
@@ -1009,6 +1047,7 @@ mod tests {
         assert!(parse(&tokens).is_err());
     }
 
+    /// Covers the case: long chains of operators and members are a syntax error.
     #[test]
     fn long_chains_of_operators_and_members_are_a_syntax_error() {
         let operators = format!("1{}", " + 1".repeat(10_000));
@@ -1021,6 +1060,7 @@ mod tests {
         assert!(error.is_some_and(|e| e.message.contains("nested too deeply")));
     }
 
+    /// Covers the case: moderately nested values are read.
     #[test]
     fn moderately_nested_values_are_read() {
         let nested = format!("a {}b{}", "(".repeat(20), ")".repeat(20));
@@ -1028,12 +1068,14 @@ mod tests {
         assert!(parse(&tokens).is_ok());
     }
 
+    /// Covers the case: reports stray closing brace.
     #[test]
     fn reports_stray_closing_brace() {
         let tokens = lex("a }").unwrap_or_default();
         assert!(parse(&tokens).is_err());
     }
 
+    /// Covers the case: reports missing hash assignment.
     #[test]
     fn reports_missing_hash_assignment() {
         let tokens = lex("x @{ a 1 }").unwrap_or_default();

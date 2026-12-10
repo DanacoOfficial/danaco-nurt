@@ -184,6 +184,7 @@ pub fn index(
 /// };
 /// assert_eq!((found.to.as_str(), found.rule.to_string()), ("directory", "V01".to_owned()));
 /// ```
+/// The example shows the use of `resolve`.
 #[must_use]
 pub fn resolve(
     written: &str,
@@ -320,6 +321,7 @@ pub fn let_name(written: &str, lets: &[&str], options: &Options) -> Match {
     }
 }
 
+/// Returns the rule of a fuzzy match of the kind of name.
 fn fuzzy_rule(kind: NameKind) -> RuleId {
     match kind {
         NameKind::Command | NameKind::Group => RuleId::L01,
@@ -331,6 +333,7 @@ fn fuzzy_rule(kind: NameKind) -> RuleId {
     }
 }
 
+/// Returns the kind of the correction of the kind of name.
 fn correction_kind(kind: NameKind) -> CorrectionKind {
     match kind {
         NameKind::Command | NameKind::Group => CorrectionKind::Command,
