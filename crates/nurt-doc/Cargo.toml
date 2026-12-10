@@ -50,6 +50,7 @@ num-traits = { workspace = true }
 [dev-dependencies]
 nurt-testkit = { workspace = true }
 proptest = { workspace = true }
+rust-ini = { workspace = true }
 tempfile = { workspace = true }
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
