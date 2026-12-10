@@ -53,8 +53,8 @@ pub struct VolumeRecord {
     pub mount: AbsPath,
     /// File system type name.
     pub fs_type: String,
-    /// Log directory of the volume; the member keeps the name `log`
-    /// of the registry files written by earlier releases.
+    /// Trash directory of the volume; the member keeps the name under which
+    /// earlier releases wrote it in the registry files.
     #[serde(rename = "journal")]
     pub log: AbsPath,
     /// Earlier trash directories of the volume whose entries were moved

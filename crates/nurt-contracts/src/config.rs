@@ -3499,9 +3499,10 @@ mod tests {
         assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
     }
 
-    /// Checks that a key of the former log section names the new key.
+    /// Checks that a key of the former section of release 0.1.9 names its new key in
+    /// `nurt-log` or `nurt-trash`.
     #[test]
-    fn a_key_of_the_former_trash_section_names_the_new_key() {
+    fn a_key_of_the_former_section_names_the_new_key() {
         for (former, renamed) in [
             (r#"{"journal": {"max_ops": 5}}"#, "nurt-log.max_ops"),
             (r#"{"journal": {"max_age": "1h"}}"#, "nurt-trash.max_age"),

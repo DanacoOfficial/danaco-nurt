@@ -466,7 +466,7 @@ fn download_follows_redirect() {
 }
 
 #[test]
-fn download_atomic_replace_trashed() {
+fn download_atomic_replace_logged() {
     let resource = Resource::new(content(2), "\"v1\"");
     let server = serve(&resource);
     let place = Place::new();
