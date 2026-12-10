@@ -20,6 +20,7 @@ pub(crate) struct Lexeme {
 }
 
 impl Lexeme {
+    /// Creates the scanned token that ends at the offset.
     pub(crate) const fn new(end: usize, kind: TokenKind) -> Self {
         Self { end, kind }
     }

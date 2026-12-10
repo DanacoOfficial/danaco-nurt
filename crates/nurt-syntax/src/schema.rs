@@ -42,6 +42,7 @@ pub const BOUND_SCHEMA_NAME: &str = "bound";
 /// assert_eq!(by_name("nurt-ast/1"), Some(AST_SCHEMA));
 /// assert_eq!(by_name("report"), None);
 /// ```
+/// The example shows the use of `by_name`.
 #[must_use]
 pub fn by_name(name: &str) -> Option<&'static str> {
     match name {

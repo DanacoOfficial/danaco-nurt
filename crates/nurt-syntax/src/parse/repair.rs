@@ -156,6 +156,7 @@ pub trait RepairPolicy {
 pub struct NoRepair;
 
 impl RepairPolicy for NoRepair {
+    /// Proposes no repairs.
     fn propose(&self, _failure: &Failure, _tokens: &[Token], _text: &str) -> Vec<Repair> {
         Vec::new()
     }
@@ -188,6 +189,7 @@ pub struct Repaired {
     pub alternatives: Vec<Repaired>,
 }
 
+/// Parses the text and tries repairs when the parse fails.
 pub(crate) fn parse_with_repairs(
     text: &str,
     variant: Variant,
@@ -260,6 +262,7 @@ struct Search<'t, 'o> {
 }
 
 impl Search<'_, '_> {
+    /// Explores the repairs of the text along the path.
     fn explore(&mut self, text: String, path: &Path) {
         let (failure, tokens) = match self.attempt(&text) {
             Attempt::Parsed(document) => {
@@ -327,6 +330,7 @@ impl Search<'_, '_> {
         }
     }
 
+    /// Reports whether enough alternatives were found.
     fn is_complete(&self) -> bool {
         self.found.len() > MAX_ALTERNATIVES
     }
@@ -344,6 +348,7 @@ impl Search<'_, '_> {
         true
     }
 
+    /// Applies the repair to the statement and returns the new text.
     fn extend(&self, path: &Path, text: &str, repair: &Repair, statement: usize) -> Path {
         let start = path
             .edits
@@ -374,6 +379,7 @@ impl Search<'_, '_> {
         next
     }
 
+    /// Records the document found along the path.
     fn record(&mut self, document: AstDocument, source: String, path: &Path) {
         let key = serde_json::to_value(&document)
             .map(|value| strip_for_hash(&value))
@@ -397,6 +403,7 @@ enum Attempt {
     Unrepairable,
 }
 
+/// Returns the rank of the repair rule.
 fn rank(rule: &str) -> usize {
     REPAIR_ORDER
         .iter()
@@ -444,6 +451,7 @@ fn line_and_column(text: &str, offset: usize) -> (u32, u32) {
 mod tests {
     use super::*;
 
+    /// Covers the case: orders known rules before unknown ones.
     #[test]
     fn orders_known_rules_before_unknown_ones() {
         assert!(rank("L10") < rank("L13"));
@@ -451,6 +459,7 @@ mod tests {
         assert!(rank("L09") < rank("X01"));
     }
 
+    /// Covers the case: rejects repairs outside the text or inside a character.
     #[test]
     fn rejects_repairs_outside_the_text_or_inside_a_character() {
         assert_eq!(apply("abc", &Repair::insert("L10", 9, ")")), None);
@@ -462,6 +471,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: maps offsets back through an insertion.
     #[test]
     fn maps_offsets_back_through_an_insertion() {
         let edit = Edit {
@@ -474,6 +484,7 @@ mod tests {
         assert_eq!(original_offset(6, &edit), 3);
     }
 
+    /// Covers the case: computes line and column in scalar values.
     #[test]
     fn computes_line_and_column_in_scalar_values() {
         assert_eq!(line_and_column("ab\ncé d", 7), (2, 4));

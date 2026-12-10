@@ -64,6 +64,7 @@ const COLON_MESSAGE: &str = "a named argument is written `name=value` in variant
 pub(crate) struct SyntaxC;
 
 impl StageSyntax for SyntaxC {
+    /// Parses a stage in the third variant.
     fn parse_stage(&self, p: &mut Parser<'_>) -> Result<Parsed<Stage>, SyntaxError> {
         let (name, first, last) = p.parse_command_name(LexContext::Value)?;
         let expressions = ExprParser::new(self);
@@ -91,10 +92,12 @@ impl StageSyntax for SyntaxC {
         })
     }
 
+    /// Reports whether the next token starts the arguments of the stage.
     fn starts_arguments(&self, last: &Token, next: &Token) -> bool {
         last.glued != Glued::LParen && (names_parameter(next) || starts_argument(next))
     }
 
+    /// Reports that the arguments are separated by whitespace.
     fn arguments_by_whitespace(&self) -> bool {
         true
     }

@@ -69,6 +69,7 @@ impl Printer {
             .collect()
     }
 
+    /// Lays out the statement as segments.
     fn statement(&mut self, statement: &Statement) -> Vec<Segment> {
         match statement {
             Statement::Let(binding) => {
@@ -313,6 +314,7 @@ impl Printer {
         lines
     }
 
+    /// Lays out the lines of the pipeline.
     fn pipeline_lines(&mut self, prefix: &str, pipeline: &Pipeline) -> Vec<Segment> {
         let last = pipeline.stages.len();
         let stacked =
@@ -374,6 +376,7 @@ impl Printer {
         }
     }
 
+    /// Prints the head of a pipeline.
     fn head(&mut self, head: &Head, place: Place, ctx: Ctx, out: &mut Out) {
         match head {
             Head::Stage(stage) => self.stage(stage, place, ctx, out),
@@ -389,6 +392,7 @@ impl Printer {
         }
     }
 
+    /// Prints a stage.
     fn stage(&mut self, stage: &Stage, place: Place, ctx: Ctx, out: &mut Out) {
         if !literal::is_command_name(&stage.name) {
             self.unprintable(
@@ -499,6 +503,7 @@ impl Printer {
         out.push(")");
     }
 
+    /// Checks that the name of the argument is valid.
     fn check_argument_name(&mut self, name: &str, arg: &Arg) {
         if !literal::is_identifier_shape(name) {
             self.unprintable(

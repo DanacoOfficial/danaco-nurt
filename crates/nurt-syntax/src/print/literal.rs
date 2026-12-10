@@ -202,12 +202,14 @@ pub(crate) fn interpolated(template: &str, references: &[&Ref]) -> Option<String
     Some(spelled)
 }
 
+/// Appends the character to the literal items.
 fn push_literal(items: &mut [(String, Option<&Ref>)], c: char) {
     if let Some((chunk, _)) = items.last_mut() {
         chunk.push(c);
     }
 }
 
+/// Returns the value as a raw text literal.
 fn raw_text(value: &str) -> String {
     let mut hashes = String::new();
     while value.contains(&format!("\"{hashes}")) {
@@ -216,6 +218,7 @@ fn raw_text(value: &str) -> String {
     format!("r{hashes}\"{value}\"{hashes}")
 }
 
+/// Returns the value as a quoted text literal.
 fn quoted_text(value: &str) -> String {
     let mut out = String::with_capacity(value.len() + 2);
     out.push('"');
@@ -271,6 +274,7 @@ pub(crate) fn regex_problem(pattern: &str, flags: &str) -> Option<&'static str> 
     None
 }
 
+/// Returns the flags in their canonical order.
 fn canonical_flags(flags: &str) -> impl Iterator<Item = char> + '_ {
     REGEX_FLAGS.chars().filter(|flag| flags.contains(*flag))
 }
@@ -324,6 +328,7 @@ pub(crate) fn size(bytes: u64) -> String {
     best.unwrap_or_else(|| format!("{bytes}b"))
 }
 
+/// Returns the size in the unit, if it is exact.
 fn size_in_unit(bytes: u64, unit: &str, factor: u64) -> Option<String> {
     let factor = u128::from(factor);
     (0..=MAX_SIZE_FRACTION_DIGITS).find_map(|digits| {
@@ -378,6 +383,7 @@ pub(crate) fn key_name(name: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Checks that spelling each case gives the expected text.
     fn check<T: Copy + std::fmt::Debug>(cases: &[(T, &str)], spell: impl Fn(T) -> String) -> bool {
         for (input, expected) in cases {
             assert_eq!(spell(*input), *expected, "{input:?}");
@@ -385,6 +391,7 @@ mod tests {
         true
     }
 
+    /// Covers the case: text uses short escapes and minimal unicode escapes.
     #[test]
     fn text_uses_short_escapes_and_minimal_unicode_escapes() {
         assert!(check(
@@ -425,6 +432,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: map key is identifier or text.
     #[test]
     fn map_key_is_identifier_or_text() {
         let long = "a".repeat(MAX_IDENTIFIER_LEN + 1);
@@ -441,6 +449,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: regex escapes slashes and orders flags.
     #[test]
     fn regex_escapes_slashes_and_orders_flags() {
         assert_eq!(regex("oldName\\(", ""), "/oldName\\(/");
@@ -465,6 +474,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: number is shortest without exponent.
     #[test]
     fn number_is_shortest_without_exponent() {
         check(
@@ -483,6 +493,7 @@ mod tests {
         assert_eq!(tiny.parse::<f64>().ok(), Some(5e-324));
     }
 
+    /// Covers the case: size picks shortest spelling with decimal and larger unit ties.
     #[test]
     fn size_picks_shortest_spelling_with_decimal_and_larger_unit_ties() {
         check(
@@ -510,6 +521,7 @@ mod tests {
         assert_eq!(size(u64::MAX), format!("{}b", u64::MAX));
     }
 
+    /// Covers the case: duration is greedy without weeks.
     #[test]
     fn duration_is_greedy_without_weeks() {
         assert!(check(
@@ -526,6 +538,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: identifiers and command names.
     #[test]
     fn identifiers_and_command_names() {
         let identifiers = [
@@ -552,6 +565,7 @@ mod tests {
         assert!(!is_safe_integer(-1));
     }
 
+    /// Covers the case: key name quotes names with separators.
     #[test]
     fn key_name_quotes_names_with_separators() {
         assert_eq!(key_name("scripts"), "scripts");

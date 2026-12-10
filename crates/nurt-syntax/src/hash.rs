@@ -77,6 +77,7 @@ impl TreeDocument for BoundDocument {}
 /// );
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+/// The example shows the use of `hash_input`.
 pub fn hash_input<T: TreeDocument>(document: &T) -> Result<String, SyntaxError> {
     serde_json::to_value(document)
         .and_then(|value| serde_json_canonicalizer::to_string(&strip_for_hash(&value)))
@@ -109,6 +110,7 @@ pub fn hash_input<T: TreeDocument>(document: &T) -> Result<String, SyntaxError> 
 /// assert_eq!(hash, ast_hash(&with_layout).ok());
 /// # Ok::<(), serde_json::Error>(())
 /// ```
+/// The example shows the use of `ast_hash`.
 pub fn ast_hash<T: TreeDocument>(document: &T) -> Result<String, SyntaxError> {
     let input = hash_input(document)?;
     let digest = Sha256::digest(input.as_bytes());

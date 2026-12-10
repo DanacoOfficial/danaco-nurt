@@ -169,10 +169,12 @@ pub fn encode_pretty<T: Serialize + ?Sized>(tree: &T) -> Result<String, SyntaxEr
 /// assert_eq!(json::encode_canonical(&value)?, r#"{"span":[1,1,1,2],"t":"int","v":1}"#);
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `encode_canonical`.
 pub fn encode_canonical<T: Serialize>(tree: &T) -> Result<String, SyntaxError> {
     serde_json_canonicalizer::to_string(tree).map_err(encode_error)
 }
 
+/// Converts the error into a schema error.
 fn encode_error(error: impl fmt::Display) -> SyntaxError {
     SyntaxError::ast_schema(format!("cannot encode the tree as JSON: {error}"))
         .with_problem("the tree holds a value without a JSON form; use finite numbers only")
@@ -194,30 +196,37 @@ struct StrictVisitor;
 impl<'de> serde::de::Visitor<'de> for StrictVisitor {
     type Value = Strict;
 
+    /// Describes the value that the visitor expects.
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("a JSON value")
     }
 
+    /// Visits a boolean and returns it as a value.
     fn visit_bool<E>(self, value: bool) -> Result<Strict, E> {
         Ok(Strict(Value::Bool(value)))
     }
 
+    /// Visits a signed integer and returns it as a value.
     fn visit_i64<E>(self, value: i64) -> Result<Strict, E> {
         Ok(Strict(Value::from(value)))
     }
 
+    /// Visits an unsigned integer and returns it as a value.
     fn visit_u64<E>(self, value: u64) -> Result<Strict, E> {
         Ok(Strict(Value::from(value)))
     }
 
+    /// Visits a float and returns it as a value.
     fn visit_f64<E>(self, value: f64) -> Result<Strict, E> {
         Ok(Strict(Value::from(value)))
     }
 
+    /// Visits a string and returns it as a value.
     fn visit_str<E>(self, value: &str) -> Result<Strict, E> {
         Ok(Strict(Value::String(value.to_owned())))
     }
 
+    /// Visits a null and returns it as a value.
     fn visit_unit<E>(self) -> Result<Strict, E> {
         Ok(Strict(Value::Null))
     }
@@ -244,6 +253,7 @@ impl<'de> serde::de::Visitor<'de> for StrictVisitor {
     }
 }
 
+/// Parses the JSON text strictly.
 fn parse_json(text: &str) -> Result<Value, SyntaxError> {
     serde_json::from_str::<Strict>(text).map(|Strict(value)| value).map_err(|error| {
         Fault::new(
@@ -262,6 +272,7 @@ struct Fault {
 }
 
 impl Fault {
+    /// Creates the fault at the pointer with the message.
     fn new(pointer: String, message: impl Into<String>) -> Self {
         Self {
             pointer,
@@ -269,6 +280,7 @@ impl Fault {
         }
     }
 
+    /// Converts the fault into a syntax error.
     fn into_error(self) -> SyntaxError {
         let at = if self.pointer.is_empty() {
             "the document root".to_owned()
@@ -279,6 +291,7 @@ impl Fault {
     }
 }
 
+/// Checks that the root of the document is an object.
 fn check_root(value: &Value) -> Result<(), SyntaxError> {
     if !value.is_object() {
         return Err(Fault::new(
@@ -323,6 +336,7 @@ struct Version {
 }
 
 impl Version {
+    /// Parses the version from the text.
     fn parse(text: &str) -> Option<Self> {
         let (major, minor) = text.split_once('.')?;
         Some(Self {
@@ -333,11 +347,13 @@ impl Version {
 }
 
 impl fmt::Display for Version {
+    /// Writes the version as major and minor numbers.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}", self.major, self.minor)
     }
 }
 
+/// Parses a numeric part of a version.
 fn version_component(text: &str) -> Option<u32> {
     let canonical = !text.is_empty()
         && text.bytes().all(|b| b.is_ascii_digit())
@@ -345,6 +361,7 @@ fn version_component(text: &str) -> Option<u32> {
     if canonical { text.parse().ok() } else { None }
 }
 
+/// Checks the version in the member against the reader version.
 fn check_version(
     value: &Value,
     member: &str,
@@ -503,6 +520,7 @@ enum Walk {
 const ROOT_MEMBERS: [&str; 3] = ["nurt", "program", "meta"];
 
 impl Walk {
+    /// Checks the root of the document.
     fn root(self, value: &Value, pointer: &mut String) -> Result<(), Fault> {
         if self == Self::Members
             && let Value::Object(members) = value
@@ -518,6 +536,7 @@ impl Walk {
         }
     }
 
+    /// Checks the child node in the member.
     fn child(
         self,
         value: &Value,
@@ -533,6 +552,7 @@ impl Walk {
         result
     }
 
+    /// Checks the list of nodes in the member.
     fn items(
         self,
         value: &Value,
@@ -554,6 +574,7 @@ impl Walk {
         result
     }
 
+    /// Checks the node against the role.
     fn node(self, value: &Value, role: Role, pointer: &mut String) -> Result<(), Fault> {
         if let Value::Object(members) = value {
             let kind = members.get("t").and_then(Value::as_str).unwrap_or_default();
@@ -576,6 +597,7 @@ impl Walk {
     }
 }
 
+/// Builds the fault of an unknown member.
 fn unknown_member(pointer: &str, member: &str, node: &str) -> Fault {
     Fault::new(
         format!("{pointer}/{}", validate::escape_pointer_segment(member)),
@@ -672,6 +694,7 @@ fn is_statement_kind(kind: &str) -> bool {
     )
 }
 
+/// Checks the members of the node against the role.
 fn check_members(value: &Value, role: Role, pointer: &str) -> Result<(), Fault> {
     let Value::Object(members) = value else {
         return Ok(());
@@ -707,6 +730,7 @@ fn check_members(value: &Value, role: Role, pointer: &str) -> Result<(), Fault> 
     }
 }
 
+/// Checks the type of the node against the role.
 fn check_type(value: &Value, role: Role, pointer: &str) -> Result<(), Fault> {
     let result = match role {
         Role::Program => Program::deserialize(value).map(drop),

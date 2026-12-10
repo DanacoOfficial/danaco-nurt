@@ -89,6 +89,7 @@ impl<'t> CallNotation<'t> {
 }
 
 impl StageSyntax for CallNotation<'_> {
+    /// Parses a stage in the second variant.
     fn parse_stage(&self, p: &mut Parser<'_>) -> Result<Parsed<Stage>, SyntaxError> {
         let (name, first, last) = p.parse_command_name(LexContext::Operator)?;
         if !p.at(&TokenKind::LParen) {
@@ -125,6 +126,7 @@ impl StageSyntax for CallNotation<'_> {
         })
     }
 
+    /// Reports that the arguments are not separated by whitespace.
     fn arguments_by_whitespace(&self) -> bool {
         false
     }
@@ -226,6 +228,7 @@ struct Shape {
 }
 
 impl Shape {
+    /// Returns the shape of the tokens.
     fn of(tokens: &[Token]) -> Self {
         let mut shape = Self {
             pipe: has_top_level_pipe(tokens),
@@ -314,6 +317,7 @@ fn matching_close(tokens: &[Token], open: usize) -> Option<usize> {
     None
 }
 
+/// Reports whether the tokens contain a pipe outside any nesting.
 fn has_top_level_pipe(tokens: &[Token]) -> bool {
     top_level(tokens).any(|token| token.kind == TokenKind::PipeGt)
 }
@@ -519,10 +523,12 @@ fn after_spaces(text: &str, from: usize) -> usize {
 mod tests {
     use super::*;
 
+    /// Returns the shape of the argument text for the tests.
     fn shape(argument: &str) -> Shape {
         Shape::of(&scan(argument, 0))
     }
 
+    /// Returns the kinds of the tokens of the text for the tests.
     fn kinds(text: &str, start: usize) -> Vec<TokenKind> {
         scan(text, start)
             .into_iter()
@@ -530,6 +536,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: scan stops at comma or unmatched bracket outside brackets.
     #[test]
     fn scan_stops_at_comma_or_unmatched_bracket_outside_brackets() {
         assert_eq!(
@@ -547,6 +554,7 @@ mod tests {
         assert_eq!(kinds("[1, 2]]", 0).len(), 5);
     }
 
+    /// Covers the case: scan skips line breaks and comments.
     #[test]
     fn scan_skips_line_breaks_and_comments() {
         assert_eq!(
@@ -561,6 +569,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: scan reads slash after operand as division.
     #[test]
     fn scan_reads_slash_after_operand_as_division() {
         assert_eq!(
@@ -576,6 +585,7 @@ mod tests {
         assert_eq!(kinds("/re/i", 0), [TokenKind::Regex]);
     }
 
+    /// Covers the case: scan stops at lexical error.
     #[test]
     fn scan_stops_at_lexical_error() {
         assert_eq!(kinds("a \"\\q\" b", 0), [TokenKind::Ident]);
@@ -583,6 +593,7 @@ mod tests {
         assert!(kinds("abc", 10).is_empty());
     }
 
+    /// Covers the case: argument with pipe after stage or reference is sub pipeline.
     #[test]
     fn argument_with_pipe_after_stage_or_reference_is_sub_pipeline() {
         assert!(shape("run([\"go\"]) |> count()").is_sub_pipeline());
@@ -592,6 +603,7 @@ mod tests {
         assert!(!shape("[run() |> count()]").is_sub_pipeline());
     }
 
+    /// Covers the case: whole call with group or named argument is sub pipeline.
     #[test]
     fn whole_call_with_group_or_named_argument_is_sub_pipeline() {
         assert!(shape("git.status()").is_sub_pipeline());
@@ -607,6 +619,7 @@ mod tests {
         assert!(!shape("count").is_sub_pipeline());
     }
 
+    /// Covers the case: unclosed call is not whole.
     #[test]
     fn unclosed_call_is_not_whole() {
         let unclosed = shape("git.status(1");
@@ -614,6 +627,7 @@ mod tests {
         assert!(!unclosed.is_sub_pipeline());
     }
 
+    /// Covers the case: matching close skips nested brackets.
     #[test]
     fn matching_close_skips_nested_brackets() {
         let tokens = scan("(a, [b], {c: (d)}) e", 0);
@@ -621,6 +635,7 @@ mod tests {
         assert_eq!(matching_close(&scan("(a", 0), 0), None);
     }
 
+    /// Covers the case: top level name ignores nested maps.
     #[test]
     fn top_level_name_ignores_nested_maps() {
         assert!(shape("f(a, in: 1)").named);
@@ -629,6 +644,7 @@ mod tests {
         assert!(!has_top_level_name(&scan("{in: 1}", 0)));
     }
 
+    /// Covers the case: spaces after offset are skipped.
     #[test]
     fn spaces_after_offset_are_skipped() {
         assert_eq!(after_spaces("a = \t b", 3), 6);

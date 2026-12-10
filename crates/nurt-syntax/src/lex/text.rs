@@ -58,6 +58,7 @@ fn read_escape(text: &str, at: usize) -> Result<(usize, char), BadEscape> {
     }
 }
 
+/// Reads a Unicode escape at the offset.
 fn read_unicode_escape(bytes: &[u8], at: usize) -> Result<(usize, char), BadEscape> {
     let invalid = |end: usize| BadEscape {
         range: at..end,
@@ -95,6 +96,7 @@ fn read_unicode_escape(bytes: &[u8], at: usize) -> Result<(usize, char), BadEsca
         .ok_or_else(|| invalid(end))
 }
 
+/// Returns the value of the hexadecimal digit.
 fn hex_value(digit: u8) -> u32 {
     char::from(digit).to_digit(16).unwrap_or_default()
 }
@@ -244,6 +246,7 @@ pub(super) fn unterminated(text: &str, start: usize, message: &str) -> Box<scan:
     )
 }
 
+/// Builds the fault of a bad escape.
 fn escape_fault(text: &str, literal: Range<usize>, bad: BadEscape) -> Fault {
     let escape = text.get(bad.range.clone()).unwrap_or_default();
     let content = text
@@ -360,6 +363,7 @@ pub(super) fn not_literal(src: &str, what: &str) -> LexError {
 /// assert_eq!(value, Expr::Text { v: "tab\there \u{1F600}".to_owned(), span: None });
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `decode_text`.
 pub fn decode_text(src: &str) -> Result<Expr, LexError> {
     decode(src, false)
 }
@@ -382,10 +386,12 @@ pub fn decode_text(src: &str) -> Result<Expr, LexError> {
 /// assert_eq!(value, Expr::Text { v: "\\d+\t".to_owned(), span: None });
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `decode_text_keeping_unknown_escapes`.
 pub fn decode_text_keeping_unknown_escapes(src: &str) -> Result<Expr, LexError> {
     decode(src, true)
 }
 
+/// Decodes the text literal and returns its expression.
 fn decode(src: &str, keep_unknown: bool) -> Result<Expr, LexError> {
     if !src.starts_with('"') {
         return Err(not_literal(src, "text"));
@@ -420,6 +426,7 @@ fn decode(src: &str, keep_unknown: bool) -> Result<Expr, LexError> {
 /// assert_eq!(value, Expr::Text { v: r#"import "fmt""#.to_owned(), span: None });
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `decode_raw`.
 pub fn decode_raw(src: &str) -> Result<Expr, LexError> {
     let Some(hashes) = raw_hashes(src, 0) else {
         return Err(not_literal(src, "raw text"));
@@ -454,6 +461,7 @@ pub fn decode_raw(src: &str) -> Result<Expr, LexError> {
 ///
 /// assert_eq!(invalid_escapes(r#""C:\data\x""#), vec![3..5, 8..10]);
 /// ```
+/// The example shows the use of `invalid_escapes`.
 #[must_use]
 pub fn invalid_escapes(src: &str) -> Vec<Range<usize>> {
     if !src.starts_with('"') {
@@ -470,6 +478,7 @@ pub fn invalid_escapes(src: &str) -> Vec<Range<usize>> {
 mod tests {
     use super::{decode_text, invalid_escapes, raw_hashes, unescape};
 
+    /// Covers the case: unescapes simple and unicode escapes.
     #[test]
     fn unescapes_simple_and_unicode_escapes() {
         assert_eq!(
@@ -478,11 +487,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: normalizes crlf but keeps lone carriage return.
     #[test]
     fn normalizes_crlf_but_keeps_lone_carriage_return() {
         assert_eq!(unescape("a\r\nb\rc"), "a\nb\rc");
     }
 
+    /// Covers the case: detects raw openings.
     #[test]
     fn detects_raw_openings() {
         assert_eq!(raw_hashes("r\"x\"", 0), Some(0));
@@ -491,6 +502,7 @@ mod tests {
         assert_eq!(raw_hashes("x", 0), None);
     }
 
+    /// Covers the case: rejects surrogate and out of range escapes.
     #[test]
     fn rejects_surrogate_and_out_of_range_escapes() {
         for src in [
@@ -503,6 +515,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: locates every invalid escape.
     #[test]
     fn locates_every_invalid_escape() {
         assert_eq!(invalid_escapes(r#""\d\u{zz}""#), vec![1..3, 3..6]);
