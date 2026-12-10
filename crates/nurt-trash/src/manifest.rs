@@ -466,7 +466,7 @@ impl AfterRecord {
 pub struct PartRef {
     /// Volume of the part.
     pub vol: VolumeId,
-    /// Log directory of the volume.
+    /// Trash directory of the volume.
     pub dir: AbsPath,
 }
 

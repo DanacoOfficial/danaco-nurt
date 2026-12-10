@@ -46,7 +46,7 @@ use crate::store::{self, LogCtx, TrashLocation, Settings};
 
 /// Mount point of the single test volume.
 const MOUNT: &str = "/a";
-/// Log directory of the test volume.
+/// Trash directory of the test volume.
 const LOG: &str = "/a/nurt.trash";
 
 fn abs(text: &str) -> AbsPath {

@@ -980,7 +980,7 @@ impl<'a> Tx<'a> {
         }
     }
 
-    /// Opens a part for `volume` in the log directory `dir` of `trash_volume` and returns its
+    /// Opens a part for `volume` in the trash directory `dir` of `trash_volume` and returns its
     /// position.
     ///
     /// The number of the operation was checked against the logs known to the account. A volume

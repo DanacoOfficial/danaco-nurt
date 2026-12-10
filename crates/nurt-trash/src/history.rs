@@ -323,7 +323,7 @@ pub(crate) trait EntrySource {
 
 /// One part of an entry as stored in the trash directory of its volume.
 pub(crate) struct StoredPart {
-    /// Log directory of the volume.
+    /// Trash directory of the volume.
     pub(crate) root: AbsPath,
     /// Directory of the entry.
     pub(crate) entry: EntryLayout,

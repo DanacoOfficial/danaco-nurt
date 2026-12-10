@@ -65,7 +65,7 @@ fn trash_layout() -> TrashLayout {
     TrashLayout::new(trash_root())
 }
 
-/// Log directory of the volume `/home` only.
+/// Trash directory of the volume `/home` only.
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {
