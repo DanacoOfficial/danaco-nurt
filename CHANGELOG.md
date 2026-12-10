@@ -117,6 +117,9 @@ their own version numbers, described in the specification.
   the text of the result opens with that answer: `answer: true` gives it to an
   ordinary program too, in the language of `language`, and `answer: false` takes
   it from a sentence. Without it a sentence is answered and no other program.
+- The command line has the option `--answer` (no value) for `exec`, `script`,
+  `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
+  to `true`, in the usage, the table of subcommands and the manual.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
