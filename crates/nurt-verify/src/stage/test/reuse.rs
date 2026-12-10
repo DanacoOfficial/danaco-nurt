@@ -69,7 +69,11 @@ impl Reuse {
 /// Fails with the error of the history store.
 pub(super) fn find(ctx: &ExecCtx, prepared: &Prepared) -> Result<Option<Reuse>> {
     let request = &prepared.request;
-    if !request.modes.cache || request.coverage || !request.only.is_empty() {
+    if !request.modes.cache
+        || request.coverage
+        || !request.only.is_empty()
+        || request.modes.repetitions > 1
+    {
         return Ok(None);
     }
     let covered = fingerprint::compute(ctx, &request.dir, &ctx.config().run.preimage_exclude).ok();

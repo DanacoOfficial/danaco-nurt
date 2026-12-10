@@ -1056,6 +1056,19 @@ object_struct! {
 }
 
 object_struct! {
+    /// Test whose results differed between the repetitions of a run.
+    TestUnstable {
+        /// Stable identifier of the test.
+        id: String,
+        /// Number of repetitions in which the test passed.
+        passed: u64,
+        /// Number of repetitions in which the test failed or ended with an
+        /// error.
+        failed: u64,
+    }
+}
+
+object_struct! {
     /// Active limit of the log.
     LogLimit {
         /// Limit: `steps`, `age` or `size`.

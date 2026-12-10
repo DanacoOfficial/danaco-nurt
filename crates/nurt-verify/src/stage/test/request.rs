@@ -54,6 +54,8 @@ pub(super) struct Modes {
     pub(super) affected_since: Option<String>,
     /// Answers with a stored run that passed for the same code and command.
     pub(super) cache: bool,
+    /// Number of times the same command runs; 0 and 1 run it once.
+    pub(super) repetitions: u32,
 }
 
 /// How much of a run is shown in the output.

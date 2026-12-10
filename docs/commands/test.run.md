@@ -102,6 +102,20 @@ tools are not part of the key, so `cache` is for tests that depend on the
 tracked files only. Without a match the tests run as without `cache`. A
 preview shows `reused_from` and starts nothing when a run fits.
 
+With `repetitions: n` (from 1 to 100) the command runs `n` times, one run after
+another, to find the tests whose results differ. `timeout` limits each run and
+`wait` the whole call; when `wait` is over, the run in progress continues as a
+job, and the job runs the repetitions that are left and stores the result. The
+runs are stored as one run. Its results are the results of the repetitions
+merged by the identifier of the test, each from the first run in which the test
+did not pass (from the first run when it always passed); `status` is the status
+of the first run that did not pass. The header carries `repetitions` (the
+number of runs) and, when a test passed in some runs and did not pass in
+others, `unstable`, a list of `{id, passed, failed}` with the numbers of runs,
+and `flaky`, the number of such tests. `coverage: true` cannot be combined with
+`repetitions` above 1 (`E_PARAM_CONFLICT`), and a call with `repetitions` above
+1 never reuses a stored run with `cache`.
+
 The `fingerprint` of the header is `sha256:` and the digest of the sorted list
 of file paths and content hashes. In a git repository the files are the
 tracked files and the changed untracked files; otherwise they are the files
@@ -176,6 +190,7 @@ has no `progress_line`.
 | `coverage_file` | `path` | none | Coverage report in LCOV, Cobertura or Go format produced by the tests; detected from the framework when omitted. |
 | `affected` | `bool` | `false` | Run only the tests of the Cargo packages that the files changed in the repository affect, and of the packages that depend on them; all the tests run when the choice is not certain. |
 | `affected_since` | `text` | HEAD, with the untracked files | Revision the changed files are counted from, with affected. |
+| `repetitions` | `int` | `1` | Number of runs of the same command, from 1 to 100, one after another; the tests with different results in the runs are reported as unstable. |
 | `cache` | `bool` | `false` | Return a stored run that passed for the same code and command instead of running the tests again; for tests that depend on the tracked files only. |
 | `timeout` | `duration` | `30m` | Time limit of the test run. |
 | `wait` | `duration` | `3s` | Time to wait before the run continues in the background as a job. |
@@ -243,7 +258,8 @@ test.run affected: true |> select id selection
 | `E_TEST_NO_FRAMEWORK` | No framework was recognised. | Name the framework or give `command:`. |
 | `E_EXTERNAL_MISSING` | The test program is not installed. | Install it or give `command:`. |
 | `E_OUTPUT_PARSE` | The report or the output cannot be read. | Run with `command:` to see the output; the error carries the execution record. |
-| `E_INVALID_VALUE` | A target looks like an option, or `affected_since` is not a revision of the repository. | Pass options through `command:`; name an existing revision. |
+| `E_INVALID_VALUE` | A target looks like an option, `affected_since` is not a revision of the repository, or `repetitions` is not from 1 to 100. | Pass options through `command:`; name an existing revision; give a count from 1 to 100. |
+| `E_PARAM_CONFLICT` | `coverage` is combined with `repetitions` above 1. | Measure the coverage in a run of its own. |
 
 ## Related
 

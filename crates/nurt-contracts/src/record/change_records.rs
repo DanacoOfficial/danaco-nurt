@@ -574,6 +574,11 @@ record_struct! {
         /// Earlier run whose result answers this call, when `cache` reused it
         /// and started no tests.
         reused_from: Option<String>,
+        /// Number of times the command ran, when `repetitions` asked for
+        /// more than one.
+        repetitions: Option<u64>,
+        /// Tests with different results in the repetitions.
+        unstable: Option<Vec<TestUnstable>>,
     }
 }
 
