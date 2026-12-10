@@ -132,6 +132,31 @@ fn translates_file_commands() {
 }
 
 #[test]
+fn translates_listings_and_names_the_reason_of_a_command_without_rule() {
+    let ok = |program: &str| Ok((program.to_owned(), vec!["C12".to_owned()]));
+    assert_eq!(translated("dir D:\\data"), ok("list \"D:/data\""));
+    assert_eq!(
+        translated("dir D:\\data\\*.log"),
+        ok("find \"D:/data\" glob: \"*.log\" depth: 1 hidden: false")
+    );
+    assert_eq!(translated("dir /b D:\\data"), Err(ErrorCode::Uncorrectable));
+    assert_eq!(translated("dir"), Err(ErrorCode::Uncorrectable));
+    let problem = |statement: &str| {
+        translate(statement)
+            .err()
+            .and_then(|error| error.data().problem.clone())
+    };
+    assert_eq!(
+        problem("set NAME=value"),
+        Some("`set`: the variables of a batch file have no translation rule".to_owned())
+    );
+    assert_eq!(
+        problem("frobnicate"),
+        Some("`frobnicate` is not a command of the cmd habit table".to_owned())
+    );
+}
+
+#[test]
 fn translates_operators_and_redirections() {
     let ok = |program: &str, rules: &[&str]| {
         Ok((

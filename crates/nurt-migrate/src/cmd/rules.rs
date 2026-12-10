@@ -45,6 +45,29 @@ const STATE_COMMANDS: &[&str] = &["setlocal", "endlocal"];
 /// Commands that change the console only.
 const CONSOLE_COMMANDS: &[&str] = &["cls", "title", "color", "prompt", "chcp"];
 
+/// Commands of the batch language that have no translation rule, with the
+/// reason that the report gives.
+const NO_EQUIVALENT: &[(&str, &str)] = &[
+    (
+        "set",
+        "the variables of a batch file have no translation rule",
+    ),
+    (
+        "call",
+        "the call of another batch file or label has no translation rule",
+    ),
+    (
+        "start",
+        "starting a program in another window has no translation rule",
+    ),
+    ("pause", "the command waits for a key of the user"),
+    (
+        "timeout",
+        "the command waits for time or for a key of the user",
+    ),
+    ("choice", "the command waits for a choice of the user"),
+];
+
 /// Translates a simple command: an internal command, a batch file or a
 /// program.
 ///
@@ -84,9 +107,13 @@ pub(super) fn simple(command: &SimpleCommand, output: &mut Output) -> Result<(),
             return result;
         }
     }
-    Err(no_rule(&format!(
-        "`{name}` is not a command of the cmd habit table"
-    )))
+    let reason = NO_EQUIVALENT
+        .iter()
+        .find(|(command, _)| *command == name)
+        .map(|(_, reason)| format!("`{name}`: {reason}"));
+    Err(no_rule(&reason.unwrap_or_else(|| {
+        format!("`{name}` is not a command of the cmd habit table")
+    })))
 }
 
 /// Splits the name of a command written together with its switches, such as

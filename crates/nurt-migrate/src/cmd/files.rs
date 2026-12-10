@@ -19,6 +19,7 @@
 //! | `C08` | `del`, `erase` | `remove <paths>` |
 //! | `C09` | `ren`, `rename` | `move "a" to: "<directory of a>/<new name>"` |
 //! | `C10` | `type` | `read <paths>` |
+//! | `C12` | `dir` | `list "path"` |
 //!
 //! A wildcard in the last part of a source path becomes a `find` with `glob:`
 //! that is piped into the command. A wildcard in a directory name, a source
@@ -51,6 +52,7 @@ pub(super) fn translate(
         "del" | "erase" => Some(delete(name, arguments, output)),
         "ren" | "rename" => Some(rename(name, arguments, output)),
         "type" => Some(read(name, arguments, output)),
+        "dir" => Some(list(name, arguments, output)),
         _ => None,
     }
 }
@@ -211,6 +213,23 @@ fn rename(name: &str, arguments: &Arguments, output: &mut Output) -> Result<(), 
         quote(&source.path),
         quote(&destination)
     ));
+    Ok(())
+}
+
+/// Translates `dir` without switches: the content of a directory, or the
+/// files of a directory that match a wildcard.
+fn list(name: &str, arguments: &Arguments, output: &mut Output) -> Result<(), Error> {
+    check_switches(name, arguments, &[])?;
+    let [word] = arguments.operands.as_slice() else {
+        return Err(no_rule(&format!("`{name}` needs one path")));
+    };
+    let target = target(word)?;
+    let program = match split_pattern(&target.path)? {
+        Some((directory, pattern)) => find_text(&directory, &pattern),
+        None => format!("list {}", quote(&target.path)),
+    };
+    output.rule("C12", name, "list");
+    output.line(program);
     Ok(())
 }
 
