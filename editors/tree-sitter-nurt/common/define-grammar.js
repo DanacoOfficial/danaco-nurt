@@ -63,6 +63,7 @@ const IDENTIFIER = /[a-z][a-z0-9_]*/;
 const MAX_RAW_STRING_HASHES = 3;
 const VARIANTS = ['a', 'b', 'c'];
 
+// Builds the rule of the raw string with the number of the hashes.
 function rawString(hashes) {
   const delimiter = '#'.repeat(hashes);
   if (hashes === 0) {
@@ -75,6 +76,7 @@ function rawString(hashes) {
   return new RegExp(`r${delimiter}"(?:[^"]|${guards.join('|')})*"+${delimiter}`);
 }
 
+// Builds the rule of the delimited list of items.
 function delimited($, open, item, close) {
   const element = seq(item, optional($._newlines));
   return seq(
@@ -91,6 +93,7 @@ function delimited($, open, item, close) {
   );
 }
 
+// Returns the rules of the stages for the variant.
 function stageRules(variant) {
   if (variant === 'b') {
     return {
@@ -169,6 +172,7 @@ function stageRules(variant) {
   };
 }
 
+// Returns the choices of the expression for the variant.
 function expressionChoices($, variant) {
   const choices = [
     $.binary_expression,
@@ -198,6 +202,7 @@ function expressionChoices($, variant) {
   return choices;
 }
 
+// Returns the conflicts of the grammar for the variant.
 function conflictsOf(variant) {
   if (variant === 'b') {
     return ($) => [
@@ -211,6 +216,7 @@ function conflictsOf(variant) {
   return ($) => [[$.command_name, $._expression], [$.pipeline], [$._stage_pipeline]];
 }
 
+// Defines the grammar of the variant.
 module.exports = function defineGrammar(variant) {
   if (!VARIANTS.includes(variant)) {
     throw new Error(`unknown syntax variant ${variant}; expected one of ${VARIANTS.join(', ')}`);

@@ -51,6 +51,7 @@ async def run_agent(agent, task):
 
 
 async def main():
+    """Runs the agent with the plugin of the console."""
     from semantic_kernel.connectors.ai.open_ai import OpenAIChatCompletion
 
     async with nurt_plugin() as plugin:

@@ -168,6 +168,7 @@ def render_text(text, values, digests, version, origin):
     """Expand the placeholders of one template."""
 
     def substitute(match):
+        """Returns the replacement of the match of the placeholder."""
         key, argument = match.group(1), match.group(2)
         if key == "SHA256":
             if argument is None:
@@ -211,6 +212,7 @@ def render_tree(source, output, digests, version, epoch, description):
 
 
 def build_parser():
+    """Builds the parser of the command line."""
     parser = argparse.ArgumentParser(description="Render package manifests of a release.")
     parser.add_argument("--checksums", required=True, type=Path, help="checksums.txt of the release")
     parser.add_argument("--output", required=True, type=Path, help="directory for rendered files")
@@ -236,6 +238,7 @@ def build_parser():
 
 
 def main(argv=None):
+    """Renders the packaging files for the arguments of the command line."""
     args = build_parser().parse_args(argv)
     try:
         digests = parse_checksums(args.checksums.read_text(encoding="utf-8"))

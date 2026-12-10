@@ -135,6 +135,7 @@ def command_verify(args: argparse.Namespace) -> int:
     ]
 
     def run(task: dict[str, Any]) -> tuple[str, list[Outcome]]:
+        """Verifies the task and returns its status with the outcomes."""
         outcomes = verify_task(task, args.shell, args.timeout)
         print_line(report_line(task["id"], outcomes))
         return task["id"], outcomes

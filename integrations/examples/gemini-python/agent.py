@@ -70,6 +70,7 @@ def run_agent(client, nurt, declaration, task, model=MODEL):
 
 
 def main():
+    """Runs the agent with the tool of the console."""
     from google import genai
     from nurt import Nurt
 

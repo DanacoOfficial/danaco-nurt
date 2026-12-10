@@ -111,6 +111,7 @@ class Link:
 
 
 def parse_arguments(argv):
+    """Parses the arguments of the command line."""
     parser = argparse.ArgumentParser(description="Assemble the release archive of one target.")
     parser.add_argument("--root", required=True, type=Path, help="repository directory")
     parser.add_argument("--version", required=True)
@@ -200,12 +201,14 @@ def is_executable(path):
 
 
 def content(source):
+    """Returns the content of the source of the entry."""
     if isinstance(source, Link):
         raise PackError(f"a symbolic link cannot be stored in a zip archive: {source.target}")
     return source if isinstance(source, bytes) else source.read_bytes()
 
 
 def write_tar(destination, top, entries, epoch):
+    """Writes the entries as the tar archive."""
     buffer = io.BytesIO()
     with (
         gzip.GzipFile(fileobj=buffer, mode="wb", mtime=0, compresslevel=9) as compressed,
@@ -246,6 +249,7 @@ def write_tar(destination, top, entries, epoch):
 
 
 def write_zip(destination, entries, epoch):
+    """Writes the entries as the zip archive."""
     stamp = time.gmtime(max(epoch, 315532800))[:6]
     with zipfile.ZipFile(destination, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as archive:
         for path in sorted(entries):
@@ -257,6 +261,7 @@ def write_zip(destination, entries, epoch):
 
 
 def main(argv):
+    """Assembles the archive for the arguments of the command line."""
     arguments = parse_arguments(argv)
     if not SEMVER.match(arguments.version):
         raise PackError(f"invalid version: {arguments.version}")
