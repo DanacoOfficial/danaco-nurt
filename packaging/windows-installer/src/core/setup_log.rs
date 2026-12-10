@@ -213,6 +213,9 @@ impl SetupLog {
         n
     }
 
+    /// Appends `record` as a line to the attached file and flushes it, so that
+    /// a run that stops leaves every entry written so far; without a file it
+    /// does nothing.
     fn write_line(&mut self, record: &Record) {
         if let Some(file) = self.file.as_mut()
             && let Ok(line) = serde_json::to_string(record)

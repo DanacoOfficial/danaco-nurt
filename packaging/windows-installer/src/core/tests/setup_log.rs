@@ -137,20 +137,7 @@ fn every_kind() -> Vec<Entry> {
             dir: "C:\\N".into(),
             files: vec![],
         },
-        Entry::Registry {
-            scope: Scope::Machine,
-            keys: vec![KeyRecord {
-                key: "Software\\X".into(),
-                previous: crate::registry::Snapshot {
-                    existed: true,
-                    values: vec![crate::registry::StoredValue {
-                        name: "v".into(),
-                        kind: 1,
-                        data: "6100".into(),
-                    }],
-                },
-            }],
-        },
+        registry_entry(),
         Entry::SetPath {
             scope: Scope::User,
             entry: "C:\\N\\bin".into(),
@@ -190,6 +177,25 @@ fn every_kind() -> Vec<Entry> {
             result: "complete".into(),
         },
     ]
+}
+
+/// An entry of the registry for all users with one key that existed and had
+/// one value.
+fn registry_entry() -> Entry {
+    Entry::Registry {
+        scope: Scope::Machine,
+        keys: vec![KeyRecord {
+            key: "Software\\X".into(),
+            previous: crate::registry::Snapshot {
+                existed: true,
+                values: vec![crate::registry::StoredValue {
+                    name: "v".into(),
+                    kind: 1,
+                    data: "6100".into(),
+                }],
+            },
+        }],
+    }
 }
 
 #[test]

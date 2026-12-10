@@ -31,6 +31,9 @@ mod engine;
 #[path = "core/error.rs"]
 mod error;
 #[cfg(windows)]
+#[path = "core/events.rs"]
+mod events;
+#[cfg(windows)]
 #[path = "core/jobseal.rs"]
 mod jobseal;
 #[cfg(windows)]
