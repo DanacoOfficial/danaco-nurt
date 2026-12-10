@@ -41,6 +41,14 @@ use crate::defaults::value_text;
 use crate::engine::{Engine, Prepared, nested_pipelines, request_config};
 use crate::frontend::Compiled;
 
+/// Parameter of `run` that runs the command line by a shell.
+const SHELL: &str = "shell";
+
+/// Characters of a command line that only a shell gives a meaning.
+const SHELL_SYNTAX: [char; 15] = [
+    '|', '&', ';', '<', '>', '$', '`', '"', '\'', '*', '?', '(', ')', '\\', '~',
+];
+
 /// Parameters that decide what happens to an existing target.
 const CONFLICT_PARAMS: [&str; 2] = ["mode", "on_conflict"];
 
@@ -394,6 +402,9 @@ impl Engine {
     /// The program with the program of PATH that is nearest to the name that
     /// was not found.
     fn program_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        if let Some(program) = self.command_line_fix(document, command) {
+            return Fixed::program(program);
+        }
         let Some(name) = error.found.as_deref() else {
             return Fixed::default();
         };
@@ -421,6 +432,47 @@ impl Engine {
         })
         .map(|program| Fixed::program(program).nearest(name, &nearest))
         .unwrap_or_default()
+    }
+
+    /// The program for a command line written as one text in the first
+    /// argument, which the command takes as the name of one program: the text
+    /// run by `sh` when it uses the syntax of a shell (a pipe, a redirection,
+    /// a variable, quotes, several commands) and the command has `shell`, the
+    /// words as a list of arguments otherwise. `None` when the first argument
+    /// is not a text with a space.
+    fn command_line_fix(&self, document: &AstDocument, command: &str) -> Option<String> {
+        let has_shell = self
+            .inner
+            .registry
+            .command(command)
+            .is_some_and(|spec| spec.param(SHELL).is_some());
+        self.edit_program(document, command, |stage| {
+            let Some(arg) = stage.args.iter_mut().find(|arg| arg.name.is_none()) else {
+                return false;
+            };
+            let Expr::Text { v: line, .. } = &arg.value else {
+                return false;
+            };
+            if !line.trim().contains(char::is_whitespace) {
+                return false;
+            }
+            if line.contains(SHELL_SYNTAX) {
+                if !has_shell {
+                    return false;
+                }
+                set_param(stage, SHELL, ident("sh"));
+                return true;
+            }
+            let items = line
+                .split_whitespace()
+                .map(|word| Expr::Text {
+                    v: word.to_owned(),
+                    span: None,
+                })
+                .collect();
+            arg.value = Expr::List { items, span: None };
+            true
+        })
     }
 
     /// The program that sends again as a read of all jobs, when the job
