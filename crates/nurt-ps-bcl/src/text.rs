@@ -43,6 +43,7 @@ pub(crate) fn builder_with(text: &str) -> ValueResult {
     )
 }
 
+/// Returns the UTF-16 units of the value for appending.
 fn append_text(cx: &mut dyn CallContext, value: &Value) -> Vec<u16> {
     match value {
         Value::Char(c) => vec![*c],
@@ -70,6 +71,7 @@ fn append_text(cx: &mut dyn CallContext, value: &Value) -> Vec<u16> {
 pub(crate) struct StringBuilderModule;
 
 impl Module for StringBuilderModule {
+    /// Constructs the string builder from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => builder_with(""),
@@ -97,6 +99,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(b) = obj.data::<Builder>() else {
             return Ok(None);
@@ -113,6 +116,7 @@ impl Module for StringBuilderModule {
         }))
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -134,6 +138,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -338,6 +343,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Returns the character at the index.
     fn obj_index_get(
         &self,
         obj: &BclObject,
@@ -357,6 +363,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Sets the character at the index.
     fn obj_index_set(
         &self,
         obj: &BclObject,
@@ -382,6 +389,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<Builder>() {
             Some(b) => from_u16(&b.units.lock()),
@@ -389,6 +397,7 @@ impl Module for StringBuilderModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -465,6 +474,7 @@ impl EncData {
         throw: false,
     };
 
+    /// Returns the web name of the encoding.
     fn web_name(&self) -> String {
         match self.kind {
             EncKind::Utf8 => "utf-8".to_owned(),
@@ -478,10 +488,12 @@ impl EncData {
         }
     }
 
+    /// Returns the body name of the encoding.
     fn body_name(&self) -> String {
         self.web_name()
     }
 
+    /// Returns the display name of the encoding.
     fn display(&self) -> String {
         match self.kind {
             EncKind::Utf8 => "Unicode (UTF-8)".to_owned(),
@@ -600,6 +612,7 @@ impl EncData {
         }
     }
 
+    /// Returns whether the bytes are invalid in the encoding.
     fn invalid_bytes(&self, bytes: &[u8]) -> bool {
         match self.kind {
             EncKind::Utf8 => std::str::from_utf8(bytes).is_err(),
@@ -615,10 +628,12 @@ impl EncData {
     }
 }
 
+/// Builds the encoding value.
 fn enc_value(data: EncData) -> ValueResult {
     make("System.Text.Encoding", data)
 }
 
+/// Returns the encoding held by the value.
 fn enc_of(value: &Value) -> Option<EncData> {
     state_of::<EncData>(value).copied()
 }
@@ -635,12 +650,14 @@ pub(crate) fn encoding_arg(
     by_name(&name).ok_or_else(|| unsupported(&name))
 }
 
+/// Builds the error that reports that the encoding name is not supported.
 fn unsupported(name: &str) -> RuntimeError {
     RuntimeError::argument(format!(
         "'{name}' is not a supported encoding name. For information on defining a custom encoding, see the documentation for the Encoding.RegisterProvider method. (Parameter 'name')"
     ))
 }
 
+/// Returns the encoding with the code page when it is supported.
 fn by_code_page(page: i64) -> Option<EncData> {
     let simple = |kind: EncKind, bom: bool| EncData {
         kind,
@@ -713,6 +730,7 @@ pub(crate) fn by_name(name: &str) -> Option<EncData> {
 pub(crate) struct EncodingModule;
 
 impl Module for EncodingModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let data = match name {
             "utf8" => EncData::UTF8,
@@ -730,6 +748,7 @@ impl Module for EncodingModule {
         Ok(Some(enc_value(data)?))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -768,6 +787,7 @@ impl Module for EncodingModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(e) = obj.data::<EncData>() else {
             return Ok(None);
@@ -786,6 +806,7 @@ impl Module for EncodingModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -898,6 +919,7 @@ impl Module for EncodingModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<EncData>() {
             Some(e) => match e.kind {
@@ -912,6 +934,7 @@ impl Module for EncodingModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<EncData>(), enc_of(other)) {
             (Some(a), Some(b)) => a.code_page == b.code_page && a.bom == b.bom,
@@ -919,16 +942,19 @@ impl Module for EncodingModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<EncData>()
             .map(|e| format!("enc:{}:{}", e.code_page, e.bom))
     }
 
+    /// Constructs the encoding of the type.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         let _ = (ty, args);
         Err(crate::util::no_ctor("System.Text.Encoding"))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -955,6 +981,7 @@ impl Module for EncodingModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -993,6 +1020,7 @@ impl Module for EncodingModule {
 pub(crate) struct Utf8EncodingModule;
 
 impl Module for Utf8EncodingModule {
+    /// Constructs the encoding object from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let bom = match args.first() {
             Some(v) => crate::util::to_bool(cx, v),
@@ -1009,6 +1037,7 @@ impl Module for Utf8EncodingModule {
         })
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         EncodingModule.instance_members()
     }

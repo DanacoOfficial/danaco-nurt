@@ -417,6 +417,7 @@ pub(crate) fn current(cx: &dyn CallContext) -> &'static Culture {
     &EN_US
 }
 
+/// Builds the error that reports that the culture was not found.
 fn culture_not_found(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Globalization.CultureNotFoundException",
@@ -518,6 +519,7 @@ pub(crate) fn title_case(text: &str) -> String {
     out
 }
 
+/// Converts the strings into an array value.
 fn strings(cx: &mut dyn CallContext, items: &[&str]) -> Value {
     let owned: Vec<String> = items.iter().map(|s| (*s).to_owned()).collect();
     string_array(cx, &owned)
@@ -527,6 +529,7 @@ fn strings(cx: &mut dyn CallContext, items: &[&str]) -> Value {
 pub(crate) struct CultureModule;
 
 impl Module for CultureModule {
+    /// Constructs the culture object from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [name] | [name, _] => {
@@ -538,6 +541,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Converts the value to the culture.
     fn convert_from(&self, _ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         match value {
             Value::String(text) => {
@@ -554,6 +558,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "invariantculture" => Ok(Some(culture_value(&INVARIANT)?)),
@@ -567,6 +572,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Sets the static member with the name to the value.
     fn static_set(
         &self,
         _ty: &BclType,
@@ -585,6 +591,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -608,6 +615,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -631,6 +639,7 @@ impl Module for CultureModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -661,6 +670,7 @@ impl Module for CultureModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<CultureData>() else {
             return Ok(None);
@@ -681,6 +691,7 @@ impl Module for CultureModule {
         Ok(Some(value))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -697,6 +708,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<CultureData>() {
             Some(data) => data.0.name.to_owned(),
@@ -704,6 +716,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<CultureData>(), state_of::<CultureData>(other)) {
             (Some(a), Some(b)) => fold_case(a.0.name) == fold_case(b.0.name),
@@ -711,6 +724,7 @@ impl Module for CultureModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<CultureData>()
             .map(|d| format!("culture:{}", d.0.name))
@@ -720,6 +734,7 @@ impl Module for CultureModule {
 /// State of the helper objects of a culture.
 pub(crate) struct AuxData(pub(crate) &'static Culture);
 
+/// Returns the culture held by the auxiliary object.
 fn aux(obj: &BclObject) -> Option<&'static Culture> {
     obj.data::<AuxData>().map(|d| d.0)
 }
@@ -728,6 +743,7 @@ fn aux(obj: &BclObject) -> Option<&'static Culture> {
 pub(crate) struct TextInfoModule;
 
 impl Module for TextInfoModule {
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -748,6 +764,7 @@ impl Module for TextInfoModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = aux(obj) else {
             return Ok(None);
@@ -760,6 +777,7 @@ impl Module for TextInfoModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         _obj: &BclObject,
@@ -792,6 +810,7 @@ impl Module for TextInfoModule {
         Ok(Some(Value::string(result)))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match aux(obj) {
             Some(c) => format!("TextInfo - {}", c.name),
@@ -804,6 +823,7 @@ impl Module for TextInfoModule {
 pub(crate) struct NumberFormatModule;
 
 impl Module for NumberFormatModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "currentinfo" => Ok(Some(make(
@@ -818,6 +838,7 @@ impl Module for NumberFormatModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -853,6 +874,7 @@ impl Module for NumberFormatModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = aux(obj) else {
             return Ok(None);
@@ -883,6 +905,7 @@ impl Module for NumberFormatModule {
 pub(crate) struct DateFormatModule;
 
 impl Module for DateFormatModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "currentinfo" => Ok(Some(make(
@@ -897,6 +920,7 @@ impl Module for DateFormatModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -921,6 +945,7 @@ impl Module for DateFormatModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = aux(obj) else {
             return Ok(None);

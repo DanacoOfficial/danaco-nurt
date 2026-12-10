@@ -34,6 +34,7 @@ use crate::util::{
     set_ref, text_arg, to_bytes, to_f64, to_i64, to_usize,
 };
 
+/// Returns the midpoint rounding mode that the value denotes.
 fn midpoint_mode(value: &Value) -> Option<i128> {
     match value {
         Value::Enum(e) => Some(e.value),
@@ -41,6 +42,7 @@ fn midpoint_mode(value: &Value) -> Option<i128> {
     }
 }
 
+/// Rounds the number to the digits with the mode.
 fn round_double(x: f64, digits: i64, mode: i128) -> f64 {
     let scale = 10f64.powi(num_traits::AsPrimitive::<i32>::as_(digits));
     let scaled = if digits == 0 { x } else { x * scale };
@@ -58,6 +60,7 @@ fn round_double(x: f64, digits: i64, mode: i128) -> f64 {
     }
 }
 
+/// Rounds the decimal to the digits with the mode.
 fn round_decimal(d: Decimal, digits: u32, mode: i128) -> Decimal {
     let strategy = match mode {
         1 => RoundingStrategy::MidpointAwayFromZero,
@@ -69,6 +72,7 @@ fn round_decimal(d: Decimal, digits: u32, mode: i128) -> Decimal {
     d.round_dp_with_strategy(digits, strategy)
 }
 
+/// Returns the common numeric kind of the two values.
 fn promote(a: &Value, b: &Value) -> NumKind {
     let rank = |v: &Value| -> u8 {
         match v {
@@ -94,6 +98,7 @@ fn promote(a: &Value, b: &Value) -> NumKind {
     }
 }
 
+/// Returns the smaller or the larger of the two values.
 fn pick_extreme(
     cx: &mut dyn CallContext,
     a: &Value,
@@ -123,6 +128,7 @@ fn pick_extreme(
 pub(crate) struct MathModule;
 
 impl Module for MathModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "pi" => Some(Value::Double(std::f64::consts::PI)),
@@ -132,6 +138,7 @@ impl Module for MathModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -351,6 +358,7 @@ impl Module for MathModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -422,6 +430,7 @@ impl Module for MathModule {
     }
 }
 
+/// Builds the error that reports that the minimum value cannot be negated.
 fn negate_min() -> RuntimeError {
     RuntimeError::new(
         "System.OverflowException",
@@ -429,6 +438,7 @@ fn negate_min() -> RuntimeError {
     )
 }
 
+/// Returns the integer held by the value when it is integral.
 fn integer_of(value: &Value) -> Option<i128> {
     match value {
         Value::Double(d) => {
@@ -452,6 +462,7 @@ fn integer_of(value: &Value) -> Option<i128> {
     }
 }
 
+/// Parses the text in the radix into a number of the kind.
 fn parse_radix(text: &str, radix: u32, kind: NumKind) -> Result<Value, RuntimeError> {
     let trimmed = text.trim();
     let digits = match radix {
@@ -487,6 +498,7 @@ fn parse_radix(text: &str, radix: u32, kind: NumKind) -> Result<Value, RuntimeEr
         .ok_or_else(|| overflow(kind.full().trim_start_matches("System.")))
 }
 
+/// Converts the argument into a number of the kind.
 fn convert_number(
     cx: &mut dyn CallContext,
     kind: NumKind,
@@ -570,6 +582,7 @@ fn convert_number(
     }
 }
 
+/// Returns the text of the value in the radix.
 fn radix_text(value: &Value, radix: u32) -> Option<String> {
     let n = plain_i128(value)?;
     let bits: u32 = match value {
@@ -595,6 +608,7 @@ fn radix_text(value: &Value, radix: u32) -> Option<String> {
 pub(crate) struct ConvertModule;
 
 impl Module for ConvertModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -804,6 +818,7 @@ impl Module for ConvertModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -855,6 +870,7 @@ impl Module for ConvertModule {
     }
 }
 
+/// Returns the bytes of the value.
 fn bytes_for(value: &Value) -> Option<Vec<u8>> {
     Some(match value {
         Value::Bool(b) => vec![u8::from(*b)],
@@ -889,6 +905,7 @@ fn take<const N: usize>(bytes: &[u8], start: usize) -> Result<[u8; N], RuntimeEr
 pub(crate) struct BitConverterModule;
 
 impl Module for BitConverterModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "islittleendian" => Some(Value::Bool(true)),
@@ -896,6 +913,7 @@ impl Module for BitConverterModule {
         })
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -974,6 +992,7 @@ impl Module for BitConverterModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1008,6 +1027,7 @@ impl Module for BitConverterModule {
 
 struct RandomState(Mutex<u64>);
 
+/// Returns the next pseudo-random number of the generator.
 fn next_u64(state: &RandomState) -> u64 {
     let mut guard = state.0.lock();
     *guard = guard.wrapping_add(0x9e37_79b9_7f4a_7c15);
@@ -1017,6 +1037,7 @@ fn next_u64(state: &RandomState) -> u64 {
     z ^ (z >> 31)
 }
 
+/// Builds the random generator value with the optional seed.
 fn random_value(seed: Option<i64>) -> ValueResult {
     let start = match seed {
         Some(s) => num_traits::AsPrimitive::<u64>::as_(s),
@@ -1029,6 +1050,7 @@ fn random_value(seed: Option<i64>) -> ValueResult {
     make("System.Random", RandomState(Mutex::new(start)))
 }
 
+/// Returns a random number from the range.
 fn bounded(state: &RandomState, min: i64, max: i64) -> i64 {
     let range = num_traits::AsPrimitive::<u128>::as_(max as i128 - min as i128);
     if range == 0 {
@@ -1042,6 +1064,7 @@ fn bounded(state: &RandomState, min: i64, max: i64) -> i64 {
 pub(crate) struct RandomModule;
 
 impl Module for RandomModule {
+    /// Constructs the random generator from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             0 => random_value(None),
@@ -1050,6 +1073,7 @@ impl Module for RandomModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "shared" => Ok(Some(random_value(None)?)),
@@ -1057,6 +1081,7 @@ impl Module for RandomModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1127,10 +1152,12 @@ impl Module for RandomModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(&[("Shared", "random Shared {get;}")], true)
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

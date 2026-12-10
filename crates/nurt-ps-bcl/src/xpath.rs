@@ -104,35 +104,42 @@ struct Parser {
     at: usize,
 }
 
+/// Returns whether the character can start a name.
 fn is_name_start(c: char) -> bool {
     c.is_alphabetic() || c == '_'
 }
 
+/// Returns whether the character can be part of a name.
 fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '-' || c == '.'
 }
 
 impl Parser {
+    /// Returns the current character without consuming it.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).copied()
     }
 
+    /// Returns the character at the offset from the current position.
     fn peek_at(&self, offset: usize) -> Option<char> {
         self.chars.get(self.at + offset).copied()
     }
 
+    /// Skips the white space.
     fn skip_space(&mut self) {
         while self.peek().is_some_and(char::is_whitespace) {
             self.at += 1;
         }
     }
 
+    /// Returns whether the rest of the expression starts with the characters.
     fn rest_starts_with(&self, wanted: &[char]) -> bool {
         self.chars
             .get(self.at..)
             .is_some_and(|rest| rest.starts_with(wanted))
     }
 
+    /// Consumes the text when the expression continues with it.
     fn eat(&mut self, text: &str) -> bool {
         self.skip_space();
         let wanted: Vec<char> = text.chars().collect();
@@ -144,6 +151,7 @@ impl Parser {
         }
     }
 
+    /// Consumes the word when the expression continues with it as a whole word.
     fn eat_word(&mut self, word: &str) -> bool {
         self.skip_space();
         let wanted: Vec<char> = word.chars().collect();
@@ -159,11 +167,13 @@ impl Parser {
         }
     }
 
+    /// Builds the error that reports what was expected at the current position.
     fn fail<T>(&self, what: &str) -> Result<T, String> {
         let text: String = self.chars.iter().collect();
         Err(format!("'{text}' has an invalid token: {what}."))
     }
 
+    /// Reads the name at the current position.
     fn read_name(&mut self) -> Option<String> {
         let first = self.peek()?;
         if !is_name_start(first) {
@@ -189,6 +199,7 @@ impl Parser {
         Some(name)
     }
 
+    /// Parses the whole expression.
     fn parse_expression(&mut self) -> Result<Expr, String> {
         let expr = self.parse_or()?;
         self.skip_space();
@@ -198,6 +209,7 @@ impl Parser {
         Ok(expr)
     }
 
+    /// Parses the or expression.
     fn parse_or(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_and()?;
         while self.eat_word("or") {
@@ -207,6 +219,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Parses the and expression.
     fn parse_and(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_equality()?;
         while self.eat_word("and") {
@@ -216,6 +229,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Parses the equality expression.
     fn parse_equality(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_relational()?;
         loop {
@@ -231,6 +245,7 @@ impl Parser {
         }
     }
 
+    /// Parses the relational expression.
     fn parse_relational(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_additive()?;
         loop {
@@ -250,6 +265,7 @@ impl Parser {
         }
     }
 
+    /// Parses the additive expression.
     fn parse_additive(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_multiplicative()?;
         loop {
@@ -265,6 +281,7 @@ impl Parser {
         }
     }
 
+    /// Parses the multiplicative expression.
     fn parse_multiplicative(&mut self) -> Result<Expr, String> {
         let mut left = self.parse_unary()?;
         loop {
@@ -282,6 +299,7 @@ impl Parser {
         }
     }
 
+    /// Parses the unary expression.
     fn parse_unary(&mut self) -> Result<Expr, String> {
         if self.eat("-") {
             let inner = self.parse_unary()?;
@@ -290,6 +308,7 @@ impl Parser {
         self.parse_union()
     }
 
+    /// Parses the union expression.
     fn parse_union(&mut self) -> Result<Expr, String> {
         let first = self.parse_path()?;
         let mut parts = vec![first];
@@ -303,6 +322,7 @@ impl Parser {
         }
     }
 
+    /// Returns whether a primary expression starts at the current position.
     fn at_primary(&mut self) -> bool {
         self.skip_space();
         match self.peek() {
@@ -328,6 +348,7 @@ impl Parser {
         }
     }
 
+    /// Parses the path expression.
     fn parse_path(&mut self) -> Result<Expr, String> {
         self.skip_space();
         if self.peek() == Some('/') {
@@ -376,11 +397,13 @@ impl Parser {
         ))
     }
 
+    /// Returns the next character after skipping white space.
     fn peek_after_space(&mut self) -> Option<char> {
         self.skip_space();
         self.peek()
     }
 
+    /// Returns whether a step starts at the current position.
     fn at_step_start(&self) -> bool {
         match self.peek() {
             Some(c) => is_name_start(c) || c == '*' || c == '@' || c == '.',
@@ -388,6 +411,7 @@ impl Parser {
         }
     }
 
+    /// Parses the further steps of the path.
     fn parse_more_steps(&mut self, steps: &mut Vec<Step>) -> Result<(), String> {
         loop {
             self.skip_space();
@@ -408,6 +432,7 @@ impl Parser {
         }
     }
 
+    /// Parses the primary expression.
     fn parse_primary(&mut self) -> Result<Expr, String> {
         self.skip_space();
         match self.peek() {
@@ -483,6 +508,7 @@ impl Parser {
         }
     }
 
+    /// Parses the predicate.
     fn parse_predicate(&mut self) -> Result<Expr, String> {
         if !self.eat("[") {
             return self.fail("expected '['");
@@ -494,6 +520,7 @@ impl Parser {
         Ok(inner)
     }
 
+    /// Parses the step.
     fn parse_step(&mut self) -> Result<Step, String> {
         self.skip_space();
         if self.peek() == Some('.') {
@@ -553,6 +580,7 @@ impl Parser {
         })
     }
 
+    /// Parses the predicates that follow a step.
     fn parse_predicates(&mut self) -> Result<Vec<Expr>, String> {
         let mut predicates = Vec::new();
         while self.peek_after_space() == Some('[') {
@@ -561,6 +589,7 @@ impl Parser {
         Ok(predicates)
     }
 
+    /// Parses the node test of a step.
     fn parse_test(&mut self) -> Result<Test, String> {
         if self.peek() == Some('*') {
             self.at += 1;
@@ -604,6 +633,7 @@ struct Evaluator<'a> {
     tree: &'a Tree,
 }
 
+/// Formats the number as XPath text.
 fn number_text(number: f64) -> String {
     if number.is_nan() {
         "NaN".to_owned()
@@ -623,6 +653,7 @@ fn number_text(number: f64) -> String {
     }
 }
 
+/// Converts the text into a number, which is not a number when the text is invalid.
 fn text_number(text: &str) -> f64 {
     let trimmed = text.trim();
     if trimmed.is_empty()
@@ -635,6 +666,7 @@ fn text_number(text: &str) -> f64 {
     trimmed.parse::<f64>().unwrap_or(f64::NAN)
 }
 
+/// Rounds the number to the nearest integer, rounding halves up.
 fn round_half_up(number: f64) -> f64 {
     if number.is_nan() || number.is_infinite() {
         number
@@ -644,6 +676,7 @@ fn round_half_up(number: f64) -> f64 {
 }
 
 impl Evaluator<'_> {
+    /// Converts the value into text.
     fn string_of(&self, value: &XValue) -> String {
         match value {
             XValue::Text(text) => text.clone(),
@@ -656,6 +689,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Converts the value into a number.
     fn number_of(&self, value: &XValue) -> f64 {
         match value {
             XValue::Number(number) => *number,
@@ -664,6 +698,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Converts the value into a boolean.
     fn bool_of(&self, value: &XValue) -> bool {
         match value {
             XValue::Boolean(flag) => *flag,
@@ -673,6 +708,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Compares the two scalar values with the operator.
     fn compare_scalar(&self, op: BinOp, left: &XValue, right: &XValue) -> bool {
         let relational = matches!(op, BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge);
         if relational {
@@ -695,6 +731,7 @@ impl Evaluator<'_> {
         if op == BinOp::Eq { equal } else { !equal }
     }
 
+    /// Compares the two values with the operator.
     fn compare(&self, op: BinOp, left: &XValue, right: &XValue) -> bool {
         match (left, right) {
             (XValue::Nodes(a), XValue::Nodes(b)) => a.iter().any(|x| {
@@ -726,6 +763,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Evaluates the expression in the context.
     fn eval(&self, expr: &Expr, ctx: Context) -> Result<XValue, String> {
         match expr {
             Expr::Literal(text) => Ok(XValue::Text(text.clone())),
@@ -776,6 +814,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Evaluates the binary expression with the operator.
     fn eval_binary(
         &self,
         op: BinOp,
@@ -820,6 +859,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Keeps the nodes that satisfy the predicates.
     fn filter(&self, nodes: Vec<usize>, predicates: &[Expr]) -> Result<Vec<usize>, String> {
         let mut current = nodes;
         for predicate in predicates {
@@ -846,6 +886,7 @@ impl Evaluator<'_> {
         Ok(current)
     }
 
+    /// Returns the nodes of the axis from the origin.
     fn axis_nodes(&self, origin: usize, axis: Axis) -> Vec<usize> {
         let tree = self.tree;
         match axis {
@@ -909,6 +950,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Returns whether the node on the axis satisfies the test.
     fn matches(&self, node: usize, axis: Axis, test: &Test) -> bool {
         let rec = self.tree.rec(node);
         let principal = if axis == Axis::Attribute {
@@ -933,6 +975,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Applies the step to the origin and returns the selected nodes.
     fn apply_step(&self, origin: usize, step: &Step) -> Result<Vec<usize>, String> {
         let candidates: Vec<usize> = self
             .axis_nodes(origin, step.axis)
@@ -942,6 +985,7 @@ impl Evaluator<'_> {
         self.filter(candidates, &step.predicates)
     }
 
+    /// Returns the text of the argument at the index.
     fn text_arg(&self, args: &[Expr], index: usize, ctx: Context) -> Result<String, String> {
         match args.get(index) {
             Some(expr) => {
@@ -952,6 +996,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Returns the number of the argument at the index.
     fn number_arg(&self, args: &[Expr], index: usize, ctx: Context) -> Result<f64, String> {
         match args.get(index) {
             Some(expr) => {
@@ -962,6 +1007,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Returns the first node of the arguments when there is one.
     fn first_node(&self, args: &[Expr], ctx: Context) -> Result<Option<usize>, String> {
         match args.first() {
             Some(expr) => match self.eval(expr, ctx)? {

@@ -55,6 +55,7 @@ pub(crate) struct StreamInner {
 /// A stream object.
 pub(crate) struct StreamData(pub(crate) Mutex<StreamInner>);
 
+/// Builds the error that reports that the stream is closed.
 fn closed_error() -> RuntimeError {
     RuntimeError::new(
         "System.ObjectDisposedException",
@@ -63,6 +64,7 @@ fn closed_error() -> RuntimeError {
 }
 
 impl StreamInner {
+    /// Writes the buffered data to the file, optionally with the call context.
     fn flush_with(&mut self, cx: Option<&mut dyn CallContext>) -> Result<(), RuntimeError> {
         let Some(file) = &mut self.file else {
             return Ok(());
@@ -81,6 +83,7 @@ impl StreamInner {
         Ok(())
     }
 
+    /// Reads up to the given number of bytes and advances the position.
     fn read_into(&mut self, count: usize) -> Vec<u8> {
         let end = (self.pos + count).min(self.bytes.len());
         let out = self
@@ -92,6 +95,7 @@ impl StreamInner {
         out
     }
 
+    /// Writes the bytes at the current position.
     fn write_bytes(&mut self, data: &[u8]) -> Result<(), RuntimeError> {
         if !self.can_write {
             return Err(RuntimeError::new(
@@ -220,10 +224,12 @@ pub(crate) fn open_file_stream(
     make("System.IO.FileStream", StreamData(Mutex::new(inner)))
 }
 
+/// Returns the stream data held by the value.
 fn stream_of(value: &Value) -> Option<&StreamData> {
     state_of::<StreamData>(value)
 }
 
+/// Reads the buffer, the offset and the count from the arguments.
 fn read_buffer_args(
     cx: &mut dyn CallContext,
     args: &[Value],
@@ -247,6 +253,7 @@ fn read_buffer_args(
 pub(crate) struct StreamModule;
 
 impl Module for StreamModule {
+    /// Constructs the stream of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if ty.entry.name == "System.IO.MemoryStream" {
             return match args {
@@ -289,6 +296,7 @@ impl Module for StreamModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(s) = obj.data::<StreamData>() else {
             return Ok(None);
@@ -321,6 +329,7 @@ impl Module for StreamModule {
         }))
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -355,6 +364,7 @@ impl Module for StreamModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -503,6 +513,7 @@ impl Module for StreamModule {
         }
     }
 
+    /// Disposes the stream and writes its buffered data.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(s) = obj.data::<StreamData>() {
             let mut g = s.0.lock();
@@ -513,10 +524,12 @@ impl Module for StreamModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.ty.name.clone()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -575,6 +588,7 @@ pub(crate) fn reader_value(
     )
 }
 
+/// Removes the byte order mark and returns the encoding and the length of the mark.
 fn strip_bom(bytes: &[u8], enc: EncData, detect: bool) -> (EncData, usize) {
     if !detect {
         return (enc, 0);
@@ -651,6 +665,7 @@ pub(crate) fn stream_reader(cx: &mut dyn CallContext, args: &[Value]) -> ValueRe
     )
 }
 
+/// Reads the next line from the units and advances the position.
 fn next_line(units: &[u16], pos: &mut usize) -> Option<String> {
     if *pos >= units.len() {
         return None;
@@ -676,6 +691,7 @@ fn next_line(units: &[u16], pos: &mut usize) -> Option<String> {
 pub(crate) struct ReaderModule;
 
 impl Module for ReaderModule {
+    /// Constructs the reader of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if ty.entry.name == "System.IO.StringReader" {
             return match args {
@@ -696,6 +712,7 @@ impl Module for ReaderModule {
         stream_reader(cx, args)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(r) = obj.data::<ReaderData>() else {
             return Ok(None);
@@ -714,6 +731,7 @@ impl Module for ReaderModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -790,16 +808,19 @@ impl Module for ReaderModule {
         }
     }
 
+    /// Disposes the reader.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(r) = obj.data::<ReaderData>() {
             *r.closed.lock() = true;
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.ty.name.clone()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -836,6 +857,7 @@ pub(crate) fn console_reader() -> ValueResult {
 pub(crate) struct ConsoleReaderModule;
 
 impl Module for ConsoleReaderModule {
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -869,6 +891,7 @@ impl Module for ConsoleReaderModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -898,6 +921,7 @@ pub(crate) struct WriterData {
     closed: Mutex<bool>,
 }
 
+/// Builds the writer value of the type for the sink and the encoding.
 fn writer_value(type_name: &str, sink: Sink, enc: EncData) -> ValueResult {
     make(
         type_name,
@@ -915,6 +939,7 @@ pub(crate) fn host_writer(stream: HostStream) -> ValueResult {
     writer_value("System.IO.TextWriter", Sink::Host(stream), EncData::UTF8)
 }
 
+/// Writes the text to the sink of the writer.
 fn emit(w: &WriterData, cx: &mut dyn CallContext, text: &str) -> Result<(), RuntimeError> {
     if *w.closed.lock() {
         return Err(RuntimeError::new(
@@ -947,6 +972,7 @@ fn emit(w: &WriterData, cx: &mut dyn CallContext, text: &str) -> Result<(), Runt
     Ok(())
 }
 
+/// Flushes the sink of the writer.
 fn flush_sink(w: &WriterData, cx: &mut dyn CallContext) -> Result<(), RuntimeError> {
     let sink = w.sink.lock();
     if let Sink::Stream { stream, .. } = &*sink
@@ -960,6 +986,7 @@ fn flush_sink(w: &WriterData, cx: &mut dyn CallContext) -> Result<(), RuntimeErr
     Ok(())
 }
 
+/// Returns the line ending of the writer.
 fn line_end(w: &WriterData, cx: &dyn CallContext) -> String {
     match &*w.newline.lock() {
         Some(custom) => custom.clone(),
@@ -971,6 +998,7 @@ fn line_end(w: &WriterData, cx: &dyn CallContext) -> String {
 pub(crate) struct WriterModule;
 
 impl Module for WriterModule {
+    /// Constructs the writer of the type from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         if ty.entry.name == "System.IO.StringWriter" {
             return writer_value(
@@ -1008,6 +1036,7 @@ impl Module for WriterModule {
         )
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(w) = obj.data::<WriterData>() else {
             return Ok(None);
@@ -1024,6 +1053,7 @@ impl Module for WriterModule {
         }))
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1044,6 +1074,7 @@ impl Module for WriterModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1093,6 +1124,7 @@ impl Module for WriterModule {
         }
     }
 
+    /// Disposes the writer and flushes its sink.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(w) = obj.data::<WriterData>()
             && let Sink::Stream { stream, .. } = &*w.sink.lock()
@@ -1106,6 +1138,7 @@ impl Module for WriterModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         match obj.data::<WriterData>() {
             Some(w) => match &*w.sink.lock() {
@@ -1116,6 +1149,7 @@ impl Module for WriterModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1151,6 +1185,7 @@ pub(crate) struct BinaryData {
     enc: EncData,
 }
 
+/// Returns the stream data and the encoding of the binary reader or writer from the arguments.
 fn binary_stream(cx: &mut dyn CallContext, args: &[Value]) -> Result<BinaryData, RuntimeError> {
     let Some(first) = args.first() else {
         return Err(no_overload("BinaryReader", 0));
@@ -1173,6 +1208,7 @@ fn binary_stream(cx: &mut dyn CallContext, args: &[Value]) -> Result<BinaryData,
     })
 }
 
+/// Builds the error that reports that the end of the stream was reached.
 fn eof() -> RuntimeError {
     RuntimeError::new(
         "System.IO.EndOfStreamException",
@@ -1180,6 +1216,7 @@ fn eof() -> RuntimeError {
     )
 }
 
+/// Reads exactly the given number of bytes from the stream.
 fn take_exact(g: &mut StreamInner, n: usize) -> Result<Vec<u8>, RuntimeError> {
     if g.pos + n > g.bytes.len() {
         g.pos = g.bytes.len();
@@ -1192,6 +1229,7 @@ fn take_array<const N: usize>(g: &mut StreamInner) -> Result<[u8; N], RuntimeErr
     <[u8; N]>::try_from(take_exact(g, N)?).map_err(|_| eof())
 }
 
+/// Reads a number encoded in seven-bit groups.
 fn read_7bit(g: &mut StreamInner) -> Result<usize, RuntimeError> {
     let mut value = 0usize;
     let mut shift = 0;
@@ -1214,10 +1252,12 @@ fn read_7bit(g: &mut StreamInner) -> Result<usize, RuntimeError> {
 pub(crate) struct BinaryReaderModule;
 
 impl Module for BinaryReaderModule {
+    /// Constructs the binary reader from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         make("System.IO.BinaryReader", binary_stream(cx, args)?)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(b) = obj.data::<BinaryData>() else {
             return Ok(None);
@@ -1228,6 +1268,7 @@ impl Module for BinaryReaderModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1290,6 +1331,7 @@ impl Module for BinaryReaderModule {
         Ok(Some(value))
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1320,10 +1362,12 @@ impl Module for BinaryReaderModule {
 pub(crate) struct BinaryWriterModule;
 
 impl Module for BinaryWriterModule {
+    /// Constructs the binary writer from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         make("System.IO.BinaryWriter", binary_stream(cx, args)?)
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(b) = obj.data::<BinaryData>() else {
             return Ok(None);
@@ -1334,6 +1378,7 @@ impl Module for BinaryWriterModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1429,6 +1474,7 @@ impl Module for BinaryWriterModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

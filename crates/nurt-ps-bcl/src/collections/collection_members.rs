@@ -252,6 +252,7 @@ pub(super) fn list_call_binarysearch(
     }
 }
 
+/// Calls the method of the queue or stack with the name on the object.
 pub(super) fn queue_call(
     obj: &BclObject,
     c: &CollData,
@@ -365,6 +366,7 @@ pub(super) fn queue_call(
     }
 }
 
+/// Calls the method of the linked list with the name on the object.
 pub(super) fn linked_call(
     obj: &BclObject,
     c: &CollData,
@@ -431,6 +433,7 @@ pub(super) fn linked_call(
     }
 }
 
+/// Runs the function on the set of the collection.
 pub(super) fn with_set<R>(c: &CollData, f: impl FnOnce(&mut IndexMap<HashKey, Value>) -> R) -> Option<R> {
     match &mut *c.store.lock() {
         Store::Set(set) => Some(f(set)),
@@ -438,6 +441,7 @@ pub(super) fn with_set<R>(c: &CollData, f: impl FnOnce(&mut IndexMap<HashKey, Va
     }
 }
 
+/// Calls the method of the set with the name on the object.
 pub(super) fn set_call(
     obj: &BclObject,
     c: &CollData,
@@ -590,6 +594,7 @@ pub(super) fn set_call(
     }
 }
 
+/// Runs the function on the map of the collection.
 pub(super) fn with_map<R>(
     c: &CollData,
     f: impl FnOnce(&mut IndexMap<HashKey, (Value, Value)>) -> R,
@@ -600,6 +605,7 @@ pub(super) fn with_map<R>(
     }
 }
 
+/// Calls the method of the dictionary with the name on the object.
 pub(super) fn map_call(
     obj: &BclObject,
     c: &CollData,
@@ -753,6 +759,7 @@ pub(super) fn map_call(
     }
 }
 
+/// Returns the key of the hash table for the value.
 pub(super) fn ht_key(cx: &mut dyn CallContext, value: &Value) -> Result<Value, RuntimeError> {
     if value.is_null() {
         return Err(arg_null("key"));
@@ -761,6 +768,7 @@ pub(super) fn ht_key(cx: &mut dyn CallContext, value: &Value) -> Result<Value, R
     Ok(value.clone())
 }
 
+/// Builds the dictionary entry of the key and the value.
 pub(super) fn ht_pair(key: Value, value: Value) -> ValueResult {
     kvp_value(true, key, value)
 }
@@ -772,6 +780,7 @@ pub(crate) struct HashtableModule {
 }
 
 impl HashtableModule {
+    /// Returns the hash table held by the target when it is one.
     pub(super) fn table(&self, target: &Value) -> Option<PsHashtable> {
         match target {
             Value::Hashtable(t) => Some(t.clone()),
@@ -781,6 +790,7 @@ impl HashtableModule {
 }
 
 impl Module for HashtableModule {
+    /// Constructs the hash table from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let table = PsHashtable::new(self.ordered);
         let mut case_sensitive = true;
@@ -817,6 +827,7 @@ impl Module for HashtableModule {
         Ok(Value::Hashtable(table))
     }
 
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, ty: &BclType, value: &Value) -> Option<bool> {
         match value {
             Value::Hashtable(t) => Some(if ty.entry.name.ends_with("OrderedDictionary") {
@@ -828,6 +839,7 @@ impl Module for HashtableModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -848,6 +860,7 @@ impl Module for HashtableModule {
         }))
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -948,10 +961,12 @@ impl Module for HashtableModule {
         }
     }
 
+    /// Returns no static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         Vec::new()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1025,6 +1040,7 @@ pub(crate) fn map_state(pairs: Vec<(Value, Value)>) -> CollData {
 pub(crate) struct DelegateModule;
 
 impl Module for DelegateModule {
+    /// Converts the value to the type.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -1037,6 +1053,7 @@ impl Module for DelegateModule {
         }
     }
 
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, _ty: &BclType, value: &Value) -> Option<bool> {
         match value {
             Value::ScriptBlock(_) => Some(true),

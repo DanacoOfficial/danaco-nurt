@@ -36,6 +36,7 @@ use crate::util::{
 
 const FILETIME_EPOCH_TICKS: i64 = 504_911_232_000_000_000;
 
+/// Returns the date and time held by the value when it holds one.
 fn dt_of(value: &Value) -> Option<PsDateTime> {
     match value {
         Value::DateTime(dt) => Some(*dt),
@@ -43,6 +44,7 @@ fn dt_of(value: &Value) -> Option<PsDateTime> {
     }
 }
 
+/// Returns the time span held by the value when it holds one.
 fn ts_of(value: &Value) -> Option<PsTimeSpan> {
     match value {
         Value::TimeSpan(ts) => Some(*ts),
@@ -50,6 +52,7 @@ fn ts_of(value: &Value) -> Option<PsTimeSpan> {
     }
 }
 
+/// Converts the date and time kind into a value.
 fn kind_value(kind: DateTimeKind) -> Value {
     let n = match kind {
         DateTimeKind::Unspecified => 0,
@@ -59,6 +62,7 @@ fn kind_value(kind: DateTimeKind) -> Value {
     enum_value("System.DateTimeKind", n)
 }
 
+/// Returns the date and time kind that the value denotes.
 fn kind_from(value: &Value) -> Option<DateTimeKind> {
     match plain_i128(value)? {
         0 => Some(DateTimeKind::Unspecified),
@@ -68,6 +72,7 @@ fn kind_from(value: &Value) -> Option<DateTimeKind> {
     }
 }
 
+/// Builds the error that reports a date and time that cannot be represented.
 fn unrepresentable() -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentOutOfRangeException",
@@ -75,6 +80,7 @@ fn unrepresentable() -> RuntimeError {
     )
 }
 
+/// Adds the number of ticks to the date and time.
 fn add_ticks(dt: PsDateTime, delta: i128) -> Result<PsDateTime, RuntimeError> {
     let total = i128::from(dt.ticks) + delta;
     if !(0..=i128::from(MAX_TICKS)).contains(&total) {
@@ -86,6 +92,7 @@ fn add_ticks(dt: PsDateTime, delta: i128) -> Result<PsDateTime, RuntimeError> {
     ))
 }
 
+/// Converts the value in the unit into ticks.
 fn units_to_ticks(
     cx: &mut dyn CallContext,
     value: &Value,
@@ -99,6 +106,7 @@ fn units_to_ticks(
     Ok(num_traits::AsPrimitive::<i128>::as_(ticks))
 }
 
+/// Adds the number of months to the date and time.
 fn add_months(dt: PsDateTime, months: i64) -> Result<PsDateTime, RuntimeError> {
     let p = parts_of(dt.ticks);
     let total = p.year * 12 + (p.month - 1) + months;
@@ -115,6 +123,7 @@ fn add_months(dt: PsDateTime, months: i64) -> Result<PsDateTime, RuntimeError> {
     ))
 }
 
+/// Returns the number of ticks of the base date of OLE automation dates.
 fn oa_base() -> i64 {
     (days_from_civil(1899, 12, 30) + 719_162) * TICKS_PER_DAY
 }
@@ -170,12 +179,14 @@ fn parse_options(
     Ok((culture, styles))
 }
 
+/// Builds the error that reports that the string is not a valid date and time.
 fn not_valid(text: &str) -> RuntimeError {
     format_error(&format!(
         "The string '{text}' was not recognized as a valid DateTime."
     ))
 }
 
+/// Returns the formats given by the value.
 fn formats_of(cx: &mut dyn CallContext, value: &Value) -> Vec<String> {
     match value {
         Value::Array(_) => value_list(cx, value)
@@ -186,6 +197,7 @@ fn formats_of(cx: &mut dyn CallContext, value: &Value) -> Vec<String> {
     }
 }
 
+/// Converts the arguments into integers.
 fn int_args(cx: &mut dyn CallContext, args: &[Value]) -> Result<Vec<i64>, RuntimeError> {
     let mut out = Vec::new();
     for arg in args {
@@ -201,6 +213,7 @@ fn int_args(cx: &mut dyn CallContext, args: &[Value]) -> Result<Vec<i64>, Runtim
 pub(crate) struct DateTimeModule;
 
 impl Module for DateTimeModule {
+    /// Constructs the date and time from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let kind = args.iter().rev().find_map(|a| match a {
             Value::Enum(_) => kind_from(a),
@@ -233,6 +246,7 @@ impl Module for DateTimeModule {
         }
     }
 
+    /// Converts the value to a date and time.
     fn convert_from(&self, _ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         match value {
             Value::String(text) => {
@@ -253,6 +267,7 @@ impl Module for DateTimeModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let now = now_utc_ticks();
         Ok(Some(Value::DateTime(match name {
@@ -269,6 +284,7 @@ impl Module for DateTimeModule {
         })))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -411,6 +427,7 @@ impl Module for DateTimeModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -449,6 +466,7 @@ impl Module for DateTimeModule {
         }))
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -542,6 +560,7 @@ impl Module for DateTimeModule {
         Ok(Some(result))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -582,6 +601,7 @@ impl Module for DateTimeModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -647,27 +667,33 @@ pub(crate) struct Dto {
 }
 
 impl Dto {
+    /// Returns the universal time of the value in ticks.
     fn utc(&self) -> i64 {
         self.local - i64::from(self.offset) * 60 * TICKS_PER_SECOND
     }
 }
 
+/// Builds the date and time offset value from the local ticks and the offset.
 fn dto_value(local: i64, offset: i32) -> ValueResult {
     make("System.DateTimeOffset", Dto { local, offset })
 }
 
+/// Builds the date and time offset value from the universal ticks and the offset.
 fn dto_from_utc(utc: i64, offset: i32) -> ValueResult {
     dto_value(utc + i64::from(offset) * 60 * TICKS_PER_SECOND, offset)
 }
 
+/// Returns the date and time offset held by the value.
 fn dto_of(value: &Value) -> Option<&Dto> {
     state_of::<Dto>(value)
 }
 
+/// Returns the offset in minutes held by the time span value.
 fn offset_minutes_of(value: &Value) -> Option<i32> {
     ts_of(value).map(|t| num_traits::AsPrimitive::<i32>::as_(t.ticks / (TICKS_PER_SECOND * 60)))
 }
 
+/// Returns the ticks of the date parts.
 fn raw_ticks(parts: &DateParts) -> Option<i64> {
     let today = parts_of(utc_to_local(now_utc_ticks()));
     let has_date = parts.year.is_some() || parts.month.is_some() || parts.day.is_some();
@@ -701,6 +727,7 @@ fn raw_ticks(parts: &DateParts) -> Option<i64> {
 pub(crate) struct DateTimeOffsetModule;
 
 impl Module for DateTimeOffsetModule {
+    /// Constructs the date and time offset from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let offset = args.iter().rev().find_map(offset_minutes_of);
         match args {
@@ -731,6 +758,7 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Converts the value to a date and time offset.
     fn convert_from(&self, _ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         match value {
             Value::String(text) => match parse_flexible_parts(text, &crate::culture::INVARIANT) {
@@ -759,6 +787,7 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let now = now_utc_ticks();
         let value = match name {
@@ -775,6 +804,7 @@ impl Module for DateTimeOffsetModule {
         Ok(Some(value))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -840,6 +870,7 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(d) = obj.data::<Dto>() else {
             return Ok(None);
@@ -878,6 +909,7 @@ impl Module for DateTimeOffsetModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -984,6 +1016,7 @@ impl Module for DateTimeOffsetModule {
         Ok(Some(result))
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, cx: &mut dyn CallContext) -> String {
         match obj.data::<Dto>() {
             Some(d) => {
@@ -1001,6 +1034,7 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<Dto>(), dto_of(other)) {
             (Some(a), Some(b)) => a.utc() == b.utc(),
@@ -1008,6 +1042,7 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Compares the object with the other value.
     fn obj_compare(
         &self,
         obj: &BclObject,
@@ -1020,10 +1055,12 @@ impl Module for DateTimeOffsetModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<Dto>().map(|d| format!("dto:{}", d.utc()))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1054,6 +1091,7 @@ impl Module for DateTimeOffsetModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1107,6 +1145,7 @@ impl Module for DateTimeOffsetModule {
     }
 }
 
+/// Builds the time span from the value in the unit.
 fn span_from(
     cx: &mut dyn CallContext,
     value: &Value,
@@ -1125,6 +1164,7 @@ fn span_from(
     )))
 }
 
+/// Returns the total of the time span in the unit.
 fn span_total(
     cx: &mut dyn CallContext,
     args: &[Value],
@@ -1157,6 +1197,7 @@ fn span_total(
 pub(crate) struct TimeSpanModule;
 
 impl Module for TimeSpanModule {
+    /// Constructs the time span from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args.len() {
             0 => Ok(Value::TimeSpan(PsTimeSpan::from_ticks(0))),
@@ -1169,6 +1210,7 @@ impl Module for TimeSpanModule {
         }
     }
 
+    /// Converts the value to a time span.
     fn convert_from(&self, _ty: &BclType, value: &Value, cx: &mut dyn CallContext) -> MemberResult {
         match value {
             Value::String(text) => {
@@ -1187,6 +1229,7 @@ impl Module for TimeSpanModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(Some(match name {
             "zero" => Value::TimeSpan(PsTimeSpan::from_ticks(0)),
@@ -1201,6 +1244,7 @@ impl Module for TimeSpanModule {
         }))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -1269,6 +1313,7 @@ impl Module for TimeSpanModule {
         }
     }
 
+    /// Returns the value of the property of the target.
     fn prop(
         &self,
         _ty: &BclType,
@@ -1300,6 +1345,7 @@ impl Module for TimeSpanModule {
         }))
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         _ty: &BclType,
@@ -1371,6 +1417,7 @@ impl Module for TimeSpanModule {
         Ok(Some(result))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1402,6 +1449,7 @@ impl Module for TimeSpanModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

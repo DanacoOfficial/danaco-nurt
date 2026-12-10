@@ -83,16 +83,19 @@ pub use crate::psmisc::{new_secure_string, secure_string_text};
 pub struct BclTypes;
 
 impl TypeProvider for BclTypes {
+    /// Returns the name of the module.
     fn name(&self) -> &str {
         "nurt-ps-bcl"
     }
 
+    /// Resolves the type with the full name and the generic arguments.
     fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
         let found: Option<Arc<crate::base::BclType>> =
             crate::base::resolve_bt(full_name, arguments);
         found.map(|t| -> TypeRef { t })
     }
 
+    /// Returns the names of the types of the module.
     fn type_names(&self) -> Vec<String> {
         table::TABLE.iter().map(|e| e.name.to_owned()).collect()
     }

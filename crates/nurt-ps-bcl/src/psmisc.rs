@@ -59,6 +59,7 @@ pub fn secure_string_text(value: &Value) -> Option<String> {
     state_of::<SecureData>(value).map(|s| from_u16(&s.chars.lock()))
 }
 
+/// Builds the error that reports that the instance is read-only.
 fn read_only_error() -> RuntimeError {
     RuntimeError::invalid_operation("Instance is read-only.")
 }
@@ -67,6 +68,7 @@ fn read_only_error() -> RuntimeError {
 pub(crate) struct SecureStringModule;
 
 impl Module for SecureStringModule {
+    /// Constructs the object from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => new_secure_string(""),
@@ -83,6 +85,7 @@ impl Module for SecureStringModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(s) = obj.data::<SecureData>() else {
             return Ok(None);
@@ -95,6 +98,7 @@ impl Module for SecureStringModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -163,16 +167,19 @@ impl Module for SecureStringModule {
         }
     }
 
+    /// Disposes the secure string and clears its characters.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(s) = obj.data::<SecureData>() {
             s.chars.lock().clear();
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.ty.name.clone()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -199,6 +206,7 @@ pub(crate) struct NetCred {
     password: Value,
 }
 
+/// Builds the network credential value from the user name and the password.
 fn net_cred(user: &str, password: Value) -> ValueResult {
     let (domain, name) = match user.split_once('\\') {
         Some((d, u)) => (d.to_owned(), u.to_owned()),
@@ -218,6 +226,7 @@ fn net_cred(user: &str, password: Value) -> ValueResult {
 pub(crate) struct NetworkCredentialModule;
 
 impl Module for NetworkCredentialModule {
+    /// Constructs the network credential from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [] => net_cred("", Value::string("")),
@@ -248,6 +257,7 @@ impl Module for NetworkCredentialModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = obj.data::<NetCred>() else {
             return Ok(None);
@@ -270,6 +280,7 @@ impl Module for NetworkCredentialModule {
         }))
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -292,6 +303,7 @@ pub(crate) struct CredData {
     password: Value,
 }
 
+/// Builds the credential value from the user name and the password.
 fn cred_value(user: String, password: Value) -> ValueResult {
     make(
         "System.Management.Automation.PSCredential",
@@ -303,6 +315,7 @@ fn cred_value(user: String, password: Value) -> ValueResult {
 pub(crate) struct CredentialModule;
 
 impl Module for CredentialModule {
+    /// Constructs the credential from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [user, password] => {
@@ -324,6 +337,7 @@ impl Module for CredentialModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         match name {
             "empty" => Ok(Some(cred_value(String::new(), new_secure_string("")?)?)),
@@ -331,6 +345,7 @@ impl Module for CredentialModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(c) = obj.data::<CredData>() else {
             return Ok(None);
@@ -342,6 +357,7 @@ impl Module for CredentialModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -358,10 +374,12 @@ impl Module for CredentialModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.ty.name.clone()
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[(
@@ -372,6 +390,7 @@ impl Module for CredentialModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -398,6 +417,7 @@ enum Item {
     },
 }
 
+/// Compiles the wildcard pattern into items.
 fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
     let chars: Vec<char> = pattern.chars().collect();
     let mut items = Vec::new();
@@ -475,10 +495,12 @@ fn compile_wildcard(pattern: &str) -> Result<Vec<Item>, RuntimeError> {
     Ok(items)
 }
 
+/// Returns whether the two characters are equal, optionally ignoring the case.
 fn same_char(a: char, b: char, ignore_case: bool) -> bool {
     a == b || (ignore_case && a.to_lowercase().eq(b.to_lowercase()))
 }
 
+/// Returns whether the character falls into the class of ranges.
 fn class_hit(negate: bool, ranges: &[(char, char)], c: char, ignore_case: bool) -> bool {
     let probe = |ch: char| ranges.iter().any(|(lo, hi)| *lo <= ch && ch <= *hi);
     let mut hit = probe(c);
@@ -488,6 +510,7 @@ fn class_hit(negate: bool, ranges: &[(char, char)], c: char, ignore_case: bool) 
     hit != negate
 }
 
+/// Returns whether the items match the text.
 fn match_items(items: &[Item], text: &[char], ignore_case: bool) -> bool {
     let (mut p, mut t) = (0usize, 0usize);
     let (mut star, mut mark) = (usize::MAX, 0usize);
@@ -532,6 +555,7 @@ pub(crate) fn wildcard_match(
     Ok(match_items(&items, &chars, ignore_case))
 }
 
+/// Escapes the wildcard characters of the text.
 fn escape_wildcard(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -543,6 +567,7 @@ fn escape_wildcard(text: &str) -> String {
     out
 }
 
+/// Returns whether the text contains wildcard characters.
 fn contains_wildcards(text: &str) -> bool {
     text.chars().any(|c| matches!(c, '*' | '?' | '['))
 }
@@ -553,6 +578,7 @@ pub(crate) struct WildData {
     options: i128,
 }
 
+/// Builds the wildcard pattern value with the options.
 fn wild_value(pattern: String, options: i128) -> ValueResult {
     make(
         "System.Management.Automation.WildcardPattern",
@@ -564,6 +590,7 @@ fn wild_value(pattern: String, options: i128) -> ValueResult {
 pub(crate) struct WildcardModule;
 
 impl Module for WildcardModule {
+    /// Constructs the wildcard pattern from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [pattern] | [pattern, _] => {
@@ -586,6 +613,7 @@ impl Module for WildcardModule {
         }
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         ty: &BclType,
@@ -621,6 +649,7 @@ impl Module for WildcardModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -656,12 +685,14 @@ impl Module for WildcardModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<WildData>()
             .map(|w| w.pattern.clone())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -680,6 +711,7 @@ impl Module for WildcardModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -696,6 +728,7 @@ pub(crate) struct AstData {
     parsed: ParsedScript,
 }
 
+/// Builds the extent object of the text between the start and the end.
 fn extent_object(text: &str, start: u32, end: u32, file: Option<&PathBuf>) -> Value {
     Value::Object(Arc::new(PsObject::with_properties(vec![
         ("Text".to_owned(), Value::string(text)),
@@ -717,6 +750,7 @@ fn extent_object(text: &str, start: u32, end: u32, file: Option<&PathBuf>) -> Va
     ])))
 }
 
+/// Converts the parsed script into the values returned to the caller.
 fn parse_to_values(
     cx: &mut dyn CallContext,
     parsed: ParsedScript,
@@ -798,6 +832,7 @@ fn parse_to_values(
 pub(crate) struct ParserModule;
 
 impl Module for ParserModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -831,6 +866,7 @@ impl Module for ParserModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -852,6 +888,7 @@ impl Module for ParserModule {
 pub(crate) struct AstModule;
 
 impl Module for AstModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(a) = obj.data::<AstData>() else {
             return Ok(None);
@@ -870,6 +907,7 @@ impl Module for AstModule {
         }))
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -896,12 +934,14 @@ impl Module for AstModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<AstData>()
             .map(|a| a.parsed.source.to_string())
             .unwrap_or_default()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
