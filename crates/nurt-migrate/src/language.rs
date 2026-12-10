@@ -27,21 +27,25 @@ pub enum ScriptLanguage {
     Bash,
     /// PowerShell script.
     PowerShell,
+    /// Batch file of `cmd`.
+    Cmd,
 }
 
 impl ScriptLanguage {
-    /// Returns the name used in reports: `bash` or `powershell`.
+    /// Returns the name used in reports: `bash`, `powershell` or `cmd`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::Bash => "bash",
             Self::PowerShell => "powershell",
+            Self::Cmd => "cmd",
         }
     }
 
     /// Determines the language of a script from its file name or its `#!` line.
     ///
-    /// The extensions `.sh` and `.bash` select bash, and `.ps1` selects PowerShell.
+    /// The extensions `.sh` and `.bash` select bash, `.ps1` selects PowerShell and
+    /// `.bat` and `.cmd` select `cmd`.
     /// Letter case of the extension is ignored.
     /// Without a known extension, the `#!` line decides, also through `/usr/bin/env`.
     /// The programs `sh`, `bash` and `dash` select bash.
@@ -58,6 +62,7 @@ impl ScriptLanguage {
     /// use nurt_migrate::ScriptLanguage;
     ///
     /// assert_eq!(ScriptLanguage::detect("deploy.sh", "")?, ScriptLanguage::Bash);
+    /// assert_eq!(ScriptLanguage::detect("Deploy.BAT", "")?, ScriptLanguage::Cmd);
     /// assert_eq!(
     ///     ScriptLanguage::detect("deploy", "#!/usr/bin/env pwsh\n")?,
     ///     ScriptLanguage::PowerShell,
@@ -65,6 +70,8 @@ impl ScriptLanguage {
     /// assert!(ScriptLanguage::detect("deploy.nurt", "").is_err());
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    ///
+    /// The result depends on the two arguments only; the file is not read.
     pub fn detect(path: &str, source: &str) -> Result<Self, Error> {
         let extension = Path::new(path)
             .extension()
@@ -73,10 +80,11 @@ impl ScriptLanguage {
         match extension.as_deref() {
             Some("sh" | "bash") => return Ok(Self::Bash),
             Some("ps1") => return Ok(Self::PowerShell),
+            Some("bat" | "cmd") => return Ok(Self::Cmd),
             Some(PROGRAM_EXTENSION) => {
                 return Err(Error::new(
                     ErrorCode::Arg,
-                    "the file is already a program; migrate a .sh or .ps1 script",
+                    "the file is already a program; migrate a .sh, .ps1, .bat or .cmd script",
                 ));
             }
             _ => {}
@@ -84,7 +92,7 @@ impl ScriptLanguage {
         Self::from_shebang(source).ok_or_else(|| {
             Error::new(
                 ErrorCode::Arg,
-                "cannot determine the script language; use the extension .sh or .ps1 or a #! line",
+                "cannot determine the script language; use the extension .sh, .ps1, .bat or .cmd or a #! line",
             )
         })
     }

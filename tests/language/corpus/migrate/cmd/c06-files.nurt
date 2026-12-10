@@ -1,0 +1,28 @@
+# Source: c06-files.bat (cmd)
+# Statements run in order; the first error stops the script.
+# Statements: 9; translated: 8; with assumptions: 1; impossible: 0; errors: 0.
+
+# translated: C02
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+# C06 to C10 and C12: copy, move, delete, rename, type and dir.
+# translated: C06
+copy "D:/etc/app.conf" to: "D:/srv/backup/app.conf" preserve: false
+# translated: C06
+# assumption: `copy` without /y asks before it replaces a file; the program replaces it without asking
+find "D:/srv/app/static" glob: "*.css" depth: 1 hidden: false
+|> copy into: "D:/srv/www" preserve: false
+# translated: C07
+move "D:/srv/app/report.txt" into: "D:/srv/app/archive"
+# translated: C08
+remove "D:/srv/app/old.log" "D:/srv/app/older.log"
+# translated: C08
+find "D:/srv/app/build" glob: "*.tmp" depth: 1 hidden: false
+|> remove
+# translated: C09
+move "D:/srv/app/app.conf" to: "D:/srv/app/app.conf.bak"
+# translated: C10
+read "D:/srv/app/app.conf.bak"
+# translated: C12
+list "D:/srv/app"

@@ -1,0 +1,153 @@
+{
+  "format": "nurt-migrate-report/1",
+  "language": "cmd",
+  "script": "c20-build.bat",
+  "summary": {
+    "statements": 11,
+    "translated": 2,
+    "assumption": 2,
+    "impossible": 7,
+    "error": 0
+  },
+  "items": [
+    {
+      "line": 1,
+      "column": 1,
+      "source": "@echo off",
+      "status": "translated",
+      "rules": [
+        "C02"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": ""
+    },
+    {
+      "line": 6,
+      "column": 1,
+      "source": "cd /d D:\\srv\\app",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "current_directory",
+      "problem": "`cd` changes the current directory, which a program does not have; give the invocation parameter base",
+      "fix": []
+    },
+    {
+      "line": 7,
+      "column": 1,
+      "source": "mkdir D:\\srv\\app\\out && copy /y D:\\srv\\app\\app.conf D:\\srv\\app\\out\\",
+      "status": "translated",
+      "rules": [
+        "C04",
+        "C06"
+      ],
+      "assumptions": [],
+      "fix": [],
+      "output": "create \"D:/srv/app/out\" type: directory\ncopy \"D:/srv/app/app.conf\" into: \"D:/srv/app/out\" preserve: false"
+    },
+    {
+      "line": 8,
+      "column": 1,
+      "source": "echo start & echo next",
+      "status": "assumption",
+      "rules": [
+        "C01"
+      ],
+      "assumptions": [
+        "the script stops on the first error; cmd runs the command after `&` even when the previous one fails"
+      ],
+      "fix": [],
+      "output": "evaluate \"start \"\nevaluate \"next\""
+    },
+    {
+      "line": 9,
+      "column": 1,
+      "source": "del D:\\srv\\app\\old.log >nul 2>&1",
+      "status": "assumption",
+      "rules": [
+        "C08"
+      ],
+      "assumptions": [
+        "the output of `del` is discarded; the program keeps the result of the statement"
+      ],
+      "fix": [],
+      "output": "remove \"D:/srv/app/old.log\""
+    },
+    {
+      "line": 10,
+      "column": 1,
+      "source": "rd D:\\srv\\app\\gone || echo not removed",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "rule",
+      "problem": "an alternative branch (||) has no translation rule",
+      "fix": []
+    },
+    {
+      "line": 11,
+      "column": 1,
+      "source": "set TARGET=release",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "rule",
+      "problem": "`set`: the variables of a batch file have no translation rule",
+      "fix": []
+    },
+    {
+      "line": 12,
+      "column": 1,
+      "source": "if exist D:\\srv\\app\\out\\app.conf (\n  echo found\n)",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "condition",
+      "problem": "conditional statements have no equivalent; assert checks a precondition",
+      "fix": []
+    },
+    {
+      "line": 15,
+      "column": 1,
+      "source": "for %%f in (D:\\srv\\app\\*.log) do del %%f",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "loop",
+      "problem": "loops have no equivalent; a pattern or a pipeline over records replaces a loop",
+      "fix": []
+    },
+    {
+      "line": 16,
+      "column": 1,
+      "source": ":finish",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "control",
+      "problem": "flow control statements have no equivalent",
+      "fix": []
+    },
+    {
+      "line": 17,
+      "column": 1,
+      "source": "goto finish",
+      "status": "impossible",
+      "rules": [],
+      "assumptions": [],
+      "code": "E_UNCORRECTABLE",
+      "reason": "control",
+      "problem": "flow control statements have no equivalent",
+      "fix": []
+    }
+  ],
+  "untranslated": "lines 6, 10, 11, 12, 15, 16, 17",
+  "base": "D:/srv/app"
+}

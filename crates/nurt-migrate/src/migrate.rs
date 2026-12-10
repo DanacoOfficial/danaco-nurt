@@ -62,7 +62,7 @@ pub struct Migration {
     pub report: MigrationReport,
 }
 
-/// Translates a bash or PowerShell script into a program file with the
+/// Translates a bash, PowerShell or batch script into a program file with the
 /// embedded habit tables.
 ///
 /// Equivalent to [`migrate_with`] with a [`TableTranslator`] that uses the
@@ -136,6 +136,8 @@ pub fn migrate(
 /// assert!(migration.nurt.contains("# untranslated: E_UNCORRECTABLE: for f in *"));
 /// # Ok::<(), Error>(())
 /// ```
+///
+/// The language of the script selects the segmentation and the habit table.
 pub fn migrate_with(
     source: &str,
     language: ScriptLanguage,
@@ -151,13 +153,14 @@ pub fn migrate_with(
             let rewritten = rewrite_positionals(&normalized);
             (rewritten.text, rewritten.params)
         }
-        ScriptLanguage::PowerShell => (normalized, Vec::new()),
+        ScriptLanguage::PowerShell | ScriptLanguage::Cmd => (normalized, Vec::new()),
     };
     let segments = segment::segment(&normalized, language)?;
     let script = options.script.clone().unwrap_or_else(|| {
         let extension = match language {
             ScriptLanguage::Bash => "sh",
             ScriptLanguage::PowerShell => "ps1",
+            ScriptLanguage::Cmd => "bat",
         };
         format!("{DEFAULT_SCRIPT_STEM}.{extension}")
     });

@@ -160,10 +160,13 @@ fn powershell_starts(source: &str) -> Option<Vec<Start>> {
     Some(starts)
 }
 
+/// Starts found by the lexer of the language in a script, or `None` when the
+/// language has no lexer to compare with, as the batch language has none.
 fn lexer_starts(source: &str, language: ScriptLanguage) -> Option<Vec<Start>> {
     match language {
         ScriptLanguage::Bash => bash_starts(source),
         ScriptLanguage::PowerShell => powershell_starts(source),
+        ScriptLanguage::Cmd => None,
     }
 }
 
