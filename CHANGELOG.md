@@ -101,6 +101,11 @@ their own version numbers, described in the specification.
   `is_a_directory`: with `symbol` and `language` the file below the directory
   that defines the symbol is the target and the directory is the project root.
   A directory without `symbol` fails with `E_MISSING_PARAM`.
+- `recipe save` compiles the program with the `base` of its call, so a recipe
+  with a relative path is saved when the call gives `base`; without `base` the
+  call still fails with `E_PATH_RELATIVE`. The documentation of `recipe` states
+  that a relative path resolves against the `base` of the call that uses the
+  recipe and that `base` is an option of the call, not a parameter of `recipe`.
 
 ## [0.1.9] - 2026-12-09
 
