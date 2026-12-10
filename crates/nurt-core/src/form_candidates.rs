@@ -14,7 +14,8 @@
 //! An unknown value, parameter or field, or an invalid value, names the
 //! fragment it rejects (`found`, at the place `at`) and the names or values
 //! it accepts (`expected`). Each accepted one written in place of the
-//! fragment is a program; the programs that compile are offered. One program
+//! fragment is a program; the programs that compile are offered. A syntax
+//! error offers the tokens of its `expected` written before `found`. One program
 //! is the `fix` of the error; several are its `candidates`, which `accept`
 //! runs. The code of the error stays as it is.
 
@@ -28,12 +29,14 @@ use crate::engine::{Engine, Prepared, request_config};
 /// Most programs offered for one error.
 const MAX_PROGRAMS: usize = 8;
 
-/// Form errors whose `expected` lists what replaces `found`.
-const FORM_ERRORS: [ErrorCode; 4] = [
+/// Form errors whose `expected` lists what replaces `found`, and the syntax
+/// error, whose `expected` lists the tokens that may stand before `found`.
+const FORM_ERRORS: [ErrorCode; 5] = [
     ErrorCode::UnknownValue,
     ErrorCode::UnknownParam,
     ErrorCode::UnknownField,
     ErrorCode::InvalidValue,
+    ErrorCode::Syntax,
 ];
 
 impl Engine {
@@ -58,13 +61,20 @@ impl Engine {
             return;
         };
         let config = request_config(prepared);
+        let insert = error.code() == ErrorCode::Syntax;
+        let rest = if insert { range.start } else { range.end };
         let programs: Vec<(String, String)> = accepted(error)
             .into_iter()
             .map(|value| {
-                let program = format!("{}{value}{}", &text[..range.start], &text[range.end..]);
+                let program = format!("{}{value}{}", &text[..range.start], &text[rest..]);
                 (value, program)
             })
-            .filter(|(_, program)| self.inner.frontend.compile(program, variant, &config).is_ok())
+            .filter(|(_, program)| {
+                self.inner
+                    .frontend
+                    .compile(program, variant, &config)
+                    .is_ok()
+            })
             .take(MAX_PROGRAMS)
             .collect();
         let found = text[range].to_owned();
@@ -72,12 +82,13 @@ impl Engine {
             error.fix.push(only.clone());
             return;
         }
+        let place = if insert { "before" } else { "for" };
         for (rank, (value, program)) in (1..).zip(programs) {
             error.candidates.push(Candidate {
                 rank,
                 reference: None,
                 program,
-                why: Some(format!("Writes `{value}` for `{found}`.")),
+                why: Some(format!("Writes `{value}` {place} `{found}`.")),
             });
         }
     }
@@ -102,8 +113,11 @@ fn found_range(error: &Error, text: &str) -> Option<Range<usize>> {
         .then(|| start..start + found.len())
 }
 
-/// The names or values that `expected` of the error lists as text.
+/// The names or values that `expected` of the error lists as text; for the
+/// syntax error only the tokens written between backticks, without them,
+/// since its other entries name a kind of element, such as `command`.
 fn accepted(error: &Error) -> Vec<String> {
+    let syntax = error.code() == ErrorCode::Syntax;
     error
         .expected
         .as_ref()
@@ -112,7 +126,13 @@ fn accepted(error: &Error) -> Vec<String> {
             values
                 .iter()
                 .filter_map(serde_json::Value::as_str)
-                .map(str::to_owned)
+                .filter_map(|value| {
+                    if !syntax {
+                        return Some(value.to_owned());
+                    }
+                    let token = value.strip_prefix('`')?.strip_suffix('`')?;
+                    (!token.is_empty() && !token.contains('`')).then(|| token.to_owned())
+                })
                 .collect()
         })
         .unwrap_or_default()

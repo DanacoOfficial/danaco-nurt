@@ -52,7 +52,11 @@ fn an_unknown_value_offers_a_program_for_every_accepted_value_and_accept_runs_it
     let error = report.error.expect("an error");
     assert_eq!(error.code(), ErrorCode::UnknownValue, "{error:?}");
     assert!(error.fix.is_empty(), "{:?}", error.fix);
-    let programs: Vec<&str> = error.candidates.iter().map(|c| c.program.as_str()).collect();
+    let programs: Vec<&str> = error
+        .candidates
+        .iter()
+        .map(|c| c.program.as_str())
+        .collect();
     assert_eq!(programs.len(), 2, "{programs:?}");
     for value in ["asc", "desc"] {
         let expected = program.replace("sideways", value);
@@ -61,6 +65,23 @@ fn an_unknown_value_offers_a_program_for_every_accepted_value_and_accept_runs_it
     let reference = error.candidates[0].reference.clone().expect("a reference");
     let accepted = engine.run(&Request::accept(reference)).report;
     assert_eq!(accepted.status, ReportStatus::Ok, "{accepted:?}");
+}
+
+#[test]
+fn a_syntax_error_offers_the_expected_token_written_before_the_found_one() {
+    let temp = tempfile::tempdir().unwrap();
+    let engine = engine(temp.path());
+    let program = "let a = [1, 2 3]\n@a";
+    let report = engine.run(&Request::program(program)).report;
+    let error = report.error.expect("an error");
+    assert_eq!(error.code(), ErrorCode::Syntax, "{error:?}");
+    let offered: Vec<&str> = error
+        .fix
+        .iter()
+        .map(String::as_str)
+        .chain(error.candidates.iter().map(|c| c.program.as_str()))
+        .collect();
+    assert!(offered.contains(&"let a = [1, 2 ,3]\n@a"), "{error:?}");
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
