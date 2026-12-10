@@ -105,6 +105,7 @@ impl HttpServer {
 }
 
 impl Drop for HttpServer {
+    /// Stops the server thread.
     fn drop(&mut self) {
         self.stop.store(true, Ordering::SeqCst);
         // The accept loop wakes up only for a connection.
@@ -123,6 +124,7 @@ struct Backend {
     root: PathBuf,
 }
 
+/// Serves the requests until stopped.
 fn serve(listener: &TcpListener, backend: &Backend, stop: &AtomicBool) {
     std::thread::scope(|scope| {
         for stream in listener.incoming() {
@@ -157,6 +159,7 @@ struct Response {
 }
 
 impl Response {
+    /// Creates a plain text response with the status.
     fn plain(status: &str, message: &str) -> Self {
         Self {
             status: status.to_owned(),
@@ -165,6 +168,7 @@ impl Response {
         }
     }
 
+    /// Writes the response.
     fn write_to(&self, mut out: impl Write) -> io::Result<()> {
         let mut head = format!("HTTP/1.1 {}\r\n", self.status);
         for (name, value) in &self.headers {
@@ -181,6 +185,7 @@ impl Response {
 }
 
 impl Backend {
+    /// Handles one connection.
     fn handle(&self, stream: &TcpStream) -> io::Result<()> {
         stream.set_read_timeout(Some(READ_TIMEOUT))?;
         let mut reader = BufReader::new(stream);
@@ -191,6 +196,7 @@ impl Backend {
         response.write_to(stream)
     }
 
+    /// Answers the request.
     fn answer(&self, request: &Request) -> Response {
         let mut env = self
             .env
@@ -218,6 +224,7 @@ impl Backend {
     }
 }
 
+/// Creates the error of invalid data.
 fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message.to_owned())
 }
@@ -239,6 +246,7 @@ fn read_line(reader: &mut impl BufRead) -> io::Result<String> {
     Ok(text.trim_end_matches(['\r', '\n']).to_owned())
 }
 
+/// Reads the request.
 fn read_request(reader: &mut impl BufRead) -> io::Result<Request> {
     let request_line = read_line(reader)?;
     let mut parts = request_line.split(' ');
@@ -337,6 +345,7 @@ fn cgi_response(output: &[u8]) -> Response {
     }
 }
 
+/// Splits the output into its head and body.
 fn split_head(output: &[u8]) -> (&[u8], &[u8]) {
     let find = |separator: &[u8]| {
         output

@@ -174,6 +174,7 @@ impl Platform {
 impl FromStr for Platform {
     type Err = String;
 
+    /// Parses the platform from text.
     fn from_str(text: &str) -> Result<Self, String> {
         Self::ALL
             .into_iter()
@@ -196,6 +197,7 @@ pub enum Transport {
 impl FromStr for Transport {
     type Err = String;
 
+    /// Parses the kind from text.
     fn from_str(text: &str) -> Result<Self, String> {
         match text {
             "file" => Ok(Self::File),
@@ -268,6 +270,7 @@ pub enum Expectation {
 }
 
 impl fmt::Display for Expectation {
+    /// Writes the expectation as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Ok => f.write_str("ok"),
@@ -279,6 +282,7 @@ impl fmt::Display for Expectation {
 impl FromStr for Expectation {
     type Err = String;
 
+    /// Parses the expectation from text.
     fn from_str(text: &str) -> Result<Self, String> {
         if text == "ok" {
             return Ok(Self::Ok);
@@ -344,6 +348,7 @@ impl RecordPattern {
 }
 
 impl fmt::Display for RecordPattern {
+    /// Writes the fields of the item as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let fields = serde_json::Value::Object(self.fields.clone());
         write!(f, "{} {fields}", self.kind.as_str())
@@ -416,6 +421,7 @@ impl Section {
 }
 
 impl fmt::Display for Section {
+    /// Writes the name of the section.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Index => f.write_str("index"),
@@ -435,6 +441,7 @@ impl fmt::Display for Section {
 impl FromStr for Section {
     type Err = String;
 
+    /// Parses the section from text.
     fn from_str(text: &str) -> Result<Self, String> {
         Ok(match text {
             "index" => Self::Index,
@@ -481,6 +488,7 @@ impl StateSelector {
 }
 
 impl fmt::Display for StateSelector {
+    /// Writes the description of the repository.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.repo {
             None => write!(f, "{}", self.section),
@@ -492,6 +500,7 @@ impl fmt::Display for StateSelector {
 impl FromStr for StateSelector {
     type Err = String;
 
+    /// Parses the section and the optional repository from text.
     fn from_str(text: &str) -> Result<Self, String> {
         let (section, repo) = match text.split_once('@') {
             Some((section, repo)) => (section, Some(repo)),
@@ -548,6 +557,7 @@ impl IgnoreRule {
 impl FromStr for IgnoreRule {
     type Err = String;
 
+    /// Parses the selector and the key from text.
     fn from_str(text: &str) -> Result<Self, String> {
         let (selector, key) = match text.split_once(' ') {
             Some((selector, key)) => (selector, Some(key)),
@@ -639,6 +649,7 @@ impl Scenario {
     /// assert!(scenario.compare.undo);
     /// # Ok::<(), nurt_git_difftest::error::DifftestError>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str, source: &Path, expected_id: &str) -> Result<Self> {
         let raw: RawScenario = toml::from_str(text)
             .map_err(|error| scenario_error(source, error.to_string().trim_end().to_owned()))?;
@@ -792,6 +803,7 @@ pub fn load_all(root: &Path) -> Result<(Vec<Scenario>, Vec<DifftestError>)> {
     Ok((scenarios, errors))
 }
 
+/// Converts the raw step into a setup step.
 fn convert_step(step: RawStep) -> Result<SetupStep, String> {
     match step {
         RawStep::Args(args) if args.first().is_some_and(|first| first.starts_with('@')) => {
@@ -839,6 +851,7 @@ fn convert_directive(args: &[String]) -> Result<SetupStep, String> {
     }
 }
 
+/// Converts the raw file into a file write.
 fn convert_file(path: &str, file: RawFile) -> Result<FileWrite, String> {
     let path = check_relative_path(path, PathScope::Worktree)?;
     match file {
@@ -851,6 +864,7 @@ fn convert_file(path: &str, file: RawFile) -> Result<FileWrite, String> {
     }
 }
 
+/// Builds the file write from the path and the specification.
 fn file_write(path: String, spec: RawFileSpec) -> Result<FileWrite, String> {
     let given = [
         spec.content.is_some(),
@@ -882,6 +896,7 @@ fn file_write(path: String, spec: RawFileSpec) -> Result<FileWrite, String> {
     })
 }
 
+/// Converts the names of the platforms.
 fn convert_platforms(platforms: Option<Vec<String>>) -> Result<Vec<Platform>, String> {
     let Some(names) = platforms else {
         return Ok(Platform::ALL.to_vec());
@@ -898,6 +913,7 @@ fn convert_platforms(platforms: Option<Vec<String>>) -> Result<Vec<Platform>, St
     Ok(parsed)
 }
 
+/// Converts the raw git action.
 fn convert_git(git: RawGit) -> Result<GitAction, String> {
     let steps = match (git.args, git.steps) {
         (Some(args), None) => vec![check_git_args(args, "[git] args")?],
@@ -915,6 +931,7 @@ fn convert_git(git: RawGit) -> Result<GitAction, String> {
     })
 }
 
+/// Converts the raw action of the program.
 fn convert_nurt(nurt: RawNurt) -> Result<NurtAction, String> {
     let is_git_command = nurt
         .command
@@ -947,6 +964,7 @@ fn convert_nurt(nurt: RawNurt) -> Result<NurtAction, String> {
     })
 }
 
+/// Converts the table into a record pattern.
 fn convert_record(mut table: toml::Table) -> Result<RecordPattern, String> {
     let kind = match table.remove("kind") {
         Some(toml::Value::String(name)) => name
@@ -963,6 +981,7 @@ fn convert_record(mut table: toml::Table) -> Result<RecordPattern, String> {
     Ok(RecordPattern { kind, fields })
 }
 
+/// Converts the raw comparison.
 fn convert_compare(compare: RawCompare) -> Result<CompareSpec, String> {
     let state = match compare.state {
         None => Section::STANDARD
@@ -996,6 +1015,7 @@ fn convert_compare(compare: RawCompare) -> Result<CompareSpec, String> {
     })
 }
 
+/// Checks the git arguments at the place.
 fn check_git_args(args: Vec<String>, place: &str) -> Result<Vec<String>, String> {
     match args.first().map(String::as_str) {
         None => Err(format!("{place} is empty, give the git arguments")),
@@ -1070,6 +1090,7 @@ fn check_cwd(cwd: &str) -> Result<String, String> {
     check_relative_path(cwd, PathScope::Case)
 }
 
+/// Reports whether the name is the name of a git directory.
 fn is_git_dir_name(name: &str) -> bool {
     name.trim_end_matches(['.', ' '])
         .eq_ignore_ascii_case(".git")
@@ -1090,14 +1111,17 @@ args = ["status"]
 command = "git.status"
 "#;
 
+    /// Parses the scenario text for the tests.
     fn parse(text: &str) -> Result<Scenario> {
         Scenario::parse(text, Path::new("merge/minimal.toml"), "merge/minimal")
     }
 
+    /// Returns the message of the error of the scenario text for the tests.
     fn error_of(text: &str) -> String {
         parse(text).unwrap_err().to_string()
     }
 
+    /// Covers the case: applies defaults to a minimal scenario.
     #[test]
     fn applies_defaults_to_a_minimal_scenario() {
         let scenario = parse(MINIMAL).unwrap();
@@ -1113,6 +1137,7 @@ command = "git.status"
         assert!(!scenario.compare.strict);
     }
 
+    /// Covers the case: parses the documented example.
     #[test]
     fn parses_the_documented_example() {
         let text = r#"
@@ -1172,6 +1197,7 @@ ignore = ["worktree build/*", "config"]
         assert!(scenario.compare.ignore[1].matches(&StateSelector::main(Section::Config), "x"));
     }
 
+    /// Covers the case: converts clock and write directives.
     #[test]
     fn converts_clock_and_write_directives() {
         let text = format!(
@@ -1197,6 +1223,7 @@ ignore = ["worktree build/*", "config"]
         );
     }
 
+    /// Covers the case: parses expected records and matches them.
     #[test]
     fn parses_expected_records_and_matches_them() {
         let text = format!(
@@ -1227,6 +1254,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&too_few).contains("record_count is smaller"));
     }
 
+    /// Covers the case: parses output comparisons in both forms.
     #[test]
     fn parses_output_comparisons_in_both_forms() {
         let preset = parse(&format!("{MINIMAL}[compare]\noutput = \"status\"\n")).unwrap();
@@ -1247,18 +1275,21 @@ ignore = ["worktree build/*", "config"]
         );
     }
 
+    /// Covers the case: rejects an identifier that differs from the path.
     #[test]
     fn rejects_an_identifier_that_differs_from_the_path() {
         let text = MINIMAL.replace("merge/minimal", "merge/other");
         assert!(error_of(&text).contains("set id = \"merge/minimal\""));
     }
 
+    /// Covers the case: rejects unknown fields.
     #[test]
     fn rejects_unknown_fields() {
         let text = format!("{MINIMAL}\n[compare]\nstat = []\n");
         assert!(error_of(&text).contains("unknown field"));
     }
 
+    /// Covers the case: rejects both args and steps.
     #[test]
     fn rejects_both_args_and_steps() {
         let text = MINIMAL.replace(
@@ -1268,6 +1299,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&text).contains("exactly one of args"));
     }
 
+    /// Covers the case: accepts several git steps.
     #[test]
     fn accepts_several_git_steps() {
         let text = MINIMAL.replace(
@@ -1279,18 +1311,21 @@ ignore = ["worktree build/*", "config"]
         assert_eq!(scenario.git.cwd.as_deref(), Some("sub"));
     }
 
+    /// Covers the case: rejects arguments that repeat the program name.
     #[test]
     fn rejects_arguments_that_repeat_the_program_name() {
         let text = MINIMAL.replace("[\"status\"]", "[\"git\", \"status\"]");
         assert!(error_of(&text).contains("without the program name"));
     }
 
+    /// Covers the case: rejects commands outside the git group.
     #[test]
     fn rejects_commands_outside_the_git_group() {
         let text = MINIMAL.replace("git.status", "files.list");
         assert!(error_of(&text).contains("not a command of the git group"));
     }
 
+    /// Covers the case: rejects unknown error codes.
     #[test]
     fn rejects_unknown_error_codes() {
         let text = MINIMAL.replace(
@@ -1305,6 +1340,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&text).contains("neither `ok`"));
     }
 
+    /// Covers the case: rejects unknown platforms and transports.
     #[test]
     fn rejects_unknown_platforms_and_transports() {
         let text = format!("platforms = [\"beos\"]\n{MINIMAL}");
@@ -1315,6 +1351,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&text).contains("platforms is empty"));
     }
 
+    /// Covers the case: rejects unknown state sections.
     #[test]
     fn rejects_unknown_state_sections() {
         let text = format!("{MINIMAL}\n[compare]\nstate = [\"blobs\"]\n");
@@ -1323,6 +1360,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&text).contains("state is empty"));
     }
 
+    /// Covers the case: rejects file paths outside the working tree.
     #[test]
     fn rejects_file_paths_outside_the_working_tree() {
         for path in [
@@ -1339,6 +1377,7 @@ ignore = ["worktree build/*", "config"]
         }
     }
 
+    /// Covers the case: rejects files with several contents.
     #[test]
     fn rejects_files_with_several_contents() {
         let text = format!("files = {{ \"a\" = {{ content = \"x\", delete = true }} }}\n{MINIMAL}");
@@ -1347,6 +1386,7 @@ ignore = ["worktree build/*", "config"]
         assert!(error_of(&text).contains("invalid hex"));
     }
 
+    /// Covers the case: normalizes relative paths.
     #[test]
     fn normalizes_relative_paths() {
         assert_eq!(
@@ -1368,6 +1408,7 @@ ignore = ["worktree build/*", "config"]
         );
     }
 
+    /// Covers the case: formats selectors and expectations back.
     #[test]
     fn formats_selectors_and_expectations_back() {
         let selector: StateSelector = "objects:main@../up".parse().unwrap();
@@ -1379,6 +1420,7 @@ ignore = ["worktree build/*", "config"]
         assert_eq!(Expectation::Ok.to_string(), "ok");
     }
 
+    /// Covers the case: derives identifiers from paths.
     #[test]
     fn derives_identifiers_from_paths() {
         let root = Path::new("/s");
@@ -1389,6 +1431,7 @@ ignore = ["worktree build/*", "config"]
         assert!(scenario_id(root, Path::new("/t/a.toml")).is_err());
     }
 
+    /// Covers the case: loads files and reports invalid ones.
     #[test]
     fn loads_files_and_reports_invalid_ones() {
         let dir = tempfile::tempdir().unwrap();

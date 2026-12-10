@@ -190,6 +190,7 @@ impl RecordingLog {
         self.lock().declared.clone()
     }
 
+    /// Creates the error of a violated rule of the log.
     fn violation(&self, message: String) -> Error {
         let error = Error::new(
             ErrorCode::StageFailed,
@@ -245,6 +246,7 @@ pub struct RecordingTx<'j> {
 }
 
 impl RecordingTx<'_> {
+    /// Checks that the log has not failed.
     fn ensure_open(&self) -> ContractResult<()> {
         if self.failed {
             return Err(Error::new(
@@ -260,12 +262,14 @@ impl RecordingTx<'_> {
         self.log.store.join(format!("op-{}", self.op.0))
     }
 
+    /// Marks the log as failed and restores the changed paths.
     fn fail_and_restore(&mut self, error: Error) -> Error {
         self.failed = true;
         self.restore_changed().ok();
         error
     }
 
+    /// Restores the paths that were changed.
     fn restore_changed(&mut self) -> Result<Vec<PathBuf>, (PathBuf, io::Error)> {
         for path in std::mem::take(&mut self.staged).into_values() {
             fs::remove_file(path).ok();
@@ -399,6 +403,7 @@ impl RecordingTx<'_> {
         Ok(position)
     }
 
+    /// Returns the record of the target.
     fn record(&self, position: usize) -> ContractResult<&TargetRecord> {
         self.targets.get(position).ok_or_else(|| {
             Error::new(
@@ -408,6 +413,7 @@ impl RecordingTx<'_> {
         })
     }
 
+    /// Returns the record of the target for mutation.
     fn record_mut(&mut self, position: usize) -> ContractResult<&mut TargetRecord> {
         self.targets.get_mut(position).ok_or_else(|| {
             Error::new(
@@ -417,6 +423,7 @@ impl RecordingTx<'_> {
         })
     }
 
+    /// Checks the expectation of the target.
     fn check_expect(&mut self, position: usize) -> ContractResult<()> {
         let target = self.record(position)?;
         if target.changed {
@@ -435,6 +442,7 @@ impl RecordingTx<'_> {
         Ok(())
     }
 
+    /// Performs the mutation on the target.
     fn perform(&mut self, position: usize, mutation: Mutation) -> ContractResult<()> {
         let path = self.record(position)?.path.clone();
         if let Some(parent) = path.parent() {
@@ -482,6 +490,7 @@ impl RecordingTx<'_> {
 }
 
 impl MutationTx for RecordingTx<'_> {
+    /// Returns the identifier of the operation.
     fn op(&self) -> Option<OpId> {
         Some(self.op)
     }
@@ -603,6 +612,7 @@ impl MutationTx for RecordingTx<'_> {
         Ok(applied)
     }
 
+    /// Records an irreversible change.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.irreversible.push(marker);
     }
@@ -661,6 +671,7 @@ impl MutationTx for RecordingTx<'_> {
         })
     }
 
+    /// Rolls the operation back.
     fn rollback(mut self: Box<Self>, _reason: RollbackReason) -> ContractResult<RollbackReport> {
         let op = self.changed_any.then_some(self.op);
         match self.restore_changed() {
@@ -678,10 +689,12 @@ impl MutationTx for RecordingTx<'_> {
     }
 }
 
+/// Converts the path into a file system target.
 fn fs_target(path: PathBuf) -> Option<TargetPath> {
     AbsPath::new(path).ok().map(TargetPath::Fs)
 }
 
+/// Returns the outcome of the target.
 fn outcome(position: usize, target: &TargetRecord) -> TargetOutcome {
     let mode = match (&target.spec.action, target.before.exists) {
         (TargetAction::Rename { .. }, _) => PreserveMode::Rename,
@@ -719,6 +732,7 @@ fn restore_all(
     Ok(())
 }
 
+/// Saves the state of the path in the store.
 fn save(path: &Path, store: &Path) -> io::Result<(Saved, BeforeState, u64)> {
     let meta = match fs::symlink_metadata(path) {
         Ok(meta) => meta,
@@ -772,6 +786,7 @@ fn save(path: &Path, store: &Path) -> io::Result<(Saved, BeforeState, u64)> {
     Ok((saved, before, meta.len()))
 }
 
+/// Restores the path from the saved state.
 fn restore(path: &Path, saved: &Saved) -> io::Result<()> {
     let as_io = |error: crate::error::DifftestError| io::Error::other(error.to_string());
     fsutil::remove_entry(path).map_err(as_io)?;
@@ -799,10 +814,12 @@ fn restore(path: &Path, saved: &Saved) -> io::Result<()> {
     }
 }
 
+/// Returns the hash of the content.
 fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
 }
 
+/// Returns the modification time in nanoseconds.
 fn modified_ns(meta: &fs::Metadata) -> i64 {
     meta.modified()
         .ok()
@@ -890,6 +907,7 @@ fn check_mutation(action: &TargetAction, mutation: &Mutation) -> Result<(), Stri
     }
 }
 
+/// Performs the mutation on the path.
 fn perform_mutation(
     path: &Path,
     mutation: Mutation,
@@ -968,6 +986,7 @@ fn write_atomically(path: &Path, bytes: &[u8], mode: Option<u32>) -> io::Result<
     replace_with(path, &temporary, mode)
 }
 
+/// Replaces the path with the source.
 fn replace_with(path: &Path, source: &Path, mode: Option<u32>) -> io::Result<()> {
     if let Some(mode) = mode {
         set_mode(source, mode)?;
@@ -978,6 +997,7 @@ fn replace_with(path: &Path, source: &Path, mode: Option<u32>) -> io::Result<()>
     fs::rename(source, path)
 }
 
+/// Sets the mode of the path.
 fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -991,6 +1011,7 @@ fn set_mode(path: &Path, mode: u32) -> io::Result<()> {
     }
 }
 
+/// Returns the state of the path after the change.
 fn after_state(path: &Path) -> AfterState {
     let Ok(meta) = fs::symlink_metadata(path) else {
         return AfterState::default();
@@ -1015,6 +1036,7 @@ fn after_state(path: &Path) -> AfterState {
     }
 }
 
+/// Returns the function that converts an input and output error for the path.
 fn io_to_error(path: &Path) -> impl FnOnce(io::Error) -> Error {
     let path = path.to_path_buf();
     move |error| {
@@ -1036,36 +1058,43 @@ struct StagedFile {
 }
 
 impl Write for StagedFile {
+    /// Writes the bytes to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for StagedFile {
+    /// Moves the position within the file.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.file.seek(position)
     }
 }
 
 impl WriteHandle for StagedFile {
+    /// Returns the path of the handle.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronises the file to storage.
     fn sync(&mut self, _durability: Durability) -> FsResult<()> {
         self.file.sync_all().map_err(|_| self.fs_error("sync"))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.file
             .set_len(length)
             .map_err(|_| self.fs_error("set_length"))
     }
 
+    /// Applies the metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         set_mode(self.path.as_path(), meta.basic.mode).map_err(|_| self.fs_error("apply_meta"))?;
         let mut not_transferred = Vec::new();
@@ -1080,6 +1109,7 @@ impl WriteHandle for StagedFile {
 }
 
 impl StagedFile {
+    /// Creates the file system error of the operation.
     fn fs_error(&self, op: &str) -> FsError {
         FsError::new(FsErrorKind::Io, op, Some(self.path.as_path()))
     }
@@ -1193,6 +1223,7 @@ mod tests {
     use super::*;
     use nurt_contracts::log::OpKind;
 
+    /// Creates the specification of a target for the tests.
     fn spec(path: &Path, action: TargetAction) -> TargetSpec {
         TargetSpec {
             path: TargetPath::Fs(AbsPath::new(path).unwrap()),

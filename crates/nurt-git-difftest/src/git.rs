@@ -89,6 +89,7 @@ impl GitVersion {
 }
 
 impl std::fmt::Display for GitVersion {
+    /// Writes the version as dotted numbers.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
     }
