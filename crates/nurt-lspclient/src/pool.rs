@@ -41,6 +41,7 @@ const CANCEL_POLL: Duration = Duration::from_millis(25);
 /// Interval of the background check for idle servers.
 const REAP_INTERVAL: Duration = Duration::from_secs(15);
 
+/// Locks the state and recovers it when another thread panicked while holding the lock.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -69,6 +70,7 @@ struct Slot {
 }
 
 impl Slot {
+    /// Returns the server when the slot is ready.
     fn server(&self) -> Option<LanguageServer> {
         match &*lock(&self.state) {
             SlotState::Ready(server) => Some(server.clone()),
@@ -76,6 +78,7 @@ impl Slot {
         }
     }
 
+    /// Reports whether the server of the slot has closed.
     fn is_dead(&self) -> bool {
         match &*lock(&self.state) {
             SlotState::Ready(server) => server.is_closed(),
@@ -84,6 +87,7 @@ impl Slot {
         }
     }
 
+    /// Cancels the start and stops the server of the slot.
     fn stop(&self) {
         self.start_cancel.cancel(CancelReason::Shutdown);
         if let Some(server) = self.server() {
@@ -140,6 +144,7 @@ struct PoolInner {
 }
 
 impl Drop for PoolInner {
+    /// Stops all slots when the pool is dropped.
     fn drop(&mut self) {
         let slots: Vec<Arc<Slot>> = lock(&self.state)
             .entries
@@ -161,6 +166,7 @@ pub struct ServerPool {
 }
 
 impl std::fmt::Debug for ServerPool {
+    /// Writes the pool for debugging.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ServerPool")
             .field("servers", &lock(&self.inner.state).entries.len())
@@ -249,6 +255,7 @@ impl ServerPool {
         wait_ready(&slot, request.timeout, request.cancel)
     }
 
+    /// Returns the slot of the key, creating it for the command when it is missing.
     fn slot(
         &self,
         key: &PoolKey,
@@ -302,6 +309,7 @@ impl ServerPool {
         Ok(slot)
     }
 
+    /// Starts the server of the slot in the background.
     fn start(&self, key: PoolKey, command: &ResolvedCommand, language: &str, slot: &Arc<Slot>) {
         let inner = Arc::clone(&self.inner);
         let init_options = config::init_options(
@@ -384,6 +392,7 @@ impl ServerPool {
     }
 }
 
+/// Describes the state of the slot as the status of a server.
 fn slot_status(slot: &Slot, now: Duration) -> ServerStatus {
     let server = slot.server();
     ServerStatus {
@@ -400,6 +409,7 @@ fn slot_status(slot: &Slot, now: Duration) -> ServerStatus {
     }
 }
 
+/// Starts the thread that stops idle servers and returns the sender that ends it.
 fn spawn_reaper(inner: Weak<PoolInner>) -> Option<Sender<()>> {
     let (stop, stopped) = bounded::<()>(0);
     thread::Builder::new()
@@ -457,17 +467,20 @@ fn evict(state: &mut PoolState, keep: usize) -> Vec<Arc<Slot>> {
         .collect()
 }
 
+/// Stops the servers of the slots.
 fn stop_all(slots: Vec<Arc<Slot>>) {
     for slot in slots {
         slot.stop();
     }
 }
 
+/// Sets the state of the slot and wakes the waiting threads.
 fn set_state(slot: &Slot, state: SlotState) {
     *lock(&slot.state) = state;
     slot.changed.notify_all();
 }
 
+/// Starts the server of the specification and stores the outcome in the slot.
 fn run_start(inner: &PoolInner, key: &PoolKey, spec: &ServerSpec, slot: &Arc<Slot>) {
     let started = LanguageServer::spawn(inner.host.as_ref(), spec).and_then(|server| match server
         .initialize(
@@ -513,6 +526,7 @@ fn run_start(inner: &PoolInner, key: &PoolKey, spec: &ServerSpec, slot: &Arc<Slo
     }
 }
 
+/// Waits until the slot is ready, the timeout passes or the request is cancelled.
 fn wait_ready(
     slot: &Slot,
     timeout: Duration,

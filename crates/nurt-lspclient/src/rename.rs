@@ -62,6 +62,8 @@ impl PositionUnit {
     /// assert_eq!(PositionUnit::from_kind(&PositionEncodingKind::UTF8), PositionUnit::Utf8);
     /// assert_eq!(PositionUnit::from_kind(&"utf-7".to_owned().into()), PositionUnit::Utf16);
     /// ```
+    ///
+    /// The result is the unit of positions that the server announced.
     #[must_use]
     pub fn from_kind(kind: &PositionEncodingKind) -> Self {
         if *kind == PositionEncodingKind::UTF8 {
@@ -73,6 +75,7 @@ impl PositionUnit {
         }
     }
 
+    /// Returns the width of the character in the unit.
     fn width(self, character: char) -> u32 {
         match self {
             Self::Utf8 => code_units(character.len_utf8()),
@@ -122,6 +125,8 @@ fn code_units(count: usize) -> u32 {
 /// assert_eq!(first.new_text, "total");
 /// # Ok::<(), nurt_code::semantic::SemanticError>(())
 /// ```
+///
+/// The result holds the changes of the files that the edit describes.
 pub fn workspace_change(
     edit: &Value,
     unit: PositionUnit,
@@ -191,6 +196,7 @@ struct Converter<'a> {
 }
 
 impl<'a> Converter<'a> {
+    /// Creates the collector of changes for the unit and the source of texts.
     fn new(unit: PositionUnit, text_of: &'a dyn Fn(&Path) -> Option<String>) -> Self {
         Self {
             unit,
@@ -201,6 +207,7 @@ impl<'a> Converter<'a> {
         }
     }
 
+    /// Records the edits of the document.
     fn document_edit(&mut self, document: &TextDocumentEdit) -> SemanticResult<()> {
         let path = file_path(&document.text_document.uri)?;
         let edits = document.edits.iter().map(|edit| match edit {
@@ -210,6 +217,7 @@ impl<'a> Converter<'a> {
         self.text_edits(&path, edits)
     }
 
+    /// Records the edits of the text of the file.
     fn text_edits<'e>(
         &mut self,
         path: &Path,
@@ -231,6 +239,7 @@ impl<'a> Converter<'a> {
         Ok(())
     }
 
+    /// Records the creation, the rename or the deletion of a resource.
     fn resource(&mut self, operation: &ResourceOp) -> SemanticResult<()> {
         let change = match operation {
             ResourceOp::Create(create) => {
@@ -277,6 +286,7 @@ impl<'a> Converter<'a> {
         Ok(())
     }
 
+    /// Returns the current text of the file, taking the moved files into account.
     fn text(&mut self, path: &Path) -> Option<String> {
         let source = match self.moved.get(path) {
             Some(Content::Empty) => return Some(String::new()),
@@ -355,6 +365,7 @@ fn file_path(uri: &Uri) -> SemanticResult<PathBuf> {
         })
 }
 
+/// Builds the error of a failed rename.
 fn failed(message: String) -> SemanticError {
     SemanticError::new(SemanticErrorKind::Failed, message)
 }

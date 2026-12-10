@@ -87,6 +87,7 @@ impl DiagnosticStore {
         Self::default()
     }
 
+    /// Locks the state and recovers it when another thread panicked while holding the lock.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -218,6 +219,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the wait that gives up after a short time or when cancelled.
     fn quick<'a>(cancel: &'a CancelToken) -> QuietWait<'a> {
         QuietWait {
             timeout: Duration::from_millis(100),
@@ -226,6 +228,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: spellings of one file uri share a key.
     #[cfg(unix)]
     #[test]
     fn spellings_of_one_file_uri_share_a_key() {
@@ -239,12 +242,14 @@ mod tests {
         assert!(store.wait("file:///p/a~b.py", 2, &wait, || false).is_none());
     }
 
+    /// Covers the case: uris of other schemes stay as they are.
     #[test]
     fn uris_of_other_schemes_stay_as_they_are() {
         assert_eq!(key("untitled:Untitled-1"), "untitled:Untitled-1");
         assert_eq!(key("not a uri"), "not a uri");
     }
 
+    /// Covers the case: items that do not parse are skipped and the version is kept.
     #[test]
     fn items_that_do_not_parse_are_skipped_and_the_version_is_kept() {
         let store = DiagnosticStore::new();
@@ -263,6 +268,7 @@ mod tests {
         store.publish(&json!({"diagnostics": []}));
     }
 
+    /// Covers the case: publication with a good item keeps the text of the message.
     #[test]
     fn publication_with_a_good_item_keeps_the_text_of_the_message() {
         let store = DiagnosticStore::new();
@@ -279,6 +285,7 @@ mod tests {
         assert_eq!(items[0].message, "za\u{17c}\u{f3}\u{142}\u{107}");
     }
 
+    /// Covers the case: closed store and cancelled wait return nothing.
     #[test]
     fn closed_store_and_cancelled_wait_return_nothing() {
         let store = DiagnosticStore::new();
@@ -297,6 +304,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: older publication is returned after the quiet period unless the server is busy.
     #[test]
     fn older_publication_is_returned_after_the_quiet_period_unless_the_server_is_busy() {
         let store = DiagnosticStore::new();
