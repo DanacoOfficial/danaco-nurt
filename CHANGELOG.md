@@ -173,8 +173,8 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
-- `nurt migrate` translates batch files: the extensions `.bat` and `.cmd` and
-  `--language cmd` select the language `cmd`. The file is divided with the
+- `nurt migrate` translates batch files (item 17.1): the extensions `.bat` and
+  `.cmd` and `--language cmd` select the language `cmd`. The file is divided with the
   reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
   parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
   `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
