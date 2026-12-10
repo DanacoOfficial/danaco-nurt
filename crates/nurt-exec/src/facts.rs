@@ -44,22 +44,27 @@ impl ExecFacts {
 }
 
 impl RunFacts for ExecFacts {
+    /// Returns the identifier of the process.
     fn process_id(&self) -> i64 {
         i64::from(std::process::id())
     }
 
+    /// Returns the identifier of the parent process.
     fn parent_process_id(&self) -> Option<i64> {
         parent_of_this_process()
     }
 
+    /// Returns the name of the host.
     fn hostname(&self) -> String {
         self.host.info().hostname.clone()
     }
 
+    /// Returns the time that has passed since the start of the run.
     fn elapsed(&self) -> Duration {
         self.clock.monotonic().saturating_sub(self.started)
     }
 
+    /// Returns the value of the environment variable, if it is set.
     fn variable(&self, name: &str) -> Option<String> {
         self.host
             .env_var(name)
@@ -76,6 +81,7 @@ fn parent_of_this_process() -> Option<i64> {
     after_name.split_whitespace().nth(1)?.parse().ok()
 }
 
+/// Returns no parent, because the platform does not report it.
 #[cfg(not(target_os = "linux"))]
 fn parent_of_this_process() -> Option<i64> {
     None
@@ -97,19 +103,23 @@ mod tests {
     struct FakeHost(HostInfo);
 
     impl Host for FakeHost {
+        /// Returns the description of the fake host.
         fn info(&self) -> &HostInfo {
             &self.0
         }
 
+        /// Returns the value of the variable in the fake environment.
         fn env_var(&self, name: &str) -> Option<OsString> {
             (name == "CI").then(|| OsString::from("1"))
         }
 
+        /// Returns the variables of the fake environment.
         fn env_vars(&self) -> Vec<(OsString, OsString)> {
             vec![(OsString::from("CI"), OsString::from("1"))]
         }
     }
 
+    /// Creates the fake host for the tests.
     fn host() -> Arc<dyn Host> {
         Arc::new(FakeHost(HostInfo {
             os: Os::Linux,
@@ -126,6 +136,7 @@ mod tests {
         }))
     }
 
+    /// Covers the case: the facts come from the host and the clock.
     #[test]
     fn the_facts_come_from_the_host_and_the_clock() {
         let clock = Arc::new(VirtualClock::new());
@@ -139,6 +150,7 @@ mod tests {
         assert_eq!(facts.elapsed(), Duration::from_secs(3));
     }
 
+    /// Covers the case: the parent of this process is known on linux.
     #[cfg(target_os = "linux")]
     #[test]
     fn the_parent_of_this_process_is_known_on_linux() {

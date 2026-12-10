@@ -66,6 +66,7 @@ impl Extent {
         bytes: 0,
     };
 
+    /// Returns the sum of the two counts.
     fn plus(self, other: Self) -> Self {
         Self {
             targets: self.targets.saturating_add(other.targets),

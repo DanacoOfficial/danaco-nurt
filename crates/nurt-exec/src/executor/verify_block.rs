@@ -76,6 +76,7 @@ enum Check<'a> {
     Project,
 }
 
+/// Returns the check named in the arguments of the verify stage.
 fn check_of(verify: &BoundStage) -> Check<'_> {
     for arg in &verify.args {
         if arg.name == CHECK
@@ -89,6 +90,7 @@ fn check_of(verify: &BoundStage) -> Check<'_> {
     Check::Project
 }
 
+/// Reports whether the verify stage allows an incomplete check.
 fn allows_incomplete(verify: &BoundStage) -> bool {
     verify
         .args
@@ -112,6 +114,7 @@ fn paths_of<'a>(changes: impl IntoIterator<Item = &'a Change>) -> Vec<PathBuf> {
     paths
 }
 
+/// Returns the paths changed by the changes.
 fn changed_paths(changes: &[ChangeFacts]) -> Vec<PathBuf> {
     paths_of(changes.iter().map(|facts| &facts.change))
 }
@@ -153,10 +156,12 @@ fn project_dirs(fs: &dyn Fs, paths: &[PathBuf]) -> Vec<PathBuf> {
     dirs
 }
 
+/// Returns the text of the field of the record.
 fn text_of(record: &Record, field: &str) -> Option<String> {
     record.get(field).and_then(Value::as_str).map(str::to_owned)
 }
 
+/// Returns the texts of the list field of the record.
 fn texts_of(record: &Record, field: &str) -> Vec<String> {
     record
         .get(field)
@@ -221,6 +226,7 @@ struct Verdict {
     hint: Option<String>,
 }
 
+/// Judges the records of the check run in the directory.
 fn judge(dir: &Path, records: &[Record]) -> Verdict {
     let run = records
         .iter()
@@ -271,6 +277,7 @@ fn judge(dir: &Path, records: &[Record]) -> Verdict {
     }
 }
 
+/// Reports whether any step failed.
 fn has_failure(steps: &[&Record]) -> bool {
     steps
         .iter()
@@ -320,6 +327,7 @@ fn failure_of(dir: &Path, run: Option<&Record>, steps: &[&Record]) -> Option<Err
     Some(error)
 }
 
+/// Returns the error for the verdicts that are incomplete, if there are any.
 fn incomplete_error(verdicts: &[(PathBuf, Verdict)]) -> Option<Error> {
     let lines: Vec<String> = verdicts
         .iter()
@@ -366,6 +374,7 @@ pub(super) struct Difference {
     pub(super) files: usize,
 }
 
+/// Returns the unified difference of the changes.
 fn unified(changes: &[ChangeFacts]) -> String {
     let mut text = String::new();
     for facts in changes {
@@ -437,6 +446,7 @@ impl<'e> Execution<'e> {
         Some(Difference { text, file, files })
     }
 
+    /// Writes the difference of the effect and returns the path of the file.
     fn write_difference(&self, report: &EffectReport, whole: &str) -> Option<PathBuf> {
         let state = self.ctx.state_dir()?;
         let op = report
@@ -751,6 +761,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the virtual file system with the files for the tests.
     fn vfs_with(files: &[&str]) -> VirtualFs {
         let vfs = VirtualFs::new(Arc::new(VirtualClock::new()));
         for file in files {
@@ -763,20 +774,24 @@ mod tests {
         vfs
     }
 
+    /// Creates the record of a check step with the status for the tests.
     fn step(name: &str, status: &str) -> Record {
         Record::new(RecordKind::CheckStep)
             .with("name", Value::Text(name.to_owned()))
             .with("status", Value::Enum(status.to_owned()))
     }
 
+    /// Creates the record of a skipped step with the reason for the tests.
     fn skipped(name: &str, reason: &str) -> Record {
         step(name, "skipped").with("reason", Value::Text(reason.to_owned()))
     }
 
+    /// Creates the record of a check run for the project for the tests.
     fn run(project: &str) -> Record {
         Record::new(RecordKind::CheckRun).with("project", Value::Text(project.to_owned()))
     }
 
+    /// Covers the case: the project is the nearest directory with a project file.
     #[test]
     fn the_project_is_the_nearest_directory_with_a_project_file() {
         let vfs = vfs_with(&[
@@ -791,6 +806,7 @@ mod tests {
         assert_eq!(project_of(&vfs, &abs_path("/elsewhere/a.txt")), None);
     }
 
+    /// Covers the case: every project is listed once in the order of the paths.
     #[test]
     fn every_project_is_listed_once_in_the_order_of_the_paths() {
         let vfs = vfs_with(&["/a/Cargo.toml", "/b/go.mod"]);
@@ -798,6 +814,7 @@ mod tests {
         assert_eq!(project_dirs(&vfs, &paths), [abs_path("/b"), abs_path("/a")]);
     }
 
+    /// Covers the case: a check that cannot be chosen names the fix before any change.
     #[test]
     fn a_check_that_cannot_be_chosen_names_the_fix_before_any_change() {
         let error = no_check(&[PathBuf::from("/loose/a.txt")]);
@@ -807,6 +824,7 @@ mod tests {
         assert_eq!(no_check(&[]).code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: a check with every step passed is a pass.
     #[test]
     fn a_check_with_every_step_passed_is_a_pass() {
         let records = vec![
@@ -822,6 +840,7 @@ mod tests {
         assert_eq!(verdict.digest, "build ok · lint ok · test ok 118 passed");
     }
 
+    /// Covers the case: a failed step gives the diagnostics and the rerun program.
     #[test]
     fn a_failed_step_gives_the_diagnostics_and_the_rerun_program() {
         let failed = step("build", "failed")
@@ -858,6 +877,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a step that did not run is not a pass.
     #[test]
     fn a_step_that_did_not_run_is_not_a_pass() {
         let records = vec![
@@ -884,6 +904,7 @@ mod tests {
         assert_eq!(error.details["check"]["status"], "incomplete");
     }
 
+    /// Covers the case: a step that the project does not have is not missing.
     #[test]
     fn a_step_that_the_project_does_not_have_is_not_missing() {
         let records = vec![
@@ -897,6 +918,7 @@ mod tests {
         assert!(incomplete_error(&[(PathBuf::from("/p"), verdict)]).is_none());
     }
 
+    /// Covers the case: a check in which nothing ran is incomplete.
     #[test]
     fn a_check_in_which_nothing_ran_is_incomplete() {
         let records = vec![run("python"), skipped("build", "not_planned")];
@@ -909,6 +931,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the default check runs project check without the formatter.
     #[test]
     fn the_default_check_runs_project_check_without_the_formatter() {
         let pipeline = project_check(Path::new("/work"));
@@ -938,6 +961,7 @@ mod tests {
         }));
     }
 
+    /// Covers the case: a long difference is cut at the end of a line.
     #[test]
     fn a_long_difference_is_cut_at_the_end_of_a_line() {
         let text = "aaaa\nbbbb\ncccc\n";
@@ -946,6 +970,7 @@ mod tests {
         assert_eq!(shorten("abcdefgh", 3), "abc");
     }
 
+    /// Covers the case: the difference is added to the error as a detail.
     #[test]
     fn the_difference_is_added_to_the_error_as_a_detail() {
         let difference = Difference {

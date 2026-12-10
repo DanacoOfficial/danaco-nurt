@@ -317,6 +317,7 @@ impl ExecEnv {
 }
 
 impl fmt::Debug for ExecEnv {
+    /// Writes the debug description of the environment.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExecEnv")
             .field("registry", &self.registry.len())

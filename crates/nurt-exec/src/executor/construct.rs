@@ -308,6 +308,7 @@ impl<'e> Execution<'e> {
         if failed { None } else { value }
     }
 
+    /// Registers the function defined by the plan.
     fn register(&self, plan: &'e ConstructPlan) {
         if let ConstructShape::Define {
             name,
@@ -532,22 +533,27 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Takes the state of the run and leaves the default in its place.
     pub(super) fn take_state(&self) -> RunState {
         std::mem::take(&mut *self.state.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// Restores the state of the run.
     fn restore_state(&self, state: RunState) {
         *self.state.lock().unwrap_or_else(PoisonError::into_inner) = state;
     }
 
+    /// Applies the change to the state of the run under the lock.
     pub(super) fn with_state<T>(&self, change: impl FnOnce(&mut RunState) -> T) -> T {
         change(&mut self.state.lock().unwrap_or_else(PoisonError::into_inner))
     }
 
+    /// Appends the part to the report.
     fn push_part(&self, part: ReportPart) {
         self.with_state(|state| state.parts.push(part));
     }
 
+    /// Returns the path of the current construct extended with the tail.
     fn at(&self, tail: &str) -> String {
         self.with_state(|state| {
             let mut at = state.path.join(".");
@@ -559,10 +565,12 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// Enters the segment of the path of the construct.
     fn enter_path(&self, segment: impl Into<String>) {
         self.with_state(|state| state.path.push(segment.into()));
     }
 
+    /// Leaves the last segment of the path of the construct.
     fn leave_path(&self) {
         self.with_state(|state| {
             state.path.pop();
@@ -725,6 +733,7 @@ impl<'e> Execution<'e> {
         Ok(Control::Exit)
     }
 
+    /// Runs the first branch whose condition holds, or the otherwise branch.
     fn run_when(
         &self,
         branches: &'e [nurt_plan::BranchPlan],
@@ -1053,6 +1062,7 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Checks for cancellation and the time limit of the run.
     fn checkpoint(&self) -> Result<()> {
         self.ctx
             .checkpoint()
@@ -1108,6 +1118,7 @@ impl<'e> Execution<'e> {
         self.with_state(|state| state.path = path);
     }
 
+    /// Returns the iteration limit and the time limit of a loop.
     fn loop_limits(&self, limit: Option<BoundLimit>) -> (u64, Duration) {
         let config = &self.env.config.loop_limits;
         let mut iterations = config.max_iterations;
@@ -1128,6 +1139,7 @@ impl<'e> Execution<'e> {
         (iterations, time)
     }
 
+    /// Runs the repeat loop until its condition holds.
     fn run_repeat(
         &self,
         until: &BoundExpr,
@@ -1175,6 +1187,7 @@ impl<'e> Execution<'e> {
         Ok(ended)
     }
 
+    /// Runs the while loop while its condition holds.
     fn run_while(
         &self,
         cond: &BoundExpr,
@@ -1224,10 +1237,12 @@ impl<'e> Execution<'e> {
         Ok(ended)
     }
 
+    /// Returns the time that has passed since the moment.
     fn elapsed(&self, since: Duration) -> Duration {
         self.ctx.clock().monotonic().saturating_sub(since)
     }
 
+    /// Pauses the run for the duration, checking for cancellation.
     fn pause(&self, duration: Duration) -> Result<()> {
         let mut left = duration;
         while !left.is_zero() {
@@ -1277,6 +1292,7 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Runs the statements of the body in order and returns the control result.
     fn run_statements(&self, body: &'e [PlanStatement]) -> Result<Control> {
         let _nested = Nested::enter(&self.nesting);
         for (index, statement) in body.iter().enumerate() {
@@ -1829,6 +1845,7 @@ impl<'e> Execution<'e> {
         result
     }
 
+    /// Invokes the function definition with the call arguments.
     fn invoke(&self, call: &BoundCall, definition: FunctionDef<'e>) -> Result<Value> {
         let mut names = definition.captured.as_deref().cloned().unwrap_or_default();
         for param in definition.params {
@@ -2052,6 +2069,7 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// Reports whether the path exists.
     fn exists(&self, path: &str) -> Result<bool> {
         let absolute = nurt_contracts::fs::AbsPath::new(path)
             .map_err(|error| Error::new(ErrorCode::InvalidValue, error.to_string()))?;

@@ -143,6 +143,7 @@ fn observe(fs: &dyn Fs, path: &AbsPath, now_ns: i128) -> Option<Known> {
     }
 }
 
+/// Reports whether the file changed so recently that its metadata cannot be trusted.
 fn is_racy(meta: &FileMeta, now_ns: i128) -> bool {
     let window = i128::try_from(nurt_contracts::fs::RACY_WINDOW.as_nanos()).unwrap_or(i128::MAX);
     i128::from(meta.modified_ns) >= now_ns.saturating_sub(window)
@@ -206,6 +207,7 @@ impl<'t> GuardTx<'t> {
         filled
     }
 
+    /// Remembers the metadata of the preserved targets.
     fn remember(&mut self, specs: &[TargetSpec], preserved: &[Preserved], filled: &[usize]) {
         for (position, (spec, preserved)) in specs.iter().zip(preserved).enumerate() {
             let TargetPath::Fs(path) = &spec.path else {
@@ -221,26 +223,32 @@ impl<'t> GuardTx<'t> {
 }
 
 impl MutationTx for GuardTx<'_> {
+    /// Returns the identifier of the operation of the inner transaction.
     fn op(&self) -> Option<OpId> {
         self.inner.op()
     }
 
+    /// Allows the incremental mode in the inner transaction.
     fn allow_incremental(&mut self) {
         self.inner.allow_incremental();
     }
 
+    /// Sets a savepoint in the inner transaction.
     fn savepoint(&mut self) {
         self.inner.savepoint();
     }
 
+    /// Releases the last savepoint of the inner transaction.
     fn release_savepoint(&mut self) {
         self.inner.release_savepoint();
     }
 
+    /// Rolls the inner transaction back to the last savepoint.
     fn rollback_to_savepoint(&mut self) -> Result<()> {
         self.inner.rollback_to_savepoint()
     }
 
+    /// Preserves the targets and remembers their metadata.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         let mut specs = targets.to_vec();
         let filled = self.fill_in(&mut specs);
@@ -256,10 +264,12 @@ impl MutationTx for GuardTx<'_> {
         Ok(preserved)
     }
 
+    /// Stages the target in the inner transaction.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.inner.stage(target)
     }
 
+    /// Applies the mutation after checking that the target did not change.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         match self.inner.apply(target, mutation) {
             Ok(applied) => {
@@ -279,18 +289,22 @@ impl MutationTx for GuardTx<'_> {
         }
     }
 
+    /// Records the external changes in the inner transaction.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.inner.observe_external(changes)
     }
 
+    /// Marks the entry as irreversible in the inner transaction.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.inner.mark_irreversible(marker);
     }
 
+    /// Records the exempt write in the inner transaction.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.inner.record_exempt(write);
     }
 
+    /// Reports an error, because the guard must be finished through its owner.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Err(at_step(
             internal("a stage must not commit the operation"),
@@ -298,6 +312,7 @@ impl MutationTx for GuardTx<'_> {
         ))
     }
 
+    /// Reports an error, because the guard must be finished through its owner.
     fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         Err(at_step(
             internal("a stage must not roll back the operation"),

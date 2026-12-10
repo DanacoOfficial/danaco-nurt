@@ -68,6 +68,7 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    /// Creates the report of a run that started at the moment.
     pub(crate) fn new(started: Instant) -> Self {
         Self {
             status: ReportStatus::Ok,
@@ -82,11 +83,13 @@ impl Outcome {
         }
     }
 
+    /// Marks the report as failed with the error.
     pub(crate) fn fail(&mut self, error: Error) {
         self.status = ReportStatus::Failed;
         self.error = Some(error);
     }
 
+    /// Adds the outcome of an operation to the report.
     pub(crate) fn push(&mut self, operation: OperationOutcome) {
         self.status = operation.status;
         self.error.clone_from(&operation.error);
@@ -143,6 +146,7 @@ pub struct ConstructOutcome {
 }
 
 impl OperationOutcome {
+    /// Creates the outcome of the operation with the index.
     pub(crate) fn new(index: u32) -> Self {
         Self {
             index,
@@ -217,6 +221,7 @@ fn collect_records(stream: RecordStream<'_>, max: u64) -> Result<Vec<Record>> {
     Ok(records)
 }
 
+/// Adds the records read so far to the error.
 fn with_partial_read(error: Error, records: &[Record]) -> Error {
     if error.code() != ErrorCode::StageFailed || error.details.contains_key(PARTIAL_READ) {
         return error;
@@ -373,6 +378,7 @@ pub struct EffectReport {
 }
 
 impl EffectReport {
+    /// Creates the outcome of the command from the plan of its effect.
     pub(crate) fn planned(command: &str, plan: &EffectPlan) -> Self {
         Self {
             command: command.to_owned(),
@@ -400,6 +406,7 @@ impl EffectReport {
         });
     }
 
+    /// Adds the irreversible entries to the outcome.
     pub(crate) fn add_irreversible(&mut self, entries: &[IrreversibleEntry]) {
         for entry in entries {
             if !self.irreversible.contains(entry) {

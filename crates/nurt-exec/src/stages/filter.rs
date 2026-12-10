@@ -40,21 +40,25 @@ const CONDITION: &str = "condition";
 pub struct Filter;
 
 impl StageImpl for Filter {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(FILTER, InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         require_present(args, CONDITION)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Filter {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -92,6 +96,7 @@ enum Column {
 }
 
 impl Column {
+    /// Creates the column that keeps the field at the path.
     fn keep(path: Vec<String>) -> Self {
         let name = path.last().cloned().unwrap_or_default();
         Self::Keep { path, name }
@@ -113,6 +118,7 @@ impl Column {
         }
     }
 
+    /// Returns the name and the value of the column for the record.
     fn value(&self, record: &Record, ctx: &ExecCtx) -> Result<(&str, Value)> {
         match self {
             Self::Keep { path, name } => Ok((name, field_value(record, path)?)),
@@ -124,6 +130,7 @@ impl Column {
     }
 }
 
+/// Returns the columns selected by the arguments.
 fn columns(args: &BoundArgs) -> Result<Vec<Column>> {
     let mut columns = Vec::new();
     match args.get(FIELDS) {
@@ -140,6 +147,7 @@ fn columns(args: &BoundArgs) -> Result<Vec<Column>> {
     Ok(columns)
 }
 
+/// Adds the columns of the expression to the list.
 fn columns_of_expr(args: &BoundArgs, expr: &BoundExpr, columns: &mut Vec<Column>) -> Result<()> {
     match expr {
         BoundExpr::List { items } => {
@@ -203,6 +211,7 @@ fn quoted_path(path: &[String]) -> String {
         .join(".")
 }
 
+/// Adds the columns of the value to the list.
 fn columns_of_value(args: &BoundArgs, value: &Value, columns: &mut Vec<Column>) -> Result<()> {
     match value {
         Value::Null => {}
@@ -279,21 +288,25 @@ fn project(
 pub struct Select;
 
 impl StageImpl for Select {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         descriptor(SELECT, InputKinds::Any)
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         columns(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Select {
+    /// Runs the stage over the input records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

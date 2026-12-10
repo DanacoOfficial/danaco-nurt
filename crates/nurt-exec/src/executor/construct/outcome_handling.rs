@@ -115,6 +115,7 @@ pub(super) fn announce_construct(plan: &ConstructPlan) -> Vec<IrreversibleEntry>
     found
 }
 
+/// Returns the part of the command that cannot be undone.
 pub(super) fn irreversible_part(command: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.detail = Some(format!("`{command}` cannot be rolled back"));
@@ -164,6 +165,7 @@ pub(crate) fn exit_code(result: &ResultData) -> Option<i64> {
         })
 }
 
+/// Returns the default value of the parameter.
 pub(super) fn default_of(
     param: &BoundParam,
     binding: &crate::eval::ExprBinding,
@@ -237,6 +239,7 @@ pub(super) fn check_returned(name: &str, returns: Option<&str>, value: &Value) -
     .with_stage(ExecStep::Plan))
 }
 
+/// Builds the error reported when a loop reaches its limit.
 pub(super) fn limit_error(construct: &str, iterations: u64, reason: &str) -> Error {
     Error::new(
         ErrorCode::Limit,

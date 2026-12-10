@@ -59,6 +59,7 @@ pub(crate) struct Finding {
 }
 
 impl Finding {
+    /// Creates the finding with the code, the problem, the path and the message.
     fn new(code: ErrorCode, problem: &'static str, path: &AbsPath, message: String) -> Self {
         Self {
             code,
@@ -68,6 +69,7 @@ impl Finding {
         }
     }
 
+    /// Reports whether the finding describes a conflict.
     fn is_conflict(&self) -> bool {
         self.problem == CONFLICT
     }
@@ -196,6 +198,7 @@ struct Checker<'a> {
 }
 
 impl Checker<'_> {
+    /// Checks the target of the specification.
     fn target(&mut self, spec: &TargetSpec, path: &AbsPath) {
         if !self.path(path) {
             return;
@@ -285,6 +288,7 @@ impl Checker<'_> {
         self.findings.len() == before
     }
 
+    /// Records the finding of an invalid target.
     fn invalid(&mut self, path: &AbsPath, problem: &'static str, what: String) {
         self.findings.push(Finding::new(
             ErrorCode::InvalidValue,
@@ -331,6 +335,7 @@ impl Checker<'_> {
         }
     }
 
+    /// Checks the destination of a move or a copy.
     fn destination(&mut self, to: &AbsPath, replace: bool) {
         if !replace && self.fs.metadata(to, Follow::NoFollow).is_ok() {
             self.findings.push(Finding::new(
@@ -361,6 +366,7 @@ impl Checker<'_> {
         }
     }
 
+    /// Checks the parent directory of the path for the role.
     fn parent_of(&mut self, path: &AbsPath, role: &str) {
         let Some(parent) = path.parent() else {
             return;
@@ -412,6 +418,7 @@ impl Checker<'_> {
             .push(Finding::new(code, problem, path, message));
     }
 
+    /// Returns the state of the parent directory.
     fn parent_state(&self, parent: &AbsPath) -> Parent {
         match self.fs.can_write_dir(parent) {
             Ok(true) => Parent::Writable,
@@ -513,6 +520,7 @@ impl Checker<'_> {
         }
     }
 
+    /// Reports whether the content hash of the path differs from the expected one.
     fn hash_differs(&self, path: &AbsPath, expected: nurt_contracts::fs::ContentHash) -> bool {
         self.fs
             .content_hash(path)
@@ -520,10 +528,12 @@ impl Checker<'_> {
     }
 }
 
+/// Returns the path as the text shown in messages.
 fn display(path: &AbsPath) -> String {
     path.to_language_string()
 }
 
+/// Reports whether the character is forbidden in Windows names.
 fn is_windows_forbidden(c: char) -> bool {
     c.is_control() || WINDOWS_FORBIDDEN.contains(&c)
 }
@@ -549,24 +559,29 @@ mod tests {
 
     use super::*;
 
+    /// Creates the virtual file system used by the tests.
     fn world() -> Arc<VirtualFs> {
         let fs = Arc::new(VirtualFs::new(Arc::new(VirtualClock::new())));
         fs.create_dir_all(&test_path("/data").unwrap()).unwrap();
         fs
     }
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Returns the problems named by the findings.
     fn problems(findings: &[Finding]) -> Vec<&str> {
         findings.iter().map(|finding| finding.problem).collect()
     }
 
+    /// Checks the specifications against the file system under the rules of POSIX.
     fn check_posix(fs: &VirtualFs, specs: &[TargetSpec]) -> Vec<Finding> {
         check(fs, PathStyle::Posix, specs)
     }
 
+    /// Covers the case: clean targets have no findings.
     #[test]
     fn clean_targets_have_no_findings() {
         let fs = world();
@@ -578,6 +593,7 @@ mod tests {
         assert!(check_posix(&fs, &specs).is_empty());
     }
 
+    /// Covers the case: parent created by the same operation is not missing.
     #[test]
     fn parent_created_by_the_same_operation_is_not_missing() {
         let fs = world();
@@ -588,6 +604,7 @@ mod tests {
         assert!(check_posix(&fs, &specs).is_empty());
     }
 
+    /// Covers the case: missing parent is reported for every target.
     #[test]
     fn missing_parent_is_reported_for_every_target() {
         let fs = world();
@@ -604,6 +621,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a directory on a read only volume says so.
     #[test]
     fn a_directory_on_a_read_only_volume_says_so() {
         let fs = world();
@@ -624,6 +642,7 @@ mod tests {
         assert!(check_posix(&fs, &plain).is_empty());
     }
 
+    /// Covers the case: parent that is a file is reported.
     #[test]
     fn parent_that_is_a_file_is_reported() {
         let fs = world();
@@ -635,6 +654,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: existing missing and misplaced targets are reported together.
     #[test]
     fn existing_missing_and_misplaced_targets_are_reported_together() {
         let fs = world();
@@ -653,6 +673,7 @@ mod tests {
         assert_eq!(error.details["problems"].as_array().unwrap().len(), 3);
     }
 
+    /// Covers the case: name longer than the limit is reported with the path checks of the style.
     #[test]
     fn name_longer_than_the_limit_is_reported_with_the_path_checks_of_the_style() {
         let fs = world();
@@ -664,6 +685,7 @@ mod tests {
         assert!(check_posix(&fs, &specs).is_empty());
     }
 
+    /// Covers the case: windows rules apply only to the windows style.
     #[test]
     fn windows_rules_apply_only_to_the_windows_style() {
         let fs = world();
@@ -686,6 +708,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: file held by another process is reported on windows.
     #[test]
     fn file_held_by_another_process_is_reported_on_windows() {
         let fs = world();
@@ -705,6 +728,7 @@ mod tests {
         assert!(findings[0].message.contains("editor.exe (42)"));
     }
 
+    /// Covers the case: expected state that no longer holds is a conflict.
     #[test]
     fn expected_state_that_no_longer_holds_is_a_conflict() {
         let fs = world();
@@ -732,6 +756,7 @@ mod tests {
         assert!(error.message.contains("NURT_CONFLICT=force"), "{error:?}");
     }
 
+    /// Covers the case: removed file is a conflict with its tag.
     #[test]
     fn removed_file_is_a_conflict_with_its_tag() {
         let fs = world();
@@ -745,6 +770,7 @@ mod tests {
         assert_eq!(problems(&check_posix(&fs, &specs)), ["conflict"]);
     }
 
+    /// Covers the case: code of several problems is the most serious one.
     #[test]
     fn code_of_several_problems_is_the_most_serious_one() {
         let path = abs("/data/a");
@@ -759,6 +785,7 @@ mod tests {
         assert!(error.message.contains("3 problems"));
     }
 
+    /// Covers the case: single problem keeps its message and code.
     #[test]
     fn single_problem_keeps_its_message_and_code() {
         let path = abs("/data/a");

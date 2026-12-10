@@ -291,10 +291,12 @@ pub(crate) fn keys(args: &BoundArgs, name: &str) -> Result<Vec<Key>> {
     }
 }
 
+/// Returns the key that the expression denotes.
 fn key_of(expr: &BoundExpr) -> Key {
     field_path(expr).map_or_else(|| Key::Expr(expr.clone()), Key::Field)
 }
 
+/// Returns the keys that the value of the argument denotes.
 fn keys_of_value(args: &BoundArgs, name: &str, value: &Value) -> Result<Vec<Key>> {
     let field = |item: &Value| {
         item.as_str()
@@ -430,6 +432,7 @@ struct Fused<I> {
 impl<I: Iterator<Item = Result<Record>>> Iterator for Fused<I> {
     type Item = Result<Record>;
 
+    /// Returns the next record of the iterator.
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
             return None;

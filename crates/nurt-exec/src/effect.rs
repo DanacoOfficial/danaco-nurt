@@ -113,12 +113,14 @@ impl ProgramSource<'_> {
         )
     }
 
+    /// Returns a copy of the statement with the effects masked.
     fn masked_statement(&self, statement: &BoundStatement) -> BoundStatement {
         let mut statement = statement.clone();
         self.mask_statement(&mut statement);
         statement
     }
 
+    /// Masks the effects of the statement in place.
     fn mask_statement(&self, statement: &mut BoundStatement) {
         match statement {
             BoundStatement::Let(binding) => self.mask_pipeline(&mut binding.value),
@@ -181,6 +183,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Masks the effects of every statement of the block.
     fn mask_block(&self, body: &mut [BoundStatement]) {
         for statement in body {
             self.mask_statement(statement);
@@ -207,6 +210,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Masks the effects of the stages of the pipeline.
     fn mask_pipeline(&self, pipeline: &mut BoundPipeline) {
         if let BoundHead::Stage(stage) = &mut pipeline.head {
             *stage = self.masked(stage);
@@ -216,6 +220,7 @@ impl ProgramSource<'_> {
         }
     }
 
+    /// Returns a copy of the stage with the effects masked.
     fn masked(&self, stage: &BoundStage) -> BoundStage {
         let mut stage = stage.clone();
         if let Some(spec) = self.registry.command(&stage.name) {
@@ -403,6 +408,7 @@ fn keep_applied(
     }
 }
 
+/// Rolls the transaction back and returns the error enriched with the rollback result.
 fn roll_back(tx: Box<dyn MutationTx + '_>, error: Error, ctx: &ExecCtx) -> Error {
     let reason = if ctx.cancel().is_cancelled() {
         RollbackReason::Cancelled
@@ -501,6 +507,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the outcome of a target for the tests.
     fn outcome(path: &str, action: TargetAction, kind: FileKind) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(0),
@@ -519,6 +526,7 @@ mod tests {
         }
     }
 
+    /// Creates the handle of an operation from the targets for the tests.
     fn handle(targets: Vec<TargetOutcome>) -> OpHandle {
         OpHandle {
             op: None,
@@ -600,6 +608,7 @@ mod tests {
         assert_eq!(facts[0].entry, Some(FileKind::File));
     }
 
+    /// Covers the case: masks secret parameters in the stored program.
     #[test]
     fn masks_secret_parameters_in_the_stored_program() {
         let mut registry = Registry::load_embedded().unwrap();
@@ -646,6 +655,7 @@ mod tests {
         assert_eq!(document.catalog_rev, "cat");
     }
 
+    /// Covers the case: masks secret parameters of a pipeline inside an argument.
     #[test]
     fn masks_secret_parameters_of_a_pipeline_inside_an_argument() {
         let mut registry = Registry::load_embedded().unwrap();
@@ -706,6 +716,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rollback error lists targets.
     #[test]
     fn rollback_error_lists_targets() {
         let error = rollback_failed(&[TargetPath::Fs(AbsPath::for_test("/x"))]);

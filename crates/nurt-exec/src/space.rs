@@ -182,6 +182,7 @@ fn floor_of(setting: SizeOrPercent, total: u64) -> u64 {
     }
 }
 
+/// Builds the note that warns that the free space is low.
 fn low_space_note(need: &Need, remaining: u64, floor: u64) -> NotableEntry {
     let mut note = NotableEntry::new(Notable::LowSpace);
     note.path = Some(need.first.clone());
@@ -194,6 +195,7 @@ fn low_space_note(need: &Need, remaining: u64, floor: u64) -> NotableEntry {
     note
 }
 
+/// Builds the error that refuses the operation for lack of space.
 fn refusal(need: &Need, available: u64) -> Error {
     let mount = need.volume.mount.to_language_string();
     let missing = need.bytes - available;
