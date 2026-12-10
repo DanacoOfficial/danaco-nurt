@@ -22,6 +22,13 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
 - Node.js: the permission model of `--permission` with `--allow-fs-read`,
   `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
   and `--allow-wasi`; a call of the files, the child processes, the workers, the
