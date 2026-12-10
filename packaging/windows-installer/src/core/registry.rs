@@ -101,13 +101,13 @@ fn test_hive_path() -> String {
     format!(r"Software\DanacoNurtInstallerTests\{}", std::process::id())
 }
 
-/// The tests never touch the registry of the account: both scopes are keys of a private tree
-/// below `HKCU` that belongs to the test process and is removed by [`discard_test_hive`].
 #[cfg(test)]
 #[allow(
     clippy::expect_used,
     reason = "a test registry that cannot be created has to stop the test with a message"
 )]
+/// The tests never touch the registry of the account: both scopes are keys of a private tree
+/// below `HKCU` that belongs to the test process and is removed by [`discard_test_hive`].
 pub(crate) fn root(scope: Scope) -> RegKey {
     let name = match scope {
         Scope::User => "user",

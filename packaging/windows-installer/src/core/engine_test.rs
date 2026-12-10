@@ -35,11 +35,13 @@ use std::process::Command;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use super::engine_plan::{COMSPEC_TEXT, FILE_TYPES_TEXT, IFEO_TEXT};
+use super::engine_registry::{BAT_KEY, CMD_KEY, IFEO_KEY, IFEO_KEY_32, PS1_KEY};
 use super::*;
-use crate::model::ConfigChoices;
-use crate::path_variable;
-use crate::registry::{Snapshot, UNINSTALL_KEY};
-use crate::sys;
+use crate::model::{ConfigChoices, INTERPRETER_NAMES};
+use crate::registry::{self, Snapshot, UNINSTALL_KEY};
+use crate::setup_log::{FileRecord, Record};
+use crate::{path_variable, paths, sys};
 
 static SERIAL: Mutex<()> = Mutex::new(());
 static COUNTER: AtomicU32 = AtomicU32::new(0);
