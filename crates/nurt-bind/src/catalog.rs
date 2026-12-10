@@ -216,6 +216,7 @@ pub enum CatalogError {
 }
 
 impl fmt::Display for CatalogError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Read { file, message } => write!(f, "cannot read catalog file {file}: {message}"),
@@ -241,6 +242,7 @@ impl fmt::Display for CatalogError {
 
 impl std::error::Error for CatalogError {}
 
+/// Reads the file of the catalog directory.
 fn read(dir: &Path, file: &str) -> Result<String, CatalogError> {
     std::fs::read_to_string(dir.join(file)).map_err(|error| CatalogError::Read {
         file: file.to_owned(),
@@ -248,6 +250,7 @@ fn read(dir: &Path, file: &str) -> Result<String, CatalogError> {
     })
 }
 
+/// Parses the text of the file.
 fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> Result<T, CatalogError> {
     toml::from_str(text).map_err(|error| CatalogError::Parse {
         file: file.to_owned(),
@@ -255,6 +258,7 @@ fn parse<T: serde::de::DeserializeOwned>(file: &str, text: &str) -> Result<T, Ca
     })
 }
 
+/// Computes the revision of the files.
 fn revision(files: &[CatalogFile]) -> Result<String, CatalogError> {
     let canonical =
         serde_json_canonicalizer::to_string(&files).map_err(|error| CatalogError::Revision {
@@ -317,6 +321,7 @@ output = ["same"]
 summary = "Upper-case the input text."
 "#;
 
+    /// Covers the case: orders files by the index and resolves groups.
     #[test]
     fn orders_files_by_the_index_and_resolves_groups() {
         let catalog = Catalog::from_toml(INDEX, &[TEXT, CORE]).unwrap();
@@ -326,6 +331,7 @@ summary = "Upper-case the input text."
         assert!(!catalog.is_empty());
     }
 
+    /// Covers the case: revision does not depend on the order of files.
     #[test]
     fn revision_does_not_depend_on_the_order_of_files() {
         let first = Catalog::from_toml(INDEX, &[CORE, TEXT]).unwrap();
@@ -334,6 +340,7 @@ summary = "Upper-case the input text."
         assert_eq!(first.revision().len(), REVISION_PREFIX.len() + 64);
     }
 
+    /// Covers the case: revision changes with a description.
     #[test]
     fn revision_changes_with_a_description() {
         let first = Catalog::from_toml(INDEX, &[CORE, TEXT]).unwrap();
@@ -342,6 +349,7 @@ summary = "Upper-case the input text."
         assert_ne!(first.revision(), second.revision());
     }
 
+    /// Covers the case: rejects an incomplete catalog.
     #[test]
     fn rejects_an_incomplete_catalog() {
         let error = Catalog::from_toml(INDEX, &[CORE, CORE]).unwrap_err();
@@ -353,6 +361,7 @@ summary = "Upper-case the input text."
         );
     }
 
+    /// Covers the case: rejects an unknown key.
     #[test]
     fn rejects_an_unknown_key() {
         let broken = CORE.replace("summary = \"Count", "sumary = \"Count");
@@ -360,6 +369,7 @@ summary = "Upper-case the input text."
         assert!(matches!(error, CatalogError::Parse { .. }));
     }
 
+    /// Covers the case: reports a missing directory.
     #[test]
     fn reports_a_missing_directory() {
         let dir = std::env::temp_dir().join("nurt-bind-missing-catalog-directory");

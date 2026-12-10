@@ -33,6 +33,7 @@ enum Class {
     Other,
 }
 
+/// Returns the class of the value type.
 fn class_of_type(ty: ValueType) -> Class {
     match ty {
         ValueType::Int | ValueType::Number => Class::Number,
@@ -60,6 +61,7 @@ pub(crate) struct Scope<'a> {
 }
 
 impl Scope<'_> {
+    /// Returns the typed field that the expression refers to.
     fn field(&self, expr: &BoundExpr) -> Option<Typed> {
         let BoundExpr::Ref(reference) = expr else {
             return None;
@@ -79,6 +81,7 @@ impl Scope<'_> {
         })
     }
 
+    /// Returns the class of the expression.
     fn class(&self, expr: &BoundExpr) -> Option<Class> {
         if let Some(field) = self.field(expr) {
             return Some(class_of_type(field.ty));
@@ -110,6 +113,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Returns the problem when the operand must be a boolean.
     fn needs_bool(&self, operand: &BoundExpr) -> Option<String> {
         let field = self.field(operand)?;
         (field.ty != ValueType::Bool).then(|| {
@@ -121,6 +125,7 @@ impl Scope<'_> {
         })
     }
 
+    /// Returns the problem of the operands of the operator, if any.
     fn operands(&self, op: BinOp, l: &BoundExpr, r: &BoundExpr) -> Option<String> {
         match op {
             BinOp::And | BinOp::Or => self.needs_bool(l).or_else(|| self.needs_bool(r)),
@@ -182,6 +187,7 @@ impl Scope<'_> {
         }
     }
 
+    /// Returns the problem of a comparison of the operands, if any.
     fn comparison(&self, op: BinOp, l: &BoundExpr, r: &BoundExpr) -> Option<String> {
         let ordered = !matches!(op, BinOp::Eq | BinOp::Ne);
         for side in [l, r] {

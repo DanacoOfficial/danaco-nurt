@@ -87,6 +87,7 @@ pub use params::{ParamDescription, bind_params, describe_params};
 /// assert_eq!(head["args"][0]["default"], true);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `bind`.
 pub fn bind(
     document: &AstDocument,
     catalog: &Catalog,

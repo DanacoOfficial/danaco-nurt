@@ -216,6 +216,7 @@ pub(crate) struct Applied {
 }
 
 impl Applied {
+    /// Creates the candidate correction with its span and change.
     pub(crate) fn new(correction: Correction, span: Option<Span>, change: Change) -> Self {
         Self {
             correction: located(correction, span, None),
@@ -256,6 +257,7 @@ pub(crate) fn located(
     })
 }
 
+/// Returns the length of the name in characters.
 fn name_length(name: &str) -> Option<u32> {
     u32::try_from(name.chars().count()).ok()
 }
@@ -351,6 +353,7 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
     })
 }
 
+/// Returns the target of the scalar type.
 fn type_target(scalar: ScalarType) -> Option<TypeTarget> {
     Some(match scalar {
         ScalarType::Size => TypeTarget::Size,
@@ -1058,6 +1061,7 @@ impl<'a> Binder<'a> {
 mod tests {
     use super::*;
 
+    /// Covers the case: converts corrected literals to surface expressions.
     #[test]
     fn converts_corrected_literals_to_surface_expressions() {
         assert_eq!(
@@ -1078,6 +1082,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists the names of a tie first.
     #[test]
     fn lists_the_names_of_a_tie_first() {
         let names = nearest_first(
@@ -1088,6 +1093,7 @@ mod tests {
         assert_eq!(names, ["last", "list", "lines"]);
     }
 
+    /// Covers the case: positions a correction at its node.
     #[test]
     fn positions_a_correction_at_its_node() {
         let span = Span {
@@ -1109,6 +1115,7 @@ mod tests {
         assert_eq!(at.length, Some(4));
     }
 
+    /// Covers the case: quotes texts in canonical notation.
     #[test]
     fn quotes_texts_in_canonical_notation() {
         assert_eq!(quoted("/srv/app"), "\"/srv/app\"");

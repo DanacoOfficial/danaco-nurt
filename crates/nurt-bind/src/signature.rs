@@ -112,6 +112,7 @@ struct Written<'s> {
 }
 
 impl Written<'_> {
+    /// Reports whether the parameter is written by name.
     fn by_name(&self, param: &str) -> bool {
         self.args
             .iter()
@@ -125,6 +126,7 @@ struct Accepted<'s> {
 }
 
 impl<'s> Accepted<'s> {
+    /// Creates the set of the names of the parameters.
     fn new(spec: &'s StageSpec, form: Option<&'s FormSpec>) -> Self {
         let names = match form {
             Some(form) if !form.params.is_empty() => {
@@ -139,6 +141,7 @@ impl<'s> Accepted<'s> {
         Self { names }
     }
 
+    /// Reports whether the name is in the set.
     fn contains(&self, name: &str) -> bool {
         self.names.contains(&name)
     }
@@ -167,6 +170,7 @@ impl<'a> Binder<'a> {
         bound
     }
 
+    /// Binds the arguments of a command.
     fn bind_command(&mut self, stage: &Stage, flow: &Flow) -> Result<Vec<Bound>, BindError> {
         let spec = self.spec(stage)?;
         let elevated = self.elevated_run(stage);
@@ -232,6 +236,7 @@ impl<'a> Binder<'a> {
         crate::binder::print_pipeline(pipeline).map(|text| text.replace("\n|> ", " |> "))
     }
 
+    /// Binds the arguments of the stage to its signature.
     fn bind_signature(
         &mut self,
         stage: &Stage,
@@ -292,6 +297,7 @@ impl<'a> Binder<'a> {
         }])
     }
 
+    /// Checks that the stage is supported on the operating system.
     fn check_os(&self, spec: &StageSpec, stage: &Stage) -> Result<(), BindError> {
         if spec.os.is_empty() || spec.os.contains(&self.context.host_os) {
             return Ok(());
@@ -427,6 +433,7 @@ impl<'a> Binder<'a> {
             .collect())
     }
 
+    /// Binds the argument that was written.
     fn written_arg(
         &mut self,
         spec: &StageSpec,
@@ -480,6 +487,7 @@ impl<'a> Binder<'a> {
         Ok(BoundExpr::List { items })
     }
 
+    /// Binds the default of the parameter.
     fn default_arg(&mut self, spec: &StageSpec, param: &ParamSpec) -> Result<BoundArg, BindError> {
         let Some(default) = &param.default else {
             return Ok(BoundArg::from_default(&param.name, BoundExpr::Null));
@@ -534,6 +542,7 @@ impl<'a> Binder<'a> {
         Ok(())
     }
 
+    /// Returns the base value of the parameter.
     fn base_value(&mut self, spec: &StageSpec, param: &ParamSpec) -> Result<BoundExpr, BindError> {
         let Some(base) = self.context.base.clone() else {
             return Ok(BoundExpr::Null);
@@ -550,6 +559,7 @@ impl<'a> Binder<'a> {
         self.exactly(|binder| binder.value(&text, &param.ty, place))
     }
 
+    /// Checks that the required parameters are present.
     fn check_required(
         &self,
         stage: &Stage,
@@ -595,6 +605,7 @@ impl<'a> Binder<'a> {
         Ok(())
     }
 
+    /// Reports whether the parameter can be derived.
     fn derivable(
         &self,
         spec: &StageSpec,
@@ -660,6 +671,7 @@ impl<'a> Binder<'a> {
         }
     }
 
+    /// Creates the error of a missing parameter.
     fn missing_param(&self, stage: &Stage, spec: &StageSpec, param: &ParamSpec) -> BindError {
         let hint = if param.default_from.as_deref() == Some(BASE_PARAMETER) {
             format!("write `{}:` or give the call parameter base", param.name)
@@ -744,6 +756,7 @@ impl<'a> Binder<'a> {
     }
 }
 
+/// Returns the argument written at the position.
 fn written_at<'a, 's>(
     written: &'a [Option<Written<'s>>],
     position: usize,
@@ -751,6 +764,7 @@ fn written_at<'a, 's>(
     written.get(position).and_then(Option::as_ref)
 }
 
+/// Returns the argument written at the position for mutation.
 fn written_entry<'a, 's>(
     written: &'a mut [Option<Written<'s>>],
     position: usize,
@@ -760,6 +774,7 @@ fn written_entry<'a, 's>(
         .map(|slot| slot.get_or_insert_with(Written::default))
 }
 
+/// Assigns the named arguments to the parameters.
 fn assign_named<'s>(
     stage: &Stage,
     spec: &'s StageSpec,
@@ -788,6 +803,7 @@ fn assign_named<'s>(
     Ok(())
 }
 
+/// Assigns the positional arguments to the parameters.
 fn assign_positional<'s>(
     stage: &Stage,
     spec: &'s StageSpec,
@@ -861,6 +877,7 @@ fn distribute(slots: usize, repeated: Option<usize>, count: usize) -> Vec<usize>
     targets
 }
 
+/// Returns the names of the positional parameters.
 fn positional_names<'s>(spec: &'s StageSpec, form: Option<&'s FormSpec>) -> Vec<&'s str> {
     match form {
         Some(form) => form.positional.iter().map(String::as_str).collect(),
@@ -879,10 +896,12 @@ fn named_expression_param(spec: &StageSpec) -> Option<usize> {
         .position(|param| param.repeated && param.ty.contains_scalar(ScalarType::NamedExpression))
 }
 
+/// Reports whether the named argument is an extra one.
 fn is_extra_named(arg: &Arg, param: &ParamSpec) -> bool {
     arg.name.as_deref().is_some_and(|name| name != param.name)
 }
 
+/// Reports whether the parameter was written.
 fn is_written(spec: &StageSpec, written: &[Option<Written<'_>>], name: &str) -> bool {
     spec.params
         .iter()
@@ -890,6 +909,7 @@ fn is_written(spec: &StageSpec, written: &[Option<Written<'_>>], name: &str) -> 
         .is_some_and(|position| written.get(position).is_some_and(Option::is_some))
 }
 
+/// Checks that no written parameters conflict.
 fn check_conflicts(spec: &StageSpec, written: &[Option<Written<'_>>]) -> Result<(), BindError> {
     let groups: BTreeMap<&str, Vec<&str>> = spec.exclusive_groups();
     for members in groups.values() {
@@ -975,6 +995,7 @@ fn converted(value: BoundExpr, ty: &ParamType) -> BoundExpr {
     }
 }
 
+/// Reports whether the parameter accepts a single value.
 fn accepts_single(ty: &ParamType) -> bool {
     ty.alternatives()
         .iter()
@@ -1048,6 +1069,7 @@ fn call_parameters(
     Ok((Some(rest), bound))
 }
 
+/// Creates the error of a value that a call of a function cannot take.
 fn call_value_error(spec: &StageSpec, name: &str, arg: &Arg, expected: &str) -> BindError {
     BindError::new(
         ErrorCode::InvalidValue,
@@ -1088,6 +1110,7 @@ fn select<'s>(spec: &'s StageSpec, flow: &Flow) -> Option<(IoSpec, Option<&'s Fo
     Some((input, Some(form)))
 }
 
+/// Chooses the input of the stage.
 fn choose_input(inputs: &[IoSpec], flow: &Flow) -> Option<IoSpec> {
     let first_record = || inputs.iter().find(|input| !input.is_none()).cloned();
     match flow {
@@ -1129,6 +1152,7 @@ fn output_flow(spec: &StageSpec, form: Option<&FormSpec>, flow: &Flow) -> Flow {
     Flow::Records(kinds)
 }
 
+/// Creates the error of an input that cannot be used.
 fn input_error(spec: &StageSpec, flow: &Flow, stage: &Stage) -> BindError {
     let accepted: Vec<String> = spec.input.iter().map(ToString::to_string).collect();
     let message = match flow {
@@ -1157,6 +1181,7 @@ fn input_error(spec: &StageSpec, flow: &Flow, stage: &Stage) -> BindError {
         .help(spec.name.clone())
 }
 
+/// Creates the error of a missing group of parameters.
 fn missing_group(stage: &Stage, spec: &StageSpec, group: &str, members: &[&str]) -> BindError {
     let names: Vec<String> = members.iter().map(|member| (*member).to_owned()).collect();
     BindError::new(
@@ -1239,6 +1264,7 @@ fn expected_names(error: &BindError) -> Vec<String> {
         .unwrap_or_default()
 }
 
+/// Creates the error of a parameter that is given twice.
 fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
     BindError::new(
         ErrorCode::Arity,
@@ -1252,6 +1278,7 @@ fn given_twice(spec: &StageSpec, name: &str, arg: &Arg) -> BindError {
     .help(spec.name.clone())
 }
 
+/// Creates the error of an argument that the stage does not accept.
 fn not_accepted(
     stage: &Stage,
     spec: &StageSpec,
@@ -1272,6 +1299,7 @@ fn not_accepted(
     .help(spec.name.clone())
 }
 
+/// Creates the error of an unknown parameter.
 fn unknown_param(spec: &StageSpec, accepted: &Accepted<'_>, name: &str, arg: &Arg) -> BindError {
     let message = if name == CALL_LIMIT {
         let count = match &arg.value {
@@ -1332,6 +1360,7 @@ fn too_many(
         .help(spec.name.clone())
 }
 
+/// Returns the name of the operating system.
 fn os_name(os: Os) -> &'static str {
     match os {
         Os::Linux => "linux",
@@ -1493,6 +1522,7 @@ fn looks_like_path(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: tells a path from a filter.
     #[test]
     fn tells_a_path_from_a_filter() {
         for path in [
@@ -1519,6 +1549,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: distributes positional arguments around a repeated parameter.
     #[test]
     fn distributes_positional_arguments_around_a_repeated_parameter() {
         assert_eq!(distribute(2, Some(0), 3), [0, 0, 1]);
@@ -1529,6 +1560,7 @@ mod tests {
         assert_eq!(distribute(3, Some(1), 1), [0]);
     }
 
+    /// Covers the case: distributes positional arguments without a repeated parameter.
     #[test]
     fn distributes_positional_arguments_without_a_repeated_parameter() {
         assert_eq!(distribute(2, None, 2), [0, 1]);
@@ -1536,6 +1568,7 @@ mod tests {
         assert!(distribute(0, None, 1).is_empty());
     }
 
+    /// Covers the case: chooses the input kind by preference.
     #[test]
     fn chooses_the_input_kind_by_preference() {
         let inputs = [IoSpec::None, IoSpec::Record("entry".to_owned())];
@@ -1556,6 +1589,7 @@ mod tests {
         assert_eq!(choose_input(&[IoSpec::Any], &Flow::Open), Some(IoSpec::Any));
     }
 
+    /// Covers the case: converts a single value to a list.
     #[test]
     fn converts_a_single_value_to_a_list() {
         let ty: ParamType = "list<path>".parse().unwrap();
