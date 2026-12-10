@@ -370,7 +370,7 @@ impl Tx<'_> {
     }
 
     /// Path of the blob that keeps the previous content of the target in the
-    /// log, when the log keeps it.
+    /// trash, when the trash keeps it.
     pub(super) fn previous_blob(&self, position: usize) -> Option<AbsPath> {
         let target = self.targets.get(position)?;
         match (target.part, &target.record.before.blob) {
@@ -871,7 +871,7 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// Copies the entry at `path` of the target at `position` into the log at `blob_path`
+    /// Copies the entry at `path` of the target at `position` into the trash at `blob_path`
     /// through the temporary directory of `entry`, because the log lies on another volume, and
     /// records the copy. A copy that fails is removed; the content is then lost for a special
     /// file or for lack of space, and any other failure fails the operation.
@@ -921,7 +921,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Handles the failure of the copy of the target at `position` into the log: the content is
+    /// Handles the failure of the copy of the target at `position` into the trash: the content is
     /// lost for a special file that cannot be copied to another volume and for lack of space; any
     /// other failure fails the operation with the entry still in place.
     pub(super) fn copy_failed(&mut self, position: usize, index: TargetIndex, error: FsError) -> Result<()> {
@@ -1133,7 +1133,7 @@ impl Tx<'_> {
         Ok((blob_path, tmp_dir))
     }
 
-    /// Moves the destination `path` into the log at `blob_path`: by a rename, or by a copy when
+    /// Moves the destination `path` into the trash at `blob_path`: by a rename, or by a copy when
     /// the log lies on another volume. Returns whether it was moved and whether it was copied. A
     /// log without room keeps the destination by the cascade of preservation paths.
     ///
@@ -1166,7 +1166,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Copies the destination `path` into the log at `blob_path` through the directory
+    /// Copies the destination `path` into the trash at `blob_path` through the directory
     /// `tmp_dir` and removes it. Returns that it was moved and copied, or that it was not when the
     /// log has no room.
     ///
