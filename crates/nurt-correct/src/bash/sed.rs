@@ -52,6 +52,7 @@ enum Script {
     Delete(Address),
 }
 
+/// Translates the sed command to a pipeline.
 pub(crate) fn translate(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -486,6 +487,7 @@ struct Replace<'a> {
     pattern_span: nurt_contracts::ast::Span,
 }
 
+/// Translates a substitution of the sed script.
 fn substitute(
     session: &Session<'_>,
     simple: &Simple,
@@ -540,6 +542,7 @@ fn substitute(
     Ok(variants)
 }
 
+/// Translates a selection of lines of the sed script.
 fn lines(
     session: &Session<'_>,
     simple: &Simple,
@@ -615,6 +618,7 @@ fn lines(
     Ok(variants)
 }
 
+/// Parses the text as a sed script.
 fn parse_script(text: &str) -> Option<Script> {
     let text = text.trim().trim_end_matches(';').trim_end();
     if let Some(rest) = text.strip_prefix('s')
@@ -633,6 +637,7 @@ fn parse_script(text: &str) -> Option<Script> {
     }
 }
 
+/// Parses a substitution with the delimiter.
 fn substitution(text: &str, delimiter: char) -> Option<Script> {
     let mut parts = vec![String::new()];
     let mut chars = text.chars();
@@ -683,6 +688,7 @@ fn substitution(text: &str, delimiter: char) -> Option<Script> {
     })
 }
 
+/// Parses the address at the start of the text.
 fn address(text: &str) -> Option<(Address, &str)> {
     if let Some(rest) = text.strip_prefix('/') {
         let mut pattern = String::new();
@@ -719,6 +725,7 @@ fn address(text: &str) -> Option<(Address, &str)> {
     }
 }
 
+/// Parses the number at the start of the text.
 fn number(text: &str) -> Option<(i64, &str)> {
     let end = text
         .find(|c: char| !c.is_ascii_digit())
@@ -831,6 +838,7 @@ fn template_text(replacement: &str, shift: u32) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: substitutions with other delimiters and flags.
     #[test]
     fn substitutions_with_other_delimiters_and_flags() {
         assert_eq!(
@@ -859,6 +867,7 @@ mod tests {
         assert_eq!(parse_script("s/a/b/2g"), None);
     }
 
+    /// Covers the case: addresses.
     #[test]
     fn addresses() {
         assert_eq!(parse_script("5p"), Some(Script::Print(Address::Line(5))));
@@ -881,6 +890,7 @@ mod tests {
         assert_eq!(parse_script("/a"), None);
     }
 
+    /// Covers the case: replacement templates.
     #[test]
     fn replacement_templates() {
         assert_eq!(template_text("[&]", 0), "[$0]");
@@ -893,6 +903,7 @@ mod tests {
         assert_eq!(template_text(r"a\tb", 0), "a\tb");
     }
 
+    /// Covers the case: templates of an anchored pattern count the added groups.
     #[test]
     fn templates_of_an_anchored_pattern_count_the_added_groups() {
         assert_eq!(template_text("[&]", ANCHOR_GROUPS), "[$2]");
@@ -900,6 +911,7 @@ mod tests {
         assert_eq!(template_text(r"\8-", ANCHOR_GROUPS), "${10}-");
     }
 
+    /// Covers the case: anchoring escapes a literal and refuses back references.
     #[test]
     fn anchoring_escapes_a_literal_and_refuses_back_references() {
         let literal = Readings {
@@ -937,6 +949,7 @@ mod tests {
         assert!(!has_back_reference(r"a\\1"));
     }
 
+    /// Covers the case: rejects replacement escapes without a translation.
     #[test]
     fn rejects_replacement_escapes_without_a_translation() {
         assert_eq!(parse_script(r"s/a/\U&/"), None);
@@ -947,12 +960,14 @@ mod tests {
         assert!(!supported_replacement("a\\E"));
     }
 
+    /// Covers the case: rejects an occurrence of zero.
     #[test]
     fn rejects_an_occurrence_of_zero() {
         assert_eq!(parse_script("s/a/b/0"), None);
         assert!(parse_script("s/a/b/1").is_some());
     }
 
+    /// Covers the case: handles multibyte delimiters and text.
     #[test]
     fn handles_multibyte_delimiters_and_text() {
         assert_eq!(
@@ -970,6 +985,7 @@ mod tests {
         assert_eq!(template_text("zażółć&", 0), "zażółć$0");
     }
 
+    /// Covers the case: unterminated scripts are rejected.
     #[test]
     fn unterminated_scripts_are_rejected() {
         assert_eq!(parse_script("s/a/b\\"), None);

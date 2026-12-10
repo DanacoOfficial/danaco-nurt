@@ -12,6 +12,7 @@
 use super::*;
 
 impl Constructs<'_> {
+    /// Returns the context of a child scope with the names.
     pub(super) fn child_context<'c>(&'c self, names: &'c [String]) -> TranslateContext<'c> {
         TranslateContext {
             base: self.context.base,
@@ -21,6 +22,7 @@ impl Constructs<'_> {
         }
     }
 
+    /// Builds the error of a construct that cannot be translated.
     pub(super) fn fail(&self, session: &Session<'_>, span: Span, reason: &str) -> Error {
         session.error(
             ErrorCode::Uncorrectable,
@@ -30,6 +32,7 @@ impl Constructs<'_> {
         )
     }
 
+    /// Returns a fresh variable name with the stem.
     pub(super) fn fresh(&mut self, stem: &str) -> String {
         self.counter += 1;
         format!("{stem}{}", self.counter)
@@ -37,6 +40,7 @@ impl Constructs<'_> {
 
     // ----- lists ---------------------------------------------------------
 
+    /// Translates a block of commands.
     pub(super) fn block(&mut self, session: &Session<'_>, block: &Block) -> Result<Unit, Error> {
         let mut unit = Unit::default();
         let mut index = 0;
@@ -75,10 +79,12 @@ impl Constructs<'_> {
             .count()
     }
 
+    /// Reports whether the entry is plain.
     pub(super) fn is_plain(&self, entry: &Entry) -> bool {
         !entry.background && entry.rest.is_empty() && self.is_plain_node(&entry.first)
     }
 
+    /// Reports whether the node is plain.
     pub(super) fn is_plain_node(&self, node: &Node) -> bool {
         let Node::Simple(simple) = node else {
             return false;
@@ -106,6 +112,7 @@ impl Constructs<'_> {
         ) || self.functions.iter().any(|f| f.name == first))
     }
 
+    /// Translates an entry of a list.
     pub(super) fn entry(&mut self, session: &Session<'_>, entry: &Entry) -> Result<Unit, Error> {
         if entry.background {
             return Err(self.fail(session, entry.span(), "a command in the background"));
@@ -168,6 +175,7 @@ impl Constructs<'_> {
         Ok(Unit::single(text, changes))
     }
 
+    /// Reports whether the node is a test.
     pub(super) fn is_test(node: &Node) -> bool {
         match node {
             Node::Simple(simple) => {
@@ -214,6 +222,7 @@ impl Constructs<'_> {
         Ok(body)
     }
 
+    /// Wraps the unit in a group of steps.
     pub(super) fn steps(body: Unit) -> Unit {
         let mut lines = vec!["steps {".to_owned()];
         lines.extend(indent(body.lines));
@@ -224,6 +233,7 @@ impl Constructs<'_> {
         }
     }
 
+    /// Wraps the unit in a conditional block.
     pub(super) fn when(expr: &str, body: Unit) -> Unit {
         let mut lines = vec![format!("when {expr} {{")];
         lines.extend(indent(body.lines));
@@ -274,6 +284,7 @@ impl Constructs<'_> {
 
     // ----- nodes ----------------------------------------------------------
 
+    /// Translates a node.
     pub(super) fn node(&mut self, session: &Session<'_>, node: &Node) -> Result<Unit, Error> {
         match node {
             Node::Simple(simple) => self.simple(session, simple),
@@ -322,6 +333,7 @@ impl Constructs<'_> {
         }
     }
 
+    /// Translates a simple command.
     pub(super) fn simple(&mut self, session: &Session<'_>, simple: &Simple) -> Result<Unit, Error> {
         let first = first_word(simple);
         match first.as_str() {
@@ -343,6 +355,7 @@ impl Constructs<'_> {
         self.simple_text(session, simple.span)
     }
 
+    /// Translates a call of a function.
     pub(super) fn call(
         &mut self,
         session: &Session<'_>,
@@ -626,6 +639,7 @@ impl Constructs<'_> {
         out
     }
 
+    /// Returns the number of changes of the statement.
     pub(super) fn statement_changes(&self, statement: &Statement) -> bool {
         let Statement::Pipeline(pipeline) = statement else {
             return false;
@@ -679,6 +693,7 @@ impl Constructs<'_> {
         Ok(cond)
     }
 
+    /// Translates the node as a condition.
     pub(super) fn node_condition(
         &mut self,
         session: &Session<'_>,
@@ -749,6 +764,7 @@ impl Constructs<'_> {
         })
     }
 
+    /// Translates a test expression.
     pub(super) fn test_expression(
         &self,
         session: &Session<'_>,
@@ -763,6 +779,7 @@ impl Constructs<'_> {
         Ok(expr)
     }
 
+    /// Translates a disjunction of tests.
     pub(super) fn test_or(
         &self,
         session: &Session<'_>,
@@ -782,6 +799,7 @@ impl Constructs<'_> {
         Ok(expr)
     }
 
+    /// Translates a conjunction of tests.
     pub(super) fn test_and(
         &self,
         session: &Session<'_>,
@@ -801,6 +819,7 @@ impl Constructs<'_> {
         Ok(expr)
     }
 
+    /// Translates a negation of a test.
     pub(super) fn test_not(
         &self,
         session: &Session<'_>,
@@ -816,6 +835,7 @@ impl Constructs<'_> {
         self.test_primary(session, words, at, span)
     }
 
+    /// Translates a primary test.
     pub(super) fn test_primary(
         &self,
         session: &Session<'_>,
@@ -862,6 +882,7 @@ impl Constructs<'_> {
         Ok(format!("{value} != \"\""))
     }
 
+    /// Translates a binary test.
     pub(super) fn binary(
         &self,
         session: &Session<'_>,
@@ -901,6 +922,7 @@ impl Constructs<'_> {
         Ok(format!("{left} {symbol} {right}"))
     }
 
+    /// Translates a unary test.
     pub(super) fn unary(
         &self,
         session: &Session<'_>,
@@ -990,6 +1012,7 @@ impl Constructs<'_> {
 
     // ----- if, case ----------------------------------------------------------
 
+    /// Translates an if command.
     pub(super) fn if_command(
         &mut self,
         session: &Session<'_>,
@@ -1053,6 +1076,7 @@ impl Constructs<'_> {
         Ok(())
     }
 
+    /// Translates a case command.
     pub(super) fn case_command(
         &mut self,
         session: &Session<'_>,
@@ -1102,6 +1126,7 @@ impl Constructs<'_> {
         Ok(unit)
     }
 
+    /// Translates a pattern of a case command.
     pub(super) fn pattern(
         &self,
         session: &Session<'_>,
@@ -1120,6 +1145,7 @@ impl Constructs<'_> {
 
     // ----- loops --------------------------------------------------------------
 
+    /// Translates a for command.
     pub(super) fn for_command(
         &mut self,
         session: &Session<'_>,
@@ -1164,6 +1190,7 @@ impl Constructs<'_> {
         })
     }
 
+    /// Translates the source of the items of a loop.
     pub(super) fn loop_source(
         &mut self,
         session: &Session<'_>,
@@ -1257,6 +1284,7 @@ impl Constructs<'_> {
         }
     }
 
+    /// Translates a while or until command.
     pub(super) fn while_command(
         &mut self,
         session: &Session<'_>,
@@ -1726,6 +1754,7 @@ pub(super) fn take_wait(body: &Block, unit: &mut Unit) -> Option<String> {
     })
 }
 
+/// Returns the negation of the expression.
 pub(super) fn negate(expr: &str) -> String {
     if let Some(inner) = expr
         .strip_prefix("not (")
@@ -1747,6 +1776,7 @@ pub(super) fn group(expr: &str, operator: &str) -> String {
     }
 }
 
+/// Reports whether the operator is a binary test operator.
 pub(super) fn is_binary(op: &str) -> bool {
     matches!(
         op,
@@ -1754,6 +1784,7 @@ pub(super) fn is_binary(op: &str) -> bool {
     )
 }
 
+/// Reports whether the operator is a unary test operator.
 pub(super) fn is_unary(op: &str) -> bool {
     matches!(
         op,

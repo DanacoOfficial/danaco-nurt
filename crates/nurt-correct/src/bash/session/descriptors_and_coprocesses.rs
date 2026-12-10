@@ -350,6 +350,7 @@ impl<'a> Session<'a> {
         Ok(self.coproc_call(simple, &name, command, Vec::new()))
     }
 
+    /// Translates a coprocess command with the name.
     pub(super) fn coproc_command(&self, name: &str) -> Option<Expr> {
         self.coprocs
             .borrow()
@@ -568,6 +569,7 @@ impl<'a> Session<'a> {
         self.run_program_as(simple, words, None, options, true, &entry.rule)
     }
 
+    /// Translates the environment prefix of a command.
     pub(super) fn env_prefix(
         &self,
         simple: &Simple,

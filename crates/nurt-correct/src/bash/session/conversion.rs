@@ -14,6 +14,7 @@ use super::*;
 impl Convert for Session<'_> {
     type Error = Error;
 
+    /// Converts the bound value to an expression.
     fn convert(&self, bound: &Bound, conversion: Conversion) -> Result<Expr, Error> {
         let (text, span, bare) = match bound {
             Bound::Node(expr) => return Ok(expr.clone()),
@@ -75,6 +76,7 @@ impl Convert for Session<'_> {
         }
     }
 
+    /// Builds the error of a missing slot.
     fn missing(&self, slot: &str) -> Error {
         self.error(
             ErrorCode::Uncorrectable,
@@ -85,6 +87,7 @@ impl Convert for Session<'_> {
     }
 }
 
+/// Returns the span of the first line of the lines.
 pub(super) fn first_span(lines: &[Vec<char>]) -> Span {
     let width = lines.first().map_or(0, Vec::len);
     Span {
@@ -139,6 +142,7 @@ pub(super) fn steps_text(programs: &[String]) -> String {
     text
 }
 
+/// Returns the span and the text of a compound command, if the steps are one.
 pub(super) fn compound<'s>(steps: &[Step<'s>]) -> Option<(Span, &'s str)> {
     steps.iter().find_map(|step| {
         step.pipe.commands.iter().find_map(|command| match command {
@@ -148,6 +152,7 @@ pub(super) fn compound<'s>(steps: &[Step<'s>]) -> Option<(Span, &'s str)> {
     })
 }
 
+/// Returns the simple command of the pipe, if it has only one.
 pub(super) fn single_simple(pipe: &Pipe) -> Option<&Simple> {
     match pipe.commands.as_slice() {
         [Command::Simple(simple)] if !pipe.negated => Some(simple),
@@ -155,6 +160,7 @@ pub(super) fn single_simple(pipe: &Pipe) -> Option<&Simple> {
     }
 }
 
+/// Reports whether the words are a lookup of a command.
 pub(super) fn is_lookup(words: &[Located<Word>]) -> bool {
     words
         .first()
@@ -162,6 +168,7 @@ pub(super) fn is_lookup(words: &[Located<Word>]) -> bool {
         && words.get(1).is_some_and(|word| word.value.raw == "-v")
 }
 
+/// Returns the span that covers both steps.
 pub(super) fn join_steps(a: Step<'_>, b: Step<'_>) -> Span {
     syntax::join(a.pipe.span, b.pipe.span)
 }
@@ -171,12 +178,14 @@ pub(crate) fn is_glob(word: &Word) -> bool {
     word.has_unquoted_glob() && !word.has_expansion()
 }
 
+/// Reports whether the text is an absolute path.
 pub(crate) fn is_absolute(text: &str) -> bool {
     let bytes = text.as_bytes();
     text.starts_with('/')
         || matches!(bytes, [letter, b':', b'/' | b'\\', ..] if letter.is_ascii_alphabetic())
 }
 
+/// Returns the text without the trailing slash.
 pub(crate) fn trim_trailing_slash(text: &str) -> String {
     let trimmed = text.trim_end_matches('/');
     if trimmed.is_empty() && text.starts_with('/') {
@@ -214,6 +223,7 @@ pub(super) enum Descriptor {
     Coproc(String, u32),
 }
 
+/// Returns the descriptor that the word names, if it names one.
 pub(super) fn descriptor_target(word: &Word) -> Option<Descriptor> {
     if let Some(text) = word.literal() {
         return text.parse::<u32>().ok().map(Descriptor::Number);
@@ -275,6 +285,7 @@ pub(super) fn unescape_text(text: &str) -> String {
     out
 }
 
+/// Builds a text expression.
 pub(super) fn plain_text(text: &str) -> Expr {
     Expr::Text {
         v: text.to_owned(),
@@ -469,6 +480,7 @@ pub(super) fn fold_programs(mut piece: Piece) -> Piece {
     piece
 }
 
+/// Builds the pipeline of the stages.
 pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
     let mut stages = stages.to_vec();
     let head = if stages.is_empty() {
@@ -488,6 +500,7 @@ pub(crate) fn pipeline(stages: &[Stage]) -> Pipeline {
     }
 }
 
+/// Returns the text of the piece.
 pub(crate) fn piece_text(piece: &Piece) -> String {
     print_pipeline(&pipeline(&piece.stages))
 }
@@ -508,10 +521,12 @@ pub(super) fn plain_stage(name: &str, args: Vec<Arg>) -> Stage {
     }
 }
 
+/// Builds the stage that lists the jobs.
 pub(super) fn jobs_stage(args: Vec<Arg>) -> Stage {
     plain_stage("jobs", args)
 }
 
+/// Builds an identifier expression.
 pub(super) fn ident(word: &str) -> Expr {
     Expr::Ident {
         v: word.to_owned(),
@@ -527,6 +542,7 @@ pub(super) fn hour() -> Expr {
     }
 }
 
+/// Builds a named argument.
 pub(crate) fn named(name: &str, value: Expr) -> Arg {
     Arg {
         name: Some(name.to_owned()),
@@ -535,6 +551,7 @@ pub(crate) fn named(name: &str, value: Expr) -> Arg {
     }
 }
 
+/// Builds a positional argument.
 pub(crate) fn positional(value: Expr) -> Arg {
     let span = super::super::template::expr_span(&value);
     Arg {

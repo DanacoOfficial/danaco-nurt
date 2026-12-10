@@ -233,6 +233,7 @@ impl Word {
     /// assert_eq!(word.literal().as_deref(), Some("my file.txt"));
     /// # Ok::<(), nurt_correct::bash::LexError>(())
     /// ```
+    /// The example shows the use of `literal`.
     #[must_use]
     pub fn literal(&self) -> Option<String> {
         let mut text = String::new();
@@ -259,6 +260,7 @@ impl Word {
     /// assert_eq!(word.process_substitution(), Some((false, "sort a")));
     /// # Ok::<(), nurt_correct::bash::LexError>(())
     /// ```
+    /// The example shows the use of `process_substitution`.
     #[must_use]
     pub fn process_substitution(&self) -> Option<(bool, &str)> {
         let output = self.raw.starts_with(">(");
@@ -341,6 +343,7 @@ pub struct LexError {
 }
 
 impl fmt::Display for LexError {
+    /// Writes the position and the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}: {}", self.line, self.column, self.message)
     }
@@ -366,6 +369,7 @@ impl std::error::Error for LexError {}
 /// assert_eq!(tokens[2].span.column, 13);
 /// # Ok::<(), nurt_correct::bash::LexError>(())
 /// ```
+/// The example shows the use of `lex`.
 pub fn lex(input: &str) -> Result<Vec<PosixToken>, LexError> {
     Lexer::new(input).run()
 }
@@ -386,6 +390,7 @@ struct Mark {
 }
 
 impl Lexer {
+    /// Creates the lexer for the input.
     fn new(input: &str) -> Self {
         Self {
             chars: input.chars().collect(),
@@ -397,6 +402,7 @@ impl Lexer {
         }
     }
 
+    /// Runs the lexer and returns the tokens.
     fn run(mut self) -> Result<Vec<PosixToken>, LexError> {
         // A byte order mark is not a character of the first word and takes no
         // column.
@@ -434,10 +440,12 @@ impl Lexer {
         Ok(self.tokens)
     }
 
+    /// Returns the character at the offset without consuming it.
     fn peek(&self, offset: usize) -> Option<char> {
         self.chars.get(self.pos + offset).copied()
     }
 
+    /// Consumes and returns the next character.
     fn bump(&mut self) -> Option<char> {
         let c = self.chars.get(self.pos).copied()?;
         self.pos += 1;
@@ -450,6 +458,7 @@ impl Lexer {
         Some(c)
     }
 
+    /// Returns the mark of the current position.
     fn mark(&self) -> Mark {
         Mark {
             line: self.line,
@@ -457,6 +466,7 @@ impl Lexer {
         }
     }
 
+    /// Returns the span from the mark to the current position.
     fn span_from(&self, start: Mark) -> Span {
         Span {
             line: start.line,
@@ -466,11 +476,13 @@ impl Lexer {
         }
     }
 
+    /// Pushes a token of the kind that starts at the mark.
     fn push(&mut self, kind: PosixTokenKind, start: Mark) {
         let span = self.span_from(start);
         self.tokens.push(PosixToken { kind, span });
     }
 
+    /// Lexes a newline.
     fn newline(&mut self) -> Result<(), LexError> {
         let start = self.mark();
         self.bump();
@@ -506,6 +518,7 @@ impl Lexer {
         Ok(())
     }
 
+    /// Lexes a comment.
     fn comment(&mut self) {
         let start = self.mark();
         self.bump();
@@ -520,6 +533,7 @@ impl Lexer {
         self.push(PosixTokenKind::Comment(text), start);
     }
 
+    /// Lexes an operator.
     fn operator(&mut self, fd: Option<(u32, Mark)>) -> Result<(), LexError> {
         let start = fd.map_or_else(|| self.mark(), |(_, mark)| mark);
         let fd = fd.map(|(number, _)| number);
@@ -542,6 +556,7 @@ impl Lexer {
         Ok(())
     }
 
+    /// Lexes the delimiter of a here document.
     fn here_doc_delimiter(&mut self) -> Result<(), LexError> {
         while matches!(self.peek(0), Some(' ' | '\t')) {
             self.bump();
@@ -583,6 +598,7 @@ impl Lexer {
         Ok(())
     }
 
+    /// Lexes the body of a here document.
     fn here_doc_body(&mut self, index: usize) -> Result<(), LexError> {
         let Some(PosixTokenKind::Redirect(redirect)) =
             self.tokens.get(index).map(|token| &token.kind)
@@ -628,6 +644,7 @@ impl Lexer {
         Ok(())
     }
 
+    /// Reads the rest of the line.
     fn read_line(&mut self) -> String {
         let mut line = String::new();
         while let Some(c) = self.bump() {
@@ -639,6 +656,7 @@ impl Lexer {
         line.strip_suffix('\r').map(str::to_owned).unwrap_or(line)
     }
 
+    /// Lexes a word.
     fn word(&mut self) -> Result<(), LexError> {
         let start = self.mark();
         let word = self.read_word(start)?;
@@ -652,6 +670,7 @@ impl Lexer {
         Ok(())
     }
 
+    /// Reads a word that starts at the mark.
     fn read_word(&mut self, start: Mark) -> Result<Word, LexError> {
         let mut builder = WordBuilder::default();
         let begin = self.pos;
@@ -681,6 +700,7 @@ impl Lexer {
         Ok(builder.finish(raw))
     }
 
+    /// Lexes a single quoted part.
     fn single_quoted(&mut self, builder: &mut WordBuilder) -> Result<(), LexError> {
         let start = self.mark();
         self.bump();
@@ -694,6 +714,7 @@ impl Lexer {
         }
     }
 
+    /// Lexes a double quoted part.
     fn double_quoted(&mut self, builder: &mut WordBuilder) -> Result<(), LexError> {
         let start = self.mark();
         self.bump();
@@ -716,6 +737,7 @@ impl Lexer {
         }
     }
 
+    /// Lexes an escape inside double quotes.
     fn double_quoted_escape(&mut self, builder: &mut WordBuilder) {
         self.bump();
         if self.peek(0) == Some('\r') && self.peek(1) == Some('\n') {
@@ -735,6 +757,7 @@ impl Lexer {
         }
     }
 
+    /// Lexes an escaped character.
     fn escaped(&mut self, builder: &mut WordBuilder) {
         self.bump();
         if self.peek(0) == Some('\r') && self.peek(1) == Some('\n') {
@@ -748,6 +771,7 @@ impl Lexer {
         }
     }
 
+    /// Lexes a part that starts with a dollar sign.
     fn dollar(&mut self, builder: &mut WordBuilder, quoted: bool) -> Result<(), LexError> {
         let start = self.mark();
         match self.peek(1) {
@@ -943,6 +967,7 @@ impl Lexer {
         }
     }
 
+    /// Lexes a command substitution in backticks.
     fn backtick(&mut self, builder: &mut WordBuilder, quoted: bool) -> Result<(), LexError> {
         let start = self.mark();
         self.bump();
@@ -972,6 +997,7 @@ impl Lexer {
     }
 }
 
+/// Classifies the operator.
 fn classify_operator(next: &str, fd: Option<u32>) -> (&'static str, PosixTokenKind) {
     const TABLE: &[(&str, Option<Operator>, Option<RedirectOp>)] = &[
         ("&>>", None, Some(RedirectOp::AppendOutErr)),
@@ -1046,6 +1072,7 @@ fn is_brace_expansion(text: &str) -> bool {
     false
 }
 
+/// Builds the error at the position.
 fn error_at(line: u32, column: u32, message: &str) -> LexError {
     LexError {
         message: message.to_owned(),
@@ -1069,6 +1096,7 @@ impl WordBuilder {
         });
     }
 
+    /// Adds a literal character to the word.
     fn literal(&mut self, c: char, quoting: Quoting) {
         if let Some(WordPart::Literal {
             text,
@@ -1086,10 +1114,12 @@ impl WordBuilder {
         });
     }
 
+    /// Adds a part to the word.
     fn part(&mut self, part: WordPart) {
         self.parts.push(part);
     }
 
+    /// Finishes the word with the raw text.
     fn finish(self, raw: String) -> Word {
         Word {
             raw,
@@ -1102,6 +1132,7 @@ impl WordBuilder {
 mod tests {
     use super::*;
 
+    /// Lexes the input into words for the tests.
     fn words(input: &str) -> Vec<Word> {
         lex(input)
             .unwrap()
@@ -1113,6 +1144,7 @@ mod tests {
             .collect()
     }
 
+    /// Lexes the input into token kinds for the tests.
     fn kinds(input: &str) -> Vec<PosixTokenKind> {
         lex(input)
             .unwrap()
@@ -1121,6 +1153,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: single quotes keep bytes.
     #[test]
     fn single_quotes_keep_bytes() {
         let word = &words(r#"grep 'a\b"$x' f"#)[1];
@@ -1128,12 +1161,14 @@ mod tests {
         assert!(!word.has_expansion());
     }
 
+    /// Covers the case: double quotes process posix escapes only.
     #[test]
     fn double_quotes_process_posix_escapes_only() {
         let word = &words(r#"echo "a\$b\"c\\d\e""#)[1];
         assert_eq!(word.literal().as_deref(), Some(r#"a$b"c\d\e"#));
     }
 
+    /// Covers the case: double quotes expand variables.
     #[test]
     fn double_quotes_expand_variables() {
         let word = &words(r#"rm "$BUILD/x""#)[1];
@@ -1148,6 +1183,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: backslash outside quotes escapes one character.
     #[test]
     fn backslash_outside_quotes_escapes_one_character() {
         let word = &words(r"rm my\ file\*")[1];
@@ -1155,12 +1191,14 @@ mod tests {
         assert!(!word.has_unquoted_glob());
     }
 
+    /// Covers the case: unquoted glob is detected.
     #[test]
     fn unquoted_glob_is_detected() {
         assert!(words("rm /a/*.tmp")[1].has_unquoted_glob());
         assert!(!words("rm '/a/*.tmp'")[1].has_unquoted_glob());
     }
 
+    /// Covers the case: line continuation joins words.
     #[test]
     fn line_continuation_joins_words() {
         let all = words("rm \\\n/a");
@@ -1168,6 +1206,7 @@ mod tests {
         assert_eq!(all[1].literal().as_deref(), Some("/a"));
     }
 
+    /// Covers the case: line continuation with carriage return joins words.
     #[test]
     fn line_continuation_with_carriage_return_joins_words() {
         let all = words("rm \\\r\n/a");
@@ -1179,6 +1218,7 @@ mod tests {
         assert_eq!(quoted[1].literal().as_deref(), Some("ab"));
     }
 
+    /// Covers the case: ansi c quotes decode their escapes.
     #[test]
     fn ansi_c_quotes_decode_their_escapes() {
         let word = &words(r"IFS=$'a\tb\n\x41\101\'\q'")[0];
@@ -1186,6 +1226,7 @@ mod tests {
         assert!(lex(r"echo $'abc").is_err());
     }
 
+    /// Covers the case: control operators are recognised.
     #[test]
     fn control_operators_are_recognised() {
         let operators: Vec<Operator> = lex("a && b || c ; d | e & f |& g ;;")
@@ -1210,6 +1251,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: redirections with descriptors.
     #[test]
     fn redirections_with_descriptors() {
         let redirects: Vec<(Option<u32>, RedirectOp)> = lex("cmd > a >> b 2> c 2>&1 < d &> e")
@@ -1233,12 +1275,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: digits separated from operator stay a word.
     #[test]
     fn digits_separated_from_operator_stay_a_word() {
         let all = words("head -n 2 > f");
         assert_eq!(all[2].raw, "2");
     }
 
+    /// Covers the case: substitutions are parts.
     #[test]
     fn substitutions_are_parts() {
         let word = &words("rm $(find /a -name x) `ls`")[1];
@@ -1258,6 +1302,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: arithmetic and braced expansions.
     #[test]
     fn arithmetic_and_braced_expansions() {
         let word = &words("echo $((1+2))${HOME}$1")[1];
@@ -1270,11 +1315,13 @@ mod tests {
         assert!(matches!(&word.parts[2], WordPart::Variable { name, .. } if name == "1"));
     }
 
+    /// Covers the case: lone dollar is literal.
     #[test]
     fn lone_dollar_is_literal() {
         assert_eq!(words("echo a$")[1].literal().as_deref(), Some("a$"));
     }
 
+    /// Covers the case: comments run to end of line.
     #[test]
     fn comments_run_to_end_of_line() {
         let all = kinds("ls /a # list it\nls /b");
@@ -1282,6 +1329,7 @@ mod tests {
         assert_eq!(all[3], PosixTokenKind::Newline);
     }
 
+    /// Covers the case: here document body is attached.
     #[test]
     fn here_document_body_is_attached() {
         let tokens = lex("cat > /a/f <<'EOF'\nline \"1\"\n$x\nEOF\n").unwrap();
@@ -1301,6 +1349,7 @@ mod tests {
         assert_eq!(doc.span.line, 2);
     }
 
+    /// Covers the case: here document strip removes tabs.
     #[test]
     fn here_document_strip_removes_tabs() {
         let tokens = lex("cat <<-END\n\tx\n\tEND\n").unwrap();
@@ -1318,6 +1367,7 @@ mod tests {
         assert_eq!(doc.body, "x\n");
     }
 
+    /// Covers the case: positions count characters.
     #[test]
     fn positions_count_characters() {
         let tokens = lex("rm \"zażółć\" /b").unwrap();
@@ -1333,6 +1383,7 @@ mod tests {
         assert_eq!(tokens[2].span.column, 13);
     }
 
+    /// Covers the case: positions follow lines.
     #[test]
     fn positions_follow_lines() {
         let tokens = lex("ls /a\nrm /b").unwrap();
@@ -1340,6 +1391,7 @@ mod tests {
         assert_eq!(tokens[3].span.column, 1);
     }
 
+    /// Covers the case: unterminated quotes are errors.
     #[test]
     fn unterminated_quotes_are_errors() {
         assert_eq!(lex("echo 'abc").unwrap_err().column, 6);
@@ -1350,12 +1402,14 @@ mod tests {
         assert!(lex("cat <<EOF").is_err());
     }
 
+    /// Covers the case: empty quotes give an empty word.
     #[test]
     fn empty_quotes_give_an_empty_word() {
         let word = &words("echo ''")[1];
         assert_eq!(word.literal().as_deref(), Some(""));
     }
 
+    /// Covers the case: backslash in single quotes of a substitution is literal.
     #[test]
     fn backslash_in_single_quotes_of_a_substitution_is_literal() {
         let all = words(r"echo $(echo 'a\') b");
@@ -1367,6 +1421,7 @@ mod tests {
         assert_eq!(all[2].raw, "b");
     }
 
+    /// Covers the case: lexes multibyte text and crlf.
     #[test]
     fn lexes_multibyte_text_and_crlf() {
         let tokens = lex("rm \"zażółć\"\r\nls /ą").unwrap();
@@ -1378,12 +1433,14 @@ mod tests {
         assert_eq!(tokens[newline + 2].span.end_column, 6);
     }
 
+    /// Covers the case: empty input has no tokens.
     #[test]
     fn empty_input_has_no_tokens() {
         assert!(lex("").unwrap().is_empty());
         assert!(lex("  \t ").unwrap().is_empty());
     }
 
+    /// Covers the case: lex error displays position.
     #[test]
     fn lex_error_displays_position() {
         let error = lex("echo 'x").unwrap_err();

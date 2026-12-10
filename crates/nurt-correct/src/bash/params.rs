@@ -52,6 +52,7 @@ impl ParamKind {
         }
     }
 
+    /// Returns the rank of the kind of the parameter.
     const fn rank(self) -> u8 {
         match self {
             Self::Int => 3,
@@ -125,6 +126,7 @@ const ASSIGNMENT: &str = r#"^(\s*)(?:(?:local|declare|readonly)\s+)?([A-Za-z_][A
 /// assert_eq!(rewritten.params[1].declaration(), "arg2: path");
 /// assert!(rewritten.text.contains("cp \"$arg2\" /srv/out"));
 /// ```
+/// The example shows the use of `rewrite_positionals`.
 #[must_use]
 pub fn rewrite_positionals(text: &str) -> Rewritten {
     let mut collector = Collector::default();
@@ -161,6 +163,7 @@ pub fn rewrite_positionals(text: &str) -> Rewritten {
     collector.finish(lines.join("\n"))
 }
 
+/// Reports whether the line starts a function.
 fn starts_function(line: &str) -> bool {
     let rest = line.strip_prefix("function ").unwrap_or(line).trim_start();
     let name_end = rest
@@ -175,6 +178,7 @@ fn starts_function(line: &str) -> bool {
         && after.trim_start_matches("()").trim_start().starts_with('{')
 }
 
+/// Returns the balance of the braces of the line.
 fn brace_balance(line: &str) -> i32 {
     let mut balance = 0;
     let mut quote: Option<char> = None;
@@ -190,6 +194,7 @@ fn brace_balance(line: &str) -> i32 {
     balance
 }
 
+/// Returns the count of a shift command.
 fn shift_count(line: &str) -> Option<usize> {
     let rest = line.strip_prefix("shift")?;
     let rest = rest.trim();
@@ -232,6 +237,7 @@ impl Collector {
         }
     }
 
+    /// Records the assignment of a parameter with its default.
     fn assigned(&mut self, index: usize, name: &str, default: Option<String>) {
         self.update(index, |entry| {
             entry.name = Some(name.to_ascii_lowercase());
@@ -241,6 +247,7 @@ impl Collector {
         });
     }
 
+    /// Returns the name of the parameter with the index.
     fn name_of(&mut self, index: usize) -> String {
         self.update(index, |_| {});
         self.found
@@ -250,6 +257,7 @@ impl Collector {
             .unwrap_or_else(|| format!("arg{index}"))
     }
 
+    /// Raises the kind of the parameter.
     fn raise(&mut self, index: usize, kind: ParamKind) {
         self.update(index, |entry| {
             if kind.rank() > entry.kind.rank() {
@@ -298,6 +306,7 @@ impl Collector {
         out
     }
 
+    /// Rewrites an expansion of a parameter.
     fn expansion(&mut self, chars: &[char], at: usize, kind: ParamKind) -> Option<(String, usize)> {
         let next = *chars.get(at + 1)?;
         if next == '@' || next == '*' {
@@ -365,6 +374,7 @@ impl Collector {
         }
     }
 
+    /// Finishes the rewrite and returns the result.
     fn finish(mut self, text: String) -> Rewritten {
         self.found.sort_by_key(|found| found.index);
         let mut params: Vec<ScriptParam> = self
@@ -403,6 +413,7 @@ impl Collector {
     }
 }
 
+/// Returns the text of the default value of the kind.
 fn default_text(kind: ParamKind, value: &str) -> String {
     if kind == ParamKind::Int && value.chars().all(|c| c.is_ascii_digit()) && !value.is_empty() {
         value.to_owned()
@@ -469,6 +480,7 @@ const VALUE_FLAGS_TEXT: &[&str] = &[
 /// Flags whose value is a path.
 const VALUE_FLAGS_PATH: &[&str] = &["-C", "--directory", "--file", "-f"];
 
+/// Returns the kind of the parameter that the line suggests.
 fn line_kind(line: &str) -> ParamKind {
     let words: Vec<&str> = line
         .split_whitespace()
@@ -501,6 +513,7 @@ fn line_kind(line: &str) -> ParamKind {
 mod tests {
     use super::*;
 
+    /// Covers the case: named by assignment and default.
     #[test]
     fn named_by_assignment_and_default() {
         let out = rewrite_positionals("keep=${2:-7}\ndir=$1\nfind \"$dir\" -mtime +\"$keep\"");
@@ -510,6 +523,7 @@ mod tests {
         assert_eq!(out.text.lines().filter(|l| !l.is_empty()).count(), 1);
     }
 
+    /// Covers the case: a data flag of another program is not a file test.
     #[test]
     fn a_data_flag_of_another_program_is_not_a_file_test() {
         let out = rewrite_positionals("curl -s -X POST -d \"$1\" https://hooks.example.com/x");
@@ -518,6 +532,7 @@ mod tests {
         assert_eq!(out.params[0].kind, ParamKind::Path);
     }
 
+    /// Covers the case: shift moves the numbering.
     #[test]
     fn shift_moves_the_numbering() {
         let out = rewrite_positionals("mode=$1\nshift\nrm \"$1\"");
@@ -526,6 +541,7 @@ mod tests {
         assert!(out.text.contains("rm \"$arg2\""));
     }
 
+    /// Covers the case: braced positionals above nine are parameters.
     #[test]
     fn braced_positionals_above_nine_are_parameters() {
         let out = rewrite_positionals("echo \"${10}\" \"${1}\"");
@@ -533,6 +549,7 @@ mod tests {
         assert!(out.text.contains("$arg10"), "{}", out.text);
     }
 
+    /// Covers the case: rest becomes a list parameter.
     #[test]
     fn rest_becomes_a_list_parameter() {
         let out = rewrite_positionals("for f in \"$@\"; do rm \"$f\"; done");
@@ -540,12 +557,14 @@ mod tests {
         assert_eq!(out.params[0].declaration(), "args: list<text> = []");
     }
 
+    /// Covers the case: numeric comparison makes an integer.
     #[test]
     fn numeric_comparison_makes_an_integer() {
         let out = rewrite_positionals("if [ \"$1\" -gt 3 ]; then echo big; fi");
         assert_eq!(out.params[0].kind, ParamKind::Int);
     }
 
+    /// Covers the case: function bodies are left alone.
     #[test]
     fn function_bodies_are_left_alone() {
         let out = rewrite_positionals("clean() {\n  rm \"$1\"\n}\nclean \"$2\"");
@@ -553,6 +572,7 @@ mod tests {
         assert_eq!(out.params[0].name, "arg2");
     }
 
+    /// Covers the case: single quotes and comments are not rewritten.
     #[test]
     fn single_quotes_and_comments_are_not_rewritten() {
         let out = rewrite_positionals("echo '$1' # $2");

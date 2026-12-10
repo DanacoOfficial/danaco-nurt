@@ -35,6 +35,7 @@ pub(crate) struct Entry {
 }
 
 impl Entry {
+    /// Returns the span of the pipeline.
     pub(crate) fn span(&self) -> Span {
         self.rest
             .iter()
@@ -112,6 +113,7 @@ pub(crate) enum Node {
 }
 
 impl Node {
+    /// Returns the span of the node.
     pub(crate) fn span(&self) -> Span {
         match self {
             Self::Simple(simple) => simple.span,
@@ -183,6 +185,7 @@ pub(crate) fn has_compound(tokens: &[PosixToken]) -> bool {
     false
 }
 
+/// Reports whether the word is a keyword.
 fn is_keyword(word: &str) -> bool {
     matches!(
         word,
@@ -203,6 +206,7 @@ fn is_keyword(word: &str) -> bool {
     )
 }
 
+/// Parses the tokens into a block.
 pub(crate) fn parse(tokens: &[PosixToken]) -> Result<Block, ParseError> {
     let mut parser = Parser { tokens, pos: 0 };
     let block = parser.block(&[])?;
@@ -223,14 +227,17 @@ struct Parser<'t> {
 const BLOCK_END: &[&str] = &["then", "elif", "else", "fi", "do", "done", "esac", "}"];
 
 impl Parser<'_> {
+    /// Returns the current token without consuming it.
     fn peek(&self) -> Option<&PosixToken> {
         self.tokens.get(self.pos)
     }
 
+    /// Returns the kind of the token at the offset.
     fn kind(&self, offset: usize) -> Option<&PosixTokenKind> {
         self.tokens.get(self.pos + offset).map(|token| &token.kind)
     }
 
+    /// Returns the span of the last consumed token.
     fn last_span(&self) -> Span {
         self.tokens
             .get(self.pos.saturating_sub(1))
@@ -238,6 +245,7 @@ impl Parser<'_> {
             .map_or(EMPTY, |token| token.span)
     }
 
+    /// Builds a parse error with the message.
     fn error<T>(&self, message: &'static str) -> Result<T, ParseError> {
         Err(ParseError {
             message,
@@ -245,10 +253,12 @@ impl Parser<'_> {
         })
     }
 
+    /// Reports whether the current token is the word.
     fn word_is(&self, text: &str) -> bool {
         matches!(self.kind(0), Some(PosixTokenKind::Word(word)) if word.raw == text)
     }
 
+    /// Skips the separators.
     fn skip_separators(&mut self) {
         while matches!(
             self.kind(0),
@@ -262,6 +272,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Skips the newlines.
     fn skip_newlines(&mut self) {
         while matches!(
             self.kind(0),
@@ -271,6 +282,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Consumes the keyword or returns an error.
     fn expect_keyword(&mut self, keyword: &'static str) -> Result<(), ParseError> {
         self.skip_separators();
         if self.word_is(keyword) {
@@ -303,6 +315,7 @@ impl Parser<'_> {
         Ok(Block { entries })
     }
 
+    /// Parses an entry of a list.
     fn entry(&mut self) -> Result<Entry, ParseError> {
         let first = self.node()?;
         let mut rest = Vec::new();
@@ -330,6 +343,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a node of a pipeline.
     fn node(&mut self) -> Result<Node, ParseError> {
         let first = self.command_node()?;
         let piped = matches!(self.kind(0), Some(PosixTokenKind::Operator(Operator::Pipe)))
@@ -360,6 +374,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses a command node.
     fn command_node(&mut self) -> Result<Node, ParseError> {
         let Some(token) = self.peek() else {
             return self.error("expected a command");
@@ -390,6 +405,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Reports whether the tokens start a function header.
     fn is_function_header(&self) -> bool {
         matches!(
             self.kind(1),
@@ -400,6 +416,7 @@ impl Parser<'_> {
         )
     }
 
+    /// Parses an if command.
     fn if_command(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -431,10 +448,12 @@ impl Parser<'_> {
         })
     }
 
+    /// Returns the span of the last token, or of the current one.
     fn last_or_current(&self) -> Span {
         self.peek().map_or(EMPTY, |token| token.span)
     }
 
+    /// Parses a for command.
     fn for_command(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -478,6 +497,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a while or until command.
     fn while_command(&mut self, until: bool) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -593,6 +613,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a case command.
     fn case_command(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -651,6 +672,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a function that starts with the keyword.
     fn function_keyword(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -668,6 +690,7 @@ impl Parser<'_> {
         self.function_body(name, start)
     }
 
+    /// Parses a function that starts with its name.
     fn function_header(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         let Some(PosixTokenKind::Word(word)) = self.kind(0) else {
@@ -678,6 +701,7 @@ impl Parser<'_> {
         self.function_body(name, start)
     }
 
+    /// Parses the body of a function.
     fn function_body(&mut self, name: String, start: Span) -> Result<Node, ParseError> {
         self.skip_newlines();
         if !self.word_is("{") {
@@ -692,6 +716,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a group of commands.
     fn group(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         self.pos += 1;
@@ -704,6 +729,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses a simple command.
     fn simple(&mut self) -> Result<Node, ParseError> {
         let start = self.last_or_current();
         let negated = self.word_is("!");
@@ -786,6 +812,7 @@ const EMPTY: Span = Span {
     end_column: 1,
 };
 
+/// Reports whether the text is a valid name.
 fn is_name(text: &str) -> bool {
     let mut chars = text.chars();
     chars
@@ -799,10 +826,12 @@ mod tests {
     use super::super::lex::lex;
     use super::*;
 
+    /// Parses the input into a block for the tests.
     fn block(input: &str) -> Block {
         parse(&lex(input).expect("lexes")).expect("parses")
     }
 
+    /// Covers the case: if with elif and else.
     #[test]
     fn if_with_elif_and_else() {
         let b = block("if [ -f /a ]; then rm /a; elif [ -d /b ]; then rmdir /b; else echo x; fi");
@@ -815,6 +844,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: loops case and functions parse.
     #[test]
     fn loops_case_and_functions_parse() {
         let b = block(
@@ -833,12 +863,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: missing fi is an error.
     #[test]
     fn missing_fi_is_an_error() {
         let tokens = lex("if [ -f /a ]; then rm /a").expect("lexes");
         assert!(parse(&tokens).is_err());
     }
 
+    /// Covers the case: plain commands are not compound.
     #[test]
     fn plain_commands_are_not_compound() {
         assert!(!has_compound(&lex("rm -rf /a && mkdir /a").expect("lexes")));

@@ -109,10 +109,12 @@ fn is_drive(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns the problem of the text, if it has one.
     fn problem(text: &str) -> Option<&'static str> {
         judge(text).map(|(found, _)| found.problem)
     }
 
+    /// Covers the case: the dangerous operands are refused.
     #[test]
     fn the_dangerous_operands_are_refused() {
         assert_eq!(problem("/"), Some("root"));
@@ -130,6 +132,7 @@ mod tests {
         assert_eq!(problem("C:\\"), Some("root"));
     }
 
+    /// Covers the case: ordinary operands are left to the translation.
     #[test]
     fn ordinary_operands_are_left_to_the_translation() {
         for text in [
