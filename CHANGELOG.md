@@ -28,6 +28,13 @@ their own version numbers, described in the specification.
   `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
   `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
   the new dependency.
+- PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
+  its statements on a thread of its own, `sequence { }` runs them in order,
+  `InlineScript { }` runs its statements in a scope of their own and
+  `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
+  body once per item. The output of the branches comes in the order of the
+  branches, and a variable that a branch assigns at the top level of its
+  block is visible after the statement.
 - Node.js: the permission model of `--permission` with `--allow-fs-read`,
   `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
   and `--allow-wasi`; a call of the files, the child processes, the workers, the
@@ -160,6 +167,13 @@ their own version numbers, described in the specification.
 - `by: directory` of `group` and `summarize` binds for records that have a
   `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
   binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
+- The fix of `E_PROGRAM_NOT_FOUND` keeps the absolute path of an existing
+  program with a space in one argument (`"/opt/My App/bin/app"`) and offers a
+  list of words only to a command whose first positional parameter takes a list.
+- A syntax error offers the programs that write one token of its `expected`
+  before `found` and compile (`[1, 2 3]` offers `[1, 2 ,3]`), and a type error
+  of an integer or a boolean in a place of text offers the program that writes
+  it as a text (`write "/a.txt" 42` offers `write "/a.txt" "42"`).
 
 ### Changed
 
