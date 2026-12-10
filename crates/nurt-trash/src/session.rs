@@ -343,9 +343,7 @@ fn session_entries(
 
 /// Tracks of the file system paths the entries touched, built from their
 /// events oldest first, and the source of each move by destination.
-fn track_entries(
-    entries: &[LogEntry],
-) -> (BTreeMap<AbsPath, Track>, BTreeMap<AbsPath, AbsPath>) {
+fn track_entries(entries: &[LogEntry]) -> (BTreeMap<AbsPath, Track>, BTreeMap<AbsPath, AbsPath>) {
     let mut tracks = BTreeMap::new();
     let mut moves = BTreeMap::new();
     for entry in entries {
@@ -513,6 +511,50 @@ fn mode_keeps_content(mode: PreserveMode) -> bool {
     )
 }
 
+/// The content that a path had before the session, as far as it is known.
+fn content_before(
+    ctx: &LogCtx,
+    track: &Track,
+    with_content: bool,
+    current_bytes: &Content,
+) -> Result<Content> {
+    let before = &track.first.before;
+    if !before.exists {
+        Ok(Content::Absent)
+    } else if !is_file(before.kind) {
+        Ok(Content::Unknown)
+    } else if with_content || before.hash.is_none() {
+        first_content(ctx, track, current_bytes)
+    } else {
+        Ok(Content::Unknown)
+    }
+}
+
+/// The kind of the net change of a path, `None` when the path is the same as
+/// before: it does not exist in either state, or its kind, content and mode
+/// are unchanged.
+fn change_kind(
+    before: &BeforeState,
+    current: &Observed,
+    same_content: bool,
+) -> Option<SessionChangeKind> {
+    match (before.exists, current.exists) {
+        (false, false) => None,
+        (false, true) => Some(SessionChangeKind::Create),
+        (true, false) => Some(SessionChangeKind::Delete),
+        (true, true) => {
+            let same_kind = before.kind == current.kind;
+            let same_mode =
+                before.mode.is_none() || current.mode.is_none() || before.mode == current.mode;
+            if same_kind && same_content && same_mode {
+                None
+            } else {
+                Some(SessionChangeKind::Modify)
+            }
+        }
+    }
+}
+
 /// Net change of one path and its current content; `None` when the path is
 /// the same as before.
 fn net_of(
@@ -529,15 +571,7 @@ fn net_of(
     } else {
         Content::Unknown
     };
-    let before_content = if !before.exists {
-        Content::Absent
-    } else if !is_file(before.kind) {
-        Content::Unknown
-    } else if with_content || before.hash.is_none() {
-        first_content(ctx, track, &current_bytes)?
-    } else {
-        Content::Unknown
-    };
+    let before_content = content_before(ctx, track, with_content, &current_bytes)?;
     let kept = if with_content {
         before_content != Content::Unknown
     } else {
@@ -549,20 +583,9 @@ fn net_of(
     });
     let directory =
         current.kind == Some(FileKind::Directory) || before.kind == Some(FileKind::Directory);
-    let kind = match (before.exists, current.exists) {
-        (false, false) => return Ok(None),
-        (false, true) => SessionChangeKind::Create,
-        (true, false) => SessionChangeKind::Delete,
-        (true, true) => {
-            let same_kind = before.kind == current.kind;
-            let same_content = directory || (hash_before.is_some() && hash_before == current.hash);
-            let same_mode =
-                before.mode.is_none() || current.mode.is_none() || before.mode == current.mode;
-            if same_kind && same_content && same_mode {
-                return Ok(None);
-            }
-            SessionChangeKind::Modify
-        }
+    let same_content = directory || (hash_before.is_some() && hash_before == current.hash);
+    let Some(kind) = change_kind(before, &current, same_content) else {
+        return Ok(None);
     };
     let net = Net {
         kind,
@@ -663,10 +686,7 @@ pub(crate) fn session_reasons(
 ///
 /// Fails with `E_IO` when an entry, a preserved content or a file cannot be
 /// read.
-pub(crate) fn session_changes(
-    ctx: &LogCtx,
-    query: &SessionChangesQuery,
-) -> Result<SessionChanges> {
+pub(crate) fn session_changes(ctx: &LogCtx, query: &SessionChangesQuery) -> Result<SessionChanges> {
     let (entries, expired) = session_entries(ctx, &query.session, query.after)?;
     summarize(
         ctx,
@@ -685,11 +705,7 @@ pub(crate) fn session_changes(
 ///
 /// Fails with `E_IO` when the entry, a preserved content or a file cannot be
 /// read.
-pub(crate) fn entry_changes(
-    ctx: &LogCtx,
-    op: OpId,
-    with_content: bool,
-) -> Result<SessionChanges> {
+pub(crate) fn entry_changes(ctx: &LogCtx, op: OpId, with_content: bool) -> Result<SessionChanges> {
     let mut entries = Vec::new();
     let mut expired = Vec::new();
     if let Some(entry) = ctx.load(op)? {
