@@ -92,6 +92,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Create {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -100,12 +101,14 @@ impl StageImpl for Create {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Create {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -131,6 +134,7 @@ impl EffectStage for Create {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -171,6 +175,7 @@ enum Kind {
 }
 
 impl Kind {
+    /// Returns the name of the kind.
     fn as_str(self) -> &'static str {
         match self {
             Self::File => "file",
@@ -205,6 +210,7 @@ struct Spec {
 }
 
 impl Spec {
+    /// Reads the specification of the entries to create from the arguments.
     fn read(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let kind = match choice(args, TYPE, &TYPE_VALUES)? {
             Some("file") => Kind::File,
@@ -234,6 +240,7 @@ impl Spec {
         Ok(spec)
     }
 
+    /// Checks the specification against the arguments and the context.
     fn check(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<()> {
         let links = matches!(self.kind, Kind::Link | Kind::Junction);
         if !links && present(args, TARGET) {
@@ -290,11 +297,13 @@ impl Spec {
         }
     }
 
+    /// Returns the target of the link as text.
     fn target_text(&self) -> &str {
         self.target.as_deref().unwrap_or_default()
     }
 }
 
+/// Builds the error of a missing type argument.
 fn missing_type(args: &BoundArgs, ctx: &ExecCtx) -> Error {
     let error = Error::new(
         ErrorCode::MissingParam,
@@ -348,6 +357,7 @@ fn special_node(kind: Kind, args: &BoundArgs, ctx: &ExecCtx) -> Result<SpecialNo
     ))
 }
 
+/// Returns the device number given in the argument.
 fn device_number(args: &BoundArgs, name: &str, largest: i64) -> Result<u32> {
     let Some(number) = args.int(name)? else {
         return Err(Error::new(
@@ -388,6 +398,7 @@ fn special_mode(kind: Kind, args: &BoundArgs) -> Result<Option<u32>> {
         })
 }
 
+/// Builds the error of an argument that does not fit the kind.
 fn type_conflict(name: &str, kind: Kind) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -398,6 +409,7 @@ fn type_conflict(name: &str, kind: Kind) -> Error {
     )
 }
 
+/// Describes the existing entry as text.
 fn describe_existing(kind: FileKind, special: Option<SpecialNode>) -> String {
     match special {
         Some(node) if node.kind == SpecialKind::Fifo => "a fifo".to_owned(),
@@ -411,6 +423,7 @@ fn describe_existing(kind: FileKind, special: Option<SpecialNode>) -> String {
     }
 }
 
+/// Returns the name of the kind of the file.
 fn kind_name(kind: FileKind) -> &'static str {
     match kind {
         FileKind::File => "file",
@@ -421,6 +434,7 @@ fn kind_name(kind: FileKind) -> &'static str {
     }
 }
 
+/// Builds the error of a path that already exists.
 fn exists_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -464,6 +478,7 @@ struct Planner<'c> {
 }
 
 impl<'c> Planner<'c> {
+    /// Creates the planner of the specification.
     fn new(ctx: &'c ExecCtx, spec: Spec) -> Self {
         Self {
             ctx,
@@ -475,6 +490,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let mut plan = EffectPlan::new();
         plan.changes = self.ops.iter().map(|op| op.change.clone()).collect();
@@ -483,6 +499,7 @@ impl<'c> Planner<'c> {
         plan.with_state(self.ops)
     }
 
+    /// Plans the creation of the entry at the path.
     fn entry(&mut self, path: AbsPath) -> Result<()> {
         if !self.seen.insert(path.clone()) {
             return Err(Error::new(
@@ -504,6 +521,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of an entry that does not exist yet.
     fn absent(&mut self, fs: &dyn Fs, path: AbsPath) -> Result<()> {
         let parents = plan_parents(fs, &path, self.spec.parents, &mut self.dirs)?;
         let op = self.new_entry(fs, &path)?;
@@ -515,6 +533,7 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Handles an entry that already exists.
     fn existing(
         &mut self,
         path: &AbsPath,
@@ -555,6 +574,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of a new entry of the requested kind.
     fn new_entry(&self, fs: &dyn Fs, path: &AbsPath) -> Result<PlannedOp> {
         match self.spec.kind {
             Kind::File => Ok(PlannedOp::from_op(FileOp::create(path.clone(), Vec::new()))),
@@ -573,6 +593,7 @@ impl<'c> Planner<'c> {
         }
     }
 
+    /// Plans the creation of a hard link.
     fn hard_link(&self, fs: &dyn Fs, path: &AbsPath) -> Result<PlannedOp> {
         let existing = link_target_path(path, self.spec.target_text())?;
         let meta = target_meta(fs, &existing, Follow::NoFollow)?;
@@ -592,6 +613,7 @@ impl<'c> Planner<'c> {
         Ok(op)
     }
 
+    /// Plans the creation of a symbolic link.
     fn symbolic_link(&self, fs: &dyn Fs, path: &AbsPath) -> PlannedOp {
         let target = self.spec.target_text();
         let directory = link_target_path(path, target).is_ok_and(|resolved| {
@@ -611,6 +633,7 @@ impl<'c> Planner<'c> {
         op
     }
 
+    /// Plans the creation of a junction.
     fn junction(&self, fs: &dyn Fs, path: &AbsPath) -> Result<PlannedOp> {
         let resolved = link_target_path(path, self.spec.target_text())?;
         let meta = target_meta(fs, &resolved, Follow::Follow)?;
@@ -649,6 +672,7 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Returns a name that does not exist yet in the directory.
     fn unique_name(&self, fs: &dyn Fs, dir: &AbsPath) -> Result<AbsPath> {
         let stamp = self.ctx.clock().now().unix_nanos();
         for attempt in 0..TEMPORARY_ATTEMPTS {
@@ -664,6 +688,7 @@ impl<'c> Planner<'c> {
     }
 }
 
+/// Returns the metadata of the target.
 fn target_meta(fs: &dyn Fs, path: &AbsPath, follow: Follow) -> Result<FileMeta> {
     fs.metadata(path, follow).map_err(|error| match error.kind {
         FsErrorKind::NotFound => Error::new(
@@ -675,6 +700,7 @@ fn target_meta(fs: &dyn Fs, path: &AbsPath, follow: Follow) -> Result<FileMeta> 
     })
 }
 
+/// Returns the temporary directory of the host.
 fn temporary_dir(ctx: &ExecCtx) -> Result<AbsPath> {
     AbsPath::new(ctx.host().info().temp.clone()).map_err(|_| {
         Error::new(
@@ -684,6 +710,7 @@ fn temporary_dir(ctx: &ExecCtx) -> Result<AbsPath> {
     })
 }
 
+/// Returns the current time in nanoseconds.
 fn now_ns(ctx: &ExecCtx) -> Result<i64> {
     i64::try_from(ctx.clock().now().unix_nanos()).map_err(|_| {
         Error::new(
@@ -710,10 +737,12 @@ mod tests {
     use super::*;
     use crate::commands::write::Work;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         nurt_testkit::vfs::test_path(text).unwrap()
     }
 
+    /// Creates the context with a file for the tests.
     fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
         let test = TestContext::new();
         let path = abs(path);
@@ -729,10 +758,12 @@ mod tests {
         bulk: bool,
     }
 
+    /// Sets the argument for the tests.
     fn set(args: BoundArgs, name: &str, value: Value) -> BoundArgs {
         args.with(name, ArgValue::Value(value), false)
     }
 
+    /// Builds the arguments of the create command for the tests.
     fn args(paths: &[&str], kind: &str) -> BoundArgs {
         let list = paths
             .iter()
@@ -742,6 +773,7 @@ mod tests {
         set(given, TYPE, Value::Enum(kind.to_owned()))
     }
 
+    /// Runs the create command for the tests.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         run_in(test, &test.ctx(), args)
     }
@@ -761,6 +793,7 @@ mod tests {
         })
     }
 
+    /// Returns the kind of the file at the path for the tests.
     fn kind_of(test: &TestContext, path: &str) -> FileKind {
         test.fs()
             .metadata(&abs(path), Follow::NoFollow)
@@ -786,6 +819,7 @@ mod tests {
         assert_eq!(declared, applied);
     }
 
+    /// Covers the case: directories are created with their parents.
     #[test]
     fn directories_are_created_with_their_parents() {
         let test = TestContext::new();
@@ -797,6 +831,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: nested new directories are created once.
     #[test]
     fn nested_new_directories_are_created_once() {
         let test = TestContext::new();
@@ -816,6 +851,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Covers the case: files are created empty.
     #[test]
     fn files_are_created_empty() {
         let test = TestContext::new();
@@ -827,6 +863,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: existing entries are skipped by default.
     #[test]
     fn existing_entries_are_skipped_by_default() {
         let (test, _) = with_file("/data/a.txt", b"kept");
@@ -855,6 +892,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Covers the case: touch sets the current time.
     #[test]
     fn touch_sets_the_current_time() {
         let (test, path) = with_file("/data/a.txt", b"kept");
@@ -873,6 +911,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: an existing link of the requested kind is left as it is.
     #[test]
     fn an_existing_link_of_the_requested_kind_is_left_as_it_is() {
         let (test, _) = with_file("/data/a.txt", b"a");
@@ -906,6 +945,7 @@ mod tests {
         assert_eq!(once.changes.len(), 2);
     }
 
+    /// Covers the case: symbolic links store the target as written.
     #[test]
     fn symbolic_links_store_the_target_as_written() {
         let (test, _) = with_file("/data/releases/v2/app", b"bin");
@@ -932,6 +972,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: hard links name the same file.
     #[test]
     fn hard_links_name_the_same_file() {
         let (test, real) = with_file("/data/real.txt", b"shared");
@@ -968,6 +1009,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: junctions exist only on windows.
     #[test]
     fn junctions_exist_only_on_windows() {
         let linux = TestContext::with_host(TestHost::linux());
@@ -1006,6 +1048,7 @@ mod tests {
         assert_eq!(missing.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: temporary entries get unique names.
     #[test]
     fn temporary_entries_get_unique_names() {
         let test = TestContext::new();
@@ -1029,6 +1072,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: temporary entries default to the temporary directory of the host.
     #[test]
     fn temporary_entries_default_to_the_temporary_directory_of_the_host() {
         let test = TestContext::new();
@@ -1095,6 +1139,7 @@ mod tests {
         assert!(test.log().calls().is_empty());
     }
 
+    /// Covers the case: stage is registered as an effect.
     #[test]
     fn stage_is_registered_as_an_effect() {
         let stages = stages();
@@ -1104,20 +1149,24 @@ mod tests {
         assert!(stages[0].as_effect().is_some());
     }
 
+    /// Adds the mode to the arguments for the tests.
     fn with_mode(given: BoundArgs, mode: &str) -> BoundArgs {
         set(given, MODE, Value::Text(mode.to_owned()))
     }
 
+    /// Builds the arguments that create a device for the tests.
     fn device(path: &str, kind: &str, major: i64, minor: i64) -> BoundArgs {
         let given = set(args(&[path], "device"), KIND, Value::Enum(kind.to_owned()));
         let given = set(given, MAJOR, Value::Int(major));
         set(given, MINOR, Value::Int(minor))
     }
 
+    /// Creates the context of a Linux host for the tests.
     fn linux() -> TestContext {
         TestContext::with_host(TestHost::linux())
     }
 
+    /// Covers the case: a fifo is created with its mode and declared.
     #[test]
     fn a_fifo_is_created_with_its_mode_and_declared() {
         let test = linux();
@@ -1137,6 +1186,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: a fifo is planned as a created node.
     #[test]
     fn a_fifo_is_planned_as_a_created_node() {
         let test = linux();
@@ -1153,6 +1203,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a fifo is created on macos too.
     #[test]
     fn a_fifo_is_created_on_macos_too() {
         let test = TestContext::with_host(TestHost::macos());
@@ -1160,6 +1211,7 @@ mod tests {
         assert_eq!(kind_of(&test, "/data/p"), FileKind::Special);
     }
 
+    /// Covers the case: fifo and device are refused on windows.
     #[test]
     fn fifo_and_device_are_refused_on_windows() {
         let windows = TestContext::with_host(TestHost::windows());
@@ -1183,6 +1235,7 @@ mod tests {
         assert!(!windows.fs().exists(&abs("/data/p")));
     }
 
+    /// Covers the case: a device node is planned with its numbers.
     #[test]
     fn a_device_node_is_planned_with_its_numbers() {
         let test = linux();
@@ -1211,6 +1264,7 @@ mod tests {
         assert_eq!(block.changes.len(), 2);
     }
 
+    /// Covers the case: a device node is created and reports its numbers.
     #[test]
     fn a_device_node_is_created_and_reports_its_numbers() {
         let test = linux();
@@ -1223,6 +1277,7 @@ mod tests {
         assert_every_change_declared(&test);
     }
 
+    /// Covers the case: a device needs kind major and minor.
     #[test]
     fn a_device_needs_kind_major_and_minor() {
         let test = linux();
@@ -1254,6 +1309,7 @@ mod tests {
         assert_eq!(negative.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: parameters of other types conflict with fifo and device ones.
     #[test]
     fn parameters_of_other_types_conflict_with_fifo_and_device_ones() {
         let test = linux();
@@ -1278,6 +1334,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::ParamConflict);
     }
 
+    /// Covers the case: the mode of a fifo is octal.
     #[test]
     fn the_mode_of_a_fifo_is_octal() {
         let test = linux();
@@ -1293,6 +1350,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an existing fifo is kept and another entry is refused.
     #[test]
     fn an_existing_fifo_is_kept_and_another_entry_is_refused() {
         let test = linux();
@@ -1314,6 +1372,7 @@ mod tests {
         assert_eq!(node.code(), ErrorCode::Exists);
     }
 
+    /// Covers the case: an existing device with other numbers is refused with its numbers.
     #[test]
     fn an_existing_device_with_other_numbers_is_refused_with_its_numbers() {
         let test = linux();
@@ -1335,6 +1394,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a preview of a node creates nothing.
     #[test]
     fn a_preview_of_a_node_creates_nothing() {
         let test = linux();
@@ -1354,6 +1414,7 @@ mod tests {
         assert!(!test.fs().exists(&abs("/data/d")));
     }
 
+    /// Covers the case: the device numbers of macos are narrower.
     #[test]
     fn the_device_numbers_of_macos_are_narrower() {
         let mac = TestContext::with_host(TestHost::macos());
@@ -1374,6 +1435,7 @@ mod tests {
             .unwrap();
     }
 
+    /// Covers the case: a privilege error of a device names the elevated call.
     #[test]
     fn a_privilege_error_of_a_device_names_the_elevated_call() {
         let denied = || Error::new(ErrorCode::Privilege, "mknod needs root");

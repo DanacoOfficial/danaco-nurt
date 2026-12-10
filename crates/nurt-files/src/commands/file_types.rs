@@ -163,6 +163,7 @@ impl TypeFilter {
     }
 }
 
+/// Resolves the type names into file types.
 fn resolve(names: &[String], param: &str) -> Result<Vec<&'static FileType>> {
     names
         .iter()
@@ -170,6 +171,7 @@ fn resolve(names: &[String], param: &str) -> Result<Vec<&'static FileType>> {
         .collect()
 }
 
+/// Builds the error of an unknown file type.
 fn unknown_type(name: &str, param: &str) -> Error {
     let known: Vec<&str> = FILE_TYPES.iter().map(|kind| kind.name).collect();
     Error::new(
@@ -200,6 +202,7 @@ fn wildcard(pattern: &[u8], name: &[u8]) -> bool {
 mod tests {
     use super::*;
 
+    /// Builds the filter of the included and excluded types for the tests.
     fn filter(include: &[&str], exclude: &[&str]) -> TypeFilter {
         let owned = |names: &[&str]| {
             names
@@ -216,6 +219,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: table is sorted and unique.
     #[test]
     fn table_is_sorted_and_unique() {
         for pair in FILE_TYPES.windows(2) {
@@ -229,6 +233,7 @@ mod tests {
         assert!(FILE_TYPES.iter().all(|kind| !kind.globs.is_empty()));
     }
 
+    /// Covers the case: common types follow ripgrep names.
     #[test]
     fn common_types_follow_ripgrep_names() {
         for name in [
@@ -240,6 +245,7 @@ mod tests {
         assert!(lookup("python").is_none());
     }
 
+    /// Covers the case: extensions and whole names match.
     #[test]
     fn extensions_and_whole_names_match() {
         let rust = lookup("rust").unwrap();
@@ -257,6 +263,7 @@ mod tests {
         assert!(cmake.matches("CMakeLists.txt"));
     }
 
+    /// Covers the case: extensions beyond ripgrep belong to their types.
     #[test]
     fn extensions_beyond_ripgrep_belong_to_their_types() {
         for (name, file) in [
@@ -278,6 +285,7 @@ mod tests {
         assert!(!lookup("xml").unwrap().matches("logo.svg"));
     }
 
+    /// Covers the case: letter case is significant.
     #[test]
     fn letter_case_is_significant() {
         let c = lookup("c").unwrap();
@@ -286,6 +294,7 @@ mod tests {
         assert!(lookup("cpp").unwrap().matches("main.C"));
     }
 
+    /// Covers the case: filter includes and excludes.
     #[test]
     fn filter_includes_and_excludes() {
         let empty = filter(&[], &[]);
@@ -303,6 +312,7 @@ mod tests {
         assert!(!both.accepts("view.vue"));
     }
 
+    /// Covers the case: unknown types are rejected with the known names.
     #[test]
     fn unknown_types_are_rejected_with_the_known_names() {
         let error = TypeFilter::new(
@@ -320,6 +330,7 @@ mod tests {
         assert!(excluded.message.contains("`exclude_file_type`"));
     }
 
+    /// Covers the case: lookup is exact and the filter trims names.
     #[test]
     fn lookup_is_exact_and_the_filter_trims_names() {
         assert!(lookup("").is_none());
@@ -335,6 +346,7 @@ mod tests {
         assert!(!padded.accepts("main.py"));
     }
 
+    /// Covers the case: wildcards work on the bytes of multibyte names.
     #[test]
     fn wildcards_work_on_the_bytes_of_multibyte_names() {
         let docker = lookup("docker").unwrap();
@@ -346,6 +358,7 @@ mod tests {
         assert!(!wildcard("*.\u{e9}".as_bytes(), "caf\u{e9}.e".as_bytes()));
     }
 
+    /// Covers the case: wildcards match any sequence.
     #[test]
     fn wildcards_match_any_sequence() {
         assert!(wildcard(b"*", b""));
