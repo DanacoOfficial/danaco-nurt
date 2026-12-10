@@ -18,7 +18,7 @@ export const sectionPagesEn: SectionPagesContent = {
     program: {
       eyebrow: 'The product',
       title: 'A command shell with program validation and change rollback',
-      lead: 'Danaco Nurt combines in a single executable 229 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
+      lead: 'Danaco Nurt combines in a single executable 230 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
       points: [
         { title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.' },
         { title: 'Rollback of changes', text: 'Every file modification is recorded in a change log. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
@@ -47,7 +47,7 @@ export const sectionPagesEn: SectionPagesContent = {
     map: {
       eyebrow: 'Commands',
       title: 'Commands by area of application',
-      lead: '229 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
+      lead: '230 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
       action: 'All capabilities',
       cells: [
         { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },

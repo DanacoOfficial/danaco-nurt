@@ -15,7 +15,7 @@ export const homeEn: HomeContent = {
   hero: {
     eyebrow: 'Command shell and language',
     title: 'Every change can be undone.',
-    lead: 'Danaco Nurt is a command shell and scripting language for Linux, Windows and macOS. It provides 229 commands for files, text, structured data, source code, Git repositories, processes and system configuration. Every program is validated before it runs, and every file system change is recorded in a log and can be rolled back.',
+    lead: 'Danaco Nurt is a command shell and scripting language for Linux, Windows and macOS. It provides 230 commands for files, text, structured data, source code, Git repositories, processes and system configuration. Every program is validated before it runs, and every file system change is recorded in a log and can be rolled back.',
     note: 'For administrators, developers and AI agents: in the terminal, over the Model Context Protocol and as a library.',
     sceneLabel: 'The mark of Danaco Nurt in brushed silver and gold: the chevron back and the chevron forward',
     sceneCaption: 'Back and forward: a change and its undo',
@@ -99,7 +99,7 @@ export const homeEn: HomeContent = {
     cards: [
       { icon: 'rocket', title: 'Guide', text: 'Installation, first steps, the language, the command line, the change report, the log and configuration.', path: '/docs/guide/' },
       { icon: 'book-open', title: 'Cookbook', text: 'Ready programs for common tasks, from editing many files to administration.', path: '/docs/cookbook/' },
-      { icon: 'terminal', title: 'Commands', text: 'A dedicated page for each of the 229 commands: parameters, default values and examples.', path: '/docs/commands/' },
+      { icon: 'terminal', title: 'Commands', text: 'A dedicated page for each of the 230 commands: parameters, default values and examples.', path: '/docs/commands/' },
       { icon: 'library', title: 'Specification', text: 'The language, the syntax tree, the catalog, the report, the log, errors and configuration.', path: '/docs/specification/' },
     ],
   },

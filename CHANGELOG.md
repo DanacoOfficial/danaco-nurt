@@ -31,6 +31,12 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- The stage `join` combines two streams of records by a key: `find DIR |>
+  join (session.changes) on: path into: "change" kind: left` returns each
+  file with the list of its matching records of the right side, a pipeline
+  without effect or a named result. `right_on` names the key of the right
+  side, `kind: left` keeps records without a match, and a `null` key matches
+  nothing. `join` is allowed after the effect stage, like `group`.
 
 ### Changed
 

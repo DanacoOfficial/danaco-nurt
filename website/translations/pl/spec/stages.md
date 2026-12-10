@@ -143,7 +143,7 @@ uruchamiane.
 ## 7. Etapy po skutku {#7-stages-after-the-effect}
 
 Etapy dozwolone po skutku (`assert`, `filter`, `select`, `first`, `last`, `skip`,
-`count`, `sort`, `group`, `lines`, `parse`, `split`) są etapami odczytu wykonywanymi
+`count`, `sort`, `group`, `lines`, `parse`, `split`, `join`) są etapami odczytu wykonywanymi
 w kroku 5a na rekordach skutku. Nigdy nie zmieniają świata. Nieudany `assert` w
 kroku 5a zgłasza `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie
 jest wycofywany. Wycofuje tylko `verify` (krok 6). `lines` przyjmuje rekord `exec`

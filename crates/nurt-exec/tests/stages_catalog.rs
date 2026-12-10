@@ -99,6 +99,16 @@ const SIGNATURES: &[(&str, &[Param])] = &[
             ("names", "list<text>", None, false, None),
         ],
     ),
+    (
+        "join",
+        &[
+            ("right", "pipeline | stream<any>", None, true, None),
+            ("on", "field", None, true, None),
+            ("right_on", "field", None, false, None),
+            ("into", "text", Some("\"right\""), false, None),
+            ("kind", "enum(inner|left)", Some("inner"), false, None),
+        ],
+    ),
 ];
 
 fn compact(text: &str) -> String {
@@ -215,7 +225,7 @@ fn registration_follows_the_command_list_and_rejects_duplicates() {
             .iter()
             .filter(|input| **input == InputKinds::Any)
             .count(),
-        11
+        12
     );
 }
 
