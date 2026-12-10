@@ -541,6 +541,24 @@ impl Session {
     pub(crate) fn alpn_protocol(&self) -> Option<Vec<u8>> {
         self.connection()?.alpn_protocol().map(<[u8]>::to_vec)
     }
+
+    /// Derives `length` bytes of keying material from the established
+    /// session for `label` and the optional `context` (RFC 5705 and RFC 8446,
+    /// section 7.5); `None` while the handshake is not complete or when the
+    /// session refuses the derivation.
+    pub(crate) fn export_keying_material(
+        &self,
+        length: usize,
+        label: &[u8],
+        context: Option<&[u8]>,
+    ) -> Option<Vec<u8>> {
+        let output = vec![0u8; length];
+        match self.connection()? {
+            Connection::Client(client) => client.export_keying_material(output, label, context),
+            Connection::Server(server) => server.export_keying_material(output, label, context),
+        }
+        .ok()
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
