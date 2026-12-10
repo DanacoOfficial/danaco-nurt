@@ -312,6 +312,7 @@ pub fn resolve_url(index: &str, url: &str) -> Result<String> {
     Ok(format!("{directory}/{url}"))
 }
 
+/// Normalises the digest text to the lower-case hexadecimal form.
 fn normalise_digest(text: &str) -> Option<String> {
     let digits = text.strip_prefix("sha256:").unwrap_or(text);
     (digits.len() == 64 && digits.bytes().all(|byte| byte.is_ascii_hexdigit()))
@@ -482,6 +483,7 @@ pub fn verify_signature(bytes: &[u8], armored: &str, trusted: &[PublicKey]) -> R
     Ok(fingerprint)
 }
 
+/// Creates the error of an archive that cannot be unpacked.
 fn unpack_error(detail: impl std::fmt::Display) -> nurt_contracts::error::Error {
     error(ErrorCode::Unsupported, format!("archive: {detail}"))
 }
@@ -669,6 +671,7 @@ pub struct Lock {
 }
 
 impl Default for Lock {
+    /// Returns the empty lock file.
     fn default() -> Self {
         Self {
             format: LOCK_FORMAT.to_owned(),
@@ -766,6 +769,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the index entry of the version for the tests.
     fn entry(version: &str) -> IndexEntry {
         IndexEntry {
             version: Version::parse(version).unwrap(),
@@ -775,6 +779,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a source is read from its form.
     #[test]
     fn a_source_is_read_from_its_form() {
         assert_eq!(
@@ -819,6 +824,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: versions are compared as versions.
     #[test]
     fn versions_are_compared_as_versions() {
         assert!(is_newer("1.10.0", "1.2.0"));
@@ -830,6 +836,7 @@ mod tests {
         assert!(!entry("1.2.0").is_version("x"));
     }
 
+    /// Covers the case: plain http and an empty git address are refused.
     #[test]
     fn plain_http_and_an_empty_git_address_are_refused() {
         assert_eq!(
@@ -844,6 +851,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the index is read and the highest matching version is chosen.
     #[test]
     fn the_index_is_read_and_the_highest_matching_version_is_chosen() {
         let digest = "a".repeat(64);
@@ -874,6 +882,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an index of another name or format or with a bad digest is refused.
     #[test]
     fn an_index_of_another_name_or_format_or_with_a_bad_digest_is_refused() {
         let good = "format = \"nurt-ext-index/1\"\nname = \"acme\"\n";
@@ -909,6 +918,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an address in an index is resolved against the index.
     #[test]
     fn an_address_in_an_index_is_resolved_against_the_index() {
         let index = index_url("https://example.org/ext/", "acme");
@@ -931,6 +941,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the digest of a package is checked.
     #[test]
     fn the_digest_of_a_package_is_checked() {
         let digest = sha256_hex(b"abc");
@@ -950,6 +961,7 @@ mod tests {
         );
     }
 
+    /// Builds a tar archive of the entries for the tests.
     fn archive(entries: &[(&str, &[u8])]) -> Vec<u8> {
         let mut builder = tar::Builder::new(Vec::new());
         for (path, content) in entries {
@@ -967,6 +979,7 @@ mod tests {
 
     const MANIFEST: &str = "[ext]\nname = \"acme\"\nversion = \"1.0.0\"\napi = \"nurt:ext@1.0\"\nkind = \"wasm\"\nwasm = \"acme.wasm\"\n\n[[stage]]\nname = \"lint\"\nsource = true\n";
 
+    /// Covers the case: an archive is unpacked with its directories.
     #[test]
     fn an_archive_is_unpacked_with_its_directories() {
         let bytes = archive(&[
@@ -980,6 +993,7 @@ mod tests {
         assert_eq!(root, dir.path().join("pack"));
     }
 
+    /// Covers the case: an archive with the manifest at its root is found there.
     #[test]
     fn an_archive_with_the_manifest_at_its_root_is_found_there() {
         let bytes = archive(&[
@@ -996,6 +1010,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a path that leaves the directory is refused.
     #[test]
     fn a_path_that_leaves_the_directory_is_refused() {
         let mut builder = tar::Builder::new(Vec::new());
@@ -1013,6 +1028,7 @@ mod tests {
         assert!(!dir.path().join("../escape.txt").exists());
     }
 
+    /// Covers the case: a link in an archive is refused.
     #[test]
     fn a_link_in_an_archive_is_refused() {
         let mut builder = tar::Builder::new(Vec::new());
@@ -1031,6 +1047,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an archive is installed and the temporary directory is removed.
     #[test]
     fn an_archive_is_installed_and_the_temporary_directory_is_removed() {
         let bytes = archive(&[
@@ -1055,6 +1072,7 @@ mod tests {
         assert!(install_archive(&store, &bytes, true).is_ok());
     }
 
+    /// Covers the case: the lock file round trips and keeps the name order.
     #[test]
     fn the_lock_file_round_trips_and_keeps_the_name_order() {
         let mut lock = Lock::default();
@@ -1097,6 +1115,7 @@ mod tests {
         assert!(!lock.remove("zeta"));
     }
 
+    /// Covers the case: a lock file of another format or with unknown keys is refused.
     #[test]
     fn a_lock_file_of_another_format_or_with_unknown_keys_is_refused() {
         assert_eq!(
@@ -1117,6 +1136,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the lock file is written atomically and a missing file is empty.
     #[test]
     fn the_lock_file_is_written_atomically_and_a_missing_file_is_empty() {
         let dir = tempfile::tempdir().unwrap();
@@ -1138,6 +1158,7 @@ mod tests {
         assert!(!dir.path().join(".nurt.ext.lock.tmp").exists());
     }
 
+    /// Covers the case: trusted keys are read from lines and a bad line is refused.
     #[test]
     fn trusted_keys_are_read_from_lines_and_a_bad_line_is_refused() {
         assert!(parse_trusted_keys("# keys\n\n").unwrap().is_empty());
@@ -1147,6 +1168,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a signature that is not armored is refused.
     #[test]
     fn a_signature_that_is_not_armored_is_refused() {
         assert_eq!(

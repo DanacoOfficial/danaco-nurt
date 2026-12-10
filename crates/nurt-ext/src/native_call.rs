@@ -58,6 +58,7 @@ pub struct NativeCalls {
 }
 
 impl std::fmt::Debug for NativeCalls {
+    /// Writes the debug form of the native call set.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("NativeCalls")
             .field("functions", &self.functions.len())
@@ -65,6 +66,7 @@ impl std::fmt::Debug for NativeCalls {
     }
 }
 
+/// Creates the error of a native library that cannot be used.
 fn unusable(name: &str, problem: impl std::fmt::Display) -> Error {
     error(
         ErrorCode::NotFound,
@@ -185,6 +187,7 @@ struct Prepared {
     buffers: Vec<String>,
 }
 
+/// Creates the error of an argument that has an unexpected type.
 fn type_error(command: &str, name: &str, expected: &str, found: &Json) -> Error {
     error(
         ErrorCode::Type,
@@ -195,6 +198,7 @@ fn type_error(command: &str, name: &str, expected: &str, found: &Json) -> Error 
     )
 }
 
+/// Returns the name of the JSON type of the value.
 fn json_type(value: &Json) -> &'static str {
     match value {
         Json::Null => "null",
@@ -207,6 +211,7 @@ fn json_type(value: &Json) -> &'static str {
 }
 
 impl BoundFunction {
+    /// Reads an integer argument and checks its range.
     fn integer(
         &self,
         name: &str,
@@ -233,6 +238,7 @@ impl BoundFunction {
         }
     }
 
+    /// Reads a text argument.
     fn text<'a>(&self, name: &str, value: &'a Json) -> Result<&'a str> {
         let text = value
             .as_str()
@@ -249,6 +255,7 @@ impl BoundFunction {
         Ok(text)
     }
 
+    /// Converts the arguments into the words of the native call.
     fn prepare(&self, arguments: &Map<String, Json>) -> Result<Prepared> {
         let mut prepared = Prepared::default();
         for (name, kind) in &self.params {
@@ -311,6 +318,7 @@ impl BoundFunction {
         Ok(prepared)
     }
 
+    /// Performs the native call with the arguments and returns the result as JSON.
     fn invoke(&self, arguments: &Map<String, Json>) -> Result<Json> {
         let Prepared {
             words,
@@ -333,6 +341,7 @@ impl BoundFunction {
         Ok(result)
     }
 
+    /// Calls the native function with the words and returns the result.
     fn call_words(&self, words: &[usize]) -> Json {
         let address = self.address;
         // SAFETY: for all calls below the manifest declares at most MAX_CALL_WORDS word-sized
@@ -431,6 +440,7 @@ unsafe fn call_floats(address: usize, floats: &[f64]) -> f64 {
 }
 
 impl ExtRuntime for NativeCalls {
+    /// Runs the command of the extension with the arguments of the call.
     fn run(&self, call: GuestCall<'_>, _ctx: &ExecCtx) -> Result<GuestOutput> {
         let arguments = match serde_json::from_str::<Json>(&call.args) {
             Ok(Json::Object(arguments)) => arguments,
@@ -460,6 +470,7 @@ mod tests {
     use super::*;
     use crate::manifest::Manifest;
 
+    /// Creates an installed extension with the stages and the library for the tests.
     fn extension(stages: &str, library: &str) -> InstalledExt {
         let text = format!(
             "[ext]\nname = \"cmath\"\nversion = \"1.0.0\"\napi = \"nurt:ext@1.0\"\nkind = \"native\"\n{library}\n{stages}"
@@ -470,6 +481,7 @@ mod tests {
         }
     }
 
+    /// Returns the text of a stage with the parameters for the tests.
     fn stage(
         name: &str,
         params: &[(&str, &str)],
@@ -491,12 +503,14 @@ mod tests {
         text
     }
 
+    /// Loads the native calls of the stages for the tests.
     fn loaded(stages: &[String]) -> NativeCalls {
         let allowed = ExtLocations::new(std::env::temp_dir()).with_native(true);
         let extension = extension(&stages.concat(), "system_library = \"libc.so.6\"");
         NativeCalls::load(&extension, &allowed).unwrap()
     }
 
+    /// Parses the text into the map of arguments for the tests.
     fn arguments(text: &str) -> Map<String, Json> {
         match serde_json::from_str::<Json>(text).unwrap() {
             Json::Object(map) => map,
@@ -504,6 +518,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: functions of the c library are called with integers and texts.
     #[test]
     fn functions_of_the_c_library_are_called_with_integers_and_texts() {
         let calls = loaded(&[
@@ -556,6 +571,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a function of floating point arguments is called.
     #[test]
     fn a_function_of_floating_point_arguments_is_called() {
         let allowed = ExtLocations::new(std::env::temp_dir()).with_native(true);
@@ -584,6 +600,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a text result is copied from the library.
     #[test]
     fn a_text_result_is_copied_from_the_library() {
         let calls = loaded(&[stage(
@@ -602,6 +619,7 @@ mod tests {
         assert_eq!(result, Json::Null);
     }
 
+    /// Covers the case: arguments that do not fit their type are refused before the call.
     #[test]
     fn arguments_that_do_not_fit_their_type_are_refused_before_the_call() {
         let calls = loaded(&[
@@ -631,6 +649,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a missing symbol or library is not found.
     #[test]
     fn a_missing_symbol_or_library_is_not_found() {
         let allowed = ExtLocations::new(std::env::temp_dir()).with_native(true);
@@ -656,6 +675,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: native libraries need the permission of the configuration.
     #[test]
     fn native_libraries_need_the_permission_of_the_configuration() {
         let denied = ExtLocations::new(std::env::temp_dir());

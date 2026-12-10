@@ -104,6 +104,7 @@ pub struct ExtensionStage {
 }
 
 impl std::fmt::Debug for ExtensionStage {
+    /// Writes the debug form of the stage.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ExtensionStage")
             .field("command", &self.command)
@@ -188,6 +189,7 @@ impl ExtensionStage {
         entry
     }
 
+    /// Calls the guest with the arguments and returns its output.
     fn call(
         &self,
         args: &BoundArgs,
@@ -235,6 +237,7 @@ impl ExtensionStage {
 }
 
 impl StageImpl for ExtensionStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.clone(),
@@ -243,16 +246,19 @@ impl StageImpl for ExtensionStage {
         }
     }
 
+    /// Returns the stage as a read stage when it does not write.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         (!self.entry.writes && self.entry.call.is_none()).then_some(self as &dyn ReadStage)
     }
 
+    /// Returns the stage as an effect stage when it writes.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         (self.entry.writes || self.entry.call.is_some()).then_some(self as &dyn EffectStage)
     }
 }
 
 impl ReadStage for ExtensionStage {
+    /// Executes the stage with the arguments and returns its records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -284,6 +290,7 @@ fn last_write_per_path(writes: Vec<PlannedWrite>) -> Vec<PlannedWrite> {
     kept
 }
 
+/// Converts the planned write into a change with its target.
 fn planned_change(write: &PlannedWrite, ctx: &ExecCtx) -> Result<(Change, TargetAction, Expect)> {
     let fs = ctx.require_fs()?;
     let content_size = Size::from(u64::try_from(write.content.len()).unwrap_or(u64::MAX));
@@ -304,6 +311,7 @@ fn planned_change(write: &PlannedWrite, ctx: &ExecCtx) -> Result<(Change, Target
 }
 
 impl EffectStage for ExtensionStage {
+    /// Plans the effect of the stage for the arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -331,6 +339,7 @@ impl EffectStage for ExtensionStage {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
