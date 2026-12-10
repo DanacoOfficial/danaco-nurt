@@ -1565,8 +1565,7 @@ impl NoopTx<'_> {
         mutation: &Mutation,
     ) -> Result<()> {
         let scope = self.scope();
-        let log = self.log;
-        let fs = log.fs.as_ref();
+        let fs = self.log.fs.as_ref();
         match mutation {
             Mutation::CommitStaged => self.commit_staged(index, path),
             Mutation::WriteBytes(bytes) => self.write_content(&scope, path, bytes),
@@ -1583,6 +1582,20 @@ impl NoopTx<'_> {
                 TargetAction::Rename { to, replace } => self.rename(&scope, path, to, *replace),
                 _ => Err(self.misuse("rename for a target not declared as rename")),
             },
+            _ => self.perform_entry(path, mutation),
+        }
+    }
+
+    /// Performs `mutation` when it creates a directory, a node or a link, or changes the
+    /// metadata of the file system target at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the mutation is of another kind or the file system operation fails.
+    fn perform_entry(&mut self, path: &AbsPath, mutation: &Mutation) -> Result<()> {
+        let scope = self.scope();
+        let fs = self.log.fs.as_ref();
+        match mutation {
             Mutation::CreateDir { mode } => fs.create_dir(&scope, path, *mode).map_err(convert),
             Mutation::CreateNode { node, mode } => {
                 fs.create_node(&scope, path, *node, *mode).map_err(convert)
