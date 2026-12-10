@@ -13,7 +13,7 @@
 //!
 //! Reads go directly to `std::fs`. Changes go through
 //! [`CallContext::system`] as programs of the Nurt command language, so the
-//! operation journal can undo them; without a gateway they use `std::fs`.
+//! operation log can undo them; without a gateway they use `std::fs`.
 //! Relative paths are resolved against `[Environment]::CurrentDirectory`
 //! ([`CallContext::process_directory`]), as .NET does.
 //!

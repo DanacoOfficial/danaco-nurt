@@ -13,11 +13,11 @@
 //! session, composed from data only, and its structured form.
 //!
 //! The stage reads the net changes of the files of the session from the
-//! journal ([`LogStore::session_changes`]), the marks of the session, and
+//! log ([`LogStore::session_changes`]), the marks of the session, and
 //! the reasons that the recorded programs state; the symbols of the files are
 //! compared with the built-in grammars of this crate. The command belongs to
-//! the group `journal` of the catalog and lives here because the analysis of
-//! source code is a service of this crate, which the journal does not use.
+//! the group `log` of the catalog and lives here because the analysis of
+//! source code is a service of this crate, which the log does not use.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;

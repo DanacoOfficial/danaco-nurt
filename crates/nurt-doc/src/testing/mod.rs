@@ -4,7 +4,7 @@
 //
 // Module:           nurt-doc::testing
 // Responsibility:   Round-trip harness for document formats.
-// Dependencies:     harness, journal, kv, nurt_contracts
+// Dependencies:     harness, log, kv, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
@@ -24,7 +24,7 @@
 //!
 //! The module also provides a minimal `key = value` format
 //! ([`KeyValueFormat`]) for tests of the shared layers and an in-memory
-//! journal ([`MemoryLog`]) for tests of commands that change documents.
+//! log ([`MemoryLog`]) for tests of commands that change documents.
 //!
 //! ```
 //! use nurt_contracts::services::DocFormatId;

@@ -44,7 +44,7 @@ pub mod windows;
 
 /// File system back end of the running operating system.
 ///
-/// The journal, the space service and the commands share one back end, so it
+/// The log, the space service and the commands share one back end, so it
 /// is returned as a shared trait object; commands that only read use it
 /// through [`Fs`](nurt_contracts::fs::Fs) by trait upcasting.
 ///

@@ -455,8 +455,8 @@ description = "Manage the background service."
 arguments = ["install | uninstall | start"]
 
 [[subcommand]]
-name = "journal"
-description = "Maintain the journal."
+name = "trash"
+description = "Maintain the trash."
 arguments = ["salvage <volume>"]
 
 [[subcommand]]
@@ -516,7 +516,7 @@ arguments = ["<file | -e program>"]
         let names: Vec<_> = command.get_subcommands().map(Command::get_name).collect();
         assert_eq!(
             names,
-            ["exec", "serve", "service", "journal", "undo", "check"]
+            ["exec", "serve", "service", "trash", "undo", "check"]
         );
     }
 

@@ -522,7 +522,7 @@ struct Job {
 /// The base directory is the directory against which the session resolves
 /// the relative paths of the programs typed in it: every program runs with it
 /// as the call parameter `base`. It is a state of the session only; the
-/// language has no current directory, and the journal records absolute paths.
+/// language has no current directory, and the log records absolute paths.
 pub struct Session<'a> {
     engine: &'a Engine,
     style: Palette,
@@ -1824,10 +1824,10 @@ impl Prompt for ShellPrompt {
     }
 }
 
-/// Number of causes of a journal problem written below the banner.
+/// Number of causes of a log problem written below the banner.
 const SHOWN_CAUSES: usize = 5;
 
-/// Causes that the journal recorded for the entries it could not recover,
+/// Causes that the log recorded for the entries it could not recover,
 /// the first [`SHOWN_CAUSES`] of them without repetitions.
 pub(crate) fn recovery_causes(problem: &nurt_contracts::error::Error) -> Vec<String> {
     let mut causes: Vec<String> = problem
@@ -1914,7 +1914,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         let _terminal = tty::enter_interactive_session(true);
         if let Some(problem) = context.engine.log_problem() {
             // The session runs, but nothing a change replaces is kept until
-            // the journal starts again, so the person is told at once.
+            // the log starts again, so the person is told at once.
             writeln!(
                 err,
                 "nurt: the trash did not start, so changes cannot be undone: {problem}"

@@ -13,7 +13,7 @@
 //! kept output from the state directory.
 //!
 //! A job entry and its output are internal state of the console, not user
-//! files, so the removal adds nothing to the journal transaction and marks no
+//! files, so the removal adds nothing to the log transaction and marks no
 //! irreversible effect. A job that still runs is refused with `E_JOB_STATE`.
 
 use nurt_contracts::error::Result;

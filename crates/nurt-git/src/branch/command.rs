@@ -477,7 +477,7 @@ pub(crate) fn effect_record(
     })
 }
 
-/// Planned changes of reference files among journal targets: written
+/// Planned changes of reference files among log targets: written
 /// references and `packed-refs`, and deleted references. Reflogs and the
 /// directories that hold them are not listed.
 pub(crate) fn target_changes(targets: &[TargetSpec]) -> Vec<Change> {

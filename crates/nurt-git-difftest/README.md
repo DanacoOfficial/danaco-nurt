@@ -18,9 +18,9 @@ tests only.
 For every scenario the runner prepares a repository, makes two byte-exact
 copies, runs the operation with `git` on copy A and with the Nurt command on
 copy B, and compares the normalized state of both copies. The Nurt operation
-is then undone through the recording journal and copy B is compared with the
+is then undone through the recording log and copy B is compared with the
 initial state. `git fsck --strict` checks both copies. Writes of the Nurt side
-outside its journal transaction fail the scenario; with `transport = "http"`
+outside its log transaction fail the scenario; with `transport = "http"`
 or `"ssh"` the repository `upstream`, written by the test server, is not
 audited.
 

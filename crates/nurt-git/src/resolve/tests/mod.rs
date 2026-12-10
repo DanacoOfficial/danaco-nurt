@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::resolve::tests
-// Responsibility:   Tests of `git.resolve` on repositories in temporary directories, with a recording journal that can undo each resolution.
+// Responsibility:   Tests of `git.resolve` on repositories in temporary directories, with a recording log that can undo each resolution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.resolve` on repositories in temporary directories, with a
-//! recording journal that can undo each resolution.
+//! recording log that can undo each resolution.
 
 use std::collections::BTreeMap;
 use std::path::Path;

@@ -284,7 +284,7 @@ impl Settings {
         }
     }
 
-    /// The link that a journal entry keeps for an undo.
+    /// The link that a log entry keeps for an undo.
     #[must_use]
     pub fn link(&self, auth: Auth) -> Link {
         Link {

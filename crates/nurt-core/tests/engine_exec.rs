@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/engine_exec.rs
-// Responsibility:   Programs run end to end through the engine on a virtual file system and a recording journal.
+// Responsibility:   Programs run end to end through the engine on a virtual file system and a recording log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs run end to end through the engine on a virtual file system and a
-//! recording journal. The commands `find` and `remove` are test stages that
+//! recording log. The commands `find` and `remove` are test stages that
 //! work on the virtual file system; the record stages are those of the build.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::status
-// Responsibility:   Stage of the `log.status` command: one `log_state` record per journal volume with the effective limits and their sources.
+// Responsibility:   Stage of the `log.status` command: one `log_state` record per log volume with the effective limits and their sources.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `log.status` command: one `log_state` record per
-//! journal volume with the effective limits and their sources.
+//! log volume with the effective limits and their sources.
 
 use nurt_contracts::config::{AgeLimit, ConfigLevel, LogFloor, SizeLimit, StepLimit};
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -32,7 +32,7 @@ const NAME: &str = "log.status";
 /// Arguments of `log.status`.
 #[derive(Debug, Clone, PartialEq)]
 pub(super) struct StatusArgs {
-    /// Path on the volume; `None` selects every journal volume.
+    /// Path on the volume; `None` selects every log volume.
     volume: Option<String>,
     /// Whose entries the counts include.
     scope: LogScope,
@@ -60,7 +60,7 @@ fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
     if parsed.scope == LogScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
-            "`scope: all_accounts` counts the journal entries of other accounts and needs the \
+            "`scope: all_accounts` counts the log entries of other accounts and needs the \
              privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
              for the entries of your account",
         )
@@ -74,7 +74,7 @@ fn request(parsed: &StatusArgs, ctx: &ExecCtx) -> Result<StatusRequest> {
     })
 }
 
-/// `log_state` records of the journal volumes, or of the volume that
+/// `log_state` records of the log volumes, or of the volume that
 /// contains `volume`, over the entries of the account of the call.
 pub(super) fn state_records(
     store: &dyn LogStore,

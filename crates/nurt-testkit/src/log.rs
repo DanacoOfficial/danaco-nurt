@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-testkit::log
-// Responsibility:   Pass-through and restoring journals and test admission.
+// Responsibility:   Pass-through and restoring logs and test admission.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Pass-through and restoring journals and test admission.
+//! Pass-through and restoring logs and test admission.
 //!
 //! [`NoopLog`] implements [`LogStore`] and [`MutationTx`] with the
-//! reference semantics of the pass-through journal in the journal
+//! reference semantics of the pass-through log in the log
 //! specification of the repository: mutations are applied directly to the
 //! underlying [`FsWrite`] with a scope of purpose
 //! [`ScopePurpose::Operation`], nothing is preserved, and every target is
@@ -21,7 +21,7 @@
 //! keeps the list of calls in order and a register of transactions
 //! ([`TxRecord`]).
 //!
-//! [`RecordingLog::keeping`] creates a recording journal that keeps an
+//! [`RecordingLog::keeping`] creates a recording log that keeps an
 //! in-memory copy of the previous state of every file system target. It
 //! restores that state when the transaction is rolled back, when a call of
 //! the transaction fails and when a committed operation is rolled back with
@@ -68,7 +68,7 @@ use nurt_contracts::log::{
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
-/// Parallelism passed to [`FsWrite::remove_tree`] by the journals of this
+/// Parallelism passed to [`FsWrite::remove_tree`] by the logs of this
 /// module.
 const REMOVE_PARALLELISM: usize = 1;
 
@@ -191,7 +191,7 @@ pub enum LogCall {
     },
 }
 
-/// State of a transaction in the register of a journal.
+/// State of a transaction in the register of a log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum TxState {
@@ -205,7 +205,7 @@ pub enum TxState {
     RolledBack,
 }
 
-/// One transaction of a journal, for assertions: what was preserved,
+/// One transaction of a log, for assertions: what was preserved,
 /// applied, committed and rolled back.
 #[derive(Debug, Clone, PartialEq)]
 #[non_exhaustive]
@@ -247,7 +247,7 @@ impl TxRecord {
     }
 }
 
-/// Previous state of one entry, kept by a keeping journal.
+/// Previous state of one entry, kept by a keeping log.
 #[derive(Debug, Clone)]
 enum PreImage {
     Absent,
@@ -398,7 +398,7 @@ struct Register {
     failing: Vec<TargetPath>,
 }
 
-/// Pass-through journal over a mutating file system.
+/// Pass-through log over a mutating file system.
 ///
 /// Operation numbers are assigned from 1 upwards per instance, at the first
 /// [`MutationTx::preserve`] or, for transactions consisting of irreversible
@@ -408,9 +408,9 @@ struct Register {
 /// use std::sync::Arc;
 ///
 /// use nurt_contracts::log::{
-///     JournalStore, Mutation, PreserveMode, TargetAction, TargetIndex, TargetPath, TargetSpec,
+///     LogStore, Mutation, PreserveMode, TargetAction, TargetIndex, TargetPath, TargetSpec,
 /// };
-/// use nurt_testkit::log::NoopJournal;
+/// use nurt_testkit::log::NoopLog;
 /// use nurt_testkit::vfs::{VirtualFs, test_path};
 /// use nurt_testkit::fixtures::begin_request;
 ///
@@ -418,8 +418,8 @@ struct Register {
 /// let path = test_path("/data/a.txt").unwrap();
 /// fs.write_file(&path, b"old").unwrap();
 ///
-/// let journal = NoopJournal::new(fs.clone());
-/// let mut tx = journal.begin(begin_request("write"));
+/// let log = NoopLog::new(fs.clone());
+/// let mut tx = log.begin(begin_request("write"));
 /// let preserved = tx
 ///     .preserve(&[TargetSpec {
 ///         path: TargetPath::Fs(path.clone()),
@@ -443,7 +443,7 @@ pub struct NoopLog {
 }
 
 impl NoopLog {
-    /// Journal applying mutations to `fs`.
+    /// Log applying mutations to `fs`.
     #[must_use]
     pub fn new(fs: Arc<dyn FsWrite>) -> Self {
         Self {
@@ -484,7 +484,7 @@ impl NoopLog {
         }
     }
 
-    // A journal implementation is the only holder of scopes, which the
+    // A log implementation is the only holder of scopes, which the
     // constructor is reserved for.
     #[allow(clippy::disallowed_methods)]
     fn scope_for(op: Option<OpId>) -> TxScope {
@@ -514,7 +514,7 @@ impl NoopLog {
 
 impl std::fmt::Debug for NoopLog {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("NoopJournal")
+        f.debug_struct("NoopLog")
             .field("next_op", &self.next_op.load(Ordering::Relaxed))
             .field("recording", &self.calls.is_some())
             .field("keep", &self.keep)
@@ -744,17 +744,17 @@ impl LogStore for NoopLog {
 /// ```
 /// use std::sync::Arc;
 ///
-/// use nurt_contracts::log::JournalStore;
+/// use nurt_contracts::log::LogStore;
 /// use nurt_testkit::fixtures::begin_request;
-/// use nurt_testkit::log::{JournalCall, RecordingJournal, TxState};
+/// use nurt_testkit::log::{LogCall, RecordingLog, TxState};
 /// use nurt_testkit::vfs::VirtualFs;
 ///
-/// let journal = RecordingJournal::new(Arc::new(VirtualFs::default()));
-/// let handle = journal.begin(begin_request("write")).commit().unwrap();
+/// let log = RecordingLog::new(Arc::new(VirtualFs::default()));
+/// let handle = log.begin(begin_request("write")).commit().unwrap();
 /// assert_eq!(handle.op, None);
-/// assert_eq!(journal.calls().len(), 2);
-/// assert!(matches!(journal.calls()[1], JournalCall::Commit { op: None }));
-/// assert_eq!(journal.transactions()[0].state, TxState::Committed);
+/// assert_eq!(log.calls().len(), 2);
+/// assert!(matches!(log.calls()[1], LogCall::Commit { op: None }));
+/// assert_eq!(log.transactions()[0].state, TxState::Committed);
 /// ```
 #[derive(Debug)]
 pub struct RecordingLog {
@@ -762,7 +762,7 @@ pub struct RecordingLog {
 }
 
 impl RecordingLog {
-    /// Recording pass-through journal applying mutations to `fs`.
+    /// Recording pass-through log applying mutations to `fs`.
     #[must_use]
     pub fn new(fs: Arc<dyn FsWrite>) -> Self {
         Self {
@@ -770,7 +770,7 @@ impl RecordingLog {
         }
     }
 
-    /// Recording journal applying mutations to `fs` that keeps an in-memory
+    /// Recording log applying mutations to `fs` that keeps an in-memory
     /// copy of the previous state of every file system target and restores
     /// it on rollback and on [`LogStore::rollback_committed`].
     ///
@@ -781,17 +781,17 @@ impl RecordingLog {
     /// ```
     /// use std::sync::Arc;
     ///
-    /// use nurt_contracts::log::{FileOp, JournalStore, PreserveMode, RollbackReason, apply_ops};
+    /// use nurt_contracts::log::{FileOp, LogStore, PreserveMode, RollbackReason, apply_ops};
     /// use nurt_testkit::fixtures::begin_request;
-    /// use nurt_testkit::log::RecordingJournal;
+    /// use nurt_testkit::log::RecordingLog;
     /// use nurt_testkit::vfs::{VirtualFs, test_path};
     ///
     /// let fs = Arc::new(VirtualFs::default());
     /// let path = test_path("/data/a.txt").unwrap();
     /// fs.write_file(&path, b"old").unwrap();
     ///
-    /// let journal = RecordingJournal::keeping(fs.clone());
-    /// let mut tx = journal.begin(begin_request("write"));
+    /// let log = RecordingLog::keeping(fs.clone());
+    /// let mut tx = log.begin(begin_request("write"));
     /// let ops = vec![FileOp::write(path.clone(), b"new".to_vec())];
     /// let done = apply_ops(tx.as_mut(), ops).unwrap();
     /// assert_eq!(done[0].preserved.mode, PreserveMode::Copy);
@@ -980,7 +980,7 @@ fn mutation_name(mutation: &Mutation) -> &'static str {
 }
 
 /// Whether `mutation` is allowed for a target declared with `action`, by the
-/// table of common operations of the journal specification.
+/// table of common operations of the log specification.
 fn allowed(action: &TargetAction, mutation: &Mutation) -> bool {
     let writes_content = matches!(
         mutation,
@@ -1031,7 +1031,7 @@ fn stages_content(action: &TargetAction) -> bool {
     )
 }
 
-/// Preserve mode of a target kept by a keeping journal.
+/// Preserve mode of a target kept by a keeping log.
 fn kept_mode(action: &TargetAction, images: &[(AbsPath, PreImage)]) -> PreserveMode {
     if images.is_empty() || !images.iter().all(|(_, image)| image.restorable()) {
         return PreserveMode::None;
@@ -1199,7 +1199,7 @@ impl NoopTx<'_> {
     fn misuse(&mut self, what: &str) -> Error {
         self.fail(Error::new(
             ErrorCode::StageFailed,
-            format!("journal protocol misuse: {what}"),
+            format!("log protocol misuse: {what}"),
         ))
     }
 
@@ -1394,7 +1394,7 @@ impl NoopTx<'_> {
     }
 
     /// Gives content copied or moved from a file the times of that file, as
-    /// the journal does for a copy and for a move across volumes; the
+    /// the log does for a copy and for a move across volumes; the
     /// permission bits follow when the content went to a new file.
     fn take_over(
         &self,

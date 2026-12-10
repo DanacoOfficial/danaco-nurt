@@ -66,14 +66,14 @@ const EFFECT_OK: &str = "ok";
 /// use nurt_contracts::report::ReportStatus;
 /// use nurt_exec::{ExecEnv, Executor};
 /// use nurt_plan::Plan;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopLog, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
 /// let env = ExecEnv::new(
 ///     Arc::new(Registry::load_embedded()?),
 ///     fs.clone(),
-///     Arc::new(NoopJournal::new(fs)),
+///     Arc::new(NoopLog::new(fs)),
 ///     clock,
 ///     Arc::new(TestHost::linux()),
 /// );
@@ -105,7 +105,7 @@ impl Executor {
     /// The statements run in program order. A named result is computed once
     /// and kept as a snapshot for every later reference. Every operation runs
     /// its pipeline: the stages before the effect as a lazy stream, the
-    /// effect stage in a plan and an apply step with one journal transaction,
+    /// effect stage in a plan and an apply step with one log transaction,
     /// the stages after the effect on the records of the effect, and
     /// `verify`, whose failure rolls the committed operation back. With the
     /// request option `preview` an operation stops after the plan of its
@@ -1156,7 +1156,7 @@ impl<'e> Execution<'e> {
                         ErrorCode::RollbackFailed,
                         "the verification failed and the effect could not be rolled back",
                     )
-                    .with_detail("journal", json!(failure.code().as_str()))
+                    .with_detail("trash", json!(failure.code().as_str()))
                 };
                 outcome.status = ReportStatus::Partial;
                 outcome.error = Some(

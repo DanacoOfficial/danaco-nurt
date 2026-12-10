@@ -77,7 +77,7 @@ pub fn stage_spec(manifest: &Manifest, entry: &StageEntry) -> Result<StageSpec> 
             Reversibility::Irreversible,
         )
     } else if entry.writes && entry.network {
-        // The writes are journaled; what the command sends over the network
+        // The writes are recorded; what the command sends over the network
         // cannot be undone.
         (
             Category::Change,

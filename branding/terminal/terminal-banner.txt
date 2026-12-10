@@ -7,7 +7,7 @@ Danaco Nurt start banner, plain ASCII (7 bit). Roles: the left chevron is silver
 +#####+:   +#+:
 ######+    +####+           Command shell and language where every change can be undone
  :+######: :+#####+:
-    :+#####+: :######+:     nurt 0.1.0  -  journal on
+    :+#####+: :######+:     nurt 0.1.0  -  trash on
        +####+    +######
          :+#+   :+#####+    docs  https://www.danaco-group.pl
               +######+
@@ -16,7 +16,7 @@ Danaco Nurt start banner, plain ASCII (7 bit). Roles: the left chevron is silver
            +#+
 
 nurt > find "/home/user/app/build" glob: "*.tmp" |> remove
-  removed 14 files  -  journal entry 42
+  removed 14 files  -  log entry 42
 
 nurt > undo
   restored 14 files from entry 42

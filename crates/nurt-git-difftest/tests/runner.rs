@@ -11,7 +11,7 @@
 
 //! Checks of the test runner with the `git` program: the corpus, the
 //! normalizer, the HTTP and SSH test servers, the output comparison and the
-//! runner with stage implementations that follow or break the journal
+//! runner with stage implementations that follow or break the log
 //! protocol.
 //!
 //! Every test returns without checks when no supported `git` program is on
@@ -154,7 +154,7 @@ command = "git.fetch"
     }
 
     /// Creates the branch named by `create` at `HEAD` with the reflog message
-    /// `message`, through the transaction or, when `journaled` is false, by
+    /// `message`, through the transaction or, when `recorded` is false, by
     /// direct writes.
     struct CreateBranch {
         message: &'static str,

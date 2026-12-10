@@ -30,13 +30,13 @@
 //! of the loop (the argument is an `FSReqCallback`), or as a promise (the
 //! argument is `kUsePromises`).
 //!
-//! # Changes and the journal
+//! # Changes and the log
 //!
 //! Operations that change files go through `nurt-fs` ([`plan`]). With
-//! `NURT_NODE_UNDO=on` and a journal store installed by the host with
-//! [`install_log_store`], each call becomes one journal entry that
+//! `NURT_NODE_UNDO=on` and a log store installed by the host with
+//! [`install_log_store`], each call becomes one log entry that
 //! `nurt undo` reverts. The default is off: the same code runs on `nurt-fs`
-//! without a journal. A journal that is missing or in trouble never refuses
+//! without a log. A log that is missing or in trouble never refuses
 //! an operation.
 //!
 //! # Platforms

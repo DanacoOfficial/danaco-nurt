@@ -11,7 +11,7 @@
 
 //! Helpers of the archive command tests: stages and arguments, archives
 //! built in memory, tar archives with members the archive writer refuses,
-//! and runs of effect stages through the recording journal of the virtual
+//! and runs of effect stages through the recording log of the virtual
 //! file system.
 
 // Every test binary that includes this module uses a different subset of
@@ -265,7 +265,7 @@ pub(crate) fn list_archive(test: &TestContext, args: &BoundArgs) -> Result<Vec<A
         .collect()
 }
 
-/// Targets declared to the journal, in order.
+/// Targets declared to the log, in order.
 pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
     test.log()
         .calls()

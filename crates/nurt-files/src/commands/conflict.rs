@@ -72,7 +72,7 @@ const REFERENCE_SAMPLE: usize = 20;
 /// Value of the `on_conflict` parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum OnConflict {
-    /// Replace the existing entry; the journal keeps it.
+    /// Replace the existing entry; the log keeps it.
     Overwrite,
     /// Keep the existing entry and leave the source as it is.
     Skip,
@@ -798,7 +798,7 @@ pub(crate) struct Step {
     pub(crate) mutations: Vec<Mutation>,
     /// Source of a copy, reported as `from`.
     pub(crate) from: Option<AbsPath>,
-    /// `change` record with the details known in the plan; the journal
+    /// `change` record with the details known in the plan; the log
     /// adds sizes, hashes and the way the previous state was kept.
     pub(crate) detail: Option<Change>,
 }

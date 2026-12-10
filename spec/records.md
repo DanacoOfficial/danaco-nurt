@@ -1189,7 +1189,7 @@ State and limits of the operation log.
 | `bytes_reclaimable` | size | no | Bytes that reclaim for space may release now. |
 | `entries_in_active_sessions` | int | no | Entries that the step and age limits do not expire yet, because their session has not ended. |
 | `session_idle` | duration | no | Time without an operation after which a session has ended. |
-| `limits` | list<object [`JournalLimit`](#journallimit)> | yes | Active limits with their sources. |
+| `limits` | list<object [`LogLimit`](#loglimit)> | yes | Active limits with their sources. |
 | `volume` | path | no | Volume, when one was selected. |
 | `oldest` | instant | no | Time of the oldest entry. |
 | `oldest_id` | int | no | Number of the oldest entry. |
@@ -1859,7 +1859,7 @@ Status of a submodule.
 | `modified` | bool | yes | Tracked content modified. |
 | `untracked` | bool | yes | Untracked content present. |
 
-### JournalLimit
+### LogLimit
 
 Active limit of the trash.
 

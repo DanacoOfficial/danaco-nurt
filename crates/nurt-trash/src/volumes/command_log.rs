@@ -146,7 +146,7 @@ mod tests {
         purgeable_system: None,
     };
 
-    /// The command log in the home directory, in the directory of the journal
+    /// The command log in the home directory, in the directory of the log
     /// of the host system: `.nurt`, and `.nurt.noindex` on macOS.
     fn log_in_home(name: &str) -> String {
         let holder = anchor::trash_dir_name(&NurtTrashConfig::default().dir_name, anchor::HOST_OS);

@@ -12,7 +12,7 @@
 //! Collection of the reasons that make an effect irreversible.
 //!
 //! Reasons come from three places: the `irreversible` field of each change,
-//! the entries reported by commands and the entries recorded by the journal
+//! the entries reported by commands and the entries recorded by the log
 //! for the operation. The report lists each reason once per target; the
 //! field is absent when no reason was collected.
 
@@ -89,7 +89,7 @@ pub fn collect_irreversible(
 
 /// Removes the entry of a reason that gives only a number of targets when the
 /// entries with a path of the same reason already name that many targets: the
-/// target of `erase` is described by the plan as a whole and by the journal
+/// target of `erase` is described by the plan as a whole and by the log
 /// one by one, and the report keeps the description of each target.
 fn drop_covered_totals(entries: &mut Vec<IrreversibleEntry>) {
     let named = |reason: Irreversible, entries: &[IrreversibleEntry]| -> u64 {
@@ -115,7 +115,7 @@ fn drop_covered_totals(entries: &mut Vec<IrreversibleEntry>) {
 /// Whether two entries describe the same effect: the same reason and path,
 /// and either the same description or a description on one of them only. The
 /// entry of a change names the target without a description while the entry
-/// of the journal describes it, so that one target is reported once.
+/// of the log describes it, so that one target is reported once.
 fn same_effect(left: &IrreversibleEntry, right: &IrreversibleEntry) -> bool {
     left.reason == right.reason
         && left.path == right.path

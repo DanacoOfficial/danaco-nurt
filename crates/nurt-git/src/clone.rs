@@ -11,7 +11,7 @@
 
 //! The `git.clone` command.
 //!
-//! The new directory is one journal target of kind `CreateTree`: the
+//! The new directory is one log target of kind `CreateTree`: the
 //! repository, the received pack and the checked out files are written into
 //! it directly, and undo removes the tree as a whole. A failure after the
 //! directory was created rolls the transaction back, which removes it.

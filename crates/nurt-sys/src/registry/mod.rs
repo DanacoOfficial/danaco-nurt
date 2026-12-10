@@ -18,7 +18,7 @@
 //! [`info`](RegistryProvider::info), [`read`](RegistryProvider::read)); every
 //! change goes through [`ProviderWrite`] or the transfer operations
 //! [`copy`](RegistryProvider::copy) and [`rename`](RegistryProvider::rename),
-//! all of which require a transaction scope. Before a change the journal
+//! all of which require a transaction scope. Before a change the log
 //! takes a [`Provider::snapshot`] (or [`RegistryProvider::preserve`] with a
 //! size limit); undo passes the snapshot to [`ProviderWrite::restore`], which
 //! restores type and bytes of values and whole subtrees of keys exactly,
@@ -324,7 +324,7 @@ impl RegistryProvider {
         Ok(self.value_record(&stored, &stored_name, &raw))
     }
 
-    /// Takes a snapshot of a key or value for the journal, keeping at most
+    /// Takes a snapshot of a key or value for the log, keeping at most
     /// `max_bytes` of data (`nurt-trash.max_op_size`).
     ///
     /// A larger state is not kept: the snapshot is `None` and the preimage
@@ -420,7 +420,7 @@ impl RegistryProvider {
     /// Copies a key with its subtree, or a value, to `to` in `to_view`;
     /// missing keys above the destination are created.
     ///
-    /// The journal declares both the destination and the keys it creates
+    /// The log declares both the destination and the keys it creates
     /// through a snapshot of `to` taken before the copy.
     ///
     /// # Errors
@@ -512,7 +512,7 @@ impl RegistryProvider {
 
     /// Moves a key with its subtree, or a value, to `to` in `to_view`: a copy
     /// followed by the removal of the source, within one operation of the
-    /// journal.
+    /// log.
     ///
     /// # Errors
     ///

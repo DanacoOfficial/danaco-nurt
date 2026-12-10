@@ -23,7 +23,7 @@
 //! plan step and change nothing. In the apply step the transfer adds the
 //! received objects to the object store and plans the updates of the
 //! remote-tracking references and `FETCH_HEAD`; these are written together
-//! with the integration in one journal transaction, so one undo restores
+//! with the integration in one log transaction, so one undo restores
 //! the working tree, the index, the references and the state files. The
 //! transfer itself is marked irreversible (`remote_ref_updated`). When the
 //! integration is refused after the transfer, the fetched state is written

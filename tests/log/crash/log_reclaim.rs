@@ -13,11 +13,11 @@
 //!
 //! Each case commits two operations while the initial state is built: a bulk
 //! operation (entry 1) and an overwrite of `data/c` (entry 2). The call
-//! releases journal data with the failpoint registry attached: a whole entry
+//! releases log data with the failpoint registry attached: a whole entry
 //! or the largest item of an entry with the steps of the space service
 //! through `EntryCatalog`, or entries through `trash.purge`. Reclaim never
 //! changes the tree. After a crash at any point and a recovery in a new
-//! journal instance, no entry is left in the reclaim area or expiring, every
+//! log instance, no entry is left in the reclaim area or expiring, every
 //! entry has the blocks of the items it counts, no block is orphaned, and
 //! each entry is either kept with its previous content or released; a call
 //! that returned has released its entries, also after a power loss that
@@ -168,7 +168,7 @@ impl ReclaimCase {
         outcome_of(&result, |_| false)
     }
 
-    /// Protocol point the call passes after it changed the journal.
+    /// Protocol point the call passes after it changed the log.
     fn reclaim_point(self) -> FailPoint {
         match self {
             Self::Partial => FailPoint::ReclaimPartial,
@@ -177,14 +177,14 @@ impl ReclaimCase {
     }
 }
 
-/// Recovers the journal, then completes the releases a crash interrupted.
+/// Recovers the log, then completes the releases a crash interrupted.
 fn recover_and_resume(log: &Log, fs: &CrashFs) -> FsResult<()> {
     recover(log)?;
     resume_reclaims(log, fs)
         .map_err(|error| FsError::new(FsErrorKind::Io, &format!("resume reclaim: {error}"), None))
 }
 
-/// Checks the blocks of the journal and the state of each entry: kept with
+/// Checks the blocks of the log and the state of each entry: kept with
 /// its previous content, released, or either when `released` is `None`.
 fn check_log(
     case: ReclaimCase,

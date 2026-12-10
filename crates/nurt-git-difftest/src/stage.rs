@@ -11,7 +11,7 @@
 
 //! Execution of a command through its stage implementation, the way the
 //! executor runs it: static check, then the read interface, or plan and apply
-//! inside a journal transaction.
+//! inside a log transaction.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -82,7 +82,7 @@ pub struct StageResult {
     pub code: Option<ErrorCode>,
     /// Error message.
     pub message: Option<String>,
-    /// Committed journal operation, when the command changed something.
+    /// Committed log operation, when the command changed something.
     pub committed: Option<OpId>,
     /// Output records, in output order.
     pub records: Vec<Record>,

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/table.rs
-// Responsibility:   Model of the journal coverage table `tables/log-coverage.toml`.
+// Responsibility:   Model of the log coverage table `tables/log-coverage.toml`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Model of the journal coverage table `tables/log-coverage.toml`.
+//! Model of the log coverage table `tables/log-coverage.toml`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ pub(crate) enum Coverage {
     Full,
     /// Part of the effect or part of the cases is not preserved.
     Partial,
-    /// The effect is outside the journal.
+    /// The effect is outside the log.
     #[serde(rename = "none")]
     Uncovered,
     /// The operation changes nothing.

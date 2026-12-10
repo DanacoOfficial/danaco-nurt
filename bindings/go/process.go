@@ -596,7 +596,7 @@ func (p *serverProcess) postCancel(id int64) {
 // The process is reaped only after the reader has reached the end of its
 // output, because Wait closes the pipe. An output that is not a valid
 // message stream means the process cannot be trusted, so it is killed at
-// once; otherwise it gets exitGrace to finish writing its journal.
+// once; otherwise it gets exitGrace to finish writing its log.
 func (p *serverProcess) supervise() {
 	<-p.conn.Done()
 	if err := p.conn.Err(); err != nil && !errors.Is(err, io.EOF) {

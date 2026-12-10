@@ -50,7 +50,7 @@ summary = "Platform file system layer, syntax and test support."
 
 [[layer]]
 name = "library"
-summary = "Reusable services: journal, space, text, documents, code, processes, transports."
+summary = "Reusable services: log, space, text, documents, code, processes, transports."
 
 [[layer]]
 name = "component"
@@ -80,7 +80,7 @@ summary = "Parser, printer, correction, binding, help, language server and scrip
 
 [[area]]
 name = "storage"
-summary = "File system layer, journal of changes and free space."
+summary = "File system layer, log of changes and free space."
 
 [[area]]
 name = "files"
@@ -112,7 +112,7 @@ summary = "Model Context Protocol, tool definitions, conformance, benchmark and 
 layer = "contract"
 area = "runtime"
 shared = true
-summary = "Frozen contracts of the syntax trees, records, errors, stages, report, journal and configuration."
+summary = "Frozen contracts of the syntax trees, records, errors, stages, report, log and configuration."
 deps = []
 
 [crate.nurt-types]
@@ -140,7 +140,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "base"
 area = "storage"
 shared = false
-summary = "Command log: sequence file, index of the operations and errors of the journal files."
+summary = "Command log: sequence file, index of the operations and errors of the log files."
 deps = ["nurt-contracts"]
 
 [crate.nurt-syntax]
@@ -160,7 +160,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "storage"
 shared = false
-summary = "Trash of the journal: protocol, recovery, undo and redo, retention."
+summary = "Trash of the log: protocol, recovery, undo and redo, retention."
 deps = ["nurt-contracts", "nurt-types", "nurt-fs", "nurt-log"]
 
 [crate.nurt-space]

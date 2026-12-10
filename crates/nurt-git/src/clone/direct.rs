@@ -12,8 +12,8 @@
 //! Transaction adapter that writes directly below a directory created by
 //! the same operation.
 //!
-//! The directory of a clone is declared to the journal as one `CreateTree`
-//! target, so the files below it are not journaled one by one. The checkout
+//! The directory of a clone is declared to the log as one `CreateTree`
+//! target, so the files below it are not recorded one by one. The checkout
 //! planner declares and changes every file through the transaction
 //! interface; this adapter accepts those calls and performs them on the file
 //! system, after checking that the path lies below the new directory.
@@ -238,7 +238,7 @@ impl MutationTx for DirectTx {
 
 /// Open file below the new directory, written in place.
 ///
-/// The file is not journaled, so a staged write needs no switch-in step and
+/// The file is not recorded, so a staged write needs no switch-in step and
 /// [`Mutation::CommitStaged`] leaves it as it is.
 struct DirectWriter {
     path: AbsPath,

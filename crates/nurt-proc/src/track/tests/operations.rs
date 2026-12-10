@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::track::tests::operations
-// Responsibility:   Journal operation of the kept previous content and of the detected changes.
+// Responsibility:   Log operation of the kept previous content and of the detected changes.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal operation of the kept previous content and of the detected
+//! Log operation of the kept previous content and of the detected
 //! changes.
 
 use super::support::{Harness, RecordingTx};

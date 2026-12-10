@@ -11,7 +11,7 @@
 
 //! The cycle of one run, executed by a job thread.
 //!
-//! Every run is a job from its start. Its thread opens the journal
+//! Every run is a job from its start. Its thread opens the log
 //! transaction, prepares change detection, starts the program, supervises it
 //! until it ends, records its changes, commits and writes the final record.
 //! The thread alone decides when the run moves to the background: when the
@@ -726,7 +726,7 @@ pub(crate) fn settle_late_requests(table: &JobTable, id: &str, record: &Job) {
 }
 
 fn rolled_back(tx: Box<dyn MutationTx + '_>, error: Error) -> Error {
-    // The journal records why the entry was undone: a run that did not start
+    // The log records why the entry was undone: a run that did not start
     // because its call was cancelled is `cancelled`, not a failed target.
     let reason = if error.code() == ErrorCode::Cancelled {
         RollbackReason::Cancelled

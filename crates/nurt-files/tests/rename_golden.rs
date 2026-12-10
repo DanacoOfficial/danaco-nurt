@@ -120,7 +120,7 @@ fn assert_untouched(test: &TestContext) {
             LogCall::Preserve { .. } | LogCall::Apply { ok: true, .. }
         )
     });
-    assert!(!changed, "the journal recorded a change");
+    assert!(!changed, "the log recorded a change");
 }
 
 fn counter(effect: &Effect, name: &str) -> Option<u64> {

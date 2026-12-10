@@ -13,7 +13,7 @@
 //!
 //! The report of a change records the state before and after of every
 //! target. From it this module derives the programs that restore the state;
-//! the engine keeps them with the number of the journal entry and runs them
+//! the engine keeps them with the number of the log entry and runs them
 //! on `undo`, with the rights of the original operation.
 //!
 //! | Command | Recorded target | Undo |
@@ -28,7 +28,7 @@
 //! | `clock.set` | `clock:time` | irreversible |
 //! | `windows.cim` with `invoke` | `cim:<class>.<method>` | the documented opposite method, otherwise irreversible |
 //!
-//! `network.dns_set` on `/etc/resolv.conf` records the file; the journal
+//! `network.dns_set` on `/etc/resolv.conf` records the file; the log
 //! restores it and no program is needed.
 
 use nurt_contracts::record::Change;

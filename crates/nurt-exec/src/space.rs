@@ -15,14 +15,14 @@
 //! (`size_after` minus `size_before` of a change that creates, modifies or
 //! extends a file) and compares the sum with the space the volume offers to
 //! the account. An effect that does not fit is refused with `E_NO_SPACE`
-//! before the journal transaction opens, so that a full volume does not stop
+//! before the log transaction opens, so that a full volume does not stop
 //! it half way.
 //!
-//! The space that the journal needs to keep the previous content plays no
-//! part here: the journal gives way to the write, and an operation whose
+//! The space that the log needs to keep the previous content plays no
+//! part here: the log gives way to the write, and an operation whose
 //! previous content cannot be kept still runs and is marked irreversible (see
 //! `nurt-space`). Only the write itself can be refused; a lack of space for
-//! the journal is never a reason to refuse or to stop an operation.
+//! the log is never a reason to refuse or to stop an operation.
 //!
 //! A rename that crosses volumes (`move` between volumes copies the content
 //! and removes the source) adds its `size_after` to the destination volume.

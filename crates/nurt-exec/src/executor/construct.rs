@@ -12,7 +12,7 @@
 //! Execution of the control constructs: conditions, loops, `steps` and
 //! functions.
 //!
-//! A construct that changes the world is one journal entry. The executor
+//! A construct that changes the world is one log entry. The executor
 //! opens one transaction for it, every effect of its parts is applied in that
 //! transaction, and one commit closes it. A failure of any part rolls the
 //! transaction back, so the state after equals the state before, except for
@@ -146,7 +146,7 @@ impl<'e> Execution<'e> {
     }
 
     /// Runs a pipeline that starts with a call of a function at the top of
-    /// the program: the call is one operation, one journal entry.
+    /// the program: the call is one operation, one log entry.
     pub(super) fn call_operation(&self, operation: &'e OperationPlan) -> OperationOutcome {
         let program = bound_pipeline(&operation.pipeline);
         let name = operation
@@ -172,7 +172,7 @@ impl<'e> Execution<'e> {
     }
 
     /// Runs a `let` whose pipeline starts with a call of a function. A call
-    /// that changes the world is one journal entry, like any construct;
+    /// that changes the world is one log entry, like any construct;
     /// `None` when it failed, with the failure in the outcome.
     pub(super) fn call_let(&self, binding: &'e LetPlan, outcome: &mut Outcome) -> Option<Value> {
         let changes = binding.pipeline.effect != nurt_contracts::kinds::EffectKind::Read;
@@ -226,7 +226,7 @@ impl<'e> Execution<'e> {
         }
     }
 
-    /// Runs `body` as one journal entry when it changes the world and as a
+    /// Runs `body` as one log entry when it changes the world and as a
     /// plain run when it only reads, previews or already is part of an entry.
     fn entry(
         &self,
@@ -1159,7 +1159,7 @@ impl<'e> Execution<'e> {
     /// it succeeded, failed, was cancelled or called `exit`, in an execution
     /// that is not cancelled; a cleanup of `on_signal` runs only when the
     /// program was ended by that signal. Each cleanup is an entry of the
-    /// journal of its own, so the failure of the program, already rolled
+    /// log of its own, so the failure of the program, already rolled
     /// back, does not undo it, and its failure does not replace the error of
     /// the program.
     pub(super) fn run_cleanups(&self, outcome: &mut Outcome) {
@@ -1951,7 +1951,7 @@ fn irreversible_part(command: &str) -> IrreversibleEntry {
     entry
 }
 
-/// Whether the effect of an operation holds a committed journal entry.
+/// Whether the effect of an operation holds a committed log entry.
 fn handle_op(effect: &Option<EffectReport>) -> bool {
     effect
         .as_ref()
@@ -2107,7 +2107,7 @@ fn construct_rolled_back(
     error.with_cause(cause)
 }
 
-/// The bound pipeline of a planned one, as the journal records it.
+/// The bound pipeline of a planned one, as the log records it.
 fn bound_pipeline(pipeline: &PipelinePlan) -> BoundStatement {
     use nurt_contracts::bound::{BoundHead, BoundPipeline, BoundRef};
     let mut stages: Vec<_> = pipeline

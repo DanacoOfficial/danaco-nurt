@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-space::reclaim
-// Responsibility:   Reclaim of journal entries.
+// Responsibility:   Reclaim of log entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, rayon
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Reclaim of journal entries.
+//! Reclaim of log entries.
 //!
 //! An entry is released in three steps: it is marked expiring, its directory
 //! is renamed into the reclaim area in one operation, and the moved tree is
-//! removed bottom-up without following links. The journal then writes the
+//! removed bottom-up without following links. The log then writes the
 //! tombstone. A crash at any step leaves an entry that recovery completes from
 //! the reclaim area.
 //!
@@ -48,7 +48,7 @@ const SSD_WORKERS: usize = 8;
 /// Removal workers on rotational media.
 const HDD_WORKERS: usize = 2;
 
-/// Operation number of scopes that belong to no journal entry (calibration).
+/// Operation number of scopes that belong to no log entry (calibration).
 /// Entry numbers start at 1.
 const MAINTENANCE_OP: OpId = OpId(0);
 
@@ -61,7 +61,7 @@ pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
     TxScope::new_for_log(op, ScopePurpose::Reclaim)
 }
 
-/// Scope of journal maintenance that belongs to no entry.
+/// Scope of log maintenance that belongs to no entry.
 #[allow(
     clippy::disallowed_methods,
     reason = "calibration writes in the trash directory and needs a maintenance scope"
@@ -407,7 +407,7 @@ impl Reclaimer<'_> {
 
 #[cfg(test)]
 pub(crate) mod testing {
-    //! Journal catalog over a test volume.
+    //! Log catalog over a test volume.
 
     use std::collections::BTreeMap;
     use std::sync::Mutex;
@@ -555,7 +555,7 @@ pub(crate) mod testing {
 
         fn entries(&self, _volume: &VolumeId) -> Result<Vec<EntrySummary>> {
             if *self.fail_listing.lock().expect("flag") {
-                return Err(Error::new(ErrorCode::Io, "journal index cannot be read"));
+                return Err(Error::new(ErrorCode::Io, "log index cannot be read"));
             }
             Ok(self
                 .entries

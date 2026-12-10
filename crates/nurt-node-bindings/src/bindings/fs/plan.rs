@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/src/bindings/fs/plan.rs
-// Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt journal.
+// Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt log.
 // Dependencies:     std, nurt_contracts, nurt_fs, crate::bindings::fs::{errmap, fdio}
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -14,23 +14,23 @@
 //! Every function of the binding that changes a file (`writeFile`, `mkdir`,
 //! `rename`, `unlink`, `copyFile`, `symlink`, `chmod`, `truncate`, `cp` and
 //! the others) describes the change as a list of [`Step`] values and hands it
-//! to [`execute`]. The list is the unit of one journal entry.
+//! to [`execute`]. The list is the unit of one log entry.
 //!
-//! * With `NURT_NODE_UNDO=on` and a journal store installed with
+//! * With `NURT_NODE_UNDO=on` and a log store installed with
 //!   [`install_log_store`], the steps become one transaction of the
-//!   journal: the previous state of every target is kept, the changes are
+//!   log: the previous state of every target is kept, the changes are
 //!   applied by `nurt-fs` and the entry is committed, so `nurt undo` can
 //!   revert the call.
 //! * Otherwise (the default) the steps run directly on `nurt-fs`, without a
-//!   journal.
+//!   log.
 //!
-//! A journal never refuses an operation. When the journal is requested but
-//! no store was installed, or the journal reports a failure of its own before
+//! A log never refuses an operation. When the log is requested but
+//! no store was installed, or the log reports a failure of its own before
 //! the first change, the steps run directly.
 //!
 //! A change through an open descriptor (`fs.open` for writing followed by
 //! `fs.write` and `fs.close`) cannot be described before it happens. The
-//! journal keeps such a file as a target written outside the file system
+//! log keeps such a file as a target written outside the file system
 //! layer: [`begin_open_write`] preserves the previous content when the file
 //! is opened and [`finish_open_write`] records the result when the
 //! descriptor is closed. The host calls [`finish_all_open_writes`] before the
@@ -65,23 +65,23 @@ use super::errmap::{contract_errno, fs_errno, is_log_failure, named};
 use super::fdio::{self, flags};
 use crate::uv;
 
-/// Name of the variable that turns the journal on for the file system
-/// binding: `on` (or `1`, `true`, `yes`) records every change in the journal.
+/// Name of the variable that turns the log on for the file system
+/// binding: `on` (or `1`, `true`, `yes`) records every change in the log.
 pub const LOG_VARIABLE: &str = "NURT_NODE_UNDO";
 
-/// Command name under which the entries of the binding appear in the journal.
+/// Command name under which the entries of the binding appear in the log.
 pub const LOG_COMMAND: &str = "node";
 
-/// State of the journal as the binding sees it.
+/// State of the log as the binding sees it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum LogState {
-    /// The journal is not requested: changes run directly on `nurt-fs`.
+    /// The log is not requested: changes run directly on `nurt-fs`.
     Off,
-    /// The journal is requested and a store is installed: changes are
+    /// The log is requested and a store is installed: changes are
     /// recorded.
     Active,
-    /// The journal is requested but the host installed no store: changes run
-    /// directly, as the invariant that a missing journal never refuses an
+    /// The log is requested but the host installed no store: changes run
+    /// directly, as the invariant that a missing log never refuses an
     /// operation demands.
     Unavailable,
 }
@@ -89,7 +89,7 @@ pub enum LogState {
 static STORE: OnceLock<&'static dyn LogStore> = OnceLock::new();
 static OVERRIDE: AtomicU8 = AtomicU8::new(0);
 
-/// Installs the journal store of the process. Returns `false` when a store was
+/// Installs the log store of the process. Returns `false` when a store was
 /// installed before; the first store stays.
 ///
 /// The store lives as long as the process: the binding keeps transactions of
@@ -101,7 +101,7 @@ pub fn install_log_store(store: Arc<dyn LogStore>) -> bool {
 }
 
 /// Overrides the value of `NURT_NODE_UNDO`: `Some(true)` requests the
-/// journal, `Some(false)` turns it off, `None` returns to the variable.
+/// log, `Some(false)` turns it off, `None` returns to the variable.
 pub fn override_log_request(request: Option<bool>) {
     let value = match request {
         None => 0,
@@ -111,7 +111,7 @@ pub fn override_log_request(request: Option<bool>) {
     OVERRIDE.store(value, Ordering::SeqCst);
 }
 
-/// `true` for the values of `NURT_NODE_UNDO` that request the journal.
+/// `true` for the values of `NURT_NODE_UNDO` that request the log.
 pub fn parse_log_request(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
@@ -128,7 +128,7 @@ fn log_requested() -> bool {
     }
 }
 
-/// State of the journal for the next change.
+/// State of the log for the next change.
 pub fn log_state() -> LogState {
     if !log_requested() {
         LogState::Off
@@ -816,10 +816,10 @@ fn open_writes() -> &'static OpenWrites {
     TABLE.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
-/// Starts the journal entry of a file that is about to be opened for
+/// Starts the log entry of a file that is about to be opened for
 /// writing: the previous content is preserved as for a target written
-/// outside the file system layer. Returns `None` when no journal is active,
-/// when the flags do not change the file, or when the journal cannot take the
+/// outside the file system layer. Returns `None` when no log is active,
+/// when the flags do not change the file, or when the log cannot take the
 /// entry; the open then proceeds without a record.
 pub fn begin_open_write(path: &Path, open_flags: i32) -> Option<PendingWrite> {
     if !fdio::flags_change_file(open_flags) {

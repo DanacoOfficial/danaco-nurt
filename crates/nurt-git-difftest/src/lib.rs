@@ -14,7 +14,7 @@
 //! Each scenario prepares a repository, runs the same operation with the
 //! `git` program on one copy and with the Nurt command on another copy, and
 //! compares the normalized repository state. The Nurt operation is then
-//! undone through the journal and the copy is compared with the initial
+//! undone through the log and the copy is compared with the initial
 //! state; `git fsck --strict` checks both copies. The `git` program is used
 //! only by these tests; scenarios are skipped when it is not on the search
 //! path.
@@ -25,7 +25,7 @@
 //! | [`corpus`] | deterministic corpus of test repositories |
 //! | [`normalize`] | normalized repository state read with `git` |
 //! | [`compare`] | differences between states |
-//! | [`journal`] | recording journal with undo and write audit |
+//! | [`log`] | recording log with undo and write audit |
 //! | [`bind`] | parameter binding against `catalog/git.toml` and the test host |
 //! | [`stage`] | execution of a stage implementation |
 //! | [`runner`] | the whole scenario and the summary of a run |

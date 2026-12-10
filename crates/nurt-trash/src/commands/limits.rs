@@ -45,7 +45,7 @@ pub(super) struct LimitsArgs {
     age: Option<AgeLimit>,
     size: Option<SizeLimit>,
     scope: Scope,
-    /// Path on the volume; `None` selects every journal volume.
+    /// Path on the volume; `None` selects every log volume.
     volume: Option<String>,
 }
 

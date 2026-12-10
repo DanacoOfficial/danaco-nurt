@@ -37,7 +37,7 @@
 //! # File system and platforms
 //!
 //! Every read goes through the trait [`ResolverFs`]. [`StdFs`] implements it
-//! on `std::fs` (read-only, so the journal of Nurt is not involved);
+//! on `std::fs` (read-only, so the log of Nurt is not involved);
 //! [`MemoryFs`] implements it in memory for tests. [`PathStyle`] carries the
 //! path conventions (POSIX, macOS, Windows with drive letters, UNC roots and
 //! case folding) as a value, so one build resolves paths of any platform.

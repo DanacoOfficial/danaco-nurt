@@ -192,7 +192,7 @@ fn sources_with_the_same_name_cannot_share_a_destination() {
 }
 
 // The virtual file system needs a transaction scope to create a hard
-// link; no journal takes part in this test.
+// link; no log takes part in this test.
 #[allow(clippy::disallowed_methods)]
 #[test]
 fn another_hard_link_of_the_source_is_not_a_destination() {

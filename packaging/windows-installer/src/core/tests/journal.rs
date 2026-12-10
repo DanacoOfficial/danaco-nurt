@@ -95,7 +95,7 @@ fn interpreter_entries_round_trip_through_lines() {
 
 #[test]
 fn options_of_an_earlier_journal_get_the_defaults_of_the_new_choices() {
-    let line = "{\"n\":0,\"t\":\"2026-11-30T00:00:00Z\",\"op\":\"begin\",\"format\":\"nurt-setup-journal/1\",\"version\":\"0.1.5\",\"target\":\"x86_64-pc-windows-msvc\",\"bin\":\"C:\\\\N\\\\bin\",\"root\":\"C:\\\\N\",\"options\":{\"scope\":\"user\",\"path\":true}}";
+    let line = "{\"n\":0,\"t\":\"2026-11-30T00:00:00Z\",\"op\":\"begin\",\"format\":\"nurt-setup-log/1\",\"version\":\"0.1.5\",\"target\":\"x86_64-pc-windows-msvc\",\"bin\":\"C:\\\\N\\\\bin\",\"root\":\"C:\\\\N\",\"options\":{\"scope\":\"user\",\"path\":true}}";
     let options = match serde_json::from_str::<Record>(line)
         .ok()
         .map(|record| record.entry)

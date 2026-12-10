@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-service/tests/support/mod.rs
-// Responsibility:   Test doubles for the service host: a virtual clock, mock modules and an independent client that applies the liveness rule of the journal.
+// Responsibility:   Test doubles for the service host: a virtual clock, mock modules and an independent client that applies the liveness rule of the log.
 // Dependencies:     nurt_contracts, serde_json, tempfile
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles for the service host: a virtual clock, mock modules and an
-//! independent client that applies the liveness rule of the journal.
+//! independent client that applies the liveness rule of the log.
 
 pub(crate) mod clock;
 pub(crate) mod log_liveness_client;

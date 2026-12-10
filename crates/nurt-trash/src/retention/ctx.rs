@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::retention::ctx
-// Responsibility:   Retention over the shared context of the journal store.
+// Responsibility:   Retention over the shared context of the log store.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Retention over the shared context of the journal store.
+//! Retention over the shared context of the log store.
 //!
-//! [`CtxStore`] gives retention access to the journal directories and the
+//! [`CtxStore`] gives retention access to the log directories and the
 //! state directory of the account through the layout and file formats of the
 //! store. An entry moved to the reclaim area carries the reason of its expiry
 //! in the file [`EXPIRY_FILE`], written into the entry directory before the
@@ -59,7 +59,7 @@ const DIR_MODE: u32 = 0o700;
 /// Kind of the entry that records a change of the user configuration file.
 const LIMITS_KIND: &str = "trash.limits";
 
-/// Catalog and correction revision recorded for the program of a journal
+/// Catalog and correction revision recorded for the program of a log
 /// maintenance entry, which is not bound from a catalog.
 const NO_REVISION: &str = "";
 
@@ -74,7 +74,7 @@ const MAINTENANCE_OP: OpId = OpId(0);
 /// `nurt-log.count_undo_as_op`.
 const UNDO_KINDS: [&str; 2] = ["undo", "redo"];
 
-/// Journal store context seen through [`RetentionStore`].
+/// Log store context seen through [`RetentionStore`].
 pub(crate) struct CtxStore<'a>(pub(crate) &'a LogCtx);
 
 impl CtxStore<'_> {
@@ -106,7 +106,7 @@ impl CtxStore<'_> {
         }
         Err(Error::new(
             ErrorCode::NotFound,
-            format!("the volume {volume} has no active journal"),
+            format!("the volume {volume} has no active log"),
         ))
     }
 
@@ -142,7 +142,7 @@ impl CtxStore<'_> {
         })
     }
 
-    /// Pins of a journal directory and whether its pin file is damaged. The
+    /// Pins of a log directory and whether its pin file is damaged. The
     /// pins of a damaged file are unknown, so the caller keeps every entry.
     fn pins(&self, layout: &TrashLayout) -> Result<(PinSet, bool)> {
         match manifest::read_bytes(self.fs(), &layout.pins()?) {
@@ -298,7 +298,7 @@ impl CtxStore<'_> {
 
 /// Decides which entries were rolled back before their commit.
 ///
-/// Such an entry is not an operation of the journal: `history` does not list
+/// Such an entry is not an operation of the log: `history` does not list
 /// it, `log.status` does not count it, its removal writes no tombstone and
 /// expiry does not report it. The decision is the same for every caller. An
 /// entry in the state `undone` was rolled back before the commit exactly when
@@ -312,7 +312,7 @@ pub(crate) struct Commits<'a> {
 }
 
 impl<'a> Commits<'a> {
-    /// Decision source for the journal of `ctx`.
+    /// Decision source for the log of `ctx`.
     pub(crate) fn new(ctx: &'a LogCtx) -> Self {
         Self {
             ctx,
@@ -853,7 +853,7 @@ mod tests {
     /// Volume of the home directory, which also holds the state directory.
     const HOME: &str = "/home";
     const HOME_CAPACITY: u64 = 500 * GIB;
-    /// Second volume with a journal.
+    /// Second volume with a log.
     const DATA: &str = "/mnt/data";
     const DATA_CAPACITY: u64 = 100 * GIB;
     const STATE_DIR: &str = "/home/user/.local/state/nurt";
@@ -899,7 +899,7 @@ mod tests {
         LimitsScope::Session(SessionId("s1".to_owned()))
     }
 
-    /// Journal directories of both volumes, always active.
+    /// Log directories of both volumes, always active.
     struct Logs(Vec<AbsPath>);
 
     impl VolumeTrashes for Logs {
@@ -920,7 +920,7 @@ mod tests {
 
     /// In-memory file system with the volumes `/`, `/home` (500 GiB) and
     /// `/mnt/data` (100 GiB), a virtual clock and the user configuration
-    /// layer `{ journal: <settings> }`.
+    /// layer `{ log: <settings> }`.
     struct Env {
         fs: Arc<MemFs>,
         clock: Arc<VirtualClock>,
@@ -1126,7 +1126,7 @@ mod tests {
         }
     }
 
-    /// Account that shares the journal of `HOME` with the one under test.
+    /// Account that shares the log of `HOME` with the one under test.
     const OTHER_ACCOUNT: &str = "/srv/other/.local/state/nurt";
 
     /// Identifier of the account whose state directory is `dir`, as
@@ -1299,7 +1299,7 @@ mod tests {
         );
     }
 
-    /// Creates the empty lock file of entry `op` in the journal of `HOME`.
+    /// Creates the empty lock file of entry `op` in the log of `HOME`.
     fn seed_lock(env: &Env, op: u64) -> AbsPath {
         let path = trash_of(HOME).entry_lock(OpId(op)).unwrap();
         env.fs.seed_file(&path, b"").unwrap();
@@ -1325,7 +1325,7 @@ mod tests {
             assert!(!env.exists(path), "{path} is an orphan");
         }
         for path in live.iter().chain([&log_lock]) {
-            assert!(env.exists(path), "{path} belongs to the journal");
+            assert!(env.exists(path), "{path} belongs to the log");
         }
     }
 

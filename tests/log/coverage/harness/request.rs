@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/harness/request.rs
-// Responsibility:   Builders of journal requests with the values the suites share.
+// Responsibility:   Builders of log requests with the values the suites share.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Builders of journal requests with the values the suites share.
+//! Builders of log requests with the values the suites share.
 
 use nurt_contracts::ast::AST_VERSION;
 use nurt_contracts::bound::{BOUND_VERSION, BoundDocument};
@@ -24,7 +24,7 @@ pub(crate) const SESSION: &str = "session-a";
 /// Second session, for tests of entries of other sessions.
 pub(crate) const OTHER_SESSION: &str = "session-b";
 
-/// Bound program with one stage named after the command; the journal stores
+/// Bound program with one stage named after the command; the log stores
 /// it verbatim and hashes it.
 pub(crate) fn program(command: &str) -> BoundDocument {
     let document = json!({

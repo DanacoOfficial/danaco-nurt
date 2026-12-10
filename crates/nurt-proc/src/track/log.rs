@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::track::log
-// Responsibility:   Recording of detected changes in the operation journal and their change records.
+// Responsibility:   Recording of detected changes in the operation log and their change records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Recording of detected changes in the operation journal and their change
+//! Recording of detected changes in the operation log and their change
 //! records.
 
 use std::collections::{HashMap, HashSet};
@@ -32,8 +32,8 @@ const STORE_CREATED: &str = "created";
 /// Store name of a change without kept content.
 const STORE_NONE: &str = "none";
 
-/// The journal changes without the created entries inside a directory that
-/// the same run created: the journal records the directory as one target, and
+/// The log changes without the created entries inside a directory that
+/// the same run created: the log records the directory as one target, and
 /// undo removes it together with its content.
 fn without_created_descendants(externals: Vec<ExternalChange>) -> Vec<ExternalChange> {
     let created: HashSet<PathBuf> = externals
@@ -75,8 +75,8 @@ impl Recorder<'_> {
             .flatten()
     }
 
-    /// The change to report to the journal. A change of a disposable path
-    /// whose previous content was not kept is left out: the journal would
+    /// The change to report to the log. A change of a disposable path
+    /// whose previous content was not kept is left out: the log would
     /// mark it irreversible, and nobody wants that content back. Its change
     /// record stays in the report.
     fn external(&self, path: &Path, kind: ExternalChangeKind) -> Option<ExternalChange> {
@@ -91,7 +91,7 @@ impl Recorder<'_> {
         })
     }
 
-    /// Journal changes of one detected change. A file renamed without kept
+    /// Log changes of one detected change. A file renamed without kept
     /// content of its source reports only the deletion: undo must not remove
     /// the new path when it cannot bring back the old one. A renamed
     /// directory is always reported as created; its files are reported
@@ -140,7 +140,7 @@ impl Recorder<'_> {
         if detected.is_empty() {
             return Ok(Vec::new());
         }
-        // The changes of disposable paths are not reported to the journal,
+        // The changes of disposable paths are not reported to the log,
         // but their change records stay in the report.
         let applied = if externals.is_empty() {
             Vec::new()

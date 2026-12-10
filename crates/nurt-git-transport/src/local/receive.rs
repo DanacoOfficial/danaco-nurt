@@ -19,7 +19,7 @@
 //! `receive.denyNonFastForwards`, `receive.denyDeletes` and
 //! `receive.hideRefs`, runs the `pre-receive`, `update` and `post-receive`
 //! hooks through a [`HookRunner`] and updates the references through an
-//! [`UpdateSink`], which records them in the journal. The service speaks
+//! [`UpdateSink`], which records them in the log. The service speaks
 //! protocol version 0 on byte streams ([`ReceivePack::advertise`],
 //! [`ReceivePack::serve`]), so it also serves the smart HTTP and SSH test
 //! servers; [`connect`] wraps it in a client transport without threads.
@@ -141,14 +141,14 @@ pub trait UpdateSink {
     ///
     /// # Errors
     ///
-    /// Returns the journal error; the commands are then reported as failed.
+    /// Returns the log error; the commands are then reported as failed.
     fn apply(&mut self, plan: &FilePlan, accepted: &[RefCommand]) -> Result<()>;
 
     /// Records that objects were added to the object store at `git_dir`.
     fn objects_written(&mut self, git_dir: &Path);
 }
 
-/// Sink that applies the changes in a journal transaction.
+/// Sink that applies the changes in a log transaction.
 pub struct TxSink<'t> {
     tx: &'t mut dyn MutationTx,
 }
@@ -200,7 +200,7 @@ pub struct ReceiveSummary {
     pub hooks_skipped: bool,
     /// Messages sent to the client, one entry per line.
     pub messages: Vec<String>,
-    /// Error of the journal when the accepted changes could not be applied.
+    /// Error of the log when the accepted changes could not be applied.
     pub update_error: Option<Error>,
 }
 
@@ -321,7 +321,7 @@ impl ReceivePack {
     ///
     /// Fails with `E_GIT_PROTOCOL` when the request is malformed and with
     /// `E_IO` when the output cannot be written. Rejected commands and a
-    /// failed journal update are reported in the summary and to the client.
+    /// failed log update are reported in the summary and to the client.
     pub fn serve(
         &mut self,
         input: &mut dyn Read,

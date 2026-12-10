@@ -19,7 +19,7 @@
 //!
 //! An effect stage observes every target in the plan step ([`observe`]),
 //! checks `if_match` against the observation ([`check_if_match`]) and
-//! declares the target with [`Observed::expectation`]; the journal repeats the
+//! declares the target with [`Observed::expectation`]; the log repeats the
 //! check atomically with the change and fails with `E_STALE` when the target
 //! changed in between.
 
@@ -121,7 +121,7 @@ impl Observed {
         }
     }
 
-    /// State the journal checks immediately before the change:
+    /// State the log checks immediately before the change:
     /// [`Expect::Absent`] for a missing target, otherwise
     /// [`Expect::Etag`] with the observed tag.
     #[must_use]
@@ -134,7 +134,7 @@ impl Observed {
 }
 
 /// Observes a target without following a link in its last component, as the
-/// journal does when it checks [`Expect::Etag`].
+/// log does when it checks [`Expect::Etag`].
 ///
 /// # Errors
 ///

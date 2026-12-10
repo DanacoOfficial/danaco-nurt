@@ -16,7 +16,7 @@
 //! cancellation and by the time limit of the program, so it never holds a
 //! cancelled program for longer than the clock needs to observe the signal.
 //!
-//! The command has no effect on the world: it opens no journal operation and
+//! The command has no effect on the world: it opens no log operation and
 //! reports no changes. The time spent waiting is reported as a progress event.
 
 use std::time::Duration;

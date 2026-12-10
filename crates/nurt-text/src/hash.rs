@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-text::hash
-// Responsibility:   Incremental content digests and the SHA-256 content hash of the entity tags and the journal.
+// Responsibility:   Incremental content digests and the SHA-256 content hash of the entity tags and the log.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
@@ -14,7 +14,7 @@
 //! [`Hasher`] computes a digest incrementally, so content of any size is
 //! hashed in fixed memory. [`content_hash`] and [`content_hash_reader`]
 //! compute the SHA-256 [`ContentHash`] carried by entity tags and by the
-//! journal.
+//! log.
 
 use std::fmt;
 use std::io::{self, Read, Write};

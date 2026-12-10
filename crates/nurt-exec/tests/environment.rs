@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-exec/tests/environment.rs
-// Responsibility:   Environments of an execution: without a journal and with extensions of the stage contexts.
+// Responsibility:   Environments of an execution: without a log and with extensions of the stage contexts.
 // Dependencies:     common, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Environments of an execution: without a journal and with extensions of
+//! Environments of an execution: without a log and with extensions of
 //! the stage contexts.
 
 #![allow(

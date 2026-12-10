@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::recovery
-// Responsibility:   Recovery of the journal entries that a crash interrupted, so that each ends fully applied or fully reverted.
+// Responsibility:   Recovery of the log entries that a crash interrupted, so that each ends fully applied or fully reverted.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -16,7 +16,7 @@
 //! fully reverted, and previous content is never discarded.
 //!
 //! Interrupted entries are found through the markers in `pending/`; the cost
-//! grows with the number of non-terminal entries, not with the journal size.
+//! grows with the number of non-terminal entries, not with the log size.
 //! An entry is touched only under its lock; a held lock means a live
 //! transaction. When the markers cannot be listed, every entry is scanned,
 //! reading only state files; that scan completes rollbacks and leaves
@@ -303,7 +303,7 @@ const MAX_WORKERS: usize = 8;
 const REMOVE_WORKERS: usize = 1;
 /// Permission bits of the directory of displaced content.
 const DISPLACED_MODE: u32 = 0o700;
-/// Permission bits of a journal directory created again by recovery.
+/// Permission bits of a log directory created again by recovery.
 const TRASH_DIR_MODE: u32 = 0o700;
 /// Buffer size for hashing the kept prefix of an appended file.
 const HASH_BUFFER: usize = 64 * 1024;
@@ -314,7 +314,7 @@ const UNDO_COMMANDS: [&str; 2] = ["undo", "redo"];
 /// listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FullScan {
-    /// Journal directory.
+    /// Log directory.
     pub(crate) log: AbsPath,
     /// Entries whose state was read.
     pub(crate) entries: u64,
@@ -326,7 +326,7 @@ pub(crate) struct FullScan {
 /// part.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct RecoveryOutcome {
-    /// Result in the form of the journal interface.
+    /// Result in the form of the log interface.
     pub(crate) report: RecoveryReport,
     /// Parts of multi-volume entries completed to `committed`.
     pub(crate) rolled_forward: Vec<OpId>,
@@ -346,7 +346,7 @@ pub(crate) struct RecoveryOutcome {
     pub(crate) unresolved: Vec<OpId>,
     /// Entries left non-terminal after an error; retried by the next pass.
     pub(crate) deferred: Vec<(OpId, String)>,
-    /// Journal directories with an unknown format version, left untouched.
+    /// Log directories with an unknown format version, left untouched.
     pub(crate) foreign: Vec<AbsPath>,
     /// Full scans made.
     pub(crate) full_scans: Vec<FullScan>,
@@ -450,14 +450,14 @@ enum EntryResult {
     Unresolved,
 }
 
-/// Completes or reverts the interrupted entries of all active journals.
+/// Completes or reverts the interrupted entries of all active logs.
 ///
 /// Expiry of overdue entries and completion of reclaims are made by the
 /// retention module and are not part of this pass.
 ///
 /// # Errors
 ///
-/// Fails with `E_IO` when a journal directory cannot be read and when the
+/// Fails with `E_IO` when a log directory cannot be read and when the
 /// pass was interrupted. It also fails when an entry could not be recovered.
 /// Such an entry stays non-terminal, is listed in the details and is retried
 /// by the next pass.
@@ -541,7 +541,7 @@ fn fault_error(fault: Fault) -> Error {
         Fault::Fs(error) => error.into(),
         Fault::Halt => Error::new(
             ErrorCode::Io,
-            "journal recovery was interrupted; it resumes at the next start",
+            "log recovery was interrupted; it resumes at the next start",
         ),
     }
 }
@@ -622,8 +622,8 @@ fn recover_volume(
     Ok(outcome)
 }
 
-/// Whether the journal directory has a format this implementation writes;
-/// a journal without a version file is taken as current.
+/// Whether the log directory has a format this implementation writes;
+/// a log without a version file is taken as current.
 fn version_supported(fs: &dyn Fs, log: &TrashLayout) -> std::result::Result<bool, Fault> {
     match manifest::read_bytes(fs, &log.version()?) {
         Ok(bytes) => Ok(String::from_utf8_lossy(&bytes).trim() == layout::VERSION_TEXT),
@@ -720,7 +720,7 @@ fn recover_entry(
 
 /// Takes the lock of an entry; `None` when a live transaction holds it.
 ///
-/// A crash can leave a journal whose lock directory never became durable
+/// A crash can leave a log whose lock directory never became durable
 /// while its marker did; the directory is then created again, so that the
 /// entry is decided instead of being retried forever.
 fn lock_entry(
@@ -1604,7 +1604,7 @@ enum PartState {
     Unknown,
 }
 
-/// Whether the part of operation `op` in `journal` was committed. Entries
+/// Whether the part of operation `op` in `log` was committed. Entries
 /// undone after their commit (the state file says so; files of an explicit
 /// undo written before that word existed name the cause `undo`) were
 /// committed before; entries undone by a rollback were not.
@@ -1689,7 +1689,7 @@ fn read_fault(error: ReadError) -> Fault {
     match error {
         ReadError::Fs(error) => error.into(),
         ReadError::Format(error) => {
-            FsError::new(FsErrorKind::Io, &format!("journal_format: {error}"), None).into()
+            FsError::new(FsErrorKind::Io, &format!("trash_format: {error}"), None).into()
         }
     }
 }
@@ -2504,7 +2504,7 @@ mod pass_tests {
         }
     }
 
-    /// Two volumes `/a` and `/b`, each with a journal in `nurt.trash`;
+    /// Two volumes `/a` and `/b`, each with a log in `nurt.trash`;
     /// the account state lives in `/a/state`.
     struct World {
         fs: Arc<MemFs>,
@@ -3295,7 +3295,7 @@ mod pass_tests {
         assert_eq!(world.state(0, 1).state, EntryState::Committed);
     }
 
-    /// Entry 1 moving `/a/f` and `/b/g` into the journals of their volumes.
+    /// Entry 1 moving `/a/f` and `/b/g` into the logs of their volumes.
     fn two_volume_entry(world: &World, states: [StateRecord; 2]) {
         world.fs.seed_file(&abs("/a/f"), OLD).unwrap();
         world.fs.seed_file(&abs("/b/g"), OLD).unwrap();

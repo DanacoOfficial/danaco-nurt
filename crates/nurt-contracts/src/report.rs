@@ -19,9 +19,9 @@
 //!
 //! The report never says whether, until when or how an operation can be
 //! undone. It carries the operation number ([`Report::op`]) and nothing else
-//! about the journal: no journal state, no expiry, no countdown. The field
+//! about the log: no log state, no expiry, no countdown. The field
 //! [`Report::irreversible`] is present only when an effect is irreversible;
-//! its absence carries no information about undo. The state of journal
+//! its absence carries no information about undo. The state of log
 //! entries is shown only by an explicit `history` query.
 //!
 //! The JSON form is described by the published schema
@@ -55,7 +55,7 @@ use crate::value::{Bytes, Record, RecordKind};
 pub use crate::record::{Change, ChangeAction, Hunk};
 
 /// Note of a change whose target is a directory. The report reads it for the
-/// kind of an entry that the journal did not describe, as in a preview or in
+/// kind of an entry that the log did not describe, as in a preview or in
 /// the restoring of an undo.
 pub const FLAG_DIRECTORY: &str = "directory";
 /// Prefix of the note with the number of files held by a directory.

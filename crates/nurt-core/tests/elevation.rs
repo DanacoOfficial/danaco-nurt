@@ -222,7 +222,7 @@ fn setup(
     })
 }
 
-/// Like [`setup`], with the journal of the account passed through `wrap`.
+/// Like [`setup`], with the log of the account passed through `wrap`.
 fn setup_with(
     host: TestHost,
     administrator: bool,
@@ -725,7 +725,7 @@ mod fake_programs {
         assert_eq!(request["options"]["privilege"], json!("elevated"));
         assert_eq!(envelope["nurt_elevated"], json!("nurt-elevated/1"));
         // The account has a state directory, so the elevated process is told
-        // whose journal to write and which backend started it.
+        // whose log to write and which backend started it.
         let owner = &envelope["owner"];
         assert_eq!(owner["backend"], json!("sudo"));
         assert!(owner["state_dir"].as_str().unwrap().ends_with("state"));
@@ -746,7 +746,7 @@ mod fake_programs {
         assert_eq!(envelope["request"]["options"]["as_user"], json!("deploy"));
         assert!(
             envelope.get("owner").is_none(),
-            "an account that is switched to keeps its own journal"
+            "an account that is switched to keeps its own log"
         );
     }
 

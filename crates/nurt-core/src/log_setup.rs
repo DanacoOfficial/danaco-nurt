@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-core::log_setup
-// Responsibility:   Assembly of the journal of the running process.
+// Responsibility:   Assembly of the log of the running process.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, nurt_sys
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Assembly of the journal of the running process.
+//! Assembly of the log of the running process.
 //!
-//! The journal is built over the system file system with space admission
+//! The log is built over the system file system with space admission
 //! control, the volume directories of the account and the retention limits of
 //! the configuration layers. The space service runs inside the process: the
-//! journal starts its module, which recovers the journal and writes the
+//! log starts its module, which recovers the log and writes the
 //! heartbeats that admission requires before it preserves data.
 //!
 //! The start of the module never waits for an unreachable volume without
@@ -22,7 +22,7 @@
 //! `space.volume_probe_ms` and skips those that do not answer, and the start
 //! itself runs on a helper thread that the process waits for no longer than
 //! [`START_WAIT_FACTOR`] times that limit. A start that does not finish in
-//! time is reported as a problem of the journal, as a failed start is, and
+//! time is reported as a problem of the log, as a failed start is, and
 //! admission finds the service down until the helper thread finishes.
 
 use std::path::Path;
@@ -48,13 +48,13 @@ use nurt_space::service::{
 };
 use nurt_sys::registry::RegistryProvider;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
-use nurt_trash::volumes::{JournalDirectories, Registry, log_dir};
+use nurt_trash::volumes::{TrashDirectories, Registry, log_dir};
 use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 
 use crate::config::LoadedConfig;
 use crate::error::EngineError;
 
-/// File of the user limits of the journal in the state directory.
+/// File of the user limits of the log in the state directory.
 const USER_LIMITS_FILE: &str = "user-config.toml";
 
 /// The process waits for the start of the space module this many times the
@@ -65,7 +65,7 @@ const START_WAIT_FACTOR: u32 = 4;
 const MIN_START_WAIT: Duration = Duration::from_millis(250);
 
 /// Time after an expiry review during which the start of a program does not
-/// repeat it: the review reads every entry of every journal volume, so its
+/// repeat it: the review reads every entry of every log volume, so its
 /// cost grows with the entries of all accounts that share the volume. The
 /// space service reviews in its own period, and an operation of the account, a
 /// change of the retention settings or a reboot make the next start review.
@@ -103,7 +103,7 @@ impl ServiceProbe for ProcessProbe {
 }
 
 /// Link to the space module of this process. Admission asks for the liveness
-/// before the journal directory of a volume is recorded, so the link answers
+/// before the log directory of a volume is recorded, so the link answers
 /// from the module itself after it refreshes the heartbeats.
 struct ProcessLink {
     inner: RegistryLink,
@@ -174,8 +174,8 @@ impl SpaceWorker for LateWorker {
     }
 }
 
-/// Catalog of the entries of the journal, bound once the journal is built
-/// because admission control and the journal refer to each other.
+/// Catalog of the entries of the log, bound once the log is built
+/// because admission control and the log refer to each other.
 #[derive(Default)]
 struct LateCatalog {
     log: OnceLock<Weak<Log>>,
@@ -290,16 +290,16 @@ impl EntryCatalog for LateCatalog {
     }
 }
 
-/// Builds the journal over the state directory `state_root`.
+/// Builds the log over the state directory `state_root`.
 ///
 /// `problem` of the result is the error of the start of the space module,
-/// when the start failed: the journal is then open, and changes run without
+/// when the start failed: the log is then open, and changes run without
 /// preservation until a later start succeeds. `volumes` is the probe of the
 /// recorded volumes: it names the volumes skipped in this session.
 ///
 /// # Errors
 ///
-/// Returns the error of the journal when the state directory is not usable or
+/// Returns the error of the log when the state directory is not usable or
 /// a configuration value of the retention limits is invalid.
 pub(crate) fn open_log(
     layers: &[ConfigLayer],
@@ -327,9 +327,9 @@ pub(crate) fn open_log(
     .map_err(|error| EngineError::log(&error))
 }
 
-/// The journal of the process with what its start found.
+/// The log of the process with what its start found.
 pub(crate) struct OpenedLog {
-    /// The journal.
+    /// The log.
     pub(crate) log: Arc<dyn LogStore>,
     /// Error of the start of the space module, when it failed.
     pub(crate) problem: Option<Error>,
@@ -337,9 +337,9 @@ pub(crate) struct OpenedLog {
     pub(crate) volumes: Arc<VolumeProbe>,
 }
 
-/// The file system of the journal: the system file system, or, for a process
-/// that writes the journal of an account with the rights of the administrator,
-/// one that creates everything below the journal with that account.
+/// The file system of the log: the system file system, or, for a process
+/// that writes the log of an account with the rights of the administrator,
+/// one that creates everything below the log with that account.
 fn log_fs(
     account: Option<&crate::elevation::AccountLog>,
     _state_root: &Path,
@@ -362,11 +362,11 @@ fn log_fs(
 }
 
 /// Refuses a state directory that belongs to another user than the one the
-/// journal writes as. A process of the administrator started with the state
+/// log writes as. A process of the administrator started with the state
 /// directory of an account (for example `sudo env XDG_STATE_HOME=...`) would
 /// otherwise write the sequence, the index and the entries of that account
 /// as the administrator, and the account could no longer read its own
-/// journal. Such a process keeps the journal of the account only through the
+/// log. Such a process keeps the log of the account only through the
 /// elevation of the account (`privilege: elevated`).
 fn check_state_owner(fs: &dyn Fs, state_dir: &AbsPath) -> Result<()> {
     let Some(owner) = fs.log_owner() else {
@@ -399,7 +399,7 @@ fn with_providers(
     }
 }
 
-/// Builds the journal of the engine from the configuration layers, together
+/// Builds the log of the engine from the configuration layers, together
 /// with the volume probe of the space module.
 ///
 /// # Errors
@@ -457,7 +457,7 @@ fn build(
         settings.space.clone(),
     ));
     let limits = ConfiguredLimits::new(layers, project_trusted, reader, &state_dir)?;
-    let logs = JournalDirectories::new(
+    let logs = TrashDirectories::new(
         fs.clone(),
         settings.nurt_trash.clone(),
         Registry::new(state_dir.clone()),
@@ -489,7 +489,7 @@ fn build(
     let log = Arc::new(with_providers(builder, registry).build()?);
     catalog.bind(&log);
     worker.admission.set(Arc::downgrade(&admission_handle)).ok();
-    // A failed start leaves the module stopped, as the journal documents for a
+    // A failed start leaves the module stopped, as the log documents for a
     // failed recovery: admission then finds the service down and every change
     // runs without preservation, reported as irreversible, while the entries
     // that could not be recovered are retried at the next start. The failure
@@ -538,12 +538,12 @@ fn start_within(
             Error::new(
                 ErrorCode::Timeout,
                 format!(
-                    "the journal did not start within {} ms; a volume recorded in volumes.json \
+                    "the log did not start within {} ms; a volume recorded in volumes.json \
                      may be unreachable. Changes run without preservation until it starts.",
                     wait.as_millis()
                 ),
             )
-            .with_problem("journal_start_timeout"),
+            .with_problem("trash_start_timeout"),
         )
     })
 }

@@ -215,7 +215,7 @@ impl fmt::Display for NotebookError {
                 detail,
             } => write!(
                 f,
-                "notebook is not valid JSON at line {line} column {column}: {detail}; repair the file or restore it from the journal"
+                "notebook is not valid JSON at line {line} column {column}: {detail}; repair the file or restore it from the log"
             ),
             Self::NotUtf8 { offset } => write!(
                 f,

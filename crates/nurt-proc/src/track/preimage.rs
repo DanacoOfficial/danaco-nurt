@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping the previous content of files before a run: declared targets of
-//! the action `external_write`, preserved by the journal by clone or copy
+//! the action `external_write`, preserved by the log by clone or copy
 //! within a time budget and size limits.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,13 +55,13 @@ impl Shortfall {
 pub(super) struct Kept {
     /// Index of the declared target.
     pub(super) index: u32,
-    /// How the journal kept the content.
+    /// How the log kept the content.
     pub(super) mode: PreserveMode,
     /// Bytes held by the log.
     pub(super) bytes: u64,
     /// Content hash before the run, `sha256:…`.
     pub(super) hash_before: Option<String>,
-    /// Reason when the journal could not keep the content.
+    /// Reason when the log could not keep the content.
     pub(super) irreversible: Option<Irreversible>,
 }
 
@@ -262,7 +262,7 @@ pub(super) fn keep(
 }
 
 impl Preimage {
-    /// Kept content of `path`, when the journal kept it.
+    /// Kept content of `path`, when the log kept it.
     pub(super) fn kept(&self, path: &Path) -> Option<&Kept> {
         self.kept.get(path).filter(|kept| kept.mode.is_preserved())
     }

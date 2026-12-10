@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-contracts::log
-// Responsibility:   Operation journal: the only path for changing user data.
+// Responsibility:   Operation log: the only path for changing user data.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Operation journal: the only path for changing user data.
+//! Operation log: the only path for changing user data.
 //!
-//! Every change made by a command is recorded in the operation journal and
+//! Every change made by a command is recorded in the operation log and
 //! can be undone individually:
 //!
 //! * [`MutationTx`] is the only path through which a command changes data:
@@ -21,17 +21,17 @@
 //!   [`MutationTx::rollback`] restores the previous state.
 //! * [`LogStore`] opens transactions and serves `history`, `undo`, `redo`
 //!   and the `journal.*` commands.
-//! * [`Admission`] decides, per target, whether the journal may keep the
+//! * [`Admission`] decides, per target, whether the log may keep the
 //!   previous content without endangering free space for the user.
 //!
 //! At every instant of a crash the previous content exists in at least one
 //! place; [`LogStore::recover`] completes or reverts interrupted entries
 //! before the first new operation is admitted.
 //!
-//! The journal never fails a user operation for lack of space, eligibility or
+//! The log never fails a user operation for lack of space, eligibility or
 //! limits: [`LogStore::begin`] is infallible, and when the previous state
 //! cannot be kept the operation proceeds with [`PreserveMode::None`] and an
-//! explicit irreversible marker. A removal whose target the journal agreed to
+//! explicit irreversible marker. A removal whose target the log agreed to
 //! keep but failed to move into itself fails with the target still in place.
 //! Results carry no expiry time, except the field `expires` of the records of
 //! `history`; the rest of the retention state is reported only by
@@ -39,7 +39,7 @@
 //!
 //! Methods return the language error [`crate::error::Error`]. The protocol,
 //! the error details and the reference semantics of test implementations are
-//! specified in the journal specification of the repository.
+//! specified in the log specification of the repository.
 
 use std::path::PathBuf;
 use std::time::Duration;
@@ -63,7 +63,7 @@ pub use crate::record::UndoScope;
 
 /// One entry of `history`: the `operation` record of the language.
 ///
-/// The journal fills it from its entry: the number, the kind split into
+/// The log fills it from its entry: the number, the kind split into
 /// `kind` (command) and `action`, hashes in the text form `sha256:<hex>`. Its
 /// field `expires` is the earliest time at which the age limit expires an
 /// available entry; it holds no other quantity of the retention state.
@@ -121,7 +121,7 @@ pub struct SessionId(pub String);
 /// Kind of an operation: the catalog command name and, for commands with
 /// several mutating actions, the action (for example `git.stash` and `push`).
 ///
-/// The catalog is the source of the admissible values; the journal stores
+/// The catalog is the source of the admissible values; the log stores
 /// them verbatim. Internal kinds are produced by [`OpKind::undo`] (also used
 /// for the automatic undo after a failed `verify`, with
 /// [`UndoneCause::VerifyFailed`] on the source entry) and [`OpKind::redo`].
@@ -165,7 +165,7 @@ impl OpKind {
     }
 
     /// Whether the operation was asked not to keep the previous content: the
-    /// journal then records the operation without the content of its targets
+    /// log then records the operation without the content of its targets
     /// and marks every target irreversible.
     pub fn is_erase(&self) -> bool {
         self.command == Self::ERASE
@@ -177,7 +177,7 @@ impl OpKind {
     }
 }
 
-/// Persistent state of a journal entry.
+/// Persistent state of a log entry.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -255,13 +255,13 @@ impl ExpiryReason {
 
 /// How the previous state of a target is kept.
 ///
-/// The serialized names are the values of the `store` field of journal
+/// The serialized names are the values of the `store` field of log
 /// entries and of the coverage table of the repository.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
 pub enum PreserveMode {
-    /// The entry was moved into the journal (deletion, overwritten move
+    /// The entry was moved into the log (deletion, overwritten move
     /// destination).
     Moved,
     /// The old content was kept by atomic exchange of names (overwrite).
@@ -278,7 +278,7 @@ pub enum PreserveMode {
     Copy,
     /// The previous content was not kept; accompanied by an irreversible
     /// marker whose `detail` is the complete alert. For a failure of the
-    /// journal the content is first offered to every site of the cascade of
+    /// log the content is first offered to every site of the cascade of
     /// preservation paths ([`RescueSite`]); the mode is `None` only when none
     /// of them accepted it, or when the reason is a decision (configuration,
     /// class of the volume, size limit) and not a failure.
@@ -366,7 +366,7 @@ pub enum TargetAction {
     Replace,
     /// Rename or move to `to`; an existing destination is overwritten when
     /// `replace` is true and is then preserved as well. Across volumes the
-    /// journal copies and deletes, preserving the source in the journal of
+    /// log copies and deletes, preserving the source in the log of
     /// its own volume.
     Rename {
         /// Destination.
@@ -382,7 +382,7 @@ pub enum TargetAction {
     Truncate,
     /// Content will be written by a library outside the file system layer
     /// (embedded database engine, repository index writer) or by a launched
-    /// program. The journal preserves the full previous content by clone or
+    /// program. The log preserves the full previous content by clone or
     /// copy; the after-state is recorded by [`MutationTx::observe_external`].
     ExternalWrite,
 }
@@ -390,7 +390,7 @@ pub enum TargetAction {
 /// State a target must have immediately before it is changed.
 ///
 /// A mismatch yields `E_STALE` and rolls the transaction back. The check is
-/// made by the journal atomically with the change, without a window between
+/// made by the log atomically with the change, without a window between
 /// check and switch.
 ///
 /// A stage that did not read the target declares [`Expect::Unchecked`]. That
@@ -558,7 +558,7 @@ pub struct AfterState {
     pub hash: Option<ContentHash>,
     /// Permission bits after the change.
     pub mode: Option<u32>,
-    /// Metadata of the entry read after the change, when the journal had to
+    /// Metadata of the entry read after the change, when the log had to
     /// read it anyway (for example after a rename into place); callers that
     /// record file status, such as a repository index, use it instead of a
     /// second `stat`.
@@ -566,7 +566,7 @@ pub struct AfterState {
     pub meta: Option<FileMeta>,
 }
 
-/// Unusual effect of journal handling, shown in the report as a notable
+/// Unusual effect of log handling, shown in the report as a notable
 /// effect.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
@@ -586,7 +586,7 @@ pub enum LogNotable {
         /// Effective limit in bytes.
         limit: u64,
     },
-    /// A project configuration file tried to change journal settings without
+    /// A project configuration file tried to change log settings without
     /// being trusted; ignored.
     TrashConfigIgnored {
         /// Project file.
@@ -613,7 +613,7 @@ pub enum LogNotable {
         /// Item.
         path: TargetPath,
     },
-    /// The previous content could not be kept by the journal of the volume of
+    /// The previous content could not be kept by the log of the volume of
     /// the target and was kept at another place of the cascade of preservation
     /// paths (see [`RescueSite`]).
     PreviousContentRelocated {
@@ -636,10 +636,10 @@ pub enum LogNotable {
 }
 
 /// Site of the cascade of preservation paths that holds previous content the
-/// journal of the volume of the target could not keep.
+/// log of the volume of the target could not keep.
 ///
-/// Before an operation changes a target the journal tries the paths in the
-/// order of declaration, after the journal of the volume of the target
+/// Before an operation changes a target the log tries the paths in the
+/// order of declaration, after the log of the volume of the target
 /// (clone, copy, move, content in the manifest) has failed. Only when none of
 /// them succeeds the operation is carried out without preservation, with an
 /// irreversible marker and an explicit alert.
@@ -675,7 +675,7 @@ impl RescueSite {
     /// Stable serialized name.
     ///
     /// ```
-    /// use nurt_contracts::log::{JournalNotable, RescueSite, TargetPath};
+    /// use nurt_contracts::log::{LogNotable, RescueSite, TargetPath};
     /// use nurt_contracts::fs::AbsPath;
     ///
     /// for site in RescueSite::ALL {
@@ -685,7 +685,7 @@ impl RescueSite {
     /// assert!(!RescueSite::ResultInline.is_durable_file());
     /// assert!(!RescueSite::Memory.is_durable_file());
     ///
-    /// let note = JournalNotable::PreviousContentRelocated {
+    /// let note = LogNotable::PreviousContentRelocated {
     ///     path: TargetPath::Fs(AbsPath::for_test("/a")),
     ///     site: RescueSite::ResultInline,
     ///     location: None,
@@ -696,7 +696,7 @@ impl RescueSite {
     /// assert_eq!(value["kind"], "previous_content_relocated");
     /// assert_eq!(value["site"], "result_inline");
     /// assert!(value.get("location").is_none());
-    /// assert_eq!(serde_json::from_value::<JournalNotable>(value).unwrap(), note);
+    /// assert_eq!(serde_json::from_value::<LogNotable>(value).unwrap(), note);
     /// ```
     #[must_use]
     pub fn as_str(self) -> &'static str {
@@ -730,7 +730,7 @@ pub struct Preserved {
     pub volume: Option<VolumeId>,
     /// Strategy used.
     pub mode: PreserveMode,
-    /// Logical bytes retained by the journal for this target.
+    /// Logical bytes retained by the log for this target.
     pub bytes_held: u64,
     /// State before the change.
     pub before: BeforeState,
@@ -864,7 +864,7 @@ pub struct ExternalChange {
     pub declared: Option<TargetIndex>,
 }
 
-/// Write performed outside the journal by design and never undone.
+/// Write performed outside the log by design and never undone.
 ///
 /// Recorded in the entry for audit and excluded from the mutation audit of
 /// test builds.
@@ -874,7 +874,7 @@ pub struct ExternalChange {
 pub enum ExemptWrite {
     /// Content-addressed objects added to the object store of a repository
     /// (loose objects, packs and their indexes). They are immutable and stay
-    /// in the repository; references to them are journaled.
+    /// in the repository; references to them are recorded.
     ObjectStore {
         /// Repository directory.
         repo: AbsPath,
@@ -951,7 +951,7 @@ pub struct OpHandle {
     pub irreversible: Vec<IrreversibleEntry>,
     /// Unusual effects to show in the report.
     pub notable: Vec<LogNotable>,
-    /// Writes exempt from the journal by design.
+    /// Writes exempt from the log by design.
     pub exempt: Vec<ExemptWrite>,
 }
 
@@ -963,7 +963,7 @@ pub struct OpHandle {
 ///
 /// A transaction is driven by one thread at a time; `Sync` is required so
 /// that it can be referenced from the execution context. Methods fail only
-/// because of the targets or cancellation. A journal failure never refuses
+/// because of the targets or cancellation. A log failure never refuses
 /// or interrupts the operation: the previous content is kept at the first
 /// site of the cascade of preservation paths ([`RescueSite`]) that accepts
 /// it, and only when none does the target degrades to [`PreserveMode::None`]
@@ -1029,7 +1029,7 @@ pub trait MutationTx: Send + Sync {
     /// `E_EXISTS` when a target declared with [`TargetAction::Create`] exists,
     /// `E_PERMISSION`, `E_IN_USE` or `E_IO` for the target itself, and
     /// `E_CANCELLED` when the operation was cancelled. Lack of space for the
-    /// journal never fails: the target gets [`PreserveMode::None`].
+    /// log never fails: the target gets [`PreserveMode::None`].
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>>;
 
     /// Opens a staged file in the directory of a declared target for writing
@@ -1081,7 +1081,7 @@ pub trait MutationTx: Send + Sync {
     /// package). A transaction may consist of markers only.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry);
 
-    /// Records a write that is exempt from the journal by design.
+    /// Records a write that is exempt from the log by design.
     fn record_exempt(&mut self, write: ExemptWrite);
 
     /// Makes the operation durable and undoable and returns its handle.
@@ -1092,7 +1092,7 @@ pub trait MutationTx: Send + Sync {
     /// # Errors
     ///
     /// Fails with `E_IO` when the targets cannot be made durable; the
-    /// transaction is then rolled back. A failure to update the journal
+    /// transaction is then rolled back. A failure to update the log
     /// index after the entry became durable does not fail the commit.
     fn commit(self: Box<Self>) -> Result<OpHandle>;
 
@@ -1297,7 +1297,7 @@ pub struct FileOpOutcome {
 /// # Errors
 ///
 /// Fails with the errors of [`MutationTx::preserve`] and
-/// [`MutationTx::apply`]; the transaction is then rolled back by the journal.
+/// [`MutationTx::apply`]; the transaction is then rolled back by the log.
 /// Fails with `E_STAGE_FAILED` before the first change when
 /// [`MutationTx::preserve`] returns a number of results that differs from the
 /// number of operations.
@@ -1333,7 +1333,7 @@ pub struct BeginRequest {
     /// Session from the request envelope.
     pub session: Option<SessionId>,
     /// Bound program that caused the operation, stored in the entry; the
-    /// journal computes its canonical hash. Values of parameters marked
+    /// log computes its canonical hash. Values of parameters marked
     /// secret in the catalog (credentials in URLs, authorization headers) are
     /// masked by the executor before the program is passed here.
     pub program: BoundDocument,
@@ -1344,7 +1344,7 @@ pub struct BeginRequest {
     pub bulk: bool,
     /// The entry counts towards the step limit. True for every user
     /// operation, including operations with only external effects; false only
-    /// for journal maintenance that changes a user file (`trash.limits` with
+    /// for log maintenance that changes a user file (`trash.limits` with
     /// user scope writing the configuration file).
     pub counts_as_step: bool,
     /// Time budget for preserving targets declared with
@@ -1493,7 +1493,7 @@ pub struct Conflict {
     pub path: TargetPath,
     /// Difference.
     pub kind: ConflictKind,
-    /// Hash recorded by the journal.
+    /// Hash recorded by the log.
     pub expected: Option<ContentHash>,
     /// Hash found now.
     pub actual: Option<ContentHash>,
@@ -1571,16 +1571,16 @@ pub struct SessionChange {
     pub hash_before: Option<ContentHash>,
     /// Hash of the content now.
     pub hash_after: Option<ContentHash>,
-    /// The journal kept the content before the first operation; false when
+    /// The log kept the content before the first operation; false when
     /// the first operation could not keep it, so no line count or difference
     /// is possible.
     pub kept: bool,
     /// The current content differs from the one the last operation of the
-    /// session left: the file was changed outside the journal.
+    /// session left: the file was changed outside the log.
     pub external: bool,
     /// Content before the first operation; set only with
     /// [`SessionChangesQuery::with_content`], when the file existed, the
-    /// journal kept the content and it is not larger than the limit of the
+    /// log kept the content and it is not larger than the limit of the
     /// store.
     pub content_before: Option<Vec<u8>>,
     /// Current content; set under the same conditions.
@@ -1612,7 +1612,7 @@ pub enum SessionReasonKind {
 }
 
 /// A reason that the program of an operation states: a label, a description
-/// or a commit message. The journal reports only what the recorded program
+/// or a commit message. The log reports only what the recorded program
 /// says; it never infers a reason.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SessionReason {
@@ -1630,7 +1630,7 @@ pub struct SessionReason {
 pub enum Unrestorable {
     /// The preserved content was released to free disk space.
     ReleasedForSpace,
-    /// The journal did not keep the previous state of the item.
+    /// The log did not keep the previous state of the item.
     NotKept,
 }
 
@@ -1643,7 +1643,7 @@ pub struct UnrestorableItem {
     pub path: TargetPath,
     /// Reason.
     pub reason: Unrestorable,
-    /// Reason the journal recorded for an item that was not kept.
+    /// Reason the log recorded for an item that was not kept.
     pub irreversible: Option<Irreversible>,
 }
 
@@ -1673,7 +1673,7 @@ pub struct UndoPreview {
     pub items: Vec<PreviewItem>,
     /// Items that would stay as they are, and why.
     pub unrestorable: Vec<UnrestorableItem>,
-    /// Differences between the current state and the journal; a call of the
+    /// Differences between the current state and the log; a call of the
     /// undo with `on_conflict: report` would fail with them.
     pub conflicts: Vec<Conflict>,
     /// Entries of other sessions that the undo leaves alone.
@@ -1806,7 +1806,7 @@ pub enum PurgeSelector {
     Ids(Vec<OpId>),
 }
 
-/// Whose entries a journal command reads or releases (`scope`).
+/// Whose entries a log command reads or releases (`scope`).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum LogScope {
@@ -1816,7 +1816,7 @@ pub enum LogScope {
     Session,
     /// The entries of the account of the call, of every session.
     Account,
-    /// The entries of every account that shares the journal of the volume;
+    /// The entries of every account that shares the log of the volume;
     /// needs the privilege `elevated`.
     AllAccounts,
 }
@@ -1914,7 +1914,7 @@ pub struct PurgePlan {
     pub candidates: Vec<PurgeCandidate>,
 }
 
-/// Why the journal holds no data on a volume.
+/// Why the log holds no data on a volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -1953,7 +1953,7 @@ impl InactiveReason {
     }
 
     /// Reason reported as irreversible for a change on a volume where the
-    /// journal holds no data for this reason.
+    /// log holds no data for this reason.
     ///
     /// ```
     /// use nurt_contracts::log::InactiveReason;
@@ -2042,7 +2042,7 @@ impl StatusRequest {
         }
     }
 
-    /// A request for the entries of every account that shares the journal.
+    /// A request for the entries of every account that shares the log.
     #[must_use]
     pub fn all_accounts(volume: Option<AbsPath>) -> Self {
         Self {
@@ -2053,7 +2053,7 @@ impl StatusRequest {
     }
 }
 
-/// Journal state of one volume (`log_state` record of `log.status`).
+/// Log state of one volume (`log_state` record of `log.status`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct LogState {
     /// Volume mount point.
@@ -2090,7 +2090,7 @@ pub struct LogState {
     /// Protection floor in force and the level that set it; `None` when no
     /// floor beyond the project minimum applies.
     pub floor: Option<Sourced<LogFloor>>,
-    /// Why the journal is off; `None` when it is on.
+    /// Why the log is off; `None` when it is on.
     pub inactive: Option<InactiveReason>,
     /// Entries currently over a limit and awaiting reclaim.
     pub over_limit: u64,
@@ -2109,7 +2109,7 @@ pub struct VolumeSpace {
     pub total: u64,
     /// Free bytes as seen by other programs.
     pub free: u64,
-    /// Free bytes if the journal were empty.
+    /// Free bytes if the log were empty.
     pub free_without_trash: u64,
     /// Bytes the trash could release now: the `bytes_reclaimable` of
     /// `log.status` for every account.
@@ -2118,14 +2118,14 @@ pub struct VolumeSpace {
     pub reserve: u64,
     /// Soft threshold.
     pub soft: u64,
-    /// Logical bytes held by the journal, the entries that are being released
+    /// Logical bytes held by the log, the entries that are being released
     /// included: `bytes_held + bytes_expiring` of `log.status` for every
     /// account.
     pub trash_bytes: u64,
     /// The part of `trash_bytes` that belongs to the entries that are being
     /// released.
     pub bytes_expiring: u64,
-    /// Why the journal is off; `None` when it is on.
+    /// Why the log is off; `None` when it is on.
     pub inactive: Option<InactiveReason>,
 }
 
@@ -2241,7 +2241,7 @@ pub struct ForecastTarget {
 }
 
 /// Result of [`LogStore::forecast`]: the targets whose previous content the
-/// journal would not keep, so that the change could not be undone.
+/// log would not keep, so that the change could not be undone.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Forecast {
     /// One entry per target or group of targets that would not be kept, with
@@ -2257,10 +2257,10 @@ impl Forecast {
     }
 }
 
-/// Operation journal of an account.
+/// Operation log of an account.
 ///
 /// One instance per process; implementations coordinate across processes with
-/// a lock file per volume journal and an account-wide sequence file. All
+/// a lock file per volume log and an account-wide sequence file. All
 /// methods may be called concurrently from several threads.
 pub trait LogStore: Send + Sync {
     /// Completes or reverts interrupted entries and expires overdue ones.
@@ -2271,13 +2271,13 @@ pub trait LogStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when a journal directory cannot be read; affected
+    /// Fails with `E_IO` when a log directory cannot be read; affected
     /// volumes are then treated as inactive and user operations proceed.
     fn recover(&self) -> Result<RecoveryReport>;
 
     /// Opens a mutation transaction.
     ///
-    /// Infallible by design: journal problems degrade preservation, never the
+    /// Infallible by design: log problems degrade preservation, never the
     /// operation. No number is consumed until the first preserve or commit.
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_>;
 
@@ -2293,7 +2293,7 @@ pub trait LogStore: Send + Sync {
     /// committed, and with `E_ROLLBACK_FAILED` listing the items not restored.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome>;
 
-    /// Tells before an effect which targets the journal would not keep, from
+    /// Tells before an effect which targets the log would not keep, from
     /// the same rules that [`LogStore::begin`] applies: the class and the
     /// state of the volume, the size limits and the space service. It changes
     /// nothing and releases no entry. The executor asks the caller to approve
@@ -2309,16 +2309,16 @@ pub trait LogStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when the journal index cannot be read.
+    /// Fails with `E_IO` when the log index cannot be read.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>>;
 
-    /// Number of the newest entry of the journal, `None` for an empty
-    /// journal. A store answers from the numbers of its entries, without
+    /// Number of the newest entry of the log, `None` for an empty
+    /// log. A store answers from the numbers of its entries, without
     /// reading them; the default reads one entry of the history.
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when the journal index cannot be read.
+    /// Fails with `E_IO` when the log index cannot be read.
     fn newest_op(&self) -> Result<Option<OpId>> {
         let query = HistoryQuery {
             limit: Some(1),
@@ -2367,7 +2367,7 @@ pub trait LogStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when a journal directory cannot be changed.
+    /// Fails with `E_IO` when a log directory cannot be changed.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome>;
 
     /// Lists what [`LogStore::purge`] would release for the same request,
@@ -2375,8 +2375,8 @@ pub trait LogStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_NOT_FOUND` when no journal volume contains the requested
-    /// path and with `E_IO` when a journal directory cannot be read.
+    /// Fails with `E_NOT_FOUND` when no log volume contains the requested
+    /// path and with `E_IO` when a log directory cannot be read.
     fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan>;
 
     /// Retention state per volume, counted over the entries of the scope of
@@ -2420,7 +2420,7 @@ pub trait LogStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Fails with `E_IO` when a journal directory cannot be changed.
+    /// Fails with `E_IO` when a log directory cannot be changed.
     fn sweep(&self) -> Result<SweepReport>;
 
     /// Net changes of the files of a session, computed from its entries.
@@ -2517,7 +2517,7 @@ pub trait LogStore: Send + Sync {
     }
 }
 
-/// Error of a journal store that does not offer an optional service.
+/// Error of a log store that does not offer an optional service.
 fn unsupported(service: &str) -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -2529,7 +2529,7 @@ fn unsupported(service: &str) -> Error {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum VolumeState {
-    /// Free space at or above the soft threshold: the journal accepts data
+    /// Free space at or above the soft threshold: the log accepts data
     /// and entries expire by limits only.
     Normal,
     /// Free space between reserve and soft threshold: data is accepted only
@@ -2576,22 +2576,22 @@ pub enum ServiceLiveness {
     Down,
 }
 
-/// Whether the journal is active on a volume.
+/// Whether the log is active on a volume.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Eligibility {
-    /// The journal may keep data on the volume.
+    /// The log may keep data on the volume.
     Eligible,
-    /// The journal is inactive on the volume.
+    /// The log is inactive on the volume.
     Inactive(InactiveReason),
 }
 
-/// Request of journal data for one target.
+/// Request of log data for one target.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct AdmissionRequest {
     /// Volume.
     pub volume: VolumeId,
-    /// Bytes the journal will additionally occupy: previous content that
+    /// Bytes the log will additionally occupy: previous content that
     /// would otherwise be released, or copied bytes.
     pub extra: u64,
     /// Logical size of the whole operation, for the single-operation limit and
@@ -2631,7 +2631,7 @@ pub enum AdmissionDecision {
     },
 }
 
-/// Admission control, called by the journal before preserving targets.
+/// Admission control, called by the log before preserving targets.
 ///
 /// User space always has priority: admission keeps data only when, after the
 /// write, free space stays at or above reserve plus margin and the size
@@ -2640,7 +2640,7 @@ pub enum AdmissionDecision {
 /// budget; if that is not enough, it returns [`AdmissionDecision::Skip`].
 /// Admission never fails and never blocks longer than the synchronous budget.
 pub trait Admission: Send + Sync {
-    /// Whether the journal is active on a volume, and why not.
+    /// Whether the log is active on a volume, and why not.
     fn eligibility(&self, volume: &VolumeInfo) -> Eligibility;
 
     /// Decides for one target; may release old entries within the

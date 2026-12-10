@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/sql_auto.rs
-// Responsibility:   The `sql` stage without refusals: changing statements open the database for writing, journal its files first and are undone by `undo`.
+// Responsibility:   The `sql` stage without refusals: changing statements open the database for writing, log its files first and are undone by `undo`.
 // Dependencies:     nurt_contracts, sql_support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `sql` without refusals: a statement that changes anything opens the
-//! database for writing and journals its files first, transaction
+//! database for writing and logs its files first, transaction
 //! statements merge with the transaction of the call, `ROLLBACK` ends the
 //! call with `E_ROLLED_BACK`, `ATTACH`, `DETACH`, `VACUUM`, `VACUUM INTO`,
 //! `load_extension` and the directory pragmas run, and `undo` returns every
@@ -50,7 +50,7 @@ fn declared_paths(tx: &RecordingTx) -> Vec<String> {
         .collect()
 }
 
-/// The form in which the journal names `path`: resolved on Unix and absolute
+/// The form in which the log names `path`: resolved on Unix and absolute
 /// on Windows, where `canonicalize` would add the `\\?\` prefix and expand
 /// short names.
 fn resolved(path: &Path) -> std::io::Result<PathBuf> {

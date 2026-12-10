@@ -2185,7 +2185,7 @@ impl Target {
         change
     }
 
-    /// State the journal must find before the change. A target the plan did
+    /// State the log must find before the change. A target the plan did
     /// not read has no known state, and the rename does not overwrite it
     /// blindly: it fails with `E_STALE` instead of declaring
     /// [`Expect::Unchecked`].

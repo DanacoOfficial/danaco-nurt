@@ -91,7 +91,7 @@ fn untouched(world: &World, files: &[String]) {
     for file in files {
         assert_eq!(world.content(file), ORIGINAL, "{file}");
     }
-    assert_eq!(world.begins(), 0, "the journal was not asked to begin");
+    assert_eq!(world.begins(), 0, "the log was not asked to begin");
     assert!(world.log.committed().is_empty());
 }
 
@@ -335,7 +335,7 @@ fn the_sum_of_the_effects_of_a_script_reaches_the_threshold() {
         ORIGINAL,
         "the second was only planned"
     );
-    assert_eq!(world.begins(), 1, "the journal began only for the first");
+    assert_eq!(world.begins(), 1, "the log began only for the first");
 }
 
 #[test]

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::rebase::tests
-// Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording journal that can undo each action.
+// Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording log that can undo each action.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.rebase` actions against repositories in temporary
-//! directories, with a recording journal that can undo each action.
+//! directories, with a recording log that can undo each action.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -618,7 +618,7 @@ fn two_hunks() -> Repo {
 }
 
 /// Settles `f.txt` of the stopped rebase through `git.resolve`, in one
-/// journal operation.
+/// log operation.
 fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
     let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
     let request = ResolveRequest {

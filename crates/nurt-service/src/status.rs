@@ -19,7 +19,7 @@
 //! 3. the process `pid` of the heartbeat exists;
 //! 4. `ping` on the control channel answers within 50 ms.
 //!
-//! The journal applies the same rule: without a running service it does not
+//! The log applies the same rule: without a running service it does not
 //! keep data (`trash_inactive`).
 
 use std::collections::BTreeMap;

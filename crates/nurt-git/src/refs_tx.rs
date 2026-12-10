@@ -14,13 +14,13 @@
 //! A [`RefTx`] collects reference edits, [`RefTx::prepare`] reads the current
 //! state of the repository and plans every file change, and
 //! [`PreparedRefTx::apply`] performs the plan through a
-//! [`MutationTx`], so that every change is journaled and undoable.
+//! [`MutationTx`], so that every change is recorded and undoable.
 //!
 //! The file layout is the layout of the files back end of Git:
 //!
 //! * every written file (a loose reference, `HEAD`, `packed-refs`) is one
 //!   `modify` target whose expected previous content is checked by the
-//!   journal atomically with the switch, so a change made after
+//!   log atomically with the switch, so a change made after
 //!   [`RefTx::prepare`] fails with `E_STALE`; a deleted loose reference is
 //!   one `delete` target with the same check;
 //! * the lock file `<file>.lock` of a running Git process fails the

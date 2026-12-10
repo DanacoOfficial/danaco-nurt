@@ -27,8 +27,8 @@
 //! report rules, and every response carries the rendered result for the
 //! requested format. Executing a program needs a file system in the
 //! [`EngineConfig`]; without it the request fails with `E_UNSUPPORTED`. A
-//! program with effects also needs a journal, and fails at its apply step
-//! without one; a program that only reads runs without a journal.
+//! program with effects also needs a log, and fails at its apply step
+//! without one; a program that only reads runs without a log.
 
 use std::borrow::Cow;
 use std::cell::Cell;
@@ -132,11 +132,11 @@ const CALL_FORM_CODES: [ErrorCode; 7] = [
 
 /// Everything an engine is built from.
 ///
-/// The clock and the host are always given; the file system, the journal,
+/// The clock and the host are always given; the file system, the log,
 /// the language front end and the services of other command groups are
 /// optional. Without a front end every program fails with `E_UNSUPPORTED`;
 /// without a file system a program fails the same way when it is executed.
-/// Without a journal programs that only read still run, programs with effects
+/// Without a log programs that only read still run, programs with effects
 /// fail at their apply step, and `history` and `space` fail with
 /// `E_UNSUPPORTED`.
 ///
@@ -217,10 +217,10 @@ impl EngineConfig {
         }
     }
 
-    /// Probe of the volumes recorded for the journal, for a journal given
-    /// with [`with_log`](Self::with_journal): a program that changes a
+    /// Probe of the volumes recorded for the log, for a log given
+    /// with [`with_log`](Self::with_log): a program that changes a
     /// path on a volume the probe skipped fails with `volume_unavailable`
-    /// instead of waiting for the volume. The journal of the process builds
+    /// instead of waiting for the volume. The log of the process builds
     /// its own probe.
     #[must_use]
     pub fn with_volume_probe(mut self, probe: Arc<nurt_space::probe::VolumeProbe>) -> Self {
@@ -243,7 +243,7 @@ impl EngineConfig {
     /// ([`SystemClock`], [`SystemHost`]), the platform configuration sources
     /// and no optional component.
     ///
-    /// The language front end, the services, the file system and the journal
+    /// The language front end, the services, the file system and the log
     /// are added with the `with_*` methods; see [`Engine::open_system`].
     #[must_use]
     pub fn system() -> Self {
@@ -264,9 +264,9 @@ impl EngineConfig {
         self
     }
 
-    /// The journal of the process is built in the state directory when the
-    /// engine opens, unless a journal is given with
-    /// [`with_log`](Self::with_journal) or the engine has no state
+    /// The log of the process is built in the state directory when the
+    /// engine opens, unless a log is given with
+    /// [`with_log`](Self::with_log) or the engine has no state
     /// directory.
     #[must_use]
     pub fn with_system_log(mut self) -> Self {
@@ -290,14 +290,14 @@ impl EngineConfig {
         self
     }
 
-    /// Journal of changes.
+    /// Log of changes.
     #[must_use]
     pub fn with_log(mut self, log: Arc<dyn LogStore>) -> Self {
         self.log = Some(log);
         self
     }
 
-    /// Registry that `registry:` paths address and that the journal changes
+    /// Registry that `registry:` paths address and that the log changes
     /// and restores, instead of the registry of the system, which Windows
     /// engines use by default. Outside Windows an engine has no registry
     /// unless one is given here, and `registry:` paths fail with
@@ -355,7 +355,7 @@ impl EngineConfig {
         self
     }
 
-    /// The journal of an account that this process, running as the
+    /// The log of an account that this process, running as the
     /// administrator, writes for it: the entries and the copies are created
     /// with the user and the group of the account below its state directory
     /// (Linux), while the targets are changed with the rights of the
@@ -535,9 +535,9 @@ pub(crate) struct Inner {
     pub(crate) host: Arc<dyn Host>,
     pub(crate) fs: Option<Arc<dyn Fs>>,
     pub(crate) log: Option<Arc<dyn LogStore>>,
-    /// Error of the start of the journal of the process, when it failed.
+    /// Error of the start of the log of the process, when it failed.
     pub(crate) log_problem: Option<Error>,
-    /// Probe of the volumes recorded for the journal: names the volumes the
+    /// Probe of the volumes recorded for the log: names the volumes the
     /// session skips because they did not answer.
     pub(crate) volumes: Option<Arc<nurt_space::probe::VolumeProbe>>,
     pub(crate) registry_access: Option<Arc<dyn RegistryAccess>>,
@@ -564,7 +564,7 @@ pub(crate) struct Inner {
     pub(crate) results: AtomicU64,
     pub(crate) elevation: Setup,
     pub(crate) inverses: Option<InverseLog>,
-    /// Account whose journal and state directory this process writes with the
+    /// Account whose log and state directory this process writes with the
     /// rights of the administrator.
     pub(crate) account: Option<crate::elevation::AccountLog>,
 }
@@ -853,7 +853,7 @@ impl Engine {
     }
 
     /// The same configuration with the level of every key, the notes and the
-    /// effective journal limits.
+    /// effective log limits.
     #[must_use]
     pub fn loaded_config(&self) -> &LoadedConfig {
         &self.inner.default_config
@@ -865,17 +865,17 @@ impl Engine {
         self.inner.state.as_ref()
     }
 
-    /// The error of the start of the journal of the process, when the start
-    /// failed: an entry that could not be recovered or a journal directory
+    /// The error of the start of the log of the process, when the start
+    /// failed: an entry that could not be recovered or a log directory
     /// that could not be read. The engine is open all the same; a change then
     /// runs without preservation and its report names it irreversible, until
-    /// a later start of the program recovers the journal.
+    /// a later start of the program recovers the log.
     #[must_use]
     pub fn log_problem(&self) -> Option<&Error> {
         self.inner.log_problem.as_ref()
     }
 
-    /// One concise note about the volumes recorded for the journal that did
+    /// One concise note about the volumes recorded for the log that did
     /// not answer in time or failed, and are skipped in this session, or
     /// `None` when every recorded volume answered. It is a warning, not an
     /// error: the other volumes work as usual, and the skipped ones are asked
@@ -1189,18 +1189,18 @@ impl Engine {
     ///
     /// # Errors
     ///
-    /// Returns `E_UNSUPPORTED` without a journal and the error of the
-    /// journal otherwise.
+    /// Returns `E_UNSUPPORTED` without a log and the error of the
+    /// log otherwise.
     pub fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>, Error> {
         self.log()?.history(query)
     }
 
-    /// Space used by the journal on one volume or on every volume.
+    /// Space used by the log on one volume or on every volume.
     ///
     /// # Errors
     ///
-    /// Returns `E_UNSUPPORTED` without a journal and the error of the
-    /// journal otherwise.
+    /// Returns `E_UNSUPPORTED` without a log and the error of the
+    /// log otherwise.
     pub fn space(&self, volume: Option<&AbsPath>) -> Result<Vec<VolumeSpace>, Error> {
         self.log()?.space(volume)
     }
@@ -1241,7 +1241,7 @@ impl Engine {
     }
 
     /// Execution context that stages of `request` receive: clock, host, file
-    /// system, journal, configuration, effective options, deadline, limits,
+    /// system, log, configuration, effective options, deadline, limits,
     /// state directory, services and the read cache (in the extensions).
     ///
     /// # Errors
@@ -1505,7 +1505,7 @@ impl Engine {
     }
 
     /// Names the console that owns the continuations of the following
-    /// requests, apart from the session of the journal: results kept for
+    /// requests, apart from the session of the log: results kept for
     /// `next` belong to the console, and requests keep their own session.
     pub fn set_console(&self, console: Option<String>) {
         *self
@@ -3088,7 +3088,7 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     let mut stated = false;
     let mut count: Option<u64> = None;
     for record in records {
-        // `trash.limits` without limits reports the state of the journal: it
+        // `trash.limits` without limits reports the state of the log: it
         // selects nothing, so an empty selection is not its outcome.
         if record.kind == RecordKind::LogState {
             return false;
@@ -3105,7 +3105,7 @@ fn targets_listed<'r>(has_changes: bool, records: impl Iterator<Item = &'r Recor
     !stated || count == Some(0)
 }
 
-/// Number of the entry that `undo` or `redo` recorded inside the journal
+/// Number of the entry that `undo` or `redo` recorded inside the log
 /// store, which is the field `op` of their `effect` record. The other commands
 /// record their entry through the transaction of the executor and have a
 /// handle with the number.
@@ -3335,7 +3335,7 @@ fn preview_conflicts(record: &Record) -> Option<NotableEntry> {
     let mut entry = NotableEntry::new(Notable::Conflicts);
     entry.count = u64::try_from(conflicts.len()).ok();
     entry.detail = Some(format!(
-        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the journal{}{}; \
+        "the undo would be refused with E_LOG_CONFLICT: {} item(s) differ from the log{}{}; \
          `on_conflict: include_later`, `force` or `restore` decide what to do",
         conflicts.len(),
         if paths.is_empty() { "" } else { ": " },
@@ -4091,7 +4091,7 @@ mod tests {
         assert!(targets_listed(false, std::iter::empty()));
         let other = Record::new(RecordKind::Job);
         assert!(targets_listed(false, [other].iter()));
-        // A report of the journal state selects no targets.
+        // A report of the log state selects no targets.
         let state = Record::new(RecordKind::LogState);
         assert!(!targets_listed(false, [state].iter()));
     }

@@ -15,7 +15,7 @@
 //! records, ordered by mount point. Pseudo file systems of the kernel
 //! (`proc`, `sysfs`, `cgroup2` and similar) are not volumes and are left out.
 //!
-//! Volumes are classified as in the journal space rules: network file
+//! Volumes are classified as in the log space rules: network file
 //! systems, removable media, file systems in memory (`ram`) and fixed disks.
 //! The overlay file system of containers counts as a fixed disk and keeps
 //! `overlay` in `filesystem`.

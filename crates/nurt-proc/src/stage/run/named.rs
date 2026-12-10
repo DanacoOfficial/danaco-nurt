@@ -199,7 +199,7 @@ fn exists_or_creatable(path: &Path) -> bool {
 }
 
 /// The path is the root, the home directory or a system directory, or a
-/// directory of the journal of the product.
+/// directory of the log of the product.
 fn is_protected(path: &Path) -> bool {
     protection(&Facts::default(), &path.to_string_lossy()).is_some()
 }

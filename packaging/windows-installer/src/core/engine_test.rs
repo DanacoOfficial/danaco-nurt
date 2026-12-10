@@ -308,7 +308,7 @@ fn install_writes_every_part_and_undo_removes_it() {
         "doc\\completions\\_nurt.ps1",
         "uninstall.exe",
         "nurt.ico",
-        "setup-journal.jsonl",
+        "setup-log.jsonl",
     ] {
         assert!(root.join(file).is_file(), "missing {file}");
     }

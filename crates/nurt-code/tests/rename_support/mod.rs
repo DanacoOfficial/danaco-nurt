@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles for the `code.rename` and `code.languages` tests: a file
-//! system over the real disk, a journal double that keeps the previous
+//! system over the real disk, a log double that keeps the previous
 //! content of every target, a small code service for Python and
 //! TypeScript-like text and a scripted semantic provider.
 
@@ -280,7 +280,7 @@ impl Fs for StdFs {
     }
 }
 
-/// Record of a journal double: the previous state of every target, kept
+/// Record of a log double: the previous state of every target, kept
 /// before the first change, and what happened to the transaction.
 #[derive(Debug, Default)]
 pub(crate) struct MutationLog {

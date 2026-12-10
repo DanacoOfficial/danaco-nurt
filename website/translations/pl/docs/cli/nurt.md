@@ -65,7 +65,7 @@ W systemie Windows istnieje też ukryte wejście `nurt cmd-ifeo <image> [argumen
 
 ## Funkcje kompilacji {#build-features}
 
-Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `journal` oraz interpretery zgodności są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
+Podpolecenia `mcp`, `lsp`, `migrate`, `service` i `log` oraz interpretery zgodności są implementowane przez opcjonalne komponenty. Każdy komponent jest dołączany przez funkcję Cargo skrzynki `nurt-cli`; kompilacja domyślna dołącza je wszystkie (funkcje domyślne `nurt-cli`); kompilacja z `--no-default-features` nie dołącza żadnego. Podpolecenie, którego komponent nie wchodzi w skład kompilacji, zapisuje na standardowe wyjście błędów `nurt: <subcommand> is not available in this build` i kończy działanie z kodem wyjścia 3. `nurt doctor` wymienia te podpolecenia wraz z funkcją, której każde z nich potrzebuje.
 
 | Funkcja | Dołącza | Podpolecenie |
 |---|---|---|
@@ -548,7 +548,7 @@ Przykład:
 nurt service status
 ```
 
-## `journal` {#journal}
+## `log` {#log}
 
 Utrzymuje kosz.
 

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-net/tests/download_http.rs
-// Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the journal.
+// Responsibility:   `http.download` against a server on the loopback interface: ranges, entity tags, digests, status errors, cancellation and the log.
 // Dependencies:     http_server, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.download` against a server on the loopback interface: ranges,
-//! entity tags, digests, status errors, cancellation and the journal.
+//! entity tags, digests, status errors, cancellation and the log.
 
 #![allow(
     clippy::indexing_slicing,
@@ -133,7 +133,7 @@ fn serve(resource: &Arc<Resource>) -> TestServer {
 }
 
 /// Temporary directory present both on disk, for the partial file, and in
-/// the virtual file system of the journal, for the target.
+/// the virtual file system of the log, for the target.
 struct Place {
     dir: tempfile::TempDir,
     context: TestContext,
@@ -551,7 +551,7 @@ fn download_creates_the_missing_directories_by_default() {
     let place = Place::new();
     let deep = place.dir.path().join("new").join("sub").join("file.bin");
     // The command creates the directories on the disk, where the partial file
-    // is written; the journal of the test keeps the target in its virtual file
+    // is written; the log of the test keeps the target in its virtual file
     // system, which gets the same directories, as one disk would have them.
     let sub = AbsPath::new(place.dir.path().join("new").join("sub")).unwrap();
     place.context.fs().create_dir_all(&sub).unwrap();

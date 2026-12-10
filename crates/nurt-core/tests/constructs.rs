@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/constructs.rs
-// Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the journal and `undo`, over a real directory.
+// Responsibility:   Control constructs run end to end: the language front end, the planner, the executor, the log and `undo`, over a real directory.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs run end to end: the language front end, the planner,
-//! the executor, the journal and `undo`, over a real directory.
+//! the executor, the log and `undo`, over a real directory.
 //!
-//! Every construct is one journal entry, all or nothing, previewed without a
+//! Every construct is one log entry, all or nothing, previewed without a
 //! change and checked before any effect.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -33,7 +33,7 @@ use serde_json::json;
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
-/// directory outside the project nor left without a journal, whatever the
+/// directory outside the project nor left without a log, whatever the
 /// place of the target directory of the build and the free space of its
 /// volume.
 fn engine(state: &Path, project: &Path) -> Engine {
@@ -190,7 +190,7 @@ fn the_directory_of_the_tests_is_on_a_volume_that_keeps_a_trash() {
         assert_eq!(
             volume.inactive,
             None,
-            "the journal of {} ({}, free {}, total {}, reserve {}) is inactive\nvolumes:{}",
+            "the log of {} ({}, free {}, total {}, reserve {}) is inactive\nvolumes:{}",
             volume.mount,
             volume.filesystem,
             volume.free,
@@ -771,7 +771,7 @@ fn atomic_false_keeps_the_completed_iterations_and_names_the_failed_one() {
         0,
         "the kept iterations are in the one entry of the loop"
     );
-    // The journal of the volume is shared with other runs. An expired entry
+    // The log of the volume is shared with other runs. An expired entry
     // that records no account is listed for every account, so the entries
     // that are not expired are counted.
     let history = world.engine.history(&Default::default()).unwrap();
@@ -782,7 +782,7 @@ fn atomic_false_keeps_the_completed_iterations_and_names_the_failed_one() {
     assert_eq!(
         written.len(),
         1,
-        "the whole loop is one journal entry: {written:?}"
+        "the whole loop is one log entry: {written:?}"
     );
     assert_ok(&world.run("undo"));
     assert!(world.read("dst/a.log").is_none() && world.read("dst/b.log").is_none());

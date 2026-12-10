@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cli::integrations::service
-// Responsibility:   The `service` subcommand: the background service of the journal and the schedules.
+// Responsibility:   The `service` subcommand: the background service of the log and the schedules.
 // Dependencies:     nurt_contracts, nurt_core, nurt_service, serde, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The `service` subcommand: the background service of the journal and the
+//! The `service` subcommand: the background service of the log and the
 //! schedules.
 //!
 //! The forms are `service run`, `service install [--mode user|system]`,

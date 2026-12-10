@@ -31,7 +31,7 @@ use rayon::ThreadPool;
 type ExtensionInstaller = Arc<dyn Fn(&mut Extensions) + Send + Sync>;
 
 /// Everything an execution may use: the registry of commands, the world
-/// (file system, journal, clock, host, services), the request (configuration,
+/// (file system, log, clock, host, services), the request (configuration,
 /// options, cancellation, time limit) and the receiver of events.
 ///
 /// The stage contexts of the execution are built from this environment with
@@ -45,14 +45,14 @@ type ExtensionInstaller = Arc<dyn Fn(&mut Extensions) + Send + Sync>;
 /// use std::time::Duration;
 /// use nurt_catalog::Registry;
 /// use nurt_exec::ExecEnv;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopLog, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
 /// let env = ExecEnv::new(
 ///     Arc::new(Registry::load_embedded()?),
 ///     fs.clone(),
-///     Arc::new(NoopJournal::new(fs)),
+///     Arc::new(NoopLog::new(fs)),
 ///     clock,
 ///     Arc::new(TestHost::linux()),
 /// )
@@ -66,7 +66,7 @@ pub struct ExecEnv {
     pub registry: Arc<Registry>,
     /// Read-only file system.
     pub fs: Arc<dyn Fs>,
-    /// Operation journal; the only path for changes. Absent in an
+    /// Operation log; the only path for changes. Absent in an
     /// environment for programs that only read.
     pub log: Option<Arc<dyn LogStore>>,
     /// Clock.
@@ -116,7 +116,7 @@ impl ExecEnv {
         Self::build(registry, fs, Some(log), clock, host)
     }
 
-    /// An environment without a journal, for programs that only read.
+    /// An environment without a log, for programs that only read.
     ///
     /// An effect stage fails with `E_STAGE_FAILED` at the apply step; a
     /// preview, which ends after the plan of the effect, runs.

@@ -141,7 +141,7 @@ impl AgeState {
         serde_json::from_slice(bytes).map_err(|error| {
             Error::new(
                 ErrorCode::Io,
-                format!("journal age state is not valid and is reset: {error}"),
+                format!("log age state is not valid and is reset: {error}"),
             )
         })
     }
@@ -195,7 +195,7 @@ impl<'a> AgeEvaluator<'a> {
 /// An entry records the stamp of its commit as the basis of its age. With the
 /// raw wall time, an entry committed after the wall clock was moved backwards
 /// would start from a basis earlier than the effective wall time of the
-/// journal and appear older than it is. Stamps of this clock never fall below
+/// log and appear older than it is. Stamps of this clock never fall below
 /// the effective wall time, so the basis of every entry is monotonic.
 pub(crate) struct EffectiveClock {
     inner: Arc<dyn Clock>,

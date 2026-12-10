@@ -100,7 +100,7 @@ current directory of the interpreter.
 The file changes of `del`, `erase`, `copy`, `move`, `ren`, `rename`, `md`,
 `mkdir`, `rd`, `rmdir` and `mklink` go through the file layer and the trash
 of Nurt, so `nurt undo` reverses them after the batch file ended. Each change
-is one operation of the log. The variable `NURT_CMD_JOURNAL=off` turns the
+is one operation of the log. The variable `NURT_CMD_TRASH=off` turns the
 trash off for the process. The redirections `>` and `>>` and the changes that
 a started program makes are not recorded.
 
@@ -117,7 +117,7 @@ a started program makes are not recorded.
 
 | Variable | Effect |
 |---|---|
-| `NURT_CMD_JOURNAL` | `off` turns the trash of file changes off |
+| `NURT_CMD_TRASH` | `off` turns the trash of file changes off |
 | `NURT_CMD_TRACE` | `1` writes every executed command to standard error as `+<depth> <text>` |
 | `DIRCMD`, `COPYCMD` | default switches of `dir`, and of `copy` and `move` |
 | `PROMPT`, `PATH`, `PATHEXT` | as in `cmd.exe` |

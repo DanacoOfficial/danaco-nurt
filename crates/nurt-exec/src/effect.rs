@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-exec::effect
-// Responsibility:   The apply step: one journal transaction per operation.
+// Responsibility:   The apply step: one log transaction per operation.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The apply step: one journal transaction per operation.
+//! The apply step: one log transaction per operation.
 
 use std::time::Duration;
 
@@ -38,7 +38,7 @@ use crate::guard::GuardTx;
 use crate::outcome::{ChangeFacts, ResultData};
 
 /// Text that replaces the value of a secret parameter in the program stored
-/// by the journal.
+/// by the log.
 pub(crate) const MASKED: &str = "***";
 
 /// Flag of a change that replaced an existing entry.
@@ -61,7 +61,7 @@ pub(crate) struct AppliedEffect {
     pub(crate) stopped: Option<Error>,
 }
 
-/// What the journal records about the program of an operation.
+/// What the log records about the program of an operation.
 pub(crate) struct ProgramSource<'a> {
     pub(crate) registry: &'a Registry,
     pub(crate) catalog_rev: &'a str,
@@ -101,7 +101,7 @@ impl ProgramSource<'_> {
     }
 
     /// The program of a control construct with the secret arguments of every
-    /// stage inside masked, as the journal records it.
+    /// stage inside masked, as the log records it.
     pub(crate) fn construct_document(&self, statement: &BoundStatement) -> BoundDocument {
         BoundDocument::new(
             self.catalog_rev,
@@ -351,7 +351,7 @@ pub(crate) fn apply_effect_in(
 
 /// Commits the transaction of an effect whose error says that the effect is
 /// applied (`effect_applied`), such as a merge or a rebase that stopped on
-/// conflicts: the stopped state is the result of the command, so the journal
+/// conflicts: the stopped state is the result of the command, so the log
 /// keeps it and `undo` can still revert the whole operation. The committed
 /// effect is returned with the error in `stopped`; the changes are the ones
 /// planned. When the commit fails, its error replaces the error of the
@@ -417,7 +417,7 @@ pub(crate) fn target_text(path: &TargetPath) -> String {
     }
 }
 
-/// Changes of an effect with the facts the journal reported for their
+/// Changes of an effect with the facts the log reported for their
 /// targets.
 ///
 /// The targets are indexed by their text once, so that the cost grows with the

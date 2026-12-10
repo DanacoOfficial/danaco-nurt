@@ -430,7 +430,7 @@ fn expiry_events_carry_no_expiry_time() {
 }
 
 #[test]
-#[ignore = "requires the audit export of the journal"]
+#[ignore = "requires the audit export of the log"]
 fn audit_export_carries_no_expiry_time() {
     assert!(channel_carries_no_expiry(Channel::AuditExport));
 }

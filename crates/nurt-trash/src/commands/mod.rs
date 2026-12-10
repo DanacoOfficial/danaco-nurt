@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands
-// Responsibility:   Stage implementations of the journal commands.
+// Responsibility:   Stage implementations of the log commands.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage implementations of the journal commands.
+//! Stage implementations of the log commands.
 //!
 //! Every stage converts the bound arguments of its catalog command into a
-//! request of [`LogStore`], calls the journal store of the execution
+//! request of [`LogStore`], calls the log store of the execution
 //! context and returns records of the output kind declared in the catalog.
 //!
-//! | Command | Interface | Journal call | Output |
+//! | Command | Interface | Log call | Output |
 //! |---|---|---|---|
 //! | `history` | read | `history`, `details` | `operation` |
 //! | `undo` | effect | `undo` | `effect` |
@@ -29,8 +29,8 @@
 //! | `session.mark` | effect | `mark_session`, `session_marks` | `effect` |
 //!
 //! The effect stages leave the transaction opened by the executor unused:
-//! `undo` and `redo` record their own journal entry inside the journal store,
-//! and the other journal commands record no entry. The number of the entry of
+//! `undo` and `redo` record their own log entry inside the log store,
+//! and the other log commands record no entry. The number of the entry of
 //! `undo` and `redo` is the `op` field of their `effect` record. Both read the
 //! bound program of the request, stored in the new entry, from
 //! [`ExecCtx::extensions`] as an `Arc<BoundDocument>`.
@@ -65,12 +65,12 @@ mod testing;
 mod undo;
 mod view;
 
-/// Adds the stages of the journal commands to `registrar`.
+/// Adds the stages of the log commands to `registrar`.
 ///
 /// The stages are `history`, `undo`, `redo`, `trash.pin`,
 /// `trash.limits`, `log.status`, `trash.purge`, `trash.space`,
 /// `session.changes` and `session.mark`.
-/// Each of them reads the journal store of the execution context
+/// Each of them reads the log store of the execution context
 /// ([`ExecCtx::log`]).
 ///
 /// # Errors
@@ -196,7 +196,7 @@ impl<'a> Params<'a> {
             })
     }
 
-    /// Point of the journal named by an operation number or a mark.
+    /// Point of the log named by an operation number or a mark.
     fn point(&self, name: &str) -> Result<Option<Point>> {
         match self.value(name)? {
             None => Ok(None),
@@ -333,7 +333,7 @@ impl<'a> Params<'a> {
     }
 }
 
-/// Point of the journal that a `since` parameter names.
+/// Point of the log that a `since` parameter names.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Point {
     /// Operation number; the operations after it are meant.
@@ -382,9 +382,9 @@ fn resolve_point(
     }
 }
 
-/// The journal store of the execution context.
+/// The log store of the execution context.
 fn store(ctx: &ExecCtx) -> Result<&dyn LogStore> {
-    ctx.log().ok_or_else(|| missing(ctx, "journal store"))
+    ctx.log().ok_or_else(|| missing(ctx, "log store"))
 }
 
 /// Whether the call runs with the rights of an administrator.
@@ -661,7 +661,7 @@ mod tests {
         let ctx = testing::bare_ctx("log.status");
         let error = super::store(&ctx).err().unwrap();
         assert_eq!(error.code, ErrorCode::StageFailed);
-        assert!(error.message.contains("journal store"));
+        assert!(error.message.contains("log store"));
     }
 }
 

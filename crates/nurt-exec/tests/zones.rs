@@ -130,7 +130,7 @@ fn assert_held_back(outcome: &Outcome, world: &World, path: &str) -> nurt_contra
     assert_eq!(error.problem.as_deref(), Some("approval_required"));
     assert_eq!(error.details["zone"], "approval");
     assert_eq!(world.content(path), ORIGINAL, "{path} was not changed");
-    assert_eq!(world.begins(), 0, "the journal was not asked to begin");
+    assert_eq!(world.begins(), 0, "the log was not asked to begin");
     error
 }
 

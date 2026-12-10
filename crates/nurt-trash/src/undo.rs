@@ -14,10 +14,10 @@
 //! An undo runs in three phases. Selection turns the request into a plan:
 //! the items to restore, newest entry first and, within an entry, in reverse
 //! order of declaration. The check compares every item of the whole plan
-//! with the journal before anything is written; a difference changes
+//! with the log before anything is written; a difference changes
 //! nothing, consumes no operation number and, depending on `on_conflict`,
 //! fails, aborts, extends the plan by later entries or is overridden.
-//! Execution is an ordinary journaled transaction of kind `undo` (or `redo`):
+//! Execution is an ordinary recorded transaction of kind `undo` (or `redo`):
 //! the current state of every target is preserved in the new entry first, so
 //! the undo itself can be undone, then the items are restored.
 //!
@@ -160,7 +160,7 @@ pub(crate) trait RestoreTx {
     fn rollback(self: Box<Self>) -> Result<RollbackReport>;
 }
 
-/// Journal services used by undo and redo.
+/// Log services used by undo and redo.
 pub(crate) trait UndoBackend: EntrySource + TargetProbe {
     /// Opens the restoring transaction of a plan.
     fn begin_restore<'a>(&'a self, plan: &'a RestorePlan) -> Box<dyn RestoreTx + 'a>;
@@ -179,14 +179,14 @@ pub(crate) trait UndoBackend: EntrySource + TargetProbe {
     fn count_undo_as_op(&self) -> bool;
 }
 
-/// Undoes the entries of the journal of the account selected by the request.
+/// Undoes the entries of the log of the account selected by the request.
 ///
 /// Fails as [`undo_with`]; a plan that went stale is made again once.
 pub(crate) fn undo(ctx: &LogCtx, request: &UndoRequest) -> Result<UndoOutcome> {
     planned_again(|| undo_with(ctx, request))
 }
 
-/// Redoes an undo entry of the journal of the account.
+/// Redoes an undo entry of the log of the account.
 ///
 /// Fails as [`undo_with`]; a plan that went stale is made again once.
 pub(crate) fn redo(ctx: &LogCtx, request: &RedoRequest) -> Result<UndoOutcome> {
@@ -195,7 +195,7 @@ pub(crate) fn redo(ctx: &LogCtx, request: &RedoRequest) -> Result<UndoOutcome> {
 
 /// Runs an undo or a redo and, when its transaction found a file changed
 /// since the plan was made (`E_STALE`, after the rollback), runs it once more
-/// from the journal as it is now. Another process that undid the same entry
+/// from the log as it is now. Another process that undid the same entry
 /// meanwhile then gives the answer of the new state (nothing left to undo, or
 /// the conflict), instead of a failure that names no cause.
 fn planned_again<T>(run: impl Fn() -> Result<T>) -> Result<T> {
@@ -205,7 +205,7 @@ fn planned_again<T>(run: impl Fn() -> Result<T>) -> Result<T> {
     }
 }
 
-/// Undoes a committed entry of the journal of the account because a check
+/// Undoes a committed entry of the log of the account because a check
 /// after its commit failed.
 ///
 /// Fails as [`rollback_committed_with`].
@@ -294,7 +294,7 @@ pub(crate) fn preview(ctx: &LogCtx, request: &UndoRequest) -> Result<UndoPreview
 
 /// Effects of the undo selected by the request: the files that return to an
 /// earlier state, the items that cannot be restored, the differences between
-/// the current state and the journal and the entries of other sessions that
+/// the current state and the log and the entries of other sessions that
 /// stay alone. Nothing is written and no number is consumed.
 ///
 /// Differences and expired entries are reported, not raised: a call of `undo`
@@ -740,7 +740,7 @@ impl Plan {
 }
 
 /// `E_TRASH_EXPIRED` for the entries `ops` of the view, each with the reason
-/// that the journal recorded when it released the entry.
+/// that the log recorded when it released the entry.
 fn expired_in(view: &View, ops: &[OpId]) -> Error {
     let entries: Vec<(OpId, Option<ExpiryReason>)> = ops
         .iter()
@@ -1071,7 +1071,7 @@ struct MergeReport {
     lost: Vec<(TargetPath, Option<usize>)>,
 }
 
-/// Merges, for every item of the plan whose file differs from the journal and
+/// Merges, for every item of the plan whose file differs from the log and
 /// holds text, the undo of the operation into the current content.
 ///
 /// Items that are no change of the content of a file are left to the plain
@@ -1233,7 +1233,7 @@ fn include_later(view: &View, plan: &mut Plan, conflicts: &[Conflict]) -> Result
     Ok(!later.is_empty())
 }
 
-/// Compares every item of the plan with the journal.
+/// Compares every item of the plan with the log.
 ///
 /// The current state of an address is compared once, with the newest item
 /// of the plan that changed it; older items of the same address are restored
@@ -1725,7 +1725,7 @@ fn quoted(text: &str) -> String {
     format!("\"{escaped}\"")
 }
 
-/// Undo services of the journal store: restoring transactions are linked
+/// Undo services of the log store: restoring transactions are linked
 /// transactions of the store, and source updates write the state and item
 /// state files of every part of the source entry.
 impl UndoBackend for LogCtx {
@@ -1817,7 +1817,7 @@ impl UndoBackend for LogCtx {
     }
 }
 
-/// Restoring transaction on the journal store: a linked transaction whose
+/// Restoring transaction on the log store: a linked transaction whose
 /// targets are the current addresses of the items, changed by the mutations
 /// that bring back the recorded previous state. Its current state is
 /// preserved like that of any operation, so the undo can itself be undone.
@@ -1829,7 +1829,7 @@ struct CtxRestore<'a> {
     /// Range of `steps` that restores each plan item.
     spans: Vec<std::ops::Range<usize>>,
     preserved: Vec<Preserved>,
-    /// A call failed and the journal already rolled the transaction back.
+    /// A call failed and the log already rolled the transaction back.
     failed: bool,
 }
 
@@ -2147,7 +2147,7 @@ fn rename_step(from: &AbsPath, to: &AbsPath, replace: bool, expect: Expect) -> S
 /// destination name. The second rename declares the destination as
 /// replaced; the transaction finds it vacated by the first one and keeps
 /// nothing for it. Both are targets of the restoring transaction, so a
-/// failure or a crash is rolled back by the journal like any other change.
+/// failure or a crash is rolled back by the log like any other change.
 fn rename_over_steps(
     item: &RestoreItem,
     entry: &EntryLayout,
@@ -2272,7 +2272,7 @@ fn restore_step(
             }
             let data = preserved_path(entry, record, op)?;
             // A pipe, a socket or a device node cannot be copied; the node
-            // that was moved into the journal is moved back.
+            // that was moved into the log is moved back.
             let node =
                 target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
             if let (true, Expect::Absent, TargetPath::Fs(path)) =
@@ -2475,9 +2475,9 @@ fn copy_children(ctx: &LogCtx, op: OpId, from: &AbsPath, to: &AbsPath) -> Result
 
 #[cfg(test)]
 pub(crate) mod testkit {
-    //! In-memory journal of test builds: a world of files and provider
+    //! In-memory log of test builds: a world of files and provider
     //! values, entries with their preserved content, and a restoring
-    //! transaction with the semantics of the journal protocol.
+    //! transaction with the semantics of the log protocol.
 
     use std::collections::{BTreeMap, HashMap, HashSet};
     use std::path::PathBuf;
@@ -2629,7 +2629,7 @@ pub(crate) mod testkit {
         }
     }
 
-    /// Complete state of the test journal and its world.
+    /// Complete state of the test log and its world.
     #[derive(Debug, Clone, PartialEq)]
     pub(crate) struct State {
         world: BTreeMap<TargetPath, Node>,
@@ -2645,7 +2645,7 @@ pub(crate) mod testkit {
         fail_rollback: bool,
     }
 
-    /// Journal of an account kept in memory.
+    /// Log of an account kept in memory.
     pub(crate) struct TestLog {
         state: Mutex<State>,
         failpoints: Box<dyn Failpoints>,
@@ -3048,7 +3048,7 @@ pub(crate) mod testkit {
         SetValue(TargetPath, Vec<u8>),
     }
 
-    /// Operation recorded in the test journal.
+    /// Operation recorded in the test log.
     pub(crate) struct OpBuilder<'a> {
         log: &'a TestLog,
         session: Option<SessionId>,
@@ -3375,7 +3375,7 @@ pub(crate) mod testkit {
         }
     }
 
-    /// Restoring transaction of the test journal: the current state of every
+    /// Restoring transaction of the test log: the current state of every
     /// address is kept as the preserved content of the new entry, restores
     /// check the expected state and move the preserved content of the source
     /// into place, and an unfinished transaction is rolled back when dropped,
@@ -5411,7 +5411,7 @@ mod log_ctx_tests {
 
     /// Mount point of the single test volume.
     const MOUNT: &str = "/a";
-    /// Journal directory of the test volume.
+    /// Log directory of the test volume.
     const LOG: &str = "/a/nurt.trash";
 
     fn abs(text: &str) -> AbsPath {
@@ -5422,7 +5422,7 @@ mod log_ctx_tests {
         TargetPath::Fs(abs(text))
     }
 
-    /// One volume `/a` with its journal and the account state in `/a/state`.
+    /// One volume `/a` with its log and the account state in `/a/state`.
     struct World {
         fs: Arc<MemFs>,
         ctx: LogCtx,
@@ -5485,13 +5485,13 @@ mod log_ctx_tests {
             manifest::read_bytes(&*self.fs, &abs(path)).ok()
         }
 
-        /// Overwrites a file outside the journal, as another program would.
+        /// Overwrites a file outside the log, as another program would.
         fn overwrite(&self, path: &str, content: &[u8]) {
             let scope = store::scope(OpId(0), ScopePurpose::Operation);
             manifest::write_atomic(&*self.fs, &scope, &abs(MOUNT), &abs(path), content).unwrap();
         }
 
-        /// Runs one journaled operation.
+        /// Runs one recorded operation.
         fn run(&self, ops: Vec<FileOp>) -> OpId {
             let mut tx = crate::tx::begin(&self.ctx, begin("write"));
             apply_ops(tx.as_mut(), ops).unwrap();
@@ -5514,7 +5514,7 @@ mod log_ctx_tests {
             self.fs.metadata(&abs(path), Follow::NoFollow).unwrap().mode
         }
 
-        /// The same world with the journal store reading through a
+        /// The same world with the log store reading through a
         /// [`ReadCounter`].
         fn with_read_counter() -> (Self, Arc<ReadCounter>) {
             let mut world = Self::new();
@@ -5953,7 +5953,7 @@ mod log_ctx_tests {
         assert_eq!(world.read("/a/dst").as_deref(), Some(&b"displaced"[..]));
     }
 
-    /// Marks the journal of `world` as one whose start failed.
+    /// Marks the log of `world` as one whose start failed.
     fn fail_start(world: &World) {
         let failure = nurt_contracts::error::Error::new(ErrorCode::Io, "recovery failed");
         assert!(world.ctx.startup.set(Err(failure)).is_ok());
@@ -5968,7 +5968,7 @@ mod log_ctx_tests {
         fail_start(&world);
         let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
         assert_eq!(error.code, ErrorCode::Io);
-        assert_eq!(error.problem.as_deref(), Some("journal_unavailable"));
+        assert_eq!(error.problem.as_deref(), Some("log_unavailable"));
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"new"[..]));
         assert_eq!(world.state(op).state, EntryState::Committed);
     }
@@ -5983,7 +5983,7 @@ mod log_ctx_tests {
         fail_start(&world);
         let error = redo(&world.ctx, &redo_latest()).unwrap_err();
         assert_eq!(error.code, ErrorCode::Io);
-        assert_eq!(error.problem.as_deref(), Some("journal_unavailable"));
+        assert_eq!(error.problem.as_deref(), Some("log_unavailable"));
         assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
         assert_eq!(world.state(undone.entry).state, EntryState::Committed);
     }

@@ -31,7 +31,7 @@ use crate::checkpoint::args;
 /// Implementation of `git.clone` for the executor.
 ///
 /// The plan checks the address and the destination without contacting the
-/// remote. The application creates the directory as one journal target,
+/// remote. The application creates the directory as one log target,
 /// transfers the repository into it and checks out the branch; a failure
 /// rolls the transaction back and removes the directory. The output is one
 /// `effect` record followed by one `git_ref_update` record per reference

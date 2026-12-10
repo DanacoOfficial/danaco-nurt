@@ -124,7 +124,7 @@ pub fn note(skipped: &[SkippedVolume]) -> Option<String> {
 /// Result of probing the recorded volumes.
 #[derive(Debug, Clone, Default)]
 pub struct VolumeScan {
-    /// Volumes that are mounted where recorded, with their journal
+    /// Volumes that are mounted where recorded, with their log
     /// directories.
     pub mounted: Vec<(VolumeInfo, AbsPath)>,
     /// Volumes left out for the current session.

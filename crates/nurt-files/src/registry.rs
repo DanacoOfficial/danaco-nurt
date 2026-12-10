@@ -17,7 +17,7 @@
 //! in the extensions of the execution context; where none is registered the
 //! registry does not exist and a `registry:` path is rejected with
 //! `E_OS_ONLY`. Reading returns the records of the provider. Every change is
-//! declared to the journal as a target of a provider key, so that it is
+//! declared to the log as a target of a provider key, so that it is
 //! preserved and undone like the change of a file: a removal is a `delete`
 //! target, a copy a `create` target that receives [`Mutation::ProviderCopy`],
 //! and a move a copy followed by the removal of the source in the same

@@ -9,9 +9,9 @@
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `trash.space` command: free space, reclaimable journal
+//! Stage of the `trash.space` command: free space, reclaimable log
 //! space and the thresholds of each volume, as reported by the space service
-//! through the journal store.
+//! through the log store.
 
 use nurt_contracts::error::Result;
 use nurt_contracts::log::VolumeSpace;

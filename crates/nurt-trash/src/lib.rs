@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash
-// Responsibility:   Operation journal of Danaco Nurt.
+// Responsibility:   Operation log of Danaco Nurt.
 // Dependencies:     commands, retention, store
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Operation journal of Danaco Nurt.
+//! Operation log of Danaco Nurt.
 //!
 //! Every changing operation is recorded in the log before it takes effect,
-//! so that it can be undone individually. The crate implements the journal
+//! so that it can be undone individually. The crate implements the log
 //! interface defined in `nurt_contracts`: entry manifests, the recording
 //! protocol, preservation of previous content, crash recovery, integrity
 //! checks, undo and redo, conflict detection and retention by operation count,

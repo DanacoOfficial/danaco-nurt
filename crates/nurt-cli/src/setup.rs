@@ -25,7 +25,7 @@
 //! | `<mount>/.nurt.trash` | the trash of another local volume |
 //!
 //! The volumes are the mount points given as arguments, or every local
-//! volume of `/proc/self/mounts` without them. The journal of an account uses
+//! volume of `/proc/self/mounts` without them. The log of an account uses
 //! the directories at its next operation and moves its earlier entries there.
 //! A second run changes nothing that is already right.
 

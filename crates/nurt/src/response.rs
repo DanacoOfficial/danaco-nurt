@@ -245,7 +245,7 @@ impl fmt::Display for LanguageError {
 impl std::error::Error for LanguageError {}
 
 /// Event of the server (`nurt/event`): progress and output of an execution,
-/// background jobs, journal changes, free space, schedules and log messages.
+/// background jobs, log changes, free space, schedules and log messages.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     raw: Value,

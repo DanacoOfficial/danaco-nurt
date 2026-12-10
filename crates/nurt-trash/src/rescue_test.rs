@@ -12,7 +12,7 @@
 //! Tests of the cascade of preservation paths and of the alert of content
 //! that could not be kept.
 //!
-//! The journal of a volume is made unusable by failing the creation of its
+//! The log of a volume is made unusable by failing the creation of its
 //! markers (`create_new` below `<volume>/nurt.trash`), which is what a
 //! full or failing volume does to the first write of an entry. The places of
 //! the cascade are refused by failing `create_dir` below their
@@ -103,7 +103,7 @@ fn undo_op(ctx: &LogCtx, op: nurt_contracts::log::OpId) {
     .unwrap();
 }
 
-/// Fails the first write of an entry on volume `volume`, so that its journal
+/// Fails the first write of an entry on volume `volume`, so that its log
 /// cannot be used there.
 fn break_log(fixture: &Fixture, volume: &str) {
     fixture.fs.fail_always(
@@ -170,7 +170,7 @@ fn a_failing_trash_is_overcome_on_the_same_volume_and_undo_brings_the_content_ba
     assert_eq!(fixture.read(&kept), b"old");
     assert!(kept.as_path().starts_with(fixture.fs.path("vol-b")));
 
-    // The entry lives in the journal of the state directory volume and names
+    // The entry lives in the log of the state directory volume and names
     // the kept file.
     let op = handle.op.unwrap();
     let entry = layout::TrashLayout::new(fixture.trash_dir(0))
@@ -707,7 +707,7 @@ fn an_in_place_write_that_stops_half_way_is_rolled_back_into_the_same_file() {
     let file = fixture.fs.path("vol-a/a.txt");
     fixture.write(&file, b"previous content");
     let inode = std::fs::metadata(file.as_path()).unwrap().ino();
-    // The journal keeps a copy of the previous content, no staged file fits
+    // The log keeps a copy of the previous content, no staged file fits
     // next to the target, and the end of the write into the file fails once.
     fixture
         .fs
@@ -853,7 +853,7 @@ fn a_rename_over_an_existing_file_runs_when_the_trash_has_no_room_for_the_name()
 const CHANGES: [&str; 3] = ["overwrite", "remove", "truncate"];
 
 /// Makes the places of the cascade before `site` refuse the content of a file
-/// on `vol-a` whose journal is broken, so that the place of `site` keeps it.
+/// on `vol-a` whose log is broken, so that the place of `site` keeps it.
 fn refuse_places_before(fixture: &Fixture, site: RescueSite) {
     break_log(fixture, "vol-a");
     refuse(fixture, "vol-a");

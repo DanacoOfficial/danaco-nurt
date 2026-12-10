@@ -31,7 +31,7 @@ undo
 iis.list "nurt-check-pool" kind: pool
 redo
 
-# A site on a port that no site uses; its file edit goes through the journal.
+# A site on a port that no site uses; its file edit goes through the trash.
 iis.site create "nurt-check" path: "C:/ProgramData/nurt-check/site" port: 18080 host: "nurt-check.local" pool: "nurt-check-pool"
 iis.list "nurt-check" state: true
 iis.binding add "nurt-check" port: 18081 host: "nurt-check.local"

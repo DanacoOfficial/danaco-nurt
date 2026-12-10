@@ -64,7 +64,7 @@ pub fn preserve_targets(
 ///
 /// # Errors
 ///
-/// Fails with the errors of [`apply_ops`]; the journal then rolls the
+/// Fails with the errors of [`apply_ops`]; the log then rolls the
 /// transaction back.
 pub fn apply_changes(tx: &mut dyn MutationTx, ops: Vec<FileOp>) -> Result<Vec<Change>> {
     let targets: Vec<TargetSpec> = ops.iter().map(|op| op.target.clone()).collect();

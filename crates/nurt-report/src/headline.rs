@@ -409,7 +409,7 @@ pub(crate) fn single_commit(report: &Report) -> Option<&Record> {
 /// its branch and how many files and lines it changed. The commit of a preview
 /// has no identifier yet and is named by its subject alone; the files it counts
 /// are the files that the commit records, never the files inside `.git` that
-/// the journal keeps to undo it.
+/// the log keeps to undo it.
 fn commit_parts(commit: &Record) -> Vec<String> {
     let mut parts = Vec::new();
     let id = field_str(commit, "short_id").unwrap_or_default();

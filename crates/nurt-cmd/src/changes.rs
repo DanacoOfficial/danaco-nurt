@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cmd::changes
-// Responsibility:   The file changes of the internal commands, replaceable by a journaled layer.
+// Responsibility:   The file changes of the internal commands, replaceable by a recorded layer.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
@@ -17,7 +17,7 @@
 //! the file system of the process. The host of the interpreter installs
 //! another implementation with
 //! [`Interpreter::set_file_changes`](crate::interp::Interpreter::set_file_changes),
-//! for example one that sends each change to the file layer and the journal
+//! for example one that sends each change to the file layer and the log
 //! of Nurt so that `nurt undo` can reverse it.
 //!
 //! Every method receives full paths. An error is an [`std::io::Error`]; the
@@ -96,7 +96,7 @@ pub trait FileChanges: Send + Sync {
 }
 
 /// The file changes made directly in the file system of the process, without
-/// a journal.
+/// a log.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct DirectChanges;
 

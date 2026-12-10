@@ -15,7 +15,7 @@
 //!
 //! The plan reads the notebook, applies the change to the parsed document
 //! and keeps the new content with its difference. The file is the only
-//! target: the apply step replaces its content in one write, and the journal
+//! target: the apply step replaces its content in one write, and the log
 //! checks that the file still has the entity tag read in the plan. A change
 //! that leaves the notebook as it was has no target and writes nothing.
 //!

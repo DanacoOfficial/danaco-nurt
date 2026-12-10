@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes
-// Responsibility:   Journal directories of volumes: eligibility, anchor selection and the registry of the account.
+// Responsibility:   Log directories of volumes: eligibility, anchor selection and the registry of the account.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal directories of volumes: eligibility, anchor selection and the
+//! Log directories of volumes: eligibility, anchor selection and the
 //! registry of the account.
 //!
-//! The journal is kept separately on every volume, in a hidden directory on
+//! The log is kept separately on every volume, in a hidden directory on
 //! the same file system as the targets, so that previous content is preserved
 //! by renaming. A volume without an eligible class or without a writable
-//! anchor has no journal, and changes on it are reported as irreversible.
+//! anchor has no log, and changes on it are reported as irreversible.
 
 pub(crate) mod anchor;
 pub mod command_log;
@@ -42,46 +42,46 @@ pub use self::registry::{Registry, RegistryChange, VolumeRecord, state_dir};
 use self::registry::Lookup;
 use crate::store::{TrashLocation, VolumeTrashes, scope};
 
-/// Operation of maintenance scopes: maintenance of journal directories and
+/// Operation of maintenance scopes: maintenance of log directories and
 /// state files belongs to no user operation, and operation numbers start at 1.
 const MAINTENANCE_OP: OpId = OpId(0);
 
-/// Scope for writes that maintain journal directories and state files.
+/// Scope for writes that maintain log directories and state files.
 pub(crate) fn maintenance_scope() -> TxScope {
     scope(MAINTENANCE_OP, ScopePurpose::Maintenance)
 }
 
-/// Journal location of a target.
+/// Log location of a target.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Resolved {
     /// Volume that contains the target.
     pub volume: VolumeInfo,
-    /// Journal directory of the volume, or why there is none.
+    /// Log directory of the volume, or why there is none.
     pub place: TrashPlace,
 }
 
-/// Journal directory of a volume, or the reason why the volume has none.
+/// Log directory of a volume, or the reason why the volume has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrashPlace {
-    /// The journal is kept in `dir`.
+    /// The log is kept in `dir`.
     Active {
-        /// Journal directory with its markers, format version file, volume
+        /// Log directory with its markers, format version file, volume
         /// description and layout directories.
         dir: AbsPath,
         /// Difference from the registry found while resolving, when any.
         change: Option<RegistryChange>,
     },
-    /// The journal is not kept on the volume.
+    /// The log is not kept on the volume.
     Inactive(InactiveReason),
 }
 
-/// Finds or creates the journal directory for `target`.
+/// Finds or creates the log directory for `target`.
 ///
 /// The volume of the target is classified first. An ineligible volume yields
-/// an inactive place without touching the disk. A journal directory recorded
+/// an inactive place without touching the disk. A log directory recorded
 /// in the registry is used when it still exists. Otherwise the anchor is the
 /// mount point or the highest writable ancestor of the target on the same
-/// volume and mount. The journal directory is created there and the choice is
+/// volume and mount. The log directory is created there and the choice is
 /// recorded. A volume without a usable anchor yields the reason `no_anchor`.
 ///
 /// Admission decides liveness of the space service and free space.
@@ -90,7 +90,7 @@ pub enum TrashPlace {
 ///
 /// Fails with the error of the file system when the volume of the target
 /// cannot be determined, when the registry cannot be read or written, or when
-/// creating the journal directory fails for another reason than a refused
+/// creating the log directory fails for another reason than a refused
 /// anchor. Callers keep the operation and report the target as changed
 /// without preservation.
 pub fn resolve(
@@ -105,7 +105,7 @@ pub fn resolve(
     Ok(Resolved { volume, place })
 }
 
-/// Journal place of `volume`; anchors are searched at the mount point and
+/// Log place of `volume`; anchors are searched at the mount point and
 /// then along the paths of `within` from the top.
 fn place(
     fs: &dyn FsWrite,
@@ -143,7 +143,7 @@ fn place(
     }
 }
 
-/// Place of a volume whose recorded journal directory exists. The directory
+/// Place of a volume whose recorded log directory exists. The directory
 /// is kept unless a better one is available: the system trash of the account
 /// once the administrator prepared it. The entries are then moved into the
 /// system trash and the old directory is recorded as its predecessor.
@@ -198,7 +198,7 @@ fn select_trash(
 }
 
 /// System trash directory of the account on `volume`, completed with the
-/// files of a journal directory; `None` when the administrator did not
+/// files of a log directory; `None` when the administrator did not
 /// prepare it or the file system compares no users.
 fn system_trash(fs: &dyn FsWrite, volume: &VolumeInfo) -> FsResult<Option<AbsPath>> {
     let Some(owner) = fs.log_owner() else {
@@ -254,14 +254,14 @@ fn record(volume: &VolumeInfo, dir: &AbsPath, previous: Vec<AbsPath>) -> VolumeR
     }
 }
 
-/// Journal directories of the account, located through the registry and
+/// Log directories of the account, located through the registry and
 /// created on demand; the implementation of [`VolumeTrashes`] used by the
-/// journal store.
+/// log store.
 ///
 /// [`VolumeTrashes::locate`] receives a volume without a target path, so the
 /// anchor search uses the mount point and then the configured `anchor_paths`
 /// (for example the home directory of the account) that lie on the volume.
-pub struct JournalDirectories {
+pub struct TrashDirectories {
     fs: Arc<dyn FsWrite>,
     config: NurtTrashConfig,
     registry: Registry,
@@ -272,9 +272,9 @@ pub struct JournalDirectories {
 /// Which volumes the current session leaves alone.
 ///
 /// A recorded volume can be unreachable (an unmounted share, a stalled NFS or
-/// SMB server) and the session then skips it. The journal never reads the
-/// journal directory of a skipped volume, so recovery and every listing of
-/// the journals of the account do not wait for it. Implemented by the probe
+/// SMB server) and the session then skips it. The log never reads the
+/// log directory of a skipped volume, so recovery and every listing of
+/// the logs of the account do not wait for it. Implemented by the probe
 /// of the space module; a closure over a path also implements it.
 pub trait VolumeAvailability: Send + Sync {
     /// Whether `path` lies on a volume that the session skips.
@@ -287,8 +287,8 @@ impl<F: Fn(&AbsPath) -> bool + Send + Sync> VolumeAvailability for F {
     }
 }
 
-impl JournalDirectories {
-    /// Journal directories over `fs` with the `[nurt-trash]` configuration, the
+impl TrashDirectories {
+    /// Log directories over `fs` with the `[nurt-trash]` configuration, the
     /// registry of the account and the paths searched for an anchor when the
     /// mount point of a volume is not writable.
     #[must_use]
@@ -308,7 +308,7 @@ impl JournalDirectories {
     }
 
     /// Leaves the volumes that `availability` reports as unavailable out of
-    /// [`VolumeTrashes::active`] and gives them no journal in
+    /// [`VolumeTrashes::active`] and gives them no log in
     /// [`VolumeTrashes::locate`]; the registry keeps their records.
     #[must_use]
     pub fn with_availability(mut self, availability: Arc<dyn VolumeAvailability>) -> Self {
@@ -323,8 +323,8 @@ impl JournalDirectories {
     }
 }
 
-impl JournalDirectories {
-    /// Journal directory of `volume`, searched at the mount point, along the
+impl TrashDirectories {
+    /// Log directory of `volume`, searched at the mount point, along the
     /// configured anchor paths and then along `near` and its ancestors.
     fn locate_within(&self, volume: &VolumeInfo, near: Option<AbsPath>) -> TrashLocation {
         if self.skipped(&volume.mount) {
@@ -351,15 +351,15 @@ impl JournalDirectories {
     }
 }
 
-impl VolumeTrashes for JournalDirectories {
-    /// Journal directory of `volume`. A file system error while locating it
-    /// leaves the volume without a journal ([`InactiveReason::NoAnchor`]), so
+impl VolumeTrashes for TrashDirectories {
+    /// Log directory of `volume`. A file system error while locating it
+    /// leaves the volume without a log ([`InactiveReason::NoAnchor`]), so
     /// the operation proceeds without preservation.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         self.locate_within(volume, None)
     }
 
-    /// Journal directory of `volume`; the anchor search continues along the
+    /// Log directory of `volume`; the anchor search continues along the
     /// ancestors of `path` after the mount point and the configured paths.
     fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> TrashLocation {
         self.locate_within(volume, path.parent())
@@ -386,7 +386,7 @@ impl VolumeTrashes for JournalDirectories {
     }
 
     /// The trash of the volume of the state directory first, then the trash of
-    /// every other volume with a journal: a volume without a trash keeps its
+    /// every other volume with a log: a volume without a trash keeps its
     /// undo when the state volume is full, read-only or otherwise unusable.
     fn fallbacks(&self, volume: &VolumeInfo) -> Vec<(VolumeInfo, AbsPath)> {
         let mut found: Vec<(VolumeInfo, AbsPath)> = self.fallback(volume).into_iter().collect();
@@ -401,7 +401,7 @@ impl VolumeTrashes for JournalDirectories {
         found
     }
 
-    /// Recorded journal directories that exist, in path order; an unreadable
+    /// Recorded log directories that exist, in path order; an unreadable
     /// registry yields none. The directories of skipped volumes are not read.
     fn active(&self) -> Vec<AbsPath> {
         let fs = self.fs.as_ref();
@@ -436,7 +436,7 @@ mod tests {
     use nurt_contracts::log::InactiveReason;
 
     use super::{
-        JournalDirectories, TrashPlace, Registry, RegistryChange, Resolved, maintenance_scope,
+        TrashDirectories, TrashPlace, Registry, RegistryChange, Resolved, maintenance_scope,
         resolve,
     };
     use crate::store::{TrashLocation, VolumeTrashes};
@@ -504,7 +504,7 @@ mod tests {
         );
     }
 
-    /// Checks that volume resolution creates and records journal directory once.
+    /// Checks that volume resolution creates and records log directory once.
     #[test]
     fn creates_and_records_trash_directory_once() {
         let (fs, registry) = setup();
@@ -588,7 +588,7 @@ mod tests {
         );
     }
 
-    /// Checks that volume resolution recreates journal directory that disappeared.
+    /// Checks that volume resolution recreates log directory that disappeared.
     #[test]
     fn recreates_trash_directory_that_disappeared() {
         let (fs, registry) = setup();
@@ -693,7 +693,7 @@ mod tests {
         }
     }
 
-    /// Checks that the journal of an overlay lives in the upper layer and that directories of the lower layer need a copy.
+    /// Checks that the log of an overlay lives in the upper layer and that directories of the lower layer need a copy.
     #[test]
     fn overlay_trash_lives_in_upper_layer_and_lower_directories_need_copy() {
         let fs = TestFs::new();
@@ -747,12 +747,12 @@ mod tests {
         );
     }
 
-    /// Checks that volume resolution locates journals for the journal store.
+    /// Checks that volume resolution locates logs for the log store.
     #[test]
     fn locates_logs_for_the_log_store() {
         let (fs, registry) = setup();
         let fs = Arc::new(fs);
-        let logs = JournalDirectories::new(
+        let logs = TrashDirectories::new(
             fs.clone(),
             NurtTrashConfig::default(),
             registry,
@@ -797,7 +797,7 @@ mod tests {
     fn a_volume_without_a_trash_has_every_other_trash_as_a_fallback() {
         let (fs, registry) = setup();
         let fs = Arc::new(fs);
-        let logs = JournalDirectories::new(
+        let logs = TrashDirectories::new(
             fs.clone(),
             NurtTrashConfig::default(),
             registry,
@@ -833,7 +833,7 @@ mod tests {
         );
     }
 
-    /// Checks that a volume without a configured anchor gets its journal near the target.
+    /// Checks that a volume without a configured anchor gets its log near the target.
     #[test]
     fn a_volume_without_a_configured_anchor_gets_its_trash_near_the_target() {
         let (fs, registry) = setup();
@@ -842,7 +842,7 @@ mod tests {
         fs.deny_write("/");
         fs.deny_write("/var");
         let fs = Arc::new(fs);
-        let logs = JournalDirectories::new(
+        let logs = TrashDirectories::new(
             fs.clone(),
             NurtTrashConfig::default(),
             registry,
@@ -861,13 +861,13 @@ mod tests {
         assert_eq!(logs.locate(&root), TrashLocation::Active(dir));
     }
 
-    /// Checks that skipped volumes are left out of the listing and get no journal.
+    /// Checks that skipped volumes are left out of the listing and get no log.
     #[test]
     fn skipped_volumes_are_left_out_of_the_listing_and_get_no_trash() {
         let (fs, registry) = setup();
         let fs = Arc::new(fs);
         let anchors = vec![abs("/home/user"), abs("/mnt/data/other")];
-        let plain = JournalDirectories::new(
+        let plain = TrashDirectories::new(
             fs.clone(),
             NurtTrashConfig::default(),
             registry.clone(),
@@ -878,7 +878,7 @@ mod tests {
         plain.locate(&home);
         plain.locate(&data);
         let silent = abs("/mnt/data");
-        let gated = JournalDirectories::new(
+        let gated = TrashDirectories::new(
             fs.clone(),
             NurtTrashConfig::default(),
             registry.clone(),

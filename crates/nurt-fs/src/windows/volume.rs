@@ -64,7 +64,7 @@ pub mod fs_types {
     pub const REFS: &str = "refs";
 }
 
-/// File systems whose metadata is not journaled.
+/// File systems whose metadata is not recorded.
 const UNJOURNALED_FS_TYPES: [&str; 5] = ["fat", "fat12", "fat16", "fat32", "exfat"];
 
 /// Number of characters of a volume GUID in text form.

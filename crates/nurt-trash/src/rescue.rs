@@ -12,23 +12,23 @@
 //! Cascade of preservation paths and the alert of content that could not be
 //! kept.
 //!
-//! The journal of the volume of a target keeps the previous content by clone,
+//! The log of the volume of a target keeps the previous content by clone,
 //! copy, move or, for small files of large operations, in the manifest. When
-//! that fails for a lack of space or because the journal cannot be used, the
+//! that fails for a lack of space or because the log cannot be used, the
 //! operation is still carried out; before it changes the target the previous
 //! content is kept at the first of these places that accepts it:
 //!
 //! 1. another place on the volume of the target (`.nurt-rescue` next to the
-//!    journal directory of the volume; never next to the target, which lies
+//!    log directory of the volume; never next to the target, which lies
 //!    in a place of the user);
 //! 2. the state directory of the account (`<state>/.nurt-rescue`);
 //! 3. another volume that is available to the account;
 //! 4. the result of the operation, as content carried in the notable effect
 //!    (small files);
 //! 5. a file next to the result, in the directory set with
-//!    [`LogBuilder::rescue_result_dir`](crate::JournalBuilder::rescue_result_dir);
+//!    [`LogBuilder::rescue_result_dir`](crate::LogBuilder::rescue_result_dir);
 //! 6. the memory of the process, read back with
-//!    [`Log::rescued_in_memory`](crate::Journal::rescued_in_memory).
+//!    [`Log::rescued_in_memory`](crate::Log::rescued_in_memory).
 //!
 //! A place on the volume of the target is skipped when the cause is a lack of
 //! space on that volume: a copy there would only consume the reserve of the
@@ -163,7 +163,7 @@ pub(crate) struct Subject<'a> {
     pub(crate) space_short: bool,
 }
 
-/// State of the cascade of one journal.
+/// State of the cascade of one log.
 pub(crate) struct Rescue {
     memory: Mutex<Memory>,
     /// Directory of the files next to the result.
@@ -275,7 +275,7 @@ fn push_place(places: &mut Vec<Place>, fs: &dyn FsWrite, site: RescueSite, base:
 fn places(ctx: &LogCtx, subject: &Subject<'_>) -> Vec<Place> {
     let fs = ctx.fs.as_ref();
     let mut places = Vec::new();
-    // Only the directory that holds the journal of the volume is a place on
+    // Only the directory that holds the log of the volume is a place on
     // the volume of the target: it is known to be writable and it belongs to
     // the product. The directory of the target is not used, because the
     // target lies in a place of the user (a repository, a watched tree) and
@@ -706,9 +706,9 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         }
         Irreversible::NoSpaceForCopy => "there was no space for a copy of the previous content",
         Irreversible::TrashInactive => "the trash is disabled or its space service is not running",
-        Irreversible::NetworkVolume => "the target lies on a network volume without a journal",
-        Irreversible::RemovableVolume => "the target lies on a removable volume without a journal",
-        Irreversible::Purged => "journal entries were purged",
+        Irreversible::NetworkVolume => "the target lies on a network volume without a log",
+        Irreversible::RemovableVolume => "the target lies on a removable volume without a log",
+        Irreversible::Purged => "log entries were purged",
         Irreversible::SpecialFile => {
             "the target is a special file (device, pipe, socket or pseudo file system)"
         }
@@ -721,14 +721,14 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         Irreversible::JobOutputRemoved => "the kept output of a background job was removed",
         Irreversible::ProcessStateChanged => "the state of a running process was changed",
         Irreversible::TrashEntriesExpired => {
-            "journal entries of earlier operations expired because of this operation"
+            "log entries of earlier operations expired because of this operation"
         }
         Irreversible::TrashError => "the trash failed while recording the operation",
         _ => "the trash could not keep the previous content",
     }
 }
 
-/// Whether a failure with `reason` is a failure of the journal that the
+/// Whether a failure with `reason` is a failure of the log that the
 /// cascade of preservation paths may overcome, as opposed to a decision of
 /// the configuration, of the class of the volume or of the size limits.
 pub(crate) fn cascades(reason: Irreversible) -> bool {
@@ -779,7 +779,7 @@ pub(crate) fn alert_erased(path: &str) -> String {
     )
 }
 
-/// Complete message for content that was kept but that no journal entry names,
+/// Complete message for content that was kept but that no log entry names,
 /// so that `undo` cannot bring it back. Never shortened.
 pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> String {
     let place = match kept.site {

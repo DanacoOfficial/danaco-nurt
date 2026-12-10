@@ -241,7 +241,7 @@ pub(crate) fn after(effect: &Effect, name: &str) -> Option<Value> {
     effect.after.as_ref()?.get(name).cloned()
 }
 
-/// Targets declared to the journal, in order.
+/// Targets declared to the log, in order.
 pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
     test.log()
         .calls()
@@ -268,7 +268,7 @@ pub(crate) fn applied(test: &TestContext) -> Vec<TargetIndex> {
         .collect()
 }
 
-/// Whether the journal received any call that changes a target.
+/// Whether the log received any call that changes a target.
 pub(crate) fn log_untouched(test: &TestContext) -> bool {
     !test.log().calls().iter().any(|call| {
         matches!(

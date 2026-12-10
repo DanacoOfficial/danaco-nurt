@@ -11,7 +11,7 @@
 
 //! Classification of mounted file systems by type name.
 //!
-//! The lists follow the journal space rules: network file systems and file
+//! The lists follow the log space rules: network file systems and file
 //! systems in memory are classified by type; the overlay file system of
 //! containers is a class of its own that counts as a fixed disk.
 

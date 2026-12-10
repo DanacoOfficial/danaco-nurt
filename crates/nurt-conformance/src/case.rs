@@ -74,7 +74,7 @@ pub enum Kind {
     Error,
     /// Execution on a file system state.
     Exec,
-    /// Journal, undo and redo.
+    /// Log, undo and redo.
     Log,
     /// Correction of program text.
     Correction,

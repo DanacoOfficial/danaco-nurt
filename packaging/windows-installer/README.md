@@ -121,7 +121,7 @@ For the default folder of the scope `user` (`<root>` is `%LOCALAPPDATA%\Programs
 | `<root>\doc\` | the documentation site, completion scripts, `README.md`, `CHANGELOG.md`, `LICENSE`, `NOTICE` |
 | `<root>\uninstall.exe` | a copy of the setup; started under this name it undoes the installation |
 | `<root>\nurt.ico` | the icon of the shortcuts and of the entry in "Installed apps" |
-| `<root>\setup-journal.jsonl` | the journal of the setup |
+| `<root>\setup-log.jsonl` | the journal of the setup |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\DanacoNurt` | the entry in "Installed apps": name, publisher, version, icon, size, date, `UninstallString` (`"<root>\uninstall.exe" --undo`) and `QuietUninstallString` (`... --undo /S`); `NoModify` and `NoRepair` are set |
 | `HKCU\Software\Microsoft\Windows\CurrentVersion\App Paths\nurt.exe` | registration for the Run dialog |
 | `HKCU\Environment`, value `Path` | the folder of `nurt.exe` is added (option) |
@@ -140,7 +140,7 @@ The wizard itself runs with the rights of the user. For the scope `machine` it s
 
 ## Journal
 
-The journal is the file `setup-journal.jsonl` in the root of the installation. It belongs to the setup and is not the journal of `nurt`. The format is JSON Lines, UTF-8, one object per line, identified by `nurt-setup-journal/1` in the first entry. Repair and Undo read it; nothing else depends on it.
+The journal is the file `setup-log.jsonl` in the root of the installation. It belongs to the setup and is not the journal of `nurt`. The format is JSON Lines, UTF-8, one object per line, identified by `nurt-setup-log/1` in the first entry. Repair and Undo read it; nothing else depends on it.
 
 Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC time, ISO 8601) and `op` (kind), followed by the fields of the kind. A change is written to the journal before the next change is made, so a run that stops in the middle leaves a journal that undoes it.
 
@@ -163,7 +163,7 @@ Every line has the fields `n` (number of the entry, 0 for `begin`), `t` (UTC tim
 Example (paths shortened by line breaks only in this document; each entry is one line in the file):
 
 ```text
-{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-journal/1","version":"0.1.9","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
+{"n":0,"t":"2026-11-28T09:14:02Z","op":"begin","format":"nurt-setup-log/1","version":"0.1.9","target":"x86_64-pc-windows-msvc","bin":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","root":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","options":{"scope":"user","dir":"","path":true,"docs":true,"start_menu":true,"terminal_profile":false,"terminal_default":false,"desktop":false,"quick_launch":false,"completions":false,"write_config":true,"config":{"language":"en","color":"auto","syntax":"a"}}}
 {"n":1,"t":"2026-11-28T09:14:02Z","op":"create_dirs","paths":["C:\\Users\\user\\AppData\\Local\\Programs\\Nurt","C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin"]}
 {"n":2,"t":"2026-11-28T09:14:03Z","op":"write_files","dir":"C:\\Users\\user\\AppData\\Local\\Programs\\Nurt\\bin","files":[{"path":"nurt.exe","sha256":"<64 hexadecimal digits>","size":7898112,"replaced":false}]}
 {"n":3,"t":"2026-11-28T09:14:04Z","op":"registry","scope":"user","keys":[{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\DanacoNurt","previous":{"existed":false,"values":[]}},{"key":"Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\nurt.exe","previous":{"existed":false,"values":[]}}]}
@@ -173,10 +173,10 @@ Example (paths shortened by line breaks only in this document; each entry is one
 
 ### Rules
 
-- **The file `.new`.** A run writes `setup-journal.jsonl.new` in the root. Only a run that ends with `end` replaces `setup-journal.jsonl` with it (rename). A failed or cancelled run is rolled back from its own entries and leaves the journal of an earlier installation untouched.
+- **The file `.new`.** A run writes `setup-log.jsonl.new` in the root. Only a run that ends with `end` replaces `setup-log.jsonl` with it (rename). A failed or cancelled run is rolled back from its own entries and leaves the journal of an earlier installation untouched.
 - **Repair.** The wizard (Maintenance) and `--repair` install the same version again. The choices come from the `options` of the `begin` entry, so the same integration is restored; switches given on the command line are applied on top of them. Every file listed in `write_files` is compared with its recorded `sha256`; the silent mode prints each file that differs or is missing (`repair: <path> differs from the journal`). The run then writes every file again from the embedded archive, which is verified against its sum before anything is extracted. Changes that the run finds already in place (the `PATH` entry, the default profile of Windows Terminal, the PowerShell profile blocks) are not repeated; their entries are carried over from the earlier journal into the new one, directly before `end`, so that Undo still reverses them. When the version in the setup differs from the installed one, the same flow is called Update. A file that is replaced keeps a `.setup-bak` copy until the run is complete; a failed run puts it back.
 - **Undo.** The entries are read from the last to the first and each is reversed by its kind, so the state before the installation returns: files and folders removed, registry keys deleted, `PATH` restored, shortcuts, the Windows Terminal fragment and default profile and the PowerShell block removed. `nurt.toml` stays unless `--remove-config` is given. A step that fails becomes a warning and the remaining entries are still reversed. At the end the journal and `uninstall.exe` are deleted (the copy that runs from the root first moves itself to the temporary folder and is deleted after its exit) and the root folder is removed when it is empty.
-- **Unreadable journal.** A line that is not valid JSON, an empty file or a first entry that is not `begin` of the format `nurt-setup-journal/1` makes the journal unreadable; Undo ends with the error `journal-unreadable` and changes nothing.
+- **Unreadable journal.** A line that is not valid JSON, an empty file or a first entry that is not `begin` of the format `nurt-setup-log/1` makes the journal unreadable; Undo ends with the error `journal-unreadable` and changes nothing.
 
 The setup also writes a plain text log (`nurt-setup.log` in the temporary folder, or the file of `--log`). It is meant for diagnosis and is not read by the setup.
 

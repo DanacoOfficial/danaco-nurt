@@ -145,7 +145,7 @@ fn features() -> FsFeatures {
 }
 
 /// Seeds `empty_entries` empty entry directories next to one prepared entry
-/// that overwrites a file, recovers the journal and returns the time of the
+/// that overwrites a file, recovers the log and returns the time of the
 /// recovery. Panics when the recovery fails or does not roll the entry back.
 pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
     let fs = Arc::new(

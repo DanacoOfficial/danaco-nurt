@@ -38,7 +38,7 @@ node_modules/
 /bindings/java/**/target/
 /bindings/dotnet/**/TestResults/
 
-# Journal directories created by the program in a working copy.
+# Log and trash directories created by the program in a working copy.
 .nurt/
 .nurt.noindex/
 .nurt.trash/

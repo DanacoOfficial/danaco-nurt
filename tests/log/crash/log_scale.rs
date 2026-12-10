@@ -3,25 +3,25 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/crash/log_scale.rs
-// Responsibility:   Recovery time of a large journal on the crash model.
+// Responsibility:   Recovery time of a large log on the crash model.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Recovery time of a large journal on the crash model.
+//! Recovery time of a large log on the crash model.
 //!
 //! The operation under test is interrupted and the crash applied before the
 //! many copied entries are added, so that the model keeps no operation history
 //! for them and holds one image of the volume less during the preparation.
 //!
-//! The journal holds one committed entry made by a real operation and many
+//! The log holds one committed entry made by a real operation and many
 //! entry directories that carry its state file, numbered above the sequence
 //! so that new operations never meet them. An operation is then interrupted
-//! by a crash after it applied its change. Recovery in a new journal
+//! by a crash after it applied its change. Recovery in a new log
 //! instance must roll the operation back, leave every other entry untouched
 //! and end within the recovery budget, because its cost follows the
-//! interrupted entries and not the size of the journal.
+//! interrupted entries and not the size of the log.
 
 use std::io::Write;
 use std::sync::Arc;
@@ -52,7 +52,7 @@ const INODES_PER_ENTRY: u64 = 2;
 const ENTRY_MODE: u32 = 0o700;
 const SCALE_SEED: u64 = 0x7363_616C_6500;
 
-/// Result of one recovery of a large journal.
+/// Result of one recovery of a large log.
 struct Measured {
     report: RecoveryReport,
     elapsed: Duration,
@@ -139,7 +139,7 @@ fn log_recovery_with_ten_thousand_entries_rolls_back_only_the_interrupted_one() 
 }
 
 #[test]
-#[ignore = "full-scale recovery; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_recovery_with_a_million_entries"]
+#[ignore = "full-scale recovery; run: cargo test -p nurt-crashfs --release --test crash -- --ignored log_recovery_with_a_million_entries"]
 fn log_recovery_with_a_million_entries_ends_within_five_seconds() {
     assert!(assert_recovered(&recover_with_entries(FULL_ENTRIES)));
 }

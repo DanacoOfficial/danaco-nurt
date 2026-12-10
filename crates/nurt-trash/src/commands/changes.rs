@@ -34,7 +34,7 @@ use super::{Params, Point, records};
 
 const NAME: &str = "session.changes";
 
-/// Flag of a file changed by a program or a person outside the journal after
+/// Flag of a file changed by a program or a person outside the log after
 /// the last operation of the session.
 pub(super) const FLAG_EXTERNAL: &str = "changed_outside_nurt";
 
@@ -44,7 +44,7 @@ pub(super) const FLAG_BINARY: &str = "binary";
 /// Flag of a file too large to be read for the comparison.
 pub(super) const FLAG_TOO_LARGE: &str = "too_large_to_compare";
 
-/// Flag of a file whose previous content the journal did not keep.
+/// Flag of a file whose previous content the log did not keep.
 pub(super) const FLAG_NOT_KEPT: &str = "previous_content_not_kept";
 
 /// Flag of a directory.

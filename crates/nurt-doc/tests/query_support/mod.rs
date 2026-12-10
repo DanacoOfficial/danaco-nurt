@@ -11,12 +11,12 @@
 
 //! Fixtures of the `query` and `set` tests.
 //!
-//! [`Fixture`] holds a virtual file system, an in-memory journal and the
+//! [`Fixture`] holds a virtual file system, an in-memory log and the
 //! format registry of the crate with two test formats added: `kv`, a flat
 //! `key = value` format, and `kvc`, the same format whose syntax check
 //! reports every line containing [`ERROR_MARK`] as an error. Effects run
 //! through [`CheckingTx`], which refuses a declared target whose content no
-//! longer has the expected hash, as the journal does.
+//! longer has the expected hash, as the log does.
 
 // Test helpers report setup failures by panicking; clippy exempts only `#[test]` functions.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -180,7 +180,7 @@ pub(crate) fn registry_probing(opened: OpenedPaths) -> Registry {
 pub(crate) struct Fixture {
     /// Clock, host, virtual file system and event sink.
     pub(crate) test: TestContext,
-    /// Journal that receives the writes of effects.
+    /// Log that receives the writes of effects.
     pub(crate) log: MemoryLog,
     /// Registry given to the stages.
     pub(crate) registry: Arc<Registry>,
@@ -224,7 +224,7 @@ impl Fixture {
         }
     }
 
-    /// Creates or replaces a file in the file system and in the journal.
+    /// Creates or replaces a file in the file system and in the log.
     pub(crate) fn file(&self, path: &str, content: &[u8]) {
         let fs = self.test.fs();
         if let Some(parent) = Path::new(path).parent() {
@@ -249,7 +249,7 @@ impl Fixture {
         String::from_utf8(self.content(path).unwrap()).unwrap()
     }
 
-    /// Content of a file of the journal.
+    /// Content of a file of the log.
     pub(crate) fn log_content(&self, path: &str) -> Option<Vec<u8>> {
         self.log.file(test_path(path).unwrap().as_path())
     }
@@ -428,7 +428,7 @@ pub(crate) fn effect_with(
 }
 
 /// Transaction that checks the expected state of every declared file
-/// against the virtual file system before it delegates to the journal.
+/// against the virtual file system before it delegates to the log.
 pub(crate) struct CheckingTx {
     inner: Box<dyn MutationTx>,
     fs: Arc<VirtualFs>,

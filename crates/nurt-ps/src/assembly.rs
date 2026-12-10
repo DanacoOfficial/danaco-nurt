@@ -16,7 +16,7 @@
 //! ([`nurt_ps_cmdlets::com_provider`]); the cmdlets of the utility,
 //! management and administration modules and of the gallery; the module
 //! loader; the gateway to the Nurt engine, through which every change of the
-//! system is journaled and can be undone; and the CLIXML serializer of jobs.
+//! system is recorded and can be undone; and the CLIXML serializer of jobs.
 //! The cmdlets of the language itself are registered by the session.
 
 use std::sync::Arc;

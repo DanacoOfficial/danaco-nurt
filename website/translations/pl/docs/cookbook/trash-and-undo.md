@@ -7,7 +7,7 @@ title: Kosz, cofanie i bezpieczeństwo
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           docs/cookbook/trash-and-undo.md -->
-<!-- Responsibility:   Documents Journal, undo and safety. -->
+<!-- Responsibility:   Documents Log, undo and safety. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.9, 2026-12-05 -->

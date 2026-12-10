@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/log_rows.rs
-// Responsibility:   Coverage cases of the journal commands and of the parameters common to every command, run against the journal implementation itself.
+// Responsibility:   Coverage cases of the log commands and of the parameters common to every command, run against the log implementation itself.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Coverage cases of the journal commands and of the parameters common to
-//! every command, run against the journal implementation itself.
+//! Coverage cases of the log commands and of the parameters common to
+//! every command, run against the log implementation itself.
 
 #![allow(
     clippy::indexing_slicing,

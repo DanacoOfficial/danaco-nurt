@@ -107,10 +107,10 @@ pub enum CrashProfile {
     /// directory entry durable.
     PosixWorstCase,
     /// The ext4 file system with `data=ordered`: metadata is journaled in
-    /// order, and file data written before a journal commit is flushed with
+    /// order, and file data written before a log commit is flushed with
     /// it.
     Ext4Ordered,
-    /// XFS: metadata is journaled in order, file data is written back
+    /// XFS: metadata is recorded in order, file data is written back
     /// independently.
     Xfs,
     /// Btrfs: every operation is persisted in order by copy-on-write
@@ -182,7 +182,7 @@ impl CrashProfile {
     }
 }
 
-/// Sector size used for torn writes on journaled profiles.
+/// Sector size used for torn writes on recorded profiles.
 const SECTOR: u64 = 512;
 
 #[derive(Clone, Copy, Debug)]
@@ -348,7 +348,7 @@ pub struct CrashSummary {
 /// # fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// let root = AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" })?;
 /// let fs = CrashFs::new(CrashProfile::PosixWorstCase, 7, vec![VolumeSpec::new(root.clone())])?;
-/// let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance);
+/// let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance);
 /// let mut file = fs.create_new(&scope, &root.join_name("a")?)?;
 /// file.write_all(b"data")?;
 /// file.sync(Durability::Data)?;
@@ -1292,7 +1292,7 @@ fn select(pending: &[Pending], rules: ProfileRules, rng: &mut SplitMix64) -> Vec
     }
 }
 
-/// Metadata survives as a prefix of its journal; file data survives
+/// Metadata survives as a prefix of its log; file data survives
 /// independently, except that data written before the last committed
 /// metadata operation is durable when the profile flushes it with commits.
 fn select_prefix(
@@ -2537,7 +2537,7 @@ mod tests {
     }
 
     /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
-    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
+    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the log does
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }

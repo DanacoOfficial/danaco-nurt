@@ -38,7 +38,7 @@ use crate::priority::{self, PriorityMode};
 
 pub use nurt_sched::module::SCHEDULE_MODULE;
 
-/// Name of the module that keeps free space on journal volumes.
+/// Name of the module that keeps free space on log volumes.
 pub const SPACE_MODULE: &str = "space";
 
 /// A module hosted by the background service.

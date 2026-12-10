@@ -54,7 +54,7 @@ mod strip_quotes;
 
 /// Runs the interpreter for one start of the program `cmd` and returns the
 /// exit code of the process. The file commands change files directly; see
-/// [`run_with_changes`] for a journaled layer.
+/// [`run_with_changes`] for a recorded layer.
 #[must_use]
 pub fn run(invocation: nurt_interp_host::Invocation) -> i32 {
     front::run(&invocation, None)

@@ -18,7 +18,7 @@
 //!   volumes.
 //! * [`FsWrite`] performs mutations. Every mutating method requires a
 //!   [`TxScope`], a proof that a mutation transaction is active. Scopes are
-//!   created only by journal implementations, so command implementations never
+//!   created only by log implementations, so command implementations never
 //!   change data directly: they change data only through
 //!   [`MutationTx`](crate::log::MutationTx).
 //!
@@ -33,7 +33,7 @@
 //! # Test implementations
 //!
 //! A virtual file system used in tests implements [`Fs`] and [`FsWrite`] with
-//! the reference semantics documented in the journal specification of the
+//! the reference semantics documented in the log specification of the
 //! repository (section "Reference semantics for test implementations"): one
 //! error kind per failure condition, deterministic directory order, entity
 //! tags derived from size, modification time and file identity, and
@@ -459,11 +459,11 @@ pub struct FileId {
 /// compared only when both tags carry it ([`Etag::matches`]). A read stage
 /// that read the content puts the hash of the bytes it returned into the tag,
 /// because a same-size rewrite within the timestamp granularity of the file
-/// system changes none of the other fields; the journal then compares the hash
+/// system changes none of the other fields; the log then compares the hash
 /// with the current content. A tag from metadata only (`list`, `find`, `info`,
 /// the git apply) is checked by metadata. A mismatch
 /// between the tag and the state at mutation time yields `E_STALE`. When
-/// `hash` is present, the journal reuses it as the hash of the previous
+/// `hash` is present, the log reuses it as the hash of the previous
 /// content without reading the file again.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 pub struct Etag {
@@ -606,7 +606,7 @@ impl EtagExpectation {
     }
 }
 
-/// Kind of a special entry that the journal can create: a named pipe or a
+/// Kind of a special entry that the log can create: a named pipe or a
 /// device node.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -880,7 +880,7 @@ pub struct VolumeId {
     pub subvolume: u64,
 }
 
-/// Class of a volume; decides whether the journal is enabled by default.
+/// Class of a volume; decides whether the log is enabled by default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[non_exhaustive]
@@ -893,7 +893,7 @@ pub enum VolumeKind {
     Network,
     /// Memory-backed file system (`tmpfs`, `ramfs`).
     Memory,
-    /// Overlay file system (container root). The journal is enabled by
+    /// Overlay file system (container root). The log is enabled by
     /// default; entries that live only in a lower layer are preserved by copy,
     /// because renaming them across layers fails with a cross-device error.
     Overlay,
@@ -1230,7 +1230,7 @@ pub trait FileLock: Send + Sync {
 /// Proof that a mutation transaction is active.
 ///
 /// Every [`FsWrite`] and [`ProviderWrite`] method requires a scope. Only
-/// journal and space implementations create scopes; other crates are denied
+/// log and space implementations create scopes; other crates are denied
 /// the constructor by the workspace lint configuration. In test builds the
 /// auditing file system wrapper verifies that the operation of the scope is
 /// in progress and panics otherwise, which detects mutations made outside a
@@ -1254,12 +1254,12 @@ pub enum ScopePurpose {
     Recovery,
     /// Reclaiming expired entries.
     Reclaim,
-    /// Maintaining the journal directory itself.
+    /// Maintaining the log directory itself.
     Maintenance,
 }
 
 impl TxScope {
-    /// Creates a scope. Reserved for journal and space implementations.
+    /// Creates a scope. Reserved for log and space implementations.
     pub fn new_for_log(op: OpId, purpose: ScopePurpose) -> Self {
         Self { op, purpose }
     }
@@ -1415,12 +1415,12 @@ pub trait Fs: Send + Sync {
     /// Fails with [`FsErrorKind::NotFound`] or [`FsErrorKind::NotADirectory`].
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool>;
 
-    /// Numeric user that owns what this file system writes in the journal
+    /// Numeric user that owns what this file system writes in the log
     /// and in the state directory: the effective user of the process, or the
-    /// account whose journal a process of the administrator keeps. The journal
-    /// refuses a journal directory or a state directory of another user, so
+    /// account whose log a process of the administrator keeps. The log
+    /// refuses a log directory or a state directory of another user, so
     /// that a process of the administrator never writes files of its own into
-    /// the journal of an account. `None` where ownership is not compared
+    /// the log of an account. `None` where ownership is not compared
     /// (Windows, file systems of tests).
     fn log_owner(&self) -> Option<u32> {
         None
@@ -1448,13 +1448,13 @@ pub trait Fs: Send + Sync {
 /// Mutating file system interface.
 ///
 /// Implemented by platform back ends and by test wrappers (fault injection,
-/// crash simulation, mutation audit). Held only by journal and space
+/// crash simulation, mutation audit). Held only by log and space
 /// implementations; command implementations change data through
 /// [`MutationTx`](crate::log::MutationTx).
 ///
 /// A method documented as atomic leaves, after a crash, either the previous
 /// or the new state of the names it changes, never a mixture. Other methods
-/// rely on the journal protocol for recovery.
+/// rely on the log protocol for recovery.
 pub trait FsWrite: Fs {
     /// Creates a new file with a unique name derived from `name_hint` in `dir`
     /// (`O_EXCL`, `CREATE_NEW`).
@@ -1744,7 +1744,7 @@ pub trait FsWrite: Fs {
     }
 
     /// Sets hidden, system and not-content-indexed attributes on Windows and
-    /// equivalent markers elsewhere; used for the journal directory.
+    /// equivalent markers elsewhere; used for the log directory.
     ///
     /// # Errors
     ///
@@ -1867,7 +1867,7 @@ pub trait Provider: Send + Sync {
     fn snapshot(&self, key: &ProviderKey) -> FsResult<ProviderSnapshot>;
 }
 
-/// Write interface of a provider, used only by journal implementations.
+/// Write interface of a provider, used only by log implementations.
 pub trait ProviderWrite: Provider {
     /// Sets a value, creating missing keys.
     ///
@@ -1916,7 +1916,7 @@ pub enum RegistryKind {
     Value,
 }
 
-/// Key or value of the registry, as the provider key the journal declares.
+/// Key or value of the registry, as the provider key the log declares.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RegistryTarget {
     /// Address in the form of the provider: the root key and the keys in
@@ -1956,8 +1956,8 @@ pub struct RegistryNode {
 /// The host registers an implementation in the extensions of the execution
 /// context; where none is registered the registry does not exist and the
 /// commands reject `registry:` paths with `E_OS_ONLY`. Changes are not made
-/// here: the commands declare them to the journal as targets of a provider
-/// key, and the journal writes them through [`ProviderWrite`].
+/// here: the commands declare them to the log as targets of a provider
+/// key, and the log writes them through [`ProviderWrite`].
 ///
 /// # Errors
 ///

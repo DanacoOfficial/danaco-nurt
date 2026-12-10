@@ -23,7 +23,7 @@ import (
 const EventFinished = "exec.finished"
 
 // Event is an event of an execution nurt-event/1: progress, output of
-// programs, journal changes or completion.
+// programs, log changes or completion.
 type Event struct {
 	// Type is the event type, for example "job.output" or "exec.finished".
 	Type string `json:"t"`
@@ -195,7 +195,7 @@ func (x *Execution) Wait(ctx context.Context) (*Response, error) {
 
 // Cancel requests cancellation of the execution. It is idempotent and
 // succeeds also when the execution has already finished. Changes already
-// committed stay in the journal and can be undone.
+// committed stay in the log and can be undone.
 func (x *Execution) Cancel(ctx context.Context) error {
 	return x.handle.cancel(ctx)
 }

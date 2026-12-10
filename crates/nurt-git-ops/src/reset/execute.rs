@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::reset::execute
-// Responsibility:   Execution of a planned repository change in one journal transaction.
+// Responsibility:   Execution of a planned repository change in one log transaction.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Execution of a planned repository change in one journal transaction.
+//! Execution of a planned repository change in one log transaction.
 //!
 //! A change has three parts: the working tree, the index and the state
 //! files ([`ApplyPlan`]), the references and their reflogs
@@ -292,7 +292,7 @@ impl Change {
         Ok(())
     }
 
-    /// Number of journal targets the change declares, approximately for
+    /// Number of log targets the change declares, approximately for
     /// directories created while writing.
     pub(crate) fn target_count(&self) -> usize {
         let index = if self.plan.index.is_some() {
@@ -316,7 +316,7 @@ impl Change {
     ///
     /// Fails with `E_GIT_LOCKED` when a lock file of `git` appeared,
     /// `E_STALE` when a target changed after the plan and with the errors
-    /// of the journal.
+    /// of the log.
     pub(crate) fn run(self, repo: &GitRepo, tx: &mut dyn MutationTx) -> Result<()> {
         let Self {
             plan,

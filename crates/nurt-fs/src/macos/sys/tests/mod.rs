@@ -36,7 +36,7 @@ const MODIFIED_NS: i64 = 1_100_000_000_000_000_000;
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "back end tests act as the journal that owns the scope"
+    reason = "back end tests act as the log that owns the scope"
 )]
 fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)

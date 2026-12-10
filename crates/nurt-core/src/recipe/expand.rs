@@ -15,7 +15,7 @@
 //! The replacement happens after the call is compiled and before anything is
 //! planned. The program of the recipe is compiled again with the same
 //! configuration, corrections and call parameters, then planned, approved,
-//! journaled and limited like a program that the caller wrote, so a recipe
+//! recorded and limited like a program that the caller wrote, so a recipe
 //! never has rights or limits of its own. The values of `with` reach the
 //! program as the values of its `params { … }` declaration, bound by the
 //! binder to the declared types; the text of the program is never built from

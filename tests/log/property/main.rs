@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/property/main.rs
-// Responsibility:   Property tests of the journal protocol.
+// Responsibility:   Property tests of the log protocol.
 // Dependencies:     harness, model, nurt_contracts, proptest
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Property tests of the journal protocol.
+//! Property tests of the log protocol.
 //!
 //! Random sequences of writes, undos, limit changes, clock steps,
-//! suspensions, restarts and injected crashes are run against the journal
+//! suspensions, restarts and injected crashes are run against the log
 //! and compared with a reference model. Failing cases are not persisted to
 //! files; a failing seed is turned into an explicit test case.
 
@@ -122,14 +122,14 @@ fn write(fixture: &Fixture, index: u8, round: usize) -> OpId {
         expect: Expect::Unchecked,
         size_hint: None,
     }])
-    .expect("the journal never fails a user operation");
+    .expect("the log never fails a user operation");
     tx.apply(
         TargetIndex(0),
         Mutation::WriteBytes(format!("round {round}\n").into_bytes()),
     )
-    .expect("the journal never fails a user operation");
+    .expect("the log never fails a user operation");
     tx.commit()
-        .expect("the journal never fails a user operation")
+        .expect("the log never fails a user operation")
         .op
         .expect("a committed change has a number")
 }
@@ -142,7 +142,7 @@ struct Trace {
     undo_entries: Vec<usize>,
 }
 
-/// Runs the actions on the journal and the model; returns the entry numbers
+/// Runs the actions on the log and the model; returns the entry numbers
 /// in commit order.
 fn run(fixture: &mut Fixture, model: &mut Model, actions: &[Action]) -> Vec<OpId> {
     let mut trace = Trace::default();
@@ -213,7 +213,7 @@ fn entry_committed_after_wall_clock_step_back_keeps_its_age() {
     assert_eq!(fixture.record(ops[1]).state, OpState::Available);
 }
 
-/// Before its first observation the journal takes the wall clock as read, so
+/// Before its first observation the log takes the wall clock as read, so
 /// an entry committed after an initial step back ages by the real time that
 /// passes while the machine is off.
 #[test]
@@ -256,7 +256,7 @@ fn session_that_has_not_ended_keeps_entries_beyond_both_limits() {
 }
 
 /// A power-off longer than the idle time ends the session, so the entries
-/// are expired by age when the journal starts again.
+/// are expired by age when the log starts again.
 #[test]
 fn session_ends_while_the_machine_is_off() {
     let mut fixture = Fixture::open(options_with_idle(IDLE.as_secs()));

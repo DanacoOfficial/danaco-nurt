@@ -1798,7 +1798,7 @@ mod jobs_remove {
     }
 
     fn log_refused() -> Error {
-        Error::new(ErrorCode::Unsupported, "the journal is not available")
+        Error::new(ErrorCode::Unsupported, "the log is not available")
     }
 
     impl MutationTx for WatchedTx {
@@ -1843,7 +1843,7 @@ mod jobs_remove {
         }
     }
 
-    /// What one `remove` call planned, produced and asked of the journal.
+    /// What one `remove` call planned, produced and asked of the log.
     struct Removal {
         records: Vec<Effect>,
         bulk: bool,

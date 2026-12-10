@@ -12,7 +12,7 @@
 //! Net changes of a session with their line counts and differences, shared
 //! by the stages of the session commands.
 //!
-//! The journal gives, for every file the session changed, the content before
+//! The log gives, for every file the session changed, the content before
 //! the first operation and the current content. This module turns the pair
 //! into the number of lines added and removed and, on request, into one
 //! unified difference for the file; the difference is between the first
@@ -51,7 +51,7 @@ pub(super) struct Selection {
 /// Net change of one file with the facts computed from its content.
 #[derive(Debug, Clone)]
 pub(super) struct FileView {
-    /// The change as the journal reports it.
+    /// The change as the log reports it.
     pub(super) change: SessionChange,
     /// Lines added and removed; `None` when the content is binary, too large
     /// or not kept.

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-doc/tests/harness.rs
-// Responsibility:   Round-trip harness, the `key = value` test format and the in-memory journal.
+// Responsibility:   Round-trip harness, the `key = value` test format and the in-memory log.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round-trip harness, the `key = value` test format and the in-memory
-//! journal.
+//! log.
 #![cfg(feature = "testing")]
 // Helpers outside `#[test]` functions fail the test on invalid fixtures.
 #![allow(clippy::expect_used)]

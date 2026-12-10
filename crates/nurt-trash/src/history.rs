@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::history
-// Responsibility:   Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
+// Responsibility:   Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal entries as seen by `history`, `undo`, `redo` and `trash.pin`.
+//! Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 //!
 //! [`LogEntry`] joins the immutable manifest of an entry with its mutable
 //! state (`STATE`, the item state file `ITEMS`) or, for an expired entry, with
@@ -93,7 +93,7 @@ impl EntryItem {
     }
 }
 
-/// An entry of the journal, or the tombstone of an expired entry.
+/// An entry of the log, or the tombstone of an expired entry.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct LogEntry {
     /// Number.
@@ -159,7 +159,7 @@ impl LogEntry {
         self.kind == OpKind::undo()
     }
 
-    /// Whether another account than `account` made the entry. The journal
+    /// Whether another account than `account` made the entry. The log
     /// directory of a volume is shared by all accounts; entries that record no
     /// account belong to every account.
     pub(crate) fn is_foreign_to(&self, account: &str) -> bool {
@@ -306,7 +306,7 @@ fn merged_state(states: impl Iterator<Item = EntryState>) -> EntryState {
         .unwrap_or(EntryState::Corrupt)
 }
 
-/// Read access to the entries of the journal of an account.
+/// Read access to the entries of the log of an account.
 pub(crate) trait EntrySource {
     /// Numbers of all entries and tombstones, newest first.
     fn entry_ids(&self) -> Result<Vec<OpId>>;
@@ -321,9 +321,9 @@ pub(crate) trait EntrySource {
     fn now(&self) -> WallTime;
 }
 
-/// One part of an entry as stored in the journal directory of its volume.
+/// One part of an entry as stored in the log directory of its volume.
 pub(crate) struct StoredPart {
-    /// Journal directory of the volume.
+    /// Log directory of the volume.
     pub(crate) root: AbsPath,
     /// Directory of the entry.
     pub(crate) entry: EntryLayout,
@@ -335,7 +335,7 @@ pub(crate) struct StoredPart {
     pub(crate) items: Items,
 }
 
-/// Parts of an entry found in the active journals, ordered as the manifest
+/// Parts of an entry found in the active logs, ordered as the manifest
 /// lists its parts, and whether a part exists whose files cannot be read.
 ///
 /// Fails with the file system error when an entry directory cannot be
@@ -384,7 +384,7 @@ pub(crate) fn stored_parts(ctx: &LogCtx, op: OpId) -> Result<(Vec<StoredPart>, b
 /// Whether the manifest of the entry names another account than the one of
 /// the context. Only the manifest of the first part found is read, so an
 /// entry of another account costs one small file and not its states and
-/// items; the journal directory of a volume is shared by all accounts, and a
+/// items; the log directory of a volume is shared by all accounts, and a
 /// listing would otherwise read every entry of the others whole to drop it.
 /// An entry without a readable manifest or without an account is not
 /// decided here.
@@ -485,7 +485,7 @@ pub(crate) fn preserved_files(
     Ok(files)
 }
 
-/// Entries of the journal directories of all active volumes, their
+/// Entries of the log directories of all active volumes, their
 /// tombstones and their pin files.
 ///
 /// An entry whose manifest cannot be read is listed as corrupt from its row
@@ -651,23 +651,23 @@ fn corrupt_from_index(ctx: &LogCtx, op: OpId) -> Result<Option<LogEntry>> {
     }))
 }
 
-/// Lists the entries of the journal of the account, newest first.
+/// Lists the entries of the log of the account, newest first.
 ///
 /// Fails as [`history_with`].
 pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
     history_with(ctx, query)
 }
 
-/// Number of the newest entry or tombstone of the active journals, read from
+/// Number of the newest entry or tombstone of the active logs, read from
 /// the names of the entries and so without loading any of them. The number
 /// counts whatever the account and the state of the entry.
 ///
-/// Fails with the error of the listing of a journal directory.
+/// Fails with the error of the listing of a log directory.
 pub(crate) fn newest_op(ctx: &LogCtx) -> Result<Option<OpId>> {
     Ok(EntrySource::entry_ids(ctx)?.into_iter().max())
 }
 
-/// Details of one entry of the journal of the account.
+/// Details of one entry of the log of the account.
 ///
 /// Fails as [`details_with`].
 pub(crate) fn details(ctx: &LogCtx, op: OpId) -> Result<OperationDetails> {

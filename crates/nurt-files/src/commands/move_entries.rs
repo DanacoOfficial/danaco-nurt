@@ -12,7 +12,7 @@
 //! `move`: moves files, links and directory trees.
 //!
 //! Every moved entry is one target of the transaction, declared as a rename
-//! to its destination. The journal renames within a volume and copies and
+//! to its destination. The log renames within a volume and copies and
 //! deletes between volumes; the plan reports the latter as `cross_device`.
 //! A directory tree is moved as a whole.
 

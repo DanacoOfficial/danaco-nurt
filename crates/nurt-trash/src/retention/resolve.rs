@@ -150,7 +150,7 @@ pub(crate) struct ResolutionInput<'a> {
     pub(crate) mount: &'a str,
     /// Capacity of the volume in bytes.
     pub(crate) capacity: u64,
-    /// Free bytes including the bytes held by the journal (`F + J`).
+    /// Free bytes including the bytes held by the log (`F + J`).
     pub(crate) free_with_log: u64,
 }
 
@@ -438,7 +438,7 @@ pub(crate) fn config_sections(settings: serde_json::Value) -> serde_json::Value 
 ///
 /// Percentages are clamped to `max_size_min..=max_size_max`; when the
 /// configured minimum exceeds the maximum, the maximum wins, so that a
-/// misconfiguration never enlarges the journal.
+/// misconfiguration never enlarges the log.
 pub(crate) fn budget_bytes(
     limit: SizeLimit,
     input: &ResolutionInput<'_>,
@@ -504,12 +504,12 @@ fn volume_key(mount: &str, field: &str) -> String {
     display_key(&["nurt-trash", "volume", mount, field].map(str::to_owned))
 }
 
-/// Effective retention limits for the journal store, resolved from the
+/// Effective retention limits for the log store, resolved from the
 /// configuration layers of the instance and the limits of the sessions kept
 /// in the state directory.
 ///
 /// The budget of a percentage of free space is computed from the space
-/// available to the account, without the bytes held by the journal, so it is
+/// available to the account, without the bytes held by the log, so it is
 /// never larger than the budget reported by `log.status`. Unreadable
 /// session files are skipped; the expiry pass removes them.
 pub struct ConfiguredLimits {
@@ -625,7 +625,7 @@ mod tests {
         resolve(layers, project_trusted).unwrap()
     }
 
-    /// Volume of 500 GiB with 200 GiB free including the journal.
+    /// Volume of 500 GiB with 200 GiB free including the log.
     fn volume() -> ResolutionInput<'static> {
         ResolutionInput {
             mount: MOUNT,

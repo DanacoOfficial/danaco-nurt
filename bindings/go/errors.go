@@ -104,7 +104,7 @@ func contextError(err error) *Error {
 }
 
 // LanguageError is an error of the Danaco Nurt language: a syntax, binding,
-// assertion, stale target, ambiguity or journal error reported in the effect
+// assertion, stale target, ambiguity or log error reported in the effect
 // report with a stable E_* code. It is returned as an error when the
 // request sets FailOnLanguageError, and by the queries that have no response
 // to carry it (Describe, Help and Print) when the process backend reports one;

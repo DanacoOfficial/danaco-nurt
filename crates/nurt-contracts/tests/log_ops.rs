@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-contracts/tests/log_ops.rs
-// Responsibility:   Command-level file operations, the protocol pass of `apply_ops` and the serialized names of the journal types.
+// Responsibility:   Command-level file operations, the protocol pass of `apply_ops` and the serialized names of the log types.
 // Dependencies:     serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command-level file operations, the protocol pass of `apply_ops` and the
-//! serialized names of the journal types.
+//! serialized names of the log types.
 
 #![allow(
     clippy::unwrap_used,

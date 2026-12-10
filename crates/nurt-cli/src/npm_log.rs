@@ -3,28 +3,28 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cli::npm_log
-// Responsibility:   The journaled run of the npm commands that change the files of a project.
+// Responsibility:   The recorded run of the npm commands that change the files of a project.
 // Dependencies:     nurt-npm, nurt-core, nurt-contracts, nurt-interp-host
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The journaled run of the npm commands that change a project.
+//! The recorded run of the npm commands that change a project.
 //!
 //! `npm install`, `ci`, `uninstall`, `update` and `prune` change
 //! `node_modules`, `package.json` and `package-lock.json` of the project. The
 //! host runs such a command as one program `run` of the Nurt engine: the same
 //! executable as `npm` (the variable `NURT_PERSONALITY`), with the project
 //! folder watched (`track_changes: scan`). The change tracker of `run` keeps
-//! the previous content of the files and records the changes as one journal
+//! the previous content of the files and records the changes as one log
 //! entry, so one `nurt undo` reverses the whole command. The output of npm is
 //! written to the standard output and the standard error after the command
 //! ends, and the exit code is the one of npm.
 //!
-//! The variable `NURT_NPM_JOURNAL` with the value `off` runs npm without the
-//! journal; the inner run sets it, so the command is journaled once. When the
+//! The variable `NURT_NPM_TRASH` with the value `off` runs npm without the
+//! trash; the inner run sets it, so the command is recorded once. When the
 //! engine cannot be opened or the program does not start, npm runs without
-//! the journal.
+//! the trash.
 
 use std::io::Write;
 use std::path::Path;
@@ -34,10 +34,10 @@ use nurt_contracts::envelope::Request;
 use nurt_core::{Engine, EngineConfig, Frontend, LanguageFrontend, UnavailableFrontend};
 use nurt_interp_host::{Invocation, PERSONALITY_VARIABLE};
 
-/// The variable that turns the journal of the npm commands off.
-pub const LOG_VARIABLE: &str = "NURT_NPM_JOURNAL";
+/// The variable that turns the trash of the npm commands off.
+pub const LOG_VARIABLE: &str = "NURT_NPM_TRASH";
 
-/// Whether the journal of the npm commands is switched off.
+/// Whether the trash of the npm commands is switched off.
 fn switched_off() -> bool {
     std::env::var(LOG_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"))
 }
@@ -92,7 +92,7 @@ fn replay(file: Option<&str>, stream: &mut dyn Write) {
 
 /// Runs the npm command of the invocation through the engine with the project
 /// folder `project` watched and returns the exit code of npm, or `None` when
-/// the journal is off, an argument is not valid Unicode, the engine cannot be
+/// the trash is off, an argument is not valid Unicode, the engine cannot be
 /// opened or the program did not start; the caller then runs npm directly.
 #[must_use]
 pub fn run_logged(invocation: &Invocation, project: &Path) -> Option<i32> {
@@ -143,7 +143,7 @@ mod tests {
         );
         assert_eq!(
             text,
-            "run [\"/opt/nurt/nurt\", \"install\", \"lodash\"] cwd: \"/home/user/app/src\" env: {\"NURT_PERSONALITY\": \"npm\", \"NURT_NPM_JOURNAL\": \"off\"} watch: [\"/home/user/app\"] track_changes: scan wait: forever timeout: 0s idle_timeout: 0s show: none"
+            "run [\"/opt/nurt/nurt\", \"install\", \"lodash\"] cwd: \"/home/user/app/src\" env: {\"NURT_PERSONALITY\": \"npm\", \"NURT_NPM_TRASH\": \"off\"} watch: [\"/home/user/app\"] track_changes: scan wait: forever timeout: 0s idle_timeout: 0s show: none"
         );
     }
 

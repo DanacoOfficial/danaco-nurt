@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixtures of the `sql` tests: an execution context, bound arguments,
-//! databases created in temporary directories and a journal transaction that
+//! databases created in temporary directories and a log transaction that
 //! keeps copies of the declared files and can restore them.
 
 use std::ffi::OsString;
@@ -300,7 +300,7 @@ pub(crate) fn failure<T>(result: Result<T>) -> Error {
     }
 }
 
-/// Journal transaction for tests: keeps a copy of every declared file that
+/// Log transaction for tests: keeps a copy of every declared file that
 /// exists, or refuses copies as admission does without space, and restores
 /// the declared files on [`RecordingTx::undo`].
 pub(crate) struct RecordingTx {

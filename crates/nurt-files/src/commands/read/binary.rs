@@ -154,7 +154,7 @@ pub(crate) fn read_binary(
 struct File<'a> {
     path: &'a AbsPath,
     /// Metadata of the entry itself, a link in the last component not
-    /// followed, as the journal observes it.
+    /// followed, as the log observes it.
     meta: FileMeta,
     /// Size of the content in bytes.
     size: u64,

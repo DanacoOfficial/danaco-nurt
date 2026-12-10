@@ -14,7 +14,7 @@ using System.Text.Json;
 namespace Danaco.Nurt;
 
 /// <summary>
-/// Event of an execution <c>nurt-event/1</c>: progress, output of programs, journal
+/// Event of an execution <c>nurt-event/1</c>: progress, output of programs, log
 /// changes or completion.
 /// </summary>
 public sealed class NurtExecutionEvent

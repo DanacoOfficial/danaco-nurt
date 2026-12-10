@@ -13,7 +13,7 @@
 //! file.
 //!
 //! The notebook itself is read and not changed. The exported file must not
-//! exist; it is created through the journal, so undoing the operation
+//! exist; it is created through the log, so undoing the operation
 //! removes it.
 
 use std::sync::Arc;

@@ -32,7 +32,7 @@ pub enum EntryKind {
 }
 
 impl From<FileKind> for EntryKind {
-    /// Maps the kind reported by the journal: devices, pipes and sockets
+    /// Maps the kind reported by the log: devices, pipes and sockets
     /// count as [`EntryKind::Other`].
     fn from(kind: FileKind) -> Self {
         match kind {
@@ -115,7 +115,7 @@ impl TargetChange {
     }
 
     /// A change with the facts reported by the executor: the kind of the
-    /// entry as recorded by the journal (inferred from the path when absent)
+    /// entry as recorded by the log (inferred from the path when absent)
     /// and whether the change replaced an existing entry.
     #[must_use]
     pub fn observed(change: Change, entry: Option<FileKind>, replaced_existing: bool) -> Self {

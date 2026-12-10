@@ -63,7 +63,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 
 /// Registers the stage of `session.summary`.
 ///
-/// The command belongs to the group `journal` of the catalog, so [`register`]
+/// The command belongs to the group `log` of the catalog, so [`register`]
 /// does not add it; it is here because it compares the symbols of the files
 /// of a session with the grammars of this crate.
 ///

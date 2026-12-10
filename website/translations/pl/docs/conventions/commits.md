@@ -55,7 +55,7 @@ repozytorium:
 
 | Zakres | Zawartość |
 |---|---|
-| `contracts`, `syntax`, `journal`, `git-ops` i nazwa każdej innej skrzynki | crate `nurt-<scope>` w `crates/` |
+| `contracts`, `syntax`, `log`, `git-ops` i nazwa każdej innej skrzynki | crate `nurt-<scope>` w `crates/` |
 | `workspace` | główny manifest, plik blokady, plik zestawu narzędzi |
 | `deps` | aktualizacje zależności |
 | `ci` | przepływy pracy i skrypty ciągłej integracji |
@@ -89,7 +89,7 @@ znakach. Stopki mają format trailerów Git:
 ## Przykłady {#examples}
 
 ```text
-feat(journal): record the pre-image of truncated files
+feat(log): record the pre-image of truncated files
 
 Truncation is now recorded before the file is opened for writing, so
 that undo restores the original content after an interrupted write.

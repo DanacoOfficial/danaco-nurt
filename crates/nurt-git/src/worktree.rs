@@ -14,9 +14,9 @@
 //! A linked working tree is registered under `<common dir>/worktrees/<name>/`
 //! with the files `git` writes: `HEAD`, `ORIG_HEAD`, `commondir`, `gitdir`,
 //! `index` and `logs/HEAD`. The new directory holds a `.git` file that points
-//! at the registration. The directory is one journal target of kind
+//! at the registration. The directory is one log target of kind
 //! `CreateTree`: its checked out content is written into it directly and undo
-//! removes the tree as a whole. Removal moves the directory into the journal
+//! removes the tree as a whole. Removal moves the directory into the log
 //! before the registration is deleted.
 //!
 //! The registration name is the last component of the directory, with a
@@ -325,7 +325,7 @@ fn is_local_branch(repo: &gix::Repository, spec: &str) -> Result<bool> {
 /// Fails with `E_GIT_LOCKED` when the lock of a new branch is held, with
 /// `E_STALE` when the branch, the directory or the registration appeared
 /// after planning, with `E_GIT_UNSUPPORTED` and problem `unsafe_path` for a
-/// tree with an unsafe path, and with the errors of the journal.
+/// tree with an unsafe path, and with the errors of the log.
 pub fn apply_add(plan: &AddPlan, tx: &mut dyn MutationTx) -> Result<GitWorktree> {
     let repo = open_repo(&plan.repo)?;
     let registration = plan.registration();
@@ -741,12 +741,12 @@ pub fn plan_remove(repo_path: &Path, request: &RemoveRequest) -> Result<RemovePl
     })
 }
 
-/// Moves the working tree directory into the journal and deletes its
+/// Moves the working tree directory into the log and deletes its
 /// registration through `tx`.
 ///
 /// # Errors
 ///
-/// Fails with the errors of the journal.
+/// Fails with the errors of the log.
 pub fn apply_remove(plan: &RemovePlan, tx: &mut dyn MutationTx) -> Result<()> {
     let mut writes = TxPlan::default();
     if let Some(saved) = &plan.saved {

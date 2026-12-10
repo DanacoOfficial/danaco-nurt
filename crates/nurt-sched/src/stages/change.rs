@@ -58,7 +58,7 @@ impl Op {
 }
 
 /// `schedule.remove`, `schedule.pause` or `schedule.resume`: changes the
-/// definitions of the selected schedules in one operation of the journal.
+/// definitions of the selected schedules in one operation of the log.
 ///
 /// `pause` applies only to active schedules and `resume` only to paused
 /// ones; other selected schedules are reported as `unchanged` with their

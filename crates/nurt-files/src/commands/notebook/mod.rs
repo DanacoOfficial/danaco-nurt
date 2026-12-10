@@ -16,7 +16,7 @@
 //! the notebook, change the parsed document and replace the content of the
 //! file in one write; cells and members the change does not touch keep their
 //! bytes, so a difference of the file shows only the changed cells. The
-//! journal checks that the file still has the entity tag it had when it was
+//! log checks that the file still has the entity tag it had when it was
 //! read. `notebook.export` writes the notebook to a new file.
 //!
 //! Errors of the notebook library keep their codes, with two refinements: an
@@ -76,7 +76,7 @@ const ALL: &str = "all";
 /// Counter of the `effect` record for the rewritten notebook.
 const FILES_MODIFIED: &str = "files_modified";
 
-/// Notebook read from a file, with the state the journal checks before the
+/// Notebook read from a file, with the state the log checks before the
 /// file is replaced.
 #[derive(Debug, Clone)]
 pub(crate) struct LoadedNotebook {

@@ -11,7 +11,7 @@
 
 //! Path-level decisions shared by the planners: what happens to each index
 //! entry and to each working tree file, before the decisions are laid out
-//! as journal targets.
+//! as log targets.
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};

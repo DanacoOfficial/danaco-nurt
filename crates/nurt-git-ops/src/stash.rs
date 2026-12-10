@@ -16,8 +16,8 @@
 //! `apply` and `pop` merge an entry back; `drop` and `clear` remove entries
 //! by rewriting the reflog of `refs/stash`; `list` and `show` read. Every
 //! change of the repository directory and the working tree goes through one
-//! journal transaction; new objects are added to the object store, which
-//! the journal exempts.
+//! log transaction; new objects are added to the object store, which
+//! the log exempts.
 
 pub(crate) mod apply;
 pub(crate) mod entries;
@@ -228,7 +228,7 @@ impl PlannedStash {
         }
     }
 
-    /// Number of journal targets the operation declares.
+    /// Number of log targets the operation declares.
     #[must_use]
     pub fn target_count(&self) -> usize {
         self.change.target_count()
@@ -244,7 +244,7 @@ impl PlannedStash {
     ///
     /// # Errors
     ///
-    /// Fails with the errors of the journal after the transaction was rolled
+    /// Fails with the errors of the log after the transaction was rolled
     /// back: `E_STALE` when a target changed after the plan,
     /// `E_GIT_LOCKED` when a git lock file appeared and `E_IO`.
     pub fn apply(self, tx: &mut dyn MutationTx) -> Result<StashOutcome> {

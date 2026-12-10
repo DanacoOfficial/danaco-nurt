@@ -5,6 +5,6 @@ diff (1 hunk)
     - func oldName(x int) {
     + func newName(x int) {
 notable
-  ! trash_oversize  operation of 25gib exceeds the journal limit of 20gib
+  ! trash_oversize  operation of 25gib exceeds the trash limit of 20gib
   ! trust_config_ignored  /srv/app/.nurt.toml  scope.trusted_projects
   ! project_config_ignored  /srv/app/.nurt.toml  2  service.mode, output.color

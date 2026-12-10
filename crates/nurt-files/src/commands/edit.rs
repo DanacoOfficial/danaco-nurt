@@ -446,7 +446,7 @@ pub(crate) fn apply_edits<'a>(
     let mut changes = Vec::with_capacity(planned.edits.len());
     if !planned.edits.is_empty() {
         // The new text is known before the first byte is written, so a rejected
-        // edit leaves the files as they are even without the journal.
+        // edit leaves the files as they are even without the log.
         for edit in &planned.edits {
             validate::check_change(
                 ctx,

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-files/tests/convert_golden.rs
-// Responsibility:   Examples of `docs/commands/convert.md`, run on the virtual file system with the recording journal.
+// Responsibility:   Examples of `docs/commands/convert.md`, run on the virtual file system with the recording log.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/convert.md`, run on the virtual file system
-//! with the recording journal.
+//! with the recording log.
 
 #![allow(
     clippy::indexing_slicing,

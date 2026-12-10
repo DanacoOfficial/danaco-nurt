@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-log::error
-// Responsibility:   Errors of reading and decoding the files of the journal.
+// Responsibility:   Errors of reading and decoding the files of the log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Errors of reading and decoding the files of the journal.
+//! Errors of reading and decoding the files of the log.
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::FsError;
 
-/// Error of decoding or encoding a journal file.
+/// Error of decoding or encoding a log file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum FormatError {
@@ -30,8 +30,8 @@ pub enum FormatError {
     Checksum,
     /// The file belongs to another account and the process may not read it,
     /// for example a state file written by a process of the administrator in
-    /// the journal of an account. The entry is treated as damaged, so that
-    /// one such entry does not stop the journal.
+    /// the log of an account. The entry is treated as damaged, so that
+    /// one such entry does not stop the log.
     Unreadable(String),
 }
 
@@ -39,12 +39,12 @@ impl std::fmt::Display for FormatError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::Decoding(detail) => write!(f, "malformed log file: {detail}"),
-            Self::Encoding(detail) => write!(f, "journal file cannot be encoded: {detail}"),
+            Self::Encoding(detail) => write!(f, "log file cannot be encoded: {detail}"),
             Self::Version(version) => write!(f, "unsupported manifest version {version}"),
             Self::State(text) => write!(f, "unknown entry state `{}`", text.trim_end()),
             Self::Checksum => f.write_str("checksum of the item state file does not match"),
             Self::Unreadable(path) => {
-                write!(f, "journal file {path} cannot be read: permission denied")
+                write!(f, "log file {path} cannot be read: permission denied")
             }
         }
     }
@@ -52,7 +52,7 @@ impl std::fmt::Display for FormatError {
 
 impl std::error::Error for FormatError {}
 
-/// Error of reading a journal file.
+/// Error of reading a log file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadError {
     /// The file system failed.
@@ -110,7 +110,7 @@ mod tests {
         );
         assert_eq!(
             FormatError::Encoding("bad".to_owned()).to_string(),
-            "journal file cannot be encoded: bad"
+            "log file cannot be encoded: bad"
         );
         assert_eq!(
             FormatError::Version(9).to_string(),
@@ -126,7 +126,7 @@ mod tests {
         );
         assert_eq!(
             FormatError::Unreadable("/v/f".to_owned()).to_string(),
-            "journal file /v/f cannot be read: permission denied"
+            "log file /v/f cannot be read: permission denied"
         );
     }
 

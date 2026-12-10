@@ -43,7 +43,7 @@ FIELD_METRICS = {
     'CUMULATIVE_LAYOUT_SHIFT_SCORE': ('CLS', '', 10),
     'EXPERIMENTAL_TIME_TO_FIRST_BYTE': ('TTFB', 'ms', 800),
 }
-KEY_PAGES = ['/', '/pl/', '/product/', '/product/migration/', '/product/journal-and-undo/', '/docs/', '/docs/commands/find/', '/pl/docs/']
+KEY_PAGES = ['/', '/pl/', '/product/', '/product/migration/', '/product/trash-and-undo/', '/docs/', '/docs/commands/find/', '/pl/docs/']
 OUTPUT = pathlib.Path('/danaco-nexus/danaco-projects/danaco-nurt/data/production/website/search-console')
 
 

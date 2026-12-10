@@ -727,7 +727,7 @@ pub unsafe extern "C" fn nurt_schema(which: *const c_char, out_json: *mut NurtBu
     })
 }
 
-/// Journal history as JSON; `query_json` is null or an object with the
+/// Log history as JSON; `query_json` is null or an object with the
 /// parameters of the command `history`.
 ///
 /// # Safety
@@ -753,7 +753,7 @@ pub unsafe extern "C" fn nurt_history(
     }
 }
 
-/// Free space and journal usage of a volume as JSON; `volume` is a path on
+/// Free space and log usage of a volume as JSON; `volume` is a path on
 /// the volume, or null for all volumes.
 ///
 /// # Safety

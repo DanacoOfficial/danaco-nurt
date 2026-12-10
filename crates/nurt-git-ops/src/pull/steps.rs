@@ -11,7 +11,7 @@
 
 //! Transfer and rebase engines that a pull composes.
 //!
-//! A pull writes the transfer and the integration in one journal
+//! A pull writes the transfer and the integration in one log
 //! transaction, with every target preserved before the first write. The
 //! engines therefore leave the local part of their work to the pull: the
 //! transfer adds the received objects to the object store, records that

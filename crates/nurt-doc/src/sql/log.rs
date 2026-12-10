@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::sql::log
-// Responsibility:   Files of a database declared to the operation journal.
+// Responsibility:   Files of a database declared to the operation log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Files of a database declared to the operation journal.
+//! Files of a database declared to the operation log.
 //!
 //! SQLite writes the database file and, depending on the journal mode, the
 //! files `-wal`, `-shm` and `-journal` next to it. All four are declared as
 //! external writes before the first change, so that undo restores the
-//! database together with its journal files and removes journal files that
+//! database together with its log files and removes log files that
 //! the change created.
 
 use std::ffi::OsString;
@@ -57,7 +57,7 @@ impl FileState {
     }
 }
 
-/// The database file followed by its journal files.
+/// The database file followed by its log files.
 #[derive(Debug, Clone)]
 pub(super) struct DatabaseFiles {
     paths: Vec<AbsPath>,
@@ -67,7 +67,7 @@ pub(super) struct DatabaseFiles {
 impl DatabaseFiles {
     /// Locates the files of the database at `request.path`, which a change
     /// may create. Symbolic links are resolved, because SQLite names the
-    /// journal files after the file the link points to.
+    /// log files after the file the link points to.
     pub(super) fn locate(request: &SqlRequest) -> Result<Self> {
         let database = resolve_new(&request.path).map_err(|e| error::file_error(&e, request))?;
         Self::around(database, &request.display)
@@ -144,7 +144,7 @@ impl DatabaseFiles {
             .collect()
     }
 
-    /// Irreversible markers of files whose previous content the journal did
+    /// Irreversible markers of files whose previous content the log did
     /// not keep.
     pub(super) fn irreversible(&self, preserved: &[Preserved]) -> Vec<IrreversibleEntry> {
         preserved

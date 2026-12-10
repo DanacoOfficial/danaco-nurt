@@ -92,7 +92,7 @@ included, are one operation of the log, and `nurt undo` restores the
 files the command changed, such as `package.json` and `package-lock.json`. The
 output of npm appears when the command ends. `--global`, `--dry-run` and the
 commands that only read run without the trash. The
-variable `NURT_NPM_JOURNAL=off` turns the trash off; on memory-backed volumes
+variable `NURT_NPM_TRASH=off` turns the trash off; on memory-backed volumes
 such as `tmpfs` the previous content is kept in the trash of the volume of the
 state directory of the account, so `nurt undo` works there too.
 

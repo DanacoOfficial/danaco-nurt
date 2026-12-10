@@ -155,7 +155,7 @@ pub(crate) fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
 ///
 /// # Errors
 ///
-/// The error of the journal or of a program; a program that fails after
+/// The error of the log or of a program; a program that fails after
 /// another has run says that part of the change is applied.
 pub(crate) fn apply_plan<'a>(
     command: &str,
@@ -172,7 +172,7 @@ pub(crate) fn apply_plan<'a>(
         outcome.irreversible.push(marker(reason));
     } else if let Some(first) = planned.changes.first() {
         // A change of state outside the file system leaves no file for the
-        // journal to keep, so without a marker the transaction would end
+        // log to keep, so without a marker the transaction would end
         // without an entry and `undo` would have nothing to name. The marker
         // opens the entry; the engine drops it when it keeps the inverse.
         let entry = opening_marker(command, &first.target);

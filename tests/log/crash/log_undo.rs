@@ -13,9 +13,9 @@
 //!
 //! Each case commits its prior operations while the initial state is built,
 //! then performs one `undo` or `redo` through `LogStore` with the seeded
-//! failpoint registry attached to the journal and to the file system. After
+//! failpoint registry attached to the log and to the file system. After
 //! a crash at any protocol point or file system call and a recovery in a new
-//! journal instance, the tree is in the state before the call or in the
+//! log instance, the tree is in the state before the call or in the
 //! state after it, never a mixture, and the content of both states exists on
 //! the volume at every moment. The history agrees with the tree: the source
 //! entries are `undone` (or `partial`) and the new entry is available exactly
@@ -56,7 +56,7 @@ const MANY_RANDOM_POINTS: u64 = 32;
 /// Random points of the long corpus, all cases together.
 const LONG_POINTS: u64 = 100_000;
 /// Files overwritten by the many-file case; above the number of targets from
-/// which the journal keeps small previous content in the manifest.
+/// which the log keeps small previous content in the manifest.
 const MANY_FILES: usize = 72;
 const MANY_DIR: &str = "data/many";
 const DIR_MODE: u32 = 0o755;
@@ -100,7 +100,7 @@ const fn source(op: u64, before: OpState, after: OpState) -> Source {
     Source { op, before, after }
 }
 
-/// Journal call of a case.
+/// Log call of a case.
 enum Call {
     Undo(Box<UndoRequest>),
     Redo,

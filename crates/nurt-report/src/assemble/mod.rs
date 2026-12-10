@@ -16,7 +16,7 @@
 //! operations, notable effects and irreversibility reasons.
 //!
 //! [`ReportBuilder`] takes the changes of an operation as [`TargetChange`]
-//! values, the entries emitted by commands and the journal, and the
+//! values, the entries emitted by commands and the log, and the
 //! configuration held by a [`ReportContext`]. It derives the summary, the
 //! bulk summary and the notable effects, and returns a [`Report`] that
 //! satisfies the rules of the format.
