@@ -88,6 +88,7 @@ impl FileList {
         self
     }
 
+    /// Builds the walk options from the specification.
     fn options(&self, spec: &WalkSpec) -> WalkOptions {
         let defaults = WalkOptions::default();
         WalkOptions {
@@ -114,6 +115,7 @@ impl FileList {
 }
 
 impl fmt::Debug for FileList {
+    /// Writes the debug description of the listing.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FileList")
             .field("threads", &self.threads)
@@ -198,6 +200,7 @@ struct Entries {
 impl Iterator for Entries {
     type Item = Result<WalkEntry>;
 
+    /// Returns the next entry from the channel.
     fn next(&mut self) -> Option<Self::Item> {
         self.receiver.recv().ok()
     }

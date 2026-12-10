@@ -105,6 +105,7 @@ mod tests {
     use super::*;
     use crate::common::fixture::abs;
 
+    /// Creates the text file with the line ending for the tests.
     fn text_file(label: &str, line_ending: LineEnding) -> TextFile {
         let test = TestContext::new();
         let path = abs("/data/a.txt");
@@ -123,6 +124,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: entries carry path or count.
     #[test]
     fn entries_carry_path_or_count() {
         let path = abs("/data/a.txt");
@@ -135,12 +137,14 @@ mod tests {
         assert_eq!(entry.path, None);
     }
 
+    /// Covers the case: utf8 with line feeds is not notable.
     #[test]
     fn utf8_with_line_feeds_is_not_notable() {
         assert!(preserved_text(&text_file("utf-8", LineEnding::Lf)).is_empty());
         assert!(preserved_text(&text_file("utf-8", LineEnding::None)).is_empty());
     }
 
+    /// Covers the case: legacy encoding and crlf are notable.
     #[test]
     fn legacy_encoding_and_crlf_are_notable() {
         let entries = preserved_text(&text_file("windows-1250", LineEnding::CrLf));
@@ -153,6 +157,7 @@ mod tests {
         assert_eq!(entries[1].detail.as_deref(), Some("crlf"));
     }
 
+    /// Covers the case: mixed line endings are notable.
     #[test]
     fn mixed_line_endings_are_notable() {
         let entries = preserved_text(&text_file("utf-8", LineEnding::Mixed));

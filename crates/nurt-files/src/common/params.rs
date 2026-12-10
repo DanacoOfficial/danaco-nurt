@@ -111,6 +111,7 @@ impl LineEndingParam {
     /// assert_eq!(LineEndingParam::Convert(Terminator::CrLf).apply("a\nb"), "a\r\nb");
     /// assert_eq!(LineEndingParam::Keep.apply("a\nb"), "a\nb");
     /// ```
+    /// The example shows the use of `apply`.
     #[must_use]
     pub fn apply(self, text: &str) -> Cow<'_, str> {
         match self {
@@ -282,6 +283,7 @@ pub fn walk_filters(args: &BoundArgs) -> Result<WalkFilters> {
     })
 }
 
+/// Returns the exclusion preset of the name.
 fn preset(name: &str) -> Result<ExcludePreset> {
     match name {
         "vcs" => Ok(ExcludePreset::Vcs),
@@ -292,6 +294,7 @@ fn preset(name: &str) -> Result<ExcludePreset> {
     }
 }
 
+/// Returns the list of texts given in the argument.
 fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     let item = |value: &Value| match value {
         Value::Glob(text) | Value::Text(text) | Value::Enum(text) => Ok(text.clone()),
@@ -304,6 +307,7 @@ fn text_list(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     }
 }
 
+/// Returns the choice given in the argument.
 fn choice<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -316,6 +320,7 @@ fn choice<'a>(args: &'a BoundArgs, name: &str) -> Result<Option<&'a str>> {
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(command: &str, name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -323,6 +328,7 @@ fn type_error(command: &str, name: &str, expected: &str) -> Error {
     )
 }
 
+/// Builds the error of an unknown value of the argument.
 fn unknown_value(name: &str, found: &str, expected: &[&str]) -> Error {
     Error::new(
         ErrorCode::UnknownValue,

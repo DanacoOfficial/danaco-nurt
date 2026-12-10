@@ -48,6 +48,7 @@ use serde_json::Value as Json;
 /// assert_eq!(parse_etag("ff-10-1-2-0")?, tag);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `etag_text`.
 #[must_use]
 pub fn etag_text(etag: &Etag) -> String {
     etag.to_text()
@@ -72,6 +73,7 @@ pub fn parse_expectation(text: &str) -> Result<EtagExpectation> {
     EtagExpectation::parse(text).ok_or_else(|| syntax_error(text))
 }
 
+/// Builds the error of an entity tag that cannot be parsed.
 fn syntax_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,

@@ -105,6 +105,7 @@ impl PdfError {
     ///
     /// assert_eq!(PdfError::Encrypted.code(), ErrorCode::Encrypted);
     /// ```
+    /// The example shows the use of `code`.
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::Encrypted => ErrorCode::Encrypted,
@@ -113,6 +114,7 @@ impl PdfError {
         }
     }
 
+    /// Converts the error of the library into a PDF error.
     fn from_library(error: pdf_extract::Error) -> Self {
         match error {
             pdf_extract::Error::Decryption(_) | pdf_extract::Error::InvalidPassword => {
@@ -124,6 +126,7 @@ impl PdfError {
         }
     }
 
+    /// Converts the output error into a PDF error.
     fn from_output(error: OutputError) -> Self {
         match error {
             OutputError::PdfError(error) => Self::from_library(error),
@@ -135,6 +138,7 @@ impl PdfError {
 }
 
 impl fmt::Display for PdfError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Encrypted => f.write_str(
@@ -203,6 +207,7 @@ pub struct PdfDocument {
 }
 
 impl fmt::Debug for PdfDocument {
+    /// Writes the debug description of the document.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("PdfDocument")
             .field("version", &self.document.version)
@@ -344,6 +349,7 @@ impl PdfDocument {
     /// # Ok(())
     /// # }
     /// ```
+    /// The example shows the use of `pages`.
     pub fn pages(
         &self,
         pages: impl RangeBounds<u32>,
@@ -356,6 +362,7 @@ impl PdfDocument {
         }))
     }
 
+    /// Returns the information dictionary of the document.
     fn info(&self) -> Option<&pdf_extract::Dictionary> {
         let info = self.document.trailer.get(INFO_KEY).ok()?;
         let (_, info) = self.document.dereference(info).ok()?;
@@ -419,6 +426,7 @@ struct Glyph {
 }
 
 impl Glyph {
+    /// Returns the end position of the glyph.
     fn end(&self) -> f64 {
         self.x + self.advance
     }
@@ -431,6 +439,7 @@ struct LayoutOutput {
 }
 
 impl OutputDev for LayoutOutput {
+    /// Starts a page.
     fn begin_page(
         &mut self,
         _page_num: u32,
@@ -440,10 +449,12 @@ impl OutputDev for LayoutOutput {
         Ok(())
     }
 
+    /// Ends a page.
     fn end_page(&mut self) -> Result<(), OutputError> {
         Ok(())
     }
 
+    /// Collects the character with its transform and width.
     fn output_character(
         &mut self,
         trm: &Transform,
@@ -473,14 +484,17 @@ impl OutputDev for LayoutOutput {
         Ok(())
     }
 
+    /// Starts a word.
     fn begin_word(&mut self) -> Result<(), OutputError> {
         Ok(())
     }
 
+    /// Ends a word.
     fn end_word(&mut self) -> Result<(), OutputError> {
         Ok(())
     }
 
+    /// Ends a line.
     fn end_line(&mut self) -> Result<(), OutputError> {
         Ok(())
     }
@@ -535,6 +549,7 @@ impl LayoutOutput {
     }
 }
 
+/// Returns the width of a cell for the glyphs.
 fn cell_width(glyphs: &[Glyph]) -> f64 {
     let mut sizes: Vec<f64> = glyphs.iter().map(|glyph| glyph.size).collect();
     sizes.sort_by(f64::total_cmp);
@@ -603,6 +618,7 @@ mod tests {
     ];
     const FIRST_POLISH_CODE: u8 = 128;
 
+    /// Creates a name object for the tests.
     fn name(value: &str) -> Object {
         Object::Name(value.as_bytes().to_vec())
     }
@@ -624,6 +640,7 @@ mod tests {
         font
     }
 
+    /// Encodes the text for the tests.
     fn encode(text: &str) -> Vec<u8> {
         text.chars()
             .map(|ch| match ch {
@@ -648,6 +665,7 @@ mod tests {
         text: &'a str,
     }
 
+    /// Builds the content of a page from the runs for the tests.
     fn page_content(runs: &[Run<'_>]) -> Vec<u8> {
         let mut operations = Vec::new();
         for run in runs {
@@ -666,6 +684,7 @@ mod tests {
         Content { operations }.encode().unwrap()
     }
 
+    /// Builds the document of the pages for the tests.
     fn document(pages: &[&[Run<'_>]]) -> Document {
         let mut document = Document::with_version("1.5");
         let pages_id = document.new_object_id();
@@ -724,12 +743,14 @@ mod tests {
         document
     }
 
+    /// Saves the document into bytes for the tests.
     fn save(mut document: Document) -> Vec<u8> {
         let mut bytes = Vec::new();
         document.save_to(&mut bytes).unwrap();
         bytes
     }
 
+    /// Creates a document of three pages for the tests.
     fn three_pages() -> Vec<u8> {
         save(document(&[
             &[Run {
@@ -750,6 +771,7 @@ mod tests {
         ]))
     }
 
+    /// Covers the case: counts pages and reads metadata.
     #[test]
     fn counts_pages_and_reads_metadata() {
         let document = PdfDocument::parse(&three_pages()).unwrap();
@@ -764,6 +786,7 @@ mod tests {
         assert!(format!("{document:?}").contains("pages: 3"));
     }
 
+    /// Covers the case: extracts polish letters page by page.
     #[test]
     fn extracts_polish_letters_page_by_page() {
         let document = PdfDocument::parse(&three_pages()).unwrap();
@@ -788,6 +811,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: page range clamps end and rejects start outside document.
     #[test]
     fn page_range_clamps_end_and_rejects_start_outside_document() {
         let document = PdfDocument::parse(&three_pages()).unwrap();
@@ -812,6 +836,7 @@ mod tests {
         assert!(document.page_text(9, PdfTextMode::Text).is_err());
     }
 
+    /// Covers the case: layout mode keeps columns.
     #[test]
     fn layout_mode_keeps_columns() {
         let bytes = save(document(&[&[
@@ -858,6 +883,7 @@ mod tests {
         assert_eq!(lines[3], "Total");
     }
 
+    /// Covers the case: empty page has no text.
     #[test]
     fn empty_page_has_no_text() {
         let document = PdfDocument::parse(&save(document(&[&[]]))).unwrap();
@@ -865,6 +891,7 @@ mod tests {
         assert_eq!(document.page_text(1, PdfTextMode::Layout).unwrap(), "");
     }
 
+    /// Covers the case: document with user password is encrypted.
     #[test]
     fn document_with_user_password_is_encrypted() {
         let mut encrypted = document(&[&[Run {
@@ -886,6 +913,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Encrypted);
     }
 
+    /// Covers the case: damaged documents are malformed.
     #[test]
     fn damaged_documents_are_malformed() {
         let bytes = three_pages();
@@ -905,6 +933,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: panics of the library become malformed errors.
     #[test]
     fn panics_of_the_library_become_malformed_errors() {
         let error = guarded::<()>(|| panic!("unexpected encoding")).unwrap_err();
@@ -916,12 +945,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: tidy trims lines and outer blank lines.
     #[test]
     fn tidy_trims_lines_and_outer_blank_lines() {
         assert_eq!(tidy("\n\n a  \n\nb \n\n"), " a\n\nb");
         assert_eq!(tidy(" \n "), "");
     }
 
+    /// Covers the case: layout places glyphs in cells of half the font size.
     #[test]
     fn layout_places_glyphs_in_cells_of_half_the_font_size() {
         let glyph = |x: f64, text: &str| Glyph {
@@ -938,6 +969,7 @@ mod tests {
         assert_eq!(LayoutOutput::default().into_text(), "");
     }
 
+    /// Covers the case: encrypted message tells what to do.
     #[test]
     fn encrypted_message_tells_what_to_do() {
         assert!(

@@ -53,6 +53,7 @@ const WAIT_SLICE: Duration = Duration::from_millis(50);
 /// Delivered items between two calls of the checkpoint.
 const CHECKPOINT_INTERVAL: u32 = 1024;
 
+/// Runs the walk of the roots.
 pub(super) fn run<F>(
     walker: &Walker,
     fs: &dyn Fs,
@@ -132,6 +133,7 @@ struct Ancestor {
     parent: Option<Arc<Ancestor>>,
 }
 
+/// Reports whether the identifier occurs in the chain of ancestors.
 fn has_ancestor(chain: Option<&Arc<Ancestor>>, id: FileId) -> bool {
     std::iter::successors(chain.map(Arc::as_ref), |ancestor| {
         ancestor.parent.as_deref()
@@ -168,6 +170,7 @@ struct State {
 }
 
 impl State {
+    /// Picks the next job.
     fn pick(&mut self) -> Option<Job> {
         if let Some(wanted) = self.wanted
             && let Some(position) = self.queue.iter().rposition(|job| job.id == wanted)
@@ -192,14 +195,17 @@ struct Shared {
 }
 
 impl Shared {
+    /// Locks the state of the walk.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Returns the next identifier.
     fn next_id(&self) -> u64 {
         self.next_id.fetch_add(1, Ordering::Relaxed)
     }
 
+    /// Reports whether the walk was stopped.
     fn stopped(&self) -> bool {
         self.stop.load(Ordering::Acquire)
     }
@@ -213,6 +219,7 @@ impl Shared {
         self.work.notify_all();
     }
 
+    /// Waits for and returns the next job.
     fn next_job(&self) -> Option<Job> {
         let mut state = self.lock();
         loop {
@@ -229,6 +236,7 @@ impl Shared {
         }
     }
 
+    /// Records the finished job.
     fn finish(&self, id: u64, listing: Listing, jobs: Vec<Job>) {
         {
             let mut state = self.lock();
@@ -246,6 +254,7 @@ impl Shared {
         self.ready.notify_all();
     }
 
+    /// Stops the workers.
     fn shutdown(&self) {
         self.stop.store(true, Ordering::Release);
         drop(self.lock());
@@ -258,6 +267,7 @@ impl Shared {
 struct ShutdownGuard<'a>(&'a Shared);
 
 impl Drop for ShutdownGuard<'_> {
+    /// Stops the workers when the value is dropped.
     fn drop(&mut self) {
         self.0.shutdown();
     }
@@ -277,6 +287,7 @@ impl<'scope, 'env, F> Consumer<'_, 'scope, 'env, F>
 where
     F: FnMut(WalkItem) -> ControlFlow<()>,
 {
+    /// Walks the roots in order.
     fn walk(&mut self, roots: &[AbsPath]) -> Result<ControlFlow<()>> {
         for (index, root) in roots.iter().enumerate() {
             (self.checkpoint)()?;
@@ -442,6 +453,7 @@ where
         }
     }
 
+    /// Handles an entry.
     fn entry(&mut self, entry: Entry) -> Result<ControlFlow<()>> {
         self.summary.entries += 1;
         self.since_checkpoint += 1;
@@ -452,6 +464,7 @@ where
         Ok((self.sink)(WalkItem::Entry(entry)))
     }
 
+    /// Handles a problem found during the walk.
     fn problem(&mut self, problem: Problem) -> Result<ControlFlow<()>> {
         match problem {
             Problem::Loop(path) => {
@@ -474,6 +487,7 @@ where
         }
     }
 
+    /// Waits for the listing of the job.
     fn wait_for(&mut self, id: u64) -> Result<Listing> {
         let shared = &self.context.shared;
         let mut state = shared.lock();
@@ -504,6 +518,7 @@ where
         }
     }
 
+    /// Starts the workers when they are not running.
     fn ensure_workers(&mut self) -> Result<()> {
         if self.workers > 0 {
             return Ok(());
@@ -529,12 +544,14 @@ where
     }
 }
 
+/// Adds the path to the sample.
 fn push_sample(sample: &mut Vec<AbsPath>, path: AbsPath) {
     if sample.len() < SAMPLE_LIMIT {
         sample.push(path);
     }
 }
 
+/// Reports whether the kind is a link.
 fn is_link(kind: FileKind) -> bool {
     matches!(kind, FileKind::Symlink | FileKind::Junction)
 }
@@ -549,6 +566,7 @@ fn is_unresolved(error: &FsError) -> bool {
 }
 
 impl Context<'_> {
+    /// Runs the jobs of the worker.
     fn work(&self) {
         while let Some(job) = self.shared.next_job() {
             let id = job.id;
@@ -562,6 +580,7 @@ impl Context<'_> {
         }
     }
 
+    /// Reads the directory of the job.
     fn read(&self, job: Job) -> (Listing, Vec<Job>) {
         let mut listing = Listing {
             dir: job.dir.clone(),
@@ -642,6 +661,7 @@ impl Context<'_> {
         Ok(entries)
     }
 
+    /// Finds the markers in the entries.
     fn markers(&self, dir: &AbsPath, entries: &[DirEntry]) -> Markers {
         let mut markers = Markers::default();
         for entry in entries {
@@ -792,6 +812,7 @@ impl Context<'_> {
         })
     }
 
+    /// Reports whether the candidate is excluded.
     fn excluded(
         &self,
         rules: Option<&Arc<Frame>>,
@@ -863,10 +884,12 @@ struct Candidate {
 }
 
 impl Candidate {
+    /// Returns the kind of the target of the link.
     fn target_kind(&self) -> Option<FileKind> {
         self.target.as_ref().map(|meta| meta.kind)
     }
 
+    /// Returns the kind of the target, or the kind of the entry itself.
     fn effective_kind(&self) -> FileKind {
         self.target_kind().unwrap_or(self.kind)
     }

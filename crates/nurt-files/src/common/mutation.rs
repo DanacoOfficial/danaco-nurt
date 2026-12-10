@@ -126,6 +126,7 @@ pub fn applied_change(target: &TargetSpec, preserved: &Preserved, applied: &Appl
     }
 }
 
+/// Converts the action of the target into the action of the change.
 fn change_action(action: &TargetAction) -> ChangeAction {
     match action {
         TargetAction::Create | TargetAction::CreateTree => ChangeAction::Create,
@@ -138,6 +139,7 @@ fn change_action(action: &TargetAction) -> ChangeAction {
     }
 }
 
+/// Returns the path field of the target.
 fn target_field(path: &TargetPath) -> value::Path {
     match path {
         TargetPath::Fs(path) => path_field(path),
@@ -297,6 +299,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: planned changes name the action and destination.
     #[test]
     fn planned_changes_name_the_action_and_destination() {
         let from = abs("/data/a.txt");
@@ -332,6 +335,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: applied changes report hashes and irreversibility.
     #[test]
     fn applied_changes_report_hashes_and_irreversibility() {
         let path = abs("/data/a.txt");
@@ -368,6 +372,7 @@ mod tests {
         assert_eq!(change.size_after, Some(Size::from_bytes(2)));
     }
 
+    /// Covers the case: provider targets are named by scheme and key.
     #[test]
     fn provider_targets_are_named_by_scheme_and_key() {
         let key = ProviderKey {

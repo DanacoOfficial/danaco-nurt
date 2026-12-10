@@ -122,6 +122,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
 /// nurt_files::register(&mut stages).expect("a vector accepts every stage");
 /// assert_eq!(stages.len(), nurt_files::stages().len());
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages()
         .into_iter()
@@ -134,6 +135,7 @@ mod tests {
 
     use super::stages;
 
+    /// Covers the case: stage descriptors are unique and usable.
     #[test]
     fn stage_descriptors_are_unique_and_usable() {
         let mut seen = HashSet::new();
