@@ -1,6 +1,13 @@
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
+<!-- -->
+<!-- Module:           examples/nurt/README.md -->
+<!-- Responsibility:   Describes the example Nurt programs of the directory and how to run them. -->
+<!-- Dependencies:     none -->
+<!-- Author:           Danaco Official -->
+<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Example programs
 
@@ -22,3 +29,7 @@ nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry
 The test `every_example_program_binds` of `crates/nurt-core/tests/doc_examples.rs`
 binds every program of this directory, and the page *Use cases* of the site
 shows them in the section *Ready-made programs*.
+
+<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
+<!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
+<!-- Support: support@danaco-group.pl -->
