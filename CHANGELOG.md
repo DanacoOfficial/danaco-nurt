@@ -31,8 +31,27 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- More refusals carry the program to send again in `fix`: `edit` with the keys
+  `old` and `new` (the keys `replace` and `with`, also nested), `run` with a
+  command line written as one text (the list of words, or `shell: sh` for the
+  syntax of a shell), a `(` not closed before `|>` or before the `as` of
+  `each` (the program with `)`), and `recipe save` of a program without a
+  base (`scope: account`). The accepted values of a missing parameter list
+  every value, the value of the fix first.
+- The parameter `name` is corrected to `symbol`, `type` to `cell_type`, and
+  the values `up` and `down` to `asc` and `desc`.
 
 ### Changed
+
+- The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
+  `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
+  `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,
+  `NURT_TRASH_OVERWRITE`, `NURT_TRASH_NETWORK`, `NURT_TRASH_REMOVABLE`), and
+  `NURT_JOURNAL` is `NURT_TRASH`. A former name is refused with the error of
+  the configuration that names the new one, as a key of the former section is.
+- In the replacement template of a regular expression without groups, a `$`
+  that starts no reference (`${HOME}`, `$PATH`) is a literal `$`; a group
+  number above zero stays an error.
 
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
@@ -69,6 +88,12 @@ their own version numbers, described in the specification.
   `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
   `journal` of a failed preservation is `trash`, and the operation of
   `nurt trash salvage` is recorded as `trash.salvage`.
+
+### Fixed
+
+- The next step of `git.stage` and `git.restore` for a file without hunks names
+  the root of the repository and the absolute path of the file, so it runs as
+  written.
 
 ## [0.1.9] - 2026-12-09
 

@@ -2961,7 +2961,8 @@ fn default_values() -> Result<Map<String, Json>, ConfigError> {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the key and the layer for a key of the
-/// former `[log]` section and for a value given for a table.
+/// former section of release 0.1.9 and earlier and for a value given for a
+/// table.
 fn gate(
     known: &KnownKeys,
     layer: &ConfigLayer,
@@ -3285,7 +3286,8 @@ pub const ENV_VARS: &[EnvVar] = &[
 ///
 /// # Errors
 ///
-/// Returns [`ConfigError`] when a boolean variable has another value.
+/// Returns [`ConfigError`] when a boolean variable has another value, and
+/// for a variable of release 0.1.9 and earlier, naming its new name.
 ///
 /// # Examples
 ///
@@ -3305,6 +3307,13 @@ where
 {
     let mut layer = ConfigLayer::new(ConfigLevel::Environment, "environment", Map::new());
     for (name, value) in vars {
+        if let Some(renamed) = renamed_variable(name.as_ref()) {
+            return Err(ConfigError::at(
+                &layer,
+                name.as_ref(),
+                format!("the variable is renamed to `{renamed}`"),
+            ));
+        }
         let Some(var) = ENV_VARS.iter().find(|var| var.name == name.as_ref()) else {
             continue;
         };
@@ -3314,6 +3323,20 @@ where
         set_path(&mut layer.values, &segments, value);
     }
     Ok(layer)
+}
+
+/// Prefix of the variables that release 0.1.9 and earlier used for the keys
+/// of `[nurt-trash]` and `[nurt-log]`.
+const FORMER_VARIABLE: &str = "NURT_JOURNAL";
+
+/// New name of a variable of release 0.1.9 and earlier: the step limit moved
+/// to `NURT_LOG_MAX_OPS`, the switch and every other limit to `NURT_TRASH*`.
+fn renamed_variable(name: &str) -> Option<String> {
+    let rest = name.strip_prefix(FORMER_VARIABLE)?;
+    if rest == "_MAX_OPS" {
+        return Some("NURT_LOG_MAX_OPS".to_owned());
+    }
+    (rest.is_empty() || rest.starts_with('_')).then(|| format!("NURT_TRASH{rest}"))
 }
 
 fn env_value(var: &EnvVar, text: &str, list_separator: char) -> Result<Json, String> {
@@ -3351,6 +3374,19 @@ fn env_value(var: &EnvVar, text: &str, list_separator: char) -> Result<Json, Str
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A variable of release 0.1.9 and earlier is refused with its new name
+    /// instead of being ignored.
+    #[test]
+    fn a_former_variable_names_its_new_name() {
+        let former = format!("{FORMER_VARIABLE}_MAX_AGE");
+        let error = env_layer([(former.as_str(), "7d")], ':').unwrap_err();
+        assert!(error.to_string().contains("`NURT_TRASH_MAX_AGE`"), "{error}");
+        let steps = format!("{FORMER_VARIABLE}_MAX_OPS");
+        assert_eq!(renamed_variable(&steps).as_deref(), Some("NURT_LOG_MAX_OPS"));
+        assert_eq!(renamed_variable(FORMER_VARIABLE).as_deref(), Some("NURT_TRASH"));
+        assert_eq!(renamed_variable("NURT_TRASH_MAX_AGE"), None);
+    }
 
     #[test]
     fn writes_sizes_with_the_largest_exact_unit_of_both_families() {

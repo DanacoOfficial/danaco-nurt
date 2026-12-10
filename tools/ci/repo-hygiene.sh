@@ -389,7 +389,7 @@ check_former_term() {
   select_files former-term
   grep_files -iE 'j[o]urnal'
   drop_hits -iE 'systemd|j[o]urnal(ctl|d)|sqlite|-j[o]urnal|j[o]urnal[_ ]mode|ext4|ntfs|j[o]urnaling|j[o]urnaled in|unj[o]urnaled|/log/j[o]urnal|\.j[o]urnal~'
-  drop_hits -E 'serde\(rename = "j[o]urnal"\)|FORMER_SECTION|\{"j[o]urnal":|\["j[o]urnal", "volume"|\[j[o]urnal\]|j[o]urnal\.lock|j[o]urnal-audit\.jsonl|j[o]urnal-limits|j[o]urnal\.(\*|status|space|pin|purge|limits|undo|compact|salvage)|"j[o]urnals"'
+  drop_hits -E 'serde\(rename = "j[o]urnal"\)|FORMER_SECTION|FORMER_VARIABLE|\{"j[o]urnal":|\["j[o]urnal", "volume"|\[j[o]urnal\]|j[o]urnal\.lock|j[o]urnal-audit\.jsonl|j[o]urnal-limits|j[o]urnal\.(\*|status|space|pin|purge|limits|undo|compact|salvage)|"j[o]urnals"'
   drop_hits -E 'database file and its j[o]urnal files|j[o]urnal_(file|object)|"j[o]urnal\."'
   report_hits former-term
 }
