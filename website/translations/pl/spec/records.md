@@ -1028,6 +1028,8 @@ Przebieg testów.
 | `regressions` | list<text> | nie | Testy, które zaliczono w bazie porównawczej, a teraz nie przechodzą. |
 | `fixed` | list<text> | nie | Testy, które nie przechodziły w bazie porównawczej, a teraz przechodzą. |
 | `slowest` | list<text> | nie | Najwolniejsze testy, każdy jako `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | nie | Przyczyny testów zakończonych niepowodzeniem lub błędem wraz z liczbami, co najwyżej 20; tylko gdy niepowodzeń było więcej, niż polecenie pokazuje ze szczegółami. |
+| `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
 
 ### test_result {#testresult}
 
@@ -1694,7 +1696,18 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 | `errors` | int | tak | Liczba błędów w wyjściu. |
 | `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; tylko dla `pytest`. Pozostałe to błędy poza testem, na przykład błąd zbierania testów. |
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
+| `distinct_errors` | int | nie | Liczba odrębnych przyczyn błędów, po pominięciu liczb, ścieżek i adresów w komunikatach; tylko gdy jest większa niż liczba błędów wymienionych w `first`. Dolne oszacowanie, gdy wyjście ma ponad 100000 przyczyn. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |
+
+### TestCause {#testcause}
+
+Przyczyna niepowodzenia wspólna dla testów przebiegu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `cause` | text | tak | Pierwszy wiersz komunikatu pierwszego testu z tą przyczyną. |
+| `count` | int | tak | Liczba testów z tą przyczyną; liczby, ścieżki i adresy w komunikatach są pomijane. |
+| `example` | text | tak | Identyfikator pierwszego testu z tą przyczyną. |
 
 ### Progress {#progress}
 

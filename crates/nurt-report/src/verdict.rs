@@ -36,6 +36,9 @@ pub(crate) const DIAGNOSTICS_FIELD: &str = "diagnostics";
 /// Name of the record field with the line about a successful run.
 pub(crate) const DIGEST_FIELD: &str = "digest";
 
+/// Name of the field of `diagnostics` with the number of distinct causes.
+pub(crate) const DISTINCT_FIELD: &str = "distinct_errors";
+
 /// Name of the error detail that carries the evidence of a failed run.
 pub(crate) const EXEC_DETAIL: &str = "exec";
 
@@ -64,6 +67,9 @@ pub(crate) struct Diagnostics {
     pub(crate) failed: Option<u64>,
     /// Number of warnings in the output.
     pub(crate) warnings: u64,
+    /// Number of distinct causes of the errors, when more than the entries
+    /// of `first`.
+    pub(crate) distinct: Option<u64>,
     /// The first distinct errors.
     pub(crate) first: Vec<Entry>,
 }
@@ -112,6 +118,7 @@ impl Diagnostics {
             errors: number_field(fields, "errors").unwrap_or(0),
             failed: number_field(fields, "failed"),
             warnings: number_field(fields, "warnings").unwrap_or(0),
+            distinct: number_field(fields, DISTINCT_FIELD),
             first,
         })
     }
@@ -136,11 +143,14 @@ impl Diagnostics {
             errors: json.get("errors").and_then(Json::as_u64).unwrap_or(0),
             failed: json.get("failed").and_then(Json::as_u64),
             warnings: json.get("warnings").and_then(Json::as_u64).unwrap_or(0),
+            distinct: json.get(DISTINCT_FIELD).and_then(Json::as_u64),
             first,
         })
     }
 
-    /// The counters: `cargo: 40 errors, 40 warnings`. A tool that tells the
+    /// The counters: `cargo: 40 errors, 40 warnings`, or
+    /// `cargo: 40 errors (12 distinct), 40 warnings` when the errors have
+    /// more distinct causes than the entries list. A tool that tells the
     /// failed tests from the other errors, `pytest`, gives each its own count:
     /// `pytest: 2 failed, 1 error, 0 warnings`.
     pub(crate) fn counters(&self) -> String {
@@ -156,9 +166,13 @@ impl Diagnostics {
                 format!("{}: {}", self.tool, parts.join(", "))
             }
             None => format!(
-                "{}: {}, {}",
+                "{}: {}{}, {}",
                 self.tool,
                 plural(self.errors, "error", "errors"),
+                self.distinct.map_or_else(String::new, |count| format!(
+                    " ({} distinct)",
+                    format_count(count)
+                )),
                 warnings
             ),
         }
@@ -171,12 +185,14 @@ impl Diagnostics {
     }
 
     /// The line about the errors that the first `listed` entries do not
-    /// account for, or `None` when they account for all of them.
+    /// account for, or `None` when they account for all of them. It names
+    /// the distinct causes among them when the number of causes is known:
+    /// `... 30 more errors (2 more distinct)`.
     pub(crate) fn more_line(&self, listed: usize) -> Option<String> {
         let remaining = self.remaining(listed);
         (remaining > 0).then(|| {
             format!(
-                "\u{2026} {} more {}",
+                "\u{2026} {} more {}{}",
                 format_count(remaining),
                 if self.failed == Some(self.errors) {
                     "failed"
@@ -184,9 +200,22 @@ impl Diagnostics {
                     "error"
                 } else {
                     "errors"
-                }
+                },
+                self.more_distinct(listed).map_or_else(String::new, |count| format!(
+                    " ({} more distinct)",
+                    format_count(count)
+                ))
             )
         })
+    }
+
+    /// Number of distinct causes that the first `listed` entries do not
+    /// show, when the number of causes is known and larger than that.
+    fn more_distinct(&self, listed: usize) -> Option<u64> {
+        let shown = u64::try_from(self.first.len().min(listed)).unwrap_or(u64::MAX);
+        self.distinct
+            .map(|distinct| distinct.saturating_sub(shown))
+            .filter(|more| *more > 0)
     }
 }
 

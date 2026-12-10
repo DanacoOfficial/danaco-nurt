@@ -31,6 +31,8 @@ use super::support::{corpus, ctx, write};
 use crate::iface::{EntryKind, StoredEntry};
 use crate::store::DirStore;
 
+mod causes;
+
 const SHAPE: Shape = Shape {
     failures: 10,
     message_lines: 5,

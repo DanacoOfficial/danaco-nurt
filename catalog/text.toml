@@ -361,6 +361,48 @@ name = "names"
 type = "list<text>"
 summary = "Names of the columns."
 
+[[command]]
+name = "join"
+category = "transform"
+reversibility = "read"
+effect = "read"
+implementation = "builtin"
+input = ["any"]
+output = ["any"]
+summary = "Attach to each record the records of another stream that have the same key."
+
+[[command.param]]
+name = "right"
+type = "pipeline | stream<any>"
+position = 1
+required = true
+summary = "Right side: a pipeline without effect or a named result."
+
+[[command.param]]
+name = "on"
+type = "field"
+required = true
+summary = "Field of the input records that forms the key."
+
+[[command.param]]
+name = "right_on"
+type = "field"
+default_note = "the value of on"
+summary = "Field of the records of the right side that forms the key."
+
+[[command.param]]
+name = "into"
+type = "text"
+default = '"right"'
+summary = "Name of the list field that holds the matching records of the right side."
+
+[[command.param]]
+name = "kind"
+type = "enum(inner|left)"
+default = "inner"
+values = ["inner", "left"]
+summary = "inner drops records without a match; left keeps them with an empty list."
+
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # Support: support@danaco-group.pl

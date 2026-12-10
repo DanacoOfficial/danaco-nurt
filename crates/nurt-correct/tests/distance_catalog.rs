@@ -117,9 +117,9 @@ fn command_entries(commands: &[Command]) -> Vec<NameEntry> {
 }
 
 #[test]
-fn commands_have_four_pairs_at_distance_one_and_thirty_seven_at_two() {
+fn commands_have_four_pairs_at_distance_one_and_thirty_eight_at_two() {
     let commands = catalog();
-    assert_eq!(commands.len(), 229);
+    assert_eq!(commands.len(), 230);
     let pairs = close_pairs(&command_entries(&commands), 2);
     let at = |distance| -> Vec<String> {
         pairs
@@ -153,6 +153,7 @@ fn commands_have_four_pairs_at_distance_one_and_thirty_seven_at_two() {
             "host-sort",
             "iis.site-iis.state",
             "info-undo",
+            "jobs-join",
             "jobs-logs",
             "modules.load-modules.unload",
             "mount-unmount",

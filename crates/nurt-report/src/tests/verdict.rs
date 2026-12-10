@@ -79,6 +79,7 @@ fn an_entry_without_a_place_or_a_code_is_its_message() {
         errors: 1,
         failed: None,
         warnings: 0,
+        distinct: None,
         first: vec![Entry {
             place: String::new(),
             code: None,
@@ -97,6 +98,7 @@ fn pytest_counts_the_failed_tests_apart_from_the_errors() {
         errors: 3,
         failed: Some(2),
         warnings: 0,
+        distinct: None,
         first: Vec::new(),
     };
     assert_eq!(found.counters(), "pytest: 2 failed, 1 error, 0 warnings");
