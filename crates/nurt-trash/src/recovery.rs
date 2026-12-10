@@ -314,7 +314,7 @@ const UNDO_COMMANDS: [&str; 2] = ["undo", "redo"];
 /// listed.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct FullScan {
-    /// Log directory.
+    /// Trash directory.
     pub(crate) log: AbsPath,
     /// Entries whose state was read.
     pub(crate) entries: u64,

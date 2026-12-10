@@ -28,7 +28,7 @@ info "/srv/app/config.toml"
 
 The parameter `if_match` makes the check explicit: the change is applied only when the file has the given `etag`. `write`, `replace`, `insert`, `edit`, `set` and `patch` accept it. Without `if_match` the check uses the state that the same call read.
 
-`if_match` takes the `etag` exactly as `info`, `lines`, `read` and the reports give it: `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, followed by `-sha256:<hex>` when the record holds the content hash. The content hash alone, `sha256:<hex>`, is accepted too.
+`if_match` takes the `etag` exactly as `info`, `lines`, `read` and the reports give it: `<size>-<modified>-<volume>-<id low>-<id high>` in hexadecimal, followed by `-sha256:<hex>` when the record holds the content hash. The content hash alone, `sha256:<hex>`, is accepted too, and so are its first digits, at least 8 of them, with or without `sha256:`, as the reports show the hash (`4fdbc441`).
 
 ```nurt
 write "/srv/app/config.toml" "mode = 1\n" mode: overwrite if_match: "4b-18edd1e4af13e777-905-5e06f99-0"

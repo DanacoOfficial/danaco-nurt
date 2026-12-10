@@ -268,15 +268,8 @@ fn reports_an_unknown_field_without_correction() {
     let error = bind(&document, catalog(), &linux()).unwrap_err();
     assert_eq!(error.code(), ErrorCode::UnknownField);
     let names = expected_names(&error);
-    assert!(!names.is_empty() && names.len() <= 8);
-    // The message offers the same names as `expected`, in the same order.
-    let offered = error
-        .error()
-        .message
-        .rsplit_once("use one of ")
-        .map(|(_, list)| list.to_owned())
-        .unwrap_or_default();
-    assert_eq!(offered, names.join(", "));
+    // `expected` lists every field of the records, as the message does.
+    assert!(names.len() > 8 && names.iter().any(|name| name == "path"));
 }
 
 #[test]

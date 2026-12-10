@@ -119,7 +119,7 @@ pub(crate) fn read(
     };
     serde_json::from_slice(&content).map(Some).map_err(|error| {
         Error::new(
-            ErrorCode::LogCorrupt,
+            ErrorCode::TrashCorrupt,
             format!("tombstone of entry {} is not valid: {error}", op.0),
         )
     })
@@ -222,7 +222,7 @@ mod tests {
             .write_file(Area::Log(&volume), &file_name(OpId(3)), b"{}")
             .unwrap();
         let error = read(&store, &volume, OpId(3)).unwrap_err();
-        assert_eq!(error.code(), ErrorCode::LogCorrupt);
+        assert_eq!(error.code(), ErrorCode::TrashCorrupt);
     }
 
     #[test]
@@ -363,7 +363,7 @@ mod tests {
                 .write_file(Area::Log(&volume), &file_name(OpId(6)), content)
                 .unwrap();
             let error = read(&store, &volume, OpId(6)).unwrap_err();
-            assert_eq!(error.code(), ErrorCode::LogCorrupt, "{content:?}");
+            assert_eq!(error.code(), ErrorCode::TrashCorrupt, "{content:?}");
         }
     }
 }

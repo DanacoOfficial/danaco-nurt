@@ -82,7 +82,7 @@ Functions of the C interface that return a response document (`nurt_run_json`, `
 | `E_AST_VERSION` | 0 | `NURT_E_ARG` | The version of a syntax tree is newer than the instance supports; the unknown nodes are listed. |
 | `E_AST_SCHEMA` | 0 | `NURT_E_ARG` | A syntax tree does not conform to its schema. |
 | `E_UNKNOWN_COMMAND` | 1 | `NURT_E_ARG` | Unknown command; `expected` lists up to eight nearest names. |
-| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Unknown parameter of a command; `expected` lists up to eight nearest names. |
+| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Unknown parameter of a command; `expected` lists every parameter that the form accepts, the nearest first, as `usage` does. |
 | `E_UNKNOWN_NAME` | 1 | `NURT_E_ARG` | Unknown name `@name` of a `let` result. |
 | `E_UNKNOWN_FIELD` | 1, 2 | `NURT_E_ARG` | Unknown field of a record; `expected` lists the fields. |
 | `E_UNKNOWN_VALUE` | 1 | `NURT_E_ARG` | Unknown value of an enumeration; `expected` lists the values. |

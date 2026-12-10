@@ -365,7 +365,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "sprawdź identyfikator poleceniem history",
     ),
     note(
-        ErrorCode::LogExpired,
+        ErrorCode::TrashExpired,
         "wpis kosza wygasł; nic się nie zmieniło",
         "odtwórz treść z innego źródła",
     ),
@@ -380,7 +380,7 @@ pub(crate) const NOTES_PL: &[ErrorNote] = &[
         "cofnij wybrane pliki przez paths: albo podaj on_conflict: partial",
     ),
     note(
-        ErrorCode::LogCorrupt,
+        ErrorCode::TrashCorrupt,
         "wpis kosza nie przeszedł kontroli integralności",
         "zachowaj dane i zgłoś ten wpis",
     ),

@@ -394,15 +394,15 @@ fn is_mode(place: Place<'_>) -> bool {
 }
 
 /// Joins the names of a tie and the nearest names, without repetition, up to
-/// the limit of `expected`.
-fn nearest_first(tie: Vec<String>, nearest: Vec<String>) -> Vec<String> {
+/// `limit` names.
+fn nearest_first(tie: Vec<String>, nearest: Vec<String>, limit: usize) -> Vec<String> {
     let mut names = tie;
     for name in nearest {
         if !names.contains(&name) {
             names.push(name);
         }
     }
-    names.truncate(EXPECTED_LIMIT);
+    names.truncate(limit);
     names
 }
 
@@ -556,6 +556,7 @@ impl<'a> Binder<'a> {
         let nearest = nearest_first(
             tie,
             expected(&stage.name, &index, NameKind::Command, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         );
         let function = nearest
             .first()
@@ -696,6 +697,7 @@ impl<'a> Binder<'a> {
         .expected(&nearest_first(
             tie,
             expected(written, &index, NameKind::Value, EXPECTED_LIMIT),
+            EXPECTED_LIMIT,
         ))
         .help(place.command.to_owned()))
     }
@@ -732,20 +734,22 @@ impl<'a> Binder<'a> {
                 .iter()
                 .map(|field| NameEntry::name(*field, NameKind::Field)),
         );
-        let nearest = nearest_first(
-            tie,
-            expected(written, &index, NameKind::Field, EXPECTED_LIMIT),
-        );
+        let mut known: Vec<String> = fields.iter().map(|field| (*field).to_owned()).collect();
+        known.sort();
         Err(BindError::new(
             ErrorCode::UnknownField,
             format!(
                 "the input records have no field `{written}`; use one of {}",
-                nearest.join(", ")
+                known.join(", ")
             ),
         )
         .at(span)
         .found(written.to_owned())
-        .expected(&nearest)
+        .expected(&nearest_first(
+            tie,
+            expected(written, &index, NameKind::Field, known.len()),
+            known.len(),
+        ))
         .help("records"))
     }
 
@@ -1062,6 +1066,7 @@ mod tests {
         let names = nearest_first(
             vec!["last".to_owned(), "list".to_owned()],
             vec!["list".to_owned(), "lines".to_owned()],
+            EXPECTED_LIMIT,
         );
         assert_eq!(names, ["last", "list", "lines"]);
     }

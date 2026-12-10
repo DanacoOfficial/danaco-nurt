@@ -139,11 +139,6 @@ pub enum ArchiveError {
         /// What is wrong.
         detail: String,
     },
-    /// The format is recognised but this build cannot read or write it.
-    Unsupported {
-        /// Recognised format.
-        format: Format,
-    },
     /// The content of a member, or the header of a 7z archive, is encrypted.
     Encrypted {
         /// Path of the member inside the archive; empty when the header of
@@ -223,17 +218,19 @@ impl ArchiveError {
     ///
     /// | Variant | Code |
     /// |---|---|
-    /// | `Format`, `Unsupported` | `E_FORMAT` |
+    /// | `Format` | `E_FORMAT` |
     /// | `Encrypted` | `E_ENCRYPTED` |
     /// | `Limit` | `E_LIMIT` |
     /// | `InvalidPath`, `DuplicatePath` | `E_ARG` |
     /// | `InvalidLevel` | `E_INVALID_VALUE` |
     /// | `Changed` | `E_STALE` |
     /// | `Io` | `E_IO` |
+    ///
+    /// Every variant maps to exactly one code.
     #[must_use]
     pub fn code(&self) -> ErrorCode {
         match self {
-            Self::Format { .. } | Self::Unsupported { .. } => ErrorCode::Format,
+            Self::Format { .. } => ErrorCode::Format,
             Self::Encrypted { .. } => ErrorCode::Encrypted,
             Self::Limit { .. } => ErrorCode::Limit,
             Self::InvalidPath { .. } | Self::DuplicatePath { .. } => ErrorCode::Arg,
@@ -274,12 +271,6 @@ impl fmt::Display for ArchiveError {
                 format: None,
                 detail,
             } => write!(formatter, "not an archive of a known format: {detail}"),
-            Self::Unsupported { format } => {
-                write!(
-                    formatter,
-                    "{format} archives are not supported by this build"
-                )
-            }
             Self::Encrypted { path } if path.is_empty() => {
                 formatter.write_str("the archive is encrypted; decrypt it with its own tool first")
             }
@@ -601,9 +592,8 @@ pub(crate) fn visit<R: Read + Seek + Send>(
 /// # Errors
 ///
 /// Returns [`ArchiveError::Format`] for damaged or unknown content,
-/// [`ArchiveError::Unsupported`] for a recognised format this build does
-/// not read, [`ArchiveError::Io`] when the reader fails, and any error
-/// returned by `emit`.
+/// [`ArchiveError::Io`] when the reader fails, and any error returned by
+/// `emit`.
 ///
 /// # Examples
 ///

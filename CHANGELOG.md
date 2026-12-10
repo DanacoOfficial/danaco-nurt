@@ -22,6 +22,8 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `effect` record has the field `path`, the path of the target of an effect
+  that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
   sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
   and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
@@ -54,9 +56,55 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
+  `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
+  `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
+  field `diagnostics` of the record has the new fields `passed` and `skipped`
+  next to `errors`, `failed` and `warnings`, and each failed test has the file,
+  line and message of its failure. `show: summary` of a failed run of a
+  program that no tool explains returns its first error lines and then its
+  last 5 lines.
 
 ### Changed
 
+- `if_match` accepts the first digits of the content hash, at least 8, with or
+  without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
+  refuses them with `E_INVALID_VALUE`.
+- `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
+  of the form or every field of the records, the nearest first, and no longer
+  only the eight nearest names; the list is the one of `usage` and of the
+  message.
+- The library `nurt-archive` has no error `Unsupported` ("archives are not
+  supported by this build"): every format of `archive.list`, `archive.extract`
+  and `archive.create` is built into every build, so no build could raise it.
+  An archive of another format is still refused with `E_FORMAT`.
+- An approval (`approve: true`, `E_APPROVAL_REQUIRED`) is needed only for five
+  critical commands (`git.push` with `force`, `force_with_lease`, `delete` or a
+  refspec `+src`/`:dst`, `disks.format`, `disks.partition`, `directory.remove`,
+  `power.shutdown`) and for elevated rights (`privilege: elevated`, `as_user`,
+  the elevated run of `privilege: auto`). A change outside the project, a plain
+  `git.push`, `trash.purge`, a `run` with an external or irreversible effect and
+  `http.request` or `http.download` to a local address run without an approval;
+  the report marks what cannot be undone.
+- The zone `free`, the key `scope.free_dirs` and the detail `outside` of
+  `E_APPROVAL_REQUIRED` are removed; `scope.free_dirs` in a configuration file
+  gives the note of an unknown key.
+- The configuration sections `[journal]` are now `[nurt-trash]` and
+  `[nurt-log]`; a key of the former section is refused with the name of the new
+  key. The public Rust module `nurt_contracts::journal` is `log`, and the types
+  `Journal*` are `Log*` or `Trash*`. This change is not backward compatible.
+- The thresholds `scope.approve_targets` and `scope.approve_bytes` no longer
+  stop a change: the change is applied and the report gets the entry
+  `target_count_high` with the sum and the threshold.
+- `erase` removes in one call; `confirm`, when given, is checked against the
+  token of the targets and a stale token removes nothing (`E_CONFIRM`).
+- `copy` and `move` no longer replace an existing target by default: the
+  default of `on_conflict` is `error`, as in `rename`; `on_conflict:
+  overwrite` keeps the old behaviour and `undo` restores the replaced file.
+- `rename` of a directory with `pattern` and `with` no longer walks hidden
+  entries and the directories of version control (`.git`, `.hg`, `.svn`)
+  unless `hidden: true` is given; the default of `hidden` of `rename` is
+  `false`.
 - The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
   `job.started` and `job.finished` of a job that outlives its call without a
   setting. `mcp.notify_jobs = false` turns the notifications off.
@@ -79,8 +127,7 @@ their own version numbers, described in the specification.
 - The setup wizard for Windows calls the file of its changes the setup log in
   its windows, messages and documentation; the stage that writes it is
   `setup-log`, and an unreadable file ends Undo with the error
-  `setup-log-unreadable` (formerly `journal-unreadable`). The file
-  `setup-log.jsonl` and its format `nurt-setup-log/1` do not change.
+  `setup-log-unreadable` (formerly `journal-unreadable`).
 - The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
   (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
   above it or above its statement. Eight crates denied it in their own source
@@ -190,6 +237,11 @@ their own version numbers, described in the specification.
   did not answer within `code.timeout` writes the note `semantic_fallback` as a
   warning that says the result holds syntax diagnostics only; a missing server
   stays a notice.
+- A script (`script: true`) whose last pipeline starts a program in the
+  background no longer fails with `E_INTERNAL` (`a report with status running
+  must carry a job`): the report of the program has the status `running` and
+  names the job, as the report of a single pipeline does. A read of a job with
+  `jobs "<id>"` in a script, in `steps` and in `each` returns its state at once.
 - `undo` with `on_conflict: partial` that finds items differing from the log
   fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
   the preview now say that `partial` applies only to items released for space
@@ -205,8 +257,6 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
-- The message of `E_UNKNOWN_FIELD` offers the same names as `expected`, nearest
-  first, and no longer the whole list of the fields.
 - `copy` of a file keeps the permission bits of the source whatever the umask
   of the process: a file with mode `0640` was copied with mode `0600` under a
   umask of `0077`, because the bits were given to the creation of the copy and

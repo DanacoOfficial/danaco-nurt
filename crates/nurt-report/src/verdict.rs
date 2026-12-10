@@ -65,6 +65,10 @@ pub(crate) struct Diagnostics {
     /// Of the errors, the tests that failed; only `pytest` tells them from the
     /// errors outside a test.
     pub(crate) failed: Option<u64>,
+    /// Number of tests that passed, when the output reports tests.
+    pub(crate) passed: Option<u64>,
+    /// Number of tests that were skipped, when the output reports tests.
+    pub(crate) skipped: Option<u64>,
     /// Number of warnings in the output.
     pub(crate) warnings: u64,
     /// Number of distinct causes of the errors, when more than the entries
@@ -117,6 +121,8 @@ impl Diagnostics {
             tool,
             errors: number_field(fields, "errors").unwrap_or(0),
             failed: number_field(fields, "failed"),
+            passed: number_field(fields, "passed"),
+            skipped: number_field(fields, "skipped"),
             warnings: number_field(fields, "warnings").unwrap_or(0),
             distinct: number_field(fields, DISTINCT_FIELD),
             first,
@@ -142,6 +148,8 @@ impl Diagnostics {
             tool,
             errors: json.get("errors").and_then(Json::as_u64).unwrap_or(0),
             failed: json.get("failed").and_then(Json::as_u64),
+            passed: json.get("passed").and_then(Json::as_u64),
+            skipped: json.get("skipped").and_then(Json::as_u64),
             warnings: json.get("warnings").and_then(Json::as_u64).unwrap_or(0),
             distinct: json.get(DISTINCT_FIELD).and_then(Json::as_u64),
             first,
@@ -152,9 +160,12 @@ impl Diagnostics {
     /// `cargo: 40 errors (12 distinct), 40 warnings` when the errors have
     /// more distinct causes than the entries list. A tool that tells the
     /// failed tests from the other errors, `pytest`, gives each its own count:
-    /// `pytest: 2 failed, 1 error, 0 warnings`.
+    /// `pytest: 2 failed, 1 error, 0 warnings`. The tests that passed and
+    /// were skipped, when the output reports them, come before the warnings:
+    /// `cargo: 2 failed, 116 passed, 3 skipped, 0 warnings`.
     pub(crate) fn counters(&self) -> String {
         let warnings = plural(self.warnings, "warning", "warnings");
+        let tests = self.test_counters();
         match self.failed.filter(|failed| *failed > 0) {
             Some(failed) => {
                 let mut parts = vec![format!("{} failed", format_count(failed))];
@@ -162,20 +173,36 @@ impl Diagnostics {
                 if others > 0 {
                     parts.push(plural(others, "error", "errors"));
                 }
+                parts.extend(tests);
                 parts.push(warnings);
                 format!("{}: {}", self.tool, parts.join(", "))
             }
-            None => format!(
-                "{}: {}{}, {}",
-                self.tool,
-                plural(self.errors, "error", "errors"),
-                self.distinct.map_or_else(String::new, |count| format!(
-                    " ({} distinct)",
-                    format_count(count)
-                )),
-                warnings
-            ),
+            None => {
+                let mut parts = vec![format!(
+                    "{}{}",
+                    plural(self.errors, "error", "errors"),
+                    self.distinct.map_or_else(String::new, |count| format!(
+                        " ({} distinct)",
+                        format_count(count)
+                    ))
+                )];
+                parts.extend(tests);
+                parts.push(warnings);
+                format!("{}: {}", self.tool, parts.join(", "))
+            }
         }
+    }
+
+    /// The counters of the tests that passed and were skipped, when known.
+    fn test_counters(&self) -> Vec<String> {
+        let mut parts = Vec::new();
+        if let Some(passed) = self.passed {
+            parts.push(format!("{} passed", format_count(passed)));
+        }
+        if let Some(skipped) = self.skipped.filter(|skipped| *skipped > 0) {
+            parts.push(format!("{} skipped", format_count(skipped)));
+        }
+        parts
     }
 
     /// Number of errors that the first `listed` entries do not account for.
@@ -201,10 +228,11 @@ impl Diagnostics {
                 } else {
                     "errors"
                 },
-                self.more_distinct(listed).map_or_else(String::new, |count| format!(
-                    " ({} more distinct)",
-                    format_count(count)
-                ))
+                self.more_distinct(listed)
+                    .map_or_else(String::new, |count| format!(
+                        " ({} more distinct)",
+                        format_count(count)
+                    ))
             )
         })
     }

@@ -295,7 +295,7 @@ impl TrashLayout {
         Self { root }
     }
 
-    /// Log directory.
+    /// Trash directory.
     #[must_use]
     pub fn root(&self) -> &AbsPath {
         &self.root

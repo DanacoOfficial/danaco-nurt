@@ -82,7 +82,7 @@ Funkcje interfejsu C zwracające dokument odpowiedzi (`nurt_run_json`, `nurt_che
 | `E_AST_VERSION` | 0 | `NURT_E_ARG` | Wersja drzewa składni jest nowsza, niż obsługuje instancja; nieznane węzły są wymienione. |
 | `E_AST_SCHEMA` | 0 | `NURT_E_ARG` | Drzewo składni nie jest zgodne ze swoim schematem. |
 | `E_UNKNOWN_COMMAND` | 1 | `NURT_E_ARG` | Nieznane polecenie; `expected` wymienia do ośmiu najbliższych nazw. |
-| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Nieznany parametr polecenia; `expected` wymienia do ośmiu najbliższych nazw. |
+| `E_UNKNOWN_PARAM` | 1 | `NURT_E_ARG` | Nieznany parametr polecenia; `expected` wymienia każdy parametr, który przyjmuje postać polecenia, od najbliższego, tak jak `usage`. |
 | `E_UNKNOWN_NAME` | 1 | `NURT_E_ARG` | Nieznana nazwa `@name` wyniku `let`. |
 | `E_UNKNOWN_FIELD` | 1, 2 | `NURT_E_ARG` | Nieznane pole rekordu; `expected` wymienia pola. |
 | `E_UNKNOWN_VALUE` | 1 | `NURT_E_ARG` | Nieznana wartość wyliczenia; `expected` wymienia wartości. |
