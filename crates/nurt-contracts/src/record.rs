@@ -3961,6 +3961,19 @@ object_struct! {
 }
 
 object_struct! {
+    /// Test whose results differed between the repetitions of a run.
+    TestUnstable {
+        /// Stable identifier of the test.
+        id: String,
+        /// Number of repetitions in which the test passed.
+        passed: u64,
+        /// Number of repetitions in which the test failed or ended with an
+        /// error.
+        failed: u64,
+    }
+}
+
+object_struct! {
     /// Failure cause shared by the tests of a run.
     TestCause {
         /// First line of the message of the first test with the cause.
@@ -4039,6 +4052,11 @@ record_struct! {
         /// Earlier run whose result answers this call, when `cache` reused it
         /// and started no tests.
         reused_from: Option<String>,
+        /// Number of times the command ran, when `repetitions` asked for
+        /// more than one.
+        repetitions: Option<u64>,
+        /// Tests with different results in the repetitions.
+        unstable: Option<Vec<TestUnstable>>,
     }
 }
 

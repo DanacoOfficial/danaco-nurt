@@ -83,6 +83,12 @@ default_note = "HEAD, with the untracked files"
 summary = "Revision the changed files are counted from, with affected."
 
 [[command.param]]
+name = "repetitions"
+type = "int"
+default = "1"
+summary = "Number of runs of the same command, from 1 to 100, one after another; the tests with different results in the runs are reported as unstable."
+
+[[command.param]]
 name = "cache"
 type = "bool"
 default = "false"

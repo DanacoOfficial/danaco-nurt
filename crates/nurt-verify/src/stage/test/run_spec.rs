@@ -11,10 +11,13 @@
 
 //! What a started test run keeps for its finish and for the history of times.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use super::launch::{Prepared, Shape};
+use super::repeat::Round;
 use super::selection::Chosen;
 use crate::progress::history::Key;
 use crate::test::{CommandPlan, Framework};
@@ -44,6 +47,18 @@ pub(super) struct RunSpec {
     /// Choice of the packages, when the run asked for it.
     #[serde(default)]
     pub(super) selection: Option<Chosen>,
+    /// Environment that the command of the framework asks for.
+    #[serde(default)]
+    pub(super) env: Vec<(String, String)>,
+    /// Time limit of one run of the command.
+    #[serde(default)]
+    pub(super) timeout: Duration,
+    /// Number of times the command runs; 0 and 1 run it once.
+    #[serde(default)]
+    pub(super) repetitions: u32,
+    /// Rounds that ended before the one this spec describes.
+    #[serde(default)]
+    pub(super) rounds: Vec<Round>,
 }
 
 impl RunSpec {
@@ -79,6 +94,10 @@ impl RunSpec {
                 .as_ref()
                 .map_or_else(Vec::new, |chosen| chosen.run_packages().to_vec()),
             selection: prepared.selection.clone(),
+            env: plan.env.clone(),
+            timeout: request.timeout,
+            repetitions: request.modes.repetitions,
+            rounds: Vec::new(),
         }
     }
 
@@ -92,12 +111,19 @@ impl RunSpec {
             Some("rerun".to_owned())
         } else if self.framework == Framework::Custom.name() {
             Some(digest(&self.argv))
-        } else if self.targets.is_empty() && self.filter.is_none() && self.packages.is_empty() {
+        } else if self.targets.is_empty()
+            && self.filter.is_none()
+            && self.packages.is_empty()
+            && self.repetitions <= 1
+        {
             None
         } else {
             let mut parts = self.targets.clone();
             parts.push(self.filter.clone().unwrap_or_default());
             parts.extend(self.packages.iter().map(|package| format!("-p {package}")));
+            if self.repetitions > 1 {
+                parts.push(format!("x{}", self.repetitions));
+            }
             Some(digest(&parts))
         };
         let tool = match scope {

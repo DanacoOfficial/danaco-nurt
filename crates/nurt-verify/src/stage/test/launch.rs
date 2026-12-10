@@ -213,6 +213,10 @@ pub(super) fn preview(ctx: &ExecCtx, prepared: &Prepared) -> EffectPlan {
         Some(selection) => record.with("selection", selection),
         None => record,
     };
+    let record = match prepared.request.modes.repetitions {
+        count if count > 1 => record.with("repetitions", Value::Int(i64::from(count))),
+        _ => record,
+    };
     let record = match &prepared.reuse {
         Some(reuse) => record.with("reused_from", Value::Text(reuse.id.clone())),
         None => record,
@@ -233,7 +237,7 @@ pub(super) enum Started {
 
 /// Variables of the framework process: those that keep it quiet and those
 /// that its command asks for.
-fn tool_env(plan: &CommandPlan) -> Vec<EnvVar> {
+fn tool_env(spec: &RunSpec) -> Vec<EnvVar> {
     let mut env: Vec<EnvVar> = QUIET_ENV
         .iter()
         .map(|(name, value)| EnvVar {
@@ -241,7 +245,7 @@ fn tool_env(plan: &CommandPlan) -> Vec<EnvVar> {
             value: Some((*value).to_owned()),
         })
         .collect();
-    env.extend(plan.env.iter().map(|(name, value)| EnvVar {
+    env.extend(spec.env.iter().map(|(name, value)| EnvVar {
         name: name.clone(),
         value: Some(value.clone()),
     }));
@@ -259,8 +263,17 @@ pub(super) fn start(
     wait: Option<Duration>,
     wrap: Option<&dyn Fn(serde_json::Value) -> serde_json::Value>,
 ) -> Result<Started> {
-    let store = verify_store();
-    let run_id = store.next_id(ctx, EntryKind::TestRun)?;
+    let run_id = verify_store().next_id(ctx, EntryKind::TestRun)?;
+    let spec = spec_for(ctx, prepared, run_id)?;
+    spawn(ctx, spec, wait, wrap)
+}
+
+/// Prepares the files and the notes of a run and describes it in a spec.
+///
+/// # Errors
+///
+/// Fails with `E_IO` when the directory of the reports cannot be created.
+pub(super) fn spec_for(ctx: &ExecCtx, prepared: &Prepared, run_id: String) -> Result<RunSpec> {
     let request = &prepared.request;
     let plan = command_for(ctx, prepared, &run_id);
     fs::create_dir_all(reports_dir(ctx)).map_err(|failure| {
@@ -279,8 +292,22 @@ pub(super) fn start(
     let fingerprint = fingerprint::compute(ctx, &request.dir, &ctx.config().run.preimage_exclude)
         .ok()
         .map(|found| found.id);
-    let spec = RunSpec::of(prepared, &plan, run_id, fingerprint);
-    let env = tool_env(&plan);
+    Ok(RunSpec::of(prepared, &plan, run_id, fingerprint))
+}
+
+/// Starts the program of a described run and waits for it up to `wait`
+/// (`None` waits until it ends).
+///
+/// # Errors
+///
+/// Fails with `E_EXTERNAL_MISSING` when the test program is not installed.
+pub(super) fn spawn(
+    ctx: &ExecCtx,
+    spec: RunSpec,
+    wait: Option<Duration>,
+    wrap: Option<&dyn Fn(serde_json::Value) -> serde_json::Value>,
+) -> Result<Started> {
+    let env = tool_env(&spec);
     let finish_data = serde_json::to_value(&spec).map_err(|failure| {
         Error::new(
             ErrorCode::Internal,
@@ -291,15 +318,16 @@ pub(super) fn start(
         Some(wrap) => wrap(finish_data),
         None => finish_data,
     };
+    let dir = PathBuf::from(&spec.dir);
     let tool = ToolRun {
-        command: plan.argv,
-        cwd: request.dir.clone(),
+        command: spec.argv.clone(),
+        cwd: dir.clone(),
         env,
-        timeout: request.timeout,
-        watch: vec![request.dir.clone()],
+        timeout: spec.timeout,
+        watch: vec![dir],
         exact: None,
         kind: TOOL_KIND,
-        label: Some(format!("test {}", prepared.framework.name())),
+        label: Some(format!("test {}", spec.framework)),
         finish_data: Some(finish_data),
     };
     let outcome = run_tool(ctx, tool, wait).map_err(missing_program)?;
@@ -314,6 +342,9 @@ pub(super) fn start(
 pub(super) fn execute<'a>(ctx: &ExecCtx, prepared: Prepared) -> Result<EffectOutcome<'a>> {
     if let Some(reuse) = prepared.reuse {
         return Ok(reuse.into_outcome());
+    }
+    if prepared.request.modes.repetitions > 1 {
+        return super::repeat::execute(ctx, &prepared);
     }
     match start(ctx, &prepared, prepared.request.wait, None)? {
         Started::Finished(spec, result) => {

@@ -38,6 +38,7 @@ mod commands {
     pub(crate) mod copy;
     pub(crate) mod create;
     pub(crate) mod diff;
+    mod diff_stat;
     pub(crate) mod edit;
     pub(crate) mod erase;
     pub(crate) mod file_types;

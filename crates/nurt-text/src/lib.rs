@@ -26,6 +26,7 @@ pub mod edit_plan;
 pub mod eol;
 pub mod fuzzy_match;
 pub mod hash;
+pub mod moved;
 pub mod patch;
 pub mod search;
 pub mod template;

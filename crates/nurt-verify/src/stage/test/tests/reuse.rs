@@ -33,9 +33,8 @@ fn request(dir: &Path, cache: bool) -> Request {
         shape: SHAPE,
         retry_of: None,
         modes: Modes {
-            affected: false,
-            affected_since: None,
             cache,
+            ..Modes::default()
         },
     }
 }
