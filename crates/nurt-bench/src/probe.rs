@@ -71,6 +71,7 @@ fn command_result(output: process::ProcessOutput) -> Value {
     json!({"exit": output.code, "stdout": normalize_stdout(&output.stdout)})
 }
 
+/// Runs the probe command and returns its result.
 fn command(probe: &Probe, root: &Path, env: &[(String, String)]) -> Result<Value> {
     let Some((program, args)) = probe.argv.split_first() else {
         return Ok(json!({"error": "the probe has no argv"}));
@@ -216,6 +217,7 @@ fn belongs_to_run(directory: &Path, root: &Path, home: Option<&str>) -> bool {
     })
 }
 
+/// Returns the command lines of the processes in the root.
 fn proc_command_lines(root: &Path, home: Option<&str>) -> Vec<String> {
     let own = std::process::id().to_string();
     let Ok(listing) = std::fs::read_dir("/proc") else {
@@ -240,10 +242,12 @@ fn proc_command_lines(root: &Path, home: Option<&str>) -> Vec<String> {
         .collect()
 }
 
+/// Quotes the text as a PowerShell string literal.
 fn quote_pwsh(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
 
+/// Builds the specification of a PowerShell process for the script.
 fn pwsh(script: &str, root: &Path) -> ProcessSpec {
     ProcessSpec::new(
         "pwsh",
@@ -258,12 +262,14 @@ fn pwsh(script: &str, root: &Path) -> ProcessSpec {
     )
 }
 
+/// Runs the PowerShell script and parses its output as JSON.
 fn pwsh_json(script: &str, root: &Path) -> Result<Value> {
     let output = process::run(&pwsh(script, root))?;
     Ok(serde_json::from_str(&normalize_stdout(&output.stdout))
         .unwrap_or_else(|_| json!({"error": normalize_stdout(&output.stderr)})))
 }
 
+/// Reads the registry key of the probe.
 fn registry(probe: &Probe, root: &Path) -> Result<Value> {
     let key = quote_pwsh(&format!(
         "Registry::{}",
@@ -278,6 +284,7 @@ fn registry(probe: &Probe, root: &Path) -> Result<Value> {
     pwsh_json(&script, root)
 }
 
+/// Reads the scheduled task of the probe.
 fn scheduled_task(probe: &Probe, root: &Path) -> Result<Value> {
     let path = quote_pwsh(probe.path.as_deref().unwrap_or("\\"));
     let name = quote_pwsh(probe.name.as_deref().unwrap_or_default());

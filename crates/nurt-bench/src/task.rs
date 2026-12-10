@@ -300,6 +300,7 @@ pub fn load_tasks(root: &Path) -> Result<Vec<TaskFile>> {
     Ok(tasks)
 }
 
+/// Collects the JSON files below the directory into the list.
 fn collect_json(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
     let listing = fs::read_dir(directory).map_err(|error| BenchError::io(directory, error))?;
     for item in listing {
@@ -332,6 +333,7 @@ fn collect_json(directory: &Path, files: &mut Vec<PathBuf>) -> Result<()> {
 /// assert!(matches_filter("search-007", "*-007"));
 /// assert!(!matches_filter("search-007", "git-*"));
 /// ```
+/// The example shows the use of `matches_filter`.
 #[must_use]
 pub fn matches_filter(id: &str, filter: &str) -> bool {
     if !filter.contains('*') {
@@ -361,6 +363,7 @@ pub(crate) mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Creates the task document with the identifier for the tests.
     pub(crate) fn task_document(id: &str) -> Value {
         json!({
             "format": "nurt-bench-task/1",
@@ -380,6 +383,7 @@ pub(crate) mod tests {
         })
     }
 
+    /// Covers the case: reads task members.
     #[test]
     fn reads_task_members() {
         let file = TaskFile::from_document(Path::new("t.json"), task_document("edit-001")).unwrap();
@@ -389,6 +393,7 @@ pub(crate) mod tests {
         assert!(file.document.get("expect").is_some());
     }
 
+    /// Covers the case: rejects foreign format and zero limits.
     #[test]
     fn rejects_foreign_format_and_zero_limits() {
         let mut document = task_document("edit-001");
@@ -399,6 +404,7 @@ pub(crate) mod tests {
         assert!(TaskFile::from_document(Path::new("t.json"), document).is_err());
     }
 
+    /// Covers the case: rejects unknown splits and domains.
     #[test]
     fn rejects_unknown_splits_and_domains() {
         for split in ["Holdout", "held-out", ""] {
@@ -424,6 +430,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: loads tasks sorted and skips other json.
     #[test]
     fn loads_tasks_sorted_and_skips_other_json() {
         let dir = tempfile::tempdir().unwrap();
@@ -442,6 +449,7 @@ pub(crate) mod tests {
         assert_eq!(ids, ["edit-001", "edit-002"]);
     }
 
+    /// Covers the case: a link to a directory is not followed.
     #[cfg(unix)]
     #[test]
     fn a_link_to_a_directory_is_not_followed() {
@@ -456,6 +464,7 @@ pub(crate) mod tests {
         assert_eq!(tasks.len(), 1);
     }
 
+    /// Covers the case: rejects duplicated identifiers.
     #[test]
     fn rejects_duplicated_identifiers() {
         let dir = tempfile::tempdir().unwrap();
@@ -465,6 +474,7 @@ pub(crate) mod tests {
         assert!(load_tasks(dir.path()).is_err());
     }
 
+    /// Covers the case: platforms run on matching hosts.
     #[test]
     fn platforms_run_on_matching_hosts() {
         assert!(Platform::Cross.runs_on(HostOs::Windows));
@@ -473,6 +483,7 @@ pub(crate) mod tests {
         assert!(!Platform::Macos.runs_on(HostOs::Linux));
     }
 
+    /// Covers the case: selects script of the host shell.
     #[test]
     fn selects_script_of_the_host_shell() {
         let scripts = Scripts {
@@ -484,6 +495,7 @@ pub(crate) mod tests {
         assert_eq!(scripts.for_host(HostOs::Windows), Some("p"));
     }
 
+    /// Covers the case: filters by substring and pattern.
     #[test]
     fn filters_by_substring_and_pattern() {
         assert!(matches_filter("git-010", "git"));

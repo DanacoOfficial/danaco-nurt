@@ -250,6 +250,7 @@ pub fn load_tasks(corpus: &Path) -> Result<Vec<ReferenceTask>> {
     Ok(tasks)
 }
 
+/// Returns the sorted entries of the directory.
 fn read_directory(directory: &Path) -> Result<Vec<PathBuf>> {
     let entries = fs::read_dir(directory).map_err(|source| BenchError::io(directory, source))?;
     let mut paths = Vec::new();
@@ -261,6 +262,7 @@ fn read_directory(directory: &Path) -> Result<Vec<PathBuf>> {
     Ok(paths)
 }
 
+/// Collects the scripts below the directory into the list.
 fn collect_scripts(root: &Path, directory: &Path, found: &mut Vec<ScriptFile>) -> Result<()> {
     for path in read_directory(directory)? {
         if path.is_dir() {
@@ -307,6 +309,7 @@ fn script_language(path: &Path) -> Option<Language> {
     }
 }
 
+/// Returns the language named by the interpreter line of the file.
 fn language_of_interpreter_line(path: &Path) -> Option<Language> {
     let file = fs::File::open(path).ok()?;
     let mut head = Vec::new();

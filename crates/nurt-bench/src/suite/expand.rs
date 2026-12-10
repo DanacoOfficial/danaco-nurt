@@ -150,6 +150,7 @@ impl Context<'_> {
         )])
     }
 
+    /// Returns the value of the scalar variable in the template.
     fn scalar(&self, name: &str, template: &str) -> Result<String> {
         match name {
             "subject" => Ok(self.subject.name.clone()),
@@ -169,6 +170,7 @@ impl Context<'_> {
     }
 }
 
+/// Returns the command of the subject or an error naming what is missing.
 fn command<'a>(subject: &Subject, value: &'a Option<String>, what: &str) -> Result<&'a str> {
     value.as_deref().ok_or_else(|| {
         BenchError::Argument(format!(
@@ -183,6 +185,7 @@ mod tests {
     use super::*;
     use crate::suite::definition::Layer;
 
+    /// Creates the subject used by the tests.
     fn subject(name: &str, node: &str, npm: Option<&str>) -> Subject {
         Subject {
             name: name.to_owned(),
@@ -194,6 +197,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: command words expand to several words.
     #[test]
     fn command_words_expand_to_several_words() {
         let node = subject("nurt", "/opt/nurt node", Some("/opt/nurt npm"));
@@ -217,6 +221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown placeholders and missing commands are errors.
     #[test]
     fn unknown_placeholders_and_missing_commands_are_errors() {
         let node = subject("nurt", "nurt node", None);
@@ -233,6 +238,7 @@ mod tests {
         assert!(context.text("a{node}b").is_err());
     }
 
+    /// Covers the case: the cache directory belongs to the subject.
     #[cfg(unix)]
     #[test]
     fn the_cache_directory_belongs_to_the_subject() {

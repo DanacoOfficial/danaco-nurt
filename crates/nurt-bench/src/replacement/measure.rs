@@ -523,6 +523,7 @@ fn prepared(record: &CommandRecord) -> String {
     }
 }
 
+/// Counts the characters of the calls.
 fn characters(calls: &[String]) -> u64 {
     calls.iter().map(|call| call.chars().count() as u64).sum()
 }
@@ -534,6 +535,7 @@ struct GapTable {
 }
 
 impl GapTable {
+    /// Adds an occurrence of the gap with an example.
     fn add(&mut self, key: &str, occurrences: u64, example: &str) {
         let row = self.rows.entry(key.to_owned()).or_insert_with(|| GapRow {
             key: key.to_owned(),
@@ -550,6 +552,7 @@ impl GapTable {
         }
     }
 
+    /// Returns the rows ranked by the number of occurrences.
     fn ranked(self) -> Vec<GapRow> {
         let mut rows: Vec<GapRow> = self.rows.into_values().collect();
         rows.sort_by(|left, right| {
@@ -563,10 +566,12 @@ impl GapTable {
     }
 }
 
+/// Returns the key that ranks an example by its length.
 fn example_rank(text: &str) -> (usize, &str) {
     (text.chars().count(), text)
 }
 
+/// Returns the text as a single line.
 fn one_line(text: &str) -> String {
     let flat = text.replace('\n', "\\n");
     if flat.chars().count() > EXAMPLE_LIMIT {
@@ -580,6 +585,7 @@ fn one_line(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: class counts add total and passing.
     #[test]
     fn class_counts_add_total_and_passing() {
         let mut counts = ClassCounts::default();
@@ -592,6 +598,7 @@ mod tests {
         assert_eq!(counts.passing(), 9);
     }
 
+    /// Covers the case: gaps are ranked by occurrences then commands then key.
     #[test]
     fn gaps_are_ranked_by_occurrences_then_commands_then_key() {
         let mut table = GapTable::default();
@@ -608,12 +615,14 @@ mod tests {
         assert_eq!(rows[2].example, "second\\nline");
     }
 
+    /// Covers the case: examples are cut to the limit.
     #[test]
     fn examples_are_cut_to_the_limit() {
         let long = "é".repeat(EXAMPLE_LIMIT + 10);
         assert_eq!(one_line(&long).chars().count(), EXAMPLE_LIMIT);
     }
 
+    /// Covers the case: single line bash commands get the working directory.
     #[test]
     fn single_line_bash_commands_get_the_working_directory() {
         let record = |command: &str, shell| CommandRecord {

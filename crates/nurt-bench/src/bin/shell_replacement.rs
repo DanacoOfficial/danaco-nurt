@@ -72,6 +72,7 @@ struct Cli {
     limit: usize,
 }
 
+/// Runs the command line.
 fn execute(cli: Cli) -> Result<()> {
     let nurt = cli
         .nurt
@@ -109,6 +110,7 @@ fn execute(cli: Cli) -> Result<()> {
     Ok(())
 }
 
+/// Runs the program and returns the exit code.
 fn main() -> ExitCode {
     match execute(Cli::parse()) {
         Ok(()) => ExitCode::SUCCESS,

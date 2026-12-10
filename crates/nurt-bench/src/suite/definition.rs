@@ -41,14 +41,17 @@ const DEFAULT_TIMEOUT_SECONDS: u64 = 600;
 /// Time limit in seconds of one step that does not state it.
 const DEFAULT_STEP_TIMEOUT_SECONDS: u64 = 1800;
 
+/// Returns the default number of repeats.
 fn default_repeats() -> u32 {
     DEFAULT_REPEATS
 }
 
+/// Returns the default time limit of a scenario in seconds.
 fn default_timeout_seconds() -> u64 {
     DEFAULT_TIMEOUT_SECONDS
 }
 
+/// Returns the default time limit of a step in seconds.
 fn default_step_timeout_seconds() -> u64 {
     DEFAULT_STEP_TIMEOUT_SECONDS
 }
@@ -262,6 +265,7 @@ pub struct SubjectsFile {
 }
 
 impl SuiteFile {
+    /// Checks the subject definition and reports the first error.
     fn validate(&self, path: &Path) -> Result<()> {
         let fail = |message: String| BenchError::format(path, "suite", message);
         if self.format != SUITE_FORMAT {
@@ -302,6 +306,7 @@ impl SuiteFile {
 }
 
 impl SubjectsFile {
+    /// Checks the scenario definition and reports the first error.
     fn validate(&self, path: &Path) -> Result<()> {
         let fail = |message: String| BenchError::format(path, "subjects", message);
         if self.format != SUBJECTS_FORMAT {
@@ -411,6 +416,7 @@ layer = "engine"
 argv = ["{node}", "file.js"]
 "#;
 
+    /// Covers the case: a minimal suite gets the defaults.
     #[test]
     fn a_minimal_suite_gets_the_defaults() {
         let suite: SuiteFile = toml::from_str(SUITE).unwrap();
@@ -422,6 +428,7 @@ argv = ["{node}", "file.js"]
         assert!(scenario.prepare.is_empty());
     }
 
+    /// Covers the case: a duplicate scenario is rejected.
     #[test]
     fn a_duplicate_scenario_is_rejected() {
         let text = format!(
@@ -431,6 +438,7 @@ argv = ["{node}", "file.js"]
         assert!(suite.validate(Path::new("sample.toml")).is_err());
     }
 
+    /// Covers the case: a step and its parts parse.
     #[test]
     fn a_step_and_its_parts_parse() {
         let text = format!(
@@ -440,6 +448,7 @@ argv = ["{node}", "file.js"]
         assert!(matches!(suite.prepare[0], Step::Assemble { .. }));
     }
 
+    /// Covers the case: the layers nest.
     #[test]
     fn the_layers_nest() {
         assert!(Layer::Engine.runs_on(Layer::Engine));
@@ -448,6 +457,7 @@ argv = ["{node}", "file.js"]
         assert!(!Layer::Node.runs_on(Layer::Engine));
     }
 
+    /// Covers the case: the reference must be a subject.
     #[test]
     fn the_reference_must_be_a_subject() {
         let text = "format = \"nurt-bench-subjects/1\"\nreference = \"missing\"\n\n[[subject]]\nname = \"node\"\nlayer = \"node\"\nnode = \"node\"\n";

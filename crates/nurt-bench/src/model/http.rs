@@ -50,6 +50,7 @@ pub(crate) struct HttpClient {
 }
 
 impl HttpClient {
+    /// Creates the client with the settings.
     pub(crate) fn new(settings: Settings) -> Self {
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
@@ -69,6 +70,7 @@ impl HttpClient {
         self.deadline = remaining.and_then(|left| Instant::now().checked_add(left));
     }
 
+    /// Returns the time left until the deadline, if a deadline is set.
     fn time_left(&self) -> Option<Duration> {
         self.deadline
             .map(|deadline| deadline.saturating_duration_since(Instant::now()))
@@ -109,6 +111,7 @@ impl HttpClient {
         }
     }
 
+    /// Sends the request once, without retrying.
     fn post_once(
         &self,
         url: &str,
@@ -169,6 +172,7 @@ pub(crate) mod testserver {
     }
 
     impl Received {
+        /// Returns the value of the response header with the name.
         pub(crate) fn header(&self, name: &str) -> Option<&str> {
             self.headers
                 .iter()
@@ -237,6 +241,7 @@ pub(crate) mod testserver {
 mod tests {
     use super::*;
 
+    /// Creates the client used by the tests.
     fn client() -> HttpClient {
         HttpClient::new(Settings {
             provider: "test",
@@ -246,6 +251,7 @@ mod tests {
         })
     }
 
+    /// Covers the case: repeats after server errors.
     #[test]
     fn repeats_after_server_errors() {
         let (base, log) = testserver::serve(vec![
@@ -268,6 +274,7 @@ mod tests {
         assert_eq!(log[0].body["a"], 1);
     }
 
+    /// Covers the case: does not send a request after the time limit of the run.
     #[test]
     fn does_not_send_a_request_after_the_time_limit_of_the_run() {
         let (base, log) = testserver::serve(vec![(200, "{}".into())]);
@@ -281,6 +288,7 @@ mod tests {
         assert!(log.lock().unwrap().is_empty());
     }
 
+    /// Covers the case: does not wait for a retry pause longer than the time left.
     #[test]
     fn does_not_wait_for_a_retry_pause_longer_than_the_time_left() {
         let (base, log) = testserver::serve(vec![(503, "busy".into()), (200, "{}".into())]);
@@ -297,6 +305,7 @@ mod tests {
         assert_eq!(log.lock().unwrap().len(), 1);
     }
 
+    /// Covers the case: does not repeat client errors.
     #[test]
     fn does_not_repeat_client_errors() {
         let (base, log) = testserver::serve(vec![(400, "bad".into()), (200, "{}".into())]);
@@ -308,6 +317,7 @@ mod tests {
         assert_eq!(log.lock().unwrap().len(), 1);
     }
 
+    /// Covers the case: gives up after the last attempt.
     #[test]
     fn gives_up_after_the_last_attempt() {
         let (base, _) = testserver::serve(vec![
@@ -321,6 +331,7 @@ mod tests {
         assert!(error.is_retryable());
     }
 
+    /// Covers the case: rejects a body that is not json.
     #[test]
     fn rejects_a_body_that_is_not_json() {
         let (base, _) = testserver::serve(vec![(200, "<html>".into())]);
@@ -330,6 +341,7 @@ mod tests {
         assert!(error.to_string().contains("not JSON"));
     }
 
+    /// Covers the case: reports a connection failure as retryable.
     #[test]
     fn reports_a_connection_failure_as_retryable() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

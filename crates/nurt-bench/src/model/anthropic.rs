@@ -31,6 +31,7 @@ pub(crate) struct AnthropicClient {
 }
 
 impl AnthropicClient {
+    /// Creates the client of the model service.
     pub(crate) fn new(
         config: ModelConfig,
         base: String,
@@ -45,6 +46,7 @@ impl AnthropicClient {
         }
     }
 
+    /// Returns the headers of the requests.
     fn headers(&self) -> Vec<(&'static str, String)> {
         let mut headers = vec![("anthropic-version", API_VERSION.to_owned())];
         if let Some(key) = &self.key {
@@ -54,6 +56,7 @@ impl AnthropicClient {
     }
 }
 
+/// Encodes the message for the service.
 fn encode_message(message: &Message, tool_name: &str) -> Value {
     let content: Vec<Value> = message
         .parts
@@ -141,6 +144,7 @@ pub(crate) fn decode(body: &Value) -> std::result::Result<ChatResponse, String> 
 }
 
 impl ModelClient for AnthropicClient {
+    /// Sends the request and returns the response.
     fn complete(&mut self, request: &ChatRequest<'_>) -> Result<ChatResponse> {
         let url = format!("{}/v1/messages", self.base);
         let body = self
@@ -149,6 +153,7 @@ impl ModelClient for AnthropicClient {
         decode(&body).map_err(|message| self.http.error(message, false))
     }
 
+    /// Counts the tokens of the text.
     fn count_tokens(&mut self, text: &str) -> Result<Option<u64>> {
         let url = format!("{}/v1/messages/count_tokens", self.base);
         let body = json!({
@@ -161,6 +166,7 @@ impl ModelClient for AnthropicClient {
             .and_then(serde_json::Value::as_u64))
     }
 
+    /// Sets the time limit of the requests.
     fn set_time_limit(&mut self, remaining: std::time::Duration) {
         self.http.set_time_limit(Some(remaining));
     }
@@ -174,6 +180,7 @@ mod tests {
     use super::*;
     use crate::condition::Condition;
 
+    /// Creates the tool specification used by the tests.
     fn tool() -> ToolSpec {
         ToolSpec {
             name: "bash".into(),
@@ -182,6 +189,7 @@ mod tests {
         }
     }
 
+    /// Creates the conversation used by the tests.
     fn conversation() -> Vec<Message> {
         vec![
             Message::user_text("List files."),
@@ -203,6 +211,7 @@ mod tests {
         ]
     }
 
+    /// Covers the case: talks to the messages api.
     #[test]
     fn talks_to_the_messages_api() {
         let reply = json!({
@@ -258,6 +267,7 @@ mod tests {
         assert_eq!(log[1].path, "/v1/messages/count_tokens");
     }
 
+    /// Covers the case: maps stop reasons and rejects missing content.
     #[test]
     fn maps_stop_reasons_and_rejects_missing_content() {
         let end = decode(&json!({"content": [], "stop_reason": "end_turn"})).unwrap();
@@ -269,6 +279,7 @@ mod tests {
         assert!(decode(&json!({"error": {}})).is_err());
     }
 
+    /// Covers the case: sends the api key header.
     #[test]
     fn sends_the_api_key_header() {
         let reply = json!({"content": [], "stop_reason": "end_turn", "usage": {}});

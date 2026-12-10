@@ -69,6 +69,7 @@ fn tool_call_limit(remaining: Duration) -> Duration {
     remaining.min(TOOL_CALL_LIMIT)
 }
 
+/// Converts the duration into milliseconds.
 fn millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
@@ -85,10 +86,12 @@ struct Loop<'a, 'b> {
 }
 
 impl Loop<'_, '_> {
+    /// Returns the time that remains of the limit.
     fn remaining(&self) -> Duration {
         self.limit.saturating_sub(self.started.elapsed())
     }
 
+    /// Records the failure with the message.
     fn fail(&mut self, message: String) {
         self.result.outcome = Outcome::Error;
         self.result.error = Some(message);
@@ -157,6 +160,7 @@ impl Loop<'_, '_> {
         Ok(true)
     }
 
+    /// Runs the agent loop and returns its result.
     fn run(mut self) -> Result<AgentResult> {
         let mut messages = vec![Message::user_text(self.setup.task)];
         for step in 1..=self.setup.limits.steps {

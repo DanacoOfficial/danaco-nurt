@@ -73,6 +73,7 @@ pub fn percent(part: u64, whole: u64) -> String {
     format!("{}.{:02}", scaled / 100, scaled % 100)
 }
 
+/// Formats the counts of the classes as a line.
 fn class_line(counts: &ClassCounts) -> String {
     let mut parts: Vec<String> = Class::ALL
         .iter()
@@ -94,6 +95,7 @@ fn class_line(counts: &ClassCounts) -> String {
     parts.join(" ")
 }
 
+/// Renders the first measure of the report.
 fn render_m1(report: &Report, lines: &mut Vec<String>) {
     let total = &report.m1.total;
     lines.push(format!(
@@ -122,6 +124,7 @@ fn render_m1(report: &Report, lines: &mut Vec<String>) {
     }
 }
 
+/// Formats the totals of the tasks as a line with the prefix.
 fn task_line(prefix: &str, sums: &TaskTotals) -> String {
     format!(
         "{prefix} tasks={} bash_calls={} nurt_calls={} bash_chars={} nurt_chars={}",
@@ -129,6 +132,7 @@ fn task_line(prefix: &str, sums: &TaskTotals) -> String {
     )
 }
 
+/// Renders the second measure of the report.
 fn render_m2(report: &Report, lines: &mut Vec<String>) {
     let m2 = &report.m2;
     let total = &m2.total;
@@ -159,10 +163,12 @@ fn render_m2(report: &Report, lines: &mut Vec<String>) {
     }
 }
 
+/// Formats a row of the gaps as a line.
 fn gap_line(row: &GapRow) -> String {
     format!("  {} {} | {}", row.occurrences, row.key, row.example)
 }
 
+/// Renders the third measure of the report.
 fn render_m3(report: &Report, lines: &mut Vec<String>) {
     let m3 = &report.m3;
     for (name, counts) in &m3.groups {
@@ -189,6 +195,7 @@ fn render_m3(report: &Report, lines: &mut Vec<String>) {
 mod tests {
     use super::*;
 
+    /// Covers the case: percent rounds down to two decimals.
     #[test]
     fn percent_rounds_down_to_two_decimals() {
         assert_eq!(percent(1, 3), "33.33");
@@ -198,6 +205,7 @@ mod tests {
         assert_eq!(percent(0, 0), "n/a");
     }
 
+    /// Covers the case: class line lists every class and the passing share.
     #[test]
     fn class_line_lists_every_class_and_the_passing_share() {
         let counts = ClassCounts {

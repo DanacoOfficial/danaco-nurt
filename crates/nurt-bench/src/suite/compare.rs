@@ -359,6 +359,7 @@ pub fn output_differences(results: &[SuiteResult], reference: &str) -> Vec<Strin
     differences
 }
 
+/// Formats the cell of the comparison table.
 fn cell(result: Option<&ScenarioResult>, base: Option<f64>, is_reference: bool) -> String {
     let Some(result) = result else {
         return "-".to_owned();
@@ -506,6 +507,7 @@ mod tests {
     use crate::suite::measure::summarize;
     use crate::task::HostOs;
 
+    /// Creates the result of a scenario for the tests.
     fn result(suite: &str, subject: &str, scenario: &str, samples: &[f64]) -> SuiteResult {
         SuiteResult {
             format: RESULT_FORMAT.to_owned(),
@@ -529,6 +531,7 @@ mod tests {
         }
     }
 
+    /// Creates the gates file for the tests.
     fn gates() -> GatesFile {
         GatesFile {
             format: GATES_FORMAT.to_owned(),
@@ -553,6 +556,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a ratio gate passes and fails.
     #[test]
     fn a_ratio_gate_passes_and_fails() {
         let results = vec![
@@ -575,6 +579,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the growth gate reads the facts.
     #[test]
     fn the_growth_gate_reads_the_facts() {
         let facts = FactsFile {
@@ -592,6 +597,7 @@ mod tests {
         assert_eq!(growth.value, Some(500.0));
     }
 
+    /// Covers the case: the report names every subject.
     #[test]
     fn the_report_names_every_subject() {
         let results = vec![
@@ -602,6 +608,7 @@ mod tests {
         assert!(text.contains("| tsc-version | 100.0 ms | 500.0 ms (5.00x) |"));
     }
 
+    /// Covers the case: differing outputs are listed.
     #[test]
     fn differing_outputs_are_listed() {
         let results = vec![
@@ -614,6 +621,7 @@ mod tests {
         assert!(output_differences(&results[..1], "node").is_empty());
     }
 
+    /// Covers the case: the shipped gates file loads.
     #[test]
     fn the_shipped_gates_file_loads() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
