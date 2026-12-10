@@ -197,13 +197,25 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    /// Splits the source into text and group references, or fails at the first invalid `$`.
     fn run(&mut self) -> Result<(), TemplateError> {
         let mut rest = self.source;
         while let Some(dollar) = rest.find('$') {
             self.text.push_str(&rest[..dollar]);
             let offset = self.source.len() - rest.len() + dollar;
             let after = &rest[dollar + 1..];
-            let consumed = self.reference(offset, after)?;
+            let consumed = match self.reference(offset, after) {
+                Ok(consumed) => consumed,
+                // Without groups a `$` that numbers no group, such as `${HOME}`, is literal.
+                Err(error)
+                    if self.groups.count() == 0
+                        && !matches!(error.kind, TemplateErrorKind::MissingGroup { .. }) =>
+                {
+                    self.text.push('$');
+                    0
+                }
+                Err(error) => return Err(error),
+            };
             rest = &after[consumed..];
         }
         self.text.push_str(rest);
