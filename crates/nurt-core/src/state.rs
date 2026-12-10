@@ -184,6 +184,11 @@ impl StateDir {
     }
 }
 
+/// Converts the description of the account log into the identity under which the file system of the account writes.
+///
+/// # Errors
+///
+/// Returns an error when the state directory of the account is not an absolute path.
 #[cfg(unix)]
 fn account_identity(
     account: &crate::elevation::AccountLog,

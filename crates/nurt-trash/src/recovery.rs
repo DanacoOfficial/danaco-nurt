@@ -573,10 +573,16 @@ fn parallel_map<T: Sync, R: Send>(items: &[T], work: impl Fn(&T) -> R + Sync) ->
     })
 }
 
+/// Returns the file system of the context as a reader.
 fn reader(ctx: &LogCtx) -> &dyn Fs {
     &*ctx.fs
 }
 
+/// Recovers the entries of the log `log`: skips a log of an unsupported format, finds the entries to examine from the pending markers or by scanning, recovers each in parallel and returns the combined outcome.
+///
+/// # Errors
+///
+/// Returns a halt fault when a fail point halts the run or when the format of the log cannot be read.
 fn recover_volume(
     ctx: &LogCtx,
     log: &TrashLayout,
@@ -1492,6 +1498,11 @@ impl Entry<'_> {
         Ok(true)
     }
 
+    /// Builds the index row of the entry from the digests of the manifests of its parts, with the parts sorted by volume.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the manifest of a part is missing or cannot be loaded.
     fn index_row(&self, manifest: &Manifest) -> Step<IndexRow> {
         let mut parts = Vec::with_capacity(manifest.parts.len());
         for part in &manifest.parts {
@@ -2503,6 +2514,7 @@ mod pass_tests {
     }
 
     impl World {
+        /// Creates a world with a memory file system, one active trash log on each test volume, a registry provider and a context over them.
         fn new() -> Self {
             let mut builder = MemFs::builder();
             for mount in VOLUMES {
@@ -2549,6 +2561,7 @@ mod pass_tests {
             }
         }
 
+        /// Returns the first log of the world.
         fn log(&self) -> &TrashLayout {
             &self.logs[0]
         }
@@ -2565,6 +2578,7 @@ mod pass_tests {
             self.fs.metadata(path, Follow::NoFollow).is_ok()
         }
 
+        /// Returns the path of the stored previous content of the item `index` of the entry `op` in the log number `log`.
         fn blob(&self, log: usize, op: u64, index: u32) -> AbsPath {
             self.logs[log]
                 .entry(OpId(op))
@@ -2605,6 +2619,7 @@ mod pass_tests {
             }
         }
 
+        /// Returns the reference to the part of an entry that lies in the log number `log`.
         fn part(&self, log: usize) -> PartRef {
             PartRef {
                 vol: self.fs.volume(&abs(VOLUMES[log])).unwrap().id,
@@ -2639,6 +2654,7 @@ mod pass_tests {
             digest
         }
 
+        /// Reads the state record of the entry `op` in the log number `log`.
         fn state(&self, log: usize, op: u64) -> StateRecord {
             let path = self.logs[log]
                 .entry(OpId(op))
@@ -2648,10 +2664,12 @@ mod pass_tests {
             manifest::read_state(&*self.fs, &path).unwrap()
         }
 
+        /// Tells whether the pending marker of the entry `op` exists in the log number `log`.
         fn marked(&self, log: usize, op: u64) -> bool {
             self.exists(&self.logs[log].pending(OpId(op)).unwrap())
         }
 
+        /// Returns the content of the displaced file of the item `index` of the entry `op`, or nothing when it is not stored.
         fn displaced(&self, op: u64, index: u32) -> Option<Vec<u8>> {
             let path = self
                 .log()
@@ -3500,6 +3518,7 @@ mod pass_tests {
         assert_eq!(rows.iter().map(|row| row.op.0).collect::<Vec<_>>(), [2]);
     }
 
+    /// Rewrites the path `/a/f` in the manifest of the entry `op` to `/a/x`, so that its digest no longer matches.
     fn tamper_manifest(world: &World, op: u64) {
         let path = world.log().entry(OpId(op)).unwrap().manifest().unwrap();
         let mut bytes = manifest::read_bytes(&*world.fs, &path).unwrap();

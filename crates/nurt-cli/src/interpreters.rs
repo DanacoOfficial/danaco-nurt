@@ -98,6 +98,11 @@ fn run_sh(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the `cmd` personality and returns its exit code, logging the file changes it makes.
+///
+/// # Errors
+///
+/// Returns [`CliError::Unavailable`] when this build lacks the `cmd` feature.
 fn run_cmd(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "cmd")]
     {
@@ -134,6 +139,11 @@ fn run_node(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the `npm` personality and returns its exit code, logging the changes of a recognised project run.
+///
+/// # Errors
+///
+/// Returns [`CliError::Unavailable`] when this build lacks the `node` feature.
 fn run_npm(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {

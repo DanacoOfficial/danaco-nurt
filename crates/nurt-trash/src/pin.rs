@@ -193,6 +193,11 @@ fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> 
 /// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
 impl PinBackend for LogCtx {
+    /// Reads the pin file of the log of `volume`, and returns no pins when the volume has no trash.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of resolving the volume or of reading the pin file.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
         match volume_trash(self, volume)? {
             Some(log) => read_pin_file(self, &log),
@@ -200,6 +205,11 @@ impl PinBackend for LogCtx {
         }
     }
 
+    /// Writes `pins` to the pin file of the log of `volume`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the volume has no trash available, or the error of writing the file.
     fn write_pins(&self, volume: &VolumeId, pins: &PinSet) -> Result<()> {
         let log = volume_trash(self, volume)?.ok_or_else(|| {
             Error::new(

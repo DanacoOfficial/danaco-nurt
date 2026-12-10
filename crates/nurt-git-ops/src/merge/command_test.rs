@@ -154,6 +154,7 @@ impl Repo {
         std::fs::write(self.root().join(path), content).expect("working tree file");
     }
 
+    /// Replaces the working tree and the index with the tree of `commit` in a log transaction.
     fn checkout(&self, commit: ObjectId) {
         let tree = self.tree_of(commit);
         let ctx = ApplyContext::open(self.gix()).expect("context");
@@ -233,6 +234,11 @@ impl Repo {
         MergeRequest::new(self.label(), action, signature())
     }
 
+    /// Runs the merge `request`, planned and applied in a log transaction, and returns the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the context, of the planning or of the application of the merge.
     fn run(&self, request: &MergeRequest) -> Result<MergeResult> {
         let ctx = ApplyContext::open(self.gix())?;
         let plan = plan_merge(&ctx, request)?;
@@ -635,6 +641,11 @@ fn stage_args(repo: &Repo, extra: &[(&str, &str)]) -> nurt_contracts::stage::Bou
     args
 }
 
+/// Runs the merge command as a stage with the arguments of `repo` and `extra`, committing the transaction when the effect was applied, and returns the records of its output.
+///
+/// # Errors
+///
+/// Returns the error of the stage, or an error when the stage produced no records.
 fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<nurt_contracts::value::Record>> {
     use nurt_contracts::stage::{StageData, StageInput};
     let ctx = nurt_git::testutil::test_ctx();

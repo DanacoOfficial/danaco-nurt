@@ -2114,6 +2114,7 @@ impl ExecCtx {
 }
 
 impl fmt::Debug for ExecCtx {
+    /// Formats the context for debugging: the frame, the cancellation token, the deadline, the limits and which facilities are present.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExecCtx")
             .field("frame", &self.frame)

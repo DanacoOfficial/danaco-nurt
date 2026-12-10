@@ -563,6 +563,7 @@ mod tests {
         }
     }
 
+    /// Builds the outcome of a restored target of the given `action` and `kind`, which was moved and now exists.
     fn restored(target: &str, action: TargetAction, kind: FileKind) -> TargetOutcome {
         TargetOutcome {
             index: nurt_contracts::log::TargetIndex(0),

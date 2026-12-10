@@ -269,6 +269,11 @@ impl MutationTx for MemoryTx {
         ))
     }
 
+    /// Applies a write, an append or a removal to the in-memory file of the target and returns the resulting state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is unknown or when the mutation is none of `WriteBytes`, `AppendBytes` and `Remove`.
     fn apply(
         &mut self,
         target: TargetIndex,

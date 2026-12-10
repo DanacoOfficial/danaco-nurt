@@ -528,6 +528,7 @@ pub(crate) mod testing {
         }
     }
 
+    /// Builds the error for an entry `op` that does not exist.
     fn unknown(op: OpId) -> Error {
         Error::new(
             ErrorCode::LogNoop,
@@ -597,6 +598,11 @@ pub(crate) mod testing {
             })
         }
 
+        /// Completes the reclaim of the entry `op`, marks it expired, records its tombstone and returns the expired entry.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error when the entry does not exist.
         fn complete_reclaim(
             &self,
             _volume: &VolumeId,

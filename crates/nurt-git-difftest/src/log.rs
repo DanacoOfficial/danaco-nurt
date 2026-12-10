@@ -139,6 +139,7 @@ impl RecordingLog {
         }
     }
 
+    /// Locks the state of the log and returns the guard, also when another thread panicked while holding it.
     fn lock(&self) -> std::sync::MutexGuard<'_, LogState> {
         self.state
             .lock()
@@ -254,6 +255,7 @@ impl RecordingTx<'_> {
         Ok(())
     }
 
+    /// Returns the directory of the store that holds the preserved content of this operation.
     fn store_dir(&self) -> PathBuf {
         self.log.store.join(format!("op-{}", self.op.0))
     }
@@ -281,6 +283,11 @@ impl RecordingTx<'_> {
         Ok(changed.into_iter().map(|target| target.path).collect())
     }
 
+    /// Preserves the previous content of the target `spec` with the number `index` and returns what was kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is a provider key, when a target to create already exists or when a target to change does not exist.
     fn preserve_one(&mut self, spec: &TargetSpec, index: u32) -> ContractResult<Preserved> {
         let TargetPath::Fs(abs) = &spec.path else {
             return Err(self.log.violation(format!(
@@ -360,6 +367,7 @@ impl RecordingTx<'_> {
         })
     }
 
+    /// Adds the path of `spec`, the destination when there is one and, for an action that affects a tree, the whole tree to the paths that the log declares.
     fn declare(&self, spec: &TargetSpec, path: &Path, destination: Option<&Path>) {
         let mut state = self.log.lock();
         let declared = &mut state.declared;
@@ -375,6 +383,11 @@ impl RecordingTx<'_> {
         }
     }
 
+    /// Returns the position of the declared target `index`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, after restoring the changes, when the target was not declared.
     fn target(&mut self, index: TargetIndex) -> ContractResult<usize> {
         let position = index.0 as usize;
         if position >= self.targets.len() {
@@ -444,6 +457,11 @@ impl RecordingTx<'_> {
         .map_err(io_to_error(&path))
     }
 
+    /// Creates the directories of `dir` that are missing, outermost first, and remembers them so that a restore removes them.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the first directory that cannot be created.
     fn create_parents(&mut self, dir: &Path) -> io::Result<()> {
         let mut missing = Vec::new();
         let mut current = Some(dir);
@@ -468,6 +486,11 @@ impl MutationTx for RecordingTx<'_> {
         Some(self.op)
     }
 
+    /// Preserves the previous content of the `targets` and returns what was kept for each.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, when a change was already applied, or when a target cannot be preserved.
     fn preserve(&mut self, targets: &[TargetSpec]) -> ContractResult<Vec<Preserved>> {
         self.ensure_open()?;
         if self.changed_any {
@@ -490,6 +513,11 @@ impl MutationTx for RecordingTx<'_> {
         Ok(preserved)
     }
 
+    /// Creates the file that stages the new content of the declared target, and returns a handle to write it.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, the target is undeclared or does not write content, or the staging file cannot be created.
     fn stage(&mut self, target: TargetIndex) -> ContractResult<Box<dyn WriteHandle>> {
         self.ensure_open()?;
         let position = self.target(target)?;
@@ -514,6 +542,11 @@ impl MutationTx for RecordingTx<'_> {
         Ok(Box::new(StagedFile { file, path: abs }))
     }
 
+    /// Applies `mutation` to the declared target and returns the resulting state.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, the target is undeclared, the mutation does not suit the action of the target, the expectation of the target does not hold or the change fails; the transaction then restores its changes.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> ContractResult<Applied> {
         self.ensure_open()?;
         let position = self.target(target)?;
@@ -537,6 +570,11 @@ impl MutationTx for RecordingTx<'_> {
         })
     }
 
+    /// Records the external changes that the declared targets expect and returns their resulting states.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open, or when a change is not declared or its target is not an external write; the transaction then restores its changes.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> ContractResult<Vec<Applied>> {
         self.ensure_open()?;
         let mut applied = Vec::with_capacity(changes.len());
@@ -569,6 +607,7 @@ impl MutationTx for RecordingTx<'_> {
         self.irreversible.push(marker);
     }
 
+    /// Records a write that the log does not undo; a write to an object store also declares its object directories.
     fn record_exempt(&mut self, write: ExemptWrite) {
         if let ExemptWrite::ObjectStore { repo } = &write {
             let mut state = self.log.lock();
@@ -579,6 +618,11 @@ impl MutationTx for RecordingTx<'_> {
         self.exempt.push(write);
     }
 
+    /// Commits the transaction: removes the staged files, records an entry when a target changed or an irreversible mark was set, and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the transaction is no longer open.
     fn commit(mut self: Box<Self>) -> ContractResult<OpHandle> {
         self.ensure_open()?;
         for path in std::mem::take(&mut self.staged).into_values() {
@@ -1158,6 +1202,7 @@ mod tests {
         }
     }
 
+    /// Creates a temporary directory with a `work` directory in it and a recording log whose store lies beside it, and returns the three.
     fn setup() -> (tempfile::TempDir, PathBuf, RecordingLog) {
         let dir = tempfile::tempdir().unwrap();
         let work = dir.path().join("work");

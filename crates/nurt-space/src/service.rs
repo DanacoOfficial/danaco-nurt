@@ -102,10 +102,20 @@ pub trait LogMaintenance: Send + Sync {
 }
 
 impl<T: LogStore + ?Sized> LogMaintenance for T {
+    /// Recovers the log by delegating to the method [`LogStore::recover`].
+    ///
+    /// # Errors
+    ///
+    /// Fails as the method [`LogStore::recover`] fails.
     fn recover(&self) -> Result<RecoveryReport> {
         LogStore::recover(self)
     }
 
+    /// Sweeps the log by delegating to the method [`LogStore::sweep`].
+    ///
+    /// # Errors
+    ///
+    /// Fails as the method [`LogStore::sweep`] fails.
     fn sweep(&self) -> Result<SweepReport> {
         LogStore::sweep(self)
     }
@@ -272,6 +282,7 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
         })
     }
 
+    /// Sweeps the log and keeps the error of a failed sweep as the last error of the module.
     fn sweep(&mut self) {
         if let Err(error) = self.log.sweep() {
             self.last_error = Some(error);
@@ -315,6 +326,11 @@ impl<J: LogMaintenance + ?Sized> SpaceModule<J> {
 }
 
 impl<J: LogMaintenance + ?Sized> SpaceService for SpaceModule<J> {
+    /// Starts the service unless it runs: probes the volumes, recovers the log, marks the service as running and writes the first heartbeat.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the log recovery.
     fn start(&mut self) -> Result<()> {
         if self.running {
             return Ok(());
@@ -460,10 +476,12 @@ impl RegistryLink {
 }
 
 impl ServiceLink for RegistryLink {
+    /// Returns whether the volume is eligible for the service, judged from the state of its trash directory.
     fn eligibility(&self, volume: &VolumeInfo) -> Eligibility {
         evaluate_eligibility(volume, &self.trash)
     }
 
+    /// Returns the liveness of the service, judged from the heartbeats in the log directories of the registered volumes.
     fn liveness(&self) -> ServiceLiveness {
         let dirs: Vec<AbsPath> = self
             .records()
@@ -582,6 +600,7 @@ mod tests {
             )
         }
 
+        /// Creates a space module over the world with the test log `log` and the worker `worker`, using the default space configuration.
         fn module(
             &self,
             log: Arc<TestLog>,
@@ -1167,6 +1186,7 @@ mod tests {
         ))
     }
 
+    /// Creates a space module over the world with the given volume probe, a new test log and a worker without volumes, using the probing configuration.
     fn module_with(
         world: &World,
         probe: Arc<VolumeProbe>,

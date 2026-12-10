@@ -239,6 +239,7 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
             .any(|root| path.starts_with(root))
     }
 
+    /// Tells whether `path` lies under a root whose writes are not logged.
     fn is_unlogged(&self, path: &AbsPath) -> bool {
         self.unlogged
             .read()
@@ -247,6 +248,7 @@ impl<F: ?Sized + FsWrite> AuditFs<F> {
             .any(|root| path.starts_with(root))
     }
 
+    /// Classifies the write of `method` on `paths` as internal, unlogged or a user write, records it in the audit and rejects a user write that the state of its operation does not permit.
     fn admit(&self, scope: &TxScope, method: &'static str, paths: &[&AbsPath]) {
         let class = if paths.iter().all(|path| self.is_internal(path)) {
             WriteClass::Internal
@@ -332,6 +334,7 @@ impl<F: ?Sized + FsWrite> Fs for AuditFs<F> {
         self.inner.can_write_dir(dir)
     }
 
+    /// Returns the owner of the log of the wrapped file system.
     fn log_owner(&self) -> Option<u32> {
         self.inner.log_owner()
     }

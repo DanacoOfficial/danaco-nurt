@@ -89,6 +89,11 @@ fn exists(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     }
 }
 
+/// Creates the directory `dir` for the reclaim of the entry `op`, and accepts a directory that already exists.
+///
+/// # Errors
+///
+/// Returns the error of the creation, other than an existing directory.
 fn ensure_dir(ctx: &LogCtx, op: OpId, dir: &AbsPath) -> Result<()> {
     match ctx
         .fs
@@ -100,6 +105,7 @@ fn ensure_dir(ctx: &LogCtx, op: OpId, dir: &AbsPath) -> Result<()> {
     }
 }
 
+/// Builds the error for the entry `op` that does not exist on `mount`.
 fn unknown_entry(op: OpId, mount: &AbsPath) -> Error {
     Error::new(
         ErrorCode::LogNoop,

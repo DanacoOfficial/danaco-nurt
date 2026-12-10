@@ -241,6 +241,7 @@ impl Default for TestContext {
 }
 
 impl fmt::Debug for TestContext {
+    /// Formats the test context for debugging: the clock, the file system, the log, the services and whether an evaluator and a pipeline runner are set.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("TestContext")
             .field("clock", &self.clock)

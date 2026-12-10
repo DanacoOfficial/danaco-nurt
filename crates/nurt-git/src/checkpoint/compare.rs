@@ -410,6 +410,7 @@ mod tests {
     use super::super::{CreateRequest, apply_create, plan_create};
     use super::*;
 
+    /// Creates a checkpoint of the fixture with the default request, in a transaction of `log`.
     fn checkpoint(fixture: &Fixture, log: &RecordingLog) {
         let plan = plan_create(&fixture.root, &CreateRequest::default(), &test_ctx()).unwrap();
         let mut tx = log.begin(fixture.base());

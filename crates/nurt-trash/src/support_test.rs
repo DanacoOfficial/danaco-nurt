@@ -102,6 +102,7 @@ impl RetentionLimits for Limits {
 struct Logs(HashMap<u64, TrashLocation>);
 
 impl VolumeTrashes for Logs {
+    /// Returns the registered location of the device of the volume, or an inactive location without an anchor.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         self.0
             .get(&volume.id.dev)
@@ -111,6 +112,7 @@ impl VolumeTrashes for Logs {
             ))
     }
 
+    /// Returns the active trash directories of the registered locations.
     fn active(&self) -> Vec<AbsPath> {
         self.0
             .values()
@@ -193,6 +195,7 @@ pub fn time_recovery_among_empty_entries(empty_entries: u64) -> Duration {
     elapsed
 }
 
+/// Seeds the file `/a/f` and an entry in the log `log` on `volume` that is prepared but not committed, with the file preserved by exchange.
 fn seed_prepared_entry(fs: &MemFs, log: &TrashLayout, volume: VolumeId) {
     fs.seed_file(&abs("/a/f"), OLD).expect("the file is seeded");
     let meta = fs

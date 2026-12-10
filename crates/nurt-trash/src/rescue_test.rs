@@ -72,6 +72,7 @@ fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     }
 }
 
+/// Overwrites the file `path` with `bytes` in a transaction and returns the handle of the operation.
 fn overwrite(ctx: &LogCtx, path: &AbsPath, bytes: &[u8]) -> OpHandle {
     let mut tx = begin(ctx, request("write"));
     tx.preserve(&[spec(path, TargetAction::Modify)]).unwrap();
@@ -80,6 +81,7 @@ fn overwrite(ctx: &LogCtx, path: &AbsPath, bytes: &[u8]) -> OpHandle {
     tx.commit().unwrap()
 }
 
+/// Removes the file `path` in a transaction and returns the handle of the operation.
 fn remove(ctx: &LogCtx, path: &AbsPath) -> OpHandle {
     let mut tx = begin(ctx, request("remove"));
     tx.preserve(&[spec(path, TargetAction::Delete)]).unwrap();
@@ -87,6 +89,7 @@ fn remove(ctx: &LogCtx, path: &AbsPath) -> OpHandle {
     tx.commit().unwrap()
 }
 
+/// Undoes the operation `op`; a conflict is reported.
 fn undo_op(ctx: &LogCtx, op: nurt_contracts::log::OpId) {
     undo(
         ctx,
@@ -125,6 +128,7 @@ fn refuse_every_place(fixture: &Fixture) {
     }
 }
 
+/// Extracts the site, the location and the content hex of the single relocation notice of `handle`.
 fn relocated(handle: &OpHandle) -> (RescueSite, Option<String>, Option<String>) {
     let [
         LogNotable::PreviousContentRelocated {
@@ -588,6 +592,7 @@ fn every_marker_of_a_target_carries_a_complete_alert() {
     }
 }
 
+/// Truncates the file `path` to `length` in a transaction and returns the handle of the operation.
 fn truncate(ctx: &LogCtx, path: &AbsPath, length: u64) -> OpHandle {
     let mut tx = begin(ctx, request("truncate"));
     tx.preserve(&[spec(path, TargetAction::Truncate)]).unwrap();

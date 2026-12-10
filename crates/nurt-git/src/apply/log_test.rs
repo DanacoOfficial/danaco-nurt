@@ -633,6 +633,11 @@ impl MutationTx for RecordingTx<'_> {
         self.exempt.push(write);
     }
 
+    /// Commits the transaction: removes the staged files and, when something changed, records the saved content as an entry of the log, and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Never fails; the transaction must not have failed a mutation before.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         assert!(!self.failed, "commit after a failed mutation");
         let changed = self.changed;

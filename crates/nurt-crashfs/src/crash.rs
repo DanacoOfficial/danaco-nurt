@@ -147,6 +147,7 @@ impl CrashProfile {
         }
     }
 
+    /// Returns the rules that decide how this profile orders, tears and persists writes when a crash is simulated.
     fn rules(self) -> ProfileRules {
         let logged = ProfileRules {
             order: Order::MetadataPrefix,
@@ -2535,6 +2536,7 @@ mod tests {
         AbsPath::new(if cfg!(windows) { "C:\\vol" } else { "/vol" }).unwrap()
     }
 
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)

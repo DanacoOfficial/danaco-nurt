@@ -1232,6 +1232,7 @@ mod tests {
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
 
+    /// Plans the worktree addition `request`, applies it in a transaction of `log` and returns the record of the worktree.
     fn add(fixture: &Fixture, log: &RecordingLog, request: &AddRequest) -> GitWorktree {
         let plan = plan_add(&fixture.root, request, &test_ctx()).unwrap();
         let mut tx = log.begin(fixture.base());
@@ -1248,6 +1249,7 @@ mod tests {
         }
     }
 
+    /// Removes the worktree at `path` in a transaction of `log`, discarding local changes when `force` is set.
     fn remove(fixture: &Fixture, log: &RecordingLog, path: &Path, force: bool) {
         let plan = plan_remove(
             &fixture.root,

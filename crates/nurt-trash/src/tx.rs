@@ -644,6 +644,11 @@ fn accepts(action: &TargetAction, mutation: &Mutation, provider: bool) -> bool {
     }
 }
 
+/// Builds the record of the state after a change of `path` from its metadata and `hash`; a missing path gives an empty record.
+///
+/// # Errors
+///
+/// Returns the error of reading the metadata, other than a missing path.
 fn after_record(
     ctx: &LogCtx,
     path: &AbsPath,
@@ -665,6 +670,7 @@ fn after_record(
 }
 
 impl<'a> Tx<'a> {
+    /// Creates a transaction over `ctx` for `request`, in the open phase, with the program hash, a new uuid and the current time stamp.
     fn new(ctx: &'a LogCtx, request: BeginRequest, link: Link) -> Self {
         let ast = serde_json::to_value(&request.program).unwrap_or(serde_json::Value::Null);
         let unavailable = match ctx.startup.get() {
@@ -707,6 +713,7 @@ impl<'a> Tx<'a> {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Operation)
     }
 
+    /// Returns the transaction scope of maintenance work for the operation of this transaction.
     fn log_scope(&self) -> TxScope {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Maintenance)
     }
@@ -976,6 +983,11 @@ impl<'a> Tx<'a> {
         }
     }
 
+    /// Opens the part of the transaction that lies in the log directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the version is not supported, when a directory, the lock or the marker cannot be created, or when the number of the entry is already used.
     fn open_part(
         &self,
         op: OpId,
@@ -1323,6 +1335,11 @@ fn rollback_failed(failed: &[TargetPath], cause: Error) -> Error {
     .with_cause(cause)
 }
 
+/// Checks the format version of the log: accepts the current version, writes the version file when it is missing and rejects any other version.
+///
+/// # Errors
+///
+/// Returns an unsupported fault for another version, or the fault of reading or writing the version file.
 fn check_version(
     ctx: &LogCtx,
     scope: &TxScope,
@@ -1887,6 +1904,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Adds the oversize notice for an operation of `op_size` bytes under `limits` unless the transaction already holds it.
     fn note_oversize(&mut self, op_size: u64, limits: &EffectiveRetention) {
         let notable =
             expiry::oversize_note(op_size, limits).unwrap_or(LogNotable::TrashOversize {
@@ -2051,6 +2069,11 @@ impl Tx<'_> {
         Ok(degraded)
     }
 
+    /// Preserves the previous content of the target at `position` by the strategy chosen for it: it writes the snapshot, reads the inline content into the manifest, or moves, clones or copies the file into the entry, and does nothing for an adopted target.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the content cannot be written, read or moved, when it exceeds the inline limit or when a fail point halts the run.
     fn preserve_one(&mut self, position: usize) -> std::result::Result<(), Fault> {
         if table_at(&self.targets, position)?.adopted {
             // The cascade of preservation paths already keeps the content.
@@ -3210,6 +3233,11 @@ impl Tx<'_> {
         self.finish(position, Some(hash))
     }
 
+    /// Removes the target at `position` by moving it into the log, syncs the parent directory and returns the state after the change.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the expected state does not hold or when moving or syncing fails.
     fn remove(&mut self, position: usize) -> Result<Applied> {
         let index = table_at(&self.targets, position)?.index();
         let path = table_at(&self.targets, position)?.fs_path()?.clone();
@@ -3321,6 +3349,7 @@ impl Tx<'_> {
         Ok(())
     }
 
+    /// Counts the bytes that moving the target at `position` holds and notes shared data when the file has other links.
     fn account_moved(&mut self, position: usize) {
         let Some(target) = self.targets.get_mut(position) else {
             return;
@@ -3341,6 +3370,11 @@ impl Tx<'_> {
         }
     }
 
+    /// Renames the target at `position` to its destination, by a copy and a move into the log across volumes, and returns the state after the change.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the expected state does not hold, when the rename has no destination or when a file operation fails.
     fn rename(&mut self, position: usize) -> Result<Applied> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -3429,6 +3463,11 @@ impl Tx<'_> {
         target.record.replaced = None;
     }
 
+    /// Moves the destination of the rename at `position` out of the way: into the entry when it is kept, by a copy across volumes, or removed when it was vacated or is not kept.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the destination cannot be moved or removed, or when it should be kept but cannot be and has no rescue.
     fn displace_destination(&mut self, position: usize) -> Result<()> {
         let fs = self.ctx.fs.as_ref();
         let scope = self.scope();
@@ -3920,6 +3959,11 @@ impl Tx<'_> {
         Ok(failed)
     }
 
+    /// Restores the changed targets in reverse order after marking the prepared parts as rolling back for `cause`, and returns the report of the restored and the failed targets.
+    ///
+    /// # Errors
+    ///
+    /// Returns a halt fault when a fail point halts the run, or the fault of a table lookup.
     fn restore_all(&mut self, cause: UndoneCause) -> std::result::Result<RollbackReport, Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -4259,6 +4303,11 @@ fn blob_holding(mode: PreserveMode) -> bool {
 
 /// Commit (step 6).
 impl Tx<'_> {
+    /// Commits the transaction: flushes pending syncs, drops the targets that were restored or never observed, commits the parts and returns the handle of the operation.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when syncing fails or the parts cannot be committed; the transaction then fails and rolls back.
     fn do_commit(&mut self) -> Result<OpHandle> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -4333,6 +4382,11 @@ impl Tx<'_> {
         Ok(self.handle(Some(op)))
     }
 
+    /// Commits the prepared parts of the operation `op` in the order of their volumes, under the lock of the account index, chaining the index rows, and abandons a part that cannot be committed.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when the index cannot be read or a part cannot be written, or when a fail point halts the run.
     fn commit_parts(&mut self, op: OpId) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -4427,6 +4481,11 @@ impl Tx<'_> {
         Ok(())
     }
 
+    /// Writes the committed state of the part `part` through a temporary file next to the state file, renaming it over the state and syncing the directory, with a fail point after each step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a fault when a file operation fails or a fail point halts the run.
     fn write_committed(&mut self, part: usize) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let fs = ctx.fs.as_ref();
@@ -4541,6 +4600,11 @@ impl Tx<'_> {
 }
 
 impl Tx<'_> {
+    /// Records the external `changes` and returns their resulting states: a change of a declared external write completes its target, a created entry becomes a target that was absent before, and any other undeclared change is marked as lost.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the state of a changed path cannot be read or when its record cannot be completed.
     fn do_observe(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         let mut applied = Vec::new();
         let mut created = Vec::new();
@@ -4936,6 +5000,7 @@ mod tests {
             *self.fixture.admission.eligibility.lock().unwrap() = Eligibility::Inactive(reason);
         }
 
+        /// Returns the layout of the trash directory of the volume number `volume`.
         fn layout(&self, volume: usize) -> TrashLayout {
             TrashLayout::new(self.fixture.trash_dir(volume))
         }
@@ -6030,6 +6095,7 @@ mod tests {
     }
 
     impl crate::store::VolumeTrashes for FirstUse {
+        /// Returns the location that the inner locations give and remembers each active directory the first time it is seen.
         fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
             let location = self.inner.locate(volume);
             if let TrashLocation::Active(dir) = &location {
@@ -7555,6 +7621,7 @@ mod tests {
         assert!(detail.contains("size budget"), "{detail}");
     }
 
+    /// Returns the forecast of the log for one change of `path` by `bytes` bytes that keeps the previous content.
     fn forecast_of(env: &Env, path: &AbsPath, bytes: u64) -> nurt_contracts::log::Forecast {
         crate::forecast::forecast(
             &env.ctx,

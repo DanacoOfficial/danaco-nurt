@@ -122,6 +122,7 @@ fn features(engine: &[String]) -> String {
     }
 }
 
+/// Runs the engine checks and returns them as a list of named results.
 fn gather(context: &Context, source: &dyn EngineSource) -> Vec<Check> {
     let engine = &context.engine;
     let info = engine.info();

@@ -545,6 +545,7 @@ mod tests {
         Record::new(RecordKind::Entry).with("path", Value::Path(abs(path).to_language_string()))
     }
 
+    /// Plans and applies the archive creation for `records` in a log transaction and returns the member names of the archive that results.
     fn run(test: &TestContext, args: &BoundArgs, records: Vec<Record>) -> Result<Vec<String>> {
         let ctx = test.ctx();
         let input = StageInput::records(RecordStream::from_records(records));

@@ -797,6 +797,7 @@ mod tests {
 
     const LOG: &str = "/v/nurt.trash";
 
+    /// Returns the layout of the entry `op` in the test log.
     fn entry(op: u64) -> EntryLayout {
         TrashLayout::new(abs(LOG)).entry(OpId(op)).unwrap()
     }
@@ -1296,6 +1297,7 @@ mod tests {
         digest
     }
 
+    /// Appends to the account index the row of the entry `op` with the manifest digest `digest`.
     fn append_row(fs: &MemFs, op: u64, digest: nurt_contracts::fs::ContentHash) {
         let row = manifest::IndexRow {
             op: OpId(op),

@@ -1021,6 +1021,7 @@ mod tests {
         assert!(entry.resolve("blobs/0000000100000001.meta").is_ok());
     }
 
+    /// Creates a memory file system with one POSIX volume at `/v`.
     fn log_fs() -> nurt_fs::mem::MemFs {
         use nurt_fs::mem::{MemFs, VolumeSpec};
         MemFs::builder()

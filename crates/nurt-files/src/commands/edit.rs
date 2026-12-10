@@ -957,6 +957,7 @@ mod tests {
             .with(CHANGES, ArgValue::Value(Value::List(changes)), false)
     }
 
+    /// Plans and applies the edit in a log transaction and returns the changes it made.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = Edit.plan(args, StageInput::none(), &ctx)?;

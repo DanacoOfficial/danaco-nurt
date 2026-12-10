@@ -1210,6 +1210,11 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the directory `path` with `mode`: the trash root below the administrator is created through its own path, a path in a secure account area through the identity of the account, and any other path through the wrapped file system.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the creation or of the resolution of the parent directory.
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         if self.log_below_administrator(path) {
             return self.create_trash_root(path, mode);
@@ -1454,6 +1459,7 @@ mod tests {
 
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
     #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
     fn scope() -> TxScope {
         TxScope::new_for_log(

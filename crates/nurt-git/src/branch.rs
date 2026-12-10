@@ -868,6 +868,7 @@ pub(crate) mod test_repo {
     }
 
     impl TestRepo {
+        /// Creates a repository with a working tree in a new temporary directory and an empty recording log.
         pub(crate) fn new() -> Self {
             let dir = tempfile::tempdir().unwrap();
             crate::testutil::init_isolated(dir.path()).unwrap();

@@ -276,6 +276,11 @@ pub(super) struct Prepared {
 }
 
 impl PreparedScan for Prepared {
+    /// Finishes the tracking of a run: finds the changes the program made, either from the events of the watcher or by scanning, leaves out the changes covered by other sessions, records the rest in the transaction `tx` and returns the outcome with its notes.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the context has no file system or when a change cannot be recorded in the transaction.
     fn finish(self: Box<Self>, ctx: &ExecCtx, tx: &mut dyn MutationTx) -> Result<TrackOutcome> {
         let Self { state, watch } = *self;
         let (summary, preimage_entries, preimage_bytes) = state.kept_summary();

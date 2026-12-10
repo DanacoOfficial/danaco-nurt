@@ -243,6 +243,7 @@ fn absent(kind: FsErrorKind) -> bool {
     )
 }
 
+/// Builds the registry record of `volume` with the trash directory `dir` and the `previous` directories.
 fn record(volume: &VolumeInfo, dir: &AbsPath, previous: Vec<AbsPath>) -> VolumeRecord {
     VolumeRecord {
         id: volume.id.clone(),
@@ -473,6 +474,7 @@ mod tests {
         (fs, Registry::new(abs("/home/user/.local/state/nurt")))
     }
 
+    /// Returns the path of the trash directory of the resolved place; panics when the place is inactive.
     fn trash_dir(resolved: &Resolved) -> String {
         match &resolved.place {
             TrashPlace::Active { dir, .. } => dir.to_string(),

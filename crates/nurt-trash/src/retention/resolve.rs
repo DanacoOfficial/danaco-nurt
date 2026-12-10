@@ -352,6 +352,7 @@ impl<'a> RetentionResolver<'a> {
             .map(|floor| (floor, self.resolved.source(FLOOR_MAX_OPS_KEY)))
     }
 
+    /// Returns the configured minimum age floor with the level that set it, or nothing when none is set.
     fn floor_age(&self) -> Option<(AgeLimit, ConfigLevel)> {
         self.trash()
             .floor
@@ -567,6 +568,7 @@ impl ConfiguredLimits {
 }
 
 impl RetentionLimits for ConfiguredLimits {
+    /// Returns the effective retention limits of `volume`, resolved from the configuration, the session limits and the capacity and free space of the volume.
     fn effective(&self, volume: &VolumeInfo) -> EffectiveRetention {
         let (capacity, free) = self
             .fs

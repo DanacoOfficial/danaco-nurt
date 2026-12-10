@@ -266,6 +266,7 @@ impl Fs for MacosFs {
         }
     }
 
+    /// Returns the effective user id of the process as the owner of the log.
     fn log_owner(&self) -> Option<u32> {
         Some(rustix::process::geteuid().as_raw())
     }

@@ -628,6 +628,7 @@ mod tests {
         NotebookEdit { kind }
     }
 
+    /// Plans and applies the notebook command `command` with the arguments `given` to a test notebook, and returns the effect or the error, the bytes of the notebook afterwards and the calls the log received.
     fn run(command: &str, given: &[(&str, Value)]) -> (Result<Effect>, Vec<u8>, Vec<LogCall>) {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
         let args = given.iter().fold(

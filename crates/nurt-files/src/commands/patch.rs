@@ -1015,6 +1015,7 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the patch in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         let ctx = test.ctx();
         let plan = ApplyPatch.plan(args, StageInput::none(), &ctx)?;
@@ -1039,6 +1040,7 @@ mod tests {
         test.fs().read_file(&abs(path)).unwrap()
     }
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
         test.log()
             .calls()
@@ -1051,6 +1053,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
         test.log()
             .calls()

@@ -491,6 +491,11 @@ pub(crate) fn preserved_files(
 /// An entry whose manifest cannot be read is listed as corrupt from its row
 /// in the account index; a damaged pin file counts as empty.
 impl EntrySource for LogCtx {
+    /// Lists the ids of the entries of the active logs and of their tombstones, newest first.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of listing the entries, of resolving a volume or of reading the tombstones.
     fn entry_ids(&self) -> Result<Vec<OpId>> {
         let fs = self.fs.as_ref();
         let store = CtxStore(self);
@@ -503,6 +508,11 @@ impl EntrySource for LogCtx {
         Ok(ids.into_iter().rev().collect())
     }
 
+    /// Loads the entry `op` from the stored parts of its active logs, and returns nothing when another account made it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of reading the stored parts of the entry.
     fn load(&self, op: OpId) -> Result<Option<LogEntry>> {
         if made_by_another_account(self, op) {
             return Ok(None);
@@ -546,6 +556,11 @@ impl EntrySource for LogCtx {
             }))
     }
 
+    /// Returns the pins merged from the pin files of the active logs.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of reading a pin file.
     fn pins(&self) -> Result<PinSet> {
         let mut merged = PinSet::default();
         for log in self.active_logs() {
@@ -772,6 +787,7 @@ fn expiry_time(entry: &LogEntry, pinned: bool) -> Option<Instant> {
     ))
 }
 
+/// Tells whether the entry in `state` passes the filters of `query`: the state, the deletion-only flag, the session and, when `path_key` is given, a touched item.
 fn matches_filters<S>(
     store: &S,
     entry: &LogEntry,
@@ -1470,6 +1486,7 @@ mod tests {
         assert!(!entry.is_undo());
     }
 
+    /// Returns the ids of the `records`.
     fn ids(records: &[nurt_contracts::log::OperationRecord]) -> Vec<u64> {
         records.iter().map(|record| record.id).collect()
     }

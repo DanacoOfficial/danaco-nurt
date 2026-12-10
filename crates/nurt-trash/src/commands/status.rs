@@ -95,6 +95,7 @@ pub(super) fn state_records_for(
         .collect())
 }
 
+/// Converts the state of a log volume into the record of the status command.
 fn state_record(state: &LogState) -> StateRecord {
     StateRecord {
         active: state.inactive.is_none(),
@@ -150,6 +151,7 @@ pub(super) fn log_limits(
     ]
 }
 
+/// Builds one limit record of `name` with its value, the level that set it and, when given, its floor.
 fn log_limit<T>(
     name: &str,
     value: Value,

@@ -1379,6 +1379,7 @@ mod tests {
         Replace.plan(args, input, &ctx)
     }
 
+    /// Plans the replacement, applies its edits in a log transaction and returns the outcome of the effect.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<EffectOutcome<'static>> {
         let ctx = test.ctx();
         let plan = Replace.plan(args, StageInput::none(), &ctx)?;

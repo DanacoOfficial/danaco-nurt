@@ -117,6 +117,11 @@ impl SubpipelineRunner {
         }
     }
 
+    /// Runs one stage of the subpipeline on `input` and returns its records; an effect stage is planned, checked for approval and applied through the log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage cannot be bound or resolved, when an effect needs an approval that is missing or a log that is absent, or when the stage fails.
     fn stage(
         &self,
         stage: &BoundStage,

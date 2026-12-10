@@ -214,6 +214,7 @@ fn state_change(state: &StateChange) -> Change {
     change
 }
 
+/// Builds the change that stands for the file operation `op`: a create, a delete or otherwise a modification of its path.
 fn file_change(op: &FileOp) -> Change {
     let path = match &op.target.path {
         TargetPath::Fs(path) => path.to_language_string(),
