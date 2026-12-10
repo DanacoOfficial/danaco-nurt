@@ -29,6 +29,12 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `run` recognises the output of `tsc` (`file(line,col): error TS2322: message`,
+  `Found N errors`) and of `go` (the errors of the compiler and of `go vet`,
+  `--- FAIL: TestName` of the tests), as it did of `cargo` and `pytest`. With
+  `show: summary` the field `diagnostics` is also returned for a failed run of
+  any length, because the last 5 lines that `summary` shows do not hold the
+  errors.
 - The feature `journal` is `log`: in the member `features` of the answer to
   `initialize` of `nurt serve` and in the record of `host`. A client that
   looks for `journal` no longer finds it. The conformance collection
