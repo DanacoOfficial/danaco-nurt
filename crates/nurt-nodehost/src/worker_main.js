@@ -41,6 +41,7 @@ if (context.env !== null) {
 // The standard streams of a worker go to the parent as messages; the parent
 // pipes them to its own streams unless it asked for them.
 const hostWrite = host.write;
+// Writes the text of the worker to the main thread.
 host.write = function write(fd, text) {
   if (fd !== 1 && fd !== 2) return hostWrite.call(host, fd, text);
   port.postMessage({
@@ -52,6 +53,7 @@ host.write = function write(fd, text) {
 
 // An uncaught exception ends the worker; the parent receives the error.
 const fatal = internals.fatal;
+// Handles the fatal error of the worker.
 internals.fatal = function workerFatal(error, origin) {
   const verdict = fatal.call(this, error, origin);
   if (verdict === -1 || verdict === -2) return verdict;
