@@ -136,6 +136,8 @@ impl Change {
     /// assert!(matches!(change, Change::Move { to: 0, .. }));
     /// # Ok::<(), nurt_notebook::NotebookError>(())
     /// ```
+    ///
+    /// The action `move` names the cell and the target position.
     pub fn from_json(
         map: &Map<String, Value>,
         patterns: &mut PatternFactory<'_>,
@@ -231,6 +233,7 @@ pub fn literal_pattern(value: &Value, whole_word: bool) -> Result<Box<dyn Patter
 
 const ACTIONS: &str = "insert, replace, move, copy, remove, clear_outputs";
 
+/// Builds the error for an action without a required field.
 fn missing(action: &str, field: &str) -> NotebookError {
     NotebookError::invalid(format!("action {action} needs {field}"))
 }
@@ -239,6 +242,7 @@ fn missing(action: &str, field: &str) -> NotebookError {
 struct Fields<'a>(&'a Map<String, Value>);
 
 impl<'a> Fields<'a> {
+    /// Checks that the action has only the allowed fields.
     fn only(&self, action: &str, allowed: &[&str]) -> Result<(), NotebookError> {
         match self.0.keys().find(|key| !allowed.contains(&key.as_str())) {
             Some(key) => Err(NotebookError::invalid(format!(
@@ -249,6 +253,7 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// Returns the text of the field, or `None` when it is absent.
     fn text(&self, key: &str) -> Result<Option<&'a str>, NotebookError> {
         match self.0.get(key) {
             None | Some(Value::Null) => Ok(None),
@@ -257,10 +262,12 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// Returns the text of the field as an owned string.
     fn owned(&self, key: &str) -> Result<Option<String>, NotebookError> {
         Ok(self.text(key)?.map(str::to_owned))
     }
 
+    /// Returns the integer of the field, or `None` when it is absent.
     fn int(&self, key: &str) -> Result<Option<i64>, NotebookError> {
         match self.0.get(key) {
             None | Some(Value::Null) => Ok(None),
@@ -271,6 +278,7 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// Returns the Boolean of the field, which is false when it is absent.
     fn flag(&self, key: &str) -> Result<bool, NotebookError> {
         match self.0.get(key) {
             None | Some(Value::Null) => Ok(false),
@@ -279,6 +287,7 @@ impl<'a> Fields<'a> {
         }
     }
 
+    /// Returns the cell type named in the field, if any.
     fn cell_type(&self) -> Result<Option<CellType>, NotebookError> {
         self.text("cell_type")?
             .map(|name| {
@@ -326,6 +335,7 @@ impl<'a> Fields<'a> {
     }
 }
 
+/// Builds the error for a field of the wrong type.
 fn wrong_type(key: &str, expected: &str) -> NotebookError {
     NotebookError::invalid(format!("field {key} must be {expected}"))
 }
@@ -386,6 +396,7 @@ impl Notebook {
         Ok(outcomes)
     }
 
+    /// Applies one change to the notebook and returns its outcome.
     fn apply_one(&mut self, change: &Change) -> Result<ChangeOutcome, NotebookError> {
         match change {
             Change::Insert {
@@ -427,10 +438,12 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Parses the change from the JSON value for the tests.
     fn parse(value: Value) -> Result<Change, NotebookError> {
         Change::from_json(value.as_object().unwrap(), &mut literal_pattern)
     }
 
+    /// Covers the case: reads every action.
     #[test]
     fn reads_every_action() {
         assert!(matches!(
@@ -464,6 +477,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: rejects unknown actions and fields.
     #[test]
     fn rejects_unknown_actions_and_fields() {
         let error = parse(json!({"action": "delete", "index": 1})).unwrap_err();
@@ -479,6 +493,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects missing and mistyped fields.
     #[test]
     fn rejects_missing_and_mistyped_fields() {
         assert!(parse(json!({"action": "insert", "source": "x"})).is_err());
@@ -489,6 +504,7 @@ mod tests {
         assert!(parse(json!({"action": "replace", "index": 1, "find": 5, "with": ""})).is_err());
     }
 
+    /// Covers the case: null find is absent like every other null field.
     #[test]
     fn null_find_is_absent_like_every_other_null_field() {
         let change = parse(json!({
@@ -506,6 +522,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: rejects conflicting and mistyped selectors.
     #[test]
     fn rejects_conflicting_and_mistyped_selectors() {
         assert!(parse(json!({"action": "insert", "index": 1, "after_id": "a", "cell_type": "code", "source": "x"})).is_err());
@@ -516,6 +533,7 @@ mod tests {
         assert!(parse(json!({"action": "replace", "index": 1, "reset_outputs": "yes"})).is_err());
     }
 
+    /// Covers the case: parses ranges.
     #[test]
     fn parses_ranges() {
         assert_eq!(parse_range("2").unwrap(), Range::single(2));

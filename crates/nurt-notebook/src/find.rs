@@ -77,11 +77,13 @@ impl Literal {
     }
 }
 
+/// Reports whether the character is a letter, a digit or an underscore.
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
 impl Pattern for Literal {
+    /// Returns the ranges of the matches in the text.
     fn find_all(&self, haystack: &str) -> Vec<Range<usize>> {
         if self.text.is_empty() {
             return Vec::new();
@@ -103,6 +105,7 @@ impl Pattern for Literal {
             .collect()
     }
 
+    /// Returns the text of the pattern for display.
     fn display(&self) -> String {
         self.text.clone()
     }
@@ -131,6 +134,7 @@ pub(crate) fn replace_all(pattern: &dyn Pattern, haystack: &str, with: &str) -> 
 mod tests {
     use super::*;
 
+    /// Covers the case: whole word skips matches inside identifiers.
     #[test]
     fn whole_word_skips_matches_inside_identifiers() {
         let pattern = Literal::new("df", true);
@@ -140,17 +144,20 @@ mod tests {
         );
     }
 
+    /// Covers the case: plain literal matches anywhere.
     #[test]
     fn plain_literal_matches_anywhere() {
         let pattern = Literal::new("df", false);
         assert_eq!(pattern.find_all("df2 my_df").len(), 2);
     }
 
+    /// Covers the case: empty literal matches nothing.
     #[test]
     fn empty_literal_matches_nothing() {
         assert!(Literal::new("", false).find_all("abc").is_empty());
     }
 
+    /// Covers the case: replaces every match and counts.
     #[test]
     fn replaces_every_match_and_counts() {
         let pattern = Literal::new("a", false);

@@ -144,6 +144,8 @@ impl Notebook {
     /// assert_eq!(found[0].index, 1);
     /// # Ok::<(), nurt_notebook::NotebookError>(())
     /// ```
+    ///
+    /// The result holds the data of the selected cells.
     pub fn cells(&self, query: &CellQuery<'_>) -> Result<Vec<CellData>, NotebookError> {
         let selected = query.index.is_some() || !query.ids.is_empty();
         let mut indexes: Vec<usize> = if selected {
@@ -449,6 +451,7 @@ impl Notebook {
         outcome
     }
 
+    /// Applies the change to the cell at the index and reports whether it changed.
     fn with_cell(&mut self, index: usize, change: impl FnOnce(&mut JsonObject) -> bool) -> bool {
         self.cell_mut(index).is_some_and(change)
     }
@@ -510,6 +513,7 @@ impl Notebook {
     }
 }
 
+/// Validates the request to replace and returns the cell it names.
 fn validate_replace<'r>(change: &'r Replace<'_>) -> Result<Option<&'r CellRef>, NotebookError> {
     match (&change.find, &change.with, &change.source) {
         (Some(_), _, Some(_)) => {
