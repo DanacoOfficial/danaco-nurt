@@ -97,6 +97,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- `code.rename` written with a path first (`code.rename "/src" "newName"`) is
+  refused with `E_ARITY` as before, and the error now holds in `fix` the
+  program with the new name first and the named `path:`, the order of `rename`.
 - `write` over the text of an existing file and `convert` show the difference
   of the text in the `change` record (`diff`, `added`, `removed`) as `edit`
   does; the three commands share one function for it.
