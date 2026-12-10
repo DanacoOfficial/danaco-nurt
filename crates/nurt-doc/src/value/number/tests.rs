@@ -13,6 +13,7 @@ use super::*;
 
 const HUGE: &str = "123456789012345678901234567890123456789012345";
 
+/// Covers the case: integers beyond 128 bits keep their digits.
 #[test]
 fn integers_beyond_128_bits_keep_their_digits() {
     let negative = format!("-{HUGE}");
@@ -30,6 +31,7 @@ fn integers_beyond_128_bits_keep_their_digits() {
     }
 }
 
+/// Covers the case: integers between 64 and 128 bits become big integers.
 #[test]
 fn integers_between_64_and_128_bits_become_big_integers() {
     assert_eq!(
@@ -50,6 +52,7 @@ fn integers_between_64_and_128_bits_become_big_integers() {
     );
 }
 
+/// Covers the case: huge hexadecimal and malformed integers are not numbers.
 #[test]
 fn huge_hexadecimal_and_malformed_integers_are_not_numbers() {
     assert_eq!(parse_number(&format!("0x{HUGE}{HUGE}"), Syntax::Toml), None);
@@ -58,6 +61,7 @@ fn huge_hexadecimal_and_malformed_integers_are_not_numbers() {
     assert_eq!(parse_number("-", Syntax::Json), None);
 }
 
+/// Covers the case: json rejects leading zeros and bad exponents.
 #[test]
 fn json_rejects_leading_zeros_and_bad_exponents() {
     for lexeme in ["01", "1.", ".5", "1e", "1e+-5", "+1", "1.5.2", "0x10"] {
@@ -73,6 +77,7 @@ fn json_rejects_leading_zeros_and_bad_exponents() {
     );
 }
 
+/// Covers the case: yaml versions type octal and sexagesimal numbers.
 #[test]
 fn yaml_versions_type_octal_and_sexagesimal_numbers() {
     assert_eq!(parse_number("0755", Syntax::Yaml11), Some(Value::Int(493)));
@@ -86,6 +91,7 @@ fn yaml_versions_type_octal_and_sexagesimal_numbers() {
     );
 }
 
+/// Covers the case: toml numbers follow the underscore rules.
 #[test]
 fn toml_numbers_follow_the_underscore_rules() {
     assert_eq!(parse_number("1_000", Syntax::Toml), Some(Value::Int(1000)));
@@ -100,6 +106,7 @@ fn toml_numbers_follow_the_underscore_rules() {
     );
 }
 
+/// Covers the case: rendering keeps a fraction or exponent.
 #[test]
 fn rendering_keeps_a_fraction_or_exponent() {
     assert_eq!(

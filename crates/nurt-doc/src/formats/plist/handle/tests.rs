@@ -12,12 +12,14 @@
 use super::*;
 use crate::formats::plist::BINARY_REWRITTEN;
 
+/// Parses the text into the key path for the tests.
 fn key(text: &str) -> KeyPath {
     KeyPath::parse(text).unwrap()
 }
 
 const XML: &[u8] = b"<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\">\n<dict>\n\t<key>a</key>\n\t<integer>1</integer>\n\t<key>b</key>\n\t<array>\n\t\t<string>x</string>\n\t</array>\n</dict>\n</plist>\n";
 
+/// Covers the case: xml changes pass the guards.
 #[test]
 fn xml_changes_pass_the_guards() {
     let mut handle = PlistHandle::new(PlistDocument::parse(XML).unwrap());
@@ -52,6 +54,7 @@ fn xml_changes_pass_the_guards() {
     assert!(unchanged.is_unchanged());
 }
 
+/// Covers the case: cdata sections pass the meaning guard.
 #[test]
 fn cdata_sections_pass_the_meaning_guard() {
     let xml = b"<plist version=\"1.0\">\n<dict>\n\t<key>expr</key>\n\t<string><![CDATA[a < b && c]]></string>\n\t<key>n</key>\n\t<integer>1</integer>\n</dict>\n</plist>\n";
@@ -70,6 +73,7 @@ fn cdata_sections_pass_the_meaning_guard() {
     );
 }
 
+/// Covers the case: binary changes report the rewrite.
 #[test]
 fn binary_changes_report_the_rewrite() {
     let mut dictionary = plist::Dictionary::new();
@@ -94,6 +98,7 @@ fn binary_changes_report_the_rewrite() {
     );
 }
 
+/// Covers the case: ascii changes pass the guards.
 #[test]
 fn ascii_changes_pass_the_guards() {
     let mut handle = PlistHandle::new(PlistDocument::parse(b"{ a = (x, y); b = 1; }").unwrap());
@@ -105,6 +110,7 @@ fn ascii_changes_pass_the_guards() {
     assert_eq!(handle.text(), b"{ a = (x, y, 3); }");
 }
 
+/// Covers the case: format detects by content and name.
 #[test]
 fn format_detects_by_content_and_name() {
     assert_eq!(PlistFormat.sniff(b"<plist>"), Confidence::High);

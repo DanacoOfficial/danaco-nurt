@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Covers the case: scan records every part of an attribute.
 #[test]
 fn scan_records_every_part_of_an_attribute() {
     let text = r#"<a  x = "1" y='2' >"#;
@@ -26,6 +27,7 @@ fn scan_records_every_part_of_an_attribute() {
     assert_eq!(&text[scanned.trailing.clone()], " ");
 }
 
+/// Covers the case: undeclared prefix does not find an unprefixed attribute.
 #[test]
 fn undeclared_prefix_does_not_find_an_unprefixed_attribute() {
     let tree = XmlTree::parse(r#"<a id="1" xmlns:p="urn:p" p:id="2"/>"#).unwrap();
@@ -37,12 +39,14 @@ fn undeclared_prefix_does_not_find_an_unprefixed_attribute() {
     assert_eq!(tree.find_attribute(root, "{}id"), Some(0));
 }
 
+/// Covers the case: set attribute with undeclared prefix does not overwrite unprefixed one.
 #[test]
 fn set_attribute_with_undeclared_prefix_does_not_overwrite_unprefixed_one() {
     let tree = XmlTree::parse(r#"<a id="1"/>"#).unwrap();
     assert!(tree.set_attribute(tree.root(), "q:id", "2").is_err());
 }
 
+/// Covers the case: scan rejects malformed attributes.
 #[test]
 fn scan_rejects_malformed_attributes() {
     for text in [
