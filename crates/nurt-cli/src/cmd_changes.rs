@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cli::cmd_changes
-// Responsibility:   The journaled file changes of the cmd interpreter, made by programs of the Nurt engine.
+// Responsibility:   The recorded file changes of the cmd interpreter, made by programs of the Nurt engine.
 // Dependencies:     nurt-cmd, nurt-core, nurt-contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
@@ -14,7 +14,7 @@
 //! Each change of `del`, `copy`, `move`, `ren`, `md`, `rd` and `mklink` runs
 //! one program of the Nurt command language (`remove`, `copy`, `move`,
 //! `create`, `write`) on the system engine, so the file layer records it in
-//! the journal and `nurt undo` reverses it. The variable `NURT_CMD_JOURNAL`
+//! the trash and `nurt undo` reverses it. The variable `NURT_CMD_TRASH`
 //! with the value `off` keeps the interpreter on the direct changes.
 //!
 //! An error of a program becomes an [`io::Error`] whose kind follows the
@@ -30,8 +30,8 @@ use nurt_cmd::changes::{FileChanges, LinkKind};
 use nurt_contracts::envelope::Request;
 use nurt_core::{Engine, EngineConfig, Frontend, LanguageFrontend, UnavailableFrontend};
 
-/// The variable that turns the journal of the interpreter off.
-pub const LOG_VARIABLE: &str = "NURT_CMD_JOURNAL";
+/// The variable that turns the trash of the interpreter off.
+pub const LOG_VARIABLE: &str = "NURT_CMD_TRASH";
 
 /// File changes made by programs of an engine of Nurt.
 pub struct EngineChanges {
@@ -150,7 +150,7 @@ impl FileChanges for EngineChanges {
     }
 }
 
-/// The journaled changes for the interpreter, unless `NURT_CMD_JOURNAL` is
+/// The recorded changes for the interpreter, unless `NURT_CMD_TRASH` is
 /// `off` or the engine cannot be opened; `None` keeps the direct changes.
 #[must_use]
 pub fn logged_changes() -> Option<Arc<dyn FileChanges>> {

@@ -27,6 +27,10 @@ their own version numbers, described in the specification.
   looks for `journal` no longer finds it. The conformance collection
   `journal/` is `log/`, the case kind `journal` is `log` and the class
   `optional:journal` is `optional:log`.
+- The variables `NURT_CMD_JOURNAL` and `NURT_NPM_JOURNAL` are
+  `NURT_CMD_TRASH` and `NURT_NPM_TRASH`; the value `off` turns the trash of
+  the cmd interpreter and of the npm commands off. The former names have no
+  effect.
 
 ## [0.1.9] - 2026-12-09
 

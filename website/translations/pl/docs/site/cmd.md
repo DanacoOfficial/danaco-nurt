@@ -99,7 +99,7 @@ interpretera.
 Zmiany plików przez `del`, `erase`, `copy`, `move`, `ren`, `rename`, `md`,
 `mkdir`, `rd`, `rmdir` i `mklink` przechodzą przez warstwę plików i kosz
 Nurt, więc `nurt undo` cofa je po zakończeniu pliku wsadowego. Każda zmiana to
-jedna operacja kosza. Zmienna `NURT_CMD_JOURNAL=off` wyłącza kosz dla
+jedna operacja kosza. Zmienna `NURT_CMD_TRASH=off` wyłącza kosz dla
 procesu. Przekierowania `>` i `>>` oraz zmiany wykonane przez uruchomione
 programy nie są zapisywane.
 
@@ -116,7 +116,7 @@ programy nie są zapisywane.
 
 | Zmienna | Skutek |
 |---|---|
-| `NURT_CMD_JOURNAL` | `off` wyłącza kosz zmian plików |
+| `NURT_CMD_TRASH` | `off` wyłącza kosz zmian plików |
 | `NURT_CMD_TRACE` | `1` wypisuje każde wykonane polecenie na standardowe wyjście błędów jako `+<głębokość> <tekst>` |
 | `DIRCMD`, `COPYCMD` | domyślne przełączniki `dir` oraz `copy` i `move` |
 | `PROMPT`, `PATH`, `PATHEXT` | jak w `cmd.exe` |
