@@ -42,6 +42,7 @@ pub(crate) fn is_tree(rows: &[Record]) -> bool {
     !rows.is_empty() && rows.iter().all(|row| depth_of(row).is_some())
 }
 
+/// Returns the label of the row of the tree.
 fn label(row: &Record) -> String {
     let name = field_str(row, NAME_FIELD)
         .or_else(|| field_str(row, PATH_FIELD))
@@ -140,6 +141,7 @@ struct Place {
 }
 
 impl Place {
+    /// Creates the node of the tree for the path at the depth.
     fn new(path: String, depth: usize) -> Self {
         Self {
             path,
@@ -224,6 +226,7 @@ pub(crate) fn passed_through(rows: &[Record]) -> usize {
     draw(rows).len().saturating_sub(rows.len())
 }
 
+/// Reports whether the row is the last sibling at its depth.
 fn is_last_sibling(rows: &[Record], index: usize, depth: usize) -> bool {
     rows.get(index + 1..)
         .unwrap_or_default()

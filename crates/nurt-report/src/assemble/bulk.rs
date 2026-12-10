@@ -92,6 +92,7 @@ pub fn summarize_bulk(changes: &[TargetChange]) -> Bulk {
     }
 }
 
+/// Returns the paths of a sample of the changes.
 fn sample(changes: &[TargetChange]) -> Vec<String> {
     changes
         .iter()
@@ -146,6 +147,7 @@ struct Tally {
 }
 
 impl Tally {
+    /// Adds an entry with the optional size to the tally.
     fn add(&mut self, size: Option<Size>) {
         self.count += 1;
         if let Some(size) = size {
@@ -154,6 +156,7 @@ impl Tally {
         }
     }
 
+    /// Returns the total size in bytes when every entry has a known size.
     fn bytes(self) -> Option<u64> {
         self.sized.then_some(self.bytes)
     }
@@ -170,6 +173,7 @@ fn largest(groups: HashMap<&str, Tally>) -> Vec<(&str, Tally)> {
     groups
 }
 
+/// Orders the tallies by descending count.
 fn rank(left: &(&str, Tally), right: &(&str, Tally)) -> Ordering {
     right
         .1
@@ -183,6 +187,7 @@ fn rank(left: &(&str, Tally), right: &(&str, Tally)) -> Ordering {
 mod tests {
     use super::*;
 
+    /// Covers the case: extension of names.
     #[test]
     fn extension_of_names() {
         assert_eq!(extension("/srv/app/a.tmp"), ".tmp");

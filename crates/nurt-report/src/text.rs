@@ -338,6 +338,7 @@ fn digest_shown(record: &Record) -> Option<&str> {
 /// about the stream, else the lines that the stream counts and the record does
 /// not hold.
 fn left_out(record: &Record, stream: &str) -> u64 {
+    /// Returns the member of the map or record value by name.
     fn member<'a>(value: &'a Value, name: &str) -> Option<&'a Value> {
         match value {
             Value::Map(fields) => fields.get(name),
@@ -378,6 +379,7 @@ fn full_file<'a>(exec: &'a Record, stream: &str) -> Option<&'a str> {
     field_str(exec, &format!("{stream}_file")).or_else(|| field_str(exec, "output_file"))
 }
 
+/// Returns the summary of the output stream of the command.
 fn stream_summary(exec: &Record, stream: &str, with_size: bool) -> String {
     let lines = field_u64(exec, &format!("{stream}_lines")).unwrap_or(0);
     let mut text = format!("{stream} {}", plural(lines, "line", "lines"));
@@ -432,6 +434,7 @@ fn output_block(out: &mut Lines, exec: &Record, stream: &str, both: bool) {
     }
 }
 
+/// Appends the rows of the changes of a run to the lines.
 fn run_changes(
     out: &mut Lines,
     report: &Report,
@@ -486,6 +489,7 @@ fn run_changes(
     }
 }
 
+/// Returns the cells of the row of the change marker.
 fn marker_row(change: &Change, base: Option<&str>) -> Vec<String> {
     let cells = change_cells(change);
     vec![
@@ -508,6 +512,7 @@ fn has_verdict(record: &Record) -> bool {
     output || Diagnostics::of(record).is_some() || verdict::digest_of(record).is_some()
 }
 
+/// Appends the block of the job to the lines.
 fn job_block(out: &mut Lines, report: &Report) {
     let Some(job) = &report.job else {
         return;
@@ -1053,6 +1058,7 @@ fn job_with_verdict(page: &RecordsPage) -> Option<&Record> {
     (page.record_type == RecordKind::Job && has_verdict(row)).then_some(row)
 }
 
+/// Appends the block of records to the lines.
 fn records(out: &mut Lines, report: &Report, options: &RenderOptions) {
     let Some(page) = &report.records else {
         return;
@@ -1427,6 +1433,7 @@ fn content_block(out: &mut Lines, report: &Report, row: &Record, text: &str, bas
     content_lines(out, text, gutter.then_some(numbers.as_slice()));
 }
 
+/// Appends the block of changes to the lines.
 fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<&str>) {
     let report = &shaped.report;
     if report.exec.is_some() {
@@ -1462,6 +1469,7 @@ fn changes(out: &mut Lines, shaped: &Shaped, verbosity: Verbosity, base: Option<
     }
 }
 
+/// Appends the block of the diff to the lines.
 fn diff(out: &mut Lines, shaped: &Shaped, base: Option<&str>) {
     let report = &shaped.report;
     if report.diff.is_empty() {
@@ -1545,6 +1553,7 @@ fn write_diffs(out: &mut Lines, changes: &[Change], base: Option<&str>) {
     }
 }
 
+/// Appends the block of the bulk summary to the lines.
 fn bulk(out: &mut Lines, report: &Report) {
     let (Some(bulk), Some(targets)) = (&report.bulk, &report.targets) else {
         return;

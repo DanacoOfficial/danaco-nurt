@@ -72,6 +72,7 @@ pub struct RenderOptions {
 }
 
 impl Default for RenderOptions {
+    /// Creates the default options of the rendering.
     fn default() -> Self {
         Self::from_request(&RequestOptions::default())
     }
@@ -106,6 +107,7 @@ impl RenderOptions {
 mod tests {
     use super::*;
 
+    /// Covers the case: defaults match absent request options.
     #[test]
     fn defaults_match_absent_request_options() {
         let options = RenderOptions::default();
@@ -122,6 +124,7 @@ mod tests {
         assert!(!options.color);
     }
 
+    /// Covers the case: takes given request options.
     #[test]
     fn takes_given_request_options() {
         let request = RequestOptions {

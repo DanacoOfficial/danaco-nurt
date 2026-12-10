@@ -118,6 +118,7 @@ impl FoldedDirectory {
     }
 }
 
+/// Reports whether the name is the directory of a tool.
 fn is_tool_directory(name: &str) -> bool {
     TOOL_DIRECTORIES.contains(&name)
 }
@@ -146,6 +147,7 @@ fn folding_directory(path: &str, base: Option<&str>) -> Option<(String, bool)> {
     (!parent.is_empty()).then(|| (parent.to_owned(), false))
 }
 
+/// Returns the directory relative to the base when it lies within it.
 fn shown_directory(directory: &str, base: Option<&str>) -> String {
     base.map(|base| base.trim_end_matches('/'))
         .and_then(|base| directory.strip_prefix(base))
@@ -154,6 +156,7 @@ fn shown_directory(directory: &str, base: Option<&str>) -> String {
         .to_owned()
 }
 
+/// Returns the size of the change in bytes.
 fn size_of(change: &Change) -> u64 {
     let size = match change.action {
         ChangeAction::Delete => change.size_before,
@@ -250,12 +253,14 @@ mod tests {
 
     use super::*;
 
+    /// Creates the change that creates a file of the size for the tests.
     fn created(path: &str, bytes: u64) -> Change {
         let mut change = Change::new(path, ChangeAction::Create);
         change.size_after = Some(Size::from_bytes(bytes));
         change
     }
 
+    /// Returns the changes of a repository initialisation for the tests.
     fn git_init() -> Vec<Change> {
         let mut changes: Vec<Change> = (0..42)
             .map(|index| created(&format!("/home/user/repo/.git/objects/{index:02}/o"), 100))
@@ -264,6 +269,7 @@ mod tests {
         changes
     }
 
+    /// Covers the case: folds the files of a tool directory into one line.
     #[test]
     fn folds_the_files_of_a_tool_directory_into_one_line() {
         let (kept, folded) = fold_changes(&git_init(), Some("/home/user/repo"));
@@ -275,6 +281,7 @@ mod tests {
         assert_eq!(folded[0].bytes, 4200);
     }
 
+    /// Covers the case: a tool directory is one line even for one file.
     #[test]
     fn a_tool_directory_is_one_line_even_for_one_file() {
         let changes = vec![created("/home/user/repo/.git/HEAD", 23)];
@@ -283,6 +290,7 @@ mod tests {
         assert_eq!(folded[0].line(), ".git/ 1 file created");
     }
 
+    /// Covers the case: folds a directory from the threshold on.
     #[test]
     fn folds_a_directory_from_the_threshold_on() {
         let few: Vec<Change> = (0..FOLD_THRESHOLD - 1)
@@ -301,6 +309,7 @@ mod tests {
         assert_eq!(folded[0].files(), FOLD_THRESHOLD);
     }
 
+    /// Covers the case: files directly in the working directory stay listed.
     #[test]
     fn files_directly_in_the_working_directory_stay_listed() {
         let changes: Vec<Change> = (0..FOLD_THRESHOLD + 2)
@@ -311,6 +320,7 @@ mod tests {
         assert!(folded.is_empty());
     }
 
+    /// Covers the case: files outside the working directory fold by their directory.
     #[test]
     fn files_outside_the_working_directory_fold_by_their_directory() {
         let changes: Vec<Change> = (0..FOLD_THRESHOLD)
@@ -321,6 +331,7 @@ mod tests {
         assert_eq!(folded[0].directory, "/home/user/other");
     }
 
+    /// Covers the case: mixed actions are counted and totalled.
     #[test]
     fn mixed_actions_are_counted_and_totalled() {
         let mut changes = vec![created("/home/user/repo/.git/a", 10)];
@@ -340,6 +351,7 @@ mod tests {
         assert_eq!(marker_totals(&[], &folded), "+1 ~1 -1");
     }
 
+    /// Covers the case: counts markers of listed changes.
     #[test]
     fn counts_markers_of_listed_changes() {
         let changes = [
@@ -350,6 +362,7 @@ mod tests {
         assert_eq!(marker_totals(&changes, &[]), "+1 ~2");
     }
 
+    /// Covers the case: totals add the folded files to the listed ones.
     #[test]
     fn totals_add_the_folded_files_to_the_listed_ones() {
         let (kept, folded) = fold_changes(&git_init(), Some("/home/user/repo"));

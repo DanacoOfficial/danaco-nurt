@@ -135,6 +135,7 @@ pub fn merge_notable(
     entries
 }
 
+/// Returns the key that orders and merges the entries.
 fn merge_key(entry: &NotableEntry) -> (usize, Option<&str>, Option<&str>) {
     (
         code_rank(entry.code),
@@ -143,6 +144,7 @@ fn merge_key(entry: &NotableEntry) -> (usize, Option<&str>, Option<&str>) {
     )
 }
 
+/// Returns the position of the code in the order of codes.
 fn code_rank(code: Notable) -> usize {
     Notable::ALL
         .iter()
@@ -184,6 +186,7 @@ struct PerTarget {
 }
 
 impl PerTarget {
+    /// Observes the change of the target.
     fn observe(&mut self, ctx: &ReportContext, target: &TargetChange) {
         self.observe_locations(ctx, target);
         if target.change.action != ChangeAction::Delete {
@@ -191,6 +194,7 @@ impl PerTarget {
         }
     }
 
+    /// Observes the locations of the change.
     fn observe_locations(&mut self, ctx: &ReportContext, target: &TargetChange) {
         let change = &target.change;
         let paths = || {
@@ -215,6 +219,7 @@ impl PerTarget {
         }
     }
 
+    /// Observes the content of the change against the thresholds.
     fn observe_content(&mut self, thresholds: &NotableThresholds, target: &TargetChange) {
         let change = &target.change;
         let path = change.path.as_str();
@@ -247,6 +252,7 @@ impl PerTarget {
         }
     }
 
+    /// Returns the observed entries.
     fn finish(self) -> Vec<NotableEntry> {
         [
             (Notable::OutsideProject, self.outside_project),
@@ -287,6 +293,7 @@ struct Deletions<'a> {
 }
 
 impl<'a> Deletions<'a> {
+    /// Observes the target when it is a deletion.
     fn observe(&mut self, target: &'a TargetChange) {
         if target.change.action != ChangeAction::Delete {
             return;
@@ -322,6 +329,7 @@ impl<'a> Deletions<'a> {
         }
     }
 
+    /// Returns the entry of a mass deletion when the thresholds are reached.
     fn mass_delete(
         &self,
         host: &PathContext,
@@ -356,6 +364,7 @@ impl<'a> Deletions<'a> {
         })
     }
 
+    /// Returns the description of a mass deletion.
     fn mass_detail(&self, share: Option<(f64, &str)>) -> String {
         let mut detail = count_noun(self.files, "file", "files");
         if self.sized {
@@ -448,6 +457,7 @@ fn reaches_alert(value: u64, threshold: u64) -> bool {
     threshold > 0 && value >= threshold.saturating_mul(ALERT_FACTOR)
 }
 
+/// Returns the entry of a high number of targets when the threshold is reached.
 fn target_count_high(thresholds: &NotableThresholds, targets: u64) -> Option<NotableEntry> {
     (targets > 0 && targets >= u64::from(thresholds.targets_high)).then(|| NotableEntry {
         count: Some(targets),
@@ -459,6 +469,7 @@ fn target_count_high(thresholds: &NotableThresholds, targets: u64) -> Option<Not
 mod tests {
     use super::*;
 
+    /// Covers the case: shrink requires the minimum size and ratio.
     #[test]
     fn shrink_requires_the_minimum_size_and_ratio() {
         assert!(shrunk(0.5, 2048, 1024));
@@ -468,6 +479,7 @@ mod tests {
         assert!(!shrunk(0.5, 2048, 4096));
     }
 
+    /// Covers the case: alert requires a non zero threshold.
     #[test]
     fn alert_requires_a_non_zero_threshold() {
         assert!(reaches_alert(1000, 100));
@@ -476,6 +488,7 @@ mod tests {
         assert!(reaches_alert(u64::MAX, u64::MAX));
     }
 
+    /// Covers the case: topmost ancestor skips directories that were kept.
     #[test]
     fn topmost_ancestor_skips_directories_that_were_kept() {
         let directories: HashSet<&str> = ["/srv/a", "/srv/a/b/c"].into_iter().collect();

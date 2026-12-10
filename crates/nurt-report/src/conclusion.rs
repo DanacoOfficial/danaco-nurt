@@ -211,6 +211,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates a change record for the tests.
     fn change(path: &str, action: &str, added: i64, removed: i64) -> Record {
         Record::new(RecordKind::Change)
             .with("path", Value::Path(path.to_owned()))
@@ -219,12 +220,14 @@ mod tests {
             .with("removed", Value::Int(removed))
     }
 
+    /// Creates a group record for the tests.
     fn group(key: &str, count: i64) -> Record {
         Record::new(RecordKind::Group)
             .with("key", Value::from(key))
             .with(COUNT, Value::Int(count))
     }
 
+    /// Creates a page of records for the tests.
     fn page(kind: RecordKind, matched: Option<u64>, rows: Vec<Record>) -> RecordsPage {
         RecordsPage {
             record_type: kind,
@@ -234,6 +237,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: changes are counted by action with the lines.
     #[test]
     fn changes_are_counted_by_action_with_the_lines() {
         let rows = vec![
@@ -247,6 +251,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: groups name the largest.
     #[test]
     fn groups_name_the_largest() {
         let rows = vec![group("src", 7), group("docs", 2), group("tests", 3)];
@@ -266,6 +271,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a page that was cut has no conclusion.
     #[test]
     fn a_page_that_was_cut_has_no_conclusion() {
         let rows = vec![group("src", 7), group("docs", 2)];
@@ -331,6 +337,7 @@ mod tests {
         assert_eq!(of(&page(RecordKind::Summary, None, vec![row])), None);
     }
 
+    /// Covers the case: statistics of a field have no conclusion.
     #[test]
     fn statistics_of_a_field_have_no_conclusion() {
         let row = group("src", 7).with("field", Value::from("size"));

@@ -288,6 +288,7 @@ pub(crate) fn digest_counters(digest: &str) -> Option<&str> {
     })
 }
 
+/// Returns the fields of the map or record value.
 fn fields_of(value: &Value) -> Option<&Fields> {
     match value {
         Value::Map(fields) => Some(fields),
@@ -296,6 +297,7 @@ fn fields_of(value: &Value) -> Option<&Fields> {
     }
 }
 
+/// Returns the text of the field by name.
 fn text_field(fields: &Fields, name: &str) -> Option<String> {
     fields
         .get(name)
@@ -304,6 +306,7 @@ fn text_field(fields: &Fields, name: &str) -> Option<String> {
         .filter(|text| !text.is_empty())
 }
 
+/// Returns the integer of the field by name.
 fn number_field(fields: &Fields, name: &str) -> Option<u64> {
     fields
         .get(name)
@@ -311,6 +314,7 @@ fn number_field(fields: &Fields, name: &str) -> Option<u64> {
         .and_then(|number| u64::try_from(number).ok())
 }
 
+/// Returns the location text made of the file, line and column.
 fn place(file: Option<&str>, line: Option<u64>, col: Option<u64>) -> String {
     let Some(file) = file.filter(|file| !file.is_empty()) else {
         return String::new();
@@ -325,6 +329,7 @@ fn place(file: Option<&str>, line: Option<u64>, col: Option<u64>) -> String {
     place
 }
 
+/// Builds the entry from the fields.
 fn entry_of(fields: &Fields) -> Option<Entry> {
     Some(Entry {
         place: place(
@@ -338,6 +343,7 @@ fn entry_of(fields: &Fields) -> Option<Entry> {
     })
 }
 
+/// Builds the entry from the JSON value.
 fn entry_of_json(json: &Json) -> Option<Entry> {
     Some(Entry {
         place: place(

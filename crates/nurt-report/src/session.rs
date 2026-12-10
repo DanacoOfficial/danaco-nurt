@@ -257,6 +257,7 @@ pub(crate) fn changes_table(page: &RecordsPage, detailed: bool) -> Option<Change
 mod tests {
     use super::*;
 
+    /// Creates a change record for the tests.
     fn file(path: &str, action: &str, added: i64, removed: i64) -> Record {
         Record::new(RecordKind::Change)
             .with("path", Value::Path(path.to_owned()))
@@ -274,6 +275,7 @@ mod tests {
             .with("operations", Value::Int(1))
     }
 
+    /// Creates a page of records for the tests.
     fn page() -> RecordsPage {
         let header = Record::new(RecordKind::Effect)
             .with("kind", Value::Text(CHANGES.to_owned()))
@@ -313,6 +315,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the compact table has the columns of the session and no hash.
     #[test]
     fn the_compact_table_has_the_columns_of_the_session_and_no_hash() {
         let page = page();
@@ -330,6 +333,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the first line counts the files the lines and the operations.
     #[test]
     fn the_first_line_counts_the_files_the_lines_and_the_operations() {
         assert_eq!(
@@ -345,6 +349,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the detailed table shows the first eight digits of the hash.
     #[test]
     fn the_detailed_table_shows_the_first_eight_digits_of_the_hash() {
         let table = changes_table(&page(), true).unwrap();
@@ -355,6 +360,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: another page is left alone.
     #[test]
     fn another_page_is_left_alone() {
         let mut other = page();

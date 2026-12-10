@@ -103,6 +103,7 @@ fn closing_lines(report: &nurt_contracts::report::Report, options: &RenderOption
     lines
 }
 
+/// Appends the body lines of the compact report.
 fn body(lines: &mut Vec<String>, shaped: &Shaped, options: &RenderOptions) {
     let report = &shaped.report;
     let trim = options.verbosity != Verbosity::Detailed;
@@ -206,6 +207,7 @@ fn result_lines(record: &Record, trim: bool) -> Vec<String> {
     lines
 }
 
+/// Returns the compact line of the change.
 fn change_line(change: &nurt_contracts::record::Change) -> String {
     let mut parts = vec![
         "change".to_owned(),
@@ -246,6 +248,7 @@ fn change_line(change: &nurt_contracts::record::Change) -> String {
     parts.join(" ")
 }
 
+/// Returns the compact line of the record.
 fn record_line(record: &Record) -> String {
     let mut parts = vec![record.kind.to_string()];
     parts.extend(
@@ -257,6 +260,7 @@ fn record_line(record: &Record) -> String {
     parts.join(" ")
 }
 
+/// Appends the compact block of the error with the label.
 fn error_block(lines: &mut Vec<String>, error: &Error, label: &str) {
     let mut parts = vec![label.to_owned(), pair("code", error.code.as_str())];
     if let Some(stage) = error.stage() {
@@ -287,6 +291,7 @@ fn object_line<T: Serialize>(tag: &str, value: &T) -> String {
     parts.join(" ")
 }
 
+/// Flattens the JSON value into a single text.
 fn flatten(value: &serde_json::Value) -> String {
     match value {
         serde_json::Value::Array(items) => items.iter().map(flatten).collect::<Vec<_>>().join(","),
@@ -299,6 +304,7 @@ fn flatten(value: &serde_json::Value) -> String {
     }
 }
 
+/// Returns the key and the quoted value as a pair.
 fn pair(key: &str, value: &str) -> String {
     format!("{key}={}", token(value))
 }
@@ -324,6 +330,7 @@ fn token(value: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: quotes values with spaces quotes or equals signs.
     #[test]
     fn quotes_values_with_spaces_quotes_or_equals_signs() {
         assert_eq!(token("plain"), "plain");
@@ -333,6 +340,7 @@ mod tests {
         assert_eq!(token("a\u{1}b"), "\"a\\u0001b\"");
     }
 
+    /// Covers the case: flattens nested values.
     #[test]
     fn flattens_nested_values() {
         let value = serde_json::json!({"a": [1, 2], "b": "x"});

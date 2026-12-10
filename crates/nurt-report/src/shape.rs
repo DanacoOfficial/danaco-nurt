@@ -82,6 +82,7 @@ pub struct Shaped {
 /// assert!(shaped.report.changes.is_empty());
 /// assert_eq!(shaped.omitted.changes, 1);
 /// ```
+/// The example shows the use of `shape`.
 #[must_use]
 pub fn shape(report: &Report, options: &RenderOptions) -> Shaped {
     let mut report = report.clone();
@@ -191,6 +192,7 @@ fn collapse_notable(notable: &mut Vec<NotableEntry>) {
     *notable = folded;
 }
 
+/// Limits the changes of the report to the limit and counts the omitted ones.
 fn limit_changes(report: &mut Report, limit: usize, omitted: &mut Omitted) {
     if report.changes.len() > limit {
         omitted.changes = report.changes.len() - limit;
@@ -198,6 +200,7 @@ fn limit_changes(report: &mut Report, limit: usize, omitted: &mut Omitted) {
     }
 }
 
+/// Limits the diff of the report to the limits of the options and counts the omitted lines.
 fn limit_diff(report: &mut Report, options: &RenderOptions, omitted: &mut Omitted) {
     let mut kept = 0;
     let mut lines = 0;
@@ -212,6 +215,7 @@ fn limit_diff(report: &mut Report, options: &RenderOptions, omitted: &mut Omitte
     report.diff.truncate(kept);
 }
 
+/// Limits the rows of the records to the limit and counts the omitted ones.
 fn limit_rows(report: &mut Report, limit: usize, omitted: &mut Omitted) {
     if let Some(page) = report.records.as_mut()
         && page.rows.len() > limit
@@ -254,6 +258,7 @@ fn keep_failures_first(rows: &mut Vec<Record>, limit: usize) {
     });
 }
 
+/// Keeps only the selected fields of the records.
 fn select_fields(report: &mut Report, names: Option<&[String]>) {
     let (Some(names), Some(page)) = (names, report.records.as_mut()) else {
         return;
@@ -269,6 +274,7 @@ fn select_fields(report: &mut Report, names: Option<&[String]>) {
     }
 }
 
+/// Shortens the texts of the report to the maximum number of characters.
 fn shorten_texts(report: &mut Report, max_chars: usize) {
     if max_chars == 0 {
         return;
@@ -296,6 +302,7 @@ fn shorten_record(record: &mut Record, max_chars: usize) -> bool {
     shortened
 }
 
+/// Shortens the value and reports whether it was changed.
 fn shorten_value(value: &mut Value, max_chars: usize) -> bool {
     match value {
         Value::Text(text) => match text.char_indices().nth(max_chars) {

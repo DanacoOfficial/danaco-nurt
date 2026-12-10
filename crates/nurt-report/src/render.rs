@@ -41,11 +41,13 @@ use crate::{compact, markdown, text};
 /// report.op = Some(21);
 /// assert_eq!(render(&report, &RenderOptions::default()), "OK remove · undo 21");
 /// ```
+/// The example shows the use of `render`.
 #[must_use]
 pub fn render(report: &Report, options: &RenderOptions) -> String {
     render_shaped(&shape(report, options), options)
 }
 
+/// Renders the shaped report in the selected format.
 fn render_shaped(shaped: &Shaped, options: &RenderOptions) -> String {
     let text = match options.format {
         OutputFormat::Json => {
@@ -153,6 +155,7 @@ fn fit_budget(text: String, report: &Report, budget: usize) -> String {
 /// };
 /// assert!(respond(&report, &options).rendered.is_none());
 /// ```
+/// The example shows the use of `respond`.
 #[must_use]
 pub fn respond(report: &Report, options: &RenderOptions) -> Response {
     let shaped = shape(report, options);
