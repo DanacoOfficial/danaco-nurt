@@ -34,6 +34,7 @@ mod chrome;
 mod draw;
 mod mark;
 mod motion;
+mod rail;
 mod screens;
 mod shape;
 mod splash;

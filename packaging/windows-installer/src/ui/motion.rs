@@ -83,6 +83,7 @@ pub(crate) fn interface(x: f32) -> f32 {
 mod tests {
     use super::*;
 
+    /// Checks that the easing curves start at 0, end at 1 and have the expected middle values.
     #[test]
     fn curves_start_and_end_where_they_should() {
         assert!(interface(0.0).abs() < 1e-3 && (interface(1.0) - 1.0).abs() < 1e-3);
@@ -92,6 +93,7 @@ mod tests {
         assert!((in_out_cubic(0.5) - 0.5).abs() < 1e-6);
     }
 
+    /// Checks that `norm` clamps the result to the range from 0 to 1.
     #[test]
     fn norm_is_clamped() {
         assert_eq!(norm(-1.0, 0.0, 2.0), 0.0);

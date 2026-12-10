@@ -58,6 +58,7 @@ pub(crate) fn clip_convex(subject: &[Pos2], clip: &[Pos2]) -> Vec<Pos2> {
     output
 }
 
+/// Point where the segment from `p` to `q` crosses the line through `a` and `b`; `q` when they are parallel.
 fn intersection(p: Pos2, q: Pos2, a: Pos2, b: Pos2) -> Pos2 {
     let (dx1, dy1) = (q.x - p.x, q.y - p.y);
     let (dx2, dy2) = (b.x - a.x, b.y - a.y);
@@ -243,6 +244,7 @@ pub(crate) fn rect_xywh(x: f32, y: f32, w: f32, h: f32) -> Rect {
 mod tests {
     use super::*;
 
+    /// Checks the corners of a cut rectangle, whose cuts follow the slope three to four.
     #[test]
     fn the_cut_follows_the_slope_three_to_four() {
         let points = cut_polygon(rect_xywh(0.0, 0.0, 100.0, 40.0), 12.0, 9.0);
@@ -253,6 +255,7 @@ mod tests {
         assert_eq!(points[5], pos2(0.0, 31.0));
     }
 
+    /// Checks that clipping a polygon by a cut shape keeps the part inside the cut.
     #[test]
     fn clipping_keeps_the_inside_of_the_cut() {
         let clip = cut_polygon(rect_xywh(0.0, 0.0, 12.0, 12.0), 4.0, 3.0);

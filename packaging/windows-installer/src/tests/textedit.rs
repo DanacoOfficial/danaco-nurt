@@ -207,12 +207,12 @@ fn profile_block_leaves_marker_inside_a_line_alone() {
 #[test]
 fn profile_block_quotes_the_path_for_powershell() {
     let ascii = profile_with_block("", "C:\\it's\\_nurt.ps1");
-    assert!(
-        ascii.contains("-LiteralPath 'C:\\it''s\\_nurt.ps1') { . 'C:\\it''s\\_nurt.ps1' }")
-    );
+    assert!(ascii.contains("-LiteralPath 'C:\\it''s\\_nurt.ps1') { . 'C:\\it''s\\_nurt.ps1' }"));
     let wide = profile_with_block("", "C:\\U\u{17c}ytkownik \u{1F600}\\_nurt.ps1");
     assert!(wide.is_ascii());
-    assert!(wide.contains("('' + 'C:\\U' + [char]0x017C + 'ytkownik ' + [char]0xD83D + [char]0xDE00 + '\\_nurt.ps1')"));
+    assert!(wide.contains(
+        "('' + 'C:\\U' + [char]0x017C + 'ytkownik ' + [char]0xD83D + [char]0xDE00 + '\\_nurt.ps1')"
+    ));
 }
 
 /// Checks that the terminal fragment is valid JSON with one profile and one colour scheme.
