@@ -49,7 +49,8 @@ look-around or back-references is evaluated by the backtracking engine.
 
 For regular expressions and input matches `with` is a template: `$1` and
 `${1}` insert a numbered group, `${name}` a named group, `$0` the whole match
-and `$$` a `$`. Any other `$` is an error. With `template: false` the text is
+and `$$` a `$`. Any other `$` is an error, except in a pattern without groups,
+where it is a literal `$` (for example `${HOME}`). With `template: false` the text is
 inserted as written. For input matches `$n` is `groups[n]` of the record
 (`groups[0]` is the whole match, as `search` writes it) and the named groups
 are its `named` map. A literal pattern always

@@ -38,6 +38,7 @@ pub mod error;
 pub mod events;
 #[cfg(feature = "extensions")]
 mod extensions;
+mod form_candidates;
 #[cfg(any(test, feature = "fixtures"))]
 pub mod fixtures;
 pub mod frontend;

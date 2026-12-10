@@ -658,6 +658,49 @@ pub(crate) fn bad_pipeline_head(p: &Parser<'_>, span: Span, range: &Range<usize>
     .with_expected(["command", "`@name`"])
 }
 
+/// Error for an expression in parentheses followed by `|>`, which is most
+/// likely a `(` not closed before the next stage. The fix closes it before
+/// `|>` when the rest of the program closes no more parentheses than it
+/// opens.
+pub(crate) fn unclosed_before_pipe(p: &Parser<'_>, span: Span, range: &Range<usize>) -> SyntaxError {
+    let rest = p.text().get(range.end..).unwrap_or_default();
+    let closes_later = rest.matches(')').count() > rest.matches('(').count();
+    let error = at_node(
+        p,
+        span,
+        range,
+        "expected_command",
+        "`(` is not closed before `|>`: close the expression with `)`; a pipeline in parentheses starts with a command or a reference".to_owned(),
+    )
+    .with_expected(["`)`", "command", "`@name`"]);
+    if closes_later {
+        return error;
+    }
+    error.with_fix(edit(p.text(), &(range.end..range.end), ")"))
+}
+
+/// Error for the source of `each` whose `(` is not closed before `as`; the
+/// fix closes it before `as`. `None` when the source does not start with `(`
+/// or no ` as ` follows with exactly that parenthesis open.
+pub(crate) fn unclosed_before_as(p: &Parser<'_>, open: &Token) -> Option<SyntaxError> {
+    let text = p.text();
+    let rest = text.get(open.range.start..)?;
+    if !rest.starts_with('(') {
+        return None;
+    }
+    let (at, _) = rest.match_indices(" as ").find(|(at, _)| {
+        let before = &rest[..*at];
+        before.matches('(').count() == before.matches(')').count() + 1
+    })?;
+    let end = open.range.start + rest[..at].trim_end().len();
+    let message = "`(` of the source of `each` is not closed before `as`: close it with `)`";
+    Some(
+        at_token(p, open, "unexpected_token", message.to_owned())
+            .with_expected(["`)`"])
+            .with_fix(edit(text, &(end..end), ")")),
+    )
+}
+
 /// Error for `name :` with whitespace before the colon; `range` covers the
 /// name.
 pub(crate) fn space_before_colon(p: &Parser<'_>, range: &Range<usize>) -> SyntaxError {

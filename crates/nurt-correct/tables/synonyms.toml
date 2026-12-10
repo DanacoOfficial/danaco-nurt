@@ -379,6 +379,20 @@ to = "on_missing"
 rule = "L06"
 class = "C"
 kind = "param"
+from = ["name"]
+to = "symbol"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["type"]
+to = "cell_type"
+
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
 from = ["if_conflict"]
 to = "on_conflict"
 
@@ -508,14 +522,14 @@ to = "link"
 rule = "V01"
 class = "C"
 kind = "value"
-from = ["ascending"]
+from = ["ascending", "up"]
 to = "asc"
 
 [[entry]]
 rule = "V01"
 class = "C"
 kind = "value"
-from = ["descending"]
+from = ["descending", "down"]
 to = "desc"
 
 [[entry]]

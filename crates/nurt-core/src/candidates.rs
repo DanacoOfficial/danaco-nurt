@@ -91,7 +91,13 @@ impl CandidateStore {
     pub fn offers_candidates(error: &Error) -> bool {
         matches!(
             error.code,
-            ErrorCode::Ambiguous | ErrorCode::Uncorrectable | ErrorCode::OneEffect
+            ErrorCode::Ambiguous
+                | ErrorCode::Uncorrectable
+                | ErrorCode::OneEffect
+                | ErrorCode::UnknownValue
+                | ErrorCode::UnknownParam
+                | ErrorCode::UnknownField
+                | ErrorCode::InvalidValue
         ) && !error.candidates.is_empty()
     }
 

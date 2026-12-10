@@ -430,7 +430,6 @@ fn no_base() -> Error {
     )
     .with_stage(Stage::Bind)
     .with_problem("recipe_base")
-    .with_fix("recipe save scope: account")
 }
 
 fn no_account_directory() -> Error {

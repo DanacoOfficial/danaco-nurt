@@ -2118,6 +2118,9 @@ impl Engine {
         respond_with(&report, &prepared.options)
     }
 
+    /// Corrects and binds the program `text` after its imports are expanded.
+    /// A failed compilation keeps the candidates of its error for `accept`
+    /// and returns the error, with the programs of a form error attached.
     pub(crate) fn compile(
         &self,
         text: &str,
@@ -2135,6 +2138,7 @@ impl Engine {
                 if let Some(compiled) = self.auto_accept_case(&error, text, variant, prepared) {
                     return Ok(compiled);
                 }
+                self.add_form_candidates(&mut error, &source, variant, prepared);
                 self.offer(&mut error, prepared);
                 Err(error)
             }

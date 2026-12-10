@@ -524,7 +524,7 @@ fn into_head(p: &Parser<'_>, expression: Node) -> Result<Parsed<Head>, SyntaxErr
                 span: Some(expression.span),
             }),
             None => {
-                return Err(error::bad_pipeline_head(
+                return Err(error::unclosed_before_pipe(
                     p,
                     expression.span,
                     &expression.range,
