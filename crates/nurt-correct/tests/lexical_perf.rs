@@ -6,7 +6,7 @@
 // Responsibility:   Time of the front part of correction, measured in a release build.
 // Dependencies:     lexical_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

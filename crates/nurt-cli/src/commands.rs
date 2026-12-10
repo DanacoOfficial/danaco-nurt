@@ -6,7 +6,7 @@
 // Responsibility:   Handlers of the subcommands and of the program shortcut.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Handlers of the subcommands and of the program shortcut.

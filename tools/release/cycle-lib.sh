@@ -7,7 +7,7 @@
 # Responsibility:   Shell functions of the check and build scripts: the shared build directory, the disk guard, the removal of temporary files and the time budgets.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 #

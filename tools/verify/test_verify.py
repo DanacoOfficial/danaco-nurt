@@ -6,7 +6,7 @@
 # Responsibility:   Tests of tools/verify/verify.py: the scope of the call and the limit of the area race outside the scope release.
 # Dependencies:     python3 (standard library), tools/verify/verify.py
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Tests of tools/verify/verify.py: `python3 -B -m unittest test_verify` in the directory tools/verify."""
 import os

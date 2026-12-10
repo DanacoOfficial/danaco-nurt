@@ -6,7 +6,7 @@
 // Responsibility:   Tests of local analysis (definitions, references, roles, calls, test files) on samples of Python, TypeScript, Go, Rust, Java and C#, and of the syntax check.
 // Dependencies:     nurt_contracts, index_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of local analysis (definitions, references, roles, calls, test

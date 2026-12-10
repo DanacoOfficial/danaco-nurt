@@ -6,7 +6,7 @@
 // Responsibility:   Choices and checks of the design: the radio button drawn as a card and the check with its title, text and tag.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choices and checks (section 6 of `design/installer/installer.md`).

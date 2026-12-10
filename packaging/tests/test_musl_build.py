@@ -6,7 +6,7 @@
 # Responsibility:   Script test_musl_build.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-28
+# Version:          0.1.10, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the build of the musl target with zig cc: the compiler wrapper and the release workflow."""

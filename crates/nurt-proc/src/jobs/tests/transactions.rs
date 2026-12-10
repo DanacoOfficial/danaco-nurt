@@ -6,7 +6,7 @@
 // Responsibility:   The log transaction of a run: the bound program of its entry and the transaction used without a log store.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The log transaction of a run: the bound program of its entry and the

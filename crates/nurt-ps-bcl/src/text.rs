@@ -6,7 +6,7 @@
 // Responsibility:   System.Text.StringBuilder and System.Text.Encoding.
 // Dependencies:     nurt-ps-runtime, encoding_rs, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Text.StringBuilder` and `System.Text.Encoding`.

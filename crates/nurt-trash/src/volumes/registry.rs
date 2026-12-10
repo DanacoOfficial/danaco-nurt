@@ -6,7 +6,7 @@
 // Responsibility:   Registry of trash directories of the account (`volumes.json` in the state directory).
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of trash directories of the account (`volumes.json` in the

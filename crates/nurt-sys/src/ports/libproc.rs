@@ -6,7 +6,7 @@
 // Responsibility:   Decoder of `struct socket_fdinfo` returned by `proc_pidfdinfo(PROC_PIDFDSOCKETINFO)` on macOS.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoder of `struct socket_fdinfo` returned by

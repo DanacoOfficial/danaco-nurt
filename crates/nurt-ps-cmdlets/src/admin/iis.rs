@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of IISAdministration and WebAdministration and the helpers of the IIS: provider.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of `IISAdministration` and `WebAdministration` and the

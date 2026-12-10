@@ -6,7 +6,7 @@
 // Responsibility:   Stage shortcuts of an installation: shortcuts, the Windows Terminal profile, the tab completion and the first configuration.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Optional parts of an installation; their problems become warnings.

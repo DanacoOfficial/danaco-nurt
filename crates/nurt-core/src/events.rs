@@ -6,7 +6,7 @@
 // Responsibility:   Delivery of execution events to the embedding application.
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Delivery of execution events to the embedding application.

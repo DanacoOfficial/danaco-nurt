@@ -12,7 +12,7 @@ since: 0.1.10
 <!-- Responsibility:   Reference of the `join` command: attach to each record the records of another stream that have the same key. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # join

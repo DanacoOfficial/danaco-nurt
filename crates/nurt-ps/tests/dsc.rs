@@ -6,7 +6,7 @@
 // Responsibility:   Runs a configuration: the document it writes and the resources it applies.
 // Dependencies:     nurt_ps, nurt_ps_syntax, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A `configuration` is called like a function, writes a MOF document per

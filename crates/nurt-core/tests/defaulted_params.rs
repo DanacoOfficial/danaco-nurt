@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of changing commands that took their default, as the engine reports them.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.

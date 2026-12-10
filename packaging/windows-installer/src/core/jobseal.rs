@@ -6,7 +6,7 @@
 // Responsibility:   Integrity seal of the job file that the wizard hands to the elevated worker.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integrity seal of the job file.

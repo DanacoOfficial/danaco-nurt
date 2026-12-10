@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation: the choice of backends and the errors of an elevation that did not happen.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_proc, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation: the choice of backends and the errors of an elevation

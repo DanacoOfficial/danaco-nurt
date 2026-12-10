@@ -6,7 +6,7 @@
 // Responsibility:   The CommonJS loader of the node personality: Module, require, the module wrapper and the preload of -r.
 // Dependencies:     native object of the host (loaders.rs)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The host evaluates this file as a function expression and calls it with

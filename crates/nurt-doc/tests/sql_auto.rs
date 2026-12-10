@@ -6,7 +6,7 @@
 // Responsibility:   The `sql` stage without refusals: changing statements open the database for writing, log its files first and are undone by `undo`.
 // Dependencies:     nurt_contracts, sql_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `sql` without refusals: a statement that changes anything opens the

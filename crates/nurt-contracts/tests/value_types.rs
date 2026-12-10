@@ -6,7 +6,7 @@
 // Responsibility:   Units, instants, ranges, regular expressions, bytes, values and the conversion between dynamic and typed records.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests assert through `unwrap`, `expect` and `panic!`.

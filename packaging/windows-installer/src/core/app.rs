@@ -6,7 +6,7 @@
 // Responsibility:   Process level of the setup: startup facts, elevation, relaunch and deletion after the exit.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process level of the setup.

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents nurt-bench protocol. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-11-29 -->
+<!-- Version:          0.1.10, 2026-11-29 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-bench protocol

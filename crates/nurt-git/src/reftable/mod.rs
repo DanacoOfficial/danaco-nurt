@@ -6,7 +6,7 @@
 // Responsibility:   The reftable reference storage of Git: the format of a table, its reading and its writing.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The reftable reference storage of Git (`extensions.refStorage = reftable`).

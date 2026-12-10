@@ -6,7 +6,7 @@
 // Responsibility:   Attributes: byte ranges of every part, values and edits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Attributes: byte ranges of every part, values and edits.

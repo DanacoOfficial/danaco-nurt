@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of structural patterns: every case names a language, a pattern, a source text and the text of every expected match in source order.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of structural patterns: every case names a language, a pattern,

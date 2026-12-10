@@ -6,7 +6,7 @@
 // Responsibility:   Variables, functions, aliases, drives and locations of the session.
 // Dependencies:     nurt_ps_syntax, indexmap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Variables, scopes, functions, aliases, drives and locations.

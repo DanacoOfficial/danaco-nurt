@@ -11,7 +11,7 @@ commands: [read, write, list, find, info, create, remove, copy, move, hash, set,
 <!-- Responsibility:   Guide: the forms of Nurt for what a Node.js script does with files, data, programs, time, the network, events and the standard input, and what has no counterpart. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nodejs-to-nurt

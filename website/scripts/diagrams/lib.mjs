@@ -6,7 +6,7 @@
 // Responsibility:   Drawing helpers for the diagrams of the site: boxes, text lines, arrows and the SVG envelope with the title, the description and the colours of the site themes.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-09
+// Version:          0.1.10, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Approximate advance of one character in the units of the drawing; a label wider than its box stops the generator.
@@ -96,7 +96,7 @@ export class Diagram {
       `Responsibility:   Diagram "${title}" in the language ${locale}, written by website/scripts/build-diagrams.mjs; edit the script, not this file.`,
       'Dependencies:     none.',
       'Author:           Danaco Official',
-      'Version:          0.1.9, 2026-12-09',
+      'Version:          0.1.10, 2026-12-09',
       'License:          see the LICENSE file or https://www.danaco-group.pl',
     ].map((line) => `<!-- ${line} -->`.replace('<!--  -->', '<!-- -->')).join('\n');
     const footer = [

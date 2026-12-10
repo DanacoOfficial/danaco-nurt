@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -463,7 +463,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.9; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.10; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 

@@ -6,7 +6,7 @@
 // Responsibility:   The formatting engine of `printf` and the backslash escapes of `echo`.
 // Dependencies:     expand, prompt
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine of `printf` and the backslash escapes of `echo`.

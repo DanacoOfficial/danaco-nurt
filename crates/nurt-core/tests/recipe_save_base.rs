@@ -6,7 +6,7 @@
 // Responsibility:   The base of the call when a recipe with a relative path is saved.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `recipe save` compiles the program of the recipe before it keeps it. A

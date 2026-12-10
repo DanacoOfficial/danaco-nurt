@@ -6,7 +6,7 @@
 // Responsibility:   Spool files of one run and the factory that creates, reopens and removes them.
 // Dependencies:     nurt_contracts, serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Spool files of one run and the factory that creates, reopens and removes

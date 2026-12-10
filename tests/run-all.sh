@@ -7,7 +7,7 @@
 # Responsibility:   Runs the steps of the check of the repository that belong to Nurt: the checks of the workflow ci.yml and of the binding workflows, and the refresh of the patterns.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # The step functions are called by name from the loop at the end of the script.

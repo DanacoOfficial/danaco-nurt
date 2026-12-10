@@ -6,7 +6,7 @@
 // Responsibility:   Processes holding a file open, found through `/proc/<pid>/fd`.
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes holding a file open, found through `/proc/<pid>/fd`.

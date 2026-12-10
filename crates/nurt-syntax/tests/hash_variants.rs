@@ -6,7 +6,7 @@
 // Responsibility:   Equality of the surface hash of variants A and B.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Equality of the surface hash of variants A and B.

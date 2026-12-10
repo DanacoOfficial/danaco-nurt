@@ -11,7 +11,7 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- Responsibility:   Guide: repairing a mistake with the trash: history, undo, redo, limits and space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash-undo

@@ -6,7 +6,7 @@
 // Responsibility:   The symmetric ciphers of the crypto binding: AES in the modes ECB, CBC, CFB, CFB8, OFB, CTR and GCM, ChaCha20 and ChaCha20-Poly1305, AES-KW and the CipherBase class.
 // Dependencies:     nurt_js, aes, chacha20, ghash, poly1305, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symmetric ciphers.

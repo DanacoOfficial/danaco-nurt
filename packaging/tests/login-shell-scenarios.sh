@@ -7,7 +7,7 @@
 # Responsibility:   Scenarios of the acceptance check of nurt as the login shell of an account, run on a clean Debian 13 machine.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Scenarios M4 of the acceptance check of nurt as the login shell of an

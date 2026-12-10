@@ -6,7 +6,7 @@
 // Responsibility:   Descriptions for search engines of the documentation pages whose source file has no description of its own and whose first paragraph is longer than a search result shows. Each description states what the page holds in at most 160 characters; the key is the address of the English page, and a language without an entry keeps the description taken from the source.
 // Dependencies:     website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Locale } from '../../config/i18n';

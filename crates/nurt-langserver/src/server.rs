@@ -6,7 +6,7 @@
 // Responsibility:   Session of the language server: initialization, message loop and dispatch.
 // Dependencies:     lsp_server, lsp_types, nurt_bind, nurt_contracts, nurt_correct, nurt_help, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Session of the language server: initialization, message loop and

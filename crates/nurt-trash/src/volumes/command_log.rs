@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the directory of the command log of an account and moving its files there.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the directory of the command log of an account and moving

@@ -6,7 +6,7 @@
 // Responsibility:   `erase`: permanent removal of files and directory trees without the log, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the

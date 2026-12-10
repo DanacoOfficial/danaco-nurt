@@ -6,7 +6,7 @@
 // Responsibility:   Preparation and start of a test run, shared by `test.run` and `test.failed`.
 // Dependencies:     nurt_contracts, nurt_proc, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preparation and start of a test run, shared by `test.run` and

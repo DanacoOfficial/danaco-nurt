@@ -6,7 +6,7 @@
 // Responsibility:   Assembly of effect reports.
 // Dependencies:     builder, bulk, context, input, nurt_contracts, summary
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of effect reports.

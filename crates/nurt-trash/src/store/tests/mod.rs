@@ -6,7 +6,7 @@
 // Responsibility:   Log store on the in-memory file system, driven through the log interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log store on the in-memory file system, driven through the log

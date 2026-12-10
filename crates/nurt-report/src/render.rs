@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of a report in the requested format and the response envelope.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of a report in the requested format and the response envelope.

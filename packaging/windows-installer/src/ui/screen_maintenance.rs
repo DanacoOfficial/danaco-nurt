@@ -6,7 +6,7 @@
 // Responsibility:   The Maintenance and Removed screens of the wizard: the choice between repair, update and undo, and the result of the undo.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Maintenance and Removed screens.

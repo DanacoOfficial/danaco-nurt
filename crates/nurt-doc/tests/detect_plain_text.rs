@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the format of a file that holds a patch, a note or a log.
 // Dependencies:     nurt_doc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A unified diff starts with `--- ` as a YAML document may, and a note may

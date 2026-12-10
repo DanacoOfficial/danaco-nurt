@@ -6,7 +6,7 @@
 // Responsibility:   The list of stash entries: `refs/stash` and its reflog.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The list of stash entries: `refs/stash` and its reflog.

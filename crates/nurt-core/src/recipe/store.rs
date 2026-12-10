@@ -6,7 +6,7 @@
 // Responsibility:   Files of the saved recipes and the rules of their names and locations.
 // Dependencies:     nurt_contracts, serde, toml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of the saved recipes and the rules of their names and locations.

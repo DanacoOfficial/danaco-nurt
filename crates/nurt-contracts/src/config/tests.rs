@@ -6,12 +6,12 @@
 // Responsibility:   Tests of config.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
 
-/// A variable of release 0.1.9 and earlier is refused with its new name
+/// A variable of release 0.1.10 and earlier is refused with its new name
 /// instead of being ignored.
 #[test]
 fn a_former_variable_names_its_new_name() {
@@ -135,7 +135,7 @@ fn a_value_given_for_a_table_names_the_key_level_and_origin() {
     assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
 }
 
-/// Checks that a key of the former section of release 0.1.9 names its new key in
+/// Checks that a key of the former section of release 0.1.10 names its new key in
 /// `nurt-log` or `nurt-trash`.
 #[test]
 fn a_key_of_the_former_section_names_the_new_key() {

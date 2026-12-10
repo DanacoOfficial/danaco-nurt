@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the files given to a program as descriptors above 2.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of `fds`: `3>file`, `3>>file`, `3<file` and `3<>file` of a

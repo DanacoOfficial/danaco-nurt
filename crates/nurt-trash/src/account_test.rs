@@ -6,7 +6,7 @@
 // Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account log.
 // Dependencies:     nurt_contracts, nurt_fs, store, tx, undo
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Write, undo and redo of an entry through the descriptor mode of the file

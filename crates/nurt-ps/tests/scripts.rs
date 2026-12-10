@@ -6,7 +6,7 @@
 // Responsibility:   Runs the scripts of tests/data/scripts and compares their output.
 // Dependencies:     nurt_ps, nurt_ps_syntax, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Every `tests/data/scripts/*.ps1` runs in a fresh session of the whole engine

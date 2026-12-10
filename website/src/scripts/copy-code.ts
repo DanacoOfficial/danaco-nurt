@@ -6,7 +6,7 @@
 // Responsibility:   Adds a copy button to every code block of a page and copies the text of the block to the clipboard: through the clipboard interface of the browser and, where the browser refuses it, through a selection in a hidden field.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 function label(name: 'copy' | 'copied' | 'failed'): string {

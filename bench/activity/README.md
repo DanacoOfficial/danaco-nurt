@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the measurement of the actions of agents in the transcripts of sessions. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Actions of agents in the transcripts of sessions
@@ -35,7 +35,7 @@ A call that holds several programs counts once for each distinct program, so the
 The host holds no key of a provider of a model, so the tasks of [`../tasks/`](../tasks/) run with a background agent of Danaco and the model of the session, in two tool profiles: `bash` and `nurt-<version>`. `agent_runs.py` prepares the runs and collects their measures from the transcripts:
 
 ```sh
-python3 -I bench/activity/agent_runs.py prepare --out runs --profiles bash,nurt-0.1.5,nurt-0.1.6,nurt-0.1.7,nurt-0.1.9 --per-domain 3
+python3 -I bench/activity/agent_runs.py prepare --out runs --profiles bash,nurt-0.1.5,nurt-0.1.6,nurt-0.1.7,nurt-0.1.10 --per-domain 3
 python3 -I bench/activity/agent_runs.py collect --out runs
 ```
 
@@ -62,7 +62,7 @@ python3 -I bench/activity/activity_gaps.py --document --date YYYY-MM-DD --root '
 
 ## Gaps
 
-The table of the programs in `results/map-of-all-sessions.md` (the state of 0.1.9) and the list in `results/gaps-of-nurt.md` (the state after the item 18.3) are the list of the gaps: for every program that takes at least 1% of the calls with a shell command it names the command of Nurt that takes its place. `exists` means that the command is in 0.1.9 and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing: in 0.1.9 the programs that build and test (`cargo`, `bun`, `tsc`, `npm`, `go`, `pytest`, `gh`: `run` gives no summary of the result), and in both states the computation and the comparison in `python3` and `awk`, and the programs that the table does not map. After the item 18.3 `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`; `bun` and `gh` stay gaps. The work of the topic 18 closes the gaps in this order of the share of the calls.
+The table of the programs in `results/map-of-all-sessions.md` (the state of 0.1.10) and the list in `results/gaps-of-nurt.md` (the state after the item 18.3) are the list of the gaps: for every program that takes at least 1% of the calls with a shell command it names the command of Nurt that takes its place. `exists` means that the command is in 0.1.10 and the agent does not choose it or needs a pipe of several programs; `gap` means that the replacement is missing: in 0.1.10 the programs that build and test (`cargo`, `bun`, `tsc`, `npm`, `go`, `pytest`, `gh`: `run` gives no summary of the result), and in both states the computation and the comparison in `python3` and `awk`, and the programs that the table does not map. After the item 18.3 `run` summarises the output of `cargo`, `go`, `npm`, `pytest`, `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`; `bun` and `gh` stay gaps. The work of the topic 18 closes the gaps in this order of the share of the calls.
 
 The tests of the map are in `bench/activity/test_activity_map.py`: `cd bench/activity && python3 -B -m unittest test_activity_map test_agent_runs`.
 

@@ -6,7 +6,7 @@
 // Responsibility:   Working tree access of `git.commit`: files in their stored form, untracked files, index entry updates, tree contents and changed line counts.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree access of `git.commit`: files in their stored form, untracked

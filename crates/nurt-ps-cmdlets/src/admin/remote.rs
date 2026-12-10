@@ -6,7 +6,7 @@
 // Responsibility:   Remote execution over SSH and WS-Management: Invoke-Command, New-PSSession, Enter-PSSession, Remove-PSSession and Copy-Item -ToSession.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Remote execution: over SSH on the native commands of Nurt (package P9)

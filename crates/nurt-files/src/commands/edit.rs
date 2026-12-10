@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared

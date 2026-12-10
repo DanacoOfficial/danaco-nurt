@@ -6,7 +6,7 @@
 // Responsibility:   Final filtering of log events.
 // Dependencies:     nurt_contracts, proptest, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Final filtering of log events.

@@ -6,7 +6,7 @@
 <!-- Responsibility:   List of the gaps of Nurt that the actions of agents show, each with the command of Nurt that takes it over. -->
 <!-- Dependencies:     bench/activity/activity_gaps.py -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-10 -->
+<!-- Version:          0.1.10, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gaps of Nurt in the actions of agents

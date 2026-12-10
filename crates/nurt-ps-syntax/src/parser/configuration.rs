@@ -6,7 +6,7 @@
 // Responsibility:   The `configuration Name { … }` statement of desired state configuration.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `configuration Name { … }`: the body is a script block; the resource

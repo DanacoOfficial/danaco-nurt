@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the migration and the translation of the bash and PowerShell habit tables.
 // Dependencies:     nurt_bind, nurt_contracts, nurt_correct, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the migration and the translation of the bash and

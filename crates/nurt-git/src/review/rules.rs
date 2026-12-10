@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the changed files of a review.
 // Dependencies:     bstr, nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the changed files of a review.

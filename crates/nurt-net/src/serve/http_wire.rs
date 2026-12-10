@@ -6,7 +6,7 @@
 // Responsibility:   Reading of HTTP/1.1 requests and writing of responses, with limits.
 // Dependencies:     percent_encoding
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of HTTP/1.1 requests and writing of responses, with limits.

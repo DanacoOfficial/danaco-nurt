@@ -6,7 +6,7 @@
 // Responsibility:   Pipelines `find |> filter |> count` and `find |> remove` through the protocol server, on an engine over a virtual file system.
 // Dependencies:     nurt_ffi, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipelines `find |> filter |> count` and `find |> remove` through the

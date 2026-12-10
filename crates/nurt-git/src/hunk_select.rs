@@ -6,7 +6,7 @@
 // Responsibility:   Selection of hunks and rows by identifier, and the index content that results from it.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of hunks and rows by identifier, and the index content that results from it.

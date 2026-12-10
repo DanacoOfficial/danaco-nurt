@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `head`, `tail` and `grep` after a program as the parameters of `run`.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

@@ -7,7 +7,7 @@
 # Responsibility:   Stores the result of every check step under the hash of the git tree that was checked, and answers whether a step already passed for a tree.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Record the result of check steps per git tree.

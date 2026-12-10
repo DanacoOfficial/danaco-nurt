@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `session.mark` command: names a point of the log of the session so that a task can be listed and undone as a unit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `session.mark` command: names a point of the log of the

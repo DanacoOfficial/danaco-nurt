@@ -6,7 +6,7 @@
 // Responsibility:   Ordering of findings, counts, verdict and selection of the findings returned to the caller.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ordering of findings, counts, verdict and selection of the findings

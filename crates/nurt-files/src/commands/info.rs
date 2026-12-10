@@ -6,7 +6,7 @@
 // Responsibility:   The `info` command: `entry` records of paths, including paths that do not exist.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, pdf_extract, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `info` command: `entry` records of paths, including paths that do not

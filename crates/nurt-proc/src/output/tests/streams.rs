@@ -6,7 +6,7 @@
 // Responsibility:   Output of real processes: the `proc_fixture` program writes, the tests pass its pipes to the spool as process control does.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Output of real processes: the `proc_fixture` program writes, the tests

@@ -6,7 +6,7 @@
 // Responsibility:   Interface dictionary of the site in Polish, a translation of the English dictionary with the same structure.
 // Dependencies:     website.src.i18n.ui.en
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { UiStrings } from './en';

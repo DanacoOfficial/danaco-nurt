@@ -6,7 +6,7 @@
 // Responsibility:   Process control calls of the operating system.
 // Dependencies:     nurt_contracts, target, unix, windows
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process control calls of the operating system.

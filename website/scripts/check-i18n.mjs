@@ -6,7 +6,7 @@
 // Responsibility:   Checks that the Polish pages are a translation of the English pages: the same set of files, the same front matter fields that must agree, the same structure (headings, code blocks, components) and the right language prefix in internal links.
 // Dependencies:     node:fs, yaml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';

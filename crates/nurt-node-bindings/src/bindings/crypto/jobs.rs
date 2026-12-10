@@ -6,7 +6,7 @@
 // Responsibility:   The native jobs of the crypto binding: key derivation, key generation, Diffie-Hellman, primes and the jobs of crypto.subtle.
 // Dependencies:     nurt_js, num-bigint, scrypt, rsa, p256, p384, p521, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native jobs.

@@ -6,7 +6,7 @@
 // Responsibility:   Rail of the wizard: the lockup, the steps on one band, the sentence about the setup log, the version line and the trace.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rail of the wizard.

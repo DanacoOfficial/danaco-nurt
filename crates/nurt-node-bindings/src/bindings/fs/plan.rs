@@ -6,7 +6,7 @@
 // Responsibility:   Execution of file system changes through nurt-fs, with or without the Nurt log.
 // Dependencies:     std, nurt_contracts, nurt_fs, crate::bindings::fs::{errmap, fdio}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the changes that `fs` makes.

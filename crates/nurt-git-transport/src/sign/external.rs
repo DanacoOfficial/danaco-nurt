@@ -6,7 +6,7 @@
 // Responsibility:   SSH and X.509 signatures made by the programs that the Git configuration names.
 // Dependencies:     nurt_contracts, openpgp, sshsig
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-06
+// Version:          0.1.10, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH and X.509 signatures made by the programs that the Git configuration

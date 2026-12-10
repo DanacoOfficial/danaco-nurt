@@ -6,7 +6,7 @@
 // Responsibility:   The guards that the permission model puts on the bindings of files, child processes, workers, addons and WASI.
 // Dependencies:     nurt_js, crate::bindings::permission
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The guards of the permission model.

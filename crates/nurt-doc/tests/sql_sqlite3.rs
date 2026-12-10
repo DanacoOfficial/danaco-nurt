@@ -6,7 +6,7 @@
 // Responsibility:   Differential tests of `sql` against the `sqlite3` program.
 // Dependencies:     sql_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Differential tests of `sql` against the `sqlite3` program. The program is

@@ -6,7 +6,7 @@
 # Responsibility:   Checks undo and redo of NTFS metadata, streams, links and junctions on Windows.
 # Dependencies:     Windows PowerShell 5.1, nurt.exe under test
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: powershell -NoProfile -File undo.ps1 -Nurt <nurt.exe> -ResultsDirectory <dir> [-Work <dir>]

@@ -6,7 +6,7 @@
 // Responsibility:   Builds the downloads of the site before the site build: packs the directories named in config/downloads.json (the identity files of branding/ and the training packages of website/training) into ZIP archives in public/downloads, and writes public/downloads/manifest.json with the size, the number of files and the SHA-256 sum of every download. The archives are reproducible: the entries are sorted and carry the date of the configuration.
 // Dependencies:     fflate (MIT), node:fs, node:path, node:crypto, website.config.downloads
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { createHash } from 'node:crypto';

@@ -6,7 +6,7 @@
 // Responsibility:   Listing of a function the way `declare -f` and `type` of bash print it.
 // Dependencies:     ast, ansic
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Listing of a function the way `declare -f` and `type` of bash print it.

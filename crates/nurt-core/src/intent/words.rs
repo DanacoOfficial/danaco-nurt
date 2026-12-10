@@ -6,7 +6,7 @@
 // Responsibility:   The tables of the dictionary of intents: the stems of the words of both languages and the words that the rules skip.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tables of the dictionary of intents.

@@ -6,7 +6,7 @@
 // Responsibility:   The SecureContext class of internalBinding('crypto'): the script-facing side of the TLS context state.
 // Dependencies:     nurt_js, crate::tls::context, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `SecureContext` class.

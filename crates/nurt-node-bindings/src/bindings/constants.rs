@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('constants') binding: os, fs, trace and internal constants of the platform.
 // Dependencies:     nurt_js, libc, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `constants` binding.

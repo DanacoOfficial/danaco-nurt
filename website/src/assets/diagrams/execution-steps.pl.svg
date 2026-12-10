@@ -6,7 +6,7 @@
 <!-- Responsibility:   Diagram "Kroki wykonania programu" in the language pl, written by website/scripts/build-diagrams.mjs; edit the script, not this file. -->
 <!-- Dependencies:     none. -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-09 -->
+<!-- Version:          0.1.10, 2026-12-09 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 <svg xmlns="http://www.w3.org/2000/svg" class="diagram__svg" viewBox="0 0 400 717" role="img" aria-labelledby="dg-execution-steps-t dg-execution-steps-d">
 <title id="dg-execution-steps-t">Kroki wykonania programu</title>

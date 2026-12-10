@@ -6,7 +6,7 @@
 // Responsibility:   Strips TypeScript types from source text with the output of Node.js 26.
 // Dependencies:     swc_ts_fast_strip, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Type stripping of one source text.

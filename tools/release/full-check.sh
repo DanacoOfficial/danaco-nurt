@@ -7,7 +7,7 @@
 # Responsibility:   Runs the full check of a release branch: one call of the program danaco-git-test with the scope release.
 # Dependencies:     tools/verify/verify.py, danaco-git-test, tests/run-all.sh
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 set -euo pipefail

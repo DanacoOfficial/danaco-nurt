@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of primitive values: creation, reading, type checks, coercion, errors and exceptions.
 // Dependencies:     std, nurt_js, crate::env, crate::types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Primitive values, type checks, coercion, errors and exceptions.

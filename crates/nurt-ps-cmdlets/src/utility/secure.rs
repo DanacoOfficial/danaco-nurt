@@ -6,7 +6,7 @@
 // Responsibility:   SecureString objects, ConvertTo-SecureString, ConvertFrom-SecureString and the execution policy cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `SecureString` objects, `ConvertTo-SecureString`,

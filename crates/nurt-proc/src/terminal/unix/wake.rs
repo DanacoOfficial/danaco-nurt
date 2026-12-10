@@ -6,7 +6,7 @@
 // Responsibility:   Wakes the pumps of attached programs when a child changes state or a command changes a job.
 // Dependencies:     libc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wakes the pumps of attached programs when a child changes state or a

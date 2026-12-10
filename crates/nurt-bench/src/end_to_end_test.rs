@@ -6,7 +6,7 @@
 // Responsibility:   Complete series without network.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-29
+// Version:          0.1.10, 2026-11-29
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Complete series without network: 20 tasks under the bash condition and

@@ -6,7 +6,7 @@
 // Responsibility:   Stages verify, extract and copy of an installation: the payload is checked, extracted and placed, and replaced files keep a backup.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File stages of an installation.

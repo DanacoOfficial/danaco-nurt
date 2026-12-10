@@ -6,7 +6,7 @@
 // Responsibility:   Listing of the source files of a directory tree.
 // Dependencies:     globset, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Listing of the source files of a directory tree.

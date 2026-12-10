@@ -6,7 +6,7 @@
 // Responsibility:   Reading the working tree: comparison with index entries, the form in which files are stored and the list of untracked files.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading the working tree: comparison with index entries, the form in

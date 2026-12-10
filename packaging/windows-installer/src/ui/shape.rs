@@ -6,7 +6,7 @@
 // Responsibility:   Shapes of the design: the cut at the slope 3 : 4, the chevron, the tick and the shield, drawn as polygons and strokes.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shapes of the design.

@@ -6,7 +6,7 @@
 // Responsibility:   Rules for the commands of cmd that copy, move, delete, rename and read files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules for the commands of `cmd` that copy, move, delete, rename and read

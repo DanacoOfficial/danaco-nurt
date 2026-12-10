@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('messaging') binding: structuredClone, DOMException access, MessageChannel, MessagePort and BroadcastChannel.
 // Dependencies:     nurt_js, crate::bindings::builtins, crate::bindings::serdes, crate::environment, crate::errors, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `messaging` binding.

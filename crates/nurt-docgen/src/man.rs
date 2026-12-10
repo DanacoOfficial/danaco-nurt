@@ -6,7 +6,7 @@
 // Responsibility:   Manual page (roff, `man` macros) renderer for the Markdown tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Manual page (roff, `man` macros) renderer for the Markdown tree.

@@ -6,7 +6,7 @@
 // Responsibility:   The PowerShell correction corpus and the consistency of the PowerShell translation table with the command catalog.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell correction corpus and the consistency of the PowerShell

@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the `nurt` executable: the call parameters on the command line and on a stage, and the hidden subcommand `elevated-exec`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the `nurt` executable: the call parameters on

@@ -7,7 +7,7 @@
 # Responsibility:   Finds the crates that a change touches and the crates that depend on them, and the check steps that the change needs.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-09
+# Version:          0.1.10, 2026-12-09
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Find the scope of a change: the touched crates and the crates that depend on them.

@@ -6,7 +6,7 @@
 // Responsibility:   Marks of a session and the net changes of its files, computed from the log entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Marks of a session and the net changes of its files.

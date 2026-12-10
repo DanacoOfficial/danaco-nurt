@@ -6,7 +6,7 @@
 // Responsibility:   Paths, content hashes, entity tags and file system errors of the file system contract.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths, content hashes, entity tags and file system errors of the file

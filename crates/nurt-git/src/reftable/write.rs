@@ -6,7 +6,7 @@
 // Responsibility:   Writing of one reftable file from reference records and log records.
 // Dependencies:     crc32fast, flate2, crate::reftable
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writing of one reftable file.

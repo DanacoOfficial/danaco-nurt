@@ -6,7 +6,7 @@
 // Responsibility:   `test.run repetitions` through the public stage list, with the test program replaying another report on each call.
 // Dependencies:     analyze_support, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `test.run repetitions` through the public stage list, with the test

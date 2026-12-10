@@ -6,7 +6,7 @@
 // Responsibility:   Rewriting of the links of an imported documentation file: links between documents become pages of the site, other repository links become links to the repository.
 // Dependencies:     website.config.site
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { repository } from '../../../config/site';

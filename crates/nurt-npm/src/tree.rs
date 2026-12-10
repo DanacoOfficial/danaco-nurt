@@ -6,7 +6,7 @@
 // Responsibility:   The tree of installed packages, its resolution with hoisting and package-lock.json version 3.
 // Dependencies:     serde_json, crate::manifest, crate::registry, crate::semver, crate::spec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The tree of packages.

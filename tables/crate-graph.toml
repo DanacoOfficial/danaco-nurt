@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of tables/crate-graph.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Allowed dependencies between the crates of the workspace.
@@ -196,6 +196,7 @@ deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog"]
 [crate.nurt-text]
 layer = "library"
 area = "files"
+shared = true
 summary = "Encodings, line endings, search, differences, patches and hashes."
 deps = ["nurt-contracts", "nurt-types"]
 
@@ -203,7 +204,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "structured"
 summary = "Structured formats with preserved layout, SQLite and queries."
-deps = ["nurt-contracts", "nurt-types", "jaq-json"]
+deps = ["nurt-contracts", "nurt-types", "jaq-json", "nurt-text"]
 
 [crate.nurt-code]
 layer = "library"
@@ -239,6 +240,7 @@ deps = ["nurt-interp-host"]
 [crate.nurt-cmd]
 layer = "library"
 area = "process"
+shared = true
 summary = "Interpreter of the cmd batch language."
 deps = ["nurt-interp-host"]
 

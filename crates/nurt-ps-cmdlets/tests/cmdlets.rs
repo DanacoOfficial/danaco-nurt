@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of the utility, provider and management cmdlets on objects and on the programs they build.
 // Dependencies:     nurt_ps_cmdlets, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of the cmdlets, checked against the documentation of

@@ -6,7 +6,7 @@
 // Responsibility:   Model of the imported documentation: the entries, the sections in order, the entries of a section, the neighbours of a page and the command groups.
 // Dependencies:     astro:content, website.config.docs, website.src.lib.docs.urls
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { getCollection, type CollectionEntry } from 'astro:content';

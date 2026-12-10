@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `trash.purge` command: releases log entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `trash.purge` command: releases log entries and the

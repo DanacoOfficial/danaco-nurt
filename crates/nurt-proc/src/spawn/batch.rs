@@ -6,7 +6,7 @@
 // Responsibility:   Runs over record streams: arguments split into batches and run one after another or several at a time, with results in batch order.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runs over record streams: arguments split into batches and run one after

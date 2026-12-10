@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('tls_wrap') binding: the TLSWrap stream that runs TLS over another stream with the rustls engine.
 // Dependencies:     nurt_js, crate::environment, crate::tls::engine, crate::bindings::stream_wrap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `tls_wrap` binding.

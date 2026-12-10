@@ -1618,7 +1618,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-setup"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "eframe",
  "serde",

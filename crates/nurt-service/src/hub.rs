@@ -6,7 +6,7 @@
 // Responsibility:   Connections of the control channel and delivery of module events.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connections of the control channel and delivery of module events.

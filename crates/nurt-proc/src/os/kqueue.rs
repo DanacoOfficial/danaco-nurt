@@ -6,7 +6,7 @@
 // Responsibility:   Waits for the end of a child process of macOS with a kernel event instead of a poll.
 // Dependencies:     libc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waits for the end of a child process of macOS with a kernel event instead

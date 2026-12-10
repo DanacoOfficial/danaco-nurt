@@ -6,7 +6,7 @@
 // Responsibility:   Approval by the rule of the zones: the critical commands and elevated rights, and the changes that need none.
 // Dependencies:     nurt_contracts, nurt_exec, nurt_plan, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Approval by the rule of the zones.

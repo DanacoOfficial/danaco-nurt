@@ -6,7 +6,7 @@
 // Responsibility:   Measures the contrast of every visible text of the given pages against its ground, in the light and in the dark theme, and lists the texts below the level AA of WCAG (4.5 : 1, and 3 : 1 for large text). A ground that is an image or a gradient is not measured; the solid colours behind the text are. The variable REVIEW_WIDTH sets the width of the window (1440 by default); where the header shows the menu button, the menu is opened before the measurement.
 // Dependencies:     puppeteer-core supplied by the environment (not a dependency of the package)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const puppeteer = require('puppeteer-core');

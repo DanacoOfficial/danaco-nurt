@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('permission') binding: the permission model of Node.js (--permission) and the guards of the bindings that it restricts.
 // Dependencies:     nurt_js, crate::environment, crate::bindings::permission_guard
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `permission` binding.

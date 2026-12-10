@@ -6,7 +6,7 @@
 // Responsibility:   Progress of a project check: the step that runs and the program of a step that runs as a job.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Progress of a project check: the step that runs and the program of a step

@@ -6,7 +6,7 @@
 // Responsibility:   Recursive-descent parser of PowerShell source text.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recursive-descent parser of PowerShell source text.

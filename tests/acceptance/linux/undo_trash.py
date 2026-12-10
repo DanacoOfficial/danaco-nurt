@@ -7,7 +7,7 @@
 # Responsibility:   Checks that the limits and the volumes of the trash never make a change irreversible without a warning.
 # Dependencies:     python3, the nurt executable under test, undo.py of the same directory
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 #
 # Usage: python3 -I undo_trash.py NURT [--results DIR] [--directory DIR] [--only TEXT]

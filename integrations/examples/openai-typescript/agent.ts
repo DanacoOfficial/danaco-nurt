@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/openai-typescript/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Agent loop with the OpenAI Responses API, the strict nurt tool and function calling.

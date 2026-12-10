@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('timers') binding: the timer handle and the immediate queue.
 // Dependencies:     nurt_js, crate::environment, crate::loop_api, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `timers` binding.

@@ -6,7 +6,7 @@
 // Responsibility:   Programs and volumes that the session skips because they did not answer.
 // Dependencies:     nurt_contracts, nurt_space, nurt_testkit, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs and volumes that the session skips because they did not answer.

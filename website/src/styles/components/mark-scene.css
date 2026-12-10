@@ -6,7 +6,7 @@
 /* Responsibility:   The stage of the three-dimensional mark. The stage is transparent, so the mark stands on the ground of the page in either theme; the canvas reaches beyond the stage so that the stream of particles is not cut at an edge, and a soft shadow lies under the mark. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.9, 2026-12-08 */
+/* Version:          0.1.10, 2026-12-08 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 .mark-scene {

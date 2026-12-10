@@ -6,7 +6,7 @@
 // Responsibility:   The commands that need an approval whatever their targets.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands that need an approval whatever their targets.

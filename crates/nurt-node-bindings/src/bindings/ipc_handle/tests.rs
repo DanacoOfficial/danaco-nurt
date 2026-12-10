@@ -6,7 +6,7 @@
 // Responsibility:   Test of the descriptors that travel with a message over a Unix socket.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A listening socket sent with a message reaches the other end as a new

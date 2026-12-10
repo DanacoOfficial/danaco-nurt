@@ -6,7 +6,7 @@
 // Responsibility:   Build script of the help crate.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the help crate.

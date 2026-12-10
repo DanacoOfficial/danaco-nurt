@@ -6,7 +6,7 @@
 // Responsibility:   Protocol scenarios of `tests/language/lsp/scenarios` and the end of sessions.
 // Dependencies:     lsp_server, lsp_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Protocol scenarios of `tests/language/lsp/scenarios` and the end of sessions.

@@ -70,7 +70,7 @@ nurt-catalog = { workspace = true }
 nurt-contracts = { workspace = true }
 # Declared apart from the workspace entry: a member cannot switch off the default
 # features of an inherited dependency, and the variants above choose the groups.
-nurt-core = { path = "../nurt-core", version = "0.1.9", default-features = false }
+nurt-core = { path = "../nurt-core", version = "0.1.10", default-features = false }
 serde = { workspace = true }
 serde_json = { workspace = true }
 serde_json_canonicalizer = { workspace = true, optional = true }

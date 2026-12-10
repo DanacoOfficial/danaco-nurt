@@ -6,7 +6,7 @@
 // Responsibility:   Credentials in the Secret Service of the desktop session, stored with the attributes used by `git-credential-libsecret`.
 // Dependencies:     zbus
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Credentials in the Secret Service of the desktop session, stored with the

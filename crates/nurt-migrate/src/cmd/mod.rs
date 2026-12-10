@@ -6,7 +6,7 @@
 // Responsibility:   Translation of one statement of a batch file into a program, with the parser of nurt-cmd.
 // Dependencies:     nurt_cmd, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of one statement of a batch file into a program.

@@ -6,7 +6,7 @@
 // Responsibility:   Writers of the files of a watched directory on Windows, found with a trace of the events (ETW).
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writers of the files of a watched directory on Windows, found with a trace

@@ -6,7 +6,7 @@
 // Responsibility:   ASCII (OpenStep) property lists: node tree and changes of byte ranges.
 // Dependencies:     nurt_contracts, parse
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ASCII (OpenStep) property lists: node tree and changes of byte ranges.

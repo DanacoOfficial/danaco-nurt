@@ -6,7 +6,7 @@
 // Responsibility:   Comparing a checkpoint with another checkpoint, a revision or the working tree.
 // Dependencies:     gix, gix_imara_diff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparing a checkpoint with another checkpoint, a revision or the

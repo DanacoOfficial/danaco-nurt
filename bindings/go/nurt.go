@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/nurt.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -19,7 +19,7 @@ import (
 
 // Version is the version of this module. It equals the version of the nurt
 // release the module is published with.
-const Version = "0.1.9"
+const Version = "0.1.10"
 
 // Backend selects how the client reaches Danaco Nurt.
 type Backend string

@@ -6,7 +6,7 @@
 // Responsibility:   Computation and application of the edits of a rename: candidates, text positions, leftovers and the applier with its verification.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;

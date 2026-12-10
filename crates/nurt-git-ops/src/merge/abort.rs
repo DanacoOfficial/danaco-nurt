@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of the state before a stopped merge, with the rules of `git reset --merge` that `git merge --abort` uses.
 // Dependencies:     bstr, gix_hash, gix_index, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoration of the state before a stopped merge, with the rules of

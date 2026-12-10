@@ -6,7 +6,7 @@
 // Responsibility:   Process group measurement through `/proc` and memory limits through a delegated cgroup v2.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process group measurement through `/proc` and memory limits through a

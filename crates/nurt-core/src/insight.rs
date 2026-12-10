@@ -6,7 +6,7 @@
 // Responsibility:   Conclusions that join the failure of a call with the facts of its session, each with the next program.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conclusions from the facts of a session.

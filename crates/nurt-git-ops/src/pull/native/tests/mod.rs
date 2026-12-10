@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the fetch and rebase adapters against repositories in temporary directories; the remote of the fetch is a second local repository.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the fetch and rebase adapters against repositories in temporary

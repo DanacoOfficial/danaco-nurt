@@ -6,7 +6,7 @@
 // Responsibility:   Working tree update engine: plans changes of the working tree and the index and applies them through a mutation transaction.
 // Dependencies:     context, error, exec, nurt_contracts, oneway, paths, plan, refs, twoway
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree update engine: plans changes of the working tree and the

@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of desired state configuration: Start-DscConfiguration, Test-DscConfiguration, Get-DscConfiguration, Get-DscResource and Invoke-DscResource.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets that apply, test and read a configuration and that call a

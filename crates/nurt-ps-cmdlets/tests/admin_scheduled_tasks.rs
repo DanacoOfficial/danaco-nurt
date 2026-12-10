@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the ScheduledTasks cmdlets: the Nurt programs they build and the objects they return.
 // Dependencies:     nurt_ps_cmdlets, nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `ScheduledTasks` cmdlets.

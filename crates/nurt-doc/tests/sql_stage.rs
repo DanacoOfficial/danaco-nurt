@@ -6,7 +6,7 @@
 // Responsibility:   The `sql` stage as a catalog command: the descriptor, the static check of the arguments and the effect step called without a planned state.
 // Dependencies:     nurt_contracts, nurt_testkit, sql_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `sql` stage as a catalog command: the descriptor, the static check of

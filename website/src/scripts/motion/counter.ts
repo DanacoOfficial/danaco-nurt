@@ -6,7 +6,7 @@
 // Responsibility:   Counts the numbers of the statistic cards up from zero when a card enters the view. Every integer in the text is counted, its grouping separator is kept, and the final text is always the value written by the page.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const duration = 1400;

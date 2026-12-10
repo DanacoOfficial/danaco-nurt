@@ -6,7 +6,7 @@
 // Responsibility:   Value model of the JSON corpus edit runs: paths of all values and the expected value after a set, a removal or an addition.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-09
+// Version:          0.1.10, 2026-12-09
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Value model of the JSON corpus edit runs: the paths of all values of a

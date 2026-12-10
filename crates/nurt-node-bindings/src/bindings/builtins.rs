@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('builtins') binding: the loader of the built-in modules, the per-context scripts and the symbol tables.
 // Dependencies:     nurt_js, nurt_node_lib, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `builtins` binding.

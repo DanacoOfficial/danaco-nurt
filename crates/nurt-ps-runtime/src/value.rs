@@ -6,7 +6,7 @@
 // Responsibility:   Values of the PowerShell interpreter.
 // Dependencies:     nurt_ps_syntax, indexmap, num_bigint, parking_lot, rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values of the PowerShell interpreter.

@@ -7,7 +7,7 @@
 # Responsibility:   Lists the gaps of Nurt that the actions of agents in the transcripts show: the activities that agents do with a shell or an external program, with the command of Nurt that takes each over.
 # Dependencies:     bench/activity/activity_map.py
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-10
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """List the gaps of Nurt that the transcripts of sessions show.
@@ -53,7 +53,7 @@ EXTRA_NAMES = {
 
 # The activities that the decision of the topic 18 names. Each has a name, the pattern that
 # finds it in the text of a shell command, the command of Nurt that takes it over and the
-# state in 0.1.9: `exists` (the command exists, the agent does not choose it or needs a
+# state in 0.1.10: `exists` (the command exists, the agent does not choose it or needs a
 # pipe of programs) or `gap` (the replacement is missing or gives no summary).
 ACTIVITIES = (
     ("in-place edit with sed or perl", r"\bsed\s+(?:-[A-Za-z]*i|--in-place)|\bperl\s+-[A-Za-z]*i", "replace, edit", "exists"),
@@ -288,7 +288,7 @@ DOCUMENT_HEAD = """<!-- Copyright (c) 2026 Danaco Official | Danaco Holding Grou
 <!-- Responsibility:   List of the gaps of Nurt that the actions of agents show, each with the command of Nurt that takes it over. -->
 <!-- Dependencies:     bench/activity/activity_gaps.py -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, {date} -->
+<!-- Version:          0.1.10, {date} -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gaps of Nurt in the actions of agents

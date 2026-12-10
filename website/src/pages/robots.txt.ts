@@ -6,7 +6,7 @@
 // Responsibility:   The robots file of the site: the rules from the SEO configuration and the address of the sitemap index.
 // Dependencies:     website.config.site, website.config.seo, website.src.lib.urls
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { APIRoute } from 'astro';

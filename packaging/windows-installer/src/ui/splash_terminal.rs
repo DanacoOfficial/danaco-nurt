@@ -6,7 +6,7 @@
 // Responsibility:   Terminal of the splash: the frame, the typed rows `nurt> setup {version}` and `nurt> undo`, and the cursor.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Terminal of the splash.

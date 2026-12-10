@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles of the clock, the host and the process host, shared by the tests of `host`, `environment`, `accounts` and `open_files`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles of the clock, the host and the process host, shared by the

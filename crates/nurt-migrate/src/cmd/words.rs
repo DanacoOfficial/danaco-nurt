@@ -6,7 +6,7 @@
 // Responsibility:   Words, switches and paths of the arguments of a batch command, and the quoting of program text.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Words, switches and paths of the arguments of a batch command, and the
