@@ -63,6 +63,7 @@ pub(crate) enum JobState {
 }
 
 impl JobState {
+    /// Returns the name of the state of the job.
     fn name(self) -> &'static str {
         match self {
             JobState::Running => "Running",
@@ -104,6 +105,7 @@ pub(crate) struct JobTable {
 }
 
 impl JobTable {
+    /// Allocates the next identifier of the job.
     fn allocate(&mut self) -> i32 {
         self.next_id += 1;
         self.next_id
@@ -111,6 +113,7 @@ impl JobTable {
 }
 
 impl std::fmt::Debug for Job {
+    /// Writes the debug form of the job to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Job")
             .field("id", &self.id)
@@ -126,14 +129,17 @@ pub(crate) struct JobInstance {
 }
 
 impl NetInstance for JobInstance {
+    /// Returns the type of the job object.
     fn ps_type(&self) -> TypeRef {
         self.job.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -161,6 +167,7 @@ impl NetInstance for JobInstance {
         })
     }
 
+    /// Invokes the method of the job object.
     fn invoke_method(
         &self,
         _name: &str,
@@ -170,6 +177,7 @@ impl NetInstance for JobInstance {
         Ok(None)
     }
 
+    /// Returns the members of the job object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("Command", "string Command {get;}"),
@@ -185,6 +193,7 @@ impl NetInstance for JobInstance {
         ]
     }
 
+    /// Returns the text of the job object.
     fn to_text(&self, _cx: &mut dyn CallContext) -> String {
         self.job.name.clone()
     }
@@ -197,35 +206,43 @@ struct ForwardHost {
 }
 
 impl PsHost for ForwardHost {
+    /// Returns the name of the host of the job.
     fn name(&self) -> &str {
         "ConsoleHost"
     }
 
+    /// Records the text written to the stream.
     fn write(&mut self, stream: HostStream, text: &str) {
         self.log.lock().push((stream, text.to_owned()));
     }
 
+    /// Returns none because the job host has no input.
     fn read_line(&mut self, _prompt: Option<&str>) -> Option<String> {
         None
     }
 
+    /// Returns none because the job host has no input.
     fn read_line_secure(&mut self, _prompt: Option<&str>) -> Option<String> {
         None
     }
 
+    /// Returns the width of the host.
     fn width(&self) -> usize {
         self.width
     }
 
+    /// Returns false because the job host is not interactive.
     fn is_interactive(&self) -> bool {
         false
     }
 
+    /// Returns false because the job host does not support ANSI sequences.
     fn supports_ansi(&self) -> bool {
         false
     }
 }
 
+/// Returns the text as a single quoted literal.
 fn single_quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "''"))
 }
@@ -346,6 +363,7 @@ impl Interp {
         Value::Instance(Arc::new(JobInstance { job }))
     }
 
+    /// Registers the job of the kind with the name.
     fn register_job(
         &mut self,
         kind: &'static str,
@@ -632,6 +650,7 @@ impl Interp {
     }
 }
 
+/// Finishes the job with the outcome and the log.
 fn finish_job(job: &Arc<Job>, outcome: R<Vec<Value>>, log: &Arc<Mutex<Vec<(HostStream, String)>>>) {
     let mut result = job.result.lock();
     result.messages.extend(log.lock().drain(..));
@@ -715,6 +734,7 @@ pub(crate) fn is_block(value: &ScriptBlockValue) -> bool {
 mod tests {
     use super::encode_command;
 
+    /// Covers the case: encoded command is utf16 base64.
     #[test]
     fn encoded_command_is_utf16_base64() {
         assert_eq!(encode_command("a"), "YQA=");

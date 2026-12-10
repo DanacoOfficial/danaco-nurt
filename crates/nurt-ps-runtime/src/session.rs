@@ -119,10 +119,12 @@ impl BufferHost {
 }
 
 impl PsHost for BufferHost {
+    /// Returns the name of the host.
     fn name(&self) -> &str {
         "ConsoleHost"
     }
 
+    /// Writes the text to the stream of the host.
     fn write(&mut self, stream: HostStream, text: &str) {
         match stream {
             HostStream::Output | HostStream::Information => self.output.lock().push_str(text),
@@ -130,6 +132,7 @@ impl PsHost for BufferHost {
         }
     }
 
+    /// Returns the next line of the input.
     fn read_line(&mut self, _prompt: Option<&str>) -> Option<String> {
         let mut input = self.input.lock();
         if input.is_empty() {
@@ -139,18 +142,22 @@ impl PsHost for BufferHost {
         }
     }
 
+    /// Returns the next line of the input as a secure line.
     fn read_line_secure(&mut self, prompt: Option<&str>) -> Option<String> {
         self.read_line(prompt)
     }
 
+    /// Returns the width of the host.
     fn width(&self) -> usize {
         120
     }
 
+    /// Returns false because the host is not interactive.
     fn is_interactive(&self) -> bool {
         false
     }
 
+    /// Returns false because the host does not support ANSI sequences.
     fn supports_ansi(&self) -> bool {
         false
     }
@@ -161,6 +168,7 @@ impl PsHost for BufferHost {
 struct DisplaySink;
 
 impl Sink for DisplaySink {
+    /// Displays the emitted value.
     fn emit(&mut self, ip: &mut Interp, value: Value) -> R<()> {
         ip.display_object(value);
         Ok(())
@@ -173,6 +181,7 @@ pub struct Session {
     terminating: bool,
 }
 
+/// Builds the table of the version of the language.
 fn make_version_table(platform: Platform) -> Value {
     let table = PsHashtable::new(true);
     table.insert(Value::from("PSVersion"), Value::from("7.5.0"));
@@ -206,6 +215,7 @@ fn make_version_table(platform: Platform) -> Value {
     Value::Hashtable(table)
 }
 
+/// Builds the object of the host.
 fn make_host_object(name: &str) -> Value {
     let host = PsObject::custom();
     host.set_note("Name", Value::from(name));
@@ -228,6 +238,7 @@ fn make_host_object(name: &str) -> Value {
 }
 
 impl Interp {
+    /// Creates the interpreter of the session.
     pub(crate) fn new_interp(
         shared: Arc<Shared>,
         host: Box<dyn PsHost>,
@@ -277,6 +288,7 @@ impl Interp {
         interp
     }
 
+    /// Initializes the variables of the session.
     fn init_variables(&mut self) {
         self.init_variables_psversiontable();
         self.init_variables_profile();
@@ -411,6 +423,7 @@ impl Interp {
         }
     }
 
+    /// Returns the path of the profile.
     fn profile_path(&self) -> String {
         let home = self.home_dir();
         let relative = if self.shared.platform == Platform::Windows {
@@ -543,6 +556,7 @@ impl Session {
         }
     }
 
+    /// Runs the work on a thread with a big stack.
     fn on_big_stack<T, F>(&mut self, work: F) -> T
     where
         T: Send,
@@ -613,6 +627,7 @@ impl Session {
         self.run_script(&parsed, args)
     }
 
+    /// Finishes the run and returns the values or the error.
     fn finish(&mut self, result: R<Vec<Value>>) -> Result<Vec<Value>, RuntimeError> {
         match result {
             Ok(values) => Ok(values),

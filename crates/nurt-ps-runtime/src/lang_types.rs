@@ -306,6 +306,7 @@ impl LanguageTypes {
         *self.registry.write() = Some(registry);
     }
 
+    /// Builds the type of the name and the kind.
     fn make(
         &self,
         name: &str,
@@ -348,10 +349,12 @@ const PRIMS: &[Prim] = &[
 ];
 
 impl TypeProvider for LanguageTypes {
+    /// Returns the name of the type resolver.
     fn name(&self) -> &str {
         "nurt-ps-runtime"
     }
 
+    /// Resolves the type with the full name and the arguments.
     fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
         if !arguments.is_empty() {
             return None;
@@ -477,6 +480,7 @@ impl TypeProvider for LanguageTypes {
         None
     }
 
+    /// Returns the names of the types of the resolver.
     fn type_names(&self) -> Vec<String> {
         let mut names: Vec<String> = PRIMS.iter().map(|p| p.full_name().to_owned()).collect();
         names.extend(
@@ -540,6 +544,7 @@ pub(crate) fn error_record_type_direct() -> TypeRef {
     })
 }
 
+/// Builds the error for the method without the matching overload.
 fn no_overload(name: &str, argc: usize) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.MethodException",
@@ -549,6 +554,7 @@ fn no_overload(name: &str, argc: usize) -> RuntimeError {
     .with_category(ErrorCategory::NotSpecified)
 }
 
+/// Builds the error for the failed call of the method.
 fn call_error(name: &str, argc: usize, message: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.MethodInvocationException",
@@ -558,6 +564,7 @@ fn call_error(name: &str, argc: usize, message: &str) -> RuntimeError {
     .with_category(ErrorCategory::NotSpecified)
 }
 
+/// Returns the text of the argument at the index.
 fn arg_text(
     args: &[Value],
     index: usize,
@@ -569,6 +576,7 @@ fn arg_text(
     }
 }
 
+/// Returns the integer of the argument at the index.
 fn arg_long(args: &[Value], index: usize, cx: &mut dyn CallContext) -> Result<i64, RuntimeError> {
     match args.get(index) {
         Some(value) => match cx.convert_to(value, "long")? {
@@ -579,6 +587,7 @@ fn arg_long(args: &[Value], index: usize, cx: &mut dyn CallContext) -> Result<i6
     }
 }
 
+/// Returns the floating point number of the argument at the index.
 fn arg_double(args: &[Value], index: usize, cx: &mut dyn CallContext) -> Result<f64, RuntimeError> {
     match args.get(index) {
         Some(value) => match cx.convert_to(value, "double")? {
@@ -589,6 +598,7 @@ fn arg_double(args: &[Value], index: usize, cx: &mut dyn CallContext) -> Result<
     }
 }
 
+/// Returns the characters of the value.
 fn char_list(value: &Value, cx: &mut dyn CallContext) -> Vec<char> {
     match value {
         Value::Char(c) => vec![char::from_u32(u32::from(*c)).unwrap_or('\u{FFFD}')],
@@ -603,14 +613,17 @@ fn char_list(value: &Value, cx: &mut dyn CallContext) -> Vec<char> {
     }
 }
 
+/// Builds a string value from the text.
 fn s(text: String) -> Value {
     Value::String(Arc::from(text))
 }
 
+/// Joins the characters into a string.
 fn chars_to_string(chars: &[char]) -> String {
     chars.iter().collect()
 }
 
+/// Finds the needle in the haystack from the start position.
 fn find_sub(haystack: &[char], needle: &[char], start: usize) -> Option<usize> {
     if needle.is_empty() {
         return if start <= haystack.len() {
@@ -626,6 +639,7 @@ fn find_sub(haystack: &[char], needle: &[char], start: usize) -> Option<usize> {
         .find(|&i| haystack.get(i..i + needle.len()) == Some(needle))
 }
 
+/// Finds the last position of the needle in the haystack.
 fn rfind_sub(haystack: &[char], needle: &[char]) -> Option<usize> {
     if needle.is_empty() {
         return Some(haystack.len());
@@ -664,6 +678,7 @@ pub(crate) fn compare_text(left: &str, right: &str, case_sensitive: bool) -> Ord
     }
 }
 
+/// Invokes the method of the string.
 fn string_method(
     text: &str,
     name: &str,
@@ -936,6 +951,7 @@ fn string_method(
     Ok(Some(result))
 }
 
+/// Returns the string type.
 fn string_type(cx: &mut dyn CallContext) -> Result<TypeRef, RuntimeError> {
     cx.types()
         .resolve("System.String", &[], &[])
@@ -972,6 +988,7 @@ pub(crate) fn number_to_string(value: &Value, format: &str) -> Result<String, Ru
     })
 }
 
+/// Compares the two values numerically.
 fn compare_values(left: &Value, right: &Value) -> Option<Ordering> {
     match (int_of(left), int_of(right)) {
         (Some(a), Some(b)) => Some(a.cmp(&b)),
@@ -983,6 +1000,7 @@ fn compare_values(left: &Value, right: &Value) -> Option<Ordering> {
     }
 }
 
+/// Returns the part of the date with the name.
 fn date_part(date: PsDateTime, name: &str, cx: &mut dyn CallContext) -> Option<Value> {
     let civil = numfmt::civil_from_ticks(date.ticks);
     Some(match name {
@@ -1026,6 +1044,7 @@ fn date_part(date: PsDateTime, name: &str, cx: &mut dyn CallContext) -> Option<V
     })
 }
 
+/// Adds the months to the date.
 fn add_months(date: PsDateTime, months: i64) -> Option<PsDateTime> {
     let civil = numfmt::civil_from_ticks(date.ticks);
     let total = i64::from(civil.year) * 12 + i64::from(civil.month) - 1 + months;
@@ -1044,6 +1063,7 @@ fn add_months(date: PsDateTime, months: i64) -> Option<PsDateTime> {
     Some(PsDateTime::new(ticks, date.kind()))
 }
 
+/// Invokes the method of the date.
 fn date_method(
     date: PsDateTime,
     name: &str,
@@ -1144,6 +1164,7 @@ fn date_method(
     Ok(Some(result))
 }
 
+/// Returns the part of the time span with the name.
 fn span_part(span: PsTimeSpan, name: &str) -> Option<Value> {
     let ticks = i128::from(span.ticks);
     let per_day = i128::from(numfmt::TICKS_PER_DAY);
@@ -1164,6 +1185,7 @@ fn span_part(span: PsTimeSpan, name: &str) -> Option<Value> {
     })
 }
 
+/// Invokes the method of the time span.
 fn span_method(
     span: PsTimeSpan,
     name: &str,
@@ -1221,6 +1243,7 @@ fn span_method(
     Ok(Some(result))
 }
 
+/// Returns the current local date and time.
 fn local_now() -> PsDateTime {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

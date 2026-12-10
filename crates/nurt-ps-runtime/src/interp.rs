@@ -70,6 +70,7 @@ pub(crate) enum Flow {
 pub(crate) type R<T> = Result<T, Flow>;
 
 impl From<RuntimeError> for Flow {
+    /// Converts the runtime error to a flow.
     fn from(error: RuntimeError) -> Self {
         if error.exception_type == EXIT_TYPE {
             return Flow::Exit(error.message.parse::<i32>().unwrap_or(0));
@@ -112,6 +113,7 @@ pub(crate) trait Sink {
 pub(crate) struct Collect(pub(crate) Vec<Value>);
 
 impl Sink for Collect {
+    /// Collects the value emitted by the stage.
     fn emit(&mut self, _ip: &mut Interp, value: Value) -> R<()> {
         self.0.push(value);
         Ok(())
@@ -122,6 +124,7 @@ impl Sink for Collect {
 pub(crate) struct Discard;
 
 impl Sink for Discard {
+    /// Discards the value emitted by the stage.
     fn emit(&mut self, _ip: &mut Interp, _value: Value) -> R<()> {
         Ok(())
     }

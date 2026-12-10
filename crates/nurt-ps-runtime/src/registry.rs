@@ -34,6 +34,7 @@ pub struct CommandRegistry {
 }
 
 impl std::fmt::Debug for CommandRegistry {
+    /// Writes the debug form of the registry to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CommandRegistry")
             .field("cmdlets", &self.cmdlets.len())
@@ -142,20 +143,24 @@ mod tests {
     struct NoopInstance;
 
     impl CmdletInstance for NoopInstance {
+        /// Processes the input, which has no effect.
         fn process(&mut self, _cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
             Ok(())
         }
     }
 
     impl Cmdlet for Noop {
+        /// Returns the description of the cmdlet.
         fn info(&self) -> &CmdletInfo {
             &self.0
         }
+        /// Creates the instance that has no effect.
         fn create(&self) -> Box<dyn CmdletInstance> {
             Box::new(NoopInstance)
         }
     }
 
+    /// Builds the description of the cmdlet.
     fn cmdlet(
         name: &'static str,
         aliases: &'static [&'static str],
@@ -175,6 +180,7 @@ mod tests {
         }))
     }
 
+    /// Covers the case: windows only aliases are skipped elsewhere.
     #[test]
     fn windows_only_aliases_are_skipped_elsewhere() {
         let mut linux = CommandRegistry::new();
@@ -192,6 +198,7 @@ mod tests {
         assert_eq!(windows.alias_target("ls"), Some("Get-ChildItem"));
     }
 
+    /// Covers the case: lookup ignores case and checks module.
     #[test]
     fn lookup_ignores_case_and_checks_module() {
         let mut registry = CommandRegistry::new();

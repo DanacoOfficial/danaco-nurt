@@ -51,6 +51,7 @@ pub(crate) fn normalize_path(path: &Path) -> PathBuf {
     result
 }
 
+/// Builds the error for the variable that is read only.
 fn read_only_error(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.SessionStateUnauthorizedAccessException",
@@ -103,6 +104,7 @@ impl Interp {
         }
     }
 
+    /// Finds the variable in the scopes by the key and the qualifier.
     fn find_in_scopes(&self, key: &str, qualifier: Option<ScopeQualifier>) -> Option<Variable> {
         match qualifier {
             Some(ScopeQualifier::Global | ScopeQualifier::Script | ScopeQualifier::Local)
@@ -370,6 +372,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Assigns the value to the item of the drive.
     fn assign_drive(&mut self, drive: &str, name: &str, value: Value) -> Result<(), RuntimeError> {
         match drive.to_ascii_lowercase().as_str() {
             "env" => {
@@ -717,10 +720,12 @@ pub(crate) fn split_function_name(name: &str) -> (Option<ScopeQualifier>, &str) 
 }
 
 impl SessionAccess for Interp {
+    /// Returns the value of the variable.
     fn get_variable(&self, name: &str) -> Option<Value> {
         self.lookup_var(name)
     }
 
+    /// Sets the value of the variable.
     fn set_variable(
         &mut self,
         name: &str,
@@ -735,18 +740,22 @@ impl SessionAccess for Interp {
         self.declare_var(name, value, options)
     }
 
+    /// Removes the variable and returns whether it existed.
     fn remove_variable(&mut self, name: &str, scope: Option<&str>) -> Result<bool, RuntimeError> {
         self.remove_var(name, scope)
     }
 
+    /// Returns the variables of the scope.
     fn variables(&self, scope: Option<&str>) -> Vec<VariableInfo> {
         self.variable_list(scope)
     }
 
+    /// Returns the current location.
     fn location(&self) -> PsLocation {
         self.location.clone()
     }
 
+    /// Sets the current location.
     fn set_location(&mut self, location: PsLocation) {
         if location.provider == "FileSystem" {
             self.fs_dir = PathBuf::from(&location.path);
@@ -754,16 +763,19 @@ impl SessionAccess for Interp {
         self.location = location;
     }
 
+    /// Returns the location stack with the name.
     fn location_stack(&mut self, name: Option<&str>) -> &mut Vec<PsLocation> {
         self.stacks
             .entry(name.unwrap_or("").to_ascii_lowercase())
             .or_default()
     }
 
+    /// Returns the drives of the session.
     fn drives(&self) -> Vec<DriveInfo> {
         self.drives.clone()
     }
 
+    /// Adds the drive to the session.
     fn add_drive(&mut self, drive: DriveInfo) -> Result<(), RuntimeError> {
         if self
             .drives
@@ -781,6 +793,7 @@ impl SessionAccess for Interp {
         Ok(())
     }
 
+    /// Removes the drive and returns whether it existed.
     fn remove_drive(&mut self, name: &str) -> bool {
         let before = self.drives.len();
         self.drives
@@ -788,11 +801,13 @@ impl SessionAccess for Interp {
         before != self.drives.len()
     }
 
+    /// Returns the target of the alias.
     fn get_alias(&self, name: &str) -> Option<String> {
         self.alias_target(name)
             .or_else(|| self.shared.commands.alias_target(name).map(str::to_owned))
     }
 
+    /// Sets the alias to the target.
     fn set_alias(
         &mut self,
         name: &str,
@@ -805,10 +820,12 @@ impl SessionAccess for Interp {
         Ok(())
     }
 
+    /// Removes the alias and returns whether it existed.
     fn remove_alias(&mut self, name: &str) -> bool {
         self.aliases.shift_remove(&fold_case(name)).is_some()
     }
 
+    /// Returns the aliases of the session.
     fn aliases(&self) -> Vec<(String, String)> {
         let mut list: Vec<(String, String)> = self
             .shared
@@ -823,28 +840,34 @@ impl SessionAccess for Interp {
         list
     }
 
+    /// Returns the function with the name.
     fn get_function(&self, name: &str) -> Option<ScriptBlockRef> {
         self.find_function(name).map(|def| def.block)
     }
 
+    /// Defines the function with the body.
     fn set_function(&mut self, name: &str, body: ScriptBlockRef) {
         let is_filter = body.is_filter;
         self.define_function(name, body, is_filter);
     }
 
+    /// Removes the function and returns whether it existed.
     fn remove_function(&mut self, name: &str) -> bool {
         self.remove_function_named(name)
     }
 
+    /// Returns the commands that match the pattern and the kinds.
     fn find_commands(&self, pattern: &str, kinds: &[CommandKind]) -> Vec<CommandSummary> {
         self.discover_commands(pattern, kinds)
     }
 
+    /// Runs the script text and returns its output.
     fn invoke_text(&mut self, script: &str) -> Result<Vec<Value>, RuntimeError> {
         self.run_text_in_scope(script)
             .map_err(|flow| flow.into_error())
     }
 
+    /// Invokes the command with the arguments.
     fn invoke_command(
         &mut self,
         name: &str,

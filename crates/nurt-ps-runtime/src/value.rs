@@ -91,6 +91,7 @@ pub struct PsDateTime {
 pub struct DateTimeKindOrd(pub DateTimeKind);
 
 impl PartialEq for DateTimeKindOrd {
+    /// Returns true because the values are always equal.
     fn eq(&self, _other: &Self) -> bool {
         true
     }
@@ -103,12 +104,14 @@ impl std::hash::Hash for DateTimeKindOrd {
 }
 
 impl PartialOrd for DateTimeKindOrd {
+    /// Compares the values as equal.
     fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for DateTimeKindOrd {
+    /// Returns the equal ordering.
     fn cmp(&self, _other: &Self) -> std::cmp::Ordering {
         std::cmp::Ordering::Equal
     }
@@ -652,48 +655,56 @@ impl Value {
 }
 
 impl From<&str> for Value {
+    /// Converts the text to a string value.
     fn from(text: &str) -> Self {
         Value::String(Arc::from(text))
     }
 }
 
 impl From<String> for Value {
+    /// Converts the owned text to a string value.
     fn from(text: String) -> Self {
         Value::String(Arc::from(text))
     }
 }
 
 impl From<bool> for Value {
+    /// Converts the boolean to a value.
     fn from(value: bool) -> Self {
         Value::Bool(value)
     }
 }
 
 impl From<i32> for Value {
+    /// Converts the 32-bit integer to a value.
     fn from(value: i32) -> Self {
         Value::Int32(value)
     }
 }
 
 impl From<i64> for Value {
+    /// Converts the 64-bit integer to a value.
     fn from(value: i64) -> Self {
         Value::Int64(value)
     }
 }
 
 impl From<f64> for Value {
+    /// Converts the floating point number to a value.
     fn from(value: f64) -> Self {
         Value::Double(value)
     }
 }
 
 impl From<Vec<Value>> for Value {
+    /// Converts the items to an array value.
     fn from(items: Vec<Value>) -> Self {
         Value::array(items)
     }
 }
 
 impl PartialEq for Value {
+    /// Returns whether the two values are equal.
     fn eq(&self, other: &Self) -> bool {
         match (self, other) {
             (Value::Null, Value::Null) | (Value::AutomationNull, Value::AutomationNull) => true,
@@ -755,12 +766,14 @@ impl fmt::Display for Value {
 mod tests {
     use super::{HashKey, PsDateTime, PsHashtable, Value, fold_case};
 
+    /// Covers the case: folding ignores case.
     #[test]
     fn folding_ignores_case() {
         assert_eq!(fold_case("Path"), fold_case("PATH"));
         assert_ne!(fold_case("Path"), fold_case("Paths"));
     }
 
+    /// Covers the case: hashtable keys ignore case and keep types apart.
     #[test]
     fn hashtable_keys_ignore_case_and_keep_types_apart() {
         let table = PsHashtable::new(false);
@@ -777,6 +790,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unix time round trips.
     #[test]
     fn unix_time_round_trips() {
         let date = PsDateTime::from_unix(1_700_000_000, 500);
@@ -785,6 +799,7 @@ mod tests {
         assert_eq!(before.to_unix(), (-1, 0));
     }
 
+    /// Covers the case: shared arrays are the same value.
     #[test]
     fn shared_arrays_are_the_same_value() {
         let array = Value::array(vec![Value::from(1)]);

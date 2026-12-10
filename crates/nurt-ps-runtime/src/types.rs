@@ -562,6 +562,7 @@ pub struct TypeRegistry {
 }
 
 impl fmt::Debug for TypeRegistry {
+    /// Writes the debug form of the registry to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let providers: Vec<String> = self
             .providers
@@ -578,6 +579,7 @@ impl fmt::Debug for TypeRegistry {
 }
 
 impl Default for TypeRegistry {
+    /// Returns the empty registry of types.
     fn default() -> Self {
         TypeRegistry::new()
     }
@@ -682,6 +684,7 @@ impl TypeRegistry {
         names
     }
 
+    /// Looks up the type by the name, the arguments and the namespaces.
     fn lookup(&self, name: &str, arguments: &[TypeRef], namespaces: &[String]) -> Option<TypeRef> {
         if arguments.is_empty()
             && let Some(found) = self.defined.read().get(&fold_case(name))
@@ -715,6 +718,7 @@ impl TypeRegistry {
     }
 }
 
+/// Builds the cache key of the lookup.
 fn cache_key(name: &str, arguments: &[TypeRef], namespaces: &[String]) -> String {
     let mut key = fold_case(name);
     for argument in arguments {
@@ -739,12 +743,15 @@ mod tests {
     struct Named(&'static str);
 
     impl PsType for Named {
+        /// Returns the full name of the test type.
         fn full_name(&self) -> &str {
             self.0
         }
+        /// Returns the kind of the test type.
         fn kind(&self) -> TypeKind {
             TypeKind::Class
         }
+        /// Returns none because the test type has no base type.
         fn base_type(&self) -> Option<TypeRef> {
             None
         }
@@ -753,9 +760,11 @@ mod tests {
     struct Fixed;
 
     impl TypeProvider for Fixed {
+        /// Returns the name of the test provider.
         fn name(&self) -> &str {
             "fixed"
         }
+        /// Resolves the type with the full name.
         fn resolve(&self, full_name: &str, arguments: &[TypeRef]) -> Option<TypeRef> {
             match (full_name.to_ascii_lowercase().as_str(), arguments.len()) {
                 ("system.int32", 0) => Some(Arc::new(Named("System.Int32"))),
@@ -766,17 +775,20 @@ mod tests {
                 _ => None,
             }
         }
+        /// Returns the names of the types of the test provider.
         fn type_names(&self) -> Vec<String> {
             vec!["System.Int32".to_owned(), "System.IO.File".to_owned()]
         }
     }
 
+    /// Builds the registry with the test provider.
     fn registry() -> TypeRegistry {
         let registry = TypeRegistry::new();
         registry.add_provider(Arc::new(Fixed));
         registry
     }
 
+    /// Covers the case: resolves accelerators and system prefix.
     #[test]
     fn resolves_accelerators_and_system_prefix() {
         let registry = registry();
@@ -791,6 +803,7 @@ mod tests {
         assert!(registry.resolve("Missing.Type", &[], &[]).is_none());
     }
 
+    /// Covers the case: resolves using namespace and generics.
     #[test]
     fn resolves_using_namespace_and_generics() {
         let registry = registry();
@@ -801,6 +814,7 @@ mod tests {
         assert!(list.is_some());
     }
 
+    /// Covers the case: defined types win.
     #[test]
     fn defined_types_win() {
         let registry = registry();
@@ -811,6 +825,7 @@ mod tests {
         assert_eq!(file.as_deref(), Some("File"));
     }
 
+    /// Covers the case: default is instance compares type names.
     #[test]
     fn default_is_instance_compares_type_names() {
         let int = Named("System.Int32");

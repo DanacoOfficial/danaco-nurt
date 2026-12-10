@@ -602,6 +602,7 @@ mod tests {
     use super::{ParameterSpec, Platforms};
     use crate::context::Platform;
 
+    /// Covers the case: parameter builder sets fields.
     #[test]
     fn parameter_builder_sets_fields() {
         let path = ParameterSpec::new("Path", "string[]")
@@ -615,6 +616,7 @@ mod tests {
         assert!(ParameterSpec::switch("Force").is_switch());
     }
 
+    /// Covers the case: platforms contain.
     #[test]
     fn platforms_contain() {
         assert!(Platforms::WINDOWS.contains(Platform::Windows));
