@@ -1238,10 +1238,10 @@ fn strings(items: &[&str]) -> Vec<String> {
     items.iter().map(|item| (*item).to_owned()).collect()
 }
 
-mod part_three;
-pub use self::part_three::*;
-mod part_two;
-pub use self::part_two::*;
+mod resolution;
+pub use self::resolution::*;
+mod sections;
+pub use self::sections::*;
 #[cfg(test)]
 mod tests;
 
