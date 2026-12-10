@@ -72,6 +72,7 @@ shared crates:
 | `nurt-trash` | the trash of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
 | `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
+| `nurt-text` | the differences and hashes of text, which the documents group also shows after a change of `set` |
 | `nurt-cmd` | the reader and the parser of batch files, which `nurt migrate` also uses to translate `.bat` and `.cmd` files |
 
 Commands of one area never call another area directly. When a command needs

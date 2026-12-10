@@ -196,6 +196,7 @@ deps = ["nurt-contracts", "nurt-types", "nurt-syntax", "nurt-catalog"]
 [crate.nurt-text]
 layer = "library"
 area = "files"
+shared = true
 summary = "Encodings, line endings, search, differences, patches and hashes."
 deps = ["nurt-contracts", "nurt-types"]
 
@@ -203,7 +204,7 @@ deps = ["nurt-contracts", "nurt-types"]
 layer = "library"
 area = "structured"
 summary = "Structured formats with preserved layout, SQLite and queries."
-deps = ["nurt-contracts", "nurt-types", "jaq-json"]
+deps = ["nurt-contracts", "nurt-types", "jaq-json", "nurt-text"]
 
 [crate.nurt-code]
 layer = "library"

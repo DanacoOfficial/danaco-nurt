@@ -71,6 +71,7 @@ skrzynki wspólne:
 | `nurt-trash` | kosz zmian |
 | `nurt-testkit` | wsparcie testów; może być także zależnością deweloperską dowolnej skrzynki warstwy bazowej lub wyższej |
 | `nurt-interp-host` | wybór interpretera zgodności i rekord uruchomienia, który otrzymuje każda skrzynka interpretera |
+| `nurt-text` | różnice i skróty tekstu, które grupa dokumentów pokazuje także po zmianie `set` |
 | `nurt-cmd` | czytnik i parser plików wsadowych, których `nurt migrate` używa także do tłumaczenia plików `.bat` i `.cmd` |
 
 Polecenia jednego obszaru nigdy nie wywołują bezpośrednio innego obszaru. Gdy polecenie potrzebuje
