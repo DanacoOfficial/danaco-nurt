@@ -138,6 +138,7 @@ export class MessageDecoder {
 /** Number of characters of an invalid line quoted in an error message. */
 const PREVIEW_LENGTH = 80;
 
+// Returns the shortened preview of the text.
 function preview(text: string): string {
   return text.length > PREVIEW_LENGTH ? `${text.slice(0, PREVIEW_LENGTH)}...` : text;
 }

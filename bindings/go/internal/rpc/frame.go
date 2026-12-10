@@ -64,6 +64,7 @@ func (r *Reader) Read() ([]byte, error) {
 	return r.readLine()
 }
 
+// readLine reads one line of the header.
 func (r *Reader) readLine() ([]byte, error) {
 	for {
 		var line []byte
@@ -95,6 +96,7 @@ func (r *Reader) readLine() ([]byte, error) {
 	}
 }
 
+// readContentLength reads the header and returns the body of the message.
 func (r *Reader) readContentLength() ([]byte, error) {
 	length := -1
 	headerBytes := 0

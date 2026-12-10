@@ -56,6 +56,7 @@ export class NurtError extends Error {
   /** Response of a cancelled execution, when the server returned one. */
   readonly response: Response | undefined;
 
+  // Creates the error with the status, the message and the options.
   constructor(status: StatusName, message: string, options: NurtErrorOptions = {}) {
     super(message, options.cause === undefined ? undefined : { cause: options.cause });
     this.name = "NurtError";
@@ -78,6 +79,7 @@ export class NurtLanguageError extends Error {
   /** Response that carried the error. */
   readonly response: Response;
 
+  // Creates the language error from the response and the report error.
   constructor(response: Response, error: ReportError) {
     super(`${error.code}: ${error.message}`);
     this.name = "NurtLanguageError";

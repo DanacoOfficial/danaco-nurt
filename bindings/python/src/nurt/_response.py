@@ -24,6 +24,7 @@ UNKNOWN_VALUE_CODE = "E_UNKNOWN_VALUE"
 
 
 def _diagnostics(raw: Mapping[str, Any]) -> List[Dict[str, Any]]:
+    """Returns the diagnostics of the raw response."""
     value = raw.get("diagnostics")
     return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
 
@@ -69,6 +70,7 @@ class Response:
     __slots__ = ("raw",)
 
     def __init__(self, raw: Mapping[str, Any]) -> None:
+        """Creates the response from the raw result."""
         self.raw: Dict[str, Any] = dict(raw)
         """The complete response as decoded JSON."""
 
@@ -113,6 +115,7 @@ class Response:
         return self.report.get("next_cursor")
 
     def __repr__(self) -> str:
+        """Returns the text representation of the response."""
         status = self.report.get("status")
         return f"Response(status={status!r}, ok={self.ok!r})"
 
@@ -123,6 +126,7 @@ class CheckResult:
     __slots__ = ("raw",)
 
     def __init__(self, raw: Mapping[str, Any]) -> None:
+        """Creates the result from the raw data."""
         self.raw: Dict[str, Any] = dict(raw)
         """The complete result (``nurt-check/1``) as decoded JSON."""
 
@@ -161,6 +165,7 @@ class ParseResult:
     __slots__ = ("raw",)
 
     def __init__(self, raw: Mapping[str, Any]) -> None:
+        """Creates the result from the raw data."""
         self.raw: Dict[str, Any] = dict(raw)
         """The complete result as decoded JSON."""
 
@@ -195,6 +200,7 @@ class CorrectResult:
     __slots__ = ("raw",)
 
     def __init__(self, raw: Mapping[str, Any]) -> None:
+        """Creates the result from the raw data."""
         self.raw: Dict[str, Any] = dict(raw)
         """The complete result as decoded JSON."""
 

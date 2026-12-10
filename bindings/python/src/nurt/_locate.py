@@ -125,6 +125,7 @@ def _given(value: Optional[StrPath]) -> bool:
 
 
 def _explicit(value: Optional[StrPath], source: str, checked: List[str]) -> Optional[str]:
+    """Returns the executable given explicitly or raises the error."""
     if value is None:
         return None
     path = os.fspath(value)
@@ -135,6 +136,7 @@ def _explicit(value: Optional[StrPath], source: str, checked: List[str]) -> Opti
 
 
 def _bundled(bundle_dir: Path, names: Sequence[str], checked: List[str]) -> Optional[str]:
+    """Returns the executable bundled with the package."""
     for name in names:
         candidate = bundle_dir / name
         if candidate.is_file():
@@ -144,6 +146,7 @@ def _bundled(bundle_dir: Path, names: Sequence[str], checked: List[str]) -> Opti
 
 
 def _on_path(search_path: str, checked: List[str]) -> Optional[str]:
+    """Returns the executable found on the search path."""
     for directory in search_path.split(os.pathsep):
         if not directory:
             continue
@@ -159,6 +162,7 @@ def _on_path(search_path: str, checked: List[str]) -> Optional[str]:
 
 
 def _not_found(what: str, checked: List[str], variable: str) -> NurtError:
+    """Builds the error for the executable that was not found."""
     places = "; ".join(checked) if checked else "none"
     return NurtError(
         "NURT_E_IO",

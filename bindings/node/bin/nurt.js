@@ -20,6 +20,7 @@ const { locateExecutable } = require("../dist/locate.js");
 
 const TERMINATING_SIGNALS = ["SIGHUP", "SIGTERM"];
 
+// Starts the executable with the arguments of the command line.
 function main() {
   let executable;
   try {

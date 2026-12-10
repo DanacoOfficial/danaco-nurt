@@ -72,6 +72,7 @@ type Error struct {
 	cause error
 }
 
+// Error returns the text of the error with its status and message.
 func (e *Error) Error() string {
 	var b strings.Builder
 	b.WriteString("nurt: ")
@@ -90,6 +91,7 @@ func (e *Error) Error() string {
 // context.DeadlineExceeded for an interrupted call.
 func (e *Error) Unwrap() error { return e.cause }
 
+// newError builds the error with the status, the message and the cause.
 func newError(s Status, msg string, cause error) *Error {
 	return &Error{Status: s, Message: msg, cause: cause}
 }
@@ -139,6 +141,7 @@ type Position struct {
 	Stage string `json:"stage,omitempty"`
 }
 
+// Error returns the text of the language error with its code and message.
 func (e *LanguageError) Error() string {
 	return "nurt: " + e.Code + ": " + e.Message
 }

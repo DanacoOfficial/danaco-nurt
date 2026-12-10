@@ -78,6 +78,7 @@ def _encode(message: Mapping[str, Any]) -> bytes:
 
 
 def _failure(message: Mapping[str, Any]) -> NurtError:
+    """Converts the failure message of the server to the error."""
     error = message.get("error")
     if not isinstance(error, dict):
         return NurtError("NURT_E_INTERNAL", "invalid error object from nurt serve")
@@ -95,6 +96,7 @@ def _failure(message: Mapping[str, Any]) -> NurtError:
 
 
 def _outcome(outcome: Optional[Outcome]) -> Any:
+    """Returns the value of the outcome or raises its error."""
     if isinstance(outcome, NurtError):
         raise outcome
     if outcome is None:
@@ -105,9 +107,11 @@ def _outcome(outcome: Optional[Outcome]) -> Any:
 
 
 class _Pending:
+    """Holds the state of the call that waits for its response."""
     __slots__ = ("done", "outcome", "execution", "slot")
 
     def __init__(self, execution: Optional[ProcessExecution], slot: bool) -> None:
+        """Creates the pending call."""
         self.done = threading.Event()
         self.outcome: Optional[Outcome] = None
         self.execution = execution
@@ -118,6 +122,7 @@ class _Connection:
     """One running ``nurt serve --stdio`` process."""
 
     def __init__(self, argv: Sequence[str], initialize: Mapping[str, Any]) -> None:
+        """Starts the server process and sends the initialization."""
         creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
         try:
             self.process = subprocess.Popen(
@@ -151,6 +156,7 @@ class _Connection:
             raise
 
     def _accept(self, result: Any) -> None:
+        """Accepts the result of the initialization."""
         if not isinstance(result, dict):
             raise NurtError("NURT_E_INTERNAL", "invalid result of initialize")
         protocol = result.get("protocol")
@@ -197,6 +203,7 @@ class _Connection:
         return _outcome(pending.outcome)
 
     def _complete(self, identifier: int, outcome: Outcome) -> None:
+        """Completes the pending call with the outcome."""
         with self._lock:
             pending = self._pending.pop(identifier, None)
         if pending is None:
@@ -209,6 +216,7 @@ class _Connection:
         pending.done.set()
 
     def _read_stdout(self) -> None:
+        """Reads the messages from the standard output of the server."""
         stream = self.process.stdout
         reason: Optional[str] = None
         try:
@@ -230,6 +238,7 @@ class _Connection:
             self._exited(reason)
 
     def _dispatch(self, message: Dict[str, Any]) -> None:
+        """Dispatches the message of the server to its call."""
         identifier = message.get("id")
         if isinstance(identifier, int) and ("result" in message or "error" in message):
             self._complete(identifier, message)
@@ -250,6 +259,7 @@ class _Connection:
             pending.execution.deliver(params)
 
     def _read_stderr(self) -> None:
+        """Reads the standard error of the server."""
         stream = self.process.stderr
         if stream is None:
             return
@@ -262,6 +272,7 @@ class _Connection:
             return
 
     def _exited(self, reason: Optional[str]) -> None:
+        """Handles the end of the server process."""
         if reason is not None:
             self.process.kill()
         code = self.process.wait()
@@ -277,6 +288,7 @@ class _Connection:
         self._close_streams()
 
     def _close_streams(self) -> None:
+        """Closes the streams of the server process."""
         with self._write_lock:
             streams = [self._stdin, self.process.stdout]
             if not self._stderr_reader.is_alive():
@@ -322,6 +334,7 @@ class ProcessExecution(ExecutionHandle):
     """Request ``run`` sent with events enabled."""
 
     def __init__(self, sink: EventSink) -> None:
+        """Creates the execution with the sink of events."""
         self._sink = sink
         self._events: "queue.Queue[Any]" = queue.Queue()
         self._connection: Optional[_Connection] = None
@@ -347,6 +360,7 @@ class ProcessExecution(ExecutionHandle):
         self._events.put(_END)
 
     def _dispatch(self) -> None:
+        """Delivers the queued events to the sink."""
         while True:
             event = self._events.get()
             if event is _END:
@@ -355,6 +369,7 @@ class ProcessExecution(ExecutionHandle):
             self._sink(event)
 
     def wait(self, timeout: Optional[float]) -> Json:
+        """Waits for the result of the execution within the timeout."""
         pending = self._pending
         if pending is None:
             raise NurtError("NURT_E_ARG", "the execution was not started")
@@ -366,6 +381,7 @@ class ProcessExecution(ExecutionHandle):
         return result
 
     def cancel(self) -> None:
+        """Cancels the execution."""
         pending, connection = self._pending, self._connection
         if pending is None or connection is None or pending.done.is_set():
             return
@@ -378,6 +394,7 @@ class ProcessExecution(ExecutionHandle):
                 raise
 
     def close(self) -> None:
+        """Closes the execution."""
         with contextlib.suppress(NurtError):
             self.cancel()
 
@@ -395,6 +412,7 @@ class ProcessBackend(Backend):
         session: Optional[str],
         language: str,
     ) -> None:
+        """Creates the backend that runs the server process."""
         self._argv = [executable, "serve", "--stdio"]
         initialize: Dict[str, Any] = {
             "protocol": PROTOCOL,
@@ -412,6 +430,7 @@ class ProcessBackend(Backend):
         self._closed = False
 
     def _connect(self) -> _Connection:
+        """Returns the connection and starts it when needed."""
         with self._lock:
             if self._closed:
                 raise NurtError("NURT_E_ARG", "the engine is closed")
@@ -428,6 +447,7 @@ class ProcessBackend(Backend):
         return self._connect().call(method, params)
 
     def _object(self, method: str, params: Mapping[str, Any]) -> Json:
+        """Calls the method and returns the result as the object."""
         result = self._call(method, params)
         if not isinstance(result, dict):
             raise NurtError("NURT_E_INTERNAL", f"invalid result of {method}")
@@ -444,6 +464,7 @@ class ProcessBackend(Backend):
         return query_result(self._object(method, params))
 
     def _text(self, method: str, params: Mapping[str, Any]) -> str:
+        """Calls the method and returns the result as the text."""
         result = self._query(method, params)
         text = result.get("text")
         if not isinstance(text, str):
@@ -454,6 +475,7 @@ class ProcessBackend(Backend):
         return self._object("run", request)
 
     def start(self, request: Mapping[str, Any], sink: EventSink) -> ExecutionHandle:
+        """Starts the execution of the request."""
         connection = self._connect()
         execution = ProcessExecution(sink)
         try:
@@ -487,12 +509,14 @@ class ProcessBackend(Backend):
         return {**result, "program": ran if isinstance(ran, str) else program}
 
     def page(self, cursor: str, limit: Optional[int]) -> Json:
+        """Returns the next page of the result by the cursor."""
         params: Dict[str, Any] = {"cursor": cursor}
         if limit:
             params["limit"] = limit
         return self._object("page", params)
 
     def describe(self, what: Mapping[str, Any]) -> str:
+        """Returns the description for the query."""
         params: Dict[str, Any] = {"subject": what.get("name") or what.get("layer") or "core"}
         if "language" in what:
             params["language"] = what["language"]
@@ -514,6 +538,7 @@ class ProcessBackend(Backend):
         return self._query("schema", {"name": which})
 
     def history(self, query: Any) -> Json:
+        """Returns the history entries for the query."""
         if query is None:
             return self._query("history", {})
         return self._query("history", {"query": query} if isinstance(query, str) else dict(query))
@@ -525,6 +550,7 @@ class ProcessBackend(Backend):
         return self._object("info", {})
 
     def close(self) -> None:
+        """Closes the backend and the server process."""
         with self._lock:
             if self._closed:
                 return

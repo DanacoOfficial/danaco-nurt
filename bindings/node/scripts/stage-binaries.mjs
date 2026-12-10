@@ -46,6 +46,7 @@ if (values.assets === undefined || values.version === undefined) {
 
 const packageDirectory = join(dirname(fileURLToPath(import.meta.url)), "..");
 
+// Reads the checksums of the archives from the directory.
 function readChecksums(directory) {
   const checksums = new Map();
   for (const line of readFileSync(join(directory, "checksums.txt"), "utf8").split("\n")) {
@@ -57,10 +58,12 @@ function readChecksums(directory) {
   return checksums;
 }
 
+// Returns the SHA-256 checksum of the file.
 function sha256(file) {
   return createHash("sha256").update(readFileSync(file)).digest("hex");
 }
 
+// Extracts the archive to the destination.
 function extract(archive, destination) {
   const [program, args] = archive.endsWith(".zip")
     ? ["unzip", ["-q", archive, "-d", destination]]
@@ -71,6 +74,7 @@ function extract(archive, destination) {
   }
 }
 
+// Finds the file of the name in the directory tree.
 function findFile(directory, name) {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);

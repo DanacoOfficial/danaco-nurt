@@ -13,6 +13,7 @@
 
 package nurt
 
+// newLibraryBackend reports that the library backend is not built.
 func newLibraryBackend(ClientOptions) (backend, error) {
 	return nil, newError(StatusArg, "the library backend is not built in; build with -tags nurt_cgo and libnurt registered with pkg-config", nil)
 }

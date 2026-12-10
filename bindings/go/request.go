@@ -194,6 +194,7 @@ type envelope struct {
 	Request
 }
 
+// envelope builds the envelope of the request with the options of the client.
 func (c *Client) envelope(req Request) envelope {
 	if req.Options.Session == "" {
 		req.Options.Session = c.opts.Session

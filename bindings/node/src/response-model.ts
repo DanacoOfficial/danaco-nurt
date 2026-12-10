@@ -16,6 +16,7 @@ export class Response {
   /** Response envelope `nurt-response/1` as received. */
   readonly raw: ResponseEnvelope;
 
+  // Creates the model of the response from the raw envelope.
   constructor(raw: ResponseEnvelope) {
     this.raw = raw;
   }

@@ -113,6 +113,7 @@ func (r *Response) Text() string {
 // last page.
 func (r *Response) NextCursor() string { return r.Report.NextCursor }
 
+// decodeResponse decodes the raw result into the response.
 func decodeResponse(raw json.RawMessage) (*Response, error) {
 	var resp Response
 	if err := json.Unmarshal(raw, &resp); err != nil {

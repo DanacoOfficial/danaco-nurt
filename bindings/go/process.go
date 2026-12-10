@@ -148,6 +148,7 @@ type processBackend struct {
 	closed bool
 }
 
+// newProcessBackend creates the backend that runs the server process.
 func newProcessBackend(ctx context.Context, opts ClientOptions, h host) (*processBackend, error) {
 	exe, err := findExecutable(opts.Executable, h)
 	if err != nil {
@@ -185,6 +186,7 @@ func newProcessBackend(ctx context.Context, opts ClientOptions, h host) (*proces
 	return b, nil
 }
 
+// ensure returns the running server process and starts it when needed.
 func (b *processBackend) ensure(ctx context.Context) (*serverProcess, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -202,6 +204,7 @@ func (b *processBackend) ensure(ctx context.Context) (*serverProcess, error) {
 	return p, nil
 }
 
+// spawn starts the server process.
 func (b *processBackend) spawn(ctx context.Context) (*serverProcess, error) {
 	cmd := exec.Command(b.exe, b.args...)
 	cmd.Env = append(os.Environ(), b.env...)
@@ -257,6 +260,7 @@ func (b *processBackend) spawn(ctx context.Context) (*serverProcess, error) {
 	return p, nil
 }
 
+// close stops the server process and closes the backend.
 func (b *processBackend) close() error {
 	b.mu.Lock()
 	b.closed = true
@@ -286,6 +290,7 @@ func (b *processBackend) close() error {
 	return nil
 }
 
+// call sends the request to the server and returns the raw result.
 func (b *processBackend) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, contextError(err)
@@ -314,6 +319,7 @@ func (b *processBackend) call(ctx context.Context, method string, params any) (j
 	}
 }
 
+// callInto sends the request and decodes the result into the output.
 func (b *processBackend) callInto(ctx context.Context, method string, params any, out any) error {
 	raw, err := b.call(ctx, method, params)
 	if err != nil {
@@ -325,6 +331,7 @@ func (b *processBackend) callInto(ctx context.Context, method string, params any
 	return nil
 }
 
+// callText sends the request and returns the text result.
 func (b *processBackend) callText(ctx context.Context, method string, params any) (string, error) {
 	raw, err := b.callQuery(ctx, method, params)
 	if err != nil {
@@ -363,10 +370,12 @@ func (b *processBackend) callQuery(ctx context.Context, method string, params an
 	return nil, failure.Report.Error
 }
 
+// run executes the envelope on the server.
 func (b *processBackend) run(ctx context.Context, env envelope) (json.RawMessage, error) {
 	return b.call(ctx, "run", env)
 }
 
+// start starts the execution of the envelope on the server.
 func (b *processBackend) start(ctx context.Context, env envelope, q *eventQueue) (execHandle, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, contextError(err)
@@ -392,6 +401,7 @@ func (b *processBackend) start(ctx context.Context, env envelope, q *eventQueue)
 	return x, nil
 }
 
+// check checks the envelope on the server.
 func (b *processBackend) check(ctx context.Context, env envelope) (*CheckResult, error) {
 	var res CheckResult
 	if err := b.callInto(ctx, "check", env, &res); err != nil {
@@ -400,6 +410,7 @@ func (b *processBackend) check(ctx context.Context, env envelope) (*CheckResult,
 	return &res, nil
 }
 
+// parse parses the program on the server.
 func (b *processBackend) parse(ctx context.Context, program string, v Variant) (*ParseResult, error) {
 	var res ParseResult
 	if err := b.callInto(ctx, "parse", programParams{Program: program, Variant: v}, &res); err != nil {
@@ -408,10 +419,12 @@ func (b *processBackend) parse(ctx context.Context, program string, v Variant) (
 	return &res, nil
 }
 
+// print prints the syntax tree as the program text.
 func (b *processBackend) print(ctx context.Context, ast json.RawMessage, v Variant) (string, error) {
 	return b.callText(ctx, "print", printParams{AST: ast, Variant: v})
 }
 
+// correct returns the correction of the program.
 func (b *processBackend) correct(ctx context.Context, program string, v Variant) (json.RawMessage, error) {
 	raw, err := b.call(ctx, "correct", programParams{Program: program, Variant: v})
 	if err != nil {
@@ -453,10 +466,12 @@ func withCorrectedProgram(raw json.RawMessage, program string) json.RawMessage {
 	return out
 }
 
+// page returns the next page of the result by the cursor.
 func (b *processBackend) page(ctx context.Context, cursor string, limit int) (json.RawMessage, error) {
 	return b.call(ctx, "page", pageParams{Cursor: cursor, Limit: limit})
 }
 
+// describe returns the description for the query.
 func (b *processBackend) describe(ctx context.Context, q DescribeQuery) (string, error) {
 	subject := q.Name
 	if subject == "" {
@@ -489,18 +504,22 @@ func descriptionText(description json.RawMessage) string {
 	return string(description)
 }
 
+// help returns the help text of the topic.
 func (b *processBackend) help(ctx context.Context, topic string) (string, error) {
 	return b.callText(ctx, "help", helpParams{Topic: topic})
 }
 
+// catalog returns the catalog entries for the request.
 func (b *processBackend) catalog(ctx context.Context, what json.RawMessage) (json.RawMessage, error) {
 	return b.call(ctx, "catalog", catalogParams(what))
 }
 
+// schema returns the schema of the document.
 func (b *processBackend) schema(ctx context.Context, which string) (json.RawMessage, error) {
 	return b.callQuery(ctx, "schema", schemaParams{Name: which})
 }
 
+// history returns the history entries for the query.
 func (b *processBackend) history(ctx context.Context, query json.RawMessage) (json.RawMessage, error) {
 	return b.call(ctx, "history", queryParams(query))
 }
@@ -520,10 +539,12 @@ func queryParams(query json.RawMessage) json.RawMessage {
 	return wrapped
 }
 
+// space returns the free space of the volume.
 func (b *processBackend) space(ctx context.Context, volume string) (json.RawMessage, error) {
 	return b.call(ctx, "space", spaceParams{Volume: volume})
 }
 
+// info returns the information about the server.
 func (b *processBackend) info(ctx context.Context) (json.RawMessage, error) {
 	return b.call(ctx, "info", struct{}{})
 }
@@ -566,6 +587,7 @@ type serverProcess struct {
 	sinks   map[int64]*eventQueue
 }
 
+// ended reports whether the server process has ended.
 func (p *serverProcess) ended() bool {
 	select {
 	case <-p.conn.Done():
@@ -575,6 +597,7 @@ func (p *serverProcess) ended() bool {
 	}
 }
 
+// kill stops the server process.
 func (p *serverProcess) kill() {
 	err := p.cmd.Process.Kill()
 	if err != nil && !errors.Is(err, os.ErrProcessDone) && p.stderr != nil {
@@ -614,6 +637,7 @@ func (p *serverProcess) supervise() {
 	close(p.exited)
 }
 
+// begin starts the call on the server and registers the queue of its events.
 func (p *serverProcess) begin(ctx context.Context, method string, params any, q *eventQueue) (*rpc.Call, error) {
 	if p.slots != nil {
 		select {
@@ -640,18 +664,21 @@ func (p *serverProcess) begin(ctx context.Context, method string, params any, q 
 	return call, nil
 }
 
+// release frees the slot of the call.
 func (p *serverProcess) release() {
 	if p.slots != nil {
 		<-p.slots
 	}
 }
 
+// removeSink removes the sink of the events of the call.
 func (p *serverProcess) removeSink(id int64) {
 	p.sinksMu.Lock()
 	delete(p.sinks, id)
 	p.sinksMu.Unlock()
 }
 
+// dispatch delivers the event of the server to the queue of its call.
 func (p *serverProcess) dispatch(method string, params json.RawMessage) {
 	if method != eventMethod {
 		return
@@ -695,6 +722,7 @@ func parseRequestID(raw json.RawMessage) (int64, bool) {
 	return n, err == nil
 }
 
+// mapError converts the error of the call to the error of the client.
 func (p *serverProcess) mapError(ctx context.Context, err error) error {
 	var rpcErr *rpc.Error
 	switch {
@@ -711,6 +739,7 @@ func (p *serverProcess) mapError(ctx context.Context, err error) error {
 	}
 }
 
+// exitError builds the error for the unexpected end of the server process.
 func (p *serverProcess) exitError(cause error) *Error {
 	var b strings.Builder
 	b.WriteString("nurt process ended unexpectedly")
@@ -733,6 +762,7 @@ func (p *serverProcess) exitError(cause error) *Error {
 	return newError(StatusInternal, b.String(), cause)
 }
 
+// statusFromRPC converts the JSON-RPC error to the error with the status.
 func statusFromRPC(e *rpc.Error) *Error {
 	var s Status
 	switch {
@@ -761,6 +791,7 @@ type processExec struct {
 	closeOnce sync.Once
 }
 
+// wait waits for the result of the execution or for the end of the context.
 func (x *processExec) wait(ctx context.Context) (json.RawMessage, error) {
 	select {
 	case <-x.call.Done():
@@ -806,6 +837,7 @@ func cancelledResponse(e *rpc.Error) (json.RawMessage, bool) {
 	return data.Response, true
 }
 
+// cancel cancels the execution on the server.
 func (x *processExec) cancel(ctx context.Context) error {
 	select {
 	case <-x.call.Done():
@@ -823,6 +855,7 @@ func (x *processExec) cancel(ctx context.Context) error {
 	return nil
 }
 
+// close releases the execution.
 func (x *processExec) close() {
 	x.closeOnce.Do(func() {
 		select {
@@ -843,6 +876,7 @@ type tailBuffer struct {
 	buf []byte
 }
 
+// Write appends the bytes to the tail buffer and keeps the last ones.
 func (t *tailBuffer) Write(b []byte) (int, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
@@ -853,6 +887,7 @@ func (t *tailBuffer) Write(b []byte) (int, error) {
 	return len(b), nil
 }
 
+// String returns the content of the tail buffer.
 func (t *tailBuffer) String() string {
 	t.mu.Lock()
 	defer t.mu.Unlock()
