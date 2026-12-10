@@ -1095,6 +1095,7 @@ Pełny skutek opisuje raport skutku; ten rekord zawiera części, które późni
 | `kind` | text | tak | Polecenie, na przykład `replace`. |
 | `op` | int | nie | Numer operacji kosza. |
 | `targets` | int | nie | Liczba celów. |
+| `path` | path | nie | Ścieżka celu; występuje, gdy efekt zmienił dokładnie jeden plik, dzięki czemu późniejszy etap może ją wybrać (`select path`). |
 | `summary` | map<int> | nie | Liczniki podsumowania, na przykład `files_modified`. |
 | `changes` | list<record [`change`](#change)> | nie | Zmienione pliki. |
 | `notable` | list<text> | nie | Kody nietypowych skutków, na przykład `mass_delete`. |

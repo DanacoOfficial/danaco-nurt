@@ -22,6 +22,8 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- The `effect` record has the field `path`, the path of the target of an effect
+  that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
 - Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
   sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
   and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
