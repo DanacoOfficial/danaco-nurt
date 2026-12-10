@@ -79,6 +79,7 @@ impl Indent {
     /// assert_eq!(Indent::Spaces(2).repeat(2), "    ");
     /// assert_eq!(Indent::Tab.repeat(1), "\t");
     /// ```
+    /// The example shows the use of `repeat`.
     #[must_use]
     pub fn repeat(self, levels: usize) -> String {
         match self {
@@ -190,6 +191,7 @@ impl<'t> StyleProbe<'t> {
     /// let text = b"a:\n  b: 1\n";
     /// assert_eq!(StyleProbe::new(text).indent_at(6), b"  ");
     /// ```
+    /// The example shows the use of `indent_at`.
     #[must_use]
     pub fn indent_at(&self, offset: usize) -> &'t [u8] {
         let line = self.line_at(offset);
@@ -303,6 +305,7 @@ impl<'t> StyleProbe<'t> {
     /// assert!(StyleProbe::new(b"a    = 1\nlong = 2\n").aligned(b'='));
     /// assert!(!StyleProbe::new(b"a = 1\nlong = 2\n").aligned(b'='));
     /// ```
+    /// The example shows the use of `aligned`.
     #[must_use]
     pub fn aligned(&self, separator: u8) -> bool {
         let mut previous: Option<(usize, usize, usize)> = None;
@@ -327,6 +330,7 @@ impl<'t> StyleProbe<'t> {
     }
 }
 
+/// Returns the leading blanks of the bytes.
 fn leading_blanks(bytes: &[u8]) -> &[u8] {
     let count = bytes
         .iter()
@@ -335,6 +339,7 @@ fn leading_blanks(bytes: &[u8]) -> &[u8] {
     bytes.get(..count).unwrap_or_default()
 }
 
+/// Returns the trailing blanks of the bytes.
 fn trailing_blanks(bytes: &[u8]) -> &[u8] {
     let count = bytes
         .iter()
@@ -408,6 +413,7 @@ fn detect_indent(text: &[u8]) -> Option<Indent> {
 mod tests {
     use super::*;
 
+    /// Covers the case: a line of blanks before a crlf does not set the indentation unit.
     #[test]
     fn a_line_of_blanks_before_a_crlf_does_not_set_the_indentation_unit() {
         let text = b"a:\r\n  b: 1\r\n        \r\n  c: 2\r\n";

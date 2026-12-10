@@ -69,6 +69,7 @@ pub trait FormatSemantics: Send + Sync {
     ///
     /// assert_eq!(MapSemantics::LAST_WINS.canonical(Value::Int(1)), Value::Int(1));
     /// ```
+    /// The example shows the use of `canonical`.
     fn canonical(&self, value: Value) -> Value {
         value
     }
@@ -94,6 +95,7 @@ impl MapSemantics {
 }
 
 impl FormatSemantics for MapSemantics {
+    /// Returns the repeated key policy of the semantics.
     fn repeated(&self) -> Repeated {
         self.repeated
     }
@@ -106,10 +108,12 @@ impl FormatSemantics for MapSemantics {
 pub struct FlatSemantics;
 
 impl FormatSemantics for FlatSemantics {
+    /// Returns the repeated key policy, where the last key wins.
     fn repeated(&self) -> Repeated {
         Repeated::LastWins
     }
 
+    /// Reports that the keys of the format are flat.
     fn flat_keys(&self) -> bool {
         true
     }

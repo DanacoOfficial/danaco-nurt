@@ -142,6 +142,7 @@ fn definition_colon<'a>(rest: &[Token<&'a str>]) -> Option<&'a str> {
 mod tests {
     use super::*;
 
+    /// Covers the case: every definition gets a guard.
     #[test]
     fn every_definition_gets_a_guard() {
         assert_eq!(
@@ -162,6 +163,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: filters without definitions are left alone.
     #[test]
     fn filters_without_definitions_are_left_alone() {
         for expression in [
@@ -175,12 +177,14 @@ mod tests {
         assert_eq!(guarded("def ("), None);
     }
 
+    /// Covers the case: the floor lies below the start of the run.
     #[test]
     fn the_floor_lies_below_the_start_of_the_run() {
         assert_eq!(floor_below(1000, 400), 600);
         assert_eq!(floor_below(100, 400), 0);
     }
 
+    /// Covers the case: work runs on a stack of the known size.
     #[test]
     fn work_runs_on_a_stack_of_the_known_size() {
         let (start, floor) = on_large_stack(|floor| (stack_address(), floor));

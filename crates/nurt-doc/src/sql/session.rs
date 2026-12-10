@@ -215,6 +215,7 @@ impl Database {
         result
     }
 
+    /// Runs the statements of the script.
     fn run_script<'c>(
         &'c self,
         request: &SqlRequest,
@@ -274,6 +275,7 @@ impl Database {
         Ok(summary)
     }
 
+    /// Begins the transaction of the script.
     fn begin(&self, script: &mut Script<'_>, request: &SqlRequest) -> Result<()> {
         if !script.open {
             self.connection
@@ -284,6 +286,7 @@ impl Database {
         Ok(())
     }
 
+    /// Commits the transaction of the script.
     fn commit(&self, script: &mut Script<'_>, request: &SqlRequest) -> Result<()> {
         if script.open {
             self.connection
@@ -486,6 +489,7 @@ impl Database {
         Ok(())
     }
 
+    /// Returns the next statement of the batch.
     fn next_statement<'c>(
         &self,
         batch: &mut Batch<'c, '_>,
@@ -504,6 +508,7 @@ impl Database {
         }
     }
 
+    /// Emits the rows of the statement.
     fn emit_rows(
         &self,
         statement: &mut Statement<'_>,
@@ -541,6 +546,7 @@ impl Database {
     unsafe_code,
     reason = "rusqlite marks enabling extension loading unsafe; only the SQL function is enabled"
 )]
+/// Enables the extensions of the connection.
 fn enable_extensions(connection: &Connection) -> rusqlite::Result<()> {
     // SAFETY: this only enables the SQL function `load_extension` of this connection;
     // the caller of `sql` asked for the change and owns the effects of a loaded
@@ -585,6 +591,7 @@ struct Script<'c> {
     deferred: Vec<(usize, Statement<'c>)>,
 }
 
+/// Configures the connection for the request.
 fn configure(connection: &Connection, request: &SqlRequest) -> rusqlite::Result<()> {
     connection.busy_timeout(request.busy_timeout)?;
     connection.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, !request.write)?;
@@ -640,6 +647,7 @@ struct Binder<'v> {
 }
 
 impl<'v> Binder<'v> {
+    /// Creates the binder of the parameters.
     fn new(params: &'v SqlParams) -> Self {
         let named = match params {
             SqlParams::List(_) => Vec::new(),
@@ -678,6 +686,7 @@ impl<'v> Binder<'v> {
         }
     }
 
+    /// Returns the value of the named parameter.
     fn named_value(
         &mut self,
         fields: &'v Fields,
@@ -696,6 +705,7 @@ impl<'v> Binder<'v> {
         Ok((value, format!("`{name}`")))
     }
 
+    /// Checks that all the parameters were used.
     fn finish(&self) -> Result<()> {
         match self.params {
             SqlParams::List(values) if self.used != values.len() => {
@@ -732,6 +742,7 @@ fn entry<'v>(fields: &'v Fields, name: &str) -> Option<(usize, &'v Value)> {
 mod tests {
     use super::*;
 
+    /// Builds the fields from the entries for the tests.
     fn fields(entries: &[(&str, i64)]) -> Fields {
         entries
             .iter()
@@ -739,12 +750,14 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: renames repeated columns.
     #[test]
     fn renames_repeated_columns() {
         let names = unique_names(["a", "a", "a_2", "b"].into_iter());
         assert_eq!(names, ["a", "a_2", "a_2_2", "b"]);
     }
 
+    /// Covers the case: counts list values.
     #[test]
     fn counts_list_values() {
         let connection = Connection::open_in_memory().unwrap();
@@ -760,6 +773,7 @@ mod tests {
         assert!(binder.finish().is_ok());
     }
 
+    /// Covers the case: binds map entries with and without prefix.
     #[test]
     fn binds_map_entries_with_and_without_prefix() {
         let connection = Connection::open_in_memory().unwrap();
@@ -783,6 +797,7 @@ mod tests {
         assert!(unused.message.contains(": b;"), "{}", unused.message);
     }
 
+    /// Covers the case: refuses positional placeholders with a map.
     #[test]
     fn refuses_positional_placeholders_with_a_map() {
         let connection = Connection::open_in_memory().unwrap();

@@ -205,6 +205,7 @@ struct Watched {
 }
 
 impl<'a> Logged<'a> {
+    /// Creates the recorder of the mutations.
     fn new(tx: &'a mut dyn MutationTx, request: &'a SqlRequest) -> Self {
         Self {
             tx,
@@ -289,11 +290,13 @@ impl<'a> Logged<'a> {
 }
 
 impl Files for Logged<'_> {
+    /// Starts the observation of the file.
     fn watch(&mut self, file: PathBuf, label: &str) -> Result<()> {
         let files = DatabaseFiles::at(&file, label, self.request)?;
         self.declare(files)
     }
 
+    /// Returns the notes of the irreversible effects.
     fn notes(&self) -> Vec<String> {
         self.irreversible
             .iter()
@@ -301,6 +304,7 @@ impl Files for Logged<'_> {
             .collect()
     }
 
+    /// Records an effect of the statement that cannot be undone.
     fn untracked(&mut self, number: usize, what: &str) {
         let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
         entry.detail = Some(if number == 0 {
@@ -312,6 +316,7 @@ impl Files for Logged<'_> {
     }
 }
 
+/// Executes the request that writes.
 fn execute(
     request: &SqlRequest,
     ctx: &ExecCtx,
@@ -383,6 +388,7 @@ fn with_kept(error: Error, kept: Vec<String>) -> Error {
     }
 }
 
+/// Executes the statements of the request.
 fn statements(
     database: &Database,
     request: &SqlRequest,

@@ -92,6 +92,7 @@ pub trait DocHandle: Send {
 }
 
 impl fmt::Debug for dyn DocHandle {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DocHandle")
             .field("format", &self.format())
