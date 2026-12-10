@@ -47,6 +47,7 @@ impl Reader<'_> {
         }
     }
 
+    /// Reads the overlay of the language.
     fn read_overlay(&mut self, language: &str) -> Option<Overlay> {
         let file = format!("{I18N_DIR}/{language}/{INDEX_FILE}");
         let path = match self.root.resolve(&file) {
@@ -187,6 +188,7 @@ impl Reader<'_> {
         }
     }
 
+    /// Applies the overlay to the category.
     fn overlay_category(&mut self, mut fields: Fields<'_>, origin: &Origin, overlay: &mut Overlay) {
         let id = fields.required_pattern("id", CATEGORY_ID);
         let texts = CategoryText {
@@ -201,6 +203,7 @@ impl Reader<'_> {
         }
     }
 
+    /// Applies the overlay to the program.
     fn overlay_program(&mut self, mut fields: Fields<'_>, origin: &Origin, overlay: &mut Overlay) {
         let name = fields.required_pattern("name", NAME);
         let mut texts = ProgramText {
@@ -235,6 +238,7 @@ impl Reader<'_> {
         overlay.programs.insert(program.name, texts);
     }
 
+    /// Applies the overlay to the guide.
     fn overlay_guide(&mut self, mut fields: Fields<'_>, origin: &Origin, overlay: &mut Overlay) {
         let name = fields.required_pattern("name", NAME);
         let mut texts = GuideText {

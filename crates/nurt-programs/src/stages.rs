@@ -103,6 +103,7 @@ pub struct ProgramsSetup {
 }
 
 impl std::fmt::Debug for ProgramsSetup {
+    /// Writes the debug description of the setup.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ProgramsSetup")
             .field("registry", &self.registry)
@@ -113,10 +114,12 @@ impl std::fmt::Debug for ProgramsSetup {
 }
 
 impl ProgramsSetup {
+    /// Returns the environment of the setup.
     fn env(&self, ctx: &ExecCtx) -> HostEnv {
         self.env.clone().unwrap_or_else(|| HostEnv::from_ctx(ctx))
     }
 
+    /// Returns the index of the programs for the environment.
     fn index(&self, ctx: &ExecCtx, env: &HostEnv) -> Arc<ProgramIndex> {
         let config = &ctx.config().programs;
         let registry = self
@@ -136,6 +139,7 @@ impl ProgramsSetup {
         index
     }
 
+    /// Returns the ranking options of the setup.
     fn ranking(&self) -> SearchOptions {
         self.ranking.unwrap_or(SearchOptions::FULL)
     }
@@ -175,6 +179,7 @@ enum Command {
 }
 
 impl Command {
+    /// Returns the name of the command.
     fn name(self) -> &'static str {
         match self {
             Self::Find => FIND,
@@ -193,6 +198,7 @@ pub struct ProgramStage {
 }
 
 impl StageImpl for ProgramStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.name().to_owned(),
@@ -201,6 +207,7 @@ impl StageImpl for ProgramStage {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let mut info = StaticInfo::default();
         if self.command == Command::Describe && args.bool("help")?.unwrap_or(false) {
@@ -214,12 +221,14 @@ impl StageImpl for ProgramStage {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for ProgramStage {
+    /// Runs the stage and returns its records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -236,6 +245,7 @@ impl ReadStage for ProgramStage {
     }
 }
 
+/// Emits the warnings of the sources as log events.
 fn emit_warnings(ctx: &ExecCtx, warnings: &[SourceWarning]) {
     for warning in warnings {
         let place = warning
@@ -256,6 +266,7 @@ fn emit_warnings(ctx: &ExecCtx, warnings: &[SourceWarning]) {
     }
 }
 
+/// Emits a warning as a log event.
 fn warn(ctx: &ExecCtx, message: String) {
     ctx.emit(Event::Log(LogEvent {
         level: LogLevel::Warn,
@@ -281,6 +292,7 @@ fn texts(args: &BoundArgs, name: &str) -> Result<Vec<String>> {
     Ok(unique)
 }
 
+/// Collects the texts of the value into the list.
 fn collect_texts(value: Option<&Value>, out: &mut Vec<String>) {
     match value {
         Some(Value::Text(text) | Value::Enum(text) | Value::Path(text)) => out.push(text.clone()),
@@ -293,10 +305,12 @@ fn collect_texts(value: Option<&Value>, out: &mut Vec<String>) {
     }
 }
 
+/// Builds the error of an invalid argument of the command.
 fn invalid(command: &str, message: String) -> Error {
     Error::new(ErrorCode::InvalidValue, format!("`{command}`: {message}"))
 }
 
+/// Returns the limit given in the arguments.
 fn limit(args: &BoundArgs, command: &str, default: i64) -> Result<usize> {
     let value = args.int("limit")?.unwrap_or(default);
     if !(1..=MAX_LIMIT).contains(&value) {
@@ -309,6 +323,7 @@ fn limit(args: &BoundArgs, command: &str, default: i64) -> Result<usize> {
     Ok(usize::try_from(value).unwrap_or(1))
 }
 
+/// Checks the length of the query.
 fn check_query(command: &str, query: &str) -> Result<()> {
     let length = query.chars().count();
     if (QUERY_MIN_CHARS..=QUERY_MAX_CHARS).contains(&length) {
@@ -324,6 +339,7 @@ fn check_query(command: &str, query: &str) -> Result<()> {
     }
 }
 
+/// Adds the candidate programs to the error.
 fn candidates(error: Error, programs: impl IntoIterator<Item = String>) -> Error {
     let mut error = error;
     for (rank, program) in programs.into_iter().enumerate() {
@@ -337,10 +353,12 @@ fn candidates(error: Error, programs: impl IntoIterator<Item = String>) -> Error
     error
 }
 
+/// Returns the text in double quotes.
 fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// Runs the find command.
 fn find(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let names = texts(args, "name")?;
     if names.is_empty() {
@@ -448,6 +466,7 @@ fn location_version(
     Some((card.version.clone()?, card.version_source?))
 }
 
+/// Builds the filter of the sources from the arguments.
 fn source_filter(index: &ProgramIndex, args: &BoundArgs, command: &str) -> Result<SourceFilter> {
     let mut filter = SourceFilter::default();
     for value in texts(args, "source")? {
@@ -495,6 +514,7 @@ fn source_filter(index: &ProgramIndex, args: &BoundArgs, command: &str) -> Resul
     Ok(filter)
 }
 
+/// Builds the error of an unknown category.
 fn category_error(index: &ProgramIndex, command: &str, requested: &str) -> Error {
     let ids: Vec<String> = visible_categories(index, &SourceFilter::default())
         .into_iter()
@@ -524,6 +544,7 @@ fn category_error(index: &ProgramIndex, command: &str, requested: &str) -> Error
     )
 }
 
+/// Runs the search command.
 fn run_search(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let queries = texts(args, "query")?;
     if queries.is_empty() {
@@ -588,6 +609,7 @@ fn run_search(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<
     Ok(records)
 }
 
+/// Builds the record of a hit.
 fn hit_record(index: &ProgramIndex, target: &Target, languages: &[String]) -> Record {
     match *target {
         Target::Card(position) => index.card(position).map_or_else(
@@ -598,18 +620,22 @@ fn hit_record(index: &ProgramIndex, target: &Target, languages: &[String]) -> Re
     }
 }
 
+/// Returns the text in the preferred language.
 fn pick(text: &LocalizedText, languages: &[String]) -> String {
     text.pick(languages).0.to_owned()
 }
 
+/// Converts the values into a list value.
 fn list(values: impl IntoIterator<Item = String>) -> Value {
     Value::List(values.into_iter().map(Value::Text).collect())
 }
 
+/// Converts the date into an instant.
 fn date_instant(date: &str) -> Option<Instant> {
     format!("{date}T00:00:00Z").parse().ok()
 }
 
+/// Returns the source of the record for the card.
 fn record_source(card: &Card) -> RecordSource {
     match card.source {
         Some(SourceKind::Package) => RecordSource::Package,
@@ -619,6 +645,7 @@ fn record_source(card: &Card) -> RecordSource {
     }
 }
 
+/// Returns the programs that share the guide with the card.
 fn shared_with(index: &ProgramIndex, card: &Card) -> Vec<String> {
     let Some((_, guide)) = &card.guide else {
         return Vec::new();
@@ -706,6 +733,7 @@ fn card_record(index: &ProgramIndex, card: &Card, languages: &[String]) -> Recor
     record
 }
 
+/// Builds the record of a guide.
 fn guide_record(index: &ProgramIndex, position: usize, languages: &[String]) -> Record {
     let Some(entry) = index.guides().get(position) else {
         return Record::from(ProgramCard::default());
@@ -739,6 +767,7 @@ struct Resolved {
     alias_kind: Option<crate::model::AliasKind>,
 }
 
+/// Resolves the name to a card or a guide.
 fn resolve_name(index: &ProgramIndex, name: &str, filter: &SourceFilter) -> Option<Resolved> {
     if let Some((position, alias_kind)) = index.resolve(name) {
         let card = index.card(position)?;
@@ -771,6 +800,7 @@ struct DescribeOptions {
     help_timeout: Duration,
 }
 
+/// Runs the describe command.
 fn describe(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let names = texts(args, "name")?;
     if names.is_empty() {
@@ -865,6 +895,7 @@ fn guide_body(
         .and_then(|detail| detail.guide)
 }
 
+/// Returns the line of the manual page for the card.
 fn man_line(index: &ProgramIndex, card: &Card) -> Option<String> {
     let want = DetailWant {
         man: true,
@@ -883,11 +914,13 @@ fn man_line(index: &ProgramIndex, card: &Card) -> Option<String> {
         })
 }
 
+/// Returns the entity tag of the parts.
 fn etag(parts: &[&str]) -> String {
     let digest = Sha256::digest(parts.join("\n").as_bytes());
     hex::encode(digest).chars().take(ETAG_CHARS).collect()
 }
 
+/// Describes a single resolved entry.
 fn describe_one(
     index: &ProgramIndex,
     env: &HostEnv,
@@ -963,6 +996,7 @@ fn describe_one(
     record
 }
 
+/// Returns the name of the record.
 fn record_name(record: &Record) -> String {
     match record.get("name") {
         Some(Value::Text(name)) => name.clone(),
@@ -970,6 +1004,7 @@ fn record_name(record: &Record) -> String {
     }
 }
 
+/// Adds the details of the card to the record.
 fn add_card_details(
     index: &ProgramIndex,
     card: &Card,
@@ -1016,6 +1051,7 @@ fn add_card_details(
     }
 }
 
+/// Adds the help text to the record.
 fn add_help(
     record: &mut Record,
     card: &Card,
@@ -1058,6 +1094,7 @@ fn add_help(
     }
 }
 
+/// Adds the fragments of the guide to the record.
 fn add_fragments(
     record: &mut Record,
     sections: &[Section],
@@ -1107,6 +1144,7 @@ fn visible_categories(index: &ProgramIndex, filter: &SourceFilter) -> Vec<(Strin
     out
 }
 
+/// Builds the record of a category.
 fn category_record(
     index: &ProgramIndex,
     id: &str,
@@ -1202,11 +1240,13 @@ fn visible_subcategories(
     out
 }
 
+/// Returns the cards sorted by name.
 fn sorted_cards(mut cards: Vec<&Card>) -> Vec<&Card> {
     cards.sort_by(|left, right| left.name.cmp(&right.name));
     cards
 }
 
+/// Runs the catalog command.
 fn catalog(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let requested = args.text("category")?.filter(|text| !text.is_empty());
     let subcategory = args.text("subcategory")?.filter(|text| !text.is_empty());
@@ -1311,6 +1351,7 @@ fn catalog(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec
     Ok(records)
 }
 
+/// Returns the cards of the subcategories.
 fn subcategory_cards(
     index: &ProgramIndex,
     category: &str,
@@ -1376,6 +1417,7 @@ fn subcategory_cards(
         .collect())
 }
 
+/// Lists the categories.
 fn list_categories(setup: &ProgramsSetup, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     let env = setup.env(ctx);
     let languages = env.languages().to_vec();

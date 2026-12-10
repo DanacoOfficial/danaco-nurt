@@ -44,6 +44,7 @@ pub struct ChocoSource {
 }
 
 impl Default for ChocoSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -98,6 +99,7 @@ pub struct Nuspec {
 /// assert_eq!(nuspec.id.as_deref(), Some("git"));
 /// assert_eq!(nuspec.tags, ["vcs", "git"]);
 /// ```
+/// The example shows the use of `parse_nuspec`.
 pub fn parse_nuspec(text: &str) -> Result<Nuspec, String> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let document: NuspecDocument = quick_xml::de::from_str(text)
@@ -157,6 +159,7 @@ pub fn root(env: &HostEnv) -> PathBuf {
     PathBuf::from(env.var_text("ChocolateyInstall").unwrap_or(DEFAULT_ROOT))
 }
 
+/// Returns the names of the entries of the directory.
 fn names_in(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -193,6 +196,7 @@ fn executables_below(dir: &Path) -> Vec<String> {
 }
 
 impl ChocoSource {
+    /// Reads the package in the library directory.
     fn read_package(
         &self,
         env: &HostEnv,
@@ -220,18 +224,22 @@ impl ChocoSource {
 }
 
 impl ProgramSource for ChocoSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == Os::Windows && env.sys_path(root(env).join("lib")).is_dir()
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let root = root(env);
         Ok(FingerprintBuilder::new(env)
@@ -240,6 +248,7 @@ impl ProgramSource for ChocoSource {
             .finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let root = root(env);
         let lib = root.join("lib");

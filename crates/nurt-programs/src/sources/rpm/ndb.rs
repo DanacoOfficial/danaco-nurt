@@ -48,6 +48,7 @@ pub struct NdbContent {
     pub skipped: usize,
 }
 
+/// Reads a little-endian 32-bit number.
 fn le32(bytes: &[u8], at: usize) -> Option<u32> {
     let slice = bytes.get(at..at.checked_add(4)?)?;
     Some(u32::from_le_bytes(<[u8; 4]>::try_from(slice).ok()?))
@@ -95,6 +96,7 @@ pub fn read(bytes: &[u8]) -> Result<NdbContent, String> {
     Ok(content)
 }
 
+/// Returns the blob at the index.
 fn blob(bytes: &[u8], index: u32, offset: usize) -> Option<&[u8]> {
     let start = offset.checked_mul(BLOCK_SIZE)?;
     if le32(bytes, start)? != BLOB_MAGIC || le32(bytes, start + 4)? != index {
@@ -109,6 +111,7 @@ fn blob(bytes: &[u8], index: u32, offset: usize) -> Option<&[u8]> {
 mod tests {
     use super::*;
 
+    /// Builds a database file from the blobs for the tests.
     fn file(blobs: &[&[u8]]) -> Vec<u8> {
         let mut out = vec![0u8; PAGE_SIZE];
         out[..4].copy_from_slice(&PKGDB_MAGIC.to_le_bytes());
@@ -133,6 +136,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: reads blobs in slot order.
     #[test]
     fn reads_blobs_in_slot_order() {
         let content = read(&file(&[b"first", b"second"])).unwrap();
@@ -140,6 +144,7 @@ mod tests {
         assert_eq!(content.skipped, 0);
     }
 
+    /// Covers the case: slots that share one blob do not multiply the copies.
     #[test]
     fn slots_that_share_one_blob_do_not_multiply_the_copies() {
         let blob_data = vec![7u8; 3000];
@@ -157,6 +162,7 @@ mod tests {
         assert_eq!(content.blobs.len() + content.skipped, 6);
     }
 
+    /// Covers the case: rejects wrong magic and skips damaged blob.
     #[test]
     fn rejects_wrong_magic_and_skips_damaged_blob() {
         assert!(read(b"nope").is_err());

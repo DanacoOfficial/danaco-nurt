@@ -70,6 +70,7 @@ impl CheckReport {
         self.count(Severity::Warning)
     }
 
+    /// Counts the diagnostics of the severity.
     fn count(&self, severity: Severity) -> usize {
         self.diagnostics
             .iter()
@@ -79,6 +80,7 @@ impl CheckReport {
 }
 
 impl fmt::Display for CheckReport {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for diagnostic in &self.diagnostics {
             writeln!(f, "{diagnostic}")?;
@@ -102,6 +104,7 @@ impl fmt::Display for CheckReport {
 /// let report = nurt_programs::check::validate_catalog(dir.path());
 /// assert!(report.is_valid());
 /// ```
+/// The example shows the use of `validate_catalog`.
 #[must_use]
 pub fn validate_catalog(path: &Path) -> CheckReport {
     validate_catalog_with(path, &Limits::default())

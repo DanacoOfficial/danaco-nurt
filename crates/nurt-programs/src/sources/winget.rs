@@ -74,6 +74,7 @@ pub struct WingetSource {
 }
 
 impl Default for WingetSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -126,6 +127,7 @@ pub struct TrackedPackage {
 /// assert_eq!(comparison_name("PowerShell 7-x64"), "powershell");
 /// assert_eq!(comparison_name("7-Zip 26.04 (x64 edition)"), "7zip");
 /// ```
+/// The example shows the use of `comparison_name`.
 #[must_use]
 pub fn comparison_name(name: &str) -> String {
     let mut open = 0_usize;
@@ -257,6 +259,7 @@ pub fn read_tracking_db(path: &Path) -> Result<Vec<TrackedPackage>, String> {
 ///     Some("BurntSushi.ripgrep.MSVC")
 /// );
 /// ```
+/// The example shows the use of `package_of_dir`.
 #[must_use]
 pub fn package_of_dir(name: &str) -> Option<String> {
     // The source family name is `<name>_<publisher hash>` and holds one
@@ -286,11 +289,13 @@ fn winget_dir(env: &HostEnv) -> Option<PathBuf> {
     Some(Path::new(local).join("Microsoft").join("WinGet"))
 }
 
+/// Returns the tracking database of the environment.
 fn tracking_db(env: &HostEnv) -> Option<PathBuf> {
     let local = env.var_text("LOCALAPPDATA")?;
     Some(Path::new(local).join(TRACKING_DIR).join(TRACKING_DB))
 }
 
+/// Returns the names of the entries of the directory.
 fn names_in(dir: &Path) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return Vec::new();
@@ -429,14 +434,17 @@ impl WingetSource {
 }
 
 impl ProgramSource for WingetSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == Os::Windows
             && winget_dir(env).is_some_and(|dir| {
@@ -445,6 +453,7 @@ impl ProgramSource for WingetSource {
             })
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         if let Some(dir) = winget_dir(env) {
@@ -472,6 +481,7 @@ impl ProgramSource for WingetSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         let mut packages: BTreeMap<String, Package> = BTreeMap::new();

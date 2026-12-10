@@ -57,6 +57,7 @@ pub const STEM_CUT: usize = 2;
 ///
 /// assert_eq!(fold("D\u{17a}wi\u{119}k \u{141}\u{104}CZE"), "dzwiek lacze");
 /// ```
+/// The example shows the use of `fold`.
 #[must_use]
 pub fn fold(text: &str) -> String {
     text.to_lowercase()
@@ -78,6 +79,7 @@ pub fn fold(text: &str) -> String {
 /// assert_eq!(query_words("konwersja do PDF", false), vec!["konwersja", "pdf"]);
 /// assert_eq!(query_words("to do", false), vec!["to", "do"]);
 /// ```
+/// The example shows the use of `query_words`.
 #[must_use]
 pub fn query_words(query: &str, extended: bool) -> Vec<String> {
     let mut words: Vec<String> = Vec::new();
@@ -107,6 +109,7 @@ pub fn query_words(query: &str, extended: bool) -> Vec<String> {
 /// assert_eq!(clip("Converts  video\nfiles", 40), "Converts video files");
 /// assert_eq!(clip("Converts video and audio files", 16), "Converts video\u{2026}");
 /// ```
+/// The example shows the use of `clip`.
 #[must_use]
 pub fn clip(text: &str, limit: usize) -> String {
     let flat = flatten(text);
@@ -144,6 +147,7 @@ pub fn flatten(text: &str) -> String {
 /// assert_eq!(first_sentence("Lists files. Sorts them."), "Lists files.");
 /// assert_eq!(first_sentence("v1.2 parser"), "v1.2 parser");
 /// ```
+/// The example shows the use of `first_sentence`.
 #[must_use]
 pub fn first_sentence(text: &str) -> String {
     let flat = flatten(text);
@@ -168,6 +172,7 @@ pub fn first_sentence(text: &str) -> String {
 /// assert_eq!(edit_distance("ffmpeg", "ffmpg"), 1);
 /// assert_eq!(edit_distance("a", "abcdef"), FAR);
 /// ```
+/// The example shows the use of `edit_distance`.
 #[must_use]
 pub fn edit_distance(left: &str, right: &str) -> usize {
     let left: Vec<char> = left.chars().collect();
@@ -212,6 +217,7 @@ pub fn similar_distance(length: usize) -> usize {
 /// assert_eq!(stem("archiwow").as_deref(), Some("archiw"));
 /// assert_eq!(stem("video"), None);
 /// ```
+/// The example shows the use of `stem`.
 #[must_use]
 pub fn stem(word: &str) -> Option<String> {
     let length = word.chars().count();
@@ -234,6 +240,7 @@ pub fn stem(word: &str) -> Option<String> {
 /// assert_eq!(decode(b"plain"), "plain");
 /// assert_eq!(decode(&[0xff, 0xfe, b'a', 0]), "a");
 /// ```
+/// The example shows the use of `decode`.
 #[must_use]
 pub fn decode(bytes: &[u8]) -> String {
     if let Some((encoding, bom)) = encoding_rs::Encoding::for_bom(bytes) {
@@ -273,6 +280,7 @@ pub fn strip_controls(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: fold removes marks and slashed l.
     #[test]
     fn fold_removes_marks_and_slashed_l() {
         assert_eq!(
@@ -282,6 +290,7 @@ mod tests {
         assert_eq!(fold("\u{fb01}le"), "file");
     }
 
+    /// Covers the case: query words drop stop words and repetitions.
     #[test]
     fn query_words_drop_stop_words_and_repetitions() {
         assert_eq!(
@@ -299,6 +308,7 @@ mod tests {
         assert!(query_words("   ", false).is_empty());
     }
 
+    /// Covers the case: clip cuts short text without space.
     #[test]
     fn clip_cuts_short_text_without_space() {
         assert_eq!(clip("abcdefghij", 5), "abcd\u{2026}");
@@ -306,6 +316,7 @@ mod tests {
         assert_eq!(clip("one two, three", 10), "one two\u{2026}");
     }
 
+    /// Covers the case: first sentence handles question and exclamation.
     #[test]
     fn first_sentence_handles_question_and_exclamation() {
         assert_eq!(first_sentence("Why? Because."), "Why?");
@@ -313,6 +324,7 @@ mod tests {
         assert_eq!(first_sentence(""), "");
     }
 
+    /// Covers the case: edit distance counts characters.
     #[test]
     fn edit_distance_counts_characters() {
         assert_eq!(edit_distance("\u{17c}\u{f3}\u{142}w", "zolw"), 3);
@@ -322,12 +334,14 @@ mod tests {
         assert_eq!(similar_distance(9), 3);
     }
 
+    /// Covers the case: stem keeps minimum prefix.
     #[test]
     fn stem_keeps_minimum_prefix() {
         assert_eq!(stem("kompresja").as_deref(), Some("kompres"));
         assert_eq!(stem("szyfry").as_deref(), Some("szyfr"));
     }
 
+    /// Covers the case: decode detects legacy encoding.
     #[test]
     fn decode_detects_legacy_encoding() {
         let latin2 = [b'z', 0xb3, b'o', b't', b'y', b' ', b'k', 0xb1, b't'];
@@ -338,6 +352,7 @@ mod tests {
         assert_eq!(decode(&[0xfe, 0xff, 0, b'y']), "y");
     }
 
+    /// Covers the case: decode keeps utf8 text cut inside a character.
     #[test]
     fn decode_keeps_utf8_text_cut_inside_a_character() {
         let text = "Za\u{17c}\u{f3}\u{142}\u{107} g\u{119}\u{15b}l\u{105}";
@@ -349,6 +364,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: decode treats a lone trailing lead byte as legacy text.
     #[test]
     fn decode_treats_a_lone_trailing_lead_byte_as_legacy_text() {
         let latin1 = [b'c', b'a', b'f', 0xe9];
@@ -357,6 +373,7 @@ mod tests {
         assert_eq!(text.chars().count(), latin1.len());
     }
 
+    /// Covers the case: strip controls keeps newline and tab.
     #[test]
     fn strip_controls_keeps_newline_and_tab() {
         assert_eq!(strip_controls("a\u{1}b\n\tc\r"), "ab\n\tc");
