@@ -71,6 +71,7 @@ impl Fault {
 }
 
 impl From<std::io::Error> for Fault {
+    /// Converts the input and output error into a fault.
     fn from(error: std::io::Error) -> Self {
         if error.kind() == std::io::ErrorKind::UnexpectedEof {
             Self::Truncated

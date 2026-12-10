@@ -110,12 +110,14 @@ impl LogsStage {
 }
 
 impl Default for LogsStage {
+    /// Creates the default stage.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl fmt::Debug for LogsStage {
+    /// Writes the debug form of the stage.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LogsStage")
             .field("store", &self.store.is_some())
@@ -124,6 +126,7 @@ impl fmt::Debug for LogsStage {
     }
 }
 
+/// Returns the journal store of the system.
 #[cfg(target_os = "linux")]
 fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     Some(Arc::new(crate::journald::JournaldStore::local(
@@ -131,6 +134,7 @@ fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     )))
 }
 
+/// Returns the event log store of the system.
 #[cfg(windows)]
 fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     Some(Arc::new(crate::eventlog::store::EventLogStore::new(
@@ -139,6 +143,7 @@ fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     )))
 }
 
+/// Returns the unified log store of the system.
 #[cfg(target_os = "macos")]
 fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     Some(Arc::new(crate::unified::store::UnifiedStore::new(
@@ -147,11 +152,13 @@ fn local_store(limits: &LogLimits) -> Option<SharedStore> {
     )))
 }
 
+/// Returns no store because the platform has none.
 #[cfg(not(any(target_os = "linux", windows, target_os = "macos")))]
 fn local_store(_limits: &LogLimits) -> Option<SharedStore> {
     None
 }
 
+/// Creates the error of a platform without a system log.
 fn unsupported_system() -> Error {
     Error::new(
         ErrorCode::OsOnly,
@@ -160,6 +167,7 @@ fn unsupported_system() -> Error {
 }
 
 impl StageImpl for LogsStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -168,17 +176,20 @@ impl StageImpl for LogsStage {
         }
     }
 
+    /// Checks the arguments of the stage.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         LogQuery::from_args(args, &self.limits)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for LogsStage {
+    /// Executes the stage and returns the events.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -222,6 +233,7 @@ struct Pages<'a> {
 }
 
 impl<'a> Pages<'a> {
+    /// Creates the stream of records for the query.
     fn new(store: &'a (dyn LogStore + Send + Sync), query: LogQuery, ctx: &'a ExecCtx) -> Self {
         let limit = query.limit;
         let used = ctx
@@ -376,6 +388,7 @@ impl<'a> Pages<'a> {
 impl Iterator for Pages<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next record.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             if let Some(record) = self.buffer.pop_front() {
@@ -398,15 +411,18 @@ impl Iterator for Pages<'_> {
 }
 
 impl Drop for Pages<'_> {
+    /// Reports the notices when the stream is dropped.
     fn drop(&mut self) {
         self.report();
     }
 }
 
+/// Reports whether the notices have the same subject.
 fn same_subject(left: &LogNotice, right: &LogNotice) -> bool {
     left.code == right.code && left.path == right.path && left.detail == right.detail
 }
 
+/// Describes the notice as text.
 fn describe(notice: &LogNotice) -> String {
     let mut text = notice.code.as_str().to_owned();
     if let Some(path) = &notice.path {
@@ -421,6 +437,7 @@ fn describe(notice: &LogNotice) -> String {
     text
 }
 
+/// Emits the diagnostic with the severity.
 fn diagnostic(ctx: &ExecCtx, severity: Severity, message: String) {
     let level = match severity {
         Severity::Warning | Severity::Alert => DiagnosticLevel::Warn,
@@ -437,6 +454,7 @@ fn diagnostic(ctx: &ExecCtx, severity: Severity, message: String) {
 mod tests {
     use super::*;
 
+    /// Creates the notice with the code and the counts.
     fn notice(code: NoticeCode, path: Option<&str>, detail: Option<&str>, count: u64) -> LogNotice {
         let mut notice = LogNotice::new(code);
         notice.path = path.map(str::to_owned);
@@ -445,6 +463,7 @@ mod tests {
         notice
     }
 
+    /// Covers the case: describes notice with all parts.
     #[test]
     fn describes_notice_with_all_parts() {
         let text = describe(&notice(
@@ -460,6 +479,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: subjects compare code path and detail.
     #[test]
     fn subjects_compare_code_path_and_detail() {
         let left = notice(NoticeCode::FileSkipped, Some("/a"), Some("io"), 1);
@@ -469,6 +489,7 @@ mod tests {
         assert!(!same_subject(&left, &other));
     }
 
+    /// Covers the case: stage without store fails with e os only.
     #[test]
     fn stage_without_store_fails_with_e_os_only() {
         assert_eq!(unsupported_system().code(), ErrorCode::OsOnly);

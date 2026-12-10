@@ -61,6 +61,7 @@ impl EntryLevel {
     /// assert_eq!(EntryLevel::from_raw(5), EntryLevel::Fault);
     /// assert_eq!(EntryLevel::from_raw(9), EntryLevel::Undefined);
     /// ```
+    /// The example shows the use of `from_raw`.
     #[must_use]
     pub const fn from_raw(raw: i64) -> Self {
         match raw {
@@ -86,6 +87,7 @@ impl EntryLevel {
     /// assert_eq!(EntryLevel::Fault.priority(), 2);
     /// assert_eq!(EntryLevel::Notice.priority(), 5);
     /// ```
+    /// The example shows the use of `priority`.
     #[must_use]
     pub const fn priority(self) -> u8 {
         match self {
@@ -112,6 +114,7 @@ impl EntryLevel {
 /// assert_eq!(message_types(LogLevel::Warning), Some(&[TYPE_ERROR, TYPE_FAULT][..]));
 /// assert_eq!(message_types(LogLevel::Debug), None);
 /// ```
+/// The example shows the use of `message_types`.
 #[must_use]
 pub fn message_types(threshold: LogLevel) -> Option<&'static [u8]> {
     match threshold {

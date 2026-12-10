@@ -59,6 +59,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "logs");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(stage::LogsStage::new()))
 }
@@ -92,6 +93,7 @@ mod tests {
         names
     }
 
+    /// Covers the case: registers the logs stage of the catalog.
     #[test]
     fn registers_the_logs_stage_of_the_catalog() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();

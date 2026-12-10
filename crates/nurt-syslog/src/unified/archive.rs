@@ -108,6 +108,7 @@ impl ArchiveRecord {
     /// let BackendItem::Log(entry) = record.into_item() else { panic!() };
     /// assert_eq!(entry.process, "exampled");
     /// ```
+    /// The example shows the use of `into_item`.
     #[must_use]
     pub fn into_item(self) -> BackendItem {
         match self.kind {
@@ -120,6 +121,7 @@ impl ArchiveRecord {
         }
     }
 
+    /// Converts the record into an entry with the time and the level.
     fn into_entry(self, time: Instant, level: EntryLevel) -> UnifiedEntry {
         let unformatted = self.message.is_empty() && !self.raw_message.is_empty();
         let message = if unformatted {
@@ -158,6 +160,7 @@ impl ArchiveRecord {
 /// assert_eq!(lost_count("lost 12 unreliable messages"), 12);
 /// assert_eq!(lost_count("messages lost"), 1);
 /// ```
+/// The example shows the use of `lost_count`.
 #[must_use]
 pub fn lost_count(message: &str) -> u64 {
     message
@@ -176,6 +179,7 @@ pub fn lost_count(message: &str) -> u64 {
 /// assert_eq!(image_name("/usr/sbin/exampled"), "exampled");
 /// assert_eq!(image_name("kernel"), "kernel");
 /// ```
+/// The example shows the use of `image_name`.
 #[must_use]
 pub fn image_name(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
@@ -194,6 +198,7 @@ pub fn image_name(path: &str) -> &str {
 /// );
 /// assert_eq!(boot_id(""), None);
 /// ```
+/// The example shows the use of `boot_id`.
 #[must_use]
 pub fn boot_id(uuid: &str) -> Option<String> {
     let digits: String = uuid

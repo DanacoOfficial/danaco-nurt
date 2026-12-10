@@ -41,6 +41,7 @@ impl Requirement {
     /// assert_eq!(Requirement::for_local_store(false), Requirement::Root);
     /// assert_eq!(Requirement::for_local_store(true), Requirement::FullDiskAccess);
     /// ```
+    /// The example shows the use of `for_local_store`.
     #[must_use]
     pub const fn for_local_store(is_root: bool) -> Self {
         if is_root {

@@ -110,6 +110,7 @@ impl JournalFile {
         self.max_steps
     }
 
+    /// Checks the hash table at the offset and size.
     fn check_table(&mut self, (offset, size): (u64, u64), kind: u8) -> Result<(), Fault> {
         if size == 0 || !size.is_multiple_of(HASH_ITEM_SIZE) || !offset.is_multiple_of(ALIGNMENT) {
             return Err(Fault::Corrupt);
@@ -124,6 +125,7 @@ impl JournalFile {
         Ok(())
     }
 
+    /// Reads the header of the object at the offset.
     fn object_header(
         &mut self,
         offset: u64,
@@ -230,6 +232,7 @@ impl JournalFile {
         }
     }
 
+    /// Returns the first object of the bucket of the hash.
     fn bucket_head(&mut self, (offset, size): (u64, u64), hash: u64) -> Result<u64, Fault> {
         let bucket = hash % (size / HASH_ITEM_SIZE);
         self.reader.read_u64(offset + bucket * HASH_ITEM_SIZE)

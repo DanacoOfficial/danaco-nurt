@@ -39,6 +39,7 @@ impl Source {
         }
     }
 
+    /// Reads bytes at the offset.
     fn read_at(&self, buf: &mut [u8], offset: u64) -> io::Result<usize> {
         match self {
             Self::File(file) => file_read_at(file, buf, offset),
@@ -56,16 +57,19 @@ impl Source {
     }
 }
 
+/// Reads bytes of the file at the offset.
 #[cfg(unix)]
 fn file_read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
     std::os::unix::fs::FileExt::read_at(file, buf, offset)
 }
 
+/// Reads bytes of the file at the offset.
 #[cfg(windows)]
 fn file_read_at(file: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
     std::os::windows::fs::FileExt::seek_read(file, buf, offset)
 }
 
+/// Reports that positional reads are not supported.
 #[cfg(not(any(unix, windows)))]
 fn file_read_at(_file: &File, _buf: &mut [u8], _offset: u64) -> io::Result<usize> {
     Err(io::ErrorKind::Unsupported.into())
@@ -152,6 +156,7 @@ impl BlockReader {
         Ok(u32::from_le_bytes(array))
     }
 
+    /// Returns the block at the index, reading it when needed.
     fn block(&mut self, index: u64) -> Result<&Vec<u8>, Fault> {
         if self.blocks.contains_key(&index) {
             if let Some(position) = self.order.iter().position(|cached| *cached == index) {
@@ -173,6 +178,7 @@ impl BlockReader {
         self.blocks.get(&index).ok_or(Fault::Corrupt)
     }
 
+    /// Reads exactly the bytes at the offset.
     fn read_exact_at(&self, buf: &mut [u8], offset: u64) -> Result<(), Fault> {
         let mut done = 0;
         while done < buf.len() {
@@ -193,6 +199,7 @@ impl BlockReader {
 mod tests {
     use super::*;
 
+    /// Creates a block reader for the tests.
     fn reader(len: usize, cache: u64) -> BlockReader {
         let bytes: Vec<u8> = (0..len)
             .map(|index| num_traits::AsPrimitive::<u8>::as_(index % 251))
@@ -200,6 +207,7 @@ mod tests {
         BlockReader::new(Source::Memory(bytes), cache).unwrap()
     }
 
+    /// Covers the case: reads across block boundaries.
     #[test]
     fn reads_across_block_boundaries() {
         let mut reader = reader(3 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 0);
@@ -219,6 +227,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: large reads bypass the cache.
     #[test]
     fn large_reads_bypass_the_cache() {
         let mut reader = reader(3 * num_traits::AsPrimitive::<usize>::as_(BLOCK_SIZE), 0);
@@ -227,6 +236,7 @@ mod tests {
         assert!(reader.blocks.is_empty());
     }
 
+    /// Covers the case: cache keeps at most capacity blocks.
     #[test]
     fn cache_keeps_at_most_capacity_blocks() {
         let mut reader = reader(
@@ -241,6 +251,7 @@ mod tests {
         assert_eq!(reader.order.back(), Some(&7));
     }
 
+    /// Covers the case: refuses reads beyond limit.
     #[test]
     fn refuses_reads_beyond_limit() {
         let mut reader = reader(100, 0);
@@ -252,6 +263,7 @@ mod tests {
         assert!(matches!(reader.read(48, 4), Err(Fault::Beyond)));
     }
 
+    /// Covers the case: reads from a file.
     #[test]
     fn reads_from_a_file() {
         let dir = tempfile::tempdir().unwrap();

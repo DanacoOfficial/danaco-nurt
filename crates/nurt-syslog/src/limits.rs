@@ -86,6 +86,7 @@ pub struct LogLimits {
 }
 
 impl Default for LogLimits {
+    /// Returns the default limits.
     fn default() -> Self {
         Self {
             max_limit: DEFAULT_MAX_LIMIT,
@@ -162,6 +163,7 @@ impl LogLimits {
 /// assert!(truncate_text(&mut text, 3));
 /// assert_eq!(text, "a");
 /// ```
+/// The example shows the use of `truncate_text`.
 pub fn truncate_text(text: &mut String, max: usize) -> bool {
     if text.len() <= max {
         return false;
@@ -181,6 +183,7 @@ mod tests {
     use crate::event::StoreKind;
     use nurt_contracts::value::Instant;
 
+    /// Creates an event with the message and fields for the tests.
     fn event_with(message: &str, fields: usize, value: &str) -> LogEvent {
         let mut event = LogEvent::new(
             Instant::from_unix_nanos(0),
@@ -199,6 +202,7 @@ mod tests {
         event
     }
 
+    /// Covers the case: accepts limit within range.
     #[test]
     fn accepts_limit_within_range() {
         let limits = LogLimits::default();
@@ -206,6 +210,7 @@ mod tests {
         assert_eq!(limits.check_limit(100_000).unwrap(), 100_000);
     }
 
+    /// Covers the case: rejects limit outside range with e limit.
     #[test]
     fn rejects_limit_outside_range_with_e_limit() {
         let limits = LogLimits::default();
@@ -215,6 +220,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: truncates at character boundary.
     #[test]
     fn truncates_at_character_boundary() {
         let mut text = String::from("\u{e9}\u{e9}\u{e9}");
@@ -225,6 +231,7 @@ mod tests {
         assert_eq!(short, "abc");
     }
 
+    /// Covers the case: marks event truncated when message is cut.
     #[test]
     fn marks_event_truncated_when_message_is_cut() {
         let limits = LogLimits {
@@ -237,6 +244,7 @@ mod tests {
         assert!(event.flags.truncated);
     }
 
+    /// Covers the case: drops fields above count and cuts values.
     #[test]
     fn drops_fields_above_count_and_cuts_values() {
         let limits = LogLimits {
@@ -251,6 +259,7 @@ mod tests {
         assert!(event.flags.truncated);
     }
 
+    /// Covers the case: cuts identifiers to field limit.
     #[test]
     fn cuts_identifiers_to_field_limit() {
         let limits = LogLimits {
@@ -265,6 +274,7 @@ mod tests {
         assert!(event.flags.truncated);
     }
 
+    /// Covers the case: zero limits empty the event without cutting a character.
     #[test]
     fn zero_limits_empty_the_event_without_cutting_a_character() {
         let limits = LogLimits {
@@ -283,6 +293,7 @@ mod tests {
         assert!(event.flags.truncated);
     }
 
+    /// Covers the case: limit check follows the configured maximum.
     #[test]
     fn limit_check_follows_the_configured_maximum() {
         let limits = LogLimits {
@@ -297,6 +308,7 @@ mod tests {
         assert!(limits.check_limit(i64::MIN).is_err());
     }
 
+    /// Covers the case: text of exactly the limit is not cut.
     #[test]
     fn text_of_exactly_the_limit_is_not_cut() {
         let mut text = String::from("\u{e9}\u{e9}");
@@ -307,6 +319,7 @@ mod tests {
         assert!(!truncate_text(&mut empty, 0));
     }
 
+    /// Covers the case: leaves event within limits unchanged.
     #[test]
     fn leaves_event_within_limits_unchanged() {
         let limits = LogLimits::default();

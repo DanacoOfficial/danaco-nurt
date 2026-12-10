@@ -119,6 +119,7 @@ pub(super) fn from_paths(paths: &[PathBuf]) -> Discovery {
     discovery
 }
 
+/// Inspects the file at the path and records it.
 fn inspect(path: PathBuf, machine_id: Option<Id128>, discovery: &mut Discovery) {
     let file = match File::open(&path) {
         Ok(file) => file,
@@ -144,6 +145,7 @@ fn inspect(path: PathBuf, machine_id: Option<Id128>, discovery: &mut Discovery) 
     }
 }
 
+/// Returns the directories of the machines below the base.
 fn machine_directories(base: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(base) else {
         return Vec::new();
@@ -162,6 +164,7 @@ fn machine_directories(base: &Path) -> Vec<PathBuf> {
     directories
 }
 
+/// Reports whether the path has the name of a journal file.
 fn is_journal_name(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
@@ -172,6 +175,7 @@ fn is_journal_name(path: &Path) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: selects active archived and dirty names.
     #[test]
     fn selects_active_archived_and_dirty_names() {
         for name in [
@@ -187,6 +191,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: missing journal is not found.
     #[test]
     fn missing_journal_is_not_found() {
         let root = tempfile::tempdir().unwrap();
@@ -194,6 +199,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: without machine id reads machine directories only.
     #[test]
     fn without_machine_id_reads_machine_directories_only() {
         let root = tempfile::tempdir().unwrap();
@@ -210,6 +216,7 @@ mod tests {
         assert_eq!(discovery.skipped[0].1, "unsupported_format");
     }
 
+    /// Covers the case: unreadable paths are reported as io.
     #[test]
     fn unreadable_paths_are_reported_as_io() {
         let discovery = from_paths(&[PathBuf::from("/nonexistent/system.journal")]);

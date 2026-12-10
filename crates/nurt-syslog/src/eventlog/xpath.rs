@@ -63,6 +63,7 @@ impl XPathFilter<'_> {
     /// );
     /// assert_eq!(XPathFilter { level: LogLevel::Debug, ..XPathFilter::default() }.to_xpath(), "*");
     /// ```
+    /// The example shows the use of `to_xpath`.
     #[must_use]
     pub fn to_xpath(&self) -> String {
         let mut terms = Vec::new();
@@ -85,6 +86,7 @@ impl XPathFilter<'_> {
         }
     }
 
+    /// Returns the XPath condition of the time range, if any.
     fn time_condition(&self) -> Option<String> {
         let since = self
             .since
@@ -114,6 +116,7 @@ impl XPathFilter<'_> {
 /// assert_eq!(literal("Bob's app").as_deref(), Some("\"Bob's app\""));
 /// assert_eq!(literal("a'b\"c"), None);
 /// ```
+/// The example shows the use of `literal`.
 #[must_use]
 pub fn literal(text: &str) -> Option<String> {
     if !text.contains('\'') {
@@ -125,6 +128,7 @@ pub fn literal(text: &str) -> Option<String> {
     }
 }
 
+/// Rounds the instant down to a whole millisecond.
 fn floor_millis(instant: Instant) -> Instant {
     let nanos = instant.as_unix_nanos();
     nanos
@@ -132,6 +136,7 @@ fn floor_millis(instant: Instant) -> Instant {
         .map_or(instant, Instant::from_unix_nanos)
 }
 
+/// Rounds the instant up to a whole millisecond.
 fn ceil_millis(instant: Instant) -> Instant {
     let floor = floor_millis(instant);
     if floor == instant {

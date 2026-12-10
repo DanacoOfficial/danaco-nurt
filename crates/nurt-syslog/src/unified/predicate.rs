@@ -52,6 +52,7 @@ impl Predicate {
     /// assert_eq!(built.arguments(), ["com.example.agent"]);
     /// assert_eq!(Predicate::new(None, None, LogLevel::Debug), None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(subsystem: Option<&str>, process: Option<&str>, level: LogLevel) -> Option<Self> {
         let predicate = Self {
@@ -127,6 +128,7 @@ impl Predicate {
     /// entry.level = EntryLevel::Info;
     /// assert!(!predicate.matches(&entry));
     /// ```
+    /// The example shows the use of `matches`.
     #[must_use]
     pub fn matches(&self, entry: &UnifiedEntry) -> bool {
         let subsystem = self
@@ -143,6 +145,7 @@ impl Predicate {
         subsystem && process && level
     }
 
+    /// Reports whether the predicate has conditions.
     const fn has_conditions(&self) -> bool {
         self.subsystem.is_some() || self.process.is_some() || self.level.is_some()
     }

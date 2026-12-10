@@ -110,6 +110,7 @@ impl EventXml {
     /// assert_eq!(event.data, [("Data1".to_owned(), "\\Device\\Harddisk0".to_owned())]);
     /// # Ok::<(), nurt_syslog::eventlog::xml::EventXmlError>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(xml: &str) -> Result<Self, EventXmlError> {
         let mut parser = Parser::default();
         let mut reader = Reader::from_str(xml);
@@ -139,10 +140,12 @@ impl EventXml {
     }
 }
 
+/// Creates the syntax error of the XML.
 fn syntax(error: impl std::fmt::Display) -> EventXmlError {
     EventXmlError::Syntax(error.to_string())
 }
 
+/// Returns the text of the entity.
 fn entity_text(name: &str) -> Cow<'static, str> {
     resolve_predefined_entity(name).map_or_else(|| Cow::Owned(format!("&{name};")), Cow::Borrowed)
 }
@@ -175,6 +178,7 @@ struct Parser {
 }
 
 impl Parser {
+    /// Returns the section that the parser is in.
     fn section(&self) -> Section {
         match self.stack.get(1).map(|frame| frame.name.as_str()) {
             Some("System") => Section::System,
@@ -184,6 +188,7 @@ impl Parser {
         }
     }
 
+    /// Handles the start of an element.
     fn open(&mut self, start: &BytesStart<'_>) -> Result<(), EventXmlError> {
         let name = local_name(start);
         if self.stack.is_empty() {
@@ -213,6 +218,7 @@ impl Parser {
         Ok(())
     }
 
+    /// Handles an attribute of the element.
     fn attribute(
         &mut self,
         section: Section,
@@ -242,12 +248,14 @@ impl Parser {
         }
     }
 
+    /// Handles the text of an element.
     fn text(&mut self, text: &str) {
         if let Some(frame) = self.stack.last_mut() {
             frame.text.push_str(text);
         }
     }
 
+    /// Handles the end of an element.
     fn close(&mut self) {
         let section = self.section();
         let depth = self.stack.len();
@@ -265,6 +273,7 @@ impl Parser {
         }
     }
 
+    /// Stores the value of a system element.
     fn system_value(&mut self, element: &str, text: String) {
         let event = &mut self.event;
         match element {
@@ -281,6 +290,7 @@ impl Parser {
         }
     }
 
+    /// Stores the value of an event data element.
     fn event_data(&mut self, frame: Frame) {
         match (frame.name.as_str(), frame.data_name) {
             ("Data", Some(name)) => self.push_data(name, frame.text),
@@ -294,10 +304,12 @@ impl Parser {
         }
     }
 
+    /// Stores a named data value.
     fn push_data(&mut self, name: String, value: String) {
         self.event.data.push((name, value));
     }
 
+    /// Finishes parsing and returns the event.
     fn finish(mut self) -> Result<EventXml, EventXmlError> {
         if !self.seen_root {
             return Err(EventXmlError::NotAnEvent);
@@ -315,6 +327,7 @@ impl Parser {
     }
 }
 
+/// Returns the local name of the element.
 fn local_name(start: &BytesStart<'_>) -> String {
     let name = start.local_name();
     let name: &str = name.as_ref();
