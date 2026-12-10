@@ -23,7 +23,7 @@
 use nurt_contracts::error::Error;
 use nurt_contracts::report::Report;
 
-use crate::context::SessionFacts;
+use crate::context::{ChangedFile, SessionFacts};
 
 /// Name of the detail of the error that lists the conclusions.
 pub(crate) const CONCLUSIONS: &str = "conclusions";
@@ -60,6 +60,41 @@ fn error_text(error: &Error) -> String {
     )
 }
 
+/// The files that the errors of a known tool name in the detail `exec` of the
+/// error (`diagnostics.first[].file`), as the tool wrote them.
+fn diagnostic_files(error: &Error) -> Vec<String> {
+    error
+        .details
+        .get("exec")
+        .and_then(|exec| exec.get("diagnostics"))
+        .and_then(|found| found.get("first"))
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|entry| entry.get("file").and_then(serde_json::Value::as_str))
+        .map(|file| file.trim_start_matches("./").to_owned())
+        .collect()
+}
+
+/// Whether a file that the session changed is the file `named` by a tool: the
+/// same path, or a path that ends with it after a separator.
+fn is_named(changed: &str, named: &str) -> bool {
+    changed == named
+        || changed
+            .strip_suffix(named)
+            .is_some_and(|rest| rest.ends_with('/') || rest.ends_with('\\'))
+}
+
+/// The file changed latest that the error names, in its text or in the
+/// diagnostics of a known tool.
+fn changed_named<'a>(before: &'a SessionFacts, error: &Error) -> Option<&'a ChangedFile> {
+    let text = error_text(error);
+    let named = diagnostic_files(error);
+    before.changed.iter().rev().find(|file| {
+        text.contains(&file.path) || named.iter().any(|name| is_named(&file.path, name))
+    })
+}
+
 /// The conclusions about a failed call, from the facts kept before it. Empty
 /// for a call that did not fail.
 pub(crate) fn of_failure(before: &SessionFacts, report: &Report) -> Vec<Insight> {
@@ -82,13 +117,7 @@ pub(crate) fn of_failure(before: &SessionFacts, report: &Report) -> Vec<Insight>
             next: Some("@failed |> first 5".to_owned()),
         });
     }
-    let text = error_text(error);
-    if let Some(file) = before
-        .changed
-        .iter()
-        .rev()
-        .find(|file| text.contains(&file.path))
-    {
+    if let Some(file) = changed_named(before, error) {
         found.push(Insight {
             conclusion: format!(
                 "The failure names {}, which the session changed in call {}.",
@@ -196,6 +225,25 @@ mod tests {
             found[0].next.as_deref(),
             Some("session.changes path: \"/work/src/a.rs\" diff: true")
         );
+    }
+
+    /// A file that a test failure of a known tool names, as a path relative to the project, is the file that the session changed.
+    #[test]
+    fn a_file_of_the_diagnostics_is_tied_to_the_change_of_the_session() {
+        let mut report = failed("test.run", "2 tests failed");
+        if let Some(error) = report.error.as_mut() {
+            error.details.insert(
+                "exec".to_owned(),
+                serde_json::json!({"diagnostics": {"tool": "cargo", "errors": 1, "warnings": 0,
+                    "first": [{"file": "./src/a.rs", "line": 4, "message": "boom"}]}}),
+            );
+        }
+        let found = of_failure(&facts(), &report);
+        assert_eq!(found.len(), 1);
+        assert!(found[0].conclusion.contains("/work/src/a.rs"), "{found:?}");
+        assert!(found[0].conclusion.contains("call 1"));
+        assert!(is_named("/work/src/a.rs", "src/a.rs"));
+        assert!(!is_named("/work/xsrc/a.rs", "src/a.rs"));
     }
 
     /// A failed run with no file in its error is tied to the last change.
