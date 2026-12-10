@@ -31,7 +31,9 @@ the directory. The new name is given by `to`, evaluated per input record, or
 derived from the old name: a text `pattern` replaces every occurrence of the
 text with `with`, a regex `pattern` replaces every match with the template
 `with`, in which `$1`, `${name}` and `$$` stand for a numbered group, a named
-group and a dollar sign. `to` and `with` exclude each other.
+group and a dollar sign; any other `$` is an error, except in a pattern without
+groups, where it is a literal `$` (for example `${HOME}`). `to` and `with`
+exclude each other.
 
 The new name is a single name: a name with `/`, `\`, an empty name, `.` and
 `..` are rejected. An entry whose new name equals its old name is counted as

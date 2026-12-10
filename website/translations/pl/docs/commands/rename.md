@@ -26,7 +26,7 @@ entry |> rename [<pattern>] [<with>] (with: <text> | to: <text>) [name: value]..
 
 ## Opis {#description}
 
-`rename` zmienia nazwę wpisów w obrębie ich katalogu; `move` zmienia katalog. Nowa nazwa jest podawana przez `to`, obliczane dla każdego rekordu wejściowego, lub wyprowadzana ze starej nazwy: tekstowy `pattern` zastępuje każde wystąpienie tekstu wartością `with`, a `pattern` w postaci wyrażenia regularnego zastępuje każde dopasowanie szablonem `with`, w którym `$1`, `${name}` i `$$` oznaczają odpowiednio grupę numerowaną, grupę nazwaną i znak dolara. `to` i `with` wzajemnie się wykluczają.
+`rename` zmienia nazwę wpisów w obrębie ich katalogu; `move` zmienia katalog. Nowa nazwa jest podawana przez `to`, obliczane dla każdego rekordu wejściowego, lub wyprowadzana ze starej nazwy: tekstowy `pattern` zastępuje każde wystąpienie tekstu wartością `with`, a `pattern` w postaci wyrażenia regularnego zastępuje każde dopasowanie szablonem `with`, w którym `$1`, `${name}` i `$$` oznaczają odpowiednio grupę numerowaną, grupę nazwaną i znak dolara; każdy inny `$` jest błędem, z wyjątkiem wzorca bez grup, w którym jest dosłownym znakiem `$` (np. `${HOME}`). `to` i `with` wzajemnie się wykluczają.
 
 Nowa nazwa jest pojedynczą nazwą: nazwa zawierająca `/`, `\`, nazwa pusta, `.` i `..` są odrzucane. Wpis, którego nowa nazwa jest równa starej, jest liczony jako `unchanged`.
 
