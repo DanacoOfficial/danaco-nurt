@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Returns the numeric limit of the primitive type.
 pub(super) fn numeric_limits(prim: Prim, name: &str) -> Option<Value> {
     let lower = name.to_ascii_lowercase();
     let range = match prim {
@@ -88,6 +89,7 @@ pub(super) fn numeric_limits(prim: Prim, name: &str) -> Option<Value> {
 }
 
 impl LangType {
+    /// Returns the primitive type of the language type.
     pub(super) fn prim(&self) -> Option<Prim> {
         match &self.which {
             LangKind::Primitive(prim) => Some(*prim),
@@ -95,6 +97,7 @@ impl LangType {
         }
     }
 
+    /// Returns the static member of the primitive type.
     pub(super) fn static_prim(
         &self,
         prim: Prim,
@@ -343,20 +346,24 @@ impl LangType {
 }
 
 impl PsType for LangType {
+    /// Returns the full name of the type.
     fn full_name(&self) -> &str {
         &self.name
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         self.kind
     }
 
+    /// Returns the base type of the type.
     fn base_type(&self) -> Option<TypeRef> {
         let base = self.base?;
         let registry = self.types.as_ref()?;
         registry.resolve(base, &[], &[])
     }
 
+    /// Returns the element type of the array type.
     fn element_type(&self) -> Option<TypeRef> {
         match &self.which {
             LangKind::Array { element, .. } => Some(element.clone()),
@@ -364,6 +371,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, value: &Value) -> bool {
         match &self.which {
             LangKind::Primitive(Prim::Object) => !value.is_null(),
@@ -410,6 +418,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Creates an instance of the type with the arguments.
     fn construct(&self, args: &[Value], cx: &mut dyn CallContext) -> Result<Value, RuntimeError> {
         match &self.which {
             LangKind::Primitive(Prim::Str) => match args {
@@ -543,6 +552,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns the value of the static member.
     fn get_static(
         &self,
         name: &str,
@@ -574,6 +584,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Invokes the static method.
     fn invoke_static(
         &self,
         name: &str,
@@ -631,6 +642,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns the value of the property of the instance.
     fn get_instance_property(
         &self,
         target: &Value,
@@ -699,6 +711,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Sets the value of the property of the instance.
     fn set_instance_property(
         &self,
         target: &Value,
@@ -717,6 +730,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Invokes the method of the instance.
     fn invoke_instance_method(
         &self,
         target: &Value,
@@ -972,6 +986,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns the static members of the type.
     fn static_members(&self) -> Vec<MemberInfo> {
         match &self.which {
             LangKind::Primitive(Prim::Str) => vec![
@@ -1000,6 +1015,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns the instance members of the type.
     fn instance_members(&self) -> Vec<MemberInfo> {
         match &self.which {
             LangKind::Primitive(Prim::Str) => vec![
@@ -1064,6 +1080,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns the names and values of the enumeration.
     fn enum_values(&self) -> Option<Vec<(String, i128)>> {
         match &self.which {
             LangKind::EnumType(values) => {
@@ -1073,6 +1090,7 @@ impl PsType for LangType {
         }
     }
 
+    /// Returns whether the enumeration is a set of flags.
     fn is_flags(&self) -> bool {
         self.flags
     }

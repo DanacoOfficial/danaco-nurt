@@ -31,6 +31,7 @@ use crate::psobject::{PsMember, PsObject};
 use crate::types::{MemberInfo, MemberKind, TypeRef};
 use crate::value::{PsArray, Value, arg, fold_case};
 
+/// Builds the error for the property that was not found.
 fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     let message = if settable {
         format!(
@@ -53,6 +54,7 @@ fn property_not_found(name: &str, settable: bool) -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the method that was not found.
 fn method_not_found(target: &Value, name: &str) -> RuntimeError {
     let type_name = target
         .type_name()
@@ -67,6 +69,7 @@ fn method_not_found(target: &Value, name: &str) -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the method call on a null value.
 fn null_method_call() -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.RuntimeException",
@@ -76,6 +79,7 @@ fn null_method_call() -> RuntimeError {
     .with_category(ErrorCategory::InvalidOperation)
 }
 
+/// Builds the error for the invalid index.
 fn index_error(message: &str, id: &str) -> RuntimeError {
     RuntimeError::new("System.Management.Automation.RuntimeException", message)
         .with_id(id)
@@ -97,6 +101,7 @@ pub(crate) struct MemberCollection {
 }
 
 impl MemberCollection {
+    /// Builds the member collection from the items.
     fn new(items: Vec<Value>) -> Value {
         Value::Instance(Arc::new(MemberCollection {
             items,
@@ -104,6 +109,7 @@ impl MemberCollection {
         }))
     }
 
+    /// Returns the name of the member item.
     fn name_of(item: &Value) -> Option<String> {
         if let Value::Object(object) = item
             && let Some(PsMember::NoteProperty {
@@ -118,14 +124,17 @@ impl MemberCollection {
 }
 
 impl NetInstance for MemberCollection {
+    /// Returns the type of the collection.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the collection for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -139,6 +148,7 @@ impl NetInstance for MemberCollection {
         })
     }
 
+    /// Invokes the method of the collection.
     fn invoke_method(
         &self,
         name: &str,
@@ -161,10 +171,12 @@ impl NetInstance for MemberCollection {
         Ok(None)
     }
 
+    /// Returns the items of the collection for enumeration.
     fn enumerate(&self, _cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         Some(self.items.clone())
     }
 
+    /// Returns the item at the index.
     fn index_get(
         &self,
         index: &Value,
@@ -197,6 +209,7 @@ impl NetInstance for MemberCollection {
     }
 }
 
+/// Builds the description of the member.
 fn member_description(name: &str, value: Value, member_type: &str, type_name: &str) -> Value {
     let object = PsObject::custom();
     object.insert_type_name("System.Management.Automation.PSMemberInfo");
@@ -210,14 +223,17 @@ fn member_description(name: &str, value: Value, member_type: &str, type_name: &s
 }
 
 impl NetInstance for PsObjectView {
+    /// Returns the type of the member object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the member object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -290,6 +306,7 @@ impl NetInstance for PsObjectView {
         })
     }
 
+    /// Invokes the method of the member object.
     fn invoke_method(
         &self,
         name: &str,
@@ -308,6 +325,7 @@ impl NetInstance for PsObjectView {
     }
 }
 
+/// Returns the base properties of the value.
 fn base_properties(value: &Value, cx: &mut dyn CallContext) -> Vec<Value> {
     let mut items = Vec::new();
     match value {
@@ -352,6 +370,7 @@ impl Interp {
         }))
     }
 
+    /// Reads the value of the extended member.
     fn read_extended(&mut self, object: &Arc<PsObject>, member: &PsMember) -> R<Value> {
         match member {
             PsMember::NoteProperty { value, .. } => Ok(value.clone()),
@@ -685,6 +704,7 @@ impl Interp {
         ))
     }
 
+    /// Returns the elements of the target as a list.
     fn elements_of(&mut self, target: &Value) -> Vec<Value> {
         match target {
             Value::Null | Value::AutomationNull => Vec::new(),
@@ -695,6 +715,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the intrinsic Where method.
     fn intrinsic_where(&mut self, target: &Value, args: &[Value]) -> R<Value> {
         let Some(Value::ScriptBlock(block)) = args.first() else {
             return Err(rt_err("The Where method requires a script block."));
@@ -783,6 +804,7 @@ impl Interp {
         }
     }
 
+    /// Evaluates the intrinsic ForEach method.
     fn intrinsic_foreach(&mut self, target: &Value, args: &[Value]) -> R<Value> {
         let items = self.elements_of(target);
         let mut results = Vec::new();
@@ -938,6 +960,7 @@ impl Interp {
         Err(Flow::from(method_not_found(target, name)))
     }
 
+    /// Returns the position that the index denotes.
     fn index_position(&mut self, index: &Value) -> Option<i64> {
         match index {
             Value::String(_) | Value::Bool(_) => None,
@@ -1021,6 +1044,7 @@ impl Interp {
         }
     }
 
+    /// Builds the flow for the target that cannot be indexed.
     fn not_indexable(&mut self, target: &Value) -> Flow {
         let name = target.type_name().unwrap_or_default();
         Flow::from(index_error(
@@ -1029,6 +1053,7 @@ impl Interp {
         ))
     }
 
+    /// Returns the item or the items of the sequence at the index.
     fn index_sequence(&mut self, items: &[Value], index: &Value, is_text: bool) -> R<Value> {
         let length = num_traits::AsPrimitive::<i64>::as_(items.len());
         let pick = |position: i64| -> Value {
@@ -1180,6 +1205,7 @@ impl Interp {
     }
 }
 
+/// Returns the property of the type.
 fn type_property(ty: &TypeRef, lower: &str) -> Option<Value> {
     let full = ty.full_name();
     Some(match lower {

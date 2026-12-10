@@ -278,6 +278,7 @@ pub(crate) enum Num {
 }
 
 impl Num {
+    /// Converts the number to a decimal.
     fn to_dec(self) -> Dec {
         match self {
             Num::Int(value, _, _) => Dec::from_i128(value),
@@ -286,6 +287,7 @@ impl Num {
         }
     }
 
+    /// Converts the number to a floating point number.
     fn to_f64(self) -> f64 {
         match self {
             Num::Int(value, _, _) => value as f64,
@@ -294,10 +296,12 @@ impl Num {
         }
     }
 
+    /// Returns whether the number is an integer.
     fn is_integer(self) -> bool {
         matches!(self, Num::Int(..))
     }
 
+    /// Returns the default text of the number.
     fn default_text(self) -> String {
         match self {
             Num::Int(value, _, _) => value.to_string(),
@@ -308,10 +312,12 @@ impl Num {
     }
 }
 
+/// Returns the message for the invalid format specifier.
 fn format_exception() -> String {
     "Format specifier was invalid.".to_owned()
 }
 
+/// Formats the decimal with the fixed number of places.
 fn fixed(dec: &Dec, places: usize, group: bool) -> String {
     let rounded = dec.rounded(places);
     let mut text = String::new();
@@ -330,6 +336,7 @@ fn fixed(dec: &Dec, places: usize, group: bool) -> String {
     text
 }
 
+/// Formats the value in the exponent form.
 fn exponent_text(value: f64, places: usize, upper: bool) -> String {
     let (negative, digits, exponent) = split_scientific(&format!("{value:.places$e}"));
     let mut text = String::new();
@@ -347,6 +354,7 @@ fn exponent_text(value: f64, places: usize, upper: bool) -> String {
     text
 }
 
+/// Formats the number in the general form.
 fn general_text(number: Num, precision: usize, upper: bool) -> String {
     let value = number.to_f64();
     if value == 0.0 {
@@ -475,6 +483,7 @@ struct CustomSection {
     percent: i32,
 }
 
+/// Parses the section of the custom format.
 fn parse_custom_section(section: &str) -> CustomSection {
     let mut parsed = CustomSection {
         integer: Vec::new(),
@@ -566,6 +575,7 @@ fn parse_custom_section(section: &str) -> CustomSection {
     parsed
 }
 
+/// Splits the custom format into sections.
 fn split_sections(spec: &str) -> Vec<String> {
     let mut sections = Vec::new();
     let mut current = String::new();
@@ -598,6 +608,7 @@ fn split_sections(spec: &str) -> Vec<String> {
     sections
 }
 
+/// Formats the number with the custom format.
 fn format_custom_number(spec: &str, number: Num) -> Result<String, String> {
     let sections = split_sections(spec);
     let dec = number.to_dec();
@@ -731,6 +742,7 @@ pub(crate) struct Civil {
     pub(crate) day_of_year: u32,
 }
 
+/// Converts the days since the epoch to the year, month and day.
 fn civil_from_days(days_since_unix: i64) -> (i32, u32, u32) {
     let z = days_since_unix + 719_468;
     let era = z.div_euclid(146_097);
@@ -745,6 +757,7 @@ fn civil_from_days(days_since_unix: i64) -> (i32, u32, u32) {
     (num_traits::AsPrimitive::<i32>::as_(year), month, day)
 }
 
+/// Converts the year, month and day to days since the epoch.
 fn days_from_civil(year: i32, month: u32, day: u32) -> i64 {
     let year = i64::from(year) - i64::from(month <= 2);
     let era = year.div_euclid(400);
@@ -843,6 +856,7 @@ pub(crate) fn day_name(weekday: u32) -> &'static str {
         .unwrap_or_default()
 }
 
+/// Returns the pattern of the standard date format letter.
 fn standard_date_pattern(letter: char) -> Option<&'static str> {
     Some(match letter {
         'd' => "M/d/yyyy",
@@ -1183,6 +1197,7 @@ mod tests {
     };
     use crate::value::DateTimeKind;
 
+    /// Covers the case: double text follows dotnet.
     #[test]
     fn double_text_follows_dotnet() {
         assert_eq!(double_to_string(1.5), "1.5");
@@ -1197,6 +1212,7 @@ mod tests {
         assert_eq!(double_to_string(0.1 + 0.2), "0.30000000000000004");
     }
 
+    /// Covers the case: standard number formats.
     #[test]
     fn standard_number_formats() {
         let int = |v: i128| Num::Int(v, 32, true);
@@ -1238,6 +1254,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: custom number formats.
     #[test]
     fn custom_number_formats() {
         let f = |spec: &str, v: f64| format_number(spec, Num::Float(v, false)).unwrap_or_default();
@@ -1251,6 +1268,7 @@ mod tests {
         assert_eq!(f("0.0", -3.25), "-3.3");
     }
 
+    /// Covers the case: dates round trip through ticks.
     #[test]
     fn dates_round_trip_through_ticks() {
         let ticks = ticks_from_civil(2026, 12, 3, 17, 4, 5, 1_234_567).unwrap_or(0);
@@ -1281,6 +1299,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: time span text.
     #[test]
     fn time_span_text() {
         assert_eq!(timespan_text(36_000_000_000), "01:00:00");

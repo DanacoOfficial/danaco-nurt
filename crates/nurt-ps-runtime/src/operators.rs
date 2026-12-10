@@ -59,6 +59,7 @@ pub(crate) struct RegexFlags {
 }
 
 impl RegexFlags {
+    /// Returns the bit set of the regular expression options.
     fn bits(self) -> u8 {
         u8::from(self.ignore_case)
             | (u8::from(self.multiline) << 1)
@@ -113,6 +114,7 @@ fn char_at(chars: &[char], index: usize) -> char {
     chars.get(index).copied().unwrap_or_default()
 }
 
+/// Translates the pattern to the regular expression syntax.
 fn translate_pattern(pattern: &str) -> String {
     let mut result = String::with_capacity(pattern.len());
     let chars: Vec<char> = pattern.chars().collect();
@@ -165,6 +167,7 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
     } else {
         text.chars().collect()
     };
+    /// Returns whether the text matches the wildcard pattern.
     fn matches(pattern: &[char], text: &[char]) -> bool {
         let mut p = 0;
         let mut t = 0;
@@ -228,6 +231,7 @@ pub(crate) fn wildcard_match(pattern: &str, text: &str, ignore_case: bool) -> bo
     matches(&pattern, &text)
 }
 
+/// Matches the character against the set of the pattern.
 fn match_set(pattern: &[char], start: usize, c: char) -> Option<(bool, usize)> {
     let mut index = start + 1;
     let mut negate = false;
@@ -261,6 +265,7 @@ fn match_set(pattern: &[char], start: usize, c: char) -> Option<(bool, usize)> {
     None
 }
 
+/// Builds the error for the division by zero.
 fn divide_by_zero() -> RuntimeError {
     RuntimeError::runtime("Attempted to divide by zero.")
         .with_id("RuntimeException")
@@ -271,6 +276,7 @@ fn divide_by_zero() -> RuntimeError {
         ))
 }
 
+/// Builds the error for the operator that the type does not define.
 fn operator_missing(left: &Value, name: &str) -> RuntimeError {
     let type_name = left
         .type_name()
@@ -289,6 +295,7 @@ enum IntClass {
     Unsigned,
 }
 
+/// Returns the integer class of the value.
 fn int_class(value: &Value) -> Option<IntClass> {
     Some(match value {
         Value::SByte(_) | Value::Byte(_) | Value::Int16(_) | Value::UInt16(_) | Value::Int32(_) => {
@@ -325,6 +332,7 @@ fn fit_integer(value: i128, a: IntClass, b: IntClass) -> Value {
     Value::Double(value as f64)
 }
 
+/// Converts the value to a decimal.
 fn to_decimal(value: &Value) -> Option<Decimal> {
     match value {
         Value::Decimal(d) => Some(*d),
@@ -337,6 +345,7 @@ fn to_decimal(value: &Value) -> Option<Decimal> {
     }
 }
 
+/// Converts the value to a big integer.
 fn to_bigint(value: &Value) -> Option<BigInt> {
     match value {
         Value::BigInt(b) => Some(b.as_ref().clone()),
@@ -344,6 +353,7 @@ fn to_bigint(value: &Value) -> Option<BigInt> {
     }
 }
 
+/// Applies the arithmetic operator to the two values.
 fn arithmetic(op: char, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
     let has_float = matches!(a, Value::Double(_) | Value::Single(_))
         || matches!(b, Value::Double(_) | Value::Single(_));
@@ -467,6 +477,7 @@ fn arithmetic(op: char, a: &Value, b: &Value) -> Result<Value, RuntimeError> {
     })
 }
 
+/// Returns the bit width of the value.
 fn bit_width(value: &Value) -> u32 {
     match value {
         Value::SByte(_) | Value::Byte(_) | Value::Int16(_) | Value::UInt16(_) | Value::Int32(_) => {
@@ -489,6 +500,7 @@ struct FormatItem {
     spec: String,
 }
 
+/// Parses the item of the format string.
 fn parse_format_item(body: &str) -> Result<FormatItem, String> {
     let (head, spec) = match body.split_once(':') {
         Some((head, spec)) => (head, spec.to_owned()),
@@ -580,6 +592,7 @@ pub(crate) fn format_string(
     Ok(result)
 }
 
+/// Formats the argument with the specification.
 fn format_argument(
     value: &Value,
     spec: &str,
@@ -669,6 +682,7 @@ pub(crate) fn match_object(caps: &fancy_regex::Captures<'_, str>, regex: &Regex)
     Value::Object(Arc::new(object))
 }
 
+/// Expands the replacement template with the captures.
 fn expand_replacement(
     template: &str,
     caps: &fancy_regex::Captures<'_, str>,
@@ -777,6 +791,7 @@ fn expand_replacement(
     result
 }
 
+/// Returns the regular expression flags of the options text.
 fn regex_flags_from_options(text: &str) -> RegexFlags {
     let mut flags = RegexFlags::default();
     for option in text.split(',') {
@@ -807,6 +822,7 @@ enum Cmp {
     NotMatch,
 }
 
+/// Returns the comparison of the operator and whether it is negated.
 fn comparison_of(op: BinaryOperator) -> Option<(Cmp, bool)> {
     use BinaryOperator as B;
     Some(match op {
@@ -925,6 +941,7 @@ impl Interp {
         }
     }
 
+    /// Compares the values with the comparison operator.
     fn comparison(&mut self, cmp: Cmp, cs: bool, left: Value, right: Value) -> R<Value> {
         let items = match &left {
             Value::Array(array) => Some(array.to_vec()),
@@ -1002,6 +1019,7 @@ impl Interp {
         })
     }
 
+    /// Builds the table of the matches of the captures.
     fn matches_table(
         &mut self,
         caps: &fancy_regex::Captures<'_, str>,
@@ -1117,10 +1135,12 @@ impl Interp {
         }
     }
 
+    /// Converts the value to the primitive type without raising errors.
     fn convert_prim_quiet(&mut self, value: &Value, prim: crate::convert::Prim) -> Option<Value> {
         self.convert_prim(value, prim).ok()
     }
 
+    /// Returns the numeric value of the value.
     fn number_for(&mut self, value: &Value) -> Option<Value> {
         match value {
             v if v.is_numeric() => Some(v.clone()),
@@ -1137,6 +1157,7 @@ impl Interp {
         }
     }
 
+    /// Returns whether the two numbers are equal.
     fn numbers_equal(&self, a: &Value, b: &Value) -> bool {
         match (int_of(a), int_of(b)) {
             (Some(x), Some(y)) => x == y,
@@ -1224,6 +1245,7 @@ impl Interp {
         }
     }
 
+    /// Builds the error for the value that cannot be compared.
     fn not_comparable(&mut self, value: &Value) -> RuntimeError {
         let name = value.type_name().unwrap_or_default();
         RuntimeError::runtime(format!(
@@ -1233,6 +1255,7 @@ impl Interp {
         .with_category(ErrorCategory::InvalidArgument)
     }
 
+    /// Compares the two numbers.
     fn compare_numbers(&self, a: &Value, b: &Value) -> Ordering {
         if let (Some(x), Some(y)) = (int_of(a), int_of(b)) {
             return x.cmp(&y);
@@ -1251,6 +1274,7 @@ impl Interp {
         x.partial_cmp(&y).unwrap_or(Ordering::Equal)
     }
 
+    /// Returns whether the collection contains the value.
     fn contains_value(&mut self, collection: &Value, needle: &Value, cs: bool) -> bool {
         let items = match collection {
             Value::Array(array) => array.to_vec(),
@@ -1263,6 +1287,7 @@ impl Interp {
         items.iter().any(|item| self.values_equal(item, needle, cs))
     }
 
+    /// Returns the numeric operand of the operator.
     fn operand_number(&mut self, value: &Value, op: &str) -> R<Value> {
         match value {
             v if v.is_numeric() => Ok(v.clone()),
@@ -1383,6 +1408,7 @@ impl Interp {
         Ok(arithmetic('+', &a, &b)?)
     }
 
+    /// Applies the arithmetic operator to the values.
     fn arith_values(&mut self, op: BinaryOperator, left: Value, right: Value) -> R<Value> {
         let symbol = match op {
             BinaryOperator::Minus => '-',
@@ -1468,6 +1494,7 @@ impl Interp {
         Ok(arithmetic(symbol, &a, &b)?)
     }
 
+    /// Applies the bitwise operator to the values.
     fn bit_values(&mut self, op: BinaryOperator, left: &Value, right: &Value) -> R<Value> {
         let a = self.operand_number(left, "-band")?;
         let b = self.operand_number(right, "-band")?;
@@ -1487,6 +1514,7 @@ impl Interp {
         Ok(Self::bit_result(op, x, y, width))
     }
 
+    /// Builds the result of the bitwise operator.
     fn bit_result(op: BinaryOperator, x: i128, y: i128, width: u32) -> Value {
         let result: i128 = match op {
             BinaryOperator::Band => x & y,
@@ -1516,6 +1544,7 @@ impl Interp {
         }
     }
 
+    /// Builds the range of the two values.
     fn range_values(&mut self, left: &Value, right: &Value) -> R<Value> {
         let as_char = |value: &Value| -> Option<u32> {
             match value {
@@ -1620,6 +1649,7 @@ impl Interp {
         Ok(Value::array(result))
     }
 
+    /// Applies the replace operator.
     fn replace_operator(&mut self, left: Value, right: Value, cs: bool) -> R<Value> {
         let (pattern_value, replacement) = match &right {
             Value::Array(array) => {
@@ -1704,6 +1734,7 @@ impl Interp {
         Ok(result)
     }
 
+    /// Applies the split operator.
     fn split_operator(&mut self, left: Value, right: Value, cs: bool) -> R<Value> {
         let (pattern_value, max, options) = match &right {
             Value::Array(array) => {
@@ -1765,6 +1796,7 @@ impl Interp {
         Ok(Value::array(result))
     }
 
+    /// Splits the text with the regular expression.
     fn split_text(&mut self, text: &str, regex: &Regex, max: i128, options: &str) -> R<Vec<Value>> {
         let mut parts: Vec<Value> = Vec::new();
         let mut last = 0usize;
@@ -1803,6 +1835,7 @@ impl Interp {
     }
 }
 
+/// Parses the value as a number for the operator.
 fn parse_number_for_op(value: &Value) -> Option<Value> {
     match value {
         Value::String(text) => {
@@ -1826,6 +1859,7 @@ mod tests {
     use super::{arithmetic, wildcard_match};
     use crate::value::Value;
 
+    /// Covers the case: wildcards.
     #[test]
     fn wildcards() {
         assert!(wildcard_match("a*", "Alpha", true));
@@ -1838,6 +1872,7 @@ mod tests {
         assert!(wildcard_match("[!x]*", "abc", true));
     }
 
+    /// Covers the case: integers promote.
     #[test]
     fn integers_promote() {
         assert_eq!(

@@ -41,10 +41,12 @@ pub(crate) struct FnCmdlet {
 }
 
 impl Cmdlet for FnCmdlet {
+    /// Returns the description of the cmdlet.
     fn info(&self) -> &CmdletInfo {
         &self.info
     }
 
+    /// Creates the instance of the cmdlet.
     fn create(&self) -> Box<dyn CmdletInstance> {
         (self.make)()
     }
@@ -61,6 +63,7 @@ pub(crate) struct Phases {
 }
 
 impl CmdletInstance for Phases {
+    /// Runs the begin phase of the cmdlet.
     fn begin(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         match self.begin {
             Some(handler) => handler(cx),
@@ -68,6 +71,7 @@ impl CmdletInstance for Phases {
         }
     }
 
+    /// Runs the process phase of the cmdlet.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         match self.process {
             Some(handler) => handler(cx),
@@ -75,6 +79,7 @@ impl CmdletInstance for Phases {
         }
     }
 
+    /// Runs the end phase of the cmdlet.
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         match self.end {
             Some(handler) => handler(cx),
@@ -90,6 +95,7 @@ pub(crate) struct Collector {
 }
 
 impl CmdletInstance for Collector {
+    /// Collects the input object.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         match cx.input() {
             Some(item) => self.items.push(item.clone()),
@@ -105,6 +111,7 @@ impl CmdletInstance for Collector {
         Ok(())
     }
 
+    /// Writes the collected objects to the output.
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         let items = std::mem::take(&mut self.items);
         (self.finish)(cx, items)
@@ -133,6 +140,7 @@ pub(crate) fn info(
     }
 }
 
+/// Adds the cmdlet to the registry for the platform.
 fn add(
     registry: &mut CommandRegistry,
     platform: Platform,
@@ -142,6 +150,7 @@ fn add(
     registry.register(Arc::new(FnCmdlet { info, make }), platform);
 }
 
+/// Builds the cmdlet instance that runs only the process phase.
 fn only_process(handler: Handler) -> Box<dyn CmdletInstance> {
     Box::new(Phases {
         begin: None,
@@ -189,14 +198,17 @@ pub(crate) fn flag(cx: &dyn CmdletContext, name: &str) -> bool {
     )
 }
 
+/// Builds the parameter specification with the type.
 fn p(name: &'static str, type_name: &'static str) -> ParameterSpec {
     ParameterSpec::new(name, type_name)
 }
 
+/// Builds the switch parameter specification.
 fn sw(name: &'static str) -> ParameterSpec {
     ParameterSpec::switch(name)
 }
 
+/// Converts the flow to an error.
 fn flow_error(flow: Flow) -> RuntimeError {
     flow.into_error()
 }
@@ -233,6 +245,7 @@ struct ForEachObject {
 }
 
 impl ForEachObject {
+    /// Splits the script blocks into the begin, process and end blocks.
     fn split(&self, cx: &dyn CmdletContext) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
         let begin = bound_list(cx, "Begin");
         let end = bound_list(cx, "End");
@@ -260,6 +273,7 @@ impl ForEachObject {
     }
 }
 
+/// Runs the blocks for the item.
 fn run_blocks(
     cx: &mut dyn CmdletContext,
     blocks: &[Value],
@@ -278,6 +292,7 @@ fn run_blocks(
 }
 
 impl CmdletInstance for ForEachObject {
+    /// Begins the cmdlet and runs the begin blocks.
     fn begin(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         self.blocks = bound_list(cx, "Process");
         if cx.is_bound("Parallel") {
@@ -288,6 +303,7 @@ impl CmdletInstance for ForEachObject {
         run_blocks(cx, &begin, None, &args)
     }
 
+    /// Processes the item with the process blocks.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         let item = match cx.input() {
             Some(item) => Some(item.clone()),
@@ -331,6 +347,7 @@ impl CmdletInstance for ForEachObject {
         run_blocks(cx, &process, item, &args)
     }
 
+    /// Ends the cmdlet and runs the end blocks.
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         if cx.is_bound("Parallel") {
             let Some(Value::ScriptBlock(block)) = cx.bound().get("Parallel").cloned() else {
@@ -395,6 +412,7 @@ const COMPARISONS: &[(&str, BinaryOperator)] = &[
     ("IsNot", BinaryOperator::IsNot),
 ];
 
+/// Filters the input item with the condition.
 fn where_process(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let item = match cx.input() {
         Some(item) => item.clone(),
@@ -457,6 +475,7 @@ fn where_process(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- Write-*
 
+/// Implements the Write-Output cmdlet.
 fn write_output(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let objects: Vec<Value> = match cx.input() {
         Some(item) => vec![item.clone()],
@@ -471,6 +490,7 @@ fn write_output(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Returns the error category of the text.
 fn category_of(text: &str) -> ErrorCategory {
     let lower = text.to_ascii_lowercase();
     let all = [
@@ -506,6 +526,7 @@ fn category_of(text: &str) -> ErrorCategory {
         .unwrap_or(ErrorCategory::NotSpecified)
 }
 
+/// Implements the Write-Error cmdlet.
 fn write_error_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if let Some(record) = cx.bound().get("ErrorRecord").cloned()
         && let Some(error) = crate::errors::error_of_value(&record)
@@ -533,24 +554,28 @@ fn write_error_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     cx.write_error(error)
 }
 
+/// Implements the Write-Warning cmdlet.
 fn write_warning_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let message = bound_text(cx, "Message").unwrap_or_default();
     cx.write_warning(&message);
     Ok(())
 }
 
+/// Implements the Write-Verbose cmdlet.
 fn write_verbose_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let message = bound_text(cx, "Message").unwrap_or_default();
     cx.write_verbose(&message);
     Ok(())
 }
 
+/// Implements the Write-Debug cmdlet.
 fn write_debug_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let message = bound_text(cx, "Message").unwrap_or_default();
     cx.write_debug(&message);
     Ok(())
 }
 
+/// Implements the Write-Information cmdlet.
 fn write_information_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let data = cx
         .bound()
@@ -562,6 +587,7 @@ fn write_information_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError>
     Ok(())
 }
 
+/// Implements the Write-Host cmdlet.
 fn write_host_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let separator = bound_text(cx, "Separator").unwrap_or_else(|| " ".to_owned());
     let objects = match cx.input() {
@@ -588,6 +614,7 @@ fn write_host_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Write-Progress cmdlet.
 fn write_progress_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let int = |cx: &dyn CmdletContext, name: &str, default: i32| -> i32 {
         cx.bound()
@@ -611,6 +638,7 @@ fn write_progress_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- Out-*
 
+/// Implements the Out-Null cmdlet.
 fn out_null(_cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
@@ -618,6 +646,7 @@ fn out_null(_cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 struct OutDefault;
 
 impl CmdletInstance for OutDefault {
+    /// Collects the input object for the Out-String cmdlet.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         let item = match cx.input() {
             Some(item) => vec![item.clone()],
@@ -630,6 +659,7 @@ impl CmdletInstance for OutDefault {
         Ok(())
     }
 
+    /// Writes the collected objects as text.
     fn end(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         let ip = interp_of(cx)?;
         ip.flush_display();
@@ -637,6 +667,7 @@ impl CmdletInstance for OutDefault {
     }
 }
 
+/// Renders the items as text of the requested width.
 fn out_string_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<(), RuntimeError> {
     let width = cx
         .bound()
@@ -672,6 +703,7 @@ fn out_string_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<()
 
 // ---------------------------------------------------------------- Format-*
 
+/// Builds the column of the specification.
 fn column_from_spec(cx: &mut dyn CmdletContext, spec: &Value) -> Column {
     match spec {
         Value::Hashtable(table) => {
@@ -720,6 +752,7 @@ fn column_from_spec(cx: &mut dyn CmdletContext, spec: &Value) -> Column {
     }
 }
 
+/// Returns the format options of the view kind.
 fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
     let specs = bound_list(cx, "Property");
     let mut columns = Vec::new();
@@ -746,6 +779,7 @@ fn format_options(cx: &mut dyn CmdletContext, kind: ViewKind) -> FormatOptions {
     }
 }
 
+/// Formats the items in the view kind and writes the result.
 fn format_finish_with(
     cx: &mut dyn CmdletContext,
     items: Vec<Value>,
@@ -757,20 +791,24 @@ fn format_finish_with(
     cx.write_object(format_text_value(text))
 }
 
+/// Finishes the Format-Table cmdlet.
 fn format_table_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<(), RuntimeError> {
     format_finish_with(cx, items, ViewKind::Table)
 }
 
+/// Finishes the Format-List cmdlet.
 fn format_list_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<(), RuntimeError> {
     format_finish_with(cx, items, ViewKind::List)
 }
 
+/// Finishes the Format-Wide cmdlet.
 fn format_wide_finish(cx: &mut dyn CmdletContext, items: Vec<Value>) -> Result<(), RuntimeError> {
     format_finish_with(cx, items, ViewKind::Wide)
 }
 
 // ---------------------------------------------------------------- Invoke-*
 
+/// Implements the Invoke-Expression cmdlet.
 fn invoke_expression(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let text = match cx.input() {
         Some(item) => cx.to_text(&item.clone()),
@@ -783,6 +821,7 @@ fn invoke_expression(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Invoke-Command cmdlet.
 fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if cx.is_bound("ComputerName") || cx.is_bound("Session") || cx.is_bound("HostName") {
         return Err(RuntimeError::new(
@@ -810,6 +849,7 @@ fn invoke_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-StrictMode cmdlet.
 fn set_strict_mode(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let version = if flag(cx, "Off") {
         0
@@ -843,6 +883,7 @@ fn set_strict_mode(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- variables
 
+/// Returns the variable options of the parameters.
 fn options_of(cx: &mut dyn CmdletContext) -> VariableOptions {
     let mut options = VariableOptions::default();
     for name in bound_texts(cx, "Option") {
@@ -862,6 +903,7 @@ fn options_of(cx: &mut dyn CmdletContext) -> VariableOptions {
     options
 }
 
+/// Builds the object of the variable.
 fn variable_object(info: &crate::cmdlet::VariableInfo) -> Value {
     let object = PsObject::custom();
     object.insert_type_name("System.Management.Automation.PSVariable");
@@ -896,6 +938,7 @@ fn variable_object(info: &crate::cmdlet::VariableInfo) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Implements the Get-Variable cmdlet.
 fn get_variable(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let scope = bound_text(cx, "Scope");
@@ -947,6 +990,7 @@ fn get_variable(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-Variable cmdlet.
 fn set_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let value = cx.bound().get("Value").cloned().unwrap_or(Value::Null);
@@ -966,6 +1010,7 @@ fn set_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the New-Variable cmdlet.
 fn new_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let options = options_of(cx);
@@ -989,6 +1034,7 @@ fn new_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     set_variable_cmd(cx)
 }
 
+/// Implements the Remove-Variable cmdlet.
 fn remove_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let scope = bound_text(cx, "Scope");
@@ -1007,6 +1053,7 @@ fn remove_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Clear-Variable cmdlet.
 fn clear_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let options = VariableOptions {
@@ -1031,6 +1078,7 @@ fn clear_variable_cmd(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- aliases
 
+/// Builds the object of the alias.
 fn alias_object(name: &str, definition: &str) -> Value {
     let object = PsObject::custom();
     object.insert_type_name("System.Management.Automation.AliasInfo");
@@ -1055,6 +1103,7 @@ fn alias_object(name: &str, definition: &str) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Implements the Get-Alias cmdlet.
 fn get_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let mut all = cx.session().aliases();
@@ -1086,6 +1135,7 @@ fn get_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-Alias cmdlet.
 fn set_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name").unwrap_or_default();
     let target = bound_text(cx, "Value").unwrap_or_default();
@@ -1097,6 +1147,7 @@ fn set_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the New-Alias cmdlet.
 fn new_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name").unwrap_or_default();
     if cx.session().get_alias(&name).is_some() && !flag(cx, "Force") {
@@ -1115,6 +1166,7 @@ fn new_alias(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- commands
 
+/// Builds the object of the command.
 fn command_object(summary: &crate::cmdlet::CommandSummary) -> Value {
     let object = PsObject::custom();
     let (type_name, kind_text) = match summary.kind {

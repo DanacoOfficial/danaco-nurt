@@ -243,6 +243,7 @@ pub trait CallContext {
 mod tests {
     use super::Platform;
 
+    /// Covers the case: platform names.
     #[test]
     fn platform_names() {
         assert_eq!(Platform::Windows.ps_platform(), "Win32NT");

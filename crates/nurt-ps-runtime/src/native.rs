@@ -44,6 +44,7 @@ pub(crate) struct NativeBytes {
 }
 
 impl NativeBytes {
+    /// Builds the value that holds the bytes of the native output.
     pub(crate) fn value(data: Vec<u8>) -> Value {
         Value::Instance(Arc::new(NativeBytes {
             data,
@@ -53,14 +54,17 @@ impl NativeBytes {
 }
 
 impl NetInstance for NativeBytes {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -74,6 +78,7 @@ impl NetInstance for NativeBytes {
         })
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         _name: &str,
@@ -83,6 +88,7 @@ impl NetInstance for NativeBytes {
         Ok(None)
     }
 
+    /// Returns the bytes as text.
     fn to_text(&self, _cx: &mut dyn CallContext) -> String {
         String::from_utf8_lossy(&self.data).into_owned()
     }
@@ -133,6 +139,7 @@ pub(crate) struct NativeStage {
         reason = "only the Windows launch path quotes a legacy command line"
     )
 )]
+/// Quotes the argument for the legacy command line.
 fn quote_legacy(argument: &str) -> String {
     if argument.is_empty() {
         return "\"\"".to_owned();
@@ -146,6 +153,7 @@ fn quote_legacy(argument: &str) -> String {
     argument.to_owned()
 }
 
+/// Returns whether the path is a command script.
 fn is_cmd_script(path: &Path) -> bool {
     let name = path
         .file_name()
@@ -246,6 +254,7 @@ impl Interp {
     }
 }
 
+/// Builds the error for the command that failed to start.
 fn spawn_error(display: &str, error: &std::io::Error) -> RuntimeError {
     let (kind, id, category) = match error.kind() {
         std::io::ErrorKind::PermissionDenied => (
@@ -265,6 +274,7 @@ fn spawn_error(display: &str, error: &std::io::Error) -> RuntimeError {
 }
 
 impl NativeStage {
+    /// Builds the command of the native program.
     fn command(&self) -> Command {
         let mut command = Command::new(&self.path);
         #[cfg(windows)]
@@ -287,6 +297,7 @@ impl NativeStage {
         command
     }
 
+    /// Runs the native program and passes the output on.
     fn run(&mut self, ip: &mut Interp, out: &mut dyn Sink, with_input: bool) -> R<()> {
         let mut command = self.command();
         command.stdout(Stdio::piped()).stderr(Stdio::piped());
@@ -395,10 +406,12 @@ impl NativeStage {
 }
 
 impl StageRun for NativeStage {
+    /// Begins the stage, which has no effect.
     fn begin(&mut self, _ip: &mut Interp, _out: &mut dyn Sink) -> R<()> {
         Ok(())
     }
 
+    /// Writes the item to the input of the program.
     fn process(&mut self, ip: &mut Interp, item: Value, _out: &mut dyn Sink) -> R<()> {
         if let Some(bytes) = native_bytes_of(&item) {
             self.input.extend(bytes);
@@ -410,10 +423,12 @@ impl StageRun for NativeStage {
         Ok(())
     }
 
+    /// Runs the program as the source of the pipeline.
     fn source(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         self.run(ip, out, false)
     }
 
+    /// Ends the stage and waits for the program.
     fn end(&mut self, ip: &mut Interp, out: &mut dyn Sink) -> R<()> {
         if self.expecting_input {
             self.run(ip, out, true)
@@ -422,16 +437,19 @@ impl StageRun for NativeStage {
         }
     }
 
+    /// Kills the program.
     fn abort(&mut self, _ip: &mut Interp) {
         if let Some(child) = self.child.as_mut() {
             child.kill().ok();
         }
     }
 
+    /// Returns true because the program reads raw input.
     fn wants_raw_input(&self) -> bool {
         true
     }
 
+    /// Sets the raw output mode.
     fn set_raw_output(&mut self, raw: bool) {
         self.raw_output = raw;
     }

@@ -31,18 +31,22 @@ use crate::psobject::{PsMember, PsObject};
 use crate::registry::CommandRegistry;
 use crate::value::Value;
 
+/// Builds the parameter specification with the type.
 fn p(name: &'static str, type_name: &'static str) -> ParameterSpec {
     ParameterSpec::new(name, type_name)
 }
 
+/// Builds the switch parameter specification.
 fn sw(name: &'static str) -> ParameterSpec {
     ParameterSpec::switch(name)
 }
 
+/// Converts the flow to an error.
 fn flow_error(flow: Flow) -> RuntimeError {
     flow.into_error()
 }
 
+/// Builds the cmdlet instance that runs only the process phase.
 fn only_process(handler: Handler) -> Box<dyn CmdletInstance> {
     Box::new(Phases {
         begin: None,
@@ -51,6 +55,7 @@ fn only_process(handler: Handler) -> Box<dyn CmdletInstance> {
     })
 }
 
+/// Adds the cmdlet to the registry for the platform.
 fn add(
     registry: &mut CommandRegistry,
     platform: Platform,
@@ -68,6 +73,7 @@ fn add(
 
 // ---------------------------------------------------------------- jobs
 
+/// Returns the job values of the parameters.
 fn job_values(cx: &mut dyn CmdletContext) -> Vec<Value> {
     let mut values = bound_list(cx, "Job");
     if let Some(item) = cx.input() {
@@ -76,6 +82,7 @@ fn job_values(cx: &mut dyn CmdletContext) -> Vec<Value> {
     values
 }
 
+/// Implements the Start-Job cmdlet.
 fn start_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name");
     let args = bound_list(cx, "ArgumentList");
@@ -97,6 +104,7 @@ fn start_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     cx.write_object(job)
 }
 
+/// Implements the Start-ThreadJob cmdlet.
 fn start_thread_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name");
     let args = bound_list(cx, "ArgumentList");
@@ -110,6 +118,7 @@ fn start_thread_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     cx.write_object(job)
 }
 
+/// Implements the Get-Job cmdlet.
 fn get_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let ids = bound_list(cx, "Id");
     let names = bound_list(cx, "Name");
@@ -130,6 +139,7 @@ fn get_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Receive-Job cmdlet.
 fn receive_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let values = job_values(cx);
     let names = bound_list(cx, "Name");
@@ -174,6 +184,7 @@ fn receive_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Wait-Job cmdlet.
 fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let values = job_values(cx);
     let names = bound_list(cx, "Name");
@@ -219,6 +230,7 @@ fn wait_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Stop-Job cmdlet.
 fn stop_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let values = job_values(cx);
     let names = bound_list(cx, "Name");
@@ -237,6 +249,7 @@ fn stop_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Remove-Job cmdlet.
 fn remove_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let values = job_values(cx);
     let names = bound_list(cx, "Name");
@@ -269,6 +282,7 @@ fn remove_job(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 }
 
 impl JobState {
+    /// Returns the name of the state of the job.
     pub(crate) fn name_text(self) -> String {
         match self {
             JobState::Running => "Running",
@@ -282,6 +296,7 @@ impl JobState {
 
 // ---------------------------------------------------------------- modules
 
+/// Implements the Import-Module cmdlet.
 fn import_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut names = bound_texts(cx, "Name");
     names.extend(bound_texts(cx, "FullyQualifiedName"));
@@ -340,6 +355,7 @@ fn import_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Remove-Module cmdlet.
 fn remove_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut names = bound_texts(cx, "Name");
     if let Some(item) = cx.input() {
@@ -381,6 +397,7 @@ fn remove_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Get-Module cmdlet.
 fn get_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let patterns = bound_texts(cx, "Name");
     let list_available = flag(cx, "ListAvailable");
@@ -413,6 +430,7 @@ fn get_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Export-ModuleMember cmdlet.
 fn export_module_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut functions = bound_texts(cx, "Function");
     functions.extend(bound_texts(cx, "Cmdlet"));
@@ -426,6 +444,7 @@ fn export_module_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> 
     }
 }
 
+/// Implements the New-Module cmdlet.
 fn new_module(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name =
         bound_text(cx, "Name").unwrap_or_else(|| format!("__DynamicModule_{}", std::process::id()));
@@ -485,6 +504,7 @@ const STANDARD_METHODS: &[(&str, &str)] = &[
     ("ToString", "string ToString()"),
 ];
 
+/// Implements the Get-Member cmdlet.
 fn get_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let items: Vec<Value> = match cx.input() {
         Some(item) => vec![item.clone()],

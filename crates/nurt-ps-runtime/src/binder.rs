@@ -113,6 +113,7 @@ pub(crate) struct ParamAttr {
 }
 
 impl Default for ParamAttr {
+    /// Returns the default attribute of a parameter that belongs to all sets.
     fn default() -> Self {
         ParamAttr {
             set: ALL_SETS.to_owned(),
@@ -156,6 +157,7 @@ pub(crate) struct ParamMeta {
 }
 
 impl ParamMeta {
+    /// Returns the attribute of the parameter in the set.
     fn attr_for(&self, set: &str) -> Option<&ParamAttr> {
         self.attrs
             .iter()
@@ -163,6 +165,7 @@ impl ParamMeta {
             .or_else(|| self.attrs.iter().find(|attr| attr.set == ALL_SETS))
     }
 
+    /// Returns whether the parameter belongs to the set.
     fn in_set(&self, set: &str) -> bool {
         self.attrs.is_empty()
             || self
@@ -171,10 +174,12 @@ impl ParamMeta {
                 .any(|attr| attr.set == ALL_SETS || attr.set == set)
     }
 
+    /// Returns whether the parameter is mandatory in the set.
     fn mandatory_in(&self, set: &str) -> bool {
         self.attr_for(set).is_some_and(|attr| attr.mandatory)
     }
 
+    /// Returns whether the parameter accepts values from the pipeline.
     fn accepts_pipeline(&self) -> bool {
         self.attrs
             .iter()
@@ -277,6 +282,7 @@ const COMMON_PARAMETERS: &[(&str, &str, &[&str])] = &[
     ("PipelineVariable", "string", &["pv"]),
 ];
 
+/// Builds the binding error with the identifier and the message.
 fn bind_error(id: &str, message: String) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ParameterBindingException",
@@ -286,6 +292,7 @@ fn bind_error(id: &str, message: String) -> RuntimeError {
     .with_category(ErrorCategory::InvalidArgument)
 }
 
+/// Builds the error for the failed validation of the parameter.
 fn validation_error(parameter: &str, detail: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ParameterBindingValidationException",
@@ -295,6 +302,7 @@ fn validation_error(parameter: &str, detail: &str) -> RuntimeError {
     .with_category(ErrorCategory::InvalidData)
 }
 
+/// Returns the name of the attribute.
 fn attribute_name(attribute: &AttributeAst) -> String {
     let full = attribute.type_name.full_name();
     let short = full
@@ -308,6 +316,7 @@ fn attribute_name(attribute: &AttributeAst) -> String {
 }
 
 impl ParamMeta {
+    /// Creates the metadata of the parameter with the name.
     fn new(name: &str) -> ParamMeta {
         ParamMeta {
             name: name.to_owned(),
@@ -492,6 +501,7 @@ impl Interp {
         Ok(meta)
     }
 
+    /// Applies the parameter attribute to the metadata.
     fn apply_parameter_attribute(
         &mut self,
         meta: &mut ParamMeta,
@@ -901,6 +911,7 @@ impl Interp {
         Ok(converted)
     }
 
+    /// Validates the value against the attributes of the parameter.
     fn validate_parameter(&mut self, meta: &ParamMeta, value: &Value) -> Result<(), RuntimeError> {
         if value.is_null() && !meta.allow_null && meta.validators.is_empty() {
             return Ok(());
@@ -1064,6 +1075,7 @@ impl Interp {
         })
     }
 
+    /// Returns the parameter sets that remain possible for the values.
     fn candidate_sets(
         &mut self,
         meta: &CommandMeta,
@@ -1101,6 +1113,7 @@ impl Interp {
         Ok(candidates)
     }
 
+    /// Chooses the parameter set among the candidates.
     fn choose_set(&self, meta: &CommandMeta, candidates: &[String]) -> String {
         if let [only] = candidates {
             return only.clone();
@@ -1116,6 +1129,7 @@ impl Interp {
             .unwrap_or_else(|| ALL_SETS.to_owned())
     }
 
+    /// Finds the parameter of the command by the name or the alias.
     fn find_parameter(&mut self, meta: &CommandMeta, name: &str) -> R<Option<usize>> {
         let wanted = fold_case(name);
         for (index, param) in meta.params.iter().enumerate() {
@@ -1151,6 +1165,7 @@ impl Interp {
         }
     }
 
+    /// Applies the value of a common parameter.
     fn apply_common(&mut self, common: &mut CommonParams, name: &str, value: &Value) -> R<()> {
         let text = || -> String {
             match value {
@@ -1177,6 +1192,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Returns the action preference text of the value.
     fn action_text(&mut self, value: &Value) -> R<String> {
         let text = self.text_of(value);
         let normalized = match text.to_ascii_lowercase().as_str() {
@@ -1371,6 +1387,7 @@ impl Interp {
     }
 }
 
+/// Returns the label of the type of the parameter.
 fn type_label(param: &ParamMeta) -> String {
     match &param.ty {
         Some(ParamType::Resolved(ty)) => ty.full_name().to_owned(),
@@ -1379,6 +1396,7 @@ fn type_label(param: &ParamMeta) -> String {
     }
 }
 
+/// Returns whether the parameter has a parameter attribute.
 fn has_parameter_attribute(parameter: &ParameterAst) -> bool {
     parameter
         .attributes
@@ -1389,6 +1407,7 @@ fn has_parameter_attribute(parameter: &ParameterAst) -> bool {
         })
 }
 
+/// Adds the common parameters to the command.
 fn add_common_parameters(command: &mut CommandMeta) {
     for (name, type_name, aliases) in COMMON_PARAMETERS {
         if command
@@ -1420,6 +1439,7 @@ fn add_common_parameters(command: &mut CommandMeta) {
     }
 }
 
+/// Builds the error for the null value of a value type parameter.
 fn null_to_value_type(name: &str) -> RuntimeError {
     bind_error(
         "ParameterArgumentTransformationError",
@@ -1429,6 +1449,7 @@ fn null_to_value_type(name: &str) -> RuntimeError {
     )
 }
 
+/// Builds the error for the failed transformation of the argument.
 fn transformation_error(name: &str, error: &RuntimeError) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ParameterBindingArgumentTransformationException",
@@ -1441,6 +1462,7 @@ fn transformation_error(name: &str, error: &RuntimeError) -> RuntimeError {
     .with_category(ErrorCategory::InvalidData)
 }
 
+/// Builds the error for the failed conversion of the argument.
 fn bind_convert_error(name: &str, error: &RuntimeError) -> RuntimeError {
     bind_error(
         "CannotConvertArgument",
@@ -1448,6 +1470,7 @@ fn bind_convert_error(name: &str, error: &RuntimeError) -> RuntimeError {
     )
 }
 
+/// Builds the error for the missing mandatory parameters.
 fn missing_error(missing: &[String]) -> RuntimeError {
     bind_error(
         "MissingMandatoryParameter",

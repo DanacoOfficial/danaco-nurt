@@ -107,6 +107,7 @@ pub fn nurt_string(text: &str) -> String {
 mod tests {
     use super::nurt_string;
 
+    /// Covers the case: quotes and escapes.
     #[test]
     fn quotes_and_escapes() {
         assert_eq!(nurt_string("C:\\a \"b\""), "\"C:\\\\a \\\"b\\\"\"");

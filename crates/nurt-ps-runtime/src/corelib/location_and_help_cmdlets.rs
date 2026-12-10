@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Implements the Get-Command cmdlet.
 pub(super) fn get_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let module = bound_text(cx, "Module");
@@ -70,6 +71,7 @@ pub(super) fn get_command(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     Ok(())
 }
 
+/// Implements the Get-Help cmdlet.
 pub(super) fn get_help(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name").unwrap_or_default();
     let found = cx.session().find_commands(&name, &[]);
@@ -93,6 +95,7 @@ pub(super) fn get_help(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
 
 // ---------------------------------------------------------------- locations and drives
 
+/// Builds the object of the location.
 pub(super) fn location_object(location: &PsLocation) -> Value {
     let object = PsObject::wrap(
         Value::from(location_text(location)),
@@ -111,6 +114,7 @@ pub(super) fn location_object(location: &PsLocation) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Returns the text of the location.
 pub(super) fn location_text(location: &PsLocation) -> String {
     if location.provider == "FileSystem" {
         location.path.clone()
@@ -119,6 +123,7 @@ pub(super) fn location_text(location: &PsLocation) -> String {
     }
 }
 
+/// Implements the Get-Location cmdlet.
 pub(super) fn get_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     if flag(cx, "Stack") {
         let stack_name = bound_text(cx, "StackName");
@@ -132,6 +137,7 @@ pub(super) fn get_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErro
     cx.write_object(location_object(&location))
 }
 
+/// Resolves the text to a location.
 pub(super) fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result<PsLocation, RuntimeError> {
     let path = CallContext::resolve_path(cx, text);
     let metadata = std::fs::metadata(&path);
@@ -169,6 +175,7 @@ pub(super) fn resolve_location(cx: &mut dyn CmdletContext, text: &str) -> Result
     }
 }
 
+/// Implements the Set-Location cmdlet.
 pub(super) fn set_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let text = match bound_text(cx, "Path").or_else(|| bound_text(cx, "LiteralPath")) {
         Some(text) => text,
@@ -202,6 +209,7 @@ pub(super) fn set_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErro
     Ok(())
 }
 
+/// Implements the Push-Location cmdlet.
 pub(super) fn push_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let stack_name = bound_text(cx, "StackName");
     let current = cx.session().location();
@@ -225,6 +233,7 @@ pub(super) fn push_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErr
     Ok(())
 }
 
+/// Implements the Pop-Location cmdlet.
 pub(super) fn pop_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let stack_name = bound_text(cx, "StackName");
     let popped = cx.session().location_stack(stack_name.as_deref()).pop();
@@ -248,6 +257,7 @@ pub(super) fn pop_location(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErro
     }
 }
 
+/// Builds the object of the drive.
 pub(super) fn drive_object(drive: &DriveInfo) -> Value {
     let object = PsObject::custom();
     object.insert_type_name("System.Management.Automation.PSDriveInfo");
@@ -264,6 +274,7 @@ pub(super) fn drive_object(drive: &DriveInfo) -> Value {
     Value::Object(Arc::new(object))
 }
 
+/// Implements the Get-PSDrive cmdlet.
 pub(super) fn get_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = bound_texts(cx, "Name");
     let providers = bound_texts(cx, "PSProvider");
@@ -283,6 +294,7 @@ pub(super) fn get_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     Ok(())
 }
 
+/// Implements the New-PSDrive cmdlet.
 pub(super) fn new_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = bound_text(cx, "Name").unwrap_or_default();
     let provider = bound_text(cx, "PSProvider").unwrap_or_else(|| "FileSystem".to_owned());
@@ -298,6 +310,7 @@ pub(super) fn new_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     cx.write_object(drive_object(&drive))
 }
 
+/// Implements the Remove-PSDrive cmdlet.
 pub(super) fn remove_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for name in bound_texts(cx, "Name") {
         if !cx.session().remove_drive(&name) {
@@ -318,6 +331,7 @@ pub(super) fn remove_psdrive(cx: &mut dyn CmdletContext) -> Result<(), RuntimeEr
     dead_code,
     reason = "the function keeps the stream import that the tests use"
 )]
+/// Returns the output stream of the host.
 pub(super) fn output_stream() -> HostStream {
     HostStream::Output
 }
@@ -1050,6 +1064,7 @@ pub(super) trait FromPipelineByName {
 }
 
 impl FromPipelineByName for ParameterSpec {
+    /// Marks the parameter as taking the value from the pipeline by property name.
     fn from_pipeline_by_name_flag(self) -> Self {
         self.from_property()
     }

@@ -337,6 +337,7 @@ mod tests {
     use super::{PsMember, PsObject};
     use crate::value::Value;
 
+    /// Covers the case: properties keep order and ignore case.
     #[test]
     fn properties_keep_order_and_ignore_case() {
         let object = PsObject::with_properties([
@@ -355,6 +356,7 @@ mod tests {
         assert_eq!(object.members().len(), 1);
     }
 
+    /// Covers the case: custom object type names.
     #[test]
     fn custom_object_type_names() {
         let object = PsObject::custom();

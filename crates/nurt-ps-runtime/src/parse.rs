@@ -18,6 +18,7 @@ use nurt_ps_syntax::ParsedScript;
 
 use crate::error::{ErrorCategory, RuntimeError};
 
+/// Returns the exception of the first parse error.
 fn parse_exception(parsed: &ParsedScript) -> Option<RuntimeError> {
     let first = parsed.errors.first()?;
     let mut message = first.message.to_string();

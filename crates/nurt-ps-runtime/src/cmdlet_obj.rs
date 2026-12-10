@@ -43,6 +43,7 @@ pub(crate) struct PsCmdletInstance {
 }
 
 impl std::fmt::Debug for CmdletOut {
+    /// Writes the debug form of the object to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CmdletOut")
             .field("objects", &self.objects.len())
@@ -70,6 +71,7 @@ pub(crate) fn new_ps_cmdlet(
 }
 
 impl PsCmdletInstance {
+    /// Returns whether the what-if mode is active.
     fn what_if_active(&self, cx: &mut dyn CallContext) -> bool {
         self.what_if
             || matches!(
@@ -80,14 +82,17 @@ impl PsCmdletInstance {
 }
 
 impl NetInstance for PsCmdletInstance {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         name: &str,
@@ -101,6 +106,7 @@ impl NetInstance for PsCmdletInstance {
         })
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         name: &str,
@@ -212,6 +218,7 @@ impl NetInstance for PsCmdletInstance {
         }
     }
 
+    /// Returns the members of the object.
     fn members(&self) -> Vec<MemberInfo> {
         vec![
             MemberInfo::property("ParameterSetName", "string ParameterSetName {get;}"),
@@ -242,6 +249,7 @@ impl NetInstance for PsCmdletInstance {
         ]
     }
 
+    /// Returns the text of the object.
     fn to_text(&self, _cx: &mut dyn CallContext) -> String {
         let _ = self.supports_should_process;
         "System.Management.Automation.PSScriptCmdlet".to_owned()

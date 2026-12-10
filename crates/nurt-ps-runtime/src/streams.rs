@@ -49,6 +49,7 @@ pub(crate) enum Stream {
 }
 
 impl Stream {
+    /// Returns the index of the stream.
     fn index(self) -> usize {
         match self {
             Stream::Error => 2,
@@ -60,6 +61,7 @@ impl Stream {
         }
     }
 
+    /// Returns the name of the preference variable of the stream.
     fn preference_variable(self) -> Option<&'static str> {
         match self {
             Stream::Error => Some("ErrorActionPreference"),
@@ -71,6 +73,7 @@ impl Stream {
         }
     }
 
+    /// Returns the type name of the record of the stream.
     fn record_type(self) -> &'static str {
         match self {
             Stream::Error => "System.Management.Automation.ErrorRecord",
@@ -96,6 +99,7 @@ fn default_routes() -> [Route; 7] {
     ]
 }
 
+/// Returns the indices of the streams of the redirection.
 fn indices_of(stream: RedirectionStream) -> Vec<usize> {
     match stream {
         RedirectionStream::All => vec![1, 2, 3, 4, 5, 6],
@@ -224,6 +228,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Writes the redirected output to the file.
     fn write_redirect_file(&mut self, file: &RedirectFile) -> R<()> {
         let text = std::str::from_utf8(&file.data).ok();
         let result = match (&self.shared.gateway, text) {
@@ -316,6 +321,7 @@ impl Interp {
         }
     }
 
+    /// Returns the text of the value written to the stream.
     fn stream_text(&mut self, stream: Stream, value: &Value) -> String {
         match stream {
             Stream::Error => match crate::errors::error_of_value(value) {
@@ -326,6 +332,7 @@ impl Interp {
         }
     }
 
+    /// Writes the value of the stream to the host.
     fn write_stream_to_host(&mut self, stream: Stream, value: &Value) {
         self.flush_display();
         let text = self.stream_text(stream, value);
@@ -436,6 +443,7 @@ impl Interp {
     }
 }
 
+/// Builds the error for the failed access to the path.
 fn io_error(path: &std::path::Path, error: &std::io::Error) -> RuntimeError {
     let (kind, id, category) = match error.kind() {
         std::io::ErrorKind::PermissionDenied => (

@@ -61,6 +61,7 @@ pub(crate) struct ImportOptions {
     pub(crate) cmdlets: Vec<String>,
 }
 
+/// Builds the error for the module that was not found.
 fn not_found(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.IO.FileNotFoundException",
@@ -70,6 +71,7 @@ fn not_found(name: &str) -> RuntimeError {
     .with_category(ErrorCategory::ResourceUnavailable)
 }
 
+/// Returns whether the name matches any of the patterns.
 fn matches_any(patterns: &[String], name: &str) -> bool {
     patterns
         .iter()
@@ -77,6 +79,7 @@ fn matches_any(patterns: &[String], name: &str) -> bool {
 }
 
 impl Interp {
+    /// Returns the module search path.
     fn module_path(&self) -> String {
         self.env_get("PSModulePath").unwrap_or_default()
     }
@@ -224,6 +227,7 @@ impl Interp {
         Ok(())
     }
 
+    /// Returns the exported name with the prefix.
     fn exported_name(prefix: &Option<String>, name: &str) -> String {
         match prefix {
             Some(prefix) if !prefix.is_empty() => match name.split_once('-') {
@@ -267,6 +271,7 @@ impl Interp {
         Ok(loaded.info)
     }
 
+    /// Loads the module of the plan.
     fn load_plan(&mut self, plan: &ModulePlan, options: &ImportOptions) -> R<LoadedModule> {
         if plan.info.module_type == ModuleType::Binary {
             return Err(crate::interp::Flow::from(
@@ -365,6 +370,7 @@ impl Interp {
         Ok(loaded)
     }
 
+    /// Runs the scripts of the module.
     fn run_module_scripts(
         &mut self,
         plan: &ModulePlan,
