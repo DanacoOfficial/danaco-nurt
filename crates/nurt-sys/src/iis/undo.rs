@@ -31,6 +31,7 @@ use crate::admin::undo::Undo;
 /// assert!(handles("iis.state"));
 /// assert!(!handles("iis.list"));
 /// ```
+/// The example shows the use of `handles`.
 #[must_use]
 pub fn handles(kind: &str) -> bool {
     kind.starts_with("iis.") && kind != "iis.list"
@@ -83,6 +84,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a change for the tests.
     fn change(path: &str, before: Option<&str>, after: Option<&str>) -> Change {
         let mut change = Change::new(path.to_owned(), ChangeAction::State);
         change.before = before.map(str::to_owned);
@@ -90,6 +92,7 @@ mod tests {
         change
     }
 
+    /// Covers the case: a start and a stop are undone by the opposite.
     #[test]
     fn a_start_and_a_stop_are_undone_by_the_opposite() {
         let stopped = [change(
@@ -112,6 +115,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a recycle is irreversible.
     #[test]
     fn a_recycle_is_irreversible() {
         let recycled = [change("iis:pool:App", Some("started"), Some("recycled"))];

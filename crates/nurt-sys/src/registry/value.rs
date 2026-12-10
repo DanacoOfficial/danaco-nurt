@@ -164,6 +164,7 @@ impl RawValue {
         }
     }
 
+    /// Decodes the raw value.
     fn decode(&self) -> Decoded {
         match self.raw_type {
             REG_SZ => Decoded::Text(decode_string(&self.bytes)),
@@ -294,6 +295,7 @@ pub const WRITABLE_TYPES: [&str; 6] = [
 ///     Some(RegistryType::ExpandString)
 /// );
 /// ```
+/// The example shows the use of `infer_type`.
 pub fn infer_type(existing: Option<RegistryType>, value: &Value) -> Option<RegistryType> {
     let writable =
         existing.filter(|kind| !matches!(kind, RegistryType::None | RegistryType::Other));
@@ -310,6 +312,7 @@ pub fn infer_type(existing: Option<RegistryType>, value: &Value) -> Option<Regis
     }
 }
 
+/// Returns the text of the value of the kind.
 fn text_of(value: &Value, kind: RegistryType) -> Result<&str, Error> {
     match value {
         Value::Text(text) => {
@@ -323,6 +326,7 @@ fn text_of(value: &Value, kind: RegistryType) -> Result<&str, Error> {
     }
 }
 
+/// Returns the unsigned number of the value of the kind.
 fn unsigned_of(value: &Value, kind: RegistryType) -> Result<u64, Error> {
     let limit = if kind == RegistryType::Dword {
         u64::from(u32::MAX)
@@ -336,6 +340,7 @@ fn unsigned_of(value: &Value, kind: RegistryType) -> Result<u64, Error> {
     }
 }
 
+/// Encodes the value as a multi-string.
 fn encode_multi_string(value: &Value) -> Result<RawValue, Error> {
     let kind = RegistryType::MultiString;
     let Value::List(items) = value else {
@@ -355,6 +360,7 @@ fn encode_multi_string(value: &Value) -> Result<RawValue, Error> {
     Ok(RawValue::multi_string(&texts))
 }
 
+/// Builds the error of a value of a wrong type.
 fn type_error(kind: RegistryType, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -367,6 +373,7 @@ fn type_error(kind: RegistryType, expected: &str, found: &Value) -> Error {
     .with_expected(serde_json::json!([expected]))
 }
 
+/// Builds the error of a number out of range.
 fn out_of_range(kind: RegistryType, limit: u64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -375,6 +382,7 @@ fn out_of_range(kind: RegistryType, limit: u64) -> Error {
     .with_expected(serde_json::json!({ "min": 0, "max": limit }))
 }
 
+/// Builds the error of a text that contains a null character.
 fn nul_error(kind: RegistryType) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -382,16 +390,19 @@ fn nul_error(kind: RegistryType) -> Error {
     )
 }
 
+/// Encodes the text as zero-terminated UTF-16.
 fn encode_utf16z(text: &str) -> Vec<u8> {
     let mut units: Vec<u16> = text.encode_utf16().collect();
     units.push(NUL);
     units_to_bytes(&units)
 }
 
+/// Converts the 16-bit units to bytes.
 fn units_to_bytes(units: &[u16]) -> Vec<u8> {
     units.iter().flat_map(|unit| unit.to_le_bytes()).collect()
 }
 
+/// Converts the bytes to 16-bit units.
 fn bytes_to_units(bytes: &[u8]) -> Vec<u16> {
     let (pairs, _) = bytes.as_chunks::<UTF16_UNIT_LEN>();
     pairs.iter().map(|pair| u16::from_le_bytes(*pair)).collect()
@@ -401,10 +412,12 @@ fn bytes_to_units(bytes: &[u8]) -> Vec<u16> {
 mod tests {
     use super::*;
 
+    /// Encodes the text as UTF-16 bytes.
     fn utf16(text: &str) -> Vec<u8> {
         units_to_bytes(&text.encode_utf16().collect::<Vec<_>>())
     }
 
+    /// Covers the case: registry value decode sz without terminator.
     #[test]
     fn registry_value_decode_sz_without_terminator() {
         let without = RawValue::new(REG_SZ, utf16("code"));
@@ -429,6 +442,7 @@ mod tests {
         assert_eq!(RawValue::from_provider_value(&exact), without);
     }
 
+    /// Covers the case: registry value decode multi sz double nul.
     #[test]
     fn registry_value_decode_multi_sz_double_nul() {
         let raw = RawValue::multi_string(&["a", "bc"]);
@@ -447,6 +461,7 @@ mod tests {
         assert_eq!(raw.registry_type(), RegistryType::MultiString);
     }
 
+    /// Covers the case: registry value encode dword qword range errors.
     #[test]
     fn registry_value_encode_dword_qword_range_errors() {
         let dword = encode(&Value::Int(i64::from(u32::MAX)), RegistryType::Dword).unwrap();
@@ -471,6 +486,7 @@ mod tests {
         assert_eq!(dword.to_language_value(), Value::Int(i64::from(u32::MAX)));
     }
 
+    /// Covers the case: encode checks text list and bytes.
     #[test]
     fn encode_checks_text_list_and_bytes() {
         let list = Value::List(vec![Value::Text("a".into()), Value::Text("b".into())]);
@@ -518,6 +534,7 @@ mod tests {
         assert_eq!(expand.raw_type, REG_EXPAND_SZ);
     }
 
+    /// Covers the case: other types keep raw bytes.
     #[test]
     fn other_types_keep_raw_bytes() {
         let big_endian = RawValue::new(REG_DWORD_BIG_ENDIAN, vec![0, 0, 0, 1]);
@@ -550,6 +567,7 @@ mod tests {
         assert_eq!(RawValue::new(REG_BINARY, vec![9]).size(), 1);
     }
 
+    /// Covers the case: provider values round trip.
     #[test]
     fn provider_values_round_trip() {
         let values = [
@@ -569,6 +587,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: infer type prefers existing type.
     #[test]
     fn infer_type_prefers_existing_type() {
         assert_eq!(

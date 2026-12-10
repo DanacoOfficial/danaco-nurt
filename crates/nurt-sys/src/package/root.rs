@@ -51,6 +51,7 @@ pub(crate) trait SysPaths {
 }
 
 impl SysPaths for HostEnv {
+    /// Resolves the path under the root.
     fn resolve(&self, path: &str) -> PathBuf {
         self.sys_path(path)
     }
@@ -61,6 +62,7 @@ mod tests {
     use super::*;
     use nurt_contracts::env::Os;
 
+    /// Covers the case: resolve maps drive letter to directory below root.
     #[test]
     fn resolve_maps_drive_letter_to_directory_below_root() {
         let env = HostEnv::new(Os::Windows).with_root("/srv/image");
@@ -75,6 +77,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolve keeps host path without root.
     #[test]
     fn resolve_keeps_host_path_without_root() {
         assert_eq!(
@@ -83,6 +86,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: list dir is sorted and empty for missing directory.
     #[test]
     fn list_dir_is_sorted_and_empty_for_missing_directory() {
         let dir = tempfile::tempdir().expect("temporary directory");

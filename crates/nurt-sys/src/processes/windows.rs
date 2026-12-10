@@ -66,6 +66,7 @@ const FILETIME_UNIT_NANOSECONDS: u64 = 100;
 pub(crate) struct Win32Source;
 
 impl ProcessSource for Win32Source {
+    /// Opens the reader of the processes.
     fn open(&self, request: ReadRequest) -> Result<Box<dyn ProcessReader>> {
         Ok(Box::new(Win32Reader {
             request,
@@ -129,6 +130,7 @@ struct Win32Reader {
 }
 
 impl Win32Reader {
+    /// Returns the entries of the process snapshot, reading them when needed.
     fn entries(&mut self) -> Result<&HashMap<u32, Entry>> {
         if self.entries.is_none() {
             let entries = snapshot()?.into_iter().map(|e| (e.pid, e)).collect();
@@ -160,6 +162,7 @@ impl Win32Reader {
             .as_ref()
     }
 
+    /// Returns the name of the account, caching the result.
     fn account_name(&mut self, sid: PSID, sid_text: &str) -> Option<String> {
         self.accounts
             .entry(sid_text.to_owned())
@@ -169,12 +172,14 @@ impl Win32Reader {
 }
 
 impl ProcessReader for Win32Reader {
+    /// Returns the identifiers of the processes.
     fn pids(&mut self) -> Result<Vec<u64>> {
         let mut pids: Vec<u64> = self.entries()?.keys().map(|&pid| u64::from(pid)).collect();
         pids.sort_unstable();
         Ok(pids)
     }
 
+    /// Reads the information of the process.
     fn read(&mut self, pid: u64) -> Option<ProcessInfo> {
         let id = u32::try_from(pid).ok()?;
         let entry = self.entries().ok()?.get(&id)?.clone();
@@ -197,6 +202,7 @@ impl ProcessReader for Win32Reader {
         Some(info)
     }
 
+    /// Returns the CPU time of the process.
     fn cpu_time(&mut self, pid: u64) -> Option<Duration> {
         let handle = open_process(u32::try_from(pid).ok()?)?;
         Some(process_times(&handle)?.1)
@@ -204,6 +210,7 @@ impl ProcessReader for Win32Reader {
 }
 
 impl Win32Reader {
+    /// Reads the information of the process from its handle.
     fn read_handle(&mut self, handle: &OwnedHandle, info: &mut ProcessInfo) {
         info.executable = image_path(handle);
         if let Some((started, cpu_time)) = process_times(handle) {
@@ -223,6 +230,7 @@ impl Win32Reader {
         }
     }
 
+    /// Reads the environment block of the process.
     fn read_environment_block(&mut self, id: u32, info: &mut ProcessInfo) {
         let want_cwd = self.request.cwd;
         let Some(process) = self
@@ -245,6 +253,7 @@ impl Win32Reader {
     }
 }
 
+/// Opens the process for reading.
 fn open_process(pid: u32) -> Option<OwnedHandle> {
     // SAFETY: the call takes no pointers; failure is reported by a null handle.
     let raw = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid) };
@@ -255,6 +264,7 @@ fn open_process(pid: u32) -> Option<OwnedHandle> {
     Some(unsafe { OwnedHandle::from_raw_handle(raw) })
 }
 
+/// Returns the path of the image of the process.
 fn image_path(handle: &OwnedHandle) -> Option<String> {
     let mut buffer = vec![0_u16; PATH_UNITS];
     let mut length = u32::try_from(buffer.len()).ok()?;
@@ -274,6 +284,7 @@ fn image_path(handle: &OwnedHandle) -> Option<String> {
     Some(canonical(&from_wide(buffer.get(..used)?)))
 }
 
+/// Converts the file time to a number of ticks.
 fn filetime(time: &FILETIME) -> u64 {
     (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
 }
@@ -307,6 +318,7 @@ fn process_times(handle: &OwnedHandle) -> Option<(Instant, Duration)> {
     ))
 }
 
+/// Returns the working set of the process.
 fn working_set(handle: &OwnedHandle) -> Option<u64> {
     let size = u32::try_from(size_of::<PROCESS_MEMORY_COUNTERS>()).ok()?;
     let mut counters = PROCESS_MEMORY_COUNTERS {
@@ -332,6 +344,7 @@ struct TokenUserBuffer {
 }
 
 impl TokenUserBuffer {
+    /// Returns the security identifier of the buffer.
     fn sid(&self) -> PSID {
         // SAFETY: the buffer was filled by `GetTokenInformation(TokenUser)`, is aligned to
         // 8 bytes and starts with a `TOKEN_USER` whose SID points into the same buffer,
@@ -340,6 +353,7 @@ impl TokenUserBuffer {
     }
 }
 
+/// Returns the user of the token of the process.
 fn token_user(handle: &OwnedHandle) -> Option<TokenUserBuffer> {
     let mut raw = null_mut();
     // SAFETY: `raw` is a writable handle slot of this frame.
@@ -367,6 +381,7 @@ fn token_user(handle: &OwnedHandle) -> Option<TokenUserBuffer> {
     (ok != 0).then_some(TokenUserBuffer { buffer })
 }
 
+/// Returns the text of the security identifier.
 fn sid_string(sid: PSID) -> Option<String> {
     let mut text = null_mut();
     // SAFETY: `sid` is a valid SID; the system allocates the string and stores it in `text`.
@@ -385,6 +400,7 @@ fn sid_string(sid: PSID) -> Option<String> {
     Some(value)
 }
 
+/// Returns the name of the account of the security identifier.
 fn lookup_account(sid: PSID) -> Option<String> {
     let mut name = vec![0_u16; NAME_UNITS];
     let mut domain = vec![0_u16; NAME_UNITS];

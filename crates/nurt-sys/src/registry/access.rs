@@ -33,11 +33,13 @@ use super::{RegistryItem, RegistryProvider, relative_path};
 const DEFAULT_VALUE: &str = "(default)";
 
 impl RegistryAccess for RegistryProvider {
+    /// Reads the value at the path and returns its record.
     fn read_value(&self, path: &str) -> Result<Record> {
         let value = RegistryProvider::read(self, &parse(path)?)?;
         Ok(Record::from(value))
     }
 
+    /// Describes the key or the value at the path.
     fn describe(&self, path: &str) -> Result<Option<Record>> {
         match RegistryProvider::info(self, &parse(path)?) {
             Ok(item) => Ok(Some(item.into_record())),
@@ -46,6 +48,7 @@ impl RegistryAccess for RegistryProvider {
         }
     }
 
+    /// Walks the keys under the path to the depth.
     fn walk(&self, path: &str, max_depth: Option<u32>) -> Result<Vec<RegistryNode>> {
         let root = match self.resolve(&parse(path)?)? {
             Address::Key(key) => key,
@@ -67,11 +70,13 @@ impl RegistryAccess for RegistryProvider {
             .collect())
     }
 
+    /// Locates the target of the path.
     fn locate(&self, path: &str) -> Result<RegistryTarget> {
         let address = self.resolve(&parse(path)?)?;
         Ok(target(&address))
     }
 
+    /// Returns the target of the path of the kind.
     fn address(&self, path: &str, kind: RegistryKind) -> Result<RegistryTarget> {
         let parsed = parse(path)?;
         let address = match kind {
@@ -94,11 +99,13 @@ impl RegistryAccess for RegistryProvider {
     }
 }
 
+/// Parses the text as a registry path.
 fn parse(text: &str) -> Result<RegistryPath> {
     RegistryPath::parse(text)
         .map_err(|error| Error::new(ErrorCode::InvalidValue, error.to_string()).with_found(text))
 }
 
+/// Builds the registry target of the address.
 fn target(address: &Address) -> RegistryTarget {
     RegistryTarget {
         key: address.to_provider_key(),
@@ -109,6 +116,7 @@ fn target(address: &Address) -> RegistryTarget {
     }
 }
 
+/// Builds the node of the item under the root.
 fn node(root: &KeyPath, item: RegistryItem) -> RegistryNode {
     match item {
         RegistryItem::Key(entry) => RegistryNode {

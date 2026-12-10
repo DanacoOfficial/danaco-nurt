@@ -132,6 +132,7 @@ fn inspect(pid: c_int, holder: &mut Holder, target: &Target) -> bool {
     false
 }
 
+/// Returns the descriptors of the process.
 fn descriptors(pid: c_int) -> io::Result<Vec<ProcFdInfo>> {
     // SAFETY: a null buffer of length zero asks for the required size only.
     let needed = unsafe { libc::proc_pidinfo(pid, PROC_PIDLISTFDS, 0, null_mut(), 0) };
@@ -153,6 +154,7 @@ fn descriptors(pid: c_int) -> io::Result<Vec<ProcFdInfo>> {
     Ok(buffer)
 }
 
+/// Returns the path of the descriptor of the process.
 fn descriptor_path(pid: c_int, fd: i32) -> Option<String> {
     let mut buffer = [0_u8; FD_PATH_INFO_SIZE];
     let size = c_int::try_from(FD_PATH_INFO_SIZE).ok()?;
@@ -185,11 +187,13 @@ fn pid_info<T>(pid: c_int, flavor: c_int) -> Option<T> {
     (written == size).then(|| unsafe { value.assume_init() })
 }
 
+/// Returns the path of the vnode.
 fn vnode_path(info: &libc::vnode_info_path) -> String {
     let chars: Vec<c_char> = info.vip_path.iter().flatten().copied().collect();
     c_text(&chars)
 }
 
+/// Returns the path of the executable of the process.
 fn executable(pid: c_int) -> Option<String> {
     let mut buffer = [0_u8; PID_PATH_SIZE];
     let size = u32::try_from(PID_PATH_SIZE).ok()?;
@@ -240,6 +244,7 @@ fn region_paths(pid: c_int) -> BTreeSet<String> {
     paths
 }
 
+/// Reads a 64-bit number at the offset.
 fn read_u64(buffer: &[u8], offset: usize) -> Option<u64> {
     let bytes: [u8; 8] = buffer
         .get(offset..offset + size_of::<u64>())?

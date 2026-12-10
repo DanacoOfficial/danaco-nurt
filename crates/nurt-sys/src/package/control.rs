@@ -40,6 +40,7 @@ impl Stanza {
             .map(|(_, value)| value.as_str())
     }
 
+    /// Reports whether the control record has no fields.
     fn is_empty(&self) -> bool {
         self.fields.is_empty()
     }
@@ -88,6 +89,7 @@ pub(crate) fn for_each_stanza<R: BufRead>(
 mod tests {
     use super::*;
 
+    /// Covers the case: splits stanzas and drops continuation lines.
     #[test]
     fn splits_stanzas_and_drops_continuation_lines() {
         let text = "Package: a\nVersion: 1\nDescription: first\n second line\nOther: x\n\n\nPackage: b\nVersion: 2";
@@ -108,6 +110,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports invalid utf8 as error.
     #[test]
     fn reports_invalid_utf8_as_error() {
         let bytes: &[u8] = b"Package: \xff\xfe\n";
