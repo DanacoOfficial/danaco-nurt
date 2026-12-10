@@ -54,8 +54,10 @@ Wiersze plików drzewa według katalogu daje jedno wywołanie, bez powłoki:
 `search /^/ KATALOG glob: "**/*.rs" |> summarize by: directory`.
 
 Pierwszy wiersz wyniku, który zawiera wszystkie jego grupy, kończy się wnioskiem w jednym
-zdaniu: `3 groups hold 12 records; the largest is src (7)`. Wynik ucięty przez `limit` i
-statystyki z `fields` go nie mają.
+zdaniu: `3 groups hold 12 records; the largest is src (7)`. Statystyki z `fields` bez
+`by` kończą się jednym członem dla każdego pola: `size: 12 values, 3.2mib in total, 10b to
+1.1mib, 270.5kib on average`; pole, którego wartości nie mają sumy ani średniej (teksty),
+daje sam zakres. Statystyki pól w grupach i wynik ucięty przez `limit` go nie mają.
 
 ## Parametry {#parameters}
 

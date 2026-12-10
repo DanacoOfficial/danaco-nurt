@@ -56,6 +56,19 @@ their own version numbers, described in the specification.
   `cargo build -p nurt-ffi --no-default-features --features language,git`
   builds a library without the other command groups. The executable and the
   default library are unchanged.
+- The facts of a session: `@last` (the records of the last call that returned
+  records), `@changed` (the files the session changed) and `@failed` (the calls
+  that ended with an error) are known to every program without a `let`, and the
+  command `context` summarizes them in one record. They are kept in the state
+  directory (`<state>/context`), so they survive between calls and processes.
+- The first line of the result of `diff` ends with a conclusion in one sentence
+  (`3 hunks in 2 files: +12 −3 lines`), and so does the result of `summarize`
+  with `fields` and without `by` (`size: 12 values, 3.2mib in total, …`).
+- A sentence in Polish or in English that is not a program (`pokaż 10
+  największych plików w crates`, `how many python files in src`) runs as the
+  program that the rules of intents give, with no language model; `ran` names
+  the program. A sentence with several meanings is an error whose `candidates`
+  are the programs, and `accept` runs the chosen one.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -64,6 +77,12 @@ their own version numbers, described in the specification.
   line and message of its failure. `show: summary` of a failed run of a
   program that no tool explains returns its first error lines and then its
   last 5 lines.
+
+### Fixed
+
+- `by: directory` of `group` and `summarize` binds for records that have a
+  `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
+  binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
 
 ### Changed
 

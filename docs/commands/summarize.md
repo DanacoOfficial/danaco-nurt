@@ -53,8 +53,11 @@ The lines of the files of a tree per directory come from one call, without a she
 `search /^/ DIR glob: "**/*.rs" |> summarize by: directory`.
 
 The first line of a result that holds all its groups ends with a conclusion in one
-sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` and
-the statistics of `fields` have none.
+sentence: `3 groups hold 12 records; the largest is src (7)`. The statistics of
+`fields` without `by` end with one clause for each field: `size: 12 values, 3.2mib in
+total, 10b to 1.1mib, 270.5kib on average`; a field whose values have no sum or average
+(texts) gives the range only. The statistics of fields in groups, and a result cut by
+`limit`, have none.
 
 ## Parameters
 

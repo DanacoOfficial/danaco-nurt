@@ -45,10 +45,12 @@ mod form_candidates;
 pub mod fixtures;
 pub mod frontend;
 mod imports;
+pub mod intent;
 pub mod inverse;
 mod log_setup;
 #[cfg(feature = "language")]
 pub mod language;
+mod natural_language;
 pub mod paths;
 pub mod readcache;
 mod recipe;
