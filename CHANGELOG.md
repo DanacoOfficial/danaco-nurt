@@ -22,6 +22,10 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
+  sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
+  and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
+  keying material of the session (RFC 5705).
 - PowerShell: `Add-Member -MemberType PropertySet -Name N -Value @('A', 'B')`
   adds a `PropertySet` member that names the listed properties; `Get-Member
   -MemberType PropertySet` lists it.
