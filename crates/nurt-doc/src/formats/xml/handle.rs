@@ -83,15 +83,18 @@ const XML_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 struct XmlSemantics;
 
 impl FormatSemantics for XmlSemantics {
+    /// Returns the repeated key policy of the format.
     fn repeated(&self) -> Repeated {
         MapSemantics::CONFLICT.repeated()
     }
 
+    /// Returns the canonical form of the value.
     fn canonical(&self, value: Value) -> Value {
         canonical_value(&value)
     }
 }
 
+/// Returns the canonical form of the value for comparison.
 fn canonical_value(value: &Value) -> Value {
     match value {
         Value::Map(fields) => {
@@ -134,6 +137,7 @@ fn canonical_value(value: &Value) -> Value {
     }
 }
 
+/// Returns the canonical form of a group of values, if the value is one.
 fn canonical_group(value: &Value) -> Option<Value> {
     match value {
         Value::List(items) => match items.as_slice() {
@@ -196,6 +200,7 @@ struct LabelCodec;
 const CODEC: LabelCodec = LabelCodec;
 
 impl LabelCodec {
+    /// Returns the encoding of the label.
     fn lookup(label: &str) -> Result<&'static encoding_rs::Encoding> {
         encoding_rs::Encoding::for_label(label.as_bytes()).ok_or_else(|| {
             Error::new(
@@ -216,6 +221,7 @@ impl LabelCodec {
 }
 
 impl TextCodecService for LabelCodec {
+    /// Detects the encoding of the bytes.
     fn detect(&self, bytes: &[u8]) -> TextDetection {
         let encoding = match bytes {
             [0xEF, 0xBB, 0xBF, ..] => labelled("utf-8", true),
@@ -230,6 +236,7 @@ impl TextCodecService for LabelCodec {
         }
     }
 
+    /// Decodes the bytes with the encoding.
     fn decode(&self, bytes: &[u8], encoding: &TextEncoding) -> Result<String> {
         Self::lookup(&encoding.label)?
             .decode_without_bom_handling_and_without_replacement(bytes)
@@ -245,6 +252,7 @@ impl TextCodecService for LabelCodec {
             })
     }
 
+    /// Encodes the text with the encoding.
     fn encode(&self, text: &str, encoding: &TextEncoding) -> Result<Vec<u8>> {
         if let Some(big_endian) = Self::utf16(&encoding.label) {
             return Ok(text
@@ -272,6 +280,7 @@ impl TextCodecService for LabelCodec {
     }
 }
 
+/// Builds the encoding of the label.
 fn labelled(label: &str, bom: bool) -> TextEncoding {
     TextEncoding {
         label: label.to_owned(),
@@ -317,6 +326,7 @@ struct ByteOffsets {
 }
 
 impl ByteOffsets {
+    /// Creates the table of the byte offsets of the text.
     fn new(encoding: &XmlEncoding, text: &str) -> Result<Self> {
         let bom = encoding.encode("", Some(&CODEC))?.len();
         if encoding.label() == "utf-8" {
@@ -341,6 +351,7 @@ impl ByteOffsets {
         })
     }
 
+    /// Returns the byte offset of the character offset.
     fn byte(&self, offset: usize) -> usize {
         match &self.table {
             None => self.bom + offset,
@@ -352,6 +363,7 @@ impl ByteOffsets {
         }
     }
 
+    /// Converts a range of character offsets to a span of bytes.
     fn span(&self, range: &Range<usize>) -> Span {
         Span::new(self.byte(range.start), self.byte(range.end))
     }
@@ -379,10 +391,12 @@ impl ByteOffsets {
 pub struct XmlFormat;
 
 impl DocFormat for XmlFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::XML
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
@@ -418,10 +432,12 @@ impl DocFormat for XmlFormat {
         }
     }
 
+    /// Returns the kind of input that the format reads.
     fn input(&self) -> InputKind {
         InputKind::Bytes
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         Ok(Box::new(XmlHandle::open(content)?))
     }
@@ -497,6 +513,7 @@ enum Slot {
 }
 
 impl Slot {
+    /// Returns the kind of the target.
     const fn of(target: Target) -> Self {
         match target {
             Target::Document => Self::Document,
@@ -584,6 +601,7 @@ impl XmlHandle {
         &self.encoding
     }
 
+    /// Returns the data that a reference parser reads from the document.
     fn reference(&self) -> XmlReference {
         XmlReference {
             entities: self.xml.resolver.0.clone(),
@@ -617,6 +635,7 @@ impl XmlHandle {
         })
     }
 
+    /// Sets the special node at the key.
     fn set_special(&self, key: &KeyPath, value: &Value, create: bool) -> Result<EditReport> {
         let found = self.model.resolve(key, &SEMANTICS)?;
         if found.is_empty() {
@@ -637,6 +656,7 @@ impl XmlHandle {
         Ok(EditReport::default())
     }
 
+    /// Builds the error of a node that the format keeps as written.
     fn special_error(&self, node: ModelId) -> Error {
         kept_as_written(matches!(self.slots.get(&node), Some(Slot::Directive(_))))
     }
@@ -724,6 +744,7 @@ impl XmlHandle {
         Ok((rebuilt.bytes == rewritten).then_some(edits))
     }
 
+    /// Returns the value expected after setting the key.
     fn expected_set(&self, resolution: &Resolution, key: &KeyPath, value: &Value) -> Result<Value> {
         let model = ValueModel { xml: &self.xml };
         let mut document = self.value.clone();
@@ -742,6 +763,7 @@ impl XmlHandle {
         Ok(document)
     }
 
+    /// Returns the value expected after removing the targets.
     fn expected_remove(&self, targets: &[Target]) -> Result<Value> {
         let model = ValueModel { xml: &self.xml };
         let mut document = self.value.clone();
@@ -761,22 +783,27 @@ impl XmlHandle {
 }
 
 impl DocHandle for XmlHandle {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::XML
     }
 
+    /// Returns the text of the document as bytes.
     fn text(&self) -> &[u8] {
         &self.bytes
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.model
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the report of the edit.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let Some(xml_key) = xml_key(key) else {
             return self.set_special(key, value, options.create);
@@ -816,6 +843,7 @@ impl DocHandle for XmlHandle {
         self.commit(&change, targets, expected, report)
     }
 
+    /// Removes the value at the key and returns the report of the edit.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let Some(xml_key) = xml_key(key) else {
             let found = self.model.resolve(key, &SEMANTICS)?;
@@ -858,6 +886,7 @@ impl DocHandle for XmlHandle {
             .collect())
     }
 
+    /// Returns the value of the node.
     fn to_value(&self) -> Result<Value> {
         Ok(self.value.clone())
     }
@@ -904,6 +933,7 @@ fn kept_as_written(directive: bool) -> Error {
     }
 }
 
+/// Builds the error of a value that does not match the structure.
 fn mismatch(message: &str) -> Error {
     constructs::unsupported(DOC_SEMANTIC_MISMATCH, message)
 }
@@ -949,6 +979,7 @@ struct ModelBuilder<'a> {
 }
 
 impl<'a> ModelBuilder<'a> {
+    /// Creates the builder of the tree of the document.
     fn new(xml: &'a XmlTree, offsets: &'a ByteOffsets, bytes: &'a [u8]) -> Self {
         Self {
             xml,
@@ -959,6 +990,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Builds the tree and the table of slots.
     fn build(mut self) -> Result<(DocTree, HashMap<ModelId, Slot>)> {
         let root = self.builder.node(
             None,
@@ -971,6 +1003,7 @@ impl<'a> ModelBuilder<'a> {
         Ok((self.builder.finish(), self.slots))
     }
 
+    /// Adds a member of the document node.
     fn document_member(&mut self, root: ModelId, id: NodeId) -> Result<()> {
         let xml = self.xml;
         let text = xml.text();
@@ -998,17 +1031,20 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Builds the specification of a scalar node.
     fn scalar(&self, range: &Range<usize>, text: &str) -> NodeSpec {
         NodeSpec::new(NodeKind::Scalar, self.offsets.span(range))
             .with_value(Value::Text(text.to_owned()))
     }
 
+    /// Adds the node to the parent and returns its identifier.
     fn add(&mut self, parent: ModelId, spec: NodeSpec, slot: Slot) -> ModelId {
         let id = self.builder.node(Some(parent), spec);
         self.slots.insert(id, slot);
         id
     }
 
+    /// Adds a processing instruction.
     fn instruction(&mut self, parent: ModelId, id: NodeId) {
         let xml = self.xml;
         if let Node::ProcessingInstruction(pi) = xml.node(id) {
@@ -1020,6 +1056,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Adds an element with its attributes and content.
     fn element(&mut self, parent: ModelId, element: NodeId) -> Result<()> {
         let xml = self.xml;
         let Some(el) = xml.element(element) else {
@@ -1078,6 +1115,7 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Adds the content of an element.
     fn content(&mut self, parent: ModelId, element: NodeId, chunks: &[NodeId]) -> Result<()> {
         match chunks {
             [] => Ok(()),
@@ -1095,6 +1133,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Adds one chunk of the content of an element.
     fn chunk(
         &mut self,
         parent: ModelId,
@@ -1115,6 +1154,7 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Adds the attributes of an element.
     fn attributes(&mut self, parent: ModelId, element: NodeId) -> Result<()> {
         let xml = self.xml;
         let Some(el) = xml.element(element) else {
@@ -1152,6 +1192,7 @@ enum Shape<'v> {
     List(&'v [Value]),
 }
 
+/// Classifies the value by its shape.
 fn classify(value: &Value) -> Shape<'_> {
     use serde_json::Value as Json;
     match value {
@@ -1287,6 +1328,7 @@ struct ValueModel<'a> {
 }
 
 impl ValueModel<'_> {
+    /// Sets the value of the target in the document.
     fn set(&self, document: &mut Value, target: Target, value: &Value) -> Result<()> {
         match target {
             Target::Document => Err(mismatch("the document as a whole cannot change")),
@@ -1300,6 +1342,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Removes the target from the document.
     fn remove(&self, document: &mut Value, target: Target) -> Result<()> {
         match target {
             Target::Document => Err(mismatch("the document cannot be removed")),
@@ -1311,6 +1354,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Sets an attribute of the element.
     fn set_attribute(
         &self,
         document: &mut Value,
@@ -1339,6 +1383,7 @@ impl ValueModel<'_> {
         Ok(())
     }
 
+    /// Sets a chunk of the content of the element.
     fn set_chunk(
         &self,
         document: &mut Value,
@@ -1359,6 +1404,7 @@ impl ValueModel<'_> {
         Ok(())
     }
 
+    /// Sets the content of the element from the value.
     fn set_element(&self, document: &mut Value, element: NodeId, value: &Value) -> Result<()> {
         let prefix = split_qname(self.xml.name(element)).0;
         let shape = classify(value);
@@ -1502,6 +1548,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Writes a map of fields as the content of the element.
     fn written_map(&self, fields: &Fields, scope: NodeId, prefix: Option<&str>) -> Value {
         let mut content = None;
         let mut members = Fields::new();
@@ -1600,6 +1647,7 @@ struct XmlReference {
 }
 
 impl ReferenceParser for XmlReference {
+    /// Parses the text with a reference parser into values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let encoding = XmlEncoding::detect(text)?;
         let decoded = encoding.decode(text, Some(&CODEC))?;
@@ -1621,6 +1669,7 @@ struct Frame {
 }
 
 impl Frame {
+    /// Returns the value of the collected content.
     fn value(self) -> Value {
         let mut chunks = self.chunks;
         let content = match chunks.len() {
@@ -1652,11 +1701,13 @@ struct Run {
 }
 
 impl Run {
+    /// Appends literal text to the content.
     fn literal(&mut self, raw: &str) {
         self.substantive |= !trim_xml(raw).is_empty();
         self.text.push_str(&normalize_eol(raw));
     }
 
+    /// Appends the text of a reference to the content.
     fn reference(&mut self, text: &str) {
         self.substantive = true;
         self.text.push_str(text);
@@ -1673,6 +1724,7 @@ struct ReadState {
 }
 
 impl ReadState {
+    /// Adds the member to the current element.
     fn member(&mut self, name: String, value: Value) {
         match self.stack.last_mut() {
             Some(frame) => frame.members.push((name, value)),
@@ -1718,6 +1770,7 @@ fn push_spaced(out: &mut String, text: &str) {
     }));
 }
 
+/// Converts the position to an offset.
 fn to_offset(position: u64) -> usize {
     usize::try_from(position).unwrap_or(usize::MAX)
 }
@@ -1729,6 +1782,7 @@ struct EventReader<'a> {
 }
 
 impl EventReader<'_> {
+    /// Reads the document into a value.
     fn read(&self) -> Result<Value> {
         let source = self.source.strip_prefix('\u{FEFF}').unwrap_or(self.source);
         let base = self.source.len() - source.len();
@@ -1765,6 +1819,7 @@ impl EventReader<'_> {
         Ok(Value::Map(group(state.document)))
     }
 
+    /// Handles one event of the reader.
     fn event(&self, event: &Event<'_>, raw: &str, at: usize, state: &mut ReadState) -> Result<()> {
         match event {
             Event::Text(_) => state.run.literal(raw),
@@ -1836,6 +1891,7 @@ impl EventReader<'_> {
         }
     }
 
+    /// Closes the frame and adds its value to the parent.
     fn close(&self, state: &mut ReadState, frame: Frame, at: usize) -> Result<()> {
         if state.stack.is_empty() {
             if state.roots > 0 {
@@ -1848,6 +1904,7 @@ impl EventReader<'_> {
         Ok(())
     }
 
+    /// Opens a frame for the start tag.
     fn open(&self, tag: &BytesStart<'_>, at: usize) -> Result<Frame> {
         let name: String = tag.name().as_ref().to_owned();
         let mut attributes = Vec::new();
@@ -1930,6 +1987,7 @@ impl EventReader<'_> {
             .ok_or_else(|| self.error(at, &format!("the entity `{name}` is not declared")))
     }
 
+    /// Builds a parse error at the position.
     fn error(&self, at: usize, message: &str) -> Error {
         doc_parse(&DocFormatId::XML, self.source.as_bytes(), Some(at), message)
     }

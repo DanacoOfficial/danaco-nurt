@@ -189,6 +189,7 @@ impl XmlChange {
     /// assert_eq!(change.apply("<a>1</a>")?, "<a>2</a>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `apply`.
     pub fn apply(&self, text: &str) -> Result<String> {
         let mut edits: Vec<&XmlEdit> = self.edits.iter().collect();
         edits.sort_by_key(|edit| (edit.range.start, edit.range.end));
@@ -255,6 +256,7 @@ impl XmlTree {
     /// assert!(XmlTree::parse("<a><b></a>").is_err());
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> Result<Self> {
         parse::parse(text)
     }

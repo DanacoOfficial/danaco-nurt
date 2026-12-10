@@ -355,6 +355,7 @@ impl XmlTree {
     /// assert_eq!(tree.line_column(start), (2, 7));
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `line_column`.
     pub fn line_column(&self, offset: usize) -> (u64, u64) {
         let line = self.line_starts.partition_point(|start| *start <= offset);
         let line_start = self
@@ -465,6 +466,7 @@ impl XmlTree {
     /// assert_eq!(tree.canonical_key(targets[0]), "deps.dep[1].@id");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `canonical_key`.
     pub fn canonical_key(&self, target: Target) -> String {
         let segments = match target {
             Target::Document => Vec::new(),
@@ -529,6 +531,7 @@ impl XmlTree {
     /// assert!(matches!(all[0], Target::Element(_)));
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `resolve`.
     pub fn resolve(&self, key: &KeyPath) -> Result<Vec<Target>> {
         match self.resolve_key(key)? {
             Resolution::Found(targets) => Ok(targets),
@@ -647,6 +650,7 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    /// Resolves the segment at the index to the next step.
     fn step(&mut self, index: usize) -> Result<Step> {
         let Some(segment) = self.segments.get(index) else {
             return Ok(Step::Missing(None));
@@ -698,6 +702,7 @@ impl Walk<'_> {
             .collect()
     }
 
+    /// Filters the candidates with the expression.
     fn filter(
         &self,
         candidates: Vec<Option<NodeId>>,
@@ -720,10 +725,12 @@ impl Walk<'_> {
         }
     }
 
+    /// Reports whether the index is the last segment.
     fn is_last(&self, index: usize) -> bool {
         index + 1 == self.segments.len()
     }
 
+    /// Resolves an attribute segment.
     fn attribute(&self, index: usize, name: &str) -> Result<Step> {
         if !self.is_last(index) {
             return Err(key_not_found(
@@ -742,6 +749,7 @@ impl Walk<'_> {
         self.finish(targets)
     }
 
+    /// Resolves a text segment.
     fn text(&self, index: usize) -> Result<Step> {
         let position = match self.segments.get(index + 1) {
             Some(KeySegment::Index(position)) if index + 2 == self.segments.len() => {
@@ -787,6 +795,7 @@ impl Walk<'_> {
         }
     }
 
+    /// Resolves the child elements with the name.
     fn elements(&mut self, index: usize, name: &str) -> Result<Step> {
         let next = self.segments.get(index + 1);
         let mut found = Vec::new();
@@ -828,6 +837,7 @@ impl Walk<'_> {
         Ok(Step::Next(index + consumed))
     }
 
+    /// Builds the error of a path that matches several targets.
     fn ambiguous(&self, candidates: impl Iterator<Item = Target>) -> nurt_contracts::error::Error {
         let all: Vec<Target> = candidates.collect();
         let keys: Vec<String> = all
@@ -872,6 +882,7 @@ fn as_i64(value: usize) -> i64 {
 mod tests {
     use super::*;
 
+    /// Covers the case: negative positions count from the end.
     #[test]
     fn negative_positions_count_from_the_end() {
         let items = [NodeId(1), NodeId(2), NodeId(3)];
@@ -881,6 +892,7 @@ mod tests {
         assert_eq!(pick(&items, 3), None);
     }
 
+    /// Covers the case: recursive segment lists every element once in document order.
     #[test]
     fn recursive_segment_lists_every_element_once_in_document_order() {
         let tree = XmlTree::parse("<a><b><c/></b><b/></a>").unwrap();
@@ -893,6 +905,7 @@ mod tests {
         assert_eq!(keys, ["a", "a.b[0]", "a.b[0].c", "a.b[1]"]);
     }
 
+    /// Covers the case: line column counts scalar values after multibyte characters.
     #[test]
     fn line_column_counts_scalar_values_after_multibyte_characters() {
         let tree = XmlTree::parse("<a>\r\n  <ü/><b/>\r\n</a>").unwrap();
@@ -901,6 +914,7 @@ mod tests {
         assert_eq!(tree.line_column(0), (1, 1));
     }
 
+    /// Covers the case: ambiguous key lists a bounded number of candidates.
     #[test]
     fn ambiguous_key_lists_a_bounded_number_of_candidates() {
         let items = "<b/>".repeat(MAX_CANDIDATES + 4);
@@ -917,6 +931,7 @@ mod tests {
         assert_eq!(listed, Some(MAX_CANDIDATES));
     }
 
+    /// Covers the case: selector of another document is rejected.
     #[test]
     fn selector_of_another_document_is_rejected() {
         let tree = XmlTree::parse("<a/>").unwrap();
