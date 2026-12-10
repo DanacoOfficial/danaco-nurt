@@ -450,6 +450,7 @@ NotableCode = Literal[
     "low_space",
     "native_fallback",
     "deprecated_shell",
+    "session_conclusion",
 ]
 
 

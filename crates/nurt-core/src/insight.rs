@@ -21,9 +21,10 @@
 //! never compared with itself.
 
 use nurt_contracts::error::Error;
-use nurt_contracts::report::Report;
+use nurt_contracts::report::{Notable, NotableEntry, Report};
 
 use crate::context::{ChangedFile, SessionFacts};
+use crate::timing;
 
 /// Name of the detail of the error that lists the conclusions.
 pub(crate) const CONCLUSIONS: &str = "conclusions";
@@ -144,6 +145,57 @@ pub(crate) fn of_failure(before: &SessionFacts, report: &Report) -> Vec<Insight>
     found
 }
 
+/// A duration in milliseconds as seconds with one decimal: `6.8 s`.
+fn seconds(millis: u64) -> String {
+    format!("{}.{} s", millis / 1000, millis % 1000 / 100)
+}
+
+/// The conclusion about the duration of a run, check or test run that took
+/// much longer than the earlier one of its kind in the session, whether or
+/// not it failed; `None` for any other call. The next program shows what the
+/// session changed since the earlier run, or else the facts of the session.
+pub(crate) fn of_timing(before: &SessionFacts, report: &Report) -> Option<Insight> {
+    let now = timing::of_report(before.calls + 1, report)?;
+    let found = timing::growth(&before.timings, &now)?;
+    let changed = before
+        .changed
+        .iter()
+        .any(|file| file.call > found.earlier.call);
+    Some(Insight {
+        conclusion: format!(
+            "The {} took {}, {}% longer than call {} of the same kind ({}).",
+            now.kind,
+            seconds(now.elapsed_ms),
+            found.percent,
+            found.earlier.call,
+            seconds(found.earlier.elapsed_ms)
+        ),
+        next: Some(
+            if changed {
+                "session.changes diff: true"
+            } else {
+                "context"
+            }
+            .to_owned(),
+        ),
+    })
+}
+
+/// Adds the conclusion to the report as the entry `session_conclusion` of
+/// `notable`: the sentence, and after `; next: ` the program of the next step.
+pub(crate) fn attach_notable(report: &mut Report, insight: Option<Insight>) {
+    let Some(insight) = insight else {
+        return;
+    };
+    let mut entry = NotableEntry::new(Notable::SessionConclusion);
+    let sentence = insight.conclusion.trim_end_matches('.');
+    entry.detail = Some(match insight.next {
+        Some(next) => format!("{sentence}; next: {next}"),
+        None => sentence.to_owned(),
+    });
+    report.notable.push(entry);
+}
+
 /// `1 file` or `3 files`.
 fn plural_files(count: usize) -> String {
     if count == 1 {
@@ -257,6 +309,42 @@ mod tests {
                 .starts_with("The session changed 1 file")
         );
         assert_eq!(found[0].next.as_deref(), Some("session.changes diff: true"));
+    }
+
+    /// A run that took much longer than the earlier one gets the entry `session_conclusion` with the program that shows what changed since.
+    #[test]
+    fn a_slower_run_gets_a_conclusion_with_its_next_program() {
+        use crate::timing::Timing;
+        let mut before = facts();
+        before.timings.push(Timing {
+            call: 1,
+            kind: "run".to_owned(),
+            elapsed_ms: 4_000,
+        });
+        let mut report = Report::new(ReportStatus::Ok, "run");
+        let exec = nurt_contracts::value::Record::new(nurt_contracts::value::RecordKind::Exec)
+            .with(
+                "elapsed",
+                nurt_contracts::value::Value::Duration(
+                    nurt_contracts::value::Duration::from_millis(7_300),
+                ),
+            );
+        report.exec = Some(exec);
+        let found = of_timing(&before, &report).expect("conclusion");
+        assert_eq!(
+            found.conclusion,
+            "The run took 7.3 s, 82% longer than call 1 of the same kind (4.0 s)."
+        );
+        assert_eq!(found.next.as_deref(), Some("context"));
+        attach_notable(&mut report, Some(found));
+        let entry = &report.notable[0];
+        assert_eq!(entry.code, Notable::SessionConclusion);
+        assert_eq!(
+            entry.detail.as_deref(),
+            Some(
+                "The run took 7.3 s, 82% longer than call 1 of the same kind (4.0 s); next: context"
+            )
+        );
     }
 
     /// A call that did not fail, or a failure of another kind of call without

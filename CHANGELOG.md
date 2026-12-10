@@ -87,6 +87,11 @@ their own version numbers, described in the specification.
   (a failed test or a failed build, also as a path relative to the project)
   counts as a file of the error, so `test X failed` is tied to the file that the
   session changed.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session (and at least 2 s) gets the entry
+  `session_conclusion` of `notable`: the sentence, and after `; next: ` the
+  program of the next step. The facts of a session keep the durations of the
+  last 20 runs (`timings`).
 - The text of the result of a sentence in natural language starts with a short
   answer in the language of the sentence, at most 300 characters (`Liczba
   wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).

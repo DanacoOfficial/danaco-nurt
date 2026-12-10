@@ -402,16 +402,19 @@ impl Engine {
     /// `@changed` and `@failed` of the later calls can name what it produced.
     /// A call without a session or without a state directory records nothing.
     /// The error of a failed call first gets the conclusions that join it with
-    /// the facts the session kept before the call.
+    /// the facts the session kept before the call, and a run that took much
+    /// longer than the earlier one gets the entry `session_conclusion`.
     fn keep_facts(&self, report: &mut Report, prepared: &Prepared, program: Option<&ProgramRef>) {
         if let (Some(state), Some(session)) = (self.inner.state.as_ref(), prepared.session.as_ref())
         {
             let text = program
                 .and_then(|program| program.text.as_deref())
                 .or(prepared.asked_program.as_deref());
-            if report.error.is_some() && report.kind != crate::context::CONTEXT_COMMAND {
+            let timed = crate::timing::TIMED_KINDS.contains(&report.kind.as_str());
+            if (report.error.is_some() || timed) && report.kind != crate::context::CONTEXT_COMMAND {
                 let before = crate::context::load(state, session.as_str());
                 crate::insight::attach(report, crate::insight::of_failure(&before, report));
+                crate::insight::attach_notable(report, crate::insight::of_timing(&before, report));
             }
             crate::context::keep(state, session.as_str(), text, report);
         }
