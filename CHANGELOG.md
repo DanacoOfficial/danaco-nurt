@@ -182,6 +182,10 @@ their own version numbers, described in the specification.
   (`diff`, `added`, `removed`) and the hash of the file after the change, so
   the text of the report shows the hash as `before → after` and the lines that
   changed.
+- `code.diagnostics` under `source: auto` with a language server that failed or
+  did not answer within `code.timeout` writes the note `semantic_fallback` as a
+  warning that says the result holds syntax diagnostics only; a missing server
+  stays a notice.
 - `undo` with `on_conflict: partial` that finds items differing from the log
   fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
   the preview now say that `partial` applies only to items released for space
