@@ -14,7 +14,7 @@
 //!
 //! Both are effect stages. What a program does on the remote host is not known
 //! here, so the effect is named irreversible before the run: the remote engine
-//! journals its own changes, and they are undone there. With `dry: true` the
+//! logs its own changes, and they are undone there. With `dry: true` the
 //! remote engine runs the program as a preview, which changes nothing, and
 //! the effect is not marked.
 

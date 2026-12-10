@@ -13,7 +13,7 @@
 //!
 //! A response that leaves lines or records out registers a continuation:
 //! the engine keeps the remainder in the state directory, below `results`,
-//! outside the journal, and names it `c1`, `c2`, … `next` reads the parts
+//! outside the log, and names it `c1`, `c2`, … `next` reads the parts
 //! and never computes the result again. The remainder is one of three
 //! kinds ([`ContinuationSource`]): lines of the spool file of a `run`, the
 //! records computed by the program in the order of the response (followed,
@@ -1872,7 +1872,7 @@ mod tests {
     }
 
     /// Events newest first with identifiers that never repeat; the cursor is
-    /// the identifier of the last event given, as a journal cursor is.
+    /// the identifier of the last event given, as a log cursor is.
     struct Log {
         events: Mutex<Vec<i64>>,
     }

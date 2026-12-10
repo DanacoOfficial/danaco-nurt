@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/volumes/main.rs
-// Responsibility:   Journal tests on real volumes.
+// Responsibility:   Log tests on real volumes.
 // Dependencies:     harness, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal tests on real volumes.
+//! Log tests on real volumes.
 //!
 //! The volumes are prepared outside the tests and named by environment
 //! variables; every test works in a new temporary directory on its volume.
@@ -197,7 +197,7 @@ fn assert_copy_is_relocated_or_reported(handle: &OpHandle) -> bool {
 }
 
 /// Directory `lower` of the overlay mount, which comes from the lower layer.
-/// The test changes it through the journal and restores it by undo.
+/// The test changes it through the log and restores it by undo.
 fn lower_dir(variable: &str) -> AbsPath {
     let lower = mounted_dir(variable).join("lower");
     assert!(
@@ -224,7 +224,7 @@ fn overlay_lower_layer_directory_is_removed_by_copy_and_restored() {
     assert_eq!(
         target.mode,
         PreserveMode::Copy,
-        "a rename across layers fails, the journal copies (irreversible: {:?})",
+        "a rename across layers fails, the log copies (irreversible: {:?})",
         target.irreversible
     );
     assert!(

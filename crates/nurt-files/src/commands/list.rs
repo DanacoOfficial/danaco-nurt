@@ -1425,7 +1425,7 @@ mod tests {
     }
 
     // The virtual file system needs a transaction scope to create a hard
-    // link; no journal takes part in this test.
+    // link; no log takes part in this test.
     #[allow(clippy::disallowed_methods)]
     #[test]
     fn sizes_view_counts_hard_links_once() {

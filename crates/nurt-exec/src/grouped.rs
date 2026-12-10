@@ -13,7 +13,7 @@
 //!
 //! An effect stage with several implementations serves each kind of record
 //! with its own implementation. The groups are planned one after another and
-//! applied through one journal transaction: the targets of every group are
+//! applied through one log transaction: the targets of every group are
 //! declared and preserved before the first group changes anything, and the
 //! groups change their targets one after another in the order of the groups.
 

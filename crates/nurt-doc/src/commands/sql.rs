@@ -31,7 +31,7 @@ const COMMAND: &str = "sql";
 ///
 /// A call whose statements only read opens the database read-only. A call
 /// with a statement that changes something, or with `write: true`, is an
-/// effect: the operation journal preserves the database file and its
+/// effect: the operation log preserves the database file and its
 /// `-wal`, `-shm` and `-journal` files first, the statements run in one
 /// transaction, and `write` is only an explicit form. `write: false` keeps
 /// the call read-only, and a statement that changes the database then fails

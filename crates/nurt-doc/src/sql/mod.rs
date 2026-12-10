@@ -13,12 +13,12 @@
 //!
 //! A database is opened read-only unless the call allows changes. The
 //! authorizer of every connection refuses statements that reach files other
-//! than the database and its own journal files: `ATTACH`, `DETACH` and the
+//! than the database and its own log files: `ATTACH`, `DETACH` and the
 //! pragmas that set directories for other files. It also refuses the
 //! `load_extension` function, attached databases cannot create or change
 //! files, and the connection runs in defensive mode. Changes run in one
-//! `BEGIN IMMEDIATE` transaction after the database file and its journal
-//! files are preserved by the operation journal.
+//! `BEGIN IMMEDIATE` transaction after the database file and its log
+//! files are preserved by the operation log.
 
 mod convert;
 mod error;

@@ -17,7 +17,7 @@
 //! schedule module hosted by the background service.
 //!
 //! Definitions live in `<state>/schedules/definitions/<id>.json` and change
-//! only through the operation journal; the run state in
+//! only through the operation log; the run state in
 //! `<state>/schedules/state.json` is written only by the schedule module.
 
 #![deny(missing_docs)]

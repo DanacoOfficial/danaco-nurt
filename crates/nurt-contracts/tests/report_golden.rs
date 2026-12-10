@@ -190,7 +190,7 @@ fn golden_reports_cover_every_group_of_error_codes() {
             &["E_STAGE_FAILED", "E_ROLLED_BACK", "E_ROLLBACK_FAILED"],
         ),
         (
-            "journal",
+            "log",
             &[
                 "E_LOG_NOOP",
                 "E_TRASH_EXPIRED",

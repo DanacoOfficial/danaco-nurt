@@ -18,7 +18,7 @@
 //! `timeout`; a terminal is refused unless the call asks for it, because a
 //! program that waits for a keyboard it did not announce would hang.
 //!
-//! The command only reads and opens no journal operation. The standard input
+//! The command only reads and opens no log operation. The standard input
 //! is consumed: a second call finds the end of the input.
 
 use std::io::{IsTerminal, Read};

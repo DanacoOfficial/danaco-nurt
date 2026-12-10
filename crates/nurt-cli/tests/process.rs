@@ -913,9 +913,9 @@ fn json_rows(home: &std::path::Path, program: &str) -> Vec<serde_json::Value> {
         .unwrap_or_default()
 }
 
-/// A journal directory name private to one test, removed on any exit of it.
+/// A log directory name private to one test, removed on any exit of it.
 ///
-/// The journal of a volume is created in the first writable ancestor of the
+/// The log of a volume is created in the first writable ancestor of the
 /// directory of the state, which is above the temporary directories of the
 /// test, so the directory is removed from every ancestor of those directories
 /// and from `$HOME`. The removal is in `Drop`, so a failed assertion removes
@@ -973,11 +973,11 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    // The journal of a volume is shared by every process on it and numbers
-    // its operations per state directory, so the test keeps its own journal
+    // The log of a volume is shared by every process on it and numbers
+    // its operations per state directory, so the test keeps its own log
     // directory and removes it at the end. The space reserve is small, so that
     // a disk filled below the default 15 % by other work does not make the
-    // journal skip the preservation of the file.
+    // log skip the preservation of the file.
     let log = PrivateLog::new(&[work.path(), home.path()]);
     let trash_name = log.name();
     std::fs::write(
@@ -1016,7 +1016,7 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
     );
 
     // Other processes that change files on the volume add operations to the
-    // same journal, so the operation is undone by its number.
+    // same log, so the operation is undone by its number.
     let undone = command(&["undo", &op], home.path())
         .stdin(Stdio::null())
         .output()
@@ -1030,7 +1030,7 @@ fn a_name_that_is_not_valid_utf8_is_found_removed_and_restored_by_its_bytes() {
 fn a_large_change_is_planned_until_the_flag_approve_is_given() {
     let work = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
     let home = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
-    // The journal keeps its own directory, removed at the end, and the space
+    // The log keeps its own directory, removed at the end, and the space
     // reserve is small, as in the test of a name that is not valid UTF-8.
     let log = PrivateLog::new(&[work.path(), home.path()]);
     let trash_name = log.name();

@@ -341,7 +341,7 @@ fn push_unique<T: PartialEq>(items: &mut Vec<T>, item: T) {
     }
 }
 
-/// Modes the journal may record for a row: the modes of the row, the whole
+/// Modes the log may record for a row: the modes of the row, the whole
 /// overwrite chain when the row lists one of its modes, the file modes for
 /// references (the file system layer sees reference files), and created for
 /// values that did not exist.

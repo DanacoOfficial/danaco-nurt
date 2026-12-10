@@ -11,7 +11,7 @@
 
 //! Repair of corrupt entries.
 //!
-//! [`list`] reports the entries of a volume journal that need manual repair:
+//! [`list`] reports the entries of a volume log that need manual repair:
 //! entries marked corrupt, entries whose state file or manifest cannot be
 //! verified and entries whose item state file fails its checksum. For each
 //! one it reports what can still be read: number, time, kind, targets read
@@ -21,7 +21,7 @@
 //! [`extract`] copies the preserved data of one entry into a new directory.
 //! Writing that directory changes user data, so it goes through a mutation
 //! transaction supplied by the caller, which commits it. Neither function
-//! changes user data in place or removes data of the journal; a repaired
+//! changes user data in place or removes data of the log; a repaired
 //! entry is released with `trash.purge`.
 //!
 //! [`verify_chain`] checks the hash chain of the account index. The chain is
@@ -153,7 +153,7 @@ pub struct ExtractedItem {
 pub struct Extraction {
     /// Entry.
     pub op: OpId,
-    /// Journal directory of the volume; the member keeps the name `journal`
+    /// Log directory of the volume; the member keeps the name `log`
     /// of the written description.
     #[serde(rename = "journal")]
     pub log: AbsPath,
@@ -163,7 +163,7 @@ pub struct Extraction {
     pub items: Vec<ExtractedItem>,
 }
 
-/// Lists the entries of the volume journal `trash_dir` that need manual
+/// Lists the entries of the volume log `trash_dir` that need manual
 /// repair, in ascending order of number.
 ///
 /// Every entry of `ops/` is checked: its state, its manifest digest and its
@@ -172,8 +172,8 @@ pub struct Extraction {
 ///
 /// # Errors
 ///
-/// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the journal
-/// directory or a file of an entry cannot be read; a missing journal yields
+/// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the log
+/// directory or a file of an entry cannot be read; a missing log yields
 /// an empty list.
 pub fn list(fs: &dyn Fs, trash_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
     let log = TrashLayout::new(trash_dir.clone());
@@ -387,7 +387,7 @@ enum Planned {
     Bytes(Vec<u8>),
 }
 
-/// Copies the preserved data of entry `op` of the journal `trash_dir` into
+/// Copies the preserved data of entry `op` of the log `trash_dir` into
 /// the new directory `destination`, through `tx`.
 ///
 /// Data of a target whose path the manifest records is placed under the
@@ -395,9 +395,9 @@ enum Planned {
 /// `home/user/a.txt`); other data is placed under [`RAW_DIR`] with its block
 /// name. A directory tree preserved as a whole is copied entry by entry.
 /// Items that cannot be read are reported and left out; the description
-/// [`DESCRIPTION_FILE`] lists every item. The journal is only read.
+/// [`DESCRIPTION_FILE`] lists every item. The log is only read.
 ///
-/// The caller opens `tx` for the operation `journal.salvage`, and commits or
+/// The caller opens `tx` for the operation `log.salvage`, and commits or
 /// rolls it back after this function returns.
 ///
 /// # Errors
@@ -424,7 +424,7 @@ pub fn extract(
     if fs.metadata(entry.dir(), Follow::NoFollow).is_err() {
         return Err(Error::new(
             ErrorCode::NotFound,
-            format!("journal entry {} does not exist in {trash_dir}", op.0),
+            format!("log entry {} does not exist in {trash_dir}", op.0),
         ));
     }
     let manifest = tolerant_manifest(fs, &entry, ManifestStatus::Mismatch)?;
@@ -777,7 +777,7 @@ mod tests {
         fn commit(self: Box<Self>) -> Result<OpHandle> {
             Ok(OpHandle {
                 op: Some(OpId(99)),
-                kind: OpKind::command("journal.salvage"),
+                kind: OpKind::command("trash.salvage"),
                 bulk: true,
                 targets: Vec::new(),
                 irreversible: Vec::new(),

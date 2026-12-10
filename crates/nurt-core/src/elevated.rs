@@ -177,8 +177,8 @@ impl Engine {
     /// The process must be the administrator, or the account named by
     /// `as_user`; otherwise the response reports `E_PRIVILEGE`. The request
     /// runs in this process, whatever its `privilege`; its entry goes to the
-    /// journal that this engine was opened with (the journal of the account
-    /// that sent the request, see [`EngineConfig::with_account_log`](crate::EngineConfig::with_account_journal)).
+    /// log that this engine was opened with (the log of the account
+    /// that sent the request, see [`EngineConfig::with_account_log`](crate::EngineConfig::with_account_log)).
     /// `backend` names the backend that started the process.
     #[must_use]
     pub fn elevated_exec(&self, request: &Request, backend: Option<&str>) -> Response {
@@ -382,8 +382,8 @@ impl Engine {
     }
 
     /// What the elevated process reads: the request and, for a process that
-    /// keeps the journal of this account, the owner. A process that runs as
-    /// another account (`as_user`) keeps the journal of that account.
+    /// keeps the log of this account, the owner. A process that runs as
+    /// another account (`as_user`) keeps the log of that account.
     fn envelope_bytes(&self, request: &Request, backend: Backend, own_log: bool) -> Vec<u8> {
         let owner = if own_log {
             self.account_owner(backend)
@@ -398,7 +398,7 @@ impl Engine {
         serde_json::to_vec(&envelope).unwrap_or_default()
     }
 
-    /// The journal of this account, as an owner for the elevated process.
+    /// The log of this account, as an owner for the elevated process.
     #[cfg(unix)]
     fn account_owner(&self, backend: Backend) -> Option<ElevatedOwner> {
         let state = self.inner.state.as_ref()?;
@@ -411,8 +411,8 @@ impl Engine {
         })
     }
 
-    /// Windows runs the backend `self` with the same account, so the journal of
-    /// the elevated process is the journal of the account.
+    /// Windows runs the backend `self` with the same account, so the log of
+    /// the elevated process is the log of the account.
     #[cfg(not(unix))]
     fn account_owner(&self, _backend: Backend) -> Option<ElevatedOwner> {
         None
@@ -477,7 +477,7 @@ impl Engine {
     /// The entry that a bare `undo` or `redo` (without a number or another
     /// selector) would restore, when an elevated operation wrote it.
     ///
-    /// The choice is the one of the journal: for `undo` the newest available
+    /// The choice is the one of the log: for `undo` the newest available
     /// entry of the session that is not an undo, for `redo` the newest
     /// available undo entry of the session. An entry that is itself elevated,
     /// or an undo of an elevated entry, is the case this returns.
@@ -506,7 +506,7 @@ impl Engine {
     }
 
     /// The entry that a bare `undo` (without a number or another selector)
-    /// restores, by the choice of the journal; `None` for every other
+    /// restores, by the choice of the log; `None` for every other
     /// program.
     pub(crate) fn bare_undo_target(
         &self,

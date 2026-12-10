@@ -16,7 +16,7 @@
 //! index, `hard` also brings the working tree to the revision. The
 //! previous value of `HEAD` is written to `ORIG_HEAD`, reflog entries read
 //! `reset: moving to <revision>`, and the state files of a merge in progress
-//! are removed. Every change goes through one journal transaction.
+//! are removed. Every change goes through one log transaction.
 
 pub(crate) mod args;
 pub(crate) mod execute;
@@ -173,7 +173,7 @@ impl std::fmt::Debug for PlannedReset {
 }
 
 impl PlannedReset {
-    /// Number of journal targets the reset declares.
+    /// Number of log targets the reset declares.
     #[must_use]
     pub fn target_count(&self) -> usize {
         self.change.target_count()
@@ -189,7 +189,7 @@ impl PlannedReset {
     ///
     /// # Errors
     ///
-    /// Fails with the errors of the journal after the transaction was rolled
+    /// Fails with the errors of the log after the transaction was rolled
     /// back: `E_STALE` when a target changed after the plan, `E_GIT_LOCKED`
     /// when a lock file appeared and `E_IO`.
     pub fn apply(self, tx: &mut dyn MutationTx) -> Result<ResetOutcome> {

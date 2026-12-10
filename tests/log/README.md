@@ -3,32 +3,32 @@
 <!-- https://github.com/DanacoOfficial | support@danaco-group.pl -->
 <!-- -->
 <!-- Module:           tests/log/README.md -->
-<!-- Responsibility:   Documents Journal test suites. -->
+<!-- Responsibility:   Documents Log test suites. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
 <!-- Version:          0.1.9, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Journal test suites
+# Log test suites
 
 Integration test targets of the crate `nurt-crashfs`. Each directory is one
 target declared in `crates/nurt-crashfs/Cargo.toml`.
 
 | Target | Directory | Scope |
 |---|---|---|
-| `crash` | `tests/log/crash` | Crash points, fault injection and recovery of the journal. |
+| `crash` | `tests/log/crash` | Crash points, fault injection and recovery of the log. |
 | `coverage` | `tests/log/coverage` | Coverage table `tables/log-coverage.toml` against the command catalog; undo and redo round trip of every row. |
 | `retention` | `tests/log/retention` | Step, age and size limits, space reserve, precedence of configuration levels, absence of expiry times in results. |
 | `property` | `tests/log/property` | Random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. |
-| `perf` | `tests/log/perf` | Latency of journaled writes and counts of file system operations. |
+| `perf` | `tests/log/perf` | Latency of recorded writes and counts of file system operations. |
 | `volumes` | `tests/log/volumes` | Prepared file-backed volumes and overlay mounts. |
 
 The directory `tests/log/coverage/harness` holds the fixture shared by the
 targets `coverage`, `retention`, `property`, `perf` and `volumes`: the
-journal store assembled over in-memory volumes (`MemFs`), over volumes with
+log store assembled over in-memory volumes (`MemFs`), over volumes with
 simulated power loss (`CrashFs`) when a test sets a crash seed, or over
 mounted directories; tree snapshots with full metadata, a virtual clock and
-builders of journal requests.
+builders of log requests.
 
 ## Running
 
@@ -64,7 +64,7 @@ tools/ci/prepare-test-volumes.sh down "$HOME/volumes"
 ```
 
 A volume test run without its variable fails and names the variable. The
-journal tests never use tmpfs as a journaled volume: the journal is inactive
+log tests never use tmpfs as a recorded volume: the log is inactive
 there.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

@@ -353,7 +353,7 @@ pub(crate) enum Action {
 pub(crate) struct Plan {
     /// What to do; absent when nothing is to be done.
     pub(crate) action: Option<Action>,
-    /// States that the journal records, as far as they are known.
+    /// States that the log records, as far as they are known.
     pub(crate) states: Vec<StateChange>,
     /// The reason when the change cannot be undone.
     pub(crate) irreversible: Option<String>,

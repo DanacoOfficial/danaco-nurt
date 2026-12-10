@@ -75,7 +75,7 @@ pub trait EngineSource {
 
     /// Opens the engine of the hidden subcommand `elevated-exec`, which runs
     /// with the identity of the administrator. With an `owner` the engine
-    /// writes the journal of that account; without one it keeps the journal of
+    /// writes the log of that account; without one it keeps the log of
     /// its own account. By default it is the engine of [`open`](Self::open).
     ///
     /// # Errors
@@ -166,7 +166,7 @@ pub enum CliError {
     Usage(String),
     /// The subcommand is not available in this build.
     Unavailable(String),
-    /// The language, the engine or the journal reported an error.
+    /// The language, the engine or the log reported an error.
     Language(Box<Error>),
     /// Reading or writing a file or a stream failed.
     Failure(String),

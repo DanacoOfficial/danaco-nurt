@@ -24,7 +24,7 @@
 //!
 //! Reads of the file system (`FileExists`, `GetFolder`, `OpenTextFile` for
 //! reading) use the standard library: they change nothing and need no entry
-//! of the journal. Every change goes through the
+//! of the log. Every change goes through the
 //! [`nurt_ps_runtime::SystemGateway`], so `nurt undo` reverts it and `-WhatIf`
 //! of a calling script block does not apply to it (COM methods have no
 //! `ShouldProcess`).

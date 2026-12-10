@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::checkpoint::support
-// Responsibility:   Repository access, identity, content filters, trees and journaled writes shared by the checkpoint and working tree commands.
+// Responsibility:   Repository access, identity, content filters, trees and recorded writes shared by the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Repository access, identity, content filters, trees and journaled writes
+//! Repository access, identity, content filters, trees and recorded writes
 //! shared by the checkpoint and working tree commands.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -115,7 +115,7 @@ pub(crate) fn workdir(repo: &gix::Repository) -> Result<PathBuf> {
     })
 }
 
-/// Converts a native path to a journal path.
+/// Converts a native path to a log path.
 pub(crate) fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|err| {
         Error::new(
@@ -538,7 +538,7 @@ pub(crate) fn write_tree(
     Ok(tree.detach())
 }
 
-/// SHA-256 of content, as used by the journal to check expected state.
+/// SHA-256 of content, as used by the log to check expected state.
 pub(crate) fn content_hash(bytes: &[u8]) -> ContentHash {
     let digest = Sha256::digest(bytes);
     let mut out = [0_u8; 32];
@@ -587,7 +587,7 @@ enum Step {
 }
 
 /// Changes of one operation, declared in full before the first change and
-/// applied in declaration order through the journal.
+/// applied in declaration order through the log.
 #[derive(Default)]
 pub(crate) struct TxPlan {
     specs: Vec<TargetSpec>,

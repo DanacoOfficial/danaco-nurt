@@ -13,7 +13,7 @@
 //! content.
 //!
 //! Before a run the watched directories are scanned and the previous content
-//! of their files is declared to the journal as `external_write` targets,
+//! of their files is declared to the log as `external_write` targets,
 //! within the time budget and limits of the `run.preimage*` keys. After the
 //! run a second scan, or the paths reported by file system events, reveals
 //! the changes; they are reported with `MutationTx::observe_external`.

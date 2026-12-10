@@ -18,7 +18,7 @@
 //! sum to a threshold stops after its plan, as a preview does. The operation
 //! then ends with the status `planned` and the error `E_APPROVAL_REQUIRED`,
 //! which carries the way to repeat the program with the approval. The effect
-//! that was stopped changes nothing and the journal is not asked to begin
+//! that was stopped changes nothing and the log is not asked to begin
 //! for it; effects of the program that were applied before it stay applied,
 //! except in a control construct, which is rolled back as a whole.
 //!

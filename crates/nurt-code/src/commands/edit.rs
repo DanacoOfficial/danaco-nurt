@@ -27,7 +27,7 @@
 //!
 //! The file is written through the transaction of the executor as `edit`
 //! writes it: the file is declared with the entity tag it was read with, so
-//! that one journal operation holds the change, one `undo` restores it, the
+//! that one log operation holds the change, one `undo` restores it, the
 //! preview shows it, `if_match` guards it and a file changed after it was read
 //! fails with `E_STALE`. The effect lists the lines of the definition before
 //! and after the change in its `summary`, and the change carries the

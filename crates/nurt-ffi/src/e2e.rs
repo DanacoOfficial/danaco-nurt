@@ -13,7 +13,7 @@
 //! interfaces.
 //!
 //! The world holds the files `/data/a.log`, `/data/b.log` and `/data/c.log`
-//! of 10, 200 and 300 bytes, a journal that keeps the committed operations
+//! of 10, 200 and 300 bytes, a log that keeps the committed operations
 //! and a language front end that knows the programs of [`PROGRAMS`]. The
 //! stages `find` and `remove` work on the virtual file system; the record
 //! stages are those of the engine. The module is compiled with the Cargo
@@ -78,7 +78,7 @@ pub struct World {
     pub engine: Engine,
     /// Virtual file system of the engine.
     pub fs: Arc<VirtualFs>,
-    /// Journal of the engine.
+    /// Log of the engine.
     pub log: Arc<RecordingLog>,
     /// Clock of the engine.
     pub clock: Arc<VirtualClock>,

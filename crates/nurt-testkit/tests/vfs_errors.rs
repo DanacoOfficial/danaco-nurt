@@ -17,7 +17,7 @@
     clippy::panic,
     reason = "tests report failures by panicking"
 )]
-#![allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+#![allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
 
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::sync::Arc;

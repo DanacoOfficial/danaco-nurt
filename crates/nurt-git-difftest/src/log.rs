@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-difftest::log
-// Responsibility:   Recording journal of mutation transactions on the real file system, which detects writes outside a transaction.
+// Responsibility:   Recording log of mutation transactions on the real file system, which detects writes outside a transaction.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Recording journal: mutation transactions on the real file system that keep
+//! Recording log: mutation transactions on the real file system that keep
 //! the previous state of every target, undo committed operations and expose
 //! what was declared, so that writes outside a transaction are detected.
 //!
-//! The journal follows the protocol of
+//! The log follows the protocol of
 //! [`MutationTx`]: targets are declared
 //! and preserved before the first change, every change names a declared
 //! target, and the expected state is checked before the change. Misuse of the
@@ -42,7 +42,7 @@ use sha2::{Digest as _, Sha256};
 
 use crate::fsutil::{self, Entry};
 
-/// Previous state of one path, kept in the journal store.
+/// Previous state of one path, kept in the log store.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Saved {
     Absent,
@@ -110,7 +110,7 @@ struct LogState {
     next_op: u64,
 }
 
-/// Journal of the Nurt side of a scenario.
+/// Log of the Nurt side of a scenario.
 ///
 /// Previous content is copied into `store`, a directory outside the
 /// repository.
@@ -130,7 +130,7 @@ pub enum UndoResult {
 }
 
 impl RecordingLog {
-    /// Creates a journal keeping previous content in `store`.
+    /// Creates a log keeping previous content in `store`.
     #[must_use]
     pub fn new(store: PathBuf) -> Self {
         Self {
@@ -193,7 +193,7 @@ impl RecordingLog {
     fn violation(&self, message: String) -> Error {
         let error = Error::new(
             ErrorCode::StageFailed,
-            format!("journal protocol: {message}"),
+            format!("log protocol: {message}"),
         );
         self.lock().violations.push(message);
         error
@@ -851,7 +851,7 @@ fn matches_expect(path: &Path, expect: &Expect) -> Result<(), String> {
 }
 
 /// Checks that a mutation matches the declared action, by the table of the
-/// reference journal.
+/// reference log.
 fn check_mutation(action: &TargetAction, mutation: &Mutation) -> Result<(), String> {
     let writes_content = matches!(
         mutation,

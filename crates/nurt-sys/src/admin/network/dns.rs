@@ -12,7 +12,7 @@
 //! DNS servers and search domains: `network.dns_set`.
 //!
 //! systemd-resolved (`resolvectl`) is used when it runs; otherwise the file
-//! `/etc/resolv.conf` is rewritten through the journal, so the journal
+//! `/etc/resolv.conf` is rewritten through the log, so the log
 //! restores it. macOS uses `networksetup`; Windows uses `netsh` for the servers
 //! and the registry value `SearchList` for the search domains.
 //! An empty list of `servers` returns the interface to automatic servers.

@@ -13,12 +13,12 @@
 //! before a program is bound.
 //!
 //! `import "/srv/lib/deploy.nurt"` is replaced by the `define` statements of
-//! the file, so the program that is bound, hashed and journaled holds the code
+//! the file, so the program that is bound, hashed and recorded holds the code
 //! it runs. A file may hold only `define` and `import` statements: loading it
 //! runs nothing. A relative path is relative to the directory of the
 //! importing file, or to the call parameter `base` for the program itself. A
 //! file is read through the file system of the engine, as a regular file and
-//! not through a link, and is trusted as the anchor of the journal is: it
+//! not through a link, and is trusted as the anchor of the log is: it
 //! belongs to the account that runs the engine or to the administrator, and
 //! neither its group nor others can write it. The checks are made on the open
 //! file, so a file that is replaced after the check is not read.

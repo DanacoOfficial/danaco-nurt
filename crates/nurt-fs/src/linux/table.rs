@@ -20,7 +20,7 @@
 
 use nurt_contracts::fs::{FsFeatures, VolumeKind};
 
-/// Network file systems; the journal is disabled on them by default.
+/// Network file systems; the log is disabled on them by default.
 const NETWORK_TYPES: &[&str] = &[
     "nfs",
     "nfs4",
@@ -93,7 +93,7 @@ const PSEUDO_TYPES: &[&str] = &[
 ];
 
 /// FAT family: no hard links, no extended attributes, case-insensitive
-/// names, metadata not journaled.
+/// names, metadata not recorded.
 const FAT_TYPES: &[&str] = &["vfat", "exfat", "msdos", "fat"];
 
 /// File systems whose `rename` accepts `RENAME_EXCHANGE`.

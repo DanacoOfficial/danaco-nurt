@@ -294,7 +294,7 @@ pub(crate) enum Action {
 /// The plan of a changing command.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Plan {
-    /// The target that the report and the journal record.
+    /// The target that the report and the log record.
     pub(crate) target: String,
     /// The state before.
     pub(crate) before: Option<String>,

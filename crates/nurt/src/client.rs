@@ -236,7 +236,7 @@ impl Nurt {
         self.supervisor.call("schema", json!({ "name": name }))
     }
 
-    /// Journal history; `query` holds the parameters of the command
+    /// Log history; `query` holds the parameters of the command
     /// `history`.
     ///
     /// # Errors
@@ -247,7 +247,7 @@ impl Nurt {
             .call("history", query.cloned().unwrap_or_else(|| json!({})))
     }
 
-    /// Free space and journal usage of the volume holding `volume`, or of
+    /// Free space and log usage of the volume holding `volume`, or of
     /// every volume.
     ///
     /// # Errors
@@ -347,7 +347,7 @@ pub enum Describe<'a> {
 ///     .session("review-42")
 ///     .request_timeout(Duration::from_secs(300))
 ///     .on_event(|event| {
-///         if event.kind() == "journal.committed" {
+///         if event.kind() == "log.committed" {
 ///             let _change = event.raw();
 ///         }
 ///     })
@@ -408,7 +408,7 @@ impl Builder {
     }
 
     /// Receiver of the events that belong to no execution started with
-    /// [`Nurt::start`]: background jobs, journal changes, free space,
+    /// [`Nurt::start`]: background jobs, log changes, free space,
     /// schedules and log messages.
     ///
     /// The receiver is called on the thread that reads the messages of the
@@ -581,7 +581,7 @@ impl Execution {
 
     /// Asks the server to cancel the execution. The response then reports
     /// the cancelled execution; changes already committed stay in the
-    /// journal.
+    /// log.
     ///
     /// # Errors
     ///

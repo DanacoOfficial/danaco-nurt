@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::history
-// Responsibility:   Stage of the `history` command: journal entries as `operation` records, latest first.
+// Responsibility:   Stage of the `history` command: log entries as `operation` records, latest first.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `history` command: journal entries as `operation` records,
+//! Stage of the `history` command: log entries as `operation` records,
 //! latest first.
 
 use nurt_contracts::error::Result;

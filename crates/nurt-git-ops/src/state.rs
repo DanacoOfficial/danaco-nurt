@@ -19,7 +19,7 @@
 //! operation stopped by Nurt can be concluded by Git and the reverse.
 //!
 //! Changes of state files are described by [`StateChange`] values; each one
-//! converts to a journal target and a mutation, so that commands write them
+//! converts to a log target and a mutation, so that commands write them
 //! in the same transaction as the index and the references.
 
 use std::fs;
@@ -308,7 +308,7 @@ pub fn id_content(id: &ObjectId) -> Vec<u8> {
     merge_head_content(std::slice::from_ref(id))
 }
 
-/// A change of one state file, written through the journal.
+/// A change of one state file, written through the log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum StateChange {
     /// Write the file with the given content, creating it when absent.
@@ -331,7 +331,7 @@ impl StateChange {
         }
     }
 
-    /// Journal target of the change in `git_dir`.
+    /// Log target of the change in `git_dir`.
     ///
     /// # Errors
     ///

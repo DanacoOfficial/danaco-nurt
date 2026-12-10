@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/elevation_log.rs
-// Responsibility:   One journal for the entries of the account and of the elevated operations.
+// Responsibility:   One log for the entries of the account and of the elevated operations.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_testkit, serde_json, support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! One journal for the entries of the account and of the elevated operations:
+//! One log for the entries of the account and of the elevated operations:
 //! one counter, history over both kinds, `undo` of each entry by its number.
 //!
 //! The process plays the administrator (`with_administrator`), so the
-//! backend `self` runs the elevated calls in the same process; the journal is
+//! backend `self` runs the elevated calls in the same process; the log is
 //! the real one, on the real file system of a temporary directory.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -123,7 +123,7 @@ fn bare_stage(name: &str) -> serde_json::Value {
     })
 }
 
-/// Distinguishes the journal directory of every test.
+/// Distinguishes the log directory of every test.
 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 struct World {
@@ -139,7 +139,7 @@ struct World {
 
 impl Drop for World {
     fn drop(&mut self) {
-        // The journal directory is created in the first writable ancestor of
+        // The log directory is created in the first writable ancestor of
         // the state directory; the name is private to this test.
         for ancestor in self.dir.path().ancestors() {
             std::fs::remove_dir_all(ancestor.join(&self.trash_name)).ok();
@@ -186,7 +186,7 @@ impl World {
     }
 
     fn run(&self, text: &str, privilege: Option<Privilege>) -> Response {
-        // These tests are about the journal of elevated entries, not about
+        // These tests are about the log of elevated entries, not about
         // the approval of an elevated operation, which they grant.
         let options = RequestOptions {
             privilege,
@@ -252,11 +252,11 @@ impl nurt_core::frontend::Frontend for NoCorrection {
 }
 
 fn world() -> World {
-    // The journal of a volume is shared by every process of the account on
-    // it and numbers its operations per journal directory, so each test keeps
-    // a journal directory of its own and removes it at the end. The space
+    // The log of a volume is shared by every process of the account on
+    // it and numbers its operations per log directory, so each test keeps
+    // a log directory of its own and removes it at the end. The space
     // reserve is small, so that a disk that other work fills below the default
-    // 15 % does not make the journal skip the preservation of a file.
+    // 15 % does not make the log skip the preservation of a file.
     let trash_name = format!(
         ".nurt.test-{}-{}",
         std::process::id(),
@@ -333,7 +333,7 @@ fn account_and_elevated_entries_share_one_counter() {
     assert_eq!(
         listed,
         [numbers[2], numbers[1], numbers[0]],
-        "the entries of the account and the elevated entry are in one journal"
+        "the entries of the account and the elevated entry are in one log"
     );
     assert!(second.report.elevated);
     assert_eq!(second.report.backend.as_deref(), Some("self"));
@@ -457,7 +457,7 @@ fn bare_undo_runs_the_kept_inverse_programs_of_the_entry_that_the_log_chooses() 
     let undone = world.bare("undo");
     assert_eq!(undone.report.status, ReportStatus::Ok, "{undone:?}");
     assert!(!world.file("y").exists(), "the inverse program ran");
-    assert!(!world.file("x").exists(), "the journal restored nothing");
+    assert!(!world.file("x").exists(), "the log restored nothing");
     let kept =
         std::fs::read_to_string(world.file("state").join("inverse-operations.jsonl")).unwrap();
     assert!(kept.contains("\"undone\":true"), "{kept}");
@@ -473,7 +473,7 @@ fn bare_undo_leaves_an_entry_that_inverse_programs_wrote_to_the_log() {
     );
     let undone = world.bare("undo");
     assert_eq!(undone.report.status, ReportStatus::Ok, "{undone:?}");
-    assert!(world.file("z").exists(), "the journal restored the entry");
+    assert!(world.file("z").exists(), "the log restored the entry");
     assert!(world.file("y").exists(), "the inverse program did not run");
     let numbered = world.undo(z);
     assert_eq!(numbered.report.status, ReportStatus::Ok, "{numbered:?}");

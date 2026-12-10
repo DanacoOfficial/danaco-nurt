@@ -399,7 +399,7 @@ impl InjectState {
 ///     ..InjectPlan::default()
 /// };
 /// let fs = InjectFs::new(inner, plan);
-/// let scope = TxScope::new_for_journal(OpId(1), ScopePurpose::Maintenance);
+/// let scope = TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance);
 /// let err = fs.create_dir(&scope, &root.join_name("d")?, 0o755).unwrap_err();
 /// assert_eq!(err.kind, FsErrorKind::NoSpace);
 /// assert!(fs.create_dir(&scope, &root.join_name("d")?, 0o755).is_ok());
@@ -802,7 +802,7 @@ mod tests {
     }
 
     /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
-    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the journal does
+    #[allow(clippy::disallowed_methods)] // the test builds a transaction scope as the log does
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Maintenance)
     }

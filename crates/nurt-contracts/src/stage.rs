@@ -1123,7 +1123,7 @@ pub trait EffectStage: Send + Sync {
     ///
     /// Every change of user data goes through `tx`: the stage declares and
     /// preserves all targets before the first change, then applies the
-    /// changes; the journal checks entity tags. The executor admits the
+    /// changes; the log checks entity tags. The executor admits the
     /// operation, opens the transaction before this call and commits or rolls
     /// it back after it; the stage never commits. Effects outside the file
     /// system are marked irreversible on `tx`. The output holds the records
@@ -1302,7 +1302,7 @@ pub trait PipelineRunner: Send + Sync {
 }
 
 /// Marks a run that has the rights of the administrator, given through the
-/// extensions of the context: the journal entry of such a run names the
+/// extensions of the context: the log entry of such a run names the
 /// backend in its `action` (`elevated:<backend>`), so that `undo` and `redo`
 /// of the entry know that they need the same rights.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1756,7 +1756,7 @@ impl EventSink for DiscardEvents {
 /// Execution context of a stage.
 ///
 /// The context gives a stage everything it may use: the read-only file
-/// system, the journal store, clock, host, configuration, request options,
+/// system, the log store, clock, host, configuration, request options,
 /// cancellation and deadline, limits, events and the registry of services of
 /// other command groups ([`Services`]). A stage never reaches the world any
 /// other way. Cloning is cheap; the executor derives one context per stage
@@ -1830,9 +1830,9 @@ impl ExecCtx {
         }
     }
 
-    /// The same context without a journal store, for a program whose changes
+    /// The same context without a log store, for a program whose changes
     /// the caller records in a transaction of its own: the program keeps no
-    /// journal entry of its own.
+    /// log entry of its own.
     #[must_use]
     pub fn without_log(&self) -> Self {
         Self {
@@ -1885,7 +1885,7 @@ impl ExecCtx {
         self.fs().ok_or_else(|| self.missing("file system"))
     }
 
-    /// Journal store, for the journal commands.
+    /// Log store, for the log commands.
     #[must_use]
     pub fn log(&self) -> Option<&dyn LogStore> {
         self.log.as_deref()
@@ -2122,7 +2122,7 @@ impl fmt::Debug for ExecCtx {
             .field("deadline", &self.deadline)
             .field("limits", &self.limits)
             .field("fs", &self.fs.is_some())
-            .field("journal", &self.log.is_some())
+            .field("log", &self.log.is_some())
             .field("services", &self.services)
             .finish_non_exhaustive()
     }
@@ -2162,7 +2162,7 @@ impl ExecCtxBuilder {
         self
     }
 
-    /// Sets the journal store.
+    /// Sets the log store.
     #[must_use]
     pub fn log(mut self, log: Arc<dyn LogStore>) -> Self {
         self.log = Some(log);

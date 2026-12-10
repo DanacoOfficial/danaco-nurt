@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/tests/fs_log_unavailable.rs
-// Responsibility:   Test of invariant C1: a journal that is requested but missing never refuses an operation.
+// Responsibility:   Test of invariant C1: a log that is requested but missing never refuses an operation.
 // Dependencies:     nurt_node_bindings, tempfile
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The journal is requested (`NURT_NODE_UNDO=on`) but the host installed no
+//! The log is requested (`NURT_NODE_UNDO=on`) but the host installed no
 //! store. This test binary never installs one, so the state is
 //! `Unavailable`, and a change still happens, without an entry.
 
@@ -57,11 +57,11 @@ fn a_missing_log_does_not_refuse_the_operation() {
     let _requested = LogRequested::start();
     assert_eq!(plan::log_state(), LogState::Unavailable);
     let created = directory.path().join("made");
-    ops::mkdir_one(&created, 0o777).expect("mkdir without a journal");
+    ops::mkdir_one(&created, 0o777).expect("mkdir without a log");
     assert!(created.is_dir());
     let file = directory.path().join("file.txt");
     let flags = flag("O_WRONLY") | flag("O_CREAT") | flag("O_TRUNC");
-    ops::write_path(&file, b"kept".to_vec(), flags, 0o644).expect("write without a journal");
+    ops::write_path(&file, b"kept".to_vec(), flags, 0o644).expect("write without a log");
     assert_eq!(std::fs::read(&file).expect("read"), b"kept");
     let Reply::Names { names, .. } =
         ops::read_dir(directory.path(), Encoding::Utf8, false).expect("readdir")

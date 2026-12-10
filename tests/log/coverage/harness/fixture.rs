@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/harness/fixture.rs
-// Responsibility:   Fixture of the journal under test: volumes, the journal bound to them, a read view of the file system and a virtual clock.
+// Responsibility:   Fixture of the log under test: volumes, the log bound to them, a read view of the file system and a virtual clock.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Fixture of the journal under test: volumes, the journal bound to them, a
+//! Fixture of the log under test: volumes, the log bound to them, a
 //! read view of the file system and a virtual clock.
 
 #![allow(
@@ -46,7 +46,7 @@ pub(crate) const GB: u64 = 1_000_000_000;
 pub(crate) struct VolumeSpec {
     /// Capacity reported for the volume.
     pub(crate) capacity: u64,
-    /// Bytes used by other data, outside the journal.
+    /// Bytes used by other data, outside the log.
     pub(crate) used: u64,
 }
 
@@ -59,7 +59,7 @@ impl VolumeSpec {
     };
 }
 
-/// Journal setting given at one configuration level.
+/// Log setting given at one configuration level.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Setting {
     /// Level of the setting.
@@ -97,7 +97,7 @@ pub(crate) struct FixtureOptions {
     /// configuration; settings of the project level apply only then.
     pub(crate) project_trusted: bool,
     /// Seed of the fault injection: when set, the volumes are simulated with
-    /// power loss and the journal hits seeded failpoints; a crash ends the
+    /// power loss and the log hits seeded failpoints; a crash ends the
     /// current call with an error, and [`Fixture::restart`] discards the
     /// state that was not durable.
     pub(crate) crash_seed: Option<u64>,
@@ -120,26 +120,26 @@ impl Default for FixtureOptions {
     }
 }
 
-/// File system operations on user data counted since the journal instance
-/// was bound; operations inside the journal and state directories are not
+/// File system operations on user data counted since the log instance
+/// was bound; operations inside the log and state directories are not
 /// counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) struct OpCounters {
     /// Renames of user data.
     pub(crate) renames: u64,
-    /// Bytes copied by the file system, journal copies included; `None` on
+    /// Bytes copied by the file system, log copies included; `None` on
     /// mounted volumes, whose file system does not count them.
     pub(crate) bytes_copied: Option<u64>,
     /// Removals of user data.
     pub(crate) removals: u64,
 }
 
-/// Result channel produced outside the journal store.
+/// Result channel produced outside the log store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Channel {
     /// Events of the space service, including expired entries.
     Events,
-    /// Audit export of the journal.
+    /// Audit export of the log.
     AuditExport,
     /// History returned by the C interface.
     CInterfaceHistory,
@@ -156,13 +156,13 @@ impl Channel {
     }
 }
 
-/// Volumes with the journal under test.
+/// Volumes with the log under test.
 pub(crate) struct Fixture {
-    /// Journal store.
+    /// Log store.
     pub(crate) log: Arc<dyn LogStore>,
     /// Read view of the volumes.
     pub(crate) fs: Arc<dyn Fs>,
-    /// Virtual clock of the journal and of the simulated volumes.
+    /// Virtual clock of the log and of the simulated volumes.
     pub(crate) clock: Arc<VirtualClock>,
     audit: Arc<AuditFs<dyn FsWrite>>,
     values: Arc<ValueProvider>,
@@ -171,7 +171,7 @@ pub(crate) struct Fixture {
 }
 
 impl Fixture {
-    /// Creates the volumes and binds a journal to them.
+    /// Creates the volumes and binds a log to them.
     pub(crate) fn open(options: FixtureOptions) -> Self {
         let clock = Arc::new(VirtualClock::new());
         let volumes = Volumes::open(&options, clock.clone());
@@ -193,7 +193,7 @@ impl Fixture {
         Self::open(FixtureOptions::default())
     }
 
-    /// Replaces the journal by a new instance over the same volumes, as a new
+    /// Replaces the log by a new instance over the same volumes, as a new
     /// process after a restart; the clock keeps its state. Volumes simulated
     /// with power loss lose the state that was not durable.
     pub(crate) fn restart(&mut self) {
@@ -219,8 +219,8 @@ impl Fixture {
         }
     }
 
-    /// Records one small change, so that the journal of the working volume
-    /// exists: the journal reports a volume only after its first use.
+    /// Records one small change, so that the log of the working volume
+    /// exists: the log reports a volume only after its first use.
     pub(crate) fn use_log(&self) -> OpId {
         let path = self.seed_file("work/first-use.txt", b"before\n");
         let mut tx = self
@@ -245,7 +245,7 @@ impl Fixture {
     ///
     /// # Panics
     ///
-    /// When the journal or the state directory cannot be read.
+    /// When the log or the state directory cannot be read.
     pub(crate) fn channel(&self, channel: Channel) -> serde_json::Value {
         match channel {
             Channel::Events => self.events(),
@@ -255,7 +255,7 @@ impl Fixture {
     }
 
     /// Events of the space service: its report of every volume, and for every
-    /// expired entry the answer the journal gives about it.
+    /// expired entry the answer the log gives about it.
     fn events(&self) -> serde_json::Value {
         let space = self.log.space(None).expect("space is reported");
         let expired: Vec<serde_json::Value> = self
@@ -290,7 +290,7 @@ impl Fixture {
     }
 
     /// History as the C interface returns it: the object `operations` with
-    /// the records the journal lists for the default query.
+    /// the records the log lists for the default query.
     fn c_interface_history(&self) -> serde_json::Value {
         serde_json::json!({ "operations": self.history() })
     }
@@ -305,7 +305,7 @@ impl Fixture {
         path_below(self.volume(0), relative)
     }
 
-    /// Writes a file outside the journal, creating parent directories; used to
+    /// Writes a file outside the log, creating parent directories; used to
     /// prepare trees before an operation.
     pub(crate) fn seed_file(&self, relative: &str, content: &[u8]) -> AbsPath {
         let path = self.path(relative);
@@ -314,7 +314,7 @@ impl Fixture {
         path
     }
 
-    /// Creates a sparse file of `length` bytes outside the journal; large
+    /// Creates a sparse file of `length` bytes outside the log; large
     /// sizes take no space on the volume.
     pub(crate) fn seed_sparse(&self, relative: &str, length: u64) -> AbsPath {
         self.seed_sparse_on(0, relative, length)
@@ -329,7 +329,7 @@ impl Fixture {
         path
     }
 
-    /// Creates a directory with `count` small files outside the journal.
+    /// Creates a directory with `count` small files outside the log.
     pub(crate) fn seed_tree(&self, relative: &str, count: usize) -> AbsPath {
         let dir = self.path(relative);
         self.volumes.create_dir_all(&dir);
@@ -344,17 +344,17 @@ impl Fixture {
     }
 
     /// Replaces the content of a file as another program does, without the
-    /// journal.
+    /// log.
     pub(crate) fn write_outside(&self, path: &AbsPath, content: &[u8]) {
         self.volumes.write(path, content);
     }
 
-    /// Adds the name `new` to the file `existing` without the journal.
+    /// Adds the name `new` to the file `existing` without the log.
     pub(crate) fn hard_link(&self, existing: &AbsPath, new: &AbsPath) {
         self.volumes.hard_link(existing, new);
     }
 
-    /// Removes the name of a file without the journal.
+    /// Removes the name of a file without the log.
     pub(crate) fn remove_outside(&self, path: &AbsPath) {
         self.volumes.remove_file(path);
     }
@@ -369,13 +369,13 @@ impl Fixture {
         self.volumes.exists(path)
     }
 
-    /// Snapshot of the working volume without the journal directory and the
+    /// Snapshot of the working volume without the log directory and the
     /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot(&self) -> TreeSnapshot {
         self.snapshot_of(0)
     }
 
-    /// Snapshot of volume `index` without the journal directory and the
+    /// Snapshot of volume `index` without the log directory and the
     /// directories of content kept by the cascade of preservation paths.
     pub(crate) fn snapshot_of(&self, index: usize) -> TreeSnapshot {
         let trash_dir = services::trash_dir_name(&self.options.nurt_trash);
@@ -414,7 +414,7 @@ impl Fixture {
         let mut states = self
             .log
             .status(Some(self.volume(index)))
-            .expect("journal status is readable");
+            .expect("log status is readable");
         assert_eq!(states.len(), 1, "status of one volume has one record");
         states.remove(0)
     }

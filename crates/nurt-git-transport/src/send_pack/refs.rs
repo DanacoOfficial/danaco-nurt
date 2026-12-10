@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-transport::send_pack::refs
-// Responsibility:   Reference updates with reflog entries, planned as journaled file changes.
+// Responsibility:   Reference updates with reflog entries, planned as recorded file changes.
 // Dependencies:     bstr, gix, nurt_contracts, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Reference updates with reflog entries, planned as journaled file changes.
+//! Reference updates with reflog entries, planned as recorded file changes.
 //!
 //! Loose reference files, `packed-refs` and the files under `logs/` are
 //! written in the formats of `git`. An update replaces the loose reference
@@ -374,7 +374,7 @@ fn symbolic_head(git_dir: &Path) -> Option<BString> {
         .map(|target| target.trim().into())
 }
 
-/// SHA-256 of `bytes` as used by the journal for expected states.
+/// SHA-256 of `bytes` as used by the log for expected states.
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())

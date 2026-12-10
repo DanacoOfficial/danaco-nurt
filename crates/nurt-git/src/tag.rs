@@ -119,7 +119,7 @@ impl TagPlan {
     ///
     /// The tag object is written to the object store before the reference
     /// targets are declared; the write is recorded as exempt from the
-    /// journal.
+    /// log.
     ///
     /// # Errors
     ///

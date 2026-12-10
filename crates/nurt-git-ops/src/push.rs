@@ -24,7 +24,7 @@
 //!
 //! A remote on the local file system (`file://` URL or path) is served by
 //! the in-process `receive-pack` service. Its reference changes join the
-//! journal transaction of the command together with the remote-tracking
+//! log transaction of the command together with the remote-tracking
 //! references and the upstream configuration, so the push is undone as a
 //! whole.
 //!
@@ -32,7 +32,7 @@
 //! its address after the `url.<base>.pushInsteadOf` and
 //! `url.<base>.insteadOf` rewrites. Its reference changes cannot be undone:
 //! they are reported as irreversible, and only the remote-tracking
-//! references and the configuration of the local repository are journaled.
+//! references and the configuration of the local repository are recorded.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -842,7 +842,7 @@ fn common_dir_of(repo: &gix::Repository) -> PathBuf {
     let joined = git_dir.join(common);
     let resolved = std::fs::canonicalize(&joined).unwrap_or(joined);
     // `canonicalize` gives a Windows path the verbatim prefix `\\?\`, which
-    // an absolute path of the journal does not carry; a UNC path keeps it.
+    // an absolute path of the log does not carry; a UNC path keeps it.
     match resolved
         .to_str()
         .and_then(|text| text.strip_prefix(r"\\?\"))
@@ -1043,7 +1043,7 @@ impl NetworkConnection {
 
 /// Plan that stores the files changed by the credential lookup. A file that
 /// does not exist yet is not created, because `git credential-store`
-/// creates it with mode 0600 and a journaled write of a new file does not
+/// creates it with mode 0600 and a recorded write of a new file does not
 /// set the mode.
 fn store_plan(updates: &[StoreUpdate]) -> Result<Option<FilePlan>> {
     let mut plan = FilePlan::new();
@@ -1694,7 +1694,7 @@ impl PlannedPush {
     /// Fails with `E_GIT_HOOK` when the `pre-push` hook declines,
     /// `E_GIT_PROTOCOL` when the remote breaks the protocol, `E_STALE` when
     /// a reference changed after the plan, `E_GIT_LOCKED` when a lock file
-    /// exists and with the errors of the journal; the caller rolls the
+    /// exists and with the errors of the log; the caller rolls the
     /// transaction back. Rejected updates are not errors here; see
     /// [`PushOutcome::check`].
     pub fn apply(self, tx: &mut dyn MutationTx, context: &PushContext<'_>) -> Result<PushOutcome> {

@@ -43,7 +43,7 @@
 //! documents, so that [`inverse`] derives the program that undoes the change
 //! from the report alone. Files that a command edits (`/etc/fstab`,
 //! `/etc/sysctl.d/90-nurt.conf`, the home directory of a removed account) go
-//! through the journal like every other file.
+//! through the log like every other file.
 //!
 //! Rights are not handled here: the executor runs a call with
 //! `privilege: elevated` in the elevated process, and a program that fails for

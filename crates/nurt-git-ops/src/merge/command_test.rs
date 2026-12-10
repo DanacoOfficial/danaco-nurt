@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::merge::tests_command
-// Responsibility:   Tests of the `git.merge` actions against repositories in temporary directories, with a recording journal that can undo each action.
+// Responsibility:   Tests of the `git.merge` actions against repositories in temporary directories, with a recording log that can undo each action.
 // Dependencies:     bstr, gix_hash, gix_index, nurt_contracts, nurt_git
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.merge` actions against repositories in temporary
-//! directories, with a recording journal that can undo each action.
+//! directories, with a recording log that can undo each action.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -217,7 +217,7 @@ impl Repo {
     }
 
     /// Working tree and Git directory without the object database, whose
-    /// additions are exempt from the journal.
+    /// additions are exempt from the log.
     fn state(&self) -> BTreeMap<PathBuf, Snapshot> {
         tree_state(self.root())
             .into_iter()
@@ -739,7 +739,7 @@ fn two_hunks() -> Repo {
     )
 }
 
-/// Settles `f.txt` of the stopped merge through `git.resolve`, in one journal
+/// Settles `f.txt` of the stopped merge through `git.resolve`, in one log
 /// operation.
 fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
     let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");

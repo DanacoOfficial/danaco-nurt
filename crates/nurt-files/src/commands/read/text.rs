@@ -237,7 +237,7 @@ pub(crate) struct TextSource {
     /// File.
     pub(crate) path: AbsPath,
     /// Metadata of the entry itself, a link in the last component not
-    /// followed, as the journal observes it.
+    /// followed, as the log observes it.
     pub(crate) meta: FileMeta,
     /// Size of the content in bytes.
     pub(crate) size: u64,

@@ -3036,9 +3036,9 @@ mod tests {
     use super::*;
     use crate::conformance::{self, Options, Outcome, Report};
 
-    // The journal is the only producer of scopes in production; tests of the
-    // file system layer act as the journal.
-    #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+    // The log is the only producer of scopes in production; tests of the
+    // file system layer act as the log.
+    #[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
     fn scope() -> TxScope {
         TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
     }
@@ -3367,11 +3367,11 @@ mod tests {
         let built = started.elapsed();
         assert!(built < Duration::from_secs(120), "tree built in {built:?}");
         fs.reset_counters();
-        fs.seed_dir(&p("/journal")).expect("journal");
+        fs.seed_dir(&p("/log")).expect("log");
         fs.rename(
             &scope(),
             &p("/big"),
-            &p("/journal/big"),
+            &p("/log/big"),
             RenameMode::NoReplace,
         )
         .expect("rename");
@@ -3380,7 +3380,7 @@ mod tests {
         assert_eq!(counters.bytes_copied, 0);
         assert_eq!(counters.bytes_written, 0);
         let stats = fs
-            .remove_tree(&scope(), &p("/journal/big"), 4)
+            .remove_tree(&scope(), &p("/log/big"), 4)
             .expect("remove");
         assert_eq!(stats.files, 1_000_000);
         assert_eq!(stats.directories, 1_001);

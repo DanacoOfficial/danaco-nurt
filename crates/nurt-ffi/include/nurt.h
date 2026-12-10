@@ -34,7 +34,7 @@
  * Status codes and language errors
  * --------------------------------
  * nurt_status reports only failures of the call itself. Errors of the
- * language (syntax, binding, assertions, stale targets, ambiguity, journal
+ * language (syntax, binding, assertions, stale targets, ambiguity, log
  * errors and so on) are not call failures: the call returns NURT_OK and the
  * JSON result carries an `error` object with a stable `E_*` code, the stage,
  * the position and a fix. Codes 0 to 6 are stable within an ABI major
@@ -115,10 +115,10 @@
 extern "C" {
 #endif
 
-/* Engine instance: configuration, command catalog, journal and sessions.
+/* Engine instance: configuration, command catalog, log and sessions.
  * Created by nurt_engine_open and released by nurt_engine_close. Several
  * engines may exist in one process, and several processes may use the same
- * state directory; the journal serialises their changes with file locks. */
+ * state directory; the log serialises their changes with file locks. */
 typedef struct nurt_engine nurt_engine;
 
 /* Asynchronous execution started by nurt_exec_start and released by
@@ -157,7 +157,7 @@ typedef enum nurt_status {
     /* Incompatible interface version (nurt_abi_check, extension interface
      * of nurt_ext_load). */
     NURT_E_ABI = 4,
-    /* A configuration file, the journal, the state directory or an
+    /* A configuration file, the log, the state directory or an
      * extension cannot be opened or read. */
     NURT_E_IO = 5,
     /* Internal failure, including a panic caught at the boundary. */
@@ -184,7 +184,7 @@ typedef enum nurt_log_level {
 } nurt_log_level;
 
 /* Receives the events of one execution (progress, output of programs,
- * journal changes, completion) as a JSON object.
+ * log changes, completion) as a JSON object.
  *
  * - The callback is called from one thread of the library per execution,
  *   one event at a time, in increasing `seq`; the last event is
@@ -224,7 +224,7 @@ NURT_API nurt_status NURT_CALL nurt_info(nurt_buf *out_json);
  * files, the project file, the file named by NURT_CONFIG, NURT_* variables
  * and run-time settings; `config_json` is applied at the level of the
  * NURT_CONFIG file, after that file when both are present. It may set
- * protection floors of the journal and trusted projects.
+ * protection floors of the log and trusted projects.
  *
  * NURT_E_ARG: `out` is NULL or `config_json` is not a valid configuration.
  * NURT_E_IO: a configuration file or the state directory cannot be read. */
@@ -282,7 +282,7 @@ NURT_API nurt_status NURT_CALL nurt_exec_wait(nurt_exec *x, uint32_t timeout_ms,
 
 /* Requests cancellation of an execution. Idempotent; returns NURT_OK also
  * when the execution has already finished. Changes already committed stay
- * in the journal and can be undone. */
+ * in the log and can be undone. */
 NURT_API nurt_status NURT_CALL nurt_exec_cancel(nurt_exec *x);
 
 /* Releases an execution handle. A running execution is cancelled first.
@@ -316,12 +316,12 @@ NURT_API nurt_status NURT_CALL nurt_help(nurt_engine *e, const char *topic, nurt
  * NURT_E_ARG. Needs no engine. */
 NURT_API nurt_status NURT_CALL nurt_schema(const char *which, nurt_buf *out_json);
 
-/* Journal history as JSON; `query_json` is NULL or an object with the
+/* Log history as JSON; `query_json` is NULL or an object with the
  * parameters of the command `history`. */
 NURT_API nurt_status NURT_CALL nurt_history(nurt_engine *e, const char *query_json,
                                             nurt_buf *out_json);
 
-/* Free space and journal usage of a volume as JSON; `volume` is a path on
+/* Free space and log usage of a volume as JSON; `volume` is a path on
  * the volume, or NULL for all volumes. */
 NURT_API nurt_status NURT_CALL nurt_space(nurt_engine *e, const char *volume, nurt_buf *out_json);
 

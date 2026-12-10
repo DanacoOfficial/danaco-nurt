@@ -141,7 +141,7 @@ names! {
 /// Definition of one schedule, file `definitions/<id>.json`.
 ///
 /// Definitions are changed only by the schedule commands, through the
-/// operation journal.
+/// operation log.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Definition {
     /// Format name, [`FORMAT`].

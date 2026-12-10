@@ -22,7 +22,7 @@ pub const TEST_CATALOG_REV: &str = "test";
 /// [`empty_program`].
 pub const TEST_CORRECTION_REV: &str = "test";
 
-/// Bound document without statements, for journal requests whose program
+/// Bound document without statements, for log requests whose program
 /// does not matter to the test.
 #[must_use]
 pub fn empty_program() -> BoundDocument {

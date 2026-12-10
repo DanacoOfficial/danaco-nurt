@@ -72,7 +72,7 @@ fn nurt(args: &[&str], stdin: &str, config: Option<&str>) -> (Output, tempfile::
 }
 
 /// Whether every file and directory below `dir` belongs to the user that
-/// runs the test, which is the account whose journal the elevated process
+/// runs the test, which is the account whose log the elevated process
 /// wrote.
 #[cfg(unix)]
 fn owned_by_the_account(dir: &Path) -> bool {
@@ -250,7 +250,7 @@ fn sudo_writes_a_system_file_and_undo_removes_it() {
     let written = response(&output);
     assert_eq!(written.report.status, ReportStatus::Ok, "{written:?}");
     assert!(written.report.elevated);
-    let op = written.report.op.expect("an entry of the account journal");
+    let op = written.report.op.expect("an entry of the account log");
     assert!(Path::new(target).exists());
     let listed = nurt_in(
         home.path(),
@@ -262,7 +262,7 @@ fn sudo_writes_a_system_file_and_undo_removes_it() {
     assert!(text.contains("elevated:sudo"), "{text}");
     assert!(
         owned_by_the_account(home.path()),
-        "the journal below the home of the account holds a file of another owner"
+        "the log below the home of the account holds a file of another owner"
     );
     let undo = format!("undo {op}");
     let output = nurt_in(home.path(), &["--format", "json", &undo], "", Some(config));
@@ -272,7 +272,7 @@ fn sudo_writes_a_system_file_and_undo_removes_it() {
     assert!(!Path::new(target).exists());
     assert!(
         owned_by_the_account(home.path()),
-        "the undo left a file of another owner in the journal"
+        "the undo left a file of another owner in the log"
     );
     Command::new("sudo")
         .args(["-n", "rm", "-f", target])

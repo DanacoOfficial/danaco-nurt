@@ -15,7 +15,7 @@
 //! shows the program, its arguments, the working directory and the names of
 //! the variables set. The apply step hands the replacement to the process that
 //! hosts the engine (the module `replace` of this crate); the replacement happens after the
-//! program ended, its journal entry was committed and its report was written.
+//! program ended, its log entry was committed and its report was written.
 //! The stage also ends the program, as `exit 0` does, so no statement written
 //! after `exec` runs; the cleanups of `on_exit` still do.
 

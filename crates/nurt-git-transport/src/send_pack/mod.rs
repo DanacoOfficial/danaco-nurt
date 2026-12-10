@@ -15,7 +15,7 @@
 //! ([`discover`]), sends update commands with the selected capabilities and
 //! a pack of the missing objects ([`send`]) and reads the status report
 //! ([`PushReport`]). Protocol version 0 is used because version 2 has no
-//! push command. The module also plans journaled updates of reference files
+//! push command. The module also plans recorded updates of reference files
 //! ([`plan_ref_edits`], [`FilePlan`]), shared by the local tracking
 //! references of the pushing repository and by the in-process
 //! `receive-pack` service of [`crate::local::receive`].

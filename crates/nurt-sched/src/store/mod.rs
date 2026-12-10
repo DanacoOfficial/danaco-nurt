@@ -13,7 +13,7 @@
 //!
 //! | Path under `<state>/schedules/` | Content | Written by |
 //! |---|---|---|
-//! | `definitions/<id>.json` | [`Definition`] | schedule commands, through the operation journal |
+//! | `definitions/<id>.json` | [`Definition`] | schedule commands, through the operation log |
 //! | `state.json` | [`StateFile`] | the schedule module only, atomically |
 //! | `state.lock` | lock of `state.json` writers | the schedule module |
 //! | `locks/<id>.lock` | lock held while a run of the schedule executes | the process running it |
@@ -61,7 +61,7 @@ pub struct Definitions {
 }
 
 /// Signature of the definition files, used to detect changes made without a
-/// notification, such as an undo through the journal.
+/// notification, such as an undo through the log.
 pub type Fingerprint = Vec<(String, u64, Option<SystemTime>)>;
 
 /// Lock held while a run of a schedule executes; released on drop.

@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/retention/scenarios.rs
-// Responsibility:   Retention scenarios on the full journal stack.
+// Responsibility:   Retention scenarios on the full log stack.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Retention scenarios on the full journal stack: step, age and size limits,
+//! Retention scenarios on the full log stack: step, age and size limits,
 //! the space reserve, unlimited dimensions, limit changes, restarts,
 //! suspension, project trust, protection floors, several volumes, hard links,
 //! bulk entries and the order of expiry.

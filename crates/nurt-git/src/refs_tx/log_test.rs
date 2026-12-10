@@ -11,8 +11,8 @@
 
 //! Recording mutation transaction on the real file system for unit tests.
 //!
-//! [`TestLog`] wraps the journal of [`crate::apply::testjournal`], which
-//! applies the rules of the reference journal, and records the targets a
+//! [`TestLog`] wraps the log of [`crate::apply::testlog`], which
+//! applies the rules of the reference log, and records the targets a
 //! transaction declared. [`tree_state`] and [`assert_only_declared_changes`]
 //! check that a command changed nothing outside its declared targets.
 
@@ -29,7 +29,7 @@ use nurt_contracts::report::IrreversibleEntry;
 
 use crate::apply::testlog;
 
-/// Journal handing out recording transactions and undoing committed ones.
+/// Log handing out recording transactions and undoing committed ones.
 #[derive(Debug, Default)]
 pub(crate) struct TestLog {
     inner: testlog::RecordingLog,

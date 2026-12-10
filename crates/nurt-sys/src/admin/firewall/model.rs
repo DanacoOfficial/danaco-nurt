@@ -14,7 +14,7 @@
 //! A rule is described by its verdict, protocol, port range, remote address,
 //! direction and zone. The canonical text of a rule (its key) is stored in
 //! the comment or label of the rule in the firewall, in the report and in the
-//! journal, and parsed back by the inverse of the operation.
+//! log, and parsed back by the inverse of the operation.
 
 use std::fmt;
 use std::net::IpAddr;

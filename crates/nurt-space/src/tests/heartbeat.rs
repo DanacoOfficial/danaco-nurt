@@ -28,7 +28,7 @@ fn abs(path: &str) -> AbsPath {
     AbsPath::for_test(path)
 }
 
-/// File system with the journal directory `/data/nurt.trash` and a
+/// File system with the log directory `/data/nurt.trash` and a
 /// virtual clock shared with it.
 fn setup() -> (MemFs, Arc<VirtualClock>, AbsPath) {
     let clock = Arc::new(VirtualClock::default());

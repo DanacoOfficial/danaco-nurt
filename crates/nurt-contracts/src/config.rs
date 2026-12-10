@@ -28,7 +28,7 @@
 //!
 //! Protection floors (`nurt-log.floor.*`, `nurt-trash.floor.*`) are configuration keys like any
 //! other; raising lower limits to the floor is part of the retention rules of
-//! the journal, which receives the effective values together with their
+//! the log, which receives the effective values together with their
 //! levels from [`Resolved::source`].
 //!
 //! # Examples
@@ -668,7 +668,7 @@ fixed_schema!(
     })
 );
 
-/// Step limit of the journal: the number of committed changing operations,
+/// Step limit of the log: the number of committed changing operations,
 /// `1..=100000`, or `unlimited`. Written as an integer or the word
 /// `unlimited`; `0` is not accepted.
 ///
@@ -752,7 +752,7 @@ fixed_schema!(
     })
 );
 
-/// Age limit of the journal: a duration in the range `10s..=365d`, or
+/// Age limit of the log: a duration in the range `10s..=365d`, or
 /// `unlimited`.
 ///
 /// # Examples
@@ -822,9 +822,9 @@ fixed_schema!(
     })
 );
 
-/// Size budget of the journal on one volume: absolute size (at least 1 MiB),
+/// Size budget of the log on one volume: absolute size (at least 1 MiB),
 /// percentage of the capacity (`1%..=90%`), percentage of the free space
-/// including journal data (`1%free..=100%free`), or `unlimited`.
+/// including log data (`1%free..=100%free`), or `unlimited`.
 ///
 /// # Examples
 ///
@@ -842,10 +842,10 @@ pub enum SizeLimit {
     /// Percentage of the volume capacity, clamped to
     /// `nurt-trash.max_size_min..=nurt-trash.max_size_max`.
     OfCapacity(Percent),
-    /// Percentage of the free space including journal data, clamped like
+    /// Percentage of the free space including log data, clamped like
     /// [`SizeLimit::OfCapacity`].
     OfFree(Percent),
-    /// No size budget; only the space reserve limits the journal.
+    /// No size budget; only the space reserve limits the log.
     Unlimited,
 }
 
@@ -982,7 +982,7 @@ fixed_schema!(
     })
 );
 
-/// Handling of an operation larger than the size budget of the journal.
+/// Handling of an operation larger than the size budget of the log.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum Oversize {
@@ -994,7 +994,7 @@ pub enum Oversize {
     Keep,
 }
 
-/// Clock that measures the age of journal entries.
+/// Clock that measures the age of log entries.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AgeClock {
@@ -1608,10 +1608,10 @@ impl LogFloor {
 #[non_exhaustive]
 pub struct VolumeClasses {
     /// Key `nurt-trash.volumes.network`, variable `NURT_TRASH_NETWORK`: keep a
-    /// journal on network volumes. Default `false`.
+    /// log on network volumes. Default `false`.
     pub network: bool,
     /// Key `nurt-trash.volumes.removable`, variable `NURT_TRASH_REMOVABLE`:
-    /// keep a journal on removable volumes. Default `false`.
+    /// keep a log on removable volumes. Default `false`.
     pub removable: bool,
 }
 
@@ -1621,7 +1621,7 @@ pub struct VolumeClasses {
 #[serde(default)]
 #[non_exhaustive]
 pub struct VolumeOverride {
-    /// Journal enabled on this volume.
+    /// Log enabled on this volume.
     pub enabled: Option<bool>,
     /// Space reserve of this volume.
     pub reserve: Option<SizeOrPercent>,
@@ -1641,7 +1641,7 @@ pub struct VolumeOverride {
 #[non_exhaustive]
 pub struct SpaceConfig {
     /// Key `space.reserve`, variable `NURT_SPACE_RESERVE`: free space that
-    /// the journal never takes (size or percentage of capacity). Default
+    /// the log never takes (size or percentage of capacity). Default
     /// `15%`.
     pub reserve: SizeOrPercent,
     /// Key `space.reserve_min`: lower clamp of a percentage reserve. Default
@@ -1651,7 +1651,7 @@ pub struct SpaceConfig {
     /// `50gib`.
     pub reserve_max: SizeSetting,
     /// Key `space.soft`, variable `NURT_SPACE_SOFT`: soft threshold at which
-    /// the service starts releasing journal data. Default none: reserve plus
+    /// the service starts releasing log data. Default none: reserve plus
     /// the larger of 5 % and 2 GiB, no more than reserve plus 20 GiB.
     pub soft: Option<SizeOrPercent>,
     /// Key `space.margin`: margin above the reserve. Default none: the
@@ -2502,7 +2502,7 @@ impl Default for PrivilegeConfig {
 #[non_exhaustive]
 pub struct SessionConfig {
     /// Key `session.id`, variable `NURT_SESSION`: session identifier recorded
-    /// in the journal. Default none.
+    /// in the log. Default none.
     pub id: Option<String>,
     /// Key `session.ttl`: time without calls after which session settings
     /// expire. Default `24h`.
@@ -2606,7 +2606,7 @@ impl fmt::Display for ConfigLevel {
 pub enum ConfigNoteKind {
     /// A trust key or a service key outside the levels that may set it.
     TrustConfigIgnored,
-    /// A journal key in the file of a project that is not trusted.
+    /// A log key in the file of a project that is not trusted.
     TrashConfigIgnored,
     /// A key that a project file may not set.
     ProjectConfigIgnored,
@@ -2961,7 +2961,7 @@ fn default_values() -> Result<Map<String, Json>, ConfigError> {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the key and the layer for a key of the
-/// former `[journal]` section and for a value given for a table.
+/// former `[log]` section and for a value given for a table.
 fn gate(
     known: &KnownKeys,
     layer: &ConfigLayer,
@@ -3398,7 +3398,7 @@ mod tests {
         assert_eq!(error.level, Some(ConfigLevel::Environment));
     }
 
-    /// Checks that project file cannot set journal keys of an untrusted project.
+    /// Checks that project file cannot set log keys of an untrusted project.
     #[test]
     fn project_file_cannot_set_log_keys_of_an_untrusted_project() {
         let values: Map<String, Json> =
@@ -3463,7 +3463,7 @@ mod tests {
         assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
     }
 
-    /// Checks that a key of the former journal section names the new key.
+    /// Checks that a key of the former log section names the new key.
     #[test]
     fn a_key_of_the_former_trash_section_names_the_new_key() {
         for (former, renamed) in [

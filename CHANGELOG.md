@@ -35,6 +35,13 @@ their own version numbers, described in the specification.
   format `nurt-setup-log/1` (formerly `setup-journal.jsonl`,
   `nurt-setup-journal/1`). An installation made before 0.1.10 cannot be
   undone or repaired by the setup of 0.1.10.
+- The problems of the errors no longer say journal: `journal` (a protected
+  path of the trash) is `trash`, `journal_unavailable` is `log_unavailable`,
+  and `journal_start_timeout`, `journal_format`, `journal_version`,
+  `journal_dir` and `journal_owner` are `trash_start_timeout`,
+  `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
+  `journal` of a failed preservation is `trash`, and the operation of
+  `nurt trash salvage` is recorded as `trash.salvage`.
 
 ## [0.1.9] - 2026-12-09
 

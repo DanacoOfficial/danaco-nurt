@@ -14,7 +14,7 @@
 //!
 //! A command reads the directory, decides which operations are needed and
 //! returns a [`Plan`]; a preview shows the plan, an execution applies it
-//! with [`apply`]. The plan also carries the states that the journal records
+//! with [`apply`]. The plan also carries the states that the log records
 //! (`before` and `after` of every target), from which [`crate::undo`] derives
 //! the program that undoes the change.
 
@@ -114,7 +114,7 @@ impl State {
 pub struct Plan {
     /// Operations, applied in order.
     pub operations: Vec<Operation>,
-    /// States that the journal records.
+    /// States that the log records.
     pub states: Vec<State>,
     /// The reason when the change cannot be undone.
     pub irreversible: Option<String>,

@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/crash/log_faults.rs
-// Responsibility:   Fault injection into the journal transaction protocol.
+// Responsibility:   Fault injection into the log transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Fault injection into the journal transaction protocol.
+//! Fault injection into the log transaction protocol.
 //!
 //! Each file system call made by an operation receives, one call at a time,
 //! every injected error kind. The operation must roll back with an error or
 //! commit, with an irreversible marker when previous content was not kept,
 //! and the tree must match the reported result. Lack of space inside the
-//! journal never fails the operation.
+//! log never fails the operation.
 
 use std::sync::Arc;
 
@@ -40,7 +40,7 @@ const SHORT_WRITE: usize = 3;
 const SHORT_READ: usize = 2;
 /// Failures listed in the message of a failed test.
 const MAX_REPORTED: usize = 20;
-/// Irreversible reasons acceptable when the journal has no space.
+/// Irreversible reasons acceptable when the log has no space.
 const NO_SPACE_REASONS: [Irreversible; 2] =
     [Irreversible::NoSpaceForCopy, Irreversible::TrashError];
 /// Cases receiving every error kind at every call: every preservation mode
@@ -105,7 +105,7 @@ fn error_plan(call: Call, occurrence: u32, kind: FsErrorKind) -> InjectPlan {
     }
 }
 
-/// Whether a fault was injected into the journal or account state.
+/// Whether a fault was injected into the log or account state.
 fn hit_log(run: &FaultRun) -> bool {
     let log = trash_dir();
     let state = state_dir();
@@ -178,7 +178,7 @@ fn enospc_at_every_step_never_fails_the_operation_because_of_the_log() {
                     let committed = matches!(run.performed.outcome, OpOutcome::Committed { .. });
                     if hit_log(&run) && !committed {
                         failures.push(format!(
-                            "{label}: lack of space in the journal failed the operation with {:?}",
+                            "{label}: lack of space in the log failed the operation with {:?}",
                             run.performed.code
                         ));
                     }
@@ -252,7 +252,7 @@ fn full_volume_keeps_room_for_the_new_content_and_reports_the_lost_copy() {
     }
 }
 
-/// Run of `case` whose journal accepts content into the result only up to
+/// Run of `case` whose log accepts content into the result only up to
 /// `inline_max` bytes and into memory only up to `memory_max` bytes.
 fn run_with_limits(case: Case, spec: VolumeSpec, plan: InjectPlan, limits: (u64, u64)) -> FaultRun {
     let model = prepared(spec);
@@ -291,7 +291,7 @@ fn full_trash_area_keeps_the_previous_content_elsewhere_and_alerts_when_it_canno
             run.performed
         );
         // The previous content of every target is still on the volume, kept
-        // by the cascade of preservation paths, although the journal is full.
+        // by the cascade of preservation paths, although the log is full.
         if let Err(violation) = check_previous_content_kept(case, run.fs.inner()) {
             panic!("{}: {violation}", case.name());
         }

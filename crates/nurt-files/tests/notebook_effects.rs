@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-files/tests/notebook_effects.rs
-// Responsibility:   Journal coverage, entity tag checks, lossless writes and format errors of the `notebook.*` commands.
+// Responsibility:   Log coverage, entity tag checks, lossless writes and format errors of the `notebook.*` commands.
 // Dependencies:     notebook_support, nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal coverage, entity tag checks, lossless writes and format errors of
+//! Log coverage, entity tag checks, lossless writes and format errors of
 //! the `notebook.*` commands.
 
 // Tests report failures by panicking.

@@ -12,10 +12,10 @@
 //! The `trash` subcommand: maintenance of the trash of a volume.
 //!
 //! The only form is `trash salvage <volume>`. It reports the entries of the
-//! journal on the volume that need manual repair and the state of the hash
+//! log on the volume that need manual repair and the state of the hash
 //! chain of the account index. Nothing is changed: a repaired entry is
 //! released with `trash.purge`, and its preserved data is copied out with
-//! `journal.salvage`. The exit code is 0 when no entry needs repair and the
+//! `log.salvage`. The exit code is 0 when no entry needs repair and the
 //! chain has no broken link, and 1 otherwise.
 
 use std::io::Write;

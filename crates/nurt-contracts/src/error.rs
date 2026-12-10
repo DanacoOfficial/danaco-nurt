@@ -295,8 +295,8 @@ macro_rules! error_codes {
             /// ```
             /// use nurt_contracts::error::ErrorCode;
             ///
-            /// assert_eq!(ErrorCode::JournalPartial.as_str(), "E_LOG_PARTIAL");
-            /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::JournalPartial));
+            /// assert_eq!(ErrorCode::LogPartial.as_str(), "E_LOG_PARTIAL");
+            /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::LogPartial));
             /// ```
             #[must_use]
             pub const fn as_str(self) -> &'static str {

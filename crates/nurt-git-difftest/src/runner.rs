@@ -14,8 +14,8 @@
 //!
 //! A case directory holds `base` (the prepared repository with its
 //! siblings), the copies `a` (the `git` side) and `b` (the Nurt side),
-//! `home` (the empty global configuration of both sides) and `journal` (the
-//! previous content kept by the journal). The placeholder `$SERVER` in setup
+//! `home` (the empty global configuration of both sides) and `log` (the
+//! previous content kept by the log). The placeholder `$SERVER` in setup
 //! steps, `git` arguments and Nurt parameters is the address of the case
 //! directory of the side through the transport of the scenario: a
 //! `file://` address, `http://127.0.0.1:<port>/<side>` for the HTTP test
@@ -137,7 +137,7 @@ impl CaseDirs {
             base: root.join("base"),
             a: root.join("a"),
             b: root.join("b"),
-            store: root.join("journal"),
+            store: root.join("log"),
         };
         for dir in [&dirs.home, &dirs.base, &dirs.store] {
             std::fs::create_dir_all(dir).map_err(io_error("create directory", dir))?;
@@ -662,7 +662,7 @@ impl Runner {
             ));
         }
         for violation in log.violations() {
-            findings.fail(format!("journal protocol violation: {violation}"));
+            findings.fail(format!("log protocol violation: {violation}"));
         }
         check_expectation(scenario.nurt.expect, &result, findings);
         check_records(&scenario.nurt, &result, &dirs.b, findings);

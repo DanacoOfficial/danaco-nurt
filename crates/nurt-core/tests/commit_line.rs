@@ -14,7 +14,7 @@
 
 //! The first line of the result of `git.commit` counts the files that the
 //! commit records, in a preview as after the commit. The files inside `.git`
-//! (the index, `COMMIT_EDITMSG`, the branch reference) that the journal keeps
+//! (the index, `COMMIT_EDITMSG`, the branch reference) that the log keeps
 //! to undo the commit stay in the changes of the report and out of the count.
 
 use std::path::Path;
@@ -26,7 +26,7 @@ use nurt_core::config::ConfigSources;
 use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
-/// The engine over `dir` with a reserve of 1 MiB, so that the journal keeps the
+/// The engine over `dir` with a reserve of 1 MiB, so that the log keeps the
 /// commit whatever the free space of the volume.
 fn engine(dir: &Path) -> Engine {
     let space = nurt_core::config::toml_table("[space]\nreserve = \"1mib\"\n", "test")
@@ -132,7 +132,7 @@ fn a_preview_counts_the_files_of_the_commit() {
     );
     assert!(
         inside_git(&response) >= 2,
-        "the journal keeps .git files: {:?}",
+        "the log keeps .git files: {:?}",
         changed_paths(&response)
     );
     assert_eq!(
@@ -187,7 +187,7 @@ fn the_commit_counts_its_files_and_the_log_keeps_the_files_inside_git() {
     );
     assert!(
         inside_git(&response) >= 2,
-        "the journal keeps .git files: {:?}",
+        "the log keeps .git files: {:?}",
         changed_paths(&response)
     );
     assert_eq!(git_head_subject(&repo), "second");

@@ -17,7 +17,7 @@
 //! `NURT_*` variables of the host and the run-time overrides. The levels are
 //! merged by [`nurt_contracts::config::resolve`], which also applies the trust
 //! rules of project files. The loader then checks that path keys are absolute
-//! and raises the journal limits to the protection floors ([`LogLimits`]).
+//! and raises the log limits to the protection floors ([`LogLimits`]).
 //!
 //! The project file is the nearest `.nurt.toml` in the base directory or one
 //! of its parents. Its `nurt-trash.*` and `nurt-log.*` keys apply only when its directory is
@@ -224,7 +224,7 @@ pub struct ProjectFile {
     pub trusted: bool,
 }
 
-/// Which floor raised a journal limit.
+/// Which floor raised a log limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FloorSource {
@@ -234,7 +234,7 @@ pub enum FloorSource {
     ProjectFile,
 }
 
-/// A journal limit raised to a protection floor.
+/// A log limit raised to a protection floor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FloorRaise {
     /// Dotted key of the limit.
@@ -247,12 +247,12 @@ pub struct FloorRaise {
     pub floor: FloorSource,
 }
 
-/// Effective step and age limits of the journal after the protection floors.
+/// Effective step and age limits of the log after the protection floors.
 ///
 /// A floor only raises protection: a lower limit is raised to the floor and
 /// `unlimited` is above every floor. Values set by a project file are raised
 /// at least to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`]. Limits
-/// of single volumes (`nurt-trash.volume.*`) are raised by the journal itself.
+/// of single volumes (`nurt-trash.volume.*`) are raised by the log itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct LogLimits {
     /// Effective `nurt-log.max_ops`.
@@ -393,7 +393,7 @@ impl LoadedConfig {
         self.project.as_ref()
     }
 
-    /// Effective journal limits after the protection floors.
+    /// Effective log limits after the protection floors.
     #[must_use]
     pub fn log_limits(&self) -> &LogLimits {
         &self.log
@@ -729,7 +729,7 @@ mod tests {
 
     #[test]
     fn invalid_toml_names_the_origin() {
-        let error = toml_table("[journal\nmax_ops = 1", "/etc/nurt/nurt.toml").unwrap_err();
+        let error = toml_table("[log\nmax_ops = 1", "/etc/nurt/nurt.toml").unwrap_err();
         assert_eq!(error.origin.as_deref(), Some("/etc/nurt/nurt.toml"));
         assert!(!error.message.contains('\n'));
     }
@@ -827,7 +827,7 @@ mod tests {
         assert!(error.message().contains("`src`"));
     }
 
-    /// Journal limits resolved for a project whose file sets
+    /// Log limits resolved for a project whose file sets
     /// `nurt-trash.max_age` and `nurt-log.max_ops`, trusted or not.
     fn project_log_limits(trusted: bool) -> LogLimits {
         let temp = tempfile::tempdir().unwrap();
@@ -872,7 +872,7 @@ mod tests {
         );
     }
 
-    /// Checks that untrusted project journal limits are ignored.
+    /// Checks that untrusted project log limits are ignored.
     #[test]
     fn untrusted_project_log_limits_are_ignored() {
         let limits = project_log_limits(false);

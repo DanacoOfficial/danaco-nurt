@@ -11,7 +11,7 @@
 
 //! Tests of the `set` stage and of `remove` for `item` records: layout of
 //! changed documents, transactions over several keys, entity tags,
-//! validation, created files, undo through the journal and the operations
+//! validation, created files, undo through the log and the operations
 //! of every registered format.
 
 // Test helpers report setup failures by panicking; clippy exempts only `#[test]` functions.
@@ -790,7 +790,7 @@ const SAMPLES: &[Sample] = &[
 ];
 
 /// Runs one operation on a fresh copy of the sample, reads the result back
-/// with `query` and undoes the change through the journal.
+/// with `query` and undoes the change through the log.
 fn operation(
     sample: &Sample,
     values: &[(&str, Value)],

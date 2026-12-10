@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::layout
-// Responsibility:   On-disk layout of a volume journal.
+// Responsibility:   On-disk layout of a volume log.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! On-disk layout of a volume journal.
+//! On-disk layout of a volume log.
 //!
-//! The journal of a volume is the trash of the account on that volume
+//! The log of a volume is the trash of the account on that volume
 //! (`nurt.trash`): the system directory `/var/lib/nurt.trash/<uid>` or
 //! `<mount>/.nurt.trash/<uid>`, otherwise `.nurt/nurt.trash` at the highest
 //! writable directory of the volume (see `volumes::location`). Its content:
@@ -19,7 +19,7 @@
 //! ```text
 //! nurt.trash/
 //!   VERSION  vol.json  service.hb  pins.json
-//!   lock/journal.lock   journal-wide maintenance
+//!   lock/log.lock   trash-wide maintenance
 //!   lock/<N>.lock       held by the transaction of entry <N>
 //!   pending/<N>         marker of the non-terminal entry <N>
 //!   ops/<N>.tmp/        entry not yet prepared
@@ -73,7 +73,7 @@ pub const HEARTBEAT_FILE: &str = "service.hb";
 pub const PINS_FILE: &str = "pins.json";
 /// Directory of lock files.
 pub const LOCK_DIR: &str = "lock";
-/// Lock file of journal-wide maintenance.
+/// Lock file of trash-wide maintenance.
 pub const LOG_LOCK_FILE: &str = "journal.lock";
 /// Directory of entries.
 pub const OPS_DIR: &str = "ops";
@@ -282,20 +282,20 @@ impl std::fmt::Display for BlobId {
     }
 }
 
-/// Paths inside the journal directory of one volume.
+/// Paths inside the log directory of one volume.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TrashLayout {
     root: AbsPath,
 }
 
 impl TrashLayout {
-    /// Layout of the journal directory `root`.
+    /// Layout of the log directory `root`.
     #[must_use]
     pub fn new(root: AbsPath) -> Self {
         Self { root }
     }
 
-    /// Journal directory.
+    /// Log directory.
     #[must_use]
     pub fn root(&self) -> &AbsPath {
         &self.root
@@ -305,7 +305,7 @@ impl TrashLayout {
     ///
     /// # Errors
     ///
-    /// Fails with [`FsErrorKind::InvalidPath`] when the journal directory is
+    /// Fails with [`FsErrorKind::InvalidPath`] when the log directory is
     /// not a valid base for file names; this applies to every path method.
     pub fn version(&self) -> FsResult<AbsPath> {
         self.root.join_name(VERSION_FILE)
@@ -347,7 +347,7 @@ impl TrashLayout {
         self.root.join_name(LOCK_DIR)
     }
 
-    /// Lock file of journal-wide maintenance.
+    /// Lock file of trash-wide maintenance.
     ///
     /// # Errors
     ///
@@ -454,7 +454,7 @@ impl TrashLayout {
             .join_name(&format!("{}{TOMB_SUFFIX}", entry_name(op)))
     }
 
-    /// Directories created inside an existing journal directory before the
+    /// Directories created inside an existing log directory before the
     /// first entry is written, in creation order.
     ///
     /// # Errors
@@ -657,7 +657,7 @@ impl StateLayout {
     }
 
     /// Identifier of the account: the text of its state directory. Entries
-    /// record it, because the journal directory of a volume is shared by
+    /// record it, because the log directory of a volume is shared by
     /// every account that works on the volume.
     #[must_use]
     pub fn account_id(&self) -> String {
@@ -732,7 +732,7 @@ pub fn entries(fs: &dyn Fs, layout: &TrashLayout) -> FsResult<Vec<OpId>> {
 }
 
 /// Largest operation number named by any entry, temporary entry, reclaimed
-/// entry, tombstone or marker of the journal; `None` for an empty journal.
+/// entry, tombstone or marker of the log; `None` for an empty log.
 ///
 /// # Errors
 ///
@@ -867,7 +867,7 @@ mod tests {
                 layout.entry_lock(OpId(3)).unwrap(),
                 "lock/000000000003.lock",
             ),
-            (layout.log_lock().unwrap(), "lock/journal.lock"),
+            (layout.log_lock().unwrap(), "lock/log.lock"),
             (layout.tomb(OpId(3)).unwrap(), "tomb/000000000003.json"),
             (
                 layout.reaped(OpId(3)).unwrap().dir().clone(),

@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-node-bindings/tests/fs_binding.rs
-// Responsibility:   Tests of the operations of the fs binding on a temporary directory, with and without the journal.
+// Responsibility:   Tests of the operations of the fs binding on a temporary directory, with and without the log.
 // Dependencies:     nurt_node_bindings, nurt_fs, nurt_testkit, tempfile
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -13,8 +13,8 @@
 //!
 //! The tests work on a directory under the temporary directory of the system.
 //! The directory belongs to a [`Workspace`] that removes it when the test
-//! ends, also when an assertion fails. The journal is a process wide setting,
-//! so every test takes the same lock and starts with the journal off.
+//! ends, also when an assertion fails. The log is a process wide setting,
+//! so every test takes the same lock and starts with the log off.
 
 #![allow(
     clippy::unwrap_used,
@@ -500,7 +500,7 @@ fn legacy_main_resolve_finds_the_candidate_by_index() {
     assert_eq!(ops::legacy_main_resolve(&package, Some("absent")), None);
 }
 
-// ----- the journal ---------------------------------------------------------------
+// ----- the log ---------------------------------------------------------------
 
 fn recording() -> &'static Arc<RecordingLog> {
     static LOG: OnceLock<Arc<RecordingLog>> = OnceLock::new();
@@ -512,7 +512,7 @@ fn recording() -> &'static Arc<RecordingLog> {
     })
 }
 
-/// Turns the journal on for the test and off again when the test ends.
+/// Turns the log on for the test and off again when the test ends.
 struct LogOn;
 
 impl LogOn {
@@ -543,7 +543,7 @@ fn with_the_log_on_a_write_is_one_committed_entry() {
     let space = Workspace::new();
     let guard = LogOn::start();
     assert_eq!(plan::log_state(), LogState::Active);
-    let path = space.path("journaled.txt");
+    let path = space.path("recorded.txt");
     ops::write_path(&path, b"recorded".to_vec(), write_flags(), 0o644).expect("write");
     assert_eq!(std::fs::read(&path).expect("read"), b"recorded");
     let transactions = recording().transactions();

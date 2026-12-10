@@ -17,7 +17,7 @@
 //! | macOS | `mount` | `mount`, `umount` |
 //! | Windows | `mountvol` | `mountvol` (drive letters and folder mounts; always persistent) |
 //!
-//! The edit of `/etc/fstab` is a file change of the journal, so `undo`
+//! The edit of `/etc/fstab` is a file change of the log, so `undo`
 //! restores the file and runs the inverse program of the mount.
 
 use nurt_contracts::env::Os;

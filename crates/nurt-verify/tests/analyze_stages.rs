@@ -348,7 +348,7 @@ fn format_keeps_the_scratch_copies_of_the_preview_out_of_the_log() {
     let calls = format!("{:?}", log.calls());
     assert!(
         !calls.contains("nurt-format-"),
-        "the journal holds a scratch copy: {calls}"
+        "the log holds a scratch copy: {calls}"
     );
     assert!(calls.contains("loose.ts"), "{calls}");
 }

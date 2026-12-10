@@ -11,7 +11,7 @@
 
 //! Scheduling and I/O priority of service threads.
 //!
-//! The space module releases journal data in the background below the soft
+//! The space module releases log data in the background below the soft
 //! threshold and at full speed in the hard state. The change applies to the
 //! calling thread only, so the threads of the control channel keep their
 //! priority and `ping` stays within its time limit.

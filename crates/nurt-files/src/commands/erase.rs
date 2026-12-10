@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-files::commands::erase
-// Responsibility:   `erase`: permanent removal of files and directory trees without the journal, after a preview and a confirmation token.
+// Responsibility:   `erase`: permanent removal of files and directory trees without the log, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
-//! journal, after a preview and a confirmation token.
+//! log, after a preview and a confirmation token.
 //!
-//! `remove` keeps what it removes in the journal, which is slow for large
-//! sets and frees no disk space. `erase` keeps nothing: the journal records
+//! `remove` keeps what it removes in the log, which is slow for large
+//! sets and frees no disk space. `erase` keeps nothing: the log records
 //! the operation (command, targets, counters, session) and marks it
 //! irreversible, and `undo` of that entry refuses.
 //!
@@ -32,7 +32,7 @@
 //! Targets that are refused outright, never skipped silently: the root of a
 //! file system, a mount point, the home directory of the account (and its
 //! parents), a system directory (and what lies in it), the state and the
-//! journal directories of the product and a relative path. Links are not
+//! log directories of the product and a relative path. Links are not
 //! followed: a link is removed as a link. With `one_filesystem: true` an
 //! entry on another file system below a target is not removed and counted;
 //! the directories on the way to it stay.
@@ -82,8 +82,8 @@ const TOKEN_DIGITS: usize = 16;
 /// Number of entries listed as largest or as a sample.
 const SAMPLE: usize = 5;
 
-/// Names of the directories of the journal of the product; a tree that holds
-/// one of them is never erased, because its removal would destroy the journal
+/// Names of the directories of the log of the product; a tree that holds
+/// one of them is never erased, because its removal would destroy the log
 /// of the volume.
 const TRASH_NAMES: [&str; 6] = [
     ".nurt",
@@ -94,7 +94,7 @@ const TRASH_NAMES: [&str; 6] = [
     ".nurt-rescue",
 ];
 
-/// Errors of the journal that end the whole operation: the transaction cannot
+/// Errors of the log that end the whole operation: the transaction cannot
 /// be used after them.
 const FATAL: [ErrorCode; 5] = [
     ErrorCode::RollbackFailed,
@@ -901,7 +901,7 @@ impl<'a> Scanner<'a> {
             if is_trash_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
                 return Err(protected(
                     &found,
-                    "journal",
+                    "log",
                     "is a trash directory inside a target",
                 ));
             }
@@ -1379,8 +1379,8 @@ mod tests {
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
-            ("/data/.nurt.trash", "journal"),
-            ("/data/vol/.nurt-rescue/x", "journal"),
+            ("/data/.nurt.trash", "trash"),
+            ("/data/vol/.nurt-rescue/x", "trash"),
         ] {
             let target = abs(path);
             let error = run(&Erase, &test, &args(&[&target]), None).unwrap_err();
@@ -1413,7 +1413,7 @@ mod tests {
             .build();
         for path in [
             "/data/state/nurt",
-            "/data/state/nurt/journal",
+            "/data/state/nurt/log",
             "/data/state",
             "/data",
         ] {
@@ -1421,7 +1421,7 @@ mod tests {
                 .plan(&args(&[&abs(path)]), StageInput::none(), &ctx)
                 .unwrap_err();
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
-            assert_eq!(error.problem.as_deref(), Some("journal"), "{path}");
+            assert_eq!(error.problem.as_deref(), Some("trash"), "{path}");
         }
         assert!(test.fs().exists(&abs("/data/state/nurt")));
     }
@@ -1434,7 +1434,7 @@ mod tests {
         dir(&test, "/data/vol/sub/.nurt.trash");
         let error = run(&Erase, &test, &args(&[&abs("/data/vol")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
-        assert_eq!(error.problem.as_deref(), Some("journal"));
+        assert_eq!(error.problem.as_deref(), Some("trash"));
         assert!(test.fs().exists(&abs("/data/vol/a.bin")));
     }
 
@@ -1482,7 +1482,7 @@ mod tests {
         for target in ["/data/vol", "/data/vol/sub/.nurt-rescue"] {
             let error = run(&Erase, &test, &args(&[&abs(target)]), None).unwrap_err();
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{target}");
-            assert_eq!(error.problem.as_deref(), Some("journal"), "{target}");
+            assert_eq!(error.problem.as_deref(), Some("trash"), "{target}");
         }
         assert!(
             test.fs()

@@ -13,7 +13,7 @@
 //!
 //! A request runs as `http.request` of the engine; a download of a file with
 //! the method `GET` and no body runs as `http.download`, so that it is
-//! journaled and reverted by `nurt undo`. The response of `Invoke-WebRequest`
+//! recorded and reverted by `nurt undo`. The response of `Invoke-WebRequest`
 //! has `StatusCode`, `StatusDescription`, `Content`, `RawContent`, `Headers`
 //! and `RawContentLength`; `Invoke-RestMethod` returns the parsed body
 //! (JSON as objects, XML as an `XmlDocument` when the session has one, text

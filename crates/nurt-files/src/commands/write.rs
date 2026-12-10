@@ -200,7 +200,7 @@ impl EffectStage for Write {
             )
         })?;
         // The new text is known before the first byte is written, so a rejected
-        // change leaves the files as they are even on a volume without the journal,
+        // change leaves the files as they are even on a volume without the log,
         // where a written change could not be restored.
         for check in &planned.checks {
             check_change(
@@ -3045,7 +3045,7 @@ mod tests {
     }
 
     /// A rejected change is refused before the first byte is written, so the
-    /// previous content survives even when the volume has no journal to restore it.
+    /// previous content survives even when the volume has no log to restore it.
     #[test]
     fn a_rejected_overwrite_leaves_the_previous_content_untouched() {
         let test = checked();

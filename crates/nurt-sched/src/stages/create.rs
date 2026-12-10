@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-sched::stages::create
-// Responsibility:   The stage schedule.create: checks the trigger and the action of a new schedule and stores it through the journal.
+// Responsibility:   The stage schedule.create: checks the trigger and the action of a new schedule and stores it through the log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-28

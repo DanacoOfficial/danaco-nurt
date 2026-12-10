@@ -14,7 +14,7 @@
 //! `cpSyncCheckPaths` validates the pair of paths, `cpSyncOverrideFile`
 //! replaces one file, and `cpSyncCopyDir` and `CpDirJob` copy a tree. A tree
 //! copy is planned first as a list of [`Step`] values and run as one change,
-//! so the journal records one entry for the whole copy. The times of the
+//! so the log records one entry for the whole copy. The times of the
 //! copies are set after the change, because a file that does not exist yet
 //! cannot be a target of a change of attributes.
 

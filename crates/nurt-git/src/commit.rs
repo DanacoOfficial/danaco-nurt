@@ -250,7 +250,7 @@ impl CommitPlan {
     /// times stay empty, because no commit exists yet. A preview shows it, so
     /// that the result counts the files of the commit and not the files that
     /// the repository keeps inside `.git`, which [`CommitPlan::changes`]
-    /// lists for the journal.
+    /// lists for the log.
     ///
     /// # Errors
     ///

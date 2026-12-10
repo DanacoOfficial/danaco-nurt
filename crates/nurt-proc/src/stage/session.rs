@@ -15,7 +15,7 @@
 //! Without parameters the command shows the state. The state is kept in the
 //! state directory and read by the engine (`base`) and by `run` (`env`,
 //! `venv`); it does not pass to other sessions and does not enter the
-//! journal. The result names the variables but never shows their values.
+//! log. The result names the variables but never shows their values.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

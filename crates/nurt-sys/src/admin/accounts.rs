@@ -26,7 +26,7 @@
 //! `NetUserSetInfo`, so that it does not appear on a command line.
 //!
 //! The home directory of a removed account is not deleted by the system
-//! program: it is removed through the journal, so that `undo` restores it.
+//! program: it is removed through the log, so that `undo` restores it.
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};

@@ -21,7 +21,7 @@
 #
 # The scenarios of a read-only volume and of a full volume mount a small tmpfs
 # and need root or sudo without a password; without it they are reported as
-# SKIP. The scenario of the expiry waits 65 seconds: the age limit is 10 seconds and the journal reviews its entries once in 60 seconds.
+# SKIP. The scenario of the expiry waits 65 seconds: the age limit is 10 seconds and the log reviews its entries once in 60 seconds.
 #
 # Results: one line per scenario with the identifier, PASS or FAIL and the
 # detail, separated by tabs, printed and written to the file undo_trash.tsv in
@@ -219,7 +219,7 @@ def scenario_expiry_is_shown_and_explained(binary, session, d):
     row = history_row(binary, session, op, env)
     if not row or not row.get("expires"):
         return "history shows no expiry time: %s" % row
-    # The journal reviews its entries at most once in 60 seconds.
+    # The log reviews its entries at most once in 60 seconds.
     time.sleep(65)
     later = call(binary, session, 'write "%s" "later\\n" mode: overwrite' % f, env, approve=True)
     if HARNESS.failure(later):

@@ -15,7 +15,7 @@
 //! written to the virtual file system, the program is parsed, every stage is
 //! bound to its catalog signature and executed through the stages returned
 //! by `nurt_files::register`, effect stages through a transaction of the
-//! recording journal. The resulting report and tree are compared with
+//! recording log. The resulting report and tree are compared with
 //! `expect`. A scenario whose command has no stage in the registry, whose
 //! parameters are not in the catalog or whose fields have no counterpart in
 //! the report is pending, with the reason.

@@ -40,7 +40,7 @@ fn record(dev: u64, mount: &str, log: &str) -> VolumeRecord {
 }
 
 /// State directory `/home/user/.local/state/nurt` (not yet created) on the
-/// volume `/home`, and the volume `/mnt/data` with a journal directory.
+/// volume `/home`, and the volume `/mnt/data` with a log directory.
 fn setup() -> (TestFs, Registry) {
     let fs = TestFs::new();
     fs.add_volume(

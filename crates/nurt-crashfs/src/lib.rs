@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-crashfs
-// Responsibility:   Crash and fault injection harness of the Danaco Nurt journal.
+// Responsibility:   Crash and fault injection harness of the Danaco Nurt log.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Crash and fault injection harness of the Danaco Nurt journal.
+//! Crash and fault injection harness of the Danaco Nurt log.
 //!
 //! The crate simulates power loss on top of any mutating file system
 //! implementation, injects system call errors, generates seeded crash points

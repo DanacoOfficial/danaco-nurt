@@ -19,7 +19,7 @@
 //! | Linux | line `export NAME='value'` of `~/.profile` | line `NAME="value"` of `/etc/environment` |
 //! | macOS | line `export NAME='value'` of `~/.zshenv` | not available |
 //!
-//! Every change is one target of the journal, so `undo` restores the file or
+//! Every change is one target of the log, so `undo` restores the file or
 //! the registry value. On Windows the registry provider announces the change
 //! to the running programs with `WM_SETTINGCHANGE`. A variable of the running
 //! session is set with `session env:`, which these commands do not touch.

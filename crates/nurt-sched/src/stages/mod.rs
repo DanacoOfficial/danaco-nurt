@@ -15,7 +15,7 @@
 //!
 //! The commands read the store under the state directory of the execution
 //! context. They change definitions only through the transaction of the
-//! operation journal and notify the service through the [`ServiceLink`] of
+//! operation log and notify the service through the [`ServiceLink`] of
 //! the context, when one is registered. Without a running service an active
 //! schedule is reported with `active: false, reason: service_not_running`; a
 //! paused, completed or expired one gives its state as the reason.

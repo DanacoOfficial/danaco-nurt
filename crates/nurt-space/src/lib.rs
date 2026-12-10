@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-space
-// Responsibility:   Free space management for the Danaco Nurt journal.
+// Responsibility:   Free space management for the Danaco Nurt log.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Free space management for the Danaco Nurt journal.
+//! Free space management for the Danaco Nurt log.
 //!
-//! The crate measures free space on journal volumes, applies the reserve and
+//! The crate measures free space on log volumes, applies the reserve and
 //! soft thresholds, decides per target whether previous content is preserved
-//! (admission), and reclaims space held by expired or oldest journal entries.
+//! (admission), and reclaims space held by expired or oldest log entries.
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]

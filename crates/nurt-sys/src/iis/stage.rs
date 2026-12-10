@@ -14,7 +14,7 @@
 //!
 //! `iis.list` is a read stage. The changing commands plan on [`Sys`] and hand
 //! the plan to the machinery of the administration commands, which preserves
-//! the file in the journal, runs `appcmd.exe` and reports the states.
+//! the file in the log, runs `appcmd.exe` and reports the states.
 
 use std::sync::Arc;
 

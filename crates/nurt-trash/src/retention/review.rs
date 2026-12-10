@@ -11,7 +11,7 @@
 
 //! Stamp of the last expiry review of an account.
 //!
-//! The expiry review reads every entry of every journal volume, so its cost
+//! The expiry review reads every entry of every log volume, so its cost
 //! grows with the number of entries, including those of other accounts that
 //! share the volume. A program that starts often must not pay it every time.
 //! After a review the file [`REVIEW_FILE`] in the state directory records the

@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::conflict
-// Responsibility:   Undo check: comparison of the current state of items with the journal.
+// Responsibility:   Undo check: comparison of the current state of items with the log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Undo check: comparison of the current state of items with the journal.
+//! Undo check: comparison of the current state of items with the log.
 //!
 //! Before an undo or redo writes anything, every item of the plan is compared
-//! with the state the journal recorded after the change: the target must have
+//! with the state the log recorded after the change: the target must have
 //! the recorded hash, kind, size and permission bits, a deleted target must
 //! still be absent, and the preserved content of an overwritten or deleted
 //! file must still have the hash it had before the change. The module also
@@ -99,7 +99,7 @@ pub(crate) enum MergeSource {
     /// there is nothing to merge.
     NotApplicable,
     /// The content after the operation was not kept (large or binary content,
-    /// or an entry written before the journal kept it).
+    /// or an entry written before the log kept it).
     NotKept,
     /// The content before and after the operation and the content now.
     Texts {
@@ -123,7 +123,7 @@ pub(crate) enum Refusal {
     Overlap(Vec<(usize, usize)>),
     /// The content is binary, not UTF-8 or too large.
     NotText,
-    /// The journal kept no content after the operation.
+    /// The log kept no content after the operation.
     NotKept,
     /// Several operations of the selection changed the file.
     SeveralOperations,
@@ -444,7 +444,7 @@ where
 ///
 /// Deleted and overwritten files are preserved by keeping the old file
 /// itself; a process that kept it open can still write to it. Copies and
-/// clones are private to the journal and are not checked.
+/// clones are private to the log and are not checked.
 fn checked_blob(target: &TargetOutcome) -> Option<ContentHash> {
     let keeps_old_file = matches!(
         target.mode,
@@ -512,9 +512,9 @@ pub(crate) fn check_blob(
 }
 
 /// Current state of items on the file system and the providers of the
-/// journal store, and the preserved content of its entries.
+/// log store, and the preserved content of its entries.
 ///
-/// Provider values are compared by existence only: the journal records no
+/// Provider values are compared by existence only: the log records no
 /// hash of a provider value after the change.
 impl TargetProbe for LogCtx {
     fn observe(&self, path: &TargetPath, with_hash: bool) -> Result<Observed> {
@@ -682,7 +682,7 @@ pub(crate) fn erased_error(op: OpId) -> Error {
     Error::new(
         ErrorCode::LogNoop,
         format!(
-            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the journal",
+            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the log",
             op.0
         ),
     )
@@ -696,7 +696,7 @@ pub(crate) fn nothing_error(message: &str) -> Error {
 }
 
 /// `E_TRASH_EXPIRED` listing the expired entries of the selection, each with
-/// the reason why it expired when the journal knows it. The detail `reasons`
+/// the reason why it expired when the log knows it. The detail `reasons`
 /// maps the number of an entry to the stable name of its reason.
 pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
     let numbers: Vec<u64> = entries.iter().map(|(op, _)| op.0).collect();
@@ -810,14 +810,14 @@ pub(crate) fn partial_error(
     }
 }
 
-/// `E_IO` for an undo or redo that the journal cannot record: the journal did
+/// `E_IO` for an undo or redo that the log cannot record: the log did
 /// not start, or it assigned no entry to the restoring operation.
 pub(crate) fn unrecorded_error() -> Error {
     Error::new(
         ErrorCode::Io,
         "the trash is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
     )
-    .with_problem("journal_unavailable")
+    .with_problem("log_unavailable")
 }
 
 /// `E_ROLLBACK_FAILED` listing the items that were not restored.

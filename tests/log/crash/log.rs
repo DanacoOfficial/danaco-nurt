@@ -3,20 +3,20 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/crash/log.rs
-// Responsibility:   Crash corpus of the journal transaction protocol.
+// Responsibility:   Crash corpus of the log transaction protocol.
 // Dependencies:     nurt_contracts, nurt_crashfs, nurt_fs, nurt_trash
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Crash corpus of the journal transaction protocol.
+//! Crash corpus of the log transaction protocol.
 //!
 //! Each case performs one operation through `Log::begin`, `apply_ops` and
 //! `MutationTx::commit` on a `CrashFs` volume, with the seeded failpoint
-//! registry attached to the journal and to the file system. A crash at any
+//! registry attached to the log and to the file system. A crash at any
 //! protocol point or file system call must leave the previous content of
-//! every target on the volume, in the tree or in the journal. Recovery runs
-//! through `LogStore::recover` in a new journal instance on the image
+//! every target on the volume, in the tree or in the log. Recovery runs
+//! through `LogStore::recover` in a new log instance on the image
 //! left by the crash, as a restarted process does; afterwards the tree is in
 //! the state before or after the operation, without staged files, and a
 //! second recovery changes nothing. An operation that returned must match
@@ -59,17 +59,17 @@ use nurt_trash::store::{Log, LogBuilder, TrashLocation, VolumeTrashes};
 use crate::corpus::assert_clean;
 use crate::support::{scope, volume_root};
 
-/// Account state directory of the journal, on the volume under test.
+/// Account state directory of the log, on the volume under test.
 pub const STATE_DIR: &str = ".nurt-state";
 /// Content written by the operations.
 pub const NEW: &[u8] = b"content written by the operation, longer than any previous one";
 
-/// Room left for journal metadata on a full volume: enough for the entry
+/// Room left for log metadata on a full volume: enough for the entry
 /// files, less than the content of `data/large`.
 pub const METADATA_ROOM: u64 = 8 * 1024;
 
 const DIR_MODE: u32 = 0o755;
-/// Permission bits of the state and journal directories, created by the
+/// Permission bits of the state and log directories, created by the
 /// volume registry before the first operation.
 const PRIVATE_MODE: u32 = 0o700;
 /// Size of `data/large`, the file preserved by copy.
@@ -119,7 +119,7 @@ pub fn absolute(path: &str) -> AbsPath {
     AbsPath::new(full).unwrap()
 }
 
-/// Journal directory of the volume under test.
+/// Log directory of the volume under test.
 pub fn trash_dir() -> AbsPath {
     absolute(DIR_NAME)
 }
@@ -184,18 +184,18 @@ impl Case {
     /// Stable name used in reports.
     pub fn name(self) -> &'static str {
         match self {
-            Self::OverwriteByExchange => "journal_overwrite_by_exchange",
-            Self::OverwriteByHardLink => "journal_overwrite_by_hard_link",
-            Self::OverwriteByClone => "journal_overwrite_by_clone",
-            Self::OverwriteByCopy => "journal_overwrite_by_copy",
-            Self::Append => "journal_append",
-            Self::RemoveFile => "journal_remove_file",
-            Self::RemoveTree => "journal_remove_tree",
-            Self::RenameOverDestination => "journal_rename_over_destination",
-            Self::CreateFile => "journal_create_file",
-            Self::CreateDirectory => "journal_create_directory",
-            Self::ChangeMode => "journal_change_mode",
-            Self::Bulk => "journal_bulk",
+            Self::OverwriteByExchange => "log_overwrite_by_exchange",
+            Self::OverwriteByHardLink => "log_overwrite_by_hard_link",
+            Self::OverwriteByClone => "log_overwrite_by_clone",
+            Self::OverwriteByCopy => "log_overwrite_by_copy",
+            Self::Append => "log_append",
+            Self::RemoveFile => "log_remove_file",
+            Self::RemoveTree => "log_remove_tree",
+            Self::RenameOverDestination => "log_rename_over_destination",
+            Self::CreateFile => "log_create_file",
+            Self::CreateDirectory => "log_create_directory",
+            Self::ChangeMode => "log_change_mode",
+            Self::Bulk => "log_bulk",
         }
     }
 
@@ -266,7 +266,7 @@ impl Case {
     }
 
     /// Changes of the tree made by the operation, independent of the
-    /// journal.
+    /// log.
     fn changes(self) -> Vec<Change> {
         let write = |path: &str, content: &[u8]| Change::Write {
             path: relative(path),
@@ -350,7 +350,7 @@ pub fn setup(fs: &dyn FsWrite) -> FsResult<()> {
     Ok(())
 }
 
-/// Expected tree before the operation, the journal and state directories
+/// Expected tree before the operation, the log and state directories
 /// excluded.
 pub fn before() -> TreeSnapshot {
     let dirs = DIRS.iter().map(|dir| Change::CreateDir {
@@ -396,7 +396,7 @@ impl Admission for KeepAdmission {
     }
 }
 
-/// Journal of the volume under test, in its root directory.
+/// Log of the volume under test, in its root directory.
 struct RootTrash;
 
 impl VolumeTrashes for RootTrash {
@@ -413,7 +413,7 @@ impl VolumeTrashes for RootTrash {
     }
 }
 
-/// Builder of the journal working on `fs`; `model` serves the reads of the
+/// Builder of the log working on `fs`; `model` serves the reads of the
 /// retention limits.
 pub fn log_builder(
     fs: Arc<dyn FsWrite>,
@@ -433,7 +433,7 @@ pub fn log_builder(
     .overwrite(strategy)
 }
 
-/// Journal working on `fs`; `model` serves the reads of the retention
+/// Log working on `fs`; `model` serves the reads of the retention
 /// limits.
 pub fn log(
     fs: Arc<dyn FsWrite>,
@@ -541,7 +541,7 @@ pub fn perform(log: &Log, case: Case) -> Performed {
 }
 
 /// Whether the previous content of every target of `case` is still on the
-/// volume, wherever the journal or the cascade of preservation paths put it.
+/// volume, wherever the log or the cascade of preservation paths put it.
 ///
 /// # Errors
 ///
@@ -571,7 +571,7 @@ fn check_appended_prefix(case: Case, fs: &dyn Fs) -> Result<(), Violation> {
     }
 }
 
-/// Oracle of the journal cases.
+/// Oracle of the log cases.
 ///
 /// Previous content is required on the volume unless the result reports an
 /// irreversible target. A returned operation must leave the tree in the state
@@ -618,7 +618,7 @@ pub fn check(case: Case, fs: &dyn Fs, phase: Phase, outcome: OpOutcome) -> Resul
     check_complete(&tree, &before(), &case.after(), expected).map(|_| ())
 }
 
-/// Journal case as a crash scenario.
+/// Log case as a crash scenario.
 #[derive(Clone, Copy, Debug)]
 pub struct LogCase(pub Case);
 
@@ -758,7 +758,7 @@ fn log_crash_at_random_points_on_every_profile_keeps_previous_content() {
 }
 
 #[test]
-#[ignore = "long crash corpus; run: cargo test -p nurt-crashfs --release --test crash -- --ignored journal_crash_corpus_long"]
+#[ignore = "long crash corpus; run: cargo test -p nurt-crashfs --release --test crash -- --ignored log_crash_corpus_long"]
 fn log_crash_corpus_long_random_points() {
     let harness = Harness::new(CrashProfile::PosixWorstCase);
     let per_case = LONG_POINTS.div_ceil(Case::ALL.len() as u64);

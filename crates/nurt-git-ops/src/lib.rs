@@ -14,7 +14,7 @@
 //! The crate implements `switch`, `restore`, `reset`, `merge`, `rebase`,
 //! `stash`, `pull` and `push` in Rust on top of `gix`, without running an
 //! external program. Every change of a working tree file goes through a
-//! journal mutation transaction, so the exact previous content is preserved
+//! log mutation transaction, so the exact previous content is preserved
 //! and each operation can be undone individually.
 
 #![deny(missing_docs)]

@@ -13,7 +13,7 @@
 //! effect.
 //!
 //! The executor hands an effect stage a [`GuardTx`] instead of the bare
-//! transaction of the journal. The guard does two things before the stage
+//! transaction of the log. The guard does two things before the stage
 //! changes anything:
 //!
 //! 1. It checks every target the stage declares with
@@ -28,7 +28,7 @@
 //!
 //! The comparison with the planned state happens twice: in the check before
 //! the first change, which reports it together with the other problems, and
-//! again by the journal at the moment of the change, atomically with it.
+//! again by the log at the moment of the change, atomically with it.
 
 use std::collections::{HashMap, HashSet};
 

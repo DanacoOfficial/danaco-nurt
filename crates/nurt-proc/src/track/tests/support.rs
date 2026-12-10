@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-proc::track::tests::support
-// Responsibility:   Test doubles: a file system over a real directory, a virtual clock, a host and a journal transaction that keeps byte copies in memory.
+// Responsibility:   Test doubles: a file system over a real directory, a virtual clock, a host and a log transaction that keeps byte copies in memory.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles: a file system over a real directory, a virtual clock, a
-//! host and a journal transaction that keeps byte copies in memory and can
+//! host and a log transaction that keeps byte copies in memory and can
 //! undo the recorded changes.
 
 use std::ffi::OsString;
@@ -271,7 +271,7 @@ pub(super) fn context(config: Config) -> (ExecCtx, Arc<VirtualClock>) {
     context_with(config, None, None)
 }
 
-/// Context with a journal store and the session of the request.
+/// Context with a log store and the session of the request.
 pub(super) fn context_with(
     config: Config,
     log: Option<Arc<dyn LogStore>>,
@@ -304,7 +304,7 @@ pub(super) fn context_with(
     (builder.build(), clock)
 }
 
-/// Journal transaction that keeps declared files as byte copies.
+/// Log transaction that keeps declared files as byte copies.
 pub(super) struct RecordingTx {
     /// Strategy reported for kept files.
     pub(super) mode: PreserveMode,
@@ -355,7 +355,7 @@ impl RecordingTx {
         }
     }
 
-    /// Reverts the reported changes as the journal does on undo: created
+    /// Reverts the reported changes as the log does on undo: created
     /// entries are removed and declared targets get their kept content back.
     pub(super) fn undo(&self) {
         for change in self.observed.iter().rev() {
@@ -512,7 +512,7 @@ impl Harness {
         Self::with_log(config, None, None)
     }
 
-    /// Harness with a journal store and the session of the request.
+    /// Harness with a log store and the session of the request.
     pub(super) fn with_log(
         config: Config,
         log: Option<Arc<dyn LogStore>>,

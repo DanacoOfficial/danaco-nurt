@@ -12,7 +12,7 @@
 //! Tests of the `git.pull` stage against repositories in temporary
 //! directories: a transfer engine that plans reference updates of objects
 //! already in the repository, the merge engine of the crate, and a
-//! recording journal that undoes each pull byte for byte.
+//! recording log that undoes each pull byte for byte.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -286,7 +286,7 @@ impl Scenario {
     }
 
     /// Working tree and repository directory without the object store,
-    /// whose additions are exempt from the journal.
+    /// whose additions are exempt from the log.
     fn state(&self) -> BTreeMap<PathBuf, Snapshot> {
         tree_state(self.fixture.root())
             .into_iter()
@@ -672,7 +672,7 @@ fn refuses_a_rebase_with_uncommitted_changes_before_the_transfer() {
     assert!(!error.effect_applied);
 }
 
-#[allow(clippy::disallowed_methods)] // fixture setup writes the index outside the journal
+#[allow(clippy::disallowed_methods)] // fixture setup writes the index outside the log
 fn stage_tree(scenario: &Scenario, tree: gix::Id<'_>) {
     let mut index = scenario.fixture.repo.index_from_tree(&tree).unwrap();
     index.write(Default::default(), Default::default()).unwrap();

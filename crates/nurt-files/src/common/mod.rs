@@ -28,7 +28,7 @@
 //! effect stage observes every target in the plan step
 //! ([`etag::observe`]), declares it with the observed state as its
 //! expectation ([`etag::Observed::expectation`]) and applies its change
-//! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the journal
+//! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the log
 //! checks the expectation atomically with the change.
 
 pub mod access;

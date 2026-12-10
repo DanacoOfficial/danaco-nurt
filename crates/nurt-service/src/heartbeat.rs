@@ -14,7 +14,7 @@
 //! The service replaces `service.hb` every `space.heartbeat_ms` (never less
 //! often than once per second). Readers decide whether the service is alive
 //! from the age of `beat` and the existence of `pid`; together with a `ping`
-//! on the control channel this is the liveness rule of the journal.
+//! on the control channel this is the liveness rule of the log.
 //!
 //! The file is one JSON object:
 //!

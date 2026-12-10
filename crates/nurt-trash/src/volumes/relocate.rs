@@ -31,10 +31,10 @@ use nurt_contracts::fs::{AbsPath, Follow, FsErrorKind, FsResult, FsWrite, Rename
 use super::maintenance_scope;
 use crate::layout::{self, TrashLayout};
 
-/// Longest wait for the maintenance lock of a journal directory.
+/// Longest wait for the maintenance lock of a log directory.
 const LOCK_WAIT: Duration = Duration::from_millis(500);
 
-/// Files of a journal directory that hold no entry and are recreated in the
+/// Files of a log directory that hold no entry and are recreated in the
 /// new directory.
 const DISPOSABLE: [&str; 7] = [
     layout::VERSION_FILE,
@@ -46,8 +46,8 @@ const DISPOSABLE: [&str; 7] = [
     ".nosync",
 ];
 
-/// Moves the entries of the journal directory `from` into `to`, which
-/// already has the layout of a journal directory. The result tells whether
+/// Moves the entries of the log directory `from` into `to`, which
+/// already has the layout of a log directory. The result tells whether
 /// the move ran: `false` when a transaction of `from` is open or its lock is
 /// held, and the caller keeps using `from`. The call fails with the error of
 /// the file system for another reason than a busy or refused entry.
@@ -118,7 +118,7 @@ fn rename_kept(fs: &dyn FsWrite, scope: &TxScope, from: &AbsPath, to: &AbsPath) 
     }
 }
 
-/// Removes what is left of the old journal directory: the lock files, the
+/// Removes what is left of the old log directory: the lock files, the
 /// files recreated in the new directory and the empty directories of its
 /// layout. Whatever cannot be removed, such as an entry that stayed, keeps
 /// the directory and its path in place.
@@ -196,7 +196,7 @@ mod tests {
         purgeable_system: None,
     };
 
-    /// Volume `/data` with the trash `.nurt/nurt.trash` chosen as the journal
+    /// Volume `/data` with the trash `.nurt/nurt.trash` chosen as the log
     /// chooses it and the prepared system trash `/data/.nurt.trash/1000`; the
     /// result holds the file system, the old trash and the system trash.
     fn trashes() -> (TestFs, AbsPath, AbsPath) {

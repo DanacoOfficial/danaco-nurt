@@ -11,7 +11,7 @@
 
 //! Chains, `try`, cleanups, `return`, `exit`, `import`, `with` and numeric
 //! loops run end to end: the language front end, the planner, the executor
-//! and the journal, over a real directory.
+//! and the log, over a real directory.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
@@ -28,7 +28,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
-/// directory outside the project nor left without a journal, whatever the
+/// directory outside the project nor left without a log, whatever the
 /// place of the target directory of the build and the free space of its
 /// volume.
 fn engine(state: &Path, project: &Path) -> Engine {

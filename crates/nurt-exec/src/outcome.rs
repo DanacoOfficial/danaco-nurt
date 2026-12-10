@@ -325,8 +325,8 @@ impl ResultData {
 pub struct ChangeFacts {
     /// The change as listed in the report.
     pub change: Change,
-    /// Kind of the entry concerned, from the journal; `None` when the
-    /// journal did not report the target (preview, targets outside the file
+    /// Kind of the entry concerned, from the log; `None` when the
+    /// log did not report the target (preview, targets outside the file
     /// system).
     pub entry: Option<FileKind>,
     /// The change replaced an existing entry: a target declared as a
@@ -352,7 +352,7 @@ pub struct EffectReport {
     pub changes: Vec<ChangeFacts>,
     /// Unusual effects reported by the effect stage.
     pub notable: Vec<NotableEntry>,
-    /// Irreversible effects reported by the effect stage, the journal and
+    /// Irreversible effects reported by the effect stage, the log and
     /// the rollback.
     pub irreversible: Vec<IrreversibleEntry>,
     /// Records shown by a preview for effects without file targets.
@@ -361,7 +361,7 @@ pub struct EffectReport {
     pub bulk: bool,
     /// The effect continues in the background.
     pub detached: bool,
-    /// Handle of the committed journal operation.
+    /// Handle of the committed log operation.
     pub handle: Option<OpHandle>,
     /// Result of the rollback after a failed verification.
     pub rollback: Option<UndoOutcome>,

@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::account_tests
-// Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account journal.
+// Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account log.
 // Dependencies:     nurt_contracts, nurt_fs, store, tx, undo
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Write, undo and redo of an entry through the descriptor mode of the file
-//! system of an account journal (`AccountFs::with_descriptors`).
+//! system of an account log (`AccountFs::with_descriptors`).
 //!
-//! The elevated process keeps the journal of an ordinary account through
-//! this file system. The tests run the whole cycle of a real journal over it:
+//! The elevated process keeps the log of an ordinary account through
+//! this file system. The tests run the whole cycle of a real log over it:
 //! a write of a file with permissions and an extended attribute, `undo` and
 //! `redo`. The account is the user that runs the tests, so the cycle needs no
 //! administrator and runs the same calls as for another account; only the
@@ -120,7 +120,7 @@ fn mark(path: &AbsPath, mode: u32, value: &[u8]) -> bool {
 }
 
 /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
-#[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+#[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
 fn log_scope() -> nurt_contracts::fs::TxScope {
     nurt_contracts::fs::TxScope::new_for_log(
         nurt_contracts::log::OpId(1),
@@ -168,7 +168,7 @@ fn redo_entry(ctx: &LogCtx, undone: OpId) {
 /// metadata alone with its undo and redo, checking the content, the mode and
 /// the attribute after each step. The attribute is checked when `attributes`
 /// holds: the file system under the targets outside the account is the test
-/// double of the journal tests, which keeps none.
+/// double of the log tests, which keeps none.
 fn cycle(relative: &str, attributes: bool) -> bool {
     let fixture = Fixture::new();
     let ctx = account_ctx(&fixture);

@@ -172,7 +172,7 @@ fi
 expect B10 "$nurt_target absent absent" "$pwsh_target $package $coreclr" "pwsh is nurt, no package, no CoreCLR"
 
 # B11: undo of a change made by a script. The file lies in the work directory
-# of the project (see acceptance_begin), not in /tmp: the journal does not
+# of the project (see acceptance_begin), not in /tmp: the log does not
 # cover /tmp, a tmpfs on Debian 13.
 target="$work/x.txt"
 printf 'keep me\n' > "$target"

@@ -67,7 +67,7 @@ const ACL_NAMED_USER: u32 = 12_345;
 
 #[expect(
     clippy::disallowed_methods,
-    reason = "the tests act as the journal that owns the transaction"
+    reason = "the tests act as the log that owns the transaction"
 )]
 fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
@@ -1992,7 +1992,7 @@ const OLD_MODIFIED_NS: i64 = 1_620_259_200_000_000_000;
 /// One hour in nanoseconds.
 const HOUR_NS: i64 = 3_600_000_000_000;
 
-/// Replaces `target` by a staged file with new content, as the journal does:
+/// Replaces `target` by a staged file with new content, as the log does:
 /// the content is written, the metadata of `previous` is transferred through
 /// the handle (completely when `full`, prepared for a content change
 /// otherwise) and the staged file is renamed over the target.

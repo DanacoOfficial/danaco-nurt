@@ -1022,7 +1022,7 @@ impl Instant {
 
     /// Instant of a wall-clock time, saturated to the supported range
     /// (about 1677 to 2262), so that every component converts the time of
-    /// the journal in the same way.
+    /// the log in the same way.
     ///
     /// ```
     /// use nurt_contracts::env::WallTime;

@@ -29,7 +29,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `dir`, which is declared as the project, with a reserve of
 /// 1 MiB, so that a write there is neither a write in the home directory
-/// outside the project nor left without a journal, wherever the temporary
+/// outside the project nor left without a log, wherever the temporary
 /// directory of the host is and whatever the free space of its volume.
 fn engine(dir: &Path, overrides: &str) -> Engine {
     let root = real(dir);

@@ -11,7 +11,7 @@
 
 //! Volume eligibility rules.
 //!
-//! The journal is kept by default on local fixed volumes and on overlay
+//! The log is kept by default on local fixed volumes and on overlay
 //! volumes. Network, removable and memory-backed volumes and file systems
 //! without durable metadata are excluded unless configuration enables them.
 
@@ -71,20 +71,20 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
     }
 }
 
-/// Whether the journal is kept on a volume, and why not.
+/// Whether the log is kept on a volume, and why not.
 ///
 /// Rules, in order:
 ///
 /// 1. `nurt-trash.volume."<mount point>".enabled` decides when set, in both
 ///    directions; an explicitly enabled volume is eligible whatever its class.
-/// 2. `nurt-trash.enabled = false` disables the journal ([`InactiveReason::Disabled`]).
+/// 2. `nurt-trash.enabled = false` disables the log ([`InactiveReason::Disabled`]).
 /// 3. A read-only volume has no writable anchor ([`InactiveReason::NoAnchor`]).
 /// 4. Network volumes need `nurt-trash.volumes.network`, removable volumes need
 ///    `nurt-trash.volumes.removable`; memory-backed volumes are excluded.
 /// 5. A file system without durable metadata (FAT, exFAT, some network
 ///    shares) is excluded ([`InactiveReason::NotDurable`]).
 ///
-/// Overlay volumes are eligible: the journal directory lives in the upper
+/// Overlay volumes are eligible: the log directory lives in the upper
 /// layer and entries of the lower layer are preserved by copy.
 ///
 /// # Examples

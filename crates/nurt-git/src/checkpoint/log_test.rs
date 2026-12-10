@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::checkpoint::test_log
-// Responsibility:   Repositories and a checked journal for the tests of the checkpoint and working tree commands.
+// Responsibility:   Repositories and a checked log for the tests of the checkpoint and working tree commands.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Repositories and a checked journal for the tests of the checkpoint and
+//! Repositories and a checked log for the tests of the checkpoint and
 //! working tree commands.
 //!
-//! [`RecordingLog`] wraps the journal of [`crate::apply::testjournal`] and compares
+//! [`RecordingLog`] wraps the log of [`crate::apply::testlog`] and compares
 //! the directory of the fixture before and after every committed
 //! transaction: a change outside the declared targets, including the
 //! destinations of renames, panics. Additions to the object database are
@@ -207,7 +207,7 @@ fn checked_state(base: &Path) -> BTreeMap<PathBuf, TreeEntry> {
         .collect()
 }
 
-/// Paths declared by a transaction, shared with the journal that checks them.
+/// Paths declared by a transaction, shared with the log that checks them.
 type Declared = Arc<Mutex<Vec<PathBuf>>>;
 
 struct Watch {
@@ -216,7 +216,7 @@ struct Watch {
     declared: Declared,
 }
 
-/// Journal that panics when a transaction changes an undeclared entry.
+/// Log that panics when a transaction changes an undeclared entry.
 #[derive(Default)]
 pub(crate) struct RecordingLog {
     inner: apply::testlog::RecordingLog,

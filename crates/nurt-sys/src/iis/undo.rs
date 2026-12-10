@@ -13,7 +13,7 @@
 //!
 //! | Command | Recorded target | Undo |
 //! |---|---|---|
-//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | `iis:<kind>:<name>` with the state before and after | none: the journal restores `applicationHost.config` |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app` | `iis:<kind>:<name>` with the state before and after | none: the log restores `applicationHost.config` |
 //! | `iis.state` `start`, `stop` | `iis:site:<name>` or `iis:pool:<name>` from `started` to `stopped` or back | `iis.state` with the opposite action |
 //! | `iis.state` `recycle` | `iis:pool:<name>` from `started` to `recycled` | irreversible |
 
@@ -37,7 +37,7 @@ pub fn handles(kind: &str) -> bool {
 }
 
 /// Programs that undo `kind`, or `None` when `kind` is not handled here. An
-/// empty list of programs means that the journal restores the file.
+/// empty list of programs means that the log restores the file.
 #[must_use]
 pub fn derive(kind: &str, changes: &[Change]) -> Option<Undo> {
     if !handles(kind) {

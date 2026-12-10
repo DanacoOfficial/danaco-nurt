@@ -78,7 +78,7 @@ use attributes::*;
 pub const RESTORABLE_ATTRIBUTES: u32 =
     READONLY | HIDDEN | SYSTEM | ARCHIVE | TEMPORARY | OFFLINE | NOT_CONTENT_INDEXED;
 
-/// Attributes set on the journal directory.
+/// Attributes set on the log directory.
 pub const TRASH_DIRECTORY_ATTRIBUTES: u32 = HIDDEN | SYSTEM | NOT_CONTENT_INDEXED;
 
 /// `FILETIME` ticks between 1601-01-01 and 1970-01-01.

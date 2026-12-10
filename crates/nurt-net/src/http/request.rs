@@ -17,7 +17,7 @@
 //! parts of a page are selected with `section`, `find` and `query`.
 //! Statuses of 400 and above are data in `response.status`. Methods other
 //! than `get`, `head` and `options` change the remote side and are marked
-//! irreversible; a body written with `save` goes through the journal.
+//! irreversible; a body written with `save` goes through the log.
 //!
 //! The console applies no network rules: every address, including private
 //! and loopback addresses, is contacted. The static check reports the

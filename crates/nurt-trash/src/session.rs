@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::session
-// Responsibility:   Marks of a session and the net changes of its files, computed from the journal entries.
+// Responsibility:   Marks of a session and the net changes of its files, computed from the log entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -11,7 +11,7 @@
 
 //! Marks of a session and the net changes of its files.
 //!
-//! A mark names a point of the journal of a session: the newest operation
+//! A mark names a point of the log of a session: the newest operation
 //! number at the time the mark was set. The operations with a greater number
 //! form the task that the mark opens. Marks are kept in one small file per
 //! session in the state directory (`session-marks/<hash>.json`); they take no
@@ -24,7 +24,7 @@
 //! what happened in between does not matter, so a file that was changed and
 //! changed back is not listed. A file that was moved is listed once, with its
 //! source. A file whose current state differs from the one the last entry of
-//! the session left was changed outside the journal and is marked `external`.
+//! the session left was changed outside the log and is marked `external`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -250,7 +250,7 @@ struct Track {
     last: AfterState,
 }
 
-/// Content of a file as the journal can give it.
+/// Content of a file as the log can give it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Content {
     /// The file did not exist.
@@ -498,7 +498,7 @@ fn left_by_session(last: &AfterState, now: &Observed) -> bool {
     }
 }
 
-/// Whether the journal keeps the previous content of a file in a form that
+/// Whether the log keeps the previous content of a file in a form that
 /// can be read back for the given mode of preservation.
 fn mode_keeps_content(mode: PreserveMode) -> bool {
     matches!(
@@ -735,7 +735,7 @@ fn summarize(
             continue;
         };
         if let Some((net, current)) = nets.get_mut(destination) {
-            // A move keeps the content in place, so the journal holds no copy
+            // A move keeps the content in place, so the log holds no copy
             // of it; when nothing touched the file after the move, its
             // content now is its content before.
             let moved_only = net.ops.len() == 1 && !net.external;

@@ -90,7 +90,7 @@ impl Fixture {
     }
 
     /// Writes `index` to its file.
-    // Test repositories are prepared outside a journal transaction.
+    // Test repositories are prepared outside a log transaction.
     #[allow(clippy::disallowed_methods)]
     pub(crate) fn save_index(&self, index: &mut gix::index::File) {
         index

@@ -11,19 +11,19 @@
 
 //! Inverse operations of changes outside the file system.
 //!
-//! Packages and services are not files, so the journal keeps no content to
+//! Packages and services are not files, so the log keeps no content to
 //! restore. The report of such a change records the state before and after
 //! (`before` and `after` of every change); from it the engine derives the
 //! programs that restore the state and keeps them, with the number of the
-//! journal entry, in the file `inverse-operations.jsonl` of its state
+//! log entry, in the file `inverse-operations.jsonl` of its state
 //! directory. `undo` of the entry runs the programs through the same engine,
 //! so an elevated entry is undone by the elevated process that wrote it.
 //! A change that also edited or removed files (`sysctl.set` with `persistent`,
 //! `mount` with `persistent`, `accounts.remove` with its home directory) has
-//! its files kept by the journal: after the programs, `undo` of the entry
+//! its files kept by the log: after the programs, `undo` of the entry
 //! gives the files back, and the entries the programs wrote carry the entry of
 //! that `undo` as their companion, so that `redo` restores states and files.
-//! `undo` without a number runs them for the entry that the journal chooses.
+//! `undo` without a number runs them for the entry that the log chooses.
 //! An entry that the programs wrote is itself an undo: it is undone only by
 //! its number.
 //!
@@ -38,7 +38,7 @@
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
 //! | `defender.exclusion` | the state of the exclusion before and after | the program of `nurt_sys::defender::undo::derive`; `defender.scan` and `defender.update` are irreversible |
 //! | `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` | states before and after of the machine, the checkpoint or the disk | the program of `nurt_sys::hyperv::undo::derive`; `vm.remove`, a reset, the application and the removal of a checkpoint are irreversible |
-//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the journal, which restores the file; a recycle is irreversible |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the log, which restores the file; a recycle is irreversible |
 //! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
 use std::fs::OpenOptions;
@@ -145,10 +145,10 @@ pub const INVERSE_FILE: &str = "inverse-operations.jsonl";
 const PACKAGE_PREFIX: &str = "package:";
 const SERVICE_PREFIX: &str = "service:";
 
-/// The programs that undo one journal entry.
+/// The programs that undo one log entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InverseOperation {
-    /// Number of the journal entry.
+    /// Number of the log entry.
     pub op: u64,
     /// Kind of the operation that is undone.
     pub kind: String,
@@ -165,7 +165,7 @@ pub struct InverseOperation {
     /// makes this entry an undo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restores: Option<u64>,
-    /// Number of the journal entry that holds the files which the change
+    /// Number of the log entry that holds the files which the change
     /// edited or removed (`/etc/fstab`, the home directory of an account).
     /// The programs restore the states; `undo` of this entry gives the files
     /// back, and the entries that the programs write take the entry that this
@@ -340,7 +340,7 @@ fn derive_hyperv(report: &Report) -> Derived {
 }
 
 /// Inverse of an IIS command: the program of `iis.state`; a change of the
-/// configuration is undone by the journal, which restores the file.
+/// configuration is undone by the log, which restores the file.
 fn derive_iis(report: &Report) -> Derived {
     match iis::derive(&report.kind, &report.changes) {
         Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
@@ -351,7 +351,7 @@ fn derive_iis(report: &Report) -> Derived {
     }
 }
 
-/// Whether the change edited, created or removed a file, which the journal
+/// Whether the change edited, created or removed a file, which the log
 /// keeps and the programs of the inverse do not restore.
 fn edited_files(report: &Report) -> bool {
     report
@@ -506,7 +506,7 @@ impl InverseLog {
 
 impl Engine {
     /// Keeps the programs that undo a committed change outside the file
-    /// system, and removes from the report the reasons that the journal gave
+    /// system, and removes from the report the reasons that the log gave
     /// for the entry being irreversible.
     pub(crate) fn keep_inverse(&self, report: &mut Report) {
         let (Some(log), Some(op)) = (&self.inner.inverses, report.op) else {
@@ -553,9 +553,9 @@ impl Engine {
     /// program, when the engine kept them; the response is that of the last
     /// program, or of the first that failed.
     ///
-    /// An `undo` without a number names the entry that the journal chooses.
-    /// It leaves to the journal an entry that inverse programs wrote, as the
-    /// journal skips its own undo entries, and an elevated entry, which is
+    /// An `undo` without a number names the entry that the log chooses.
+    /// It leaves to the log an entry that inverse programs wrote, as the
+    /// log skips its own undo entries, and an elevated entry, which is
     /// undone by its number.
     pub(crate) fn undo_by_inverse(
         &self,
@@ -614,7 +614,7 @@ impl Engine {
         let Some(companion) = companion else {
             return last;
         };
-        // The files that the change edited or removed are kept by the journal,
+        // The files that the change edited or removed are kept by the log,
         // not by the programs: the same undo gives them back.
         let response = run(format!("undo {companion}"));
         if !succeeded(&response) {
@@ -652,7 +652,7 @@ fn mark_restoring(log: &InverseLog, response: &Response, op: u64) {
     }
 }
 
-/// Gives the last entry that the inverse programs wrote the journal entry of
+/// Gives the last entry that the inverse programs wrote the log entry of
 /// the undo of the files as its companion, so that undoing it brings them
 /// back again.
 fn carry_companion(log: &InverseLog, last: Option<&Response>, restored: &Response) {

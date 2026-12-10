@@ -12,7 +12,7 @@
 //! Background service of Danaco Nurt.
 //!
 //! The service process ([`run`]) hosts modules such as the schedule module
-//! ([`ScheduleService`]) and the free space module of the journal. It holds
+//! ([`ScheduleService`]) and the free space module of the log. It holds
 //! the single-instance lock `service.lock`, writes the heartbeat
 //! `service.hb` and answers on a control channel: the Unix socket
 //! `service.sock` in the state directory or, on Windows, a named pipe of the

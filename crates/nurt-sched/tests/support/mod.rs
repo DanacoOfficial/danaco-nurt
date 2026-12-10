@@ -10,7 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test doubles shared by the integration tests: a virtual clock, a host, a
-//! journal transaction that applies changes to a temporary directory and
+//! log transaction that applies changes to a temporary directory and
 //! can undo them, a pipeline runner, a run context factory, an event
 //! recorder and a service link to an in-process schedule module.
 
@@ -169,7 +169,7 @@ impl Host for TestHost {
     }
 }
 
-/// Journal transaction that applies changes to the file system and keeps
+/// Log transaction that applies changes to the file system and keeps
 /// the previous content of every target for [`TestTx::undo`].
 #[derive(Default)]
 pub struct TestTx {

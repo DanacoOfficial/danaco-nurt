@@ -78,7 +78,7 @@ pub(super) struct State {
     pub(super) denied: u64,
     /// Kept previous content.
     pub(super) preimage: Preimage,
-    /// Journal operation of the transaction that kept the content.
+    /// Log operation of the transaction that kept the content.
     pub(super) op: Option<u64>,
     /// Bounds of the scan after the run.
     pub(super) limits: ScanLimits,
@@ -88,7 +88,7 @@ pub(super) struct State {
     pub(super) foreign: u64,
     /// Why automatic detection was skipped, for the `detection_scope` note.
     pub(super) skipped: Option<String>,
-    /// Newest journal entry when the run started; `None` when the journal
+    /// Newest log entry when the run started; `None` when the log
     /// could not be read, so that no change is attributed to other sessions.
     pub(super) log_mark: Option<Option<OpId>>,
 }

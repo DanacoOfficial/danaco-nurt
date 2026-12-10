@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-log
-// Responsibility:   Command log of Danaco Nurt: sequence file, index of the operations and errors of the journal files.
+// Responsibility:   Command log of Danaco Nurt: sequence file, index of the operations and errors of the log files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
@@ -11,7 +11,7 @@
 
 //! Command log of Danaco Nurt.
 //!
-//! The journal has two parts: the command log (`nurt.log`) and the trash
+//! The log has two parts: the command log (`nurt.log`) and the trash
 //! (`nurt.trash`, crate `nurt-trash`). This crate holds the formats of the
 //! command log: the sequence file with the last assigned operation number
 //! ([`sequence`]) and the index of the operations of the account, one line per

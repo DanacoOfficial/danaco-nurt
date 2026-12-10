@@ -773,7 +773,7 @@ impl FsWrite for LinuxFs {
             return dirs.iter().try_for_each(|dir| self.sync_dir(scope, dir));
         }
         // One flush per file system replaces one flush per file and per
-        // directory. `syncfs` writes every dirty page and commits the journal
+        // directory. `syncfs` writes every dirty page and commits the log
         // of the whole file system, which includes everything the individual
         // flushes would make durable, and reports write-back errors of any of
         // the files since Linux 5.8. Entries are grouped by device through

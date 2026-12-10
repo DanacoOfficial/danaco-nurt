@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs::account
-// Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
+// Responsibility:   File system of a process that runs with elevated rights and keeps the log of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
-//! journal of an ordinary account (Unix systems).
+//! log of an ordinary account (Unix systems).
 //!
 //! The elevated process changes targets with the rights of the administrator
-//! and writes the journal of the account that asked for the change. The
-//! journal belongs to the account: every file and directory below it must be
+//! and writes the log of the account that asked for the change. The
+//! log belongs to the account: every file and directory below it must be
 //! created with the user and the group of the account, and the elevated
 //! process must not follow a link that the account placed there with more
 //! rights than the account has. Windows needs none of this: the backend `self`
@@ -23,7 +23,7 @@
 //! [`AccountFs`] works in one of two modes.
 //!
 //! - **File system identity** (Linux, the default there). A call that concerns
-//!   a path of the account (the directories of the journal `.nurt`,
+//!   a path of the account (the directories of the log `.nurt`,
 //!   `.nurt.trash`, `nurt.log` and `nurt.trash`, and the
 //!   state directory of the account) runs with the file system user and group
 //!   (`fsuid`, `fsgid`) of the calling thread set to the account, so the
@@ -41,14 +41,14 @@
 //!   (`openat` with `O_NOFOLLOW`), examined (`fstatat` with
 //!   `AT_SYMLINK_NOFOLLOW`), listed, renamed (`renameat`), linked (`linkat`) or
 //!   removed (`unlinkat`) relative to the descriptor of its checked directory,
-//!   so a directory of the journal that the account swaps for a link after the
+//!   so a directory of the log that the account swaps for a link after the
 //!   check cannot redirect the call. A call that has no form of this kind
 //!   (`replace_with_backup`, `clone_file` between two paths of the account,
 //!   the alternate streams, a change of the metadata of a link or a special
 //!   file) is refused with [`FsErrorKind::Unsupported`] on a path of the
-//!   account; the call never falls back to a path. The journal copes with
+//!   account; the call never falls back to a path. The log copes with
 //!   every refusal: it copies the bytes when a clone is refused, and no
-//!   volume of Unix reports `replace_with_backup`, so the journal never asks
+//!   volume of Unix reports `replace_with_backup`, so the log never asks
 //!   for it. `set_meta` and `restore_meta` of a file or a directory run on the
 //!   descriptor of the entry (`fchown`, `fchmod`, `futimens`, `fsetxattr`),
 //!   and `create_node` makes the node with `mknodat` relative to the
@@ -57,12 +57,12 @@
 //!   The extended metadata of an entry carries its extended attributes and the
 //!   target of a link; flags and ACL are not read.
 //!
-//! In both modes a copy from a target into the journal reads the target with
+//! In both modes a copy from a target into the log reads the target with
 //! the rights of the process and writes the copy as the account, block by
-//! block. Operations that would leave a file of the target in the journal under
+//! block. Operations that would leave a file of the target in the log under
 //! its old owner (hard link, clone) are not offered. A rename between a path
 //! of the account and any other path ends with the error of a rename across
-//! devices, as it would between two volumes, so that the journal copies the
+//! devices, as it would between two volumes, so that the log copies the
 //! content instead of moving it.
 
 use std::ffi::OsStr;
@@ -188,7 +188,7 @@ pub fn hand_over_state(identity: &AccountIdentity) -> std::io::Result<u64> {
     account_secure::hand_over_tree(&owner, &state)
 }
 
-/// Whether `path` lies in the state directory of the account or in a journal
+/// Whether `path` lies in the state directory of the account or in a log
 /// directory.
 fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
     path.starts_with(&identity.state_dir)
@@ -206,18 +206,18 @@ fn kept_by_administrator(info: &std::fs::Metadata) -> bool {
     info.is_dir() && info.uid() == 0 && info.mode() & 0o022 == 0
 }
 
-/// Whether the elevated process may create the journal directory of the
+/// Whether the elevated process may create the log directory of the
 /// account in `dir`: the mount point of a volume, a directory of the
 /// administrator and not a link.
 ///
 /// The mount point of a system volume is such a directory. The account
-/// cannot create its journal there, so a change that the account asked the
+/// cannot create its log there, so a change that the account asked the
 /// administrator to make on that volume would otherwise leave no entry to
 /// undo. A directory that other users can write (`/tmp`) is not accepted,
 /// because its entries can be swapped by them, and a directory below the
-/// mount point (`/etc`) is not accepted, because a journal directory there
+/// mount point (`/etc`) is not accepted, because a log directory there
 /// would be a foreign entry of a system directory. A volume whose mount
-/// point holds the journal of another account keeps the content of its
+/// point holds the log of another account keeps the content of its
 /// targets through the cascade of preservation instead.
 fn administrator_dir(dir: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -241,7 +241,7 @@ enum Mode {
     Descriptors,
 }
 
-/// The file system of the elevated process with the journal of an account.
+/// The file system of the elevated process with the log of an account.
 pub struct AccountFs {
     inner: Arc<dyn FsWrite>,
     identity: AccountIdentity,
@@ -310,7 +310,7 @@ impl AccountFs {
     /// Whether `path` is handled through descriptors.
     /// Wraps the handle of a file of the account so that metadata applied to
     /// it never gives the file to another user. A copy of a file of the
-    /// administrator that lands in the journal keeps its permission bits, times
+    /// administrator that lands in the log keeps its permission bits, times
     /// and attributes, but belongs to the account: the account reads the copy
     /// when it undoes the change, and nobody else can.
     fn kept_by_account(
@@ -357,7 +357,7 @@ impl AccountFs {
         Ok((self.secure_dir(op, parent)?, name.to_owned()))
     }
 
-    /// Whether `path` is the journal directory of the account directly below
+    /// Whether `path` is the log directory of the account directly below
     /// a directory of the administrator that is not a path of the account.
     fn log_below_administrator(&self, path: &AbsPath) -> bool {
         let Ok((parent, name)) = account_secure::split(path.as_path()) else {
@@ -371,7 +371,7 @@ impl AccountFs {
             && administrator_dir(parent)
     }
 
-    /// Creates the journal directory `path` in a directory of the
+    /// Creates the log directory `path` in a directory of the
     /// administrator with the rights of the process and gives it to the
     /// account before anything is written in it.
     ///
@@ -938,10 +938,10 @@ impl Fs for AccountFs {
         self.inner.holders(path)
     }
 
-    /// The journal is created by the account, so the directory must be
+    /// The log is created by the account, so the directory must be
     /// writable for the account, not for the administrator. A directory of
     /// the administrator outside the paths of the account is also reported
-    /// as writable: the elevated process creates the journal directory there
+    /// as writable: the elevated process creates the log directory there
     /// and gives it to the account (see [`FsWrite::create_dir`] of this type).
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         match self.mode {
@@ -964,7 +964,7 @@ impl Fs for AccountFs {
         }
     }
 
-    /// The journal and the state directory belong to the account, not to the
+    /// The log and the state directory belong to the account, not to the
     /// administrator that runs the process.
     fn log_owner(&self) -> Option<u32> {
         Some(self.identity.uid)
@@ -1001,7 +1001,7 @@ fn os_error(code: i32, op: &str, path: &Path) -> FsError {
     crate::linux::errno_error(code, crate::linux::ErrnoContext::Plain, op, Some(path))
 }
 
-/// Block size of a copy from a target into the journal.
+/// Block size of a copy from a target into the log.
 const COPY_BLOCK: usize = 256 * 1024;
 
 impl FsWrite for AccountFs {
@@ -1460,7 +1460,7 @@ mod tests {
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
     /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
-    #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+    #[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
     fn scope() -> TxScope {
         TxScope::new_for_log(
             nurt_contracts::log::OpId(1),
@@ -1503,7 +1503,7 @@ mod tests {
         assert_eq!((meta.uid(), meta.gid()), (ACCOUNT, ACCOUNT));
         assert_eq!(std::fs::metadata(log.as_path()).unwrap().uid(), ACCOUNT);
 
-        // A link that the account puts in its journal to a directory that only
+        // A link that the account puts in its log to a directory that only
         // the administrator may write is not followed with more rights.
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
@@ -1736,7 +1736,7 @@ mod tests {
     /// State directory whose `.nurt/ops` is a link to a directory
     /// outside it, as the account can leave it between the check of a chain
     /// and a call: the file system, the planted path of a file, the directory
-    /// outside and the path of the journal directory.
+    /// outside and the path of the log directory.
     fn planted_link(root: &Path) -> (AccountFs, AbsPath, PathBuf, PathBuf) {
         let state = root.join("state");
         let outside = root.join("outside");

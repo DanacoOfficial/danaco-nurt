@@ -108,7 +108,7 @@ impl EngineError {
         }
     }
 
-    /// The journal of the process cannot be assembled.
+    /// The log of the process cannot be assembled.
     #[must_use]
     pub fn log(error: &Error) -> Self {
         Self {

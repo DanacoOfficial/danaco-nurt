@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git::apply::testlog
-// Responsibility:   Journal test double that applies mutations to the real file system.
+// Responsibility:   Log test double that applies mutations to the real file system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal test double that applies mutations to the real file system.
+//! Log test double that applies mutations to the real file system.
 //!
-//! [`RecordingLog`] follows the protocol of the journal contract and
+//! [`RecordingLog`] follows the protocol of the log contract and
 //! checks its use strictly: preserving after a change, applying to an
 //! undeclared target and a mutation that does not fit the declared action
-//! panic. The rules follow the reference journal of `nurt-testkit`: a mutation
+//! panic. The rules follow the reference log of `nurt-testkit`: a mutation
 //! fits the declared action by the same table (`SetMeta` only for
 //! `attributes`), a rename needs an existing source and staged writes are
 //! switched in by `CommitStaged`. The previous state of every declared target is kept in memory, so
@@ -22,7 +22,7 @@
 //! [`tree_state`] and [`assert_declared`] a test proves that every change of
 //! a directory went through a transaction.
 
-// Test support fails loudly on setup errors and on misuse of the journal
+// Test support fails loudly on setup errors and on misuse of the log
 // protocol, so the panicking helpers are intended.
 #![allow(clippy::expect_used, clippy::panic, clippy::missing_panics_doc)]
 
@@ -156,7 +156,7 @@ fn remove_any(path: &Path) {
 
 /// State of every file, link and empty directory below `root`, keyed by
 /// relative path; the object database of a repository is skipped because
-/// its additions are exempt from the journal.
+/// its additions are exempt from the log.
 pub fn tree_state(root: &Path) -> BTreeMap<PathBuf, Snapshot> {
     let mut out = BTreeMap::new();
     collect(root, Path::new(""), &mut out);
@@ -181,7 +181,7 @@ fn collect(root: &Path, rela: &Path, out: &mut BTreeMap<PathBuf, Snapshot>) {
 }
 
 /// Asserts that every path that differs between `before` and `after` lies
-/// at or below a target declared in the last committed entry of `journal`.
+/// at or below a target declared in the last committed entry of `log`.
 ///
 /// # Panics
 ///
@@ -210,14 +210,14 @@ pub fn assert_declared(
     }
 }
 
-/// Journal test double; see the module documentation.
+/// Log test double; see the module documentation.
 #[derive(Debug, Default)]
 pub struct RecordingLog {
     entries: Mutex<Vec<Vec<(PathBuf, Snapshot)>>>,
 }
 
 impl RecordingLog {
-    /// Empty journal.
+    /// Empty log.
     pub fn new() -> Self {
         Self::default()
     }
@@ -237,9 +237,9 @@ impl RecordingLog {
     ///
     /// # Panics
     ///
-    /// When the journal lock is poisoned.
+    /// When the log lock is poisoned.
     pub fn len(&self) -> usize {
-        self.entries.lock().expect("journal lock").len()
+        self.entries.lock().expect("log lock").len()
     }
 
     /// Whether no entry was committed.
@@ -251,11 +251,11 @@ impl RecordingLog {
     ///
     /// # Panics
     ///
-    /// When the journal lock is poisoned.
+    /// When the log lock is poisoned.
     pub fn last_declared(&self) -> Vec<PathBuf> {
         self.entries
             .lock()
-            .expect("journal lock")
+            .expect("log lock")
             .last()
             .map(|entry| entry.iter().map(|(path, _)| path.clone()).collect())
             .unwrap_or_default()
@@ -271,7 +271,7 @@ impl RecordingLog {
         let entry = self
             .entries
             .lock()
-            .expect("journal lock")
+            .expect("log lock")
             .pop()
             .expect("an entry to undo");
         for (path, before) in entry.iter().rev() {
@@ -392,7 +392,7 @@ impl RecordingTx<'_> {
     }
 
     /// Whether `mutation` is allowed for a target declared with `action`, by
-    /// the table of the reference journal.
+    /// the table of the reference log.
     fn fits(action: &TargetAction, mutation: &Mutation) -> bool {
         let writes_content = matches!(
             mutation,
@@ -492,7 +492,7 @@ impl RecordingTx<'_> {
             },
             other => Err(Error::new(
                 ErrorCode::StageFailed,
-                format!("mutation {other:?} is not supported by the test journal"),
+                format!("mutation {other:?} is not supported by the test log"),
             )),
         }
     }
@@ -508,7 +508,7 @@ impl MutationTx for RecordingTx<'_> {
         let mut out = Vec::with_capacity(targets.len());
         for spec in targets {
             let TargetPath::Fs(path) = &spec.path else {
-                panic!("provider targets are not supported by the test journal");
+                panic!("provider targets are not supported by the test log");
             };
             let path = path.as_path().to_path_buf();
             Self::validate(spec, &path)?;
@@ -657,7 +657,7 @@ impl MutationTx for RecordingTx<'_> {
             self.log
                 .entries
                 .lock()
-                .expect("journal lock")
+                .expect("log lock")
                 .push(saved);
         }
         Ok(OpHandle {

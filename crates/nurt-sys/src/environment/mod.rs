@@ -23,7 +23,7 @@
 //! Persistent variables are changed by `environment.set` and
 //! `environment.unset` ([`EnvironmentChange`]): a registry value on Windows,
 //! a line of a profile file or of `/etc/environment` on Linux and of
-//! `~/.zshenv` on macOS, through the journal, so `undo` restores them.
+//! `~/.zshenv` on macOS, through the log, so `undo` restores them.
 
 mod change;
 #[cfg(any(windows, test))]

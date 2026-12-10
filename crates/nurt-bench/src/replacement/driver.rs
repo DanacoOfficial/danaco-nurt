@@ -15,7 +15,7 @@
 //! The measures call `nurt migrate FILE --format json`, which translates a
 //! script and never runs it, and `nurt check -e PROGRAM`, which binds a
 //! program and never runs it. Every call uses its own state directory, so a
-//! measure leaves no journal or cursor in the state of the user.
+//! measure leaves no log or cursor in the state of the user.
 
 use std::fs;
 use std::path::{Path, PathBuf};

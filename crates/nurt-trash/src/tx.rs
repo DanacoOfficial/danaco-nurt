@@ -17,7 +17,7 @@
 //!    transaction of markers only), under the account lock.
 //! 2. Every declared target is inspected and a preserve mode is chosen:
 //!    volume eligibility, liveness of the space service, admission with the
-//!    bytes the journal would additionally hold, and the overwrite plan.
+//!    bytes the log would additionally hold, and the overwrite plan.
 //! 3. For every volume part: the entry lock is taken, the marker
 //!    `pending/<N>` is made durable, the entry is written in `ops/<N>.tmp/`
 //!    (manifest and `STATE = prepared`), flushed and renamed to `ops/<N>/`.
@@ -42,10 +42,10 @@
 //!    changed targets in reverse order, removes staged files and writes
 //!    `STATE = undone (rolled_back)`; no new entry is created.
 //!
-//! A failure of the journal itself never fails the operation: the affected
+//! A failure of the log itself never fails the operation: the affected
 //! targets are changed without preservation and carry the irreversible
 //! reason `trash_error`. The same holds for the lack of room for the
-//! journal (`no_space_for_copy`) at every step that keeps previous content:
+//! log (`no_space_for_copy`) at every step that keeps previous content:
 //! the copy, the move into the entry and the move of a replaced destination.
 
 use std::collections::{HashMap, HashSet};
@@ -83,11 +83,11 @@ use crate::retention::expiry::{self, BudgetAdmission};
 use crate::seq;
 use crate::store::{self, Fault, LogCtx, TrashLocation};
 
-/// Permission bits of directories created inside a journal.
+/// Permission bits of directories created inside a log.
 const TRASH_DIR_MODE: u32 = 0o700;
 
 /// Attempts of one operation to take a number that another process has
-/// already claimed in a shared journal before the journal is given up.
+/// already claimed in a shared log before the log is given up.
 const MAX_NUMBER_RACES: u32 = 8;
 
 /// Workers removing the directory of an entry that could not be written.
@@ -246,7 +246,7 @@ struct Target {
     /// The previous content is kept in the manifest.
     inline: bool,
     /// Previous content kept by the cascade of preservation paths, after the
-    /// journal of the volume of the target could not keep it.
+    /// log of the volume of the target could not keep it.
     rescued: Option<rescue::Kept>,
     /// The manifest of the entry names the rescued content, so that undo
     /// brings it back.
@@ -410,12 +410,12 @@ impl Unsynced {
 fn misuse(problem: &str) -> Error {
     Error::new(
         ErrorCode::StageFailed,
-        format!("journal protocol violated: {problem}"),
+        format!("log protocol violated: {problem}"),
     )
     .with_problem(problem)
 }
 
-/// Failure of the journal while it moves a target it had agreed to keep: the
+/// Failure of the log while it moves a target it had agreed to keep: the
 /// operation stops before anything is removed, so no data is lost.
 fn log_kept_nothing(index: TargetIndex, error: FsError) -> Error {
     target_error(index, error)
@@ -755,7 +755,7 @@ impl<'a> Tx<'a> {
         }
     }
 
-    /// Assigns the operation number; `None` when the journal is unavailable
+    /// Assigns the operation number; `None` when the log is unavailable
     /// for this operation.
     fn number(&mut self) -> std::result::Result<Option<OpId>, Fault> {
         if self.op.is_some() || self.unavailable.is_some() {
@@ -777,11 +777,11 @@ impl<'a> Tx<'a> {
         Ok(self.op)
     }
 
-    /// Assigns a number that no active journal names yet.
+    /// Assigns a number that no active log names yet.
     ///
-    /// A journal directory can be shared by accounts that keep separate
+    /// A log directory can be shared by accounts that keep separate
     /// sequences. A number already named there is dropped and the sequence is
-    /// rebuilt from the journals, so that an entry of another account is never
+    /// rebuilt from the logs, so that an entry of another account is never
     /// overwritten or shadowed.
     fn allocate_unused(&self) -> std::result::Result<OpId, Fault> {
         let op = seq::allocate(self.ctx)?;
@@ -794,7 +794,7 @@ impl<'a> Tx<'a> {
     }
 
     /// Whether an entry, a temporary entry, a marker, a reclaimed entry or a
-    /// tombstone of `op` exists in an active journal.
+    /// tombstone of `op` exists in an active log.
     fn named_in_trashes(&self, op: OpId) -> bool {
         self.ctx
             .active_logs()
@@ -803,7 +803,7 @@ impl<'a> Tx<'a> {
     }
 
     /// Whether an entry, a temporary entry, a marker, a reclaimed entry or a
-    /// tombstone of `op` exists in `journal`.
+    /// tombstone of `op` exists in `log`.
     fn named_in(&self, log: &TrashLayout, op: OpId) -> bool {
         let fs = self.ctx.fs.as_ref();
         let names = [
@@ -820,7 +820,7 @@ impl<'a> Tx<'a> {
     }
 
     /// Replaces the number of an operation that has no open part yet with a
-    /// number no active journal names; `None` when the account lock cannot be
+    /// number no active log names; `None` when the account lock cannot be
     /// taken.
     fn renumber(&mut self) -> std::result::Result<Option<OpId>, Fault> {
         let Ok(lock) = self.ctx.lock_account() else {
@@ -833,10 +833,10 @@ impl<'a> Tx<'a> {
     }
 
     /// Part of `volume`, opened on first use; `Err` names the reason why the
-    /// journal cannot be used there.
+    /// log cannot be used there.
     ///
     /// `near` is the path the operation changes on the volume. A volume whose
-    /// mount point the account cannot write gets its journal in the highest
+    /// mount point the account cannot write gets its log in the highest
     /// writable ancestor of that path.
     fn part_for(
         &mut self,
@@ -934,14 +934,14 @@ impl<'a> Tx<'a> {
             let reason = self.unavailable.unwrap_or(Irreversible::TrashError);
             return skip(self, reason);
         };
-        // The number was checked against the journals known to the account.
-        // A volume met for the first time registers its journal only now, so
+        // The number was checked against the logs known to the account.
+        // A volume met for the first time registers its log only now, so
         // a number another account already used there is replaced while no
         // part is open.
         //
         // Another process can still take the number between that check and
         // the creation of the marker, because accounts with separate state
-        // directories share the journal of a volume and the marker is the
+        // directories share the log of a volume and the marker is the
         // only exclusive claim. The loser takes a new number and tries again:
         // it finds the marker, or it cannot take the lock of the entry, which
         // the winner holds for the whole operation.
@@ -1305,14 +1305,14 @@ fn fill_entry_tmp(
     Ok(())
 }
 
-/// Outcome of locating the journal part of a target.
+/// Outcome of locating the log part of a target.
 enum Located {
     Skip(Irreversible),
     Halt,
 }
 
 /// Whether opening a part failed because another process already claimed the
-/// number in a shared journal: the marker of the number exists, or the lock of
+/// number in a shared log: the marker of the number exists, or the lock of
 /// its entry stays held longer than the lock timeout.
 fn lost_number_race(error: &FsError) -> bool {
     error.kind == FsErrorKind::Exists
@@ -1350,7 +1350,7 @@ fn check_version(
         Ok(bytes) if bytes.trim_ascii() == layout::VERSION_TEXT.as_bytes() => Ok(()),
         Ok(_) => Err(Fault::Fs(FsError::new(
             FsErrorKind::Unsupported,
-            "journal_version",
+            "trash_version",
             Some(path.as_path()),
         ))),
         Err(error) if error.kind == FsErrorKind::NotFound => {
@@ -1556,7 +1556,7 @@ impl Tx<'_> {
     }
 
     /// Chooses the preserve mode of a file system target and asks admission
-    /// for the bytes the journal would additionally hold.
+    /// for the bytes the log would additionally hold.
     fn plan_target(&mut self, position: usize, op_size: u64) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let Some(path) = table_at(&self.targets, position)?.path.clone() else {
@@ -1611,7 +1611,7 @@ impl Tx<'_> {
         let target = table_at(&self.targets, position)?;
         let before = target.record.before.clone();
         // A pipe, a socket or a device node has no content to keep; a removal
-        // moves the node itself into the journal by rename, which keeps it
+        // moves the node itself into the log by rename, which keeps it
         // identical, so only a change of its content or metadata is lost.
         if before.kind == Some(FileKind::Special)
             && !matches!(action, TargetAction::Delete | TargetAction::Replace)
@@ -2345,7 +2345,7 @@ impl Tx<'_> {
     }
 
     /// Number that names the staged files of the transaction. A transaction
-    /// without a journal entry has no operation number; a number taken from
+    /// without a log entry has no operation number; a number taken from
     /// its identifier, with the highest bit set so that it cannot equal the
     /// number of an entry, keeps its staged files apart from those of other
     /// processes that write in the same directory.
@@ -2792,7 +2792,7 @@ impl Tx<'_> {
     /// needs no more room than the file already has: the content is written
     /// into the file itself, after the previous content was kept (see
     /// [`Tx::write_in_place`]). This is the last step of the cascade, for the
-    /// space of the target itself; the space of the journal never refuses an
+    /// space of the target itself; the space of the log never refuses an
     /// operation. A change that makes the file larger than the room allows,
     /// and every other failure, is returned as the error of the operation.
     fn write_without_room(
@@ -2853,7 +2853,7 @@ impl Tx<'_> {
 
     /// Writes `content` into the existing file of `position` itself. The
     /// previous content is kept first, at the first place that accepts it:
-    /// the copy in the journal when the plan kept the previous file by
+    /// the copy in the log when the plan kept the previous file by
     /// exchange of names, otherwise the cascade of preservation paths. A
     /// content that the cascade cannot keep leaves the target irreversible
     /// with the complete alert, and the operation runs.
@@ -2891,7 +2891,7 @@ impl Tx<'_> {
     }
 
     /// Path of the blob that keeps the previous content of the target in the
-    /// journal, when the journal keeps it.
+    /// log, when the log keeps it.
     fn previous_blob(&self, position: usize) -> Option<AbsPath> {
         let target = self.targets.get(position)?;
         match (target.part, &target.record.before.blob) {
@@ -2905,7 +2905,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Copies the previous content of the target at `path` into the journal
+    /// Copies the previous content of the target at `path` into the log
     /// as the blob `blob_path`, when the plan did not keep the previous file
     /// itself. A copy that fails loses the previous content: the target is
     /// marked irreversible and the cascade of preservation paths keeps the
@@ -3022,7 +3022,7 @@ impl Tx<'_> {
     }
 
     /// Switches new content over an existing file, keeping the previous
-    /// file in the journal when the plan allows it.
+    /// file in the log when the plan allows it.
     ///
     /// `recorded` is the metadata that an undo or a redo brings back with the
     /// content. A write into the existing file, which the file system could
@@ -3253,10 +3253,10 @@ impl Tx<'_> {
         self.finish(position, None)
     }
 
-    /// Moves the entry at `path` into the journal as the previous content of
-    /// the target, by rename or, across layers, by copy. A target the journal
+    /// Moves the entry at `path` into the log as the previous content of
+    /// the target, by rename or, across layers, by copy. A target the log
     /// was not asked to keep, or cannot hold for lack of space, is removed
-    /// without preservation; any other failure of the journal fails the
+    /// without preservation; any other failure of the log fails the
     /// operation with the entry still in place.
     fn move_into_log(&mut self, position: usize, path: &AbsPath) -> Result<()> {
         let ctx = self.ctx;
@@ -3331,7 +3331,7 @@ impl Tx<'_> {
                         }
                     }
                 }
-                // The journal has no room even for the name of the entry: the
+                // The log has no room even for the name of the entry: the
                 // content is kept by the cascade and the operation runs.
                 Err(error) if error.kind == FsErrorKind::NoSpace => {
                     self.lose(position, Irreversible::NoSpaceForCopy);
@@ -3341,7 +3341,7 @@ impl Tx<'_> {
         } else if table_at(&self.targets, position)?.mode() == PreserveMode::Moved {
             return Err(log_kept_nothing(
                 index,
-                FsError::new(FsErrorKind::Io, "journal", None),
+                FsError::new(FsErrorKind::Io, "log", None),
             ));
         }
         blob::remove_entry(fs, &scope, path).map_err(|error| target_error(index, error))?;
@@ -3500,10 +3500,10 @@ impl Tx<'_> {
         if blob_path.is_none() {
             self.rescue_dest(position);
         }
-        // A destination that the journal should keep is never removed: when
+        // A destination that the log should keep is never removed: when
         // it cannot be moved into the entry, the operation fails and is
         // rolled back with the destination in place. Only a destination on a
-        // volume without an active journal is replaced without preservation.
+        // volume without an active log is replaced without preservation.
         let mut moved = false;
         let mut copied = false;
         if let Some(blob_path) = &blob_path {
@@ -3544,7 +3544,7 @@ impl Tx<'_> {
                         Err(error) => return Err(target_error(index, error)),
                     }
                 }
-                // The journal has no room even for the name of the entry: the
+                // The log has no room even for the name of the entry: the
                 // destination is kept by the cascade and replaced.
                 Err(error) if error.kind == FsErrorKind::NoSpace => {
                     if let Some(dest) = table_at_mut(&mut self.targets, position)?.dest.as_mut() {
@@ -3599,7 +3599,7 @@ impl Tx<'_> {
 
 /// Cascade of preservation paths (see [`rescue`]).
 impl Tx<'_> {
-    /// Changes the target without the journal of its volume, after the journal
+    /// Changes the target without the log of its volume, after the log
     /// failed or refused to keep its previous content: the target is marked
     /// irreversible and, when the failure is one that another place may
     /// overcome, the previous content is kept at the first path of the cascade
@@ -3720,7 +3720,7 @@ impl Tx<'_> {
         }
     }
 
-    /// Records content kept by the cascade and, when a journal entry can name
+    /// Records content kept by the cascade and, when a log entry can name
     /// it, makes the entry name it. `path` is the file system path of the
     /// target.
     fn keep_note(&mut self, position: usize, kept: rescue::Kept, path: Option<AbsPath>) {
@@ -3743,7 +3743,7 @@ impl Tx<'_> {
 
     /// Makes the manifest of the entry name the file that holds the previous
     /// content of the target, so that `undo` and the recovery after a crash
-    /// find it like content kept by the journal itself. Returns whether the
+    /// find it like content kept by the log itself. Returns whether the
     /// entry names it; when it cannot, the target keeps its irreversible
     /// marker and its alert tells where the content is.
     fn adopt(&mut self, position: usize) -> bool {
@@ -3799,7 +3799,7 @@ impl Tx<'_> {
         target.record.before.blob = Some(rescue::external_name(&file));
         target.record.before.meta = None;
         target.record.before.inline = None;
-        // The content lies outside the journal directory and outside its
+        // The content lies outside the log directory and outside its
         // budget; the notable effect of the target records its size.
         target.record.bytes_held = 0;
         let late = self.phase == Phase::Applying
@@ -3825,9 +3825,9 @@ impl Tx<'_> {
         true
     }
 
-    /// Part of the journal on the volume of the state directory of the
+    /// Part of the log on the volume of the state directory of the
     /// account, which names rescued content when the volume of the target
-    /// cannot hold a journal entry.
+    /// cannot hold a log entry.
     fn state_part(&mut self) -> Option<usize> {
         let volume = self.ctx.fs.volume(self.ctx.state.root()).ok()?;
         match self.part_for(&volume, None) {
@@ -3848,7 +3848,7 @@ impl Tx<'_> {
     }
 
     /// Keeps the content of the destination of a rename that is about to be
-    /// replaced on a volume without a journal part. The content is kept in a
+    /// replaced on a volume without a log part. The content is kept in a
     /// file and the alert of the destination names it; the entry cannot name
     /// it, so `undo` does not bring it back.
     fn rescue_dest(&mut self, position: usize) {
@@ -4208,7 +4208,7 @@ impl Tx<'_> {
             PreserveMode::Append => {
                 fs.truncate(&scope, &path, target.record.before.size.unwrap_or(0))
             }
-            // A target that did not exist and is changed without the journal of
+            // A target that did not exist and is changed without the log of
             // its volume (memory, network or removable volume) needs no copy to
             // be restored: removing the entry the change created undoes it.
             PreserveMode::None if !target.record.before.exists => {
@@ -4510,7 +4510,7 @@ impl Tx<'_> {
         Ok(())
     }
 
-    /// Gives up the journal of a part whose commit failed after its changes
+    /// Gives up the log of a part whose commit failed after its changes
     /// were applied: the marker is removed so that recovery does not revert
     /// the operation, and its targets report `trash_error`.
     fn abandon(&mut self, part: usize) {
@@ -4991,7 +4991,7 @@ mod tests {
             path
         }
 
-        /// Makes the journal decline the volume `index` because of its class,
+        /// Makes the log decline the volume `index` because of its class,
         /// while every other volume, the one of the state directory included,
         /// stays eligible.
         fn decline_volume(&self, index: usize, reason: InactiveReason) {
@@ -5854,7 +5854,7 @@ mod tests {
         tx.preserve(&[spec(&dir, TargetAction::Delete)]).unwrap();
         tx.apply(TargetIndex(0), Mutation::Remove).unwrap();
         let handle = tx.commit().unwrap();
-        // The journal had no space for the copy; the tree went to the other
+        // The log had no space for the copy; the tree went to the other
         // volume and the entry names it.
         assert_eq!(handle.targets[0].irreversible, None);
         assert_eq!(handle.targets[0].mode, PreserveMode::Copy);
@@ -6087,7 +6087,7 @@ mod tests {
         assert!(used.iter().all(|entry| env.fixture.exists(entry.dir())));
     }
 
-    /// Journals that become known to the account on the first `locate`, as
+    /// Logs that become known to the account on the first `locate`, as
     /// with the volume registry of a new account.
     struct FirstUse {
         inner: Arc<crate::store::test_support::TestLogs>,
@@ -6707,7 +6707,7 @@ mod tests {
     }
 
     /// A rolled back change of a file that did not exist is undone on a volume
-    /// without the journal: the created file is removed, so the rollback does not
+    /// without the log: the created file is removed, so the rollback does not
     /// fail with `E_ROLLBACK_FAILED`.
     #[test]
     fn rollback_removes_a_created_file_on_a_volume_without_the_trash() {
@@ -7520,7 +7520,7 @@ mod tests {
         );
     }
 
-    /// A volume that the journal declined up front because of its class keeps
+    /// A volume that the log declined up front because of its class keeps
     /// the removed content in a directory of the cascade of preservation paths.
     #[test]
     fn removal_the_log_declined_up_front_is_kept_by_the_cascade() {
@@ -7536,7 +7536,7 @@ mod tests {
         assert!(handle.irreversible.is_empty(), "{handle:?}");
     }
 
-    /// A disabled journal is a decision: the removal proceeds unpreserved.
+    /// A disabled log is a decision: the removal proceeds unpreserved.
     #[test]
     fn removal_with_a_disabled_log_proceeds_unpreserved() {
         let env = Env::new();
@@ -7680,7 +7680,7 @@ mod tests {
 
     /// A volume without a trash and without a fallback keeps the previous
     /// content in a directory of the cascade, so nothing is forecast; a
-    /// journal disabled by the configuration is a decision, not a forecast.
+    /// log disabled by the configuration is a decision, not a forecast.
     #[test]
     fn the_forecast_leaves_a_disabled_log_alone() {
         let env = Env::new();

@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/coverage/harness/services.rs
-// Responsibility:   Services of the journal under test and their assembly.
+// Responsibility:   Services of the log under test and their assembly.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, nurt_space, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Services of the journal under test and their assembly.
+//! Services of the log under test and their assembly.
 //!
-//! The journal store is built by `LogBuilder` over the file system of the
-//! volumes wrapped by the mutation audit, with the journal directories of the
-//! account (`JournalDirectories`), the retention limits of the configuration
+//! The log store is built by `LogBuilder` over the file system of the
+//! volumes wrapped by the mutation audit, with the log directories of the
+//! account (`TrashDirectories`), the retention limits of the configuration
 //! levels (`ConfiguredLimits`) and admission control of the space service
 //! (`SpaceAdmission`), which also reports `trash.space`. The space service
 //! of a fixture runs in the process of the test: a wake reclaims at once.
@@ -44,7 +44,7 @@ use nurt_trash::layout::TrashLayout;
 use nurt_trash::manifest::read_state;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 use nurt_trash::volumes::location::TRASH_NAME;
-use nurt_trash::volumes::{JournalDirectories, Registry, evaluate_eligibility};
+use nurt_trash::volumes::{TrashDirectories, Registry, evaluate_eligibility};
 use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 use serde_json::{Map, Value};
 
@@ -64,16 +64,16 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Journal store bound to the volumes of a fixture.
+/// Log store bound to the volumes of a fixture.
 pub(crate) struct Bound {
-    /// Journal store.
+    /// Log store.
     pub(crate) log: Arc<dyn LogStore>,
-    /// Mutation audit of the file system below the journal.
+    /// Mutation audit of the file system below the log.
     pub(crate) audit: Arc<AuditFs<dyn FsWrite>>,
 }
 
 /// File system operations on user data recorded by the mutation audit:
-/// renames and removals outside the journal and state directories.
+/// renames and removals outside the log and state directories.
 pub(crate) fn user_data_calls(audit: &AuditFs<dyn FsWrite>) -> (u64, u64) {
     let records = audit.recorded();
     let user = records
@@ -91,7 +91,7 @@ pub(crate) fn user_data_calls(audit: &AuditFs<dyn FsWrite>) -> (u64, u64) {
     (renames, removals)
 }
 
-/// Builds a journal over `volumes`. Failpoints of a run with power loss
+/// Builds a log over `volumes`. Failpoints of a run with power loss
 /// apply to the first instance only: the instance after a restart recovers
 /// without faults.
 pub(crate) fn bind(
@@ -160,7 +160,7 @@ pub(crate) fn bind(
         volumes.state_dir(),
     )
     .expect("retention settings of the fixture are valid");
-    let logs = JournalDirectories::new(
+    let logs = TrashDirectories::new(
         fs.clone(),
         options.nurt_trash.clone(),
         Registry::new(volumes.state_dir().clone()),
@@ -185,13 +185,13 @@ pub(crate) fn bind(
     if first && let Some(failpoints) = volumes.failpoints() {
         builder = builder.failpoints(failpoints);
     }
-    let log = Arc::new(builder.build().expect("journal store is built"));
+    let log = Arc::new(builder.build().expect("log store is built"));
     catalog.bind(&log);
     Bound { log, audit }
 }
 
-/// Name of the journal directory on the host system: the configured name,
-/// with the suffix `.noindex` that the journal adds on macOS.
+/// Name of the log directory on the host system: the configured name,
+/// with the suffix `.noindex` that the log adds on macOS.
 pub(crate) fn trash_dir_name(config: &NurtTrashConfig) -> String {
     if cfg!(target_os = "macos") && !config.dir_name.ends_with(".noindex") {
         format!("{}.noindex", config.dir_name)
@@ -201,7 +201,7 @@ pub(crate) fn trash_dir_name(config: &NurtTrashConfig) -> String {
 }
 
 /// Directory of the configured name at the mount point of every volume, where
-/// the journal keeps the command log and the trash (`nurt.log`,
+/// the log keeps the command log and the trash (`nurt.log`,
 /// `nurt.trash`) when no system directory exists.
 fn trash_dirs(fs: &dyn Fs, roots: &[AbsPath], config: &NurtTrashConfig) -> Vec<AbsPath> {
     let name = trash_dir_name(config);
@@ -212,12 +212,12 @@ fn trash_dirs(fs: &dyn Fs, roots: &[AbsPath], config: &NurtTrashConfig) -> Vec<A
                 .expect("volume of a fixture root is known")
                 .mount
                 .join_name(&name)
-                .expect("journal directory name is a single component")
+                .expect("log directory name is a single component")
         })
         .collect()
 }
 
-/// Durable state of an entry, read from its `STATE` file in any journal
+/// Durable state of an entry, read from its `STATE` file in any log
 /// directory of the fixture.
 struct EntryStates {
     fs: Arc<dyn FsWrite>,
@@ -235,7 +235,7 @@ impl StateOracle for EntryStates {
     }
 }
 
-/// Configuration layers of the fixture: the journal settings of the options
+/// Configuration layers of the fixture: the log settings of the options
 /// at the user level, then every setting at its level.
 fn layers(options: &FixtureOptions) -> Vec<ConfigLayer> {
     let mut maps: Vec<Map<String, Value>> = ConfigLevel::ALL.iter().map(|_| Map::new()).collect();
@@ -276,7 +276,7 @@ fn changed_settings<T: serde::Serialize + Default>(values: &T) -> Map<String, Va
     let actual = serde_json::to_value(values).expect("section settings serialize");
     let builtin = serde_json::to_value(T::default()).expect("section settings serialize");
     let (Value::Object(actual), Value::Object(builtin)) = (actual, builtin) else {
-        panic!("journal settings serialize as a table");
+        panic!("log settings serialize as a table");
     };
     actual
         .into_iter()
@@ -308,8 +308,8 @@ fn insert_key(map: &mut Map<String, Value>, key: &str, value: Value) {
     }
 }
 
-/// Entry catalog of the journal for admission control, bound once the
-/// journal exists; admission is built before the journal it serves.
+/// Entry catalog of the log for admission control, bound once the
+/// log exists; admission is built before the log it serves.
 #[derive(Default)]
 struct LogCatalog {
     log: OnceLock<Weak<Log>>,
@@ -324,7 +324,7 @@ impl LogCatalog {
         self.log.get().and_then(Weak::upgrade).ok_or_else(|| {
             Error::new(
                 ErrorCode::ServiceNotRunning,
-                "the journal of the fixture is closed",
+                "the log of the fixture is closed",
             )
         })
     }
@@ -366,7 +366,7 @@ impl EntryCatalog for LogCatalog {
 }
 
 /// Space service of the fixture as seen by admission control: the volumes
-/// of the fixture, the eligibility rules of the journal settings, liveness
+/// of the fixture, the eligibility rules of the log settings, liveness
 /// from the options, and a reclaim pass at every wake while it runs.
 struct FixtureLink {
     fs: Arc<dyn FsWrite>,
@@ -415,7 +415,7 @@ impl ServiceLink for FixtureLink {
 }
 
 /// Writable provider of values under the scheme [`TEST_SCHEME`], kept in
-/// memory across restarts of the journal.
+/// memory across restarts of the log.
 pub(crate) struct ValueProvider {
     values: Mutex<HashMap<ProviderKey, ProviderValue>>,
 }

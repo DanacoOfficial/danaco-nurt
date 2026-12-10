@@ -44,7 +44,7 @@ use crate::outcome::ResultData;
 /// starts, within [`Limits::max_records`]; the output of the last stage is
 /// returned. An effect stage in a pipeline argument (for example `run` in a
 /// `verify` check) is planned and applied as an operation of its own in the
-/// journal of the context; in a preview it is only planned and its preview
+/// log of the context; in a preview it is only planned and its preview
 /// records are its output. Before it is applied it is judged like the effect
 /// stage of the main pipeline: the zones, the external and irreversible
 /// effects, the elevated rights and the thresholds of a large change, which

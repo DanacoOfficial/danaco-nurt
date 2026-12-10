@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-sys/tests/registry_log.rs
-// Responsibility:   Journal scenarios of the `registry:` provider on the in-memory registry.
+// Responsibility:   Log scenarios of the `registry:` provider on the in-memory registry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal scenarios of the `registry:` provider on the in-memory registry.
+//! Log scenarios of the `registry:` provider on the in-memory registry.
 //!
-//! Each scenario takes the snapshots the journal takes before a change,
+//! Each scenario takes the snapshots the log takes before a change,
 //! applies the change, restores the snapshots in reverse order as undo does,
 //! and compares the whole registry with its state before the change,
 //! including value types and bytes.
@@ -53,7 +53,7 @@ const WRITE_TIME_NANOS: i64 = 1_763_800_000_000_000_000;
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "the tests act as the journal, which owns transaction scopes"
+    reason = "the tests act as the log, which owns transaction scopes"
 )]
 fn scope() -> TxScope {
     TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
@@ -130,7 +130,7 @@ fn dump(registry: &MemRegistry) -> Vec<KeyTree> {
         .collect()
 }
 
-/// Snapshots of `targets`, taken in declaration order as the journal does.
+/// Snapshots of `targets`, taken in declaration order as the log does.
 fn preserve(targets: &[(&RegistryProvider, ProviderKey)]) -> Vec<ProviderSnapshot> {
     targets
         .iter()

@@ -10,10 +10,10 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `code.read` and `code.edit` run end to end over a real directory: the
-//! language front end, the planner, the executor, the journal and `undo`.
+//! language front end, the planner, the executor, the log and `undo`.
 //!
 //! A definition is read and changed by the name of its symbol; a change is
-//! one journal entry that `undo` restores, takes part in a `steps` block, and
+//! one log entry that `undo` restores, takes part in a `steps` block, and
 //! is not written when it adds a syntax error.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -31,7 +31,7 @@ use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
-/// directory outside the project nor left without a journal, whatever the
+/// directory outside the project nor left without a log, whatever the
 /// place of the target directory of the build and the free space of its
 /// volume.
 fn engine(state: &Path, project: &Path) -> Engine {

@@ -286,7 +286,7 @@ pub(crate) fn world_with(frontend: Programs) -> World {
     world_probing(frontend, None)
 }
 
-/// [`world_with`] with the probe of the volumes recorded for the journal.
+/// [`world_with`] with the probe of the volumes recorded for the log.
 pub(crate) fn world_probing(
     frontend: Programs,
     probe: Option<Arc<nurt_space::probe::VolumeProbe>>,

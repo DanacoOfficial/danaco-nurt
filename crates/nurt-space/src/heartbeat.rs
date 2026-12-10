@@ -12,12 +12,12 @@
 //! Heartbeat of the space service (`service.hb`) and liveness of the service
 //! as seen by callers.
 //!
-//! The service writes a heartbeat into the journal directory of every
+//! The service writes a heartbeat into the log directory of every
 //! recorded volume. A caller treats the service as alive only when one
 //! heartbeat is intact (checksum), comes from the current boot, reports a
 //! running service, is not older than `space.heartbeat_max_age_ms` by the
 //! suspend-inclusive monotonic clock, names a live process, and the service
-//! answers a ping within [`PING_TIMEOUT`]. Otherwise the journal keeps no new
+//! answers a ping within [`PING_TIMEOUT`]. Otherwise the log keeps no new
 //! data.
 //!
 //! The file is one line of JSON followed by one line with the CRC-32 of the
@@ -124,7 +124,7 @@ fn nanos(duration: Duration) -> u64 {
     u64::try_from(duration.as_nanos()).unwrap_or(u64::MAX)
 }
 
-/// Replaces the heartbeat in the journal directory `dir`.
+/// Replaces the heartbeat in the log directory `dir`.
 pub(crate) fn write(fs: &dyn FsWrite, dir: &AbsPath, heartbeat: &Heartbeat) -> FsResult<()> {
     let scope = maintenance_scope();
     let bytes = heartbeat.encode()?;
@@ -146,7 +146,7 @@ pub(crate) fn write(fs: &dyn FsWrite, dir: &AbsPath, heartbeat: &Heartbeat) -> F
     result
 }
 
-/// Heartbeat in the journal directory `dir`; `None` when it is missing,
+/// Heartbeat in the log directory `dir`; `None` when it is missing,
 /// unreadable or invalid.
 pub(crate) fn read(fs: &dyn Fs, dir: &AbsPath) -> Option<Heartbeat> {
     let path = dir.join_name(HEARTBEAT_FILE).ok()?;
@@ -186,7 +186,7 @@ pub trait ServiceProbe: Send + Sync {
 /// The service is alive when a heartbeat in one of `trash_dirs` is intact,
 /// comes from the current boot, reports a running service and is not older
 /// than `space.heartbeat_max_age_ms`, its process exists and the service
-/// answers a ping within [`PING_TIMEOUT`]. Without journal directories the
+/// answers a ping within [`PING_TIMEOUT`]. Without log directories the
 /// service counts as down.
 pub fn liveness(
     fs: &dyn Fs,

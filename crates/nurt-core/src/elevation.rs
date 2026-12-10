@@ -16,8 +16,8 @@
 //! or `auto` through a backend of [`nurt_proc::elevation`]. The request
 //! travels as a syntax tree in the request format of the protocol, never as
 //! shell text; the elevated process runs the same operation code and writes
-//! the entry, with the copies of the previous content, into the journal of the
-//! account that asked (one journal, one numbering; the files belong to the
+//! the entry, with the copies of the previous content, into the log of the
+//! account that asked (one log, one numbering; the files belong to the
 //! account). `undo` and `redo` of such an entry restore the targets with the
 //! same backends.
 
@@ -264,7 +264,7 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
     error.with_next_step("run nurt as the administrator, or use an account that may elevate")
 }
 
-/// Journal of an account that a process writes with the rights of the
+/// Log of an account that a process writes with the rights of the
 /// administrator: the user, the group and the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AccountLog {
@@ -276,11 +276,11 @@ pub struct AccountLog {
     pub state_dir: std::path::PathBuf,
 }
 
-/// Account that an elevated process writes the journal for, and the backend
+/// Account that an elevated process writes the log for, and the backend
 /// that started the process.
 ///
 /// The elevated process writes the entries and the copies of the previous
-/// content into the journal of this account, with the user and the group of the
+/// content into the log of this account, with the user and the group of the
 /// account (`nurt_fs::account`); the targets it changes with the rights of the
 /// administrator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,13 +296,13 @@ pub struct ElevatedOwner {
 }
 
 /// What the standard input of `elevated-exec` carries: the request and, when
-/// the process is to write the journal of the account that sent it, the owner.
+/// the process is to write the log of the account that sent it, the owner.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ElevatedEnvelope {
     /// Version of the envelope, `nurt-elevated/1`.
     pub nurt_elevated: String,
-    /// Account whose journal is written; absent for a process that keeps the
-    /// journal of its own account.
+    /// Account whose log is written; absent for a process that keeps the
+    /// log of its own account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<ElevatedOwner>,
     /// The request in the request format of the protocol.
@@ -310,7 +310,7 @@ pub struct ElevatedEnvelope {
 }
 
 /// Checks the owner that a request names before a process that runs as the
-/// administrator writes a journal for it.
+/// administrator writes a log for it.
 ///
 /// The state directory must be an absolute path to a directory (not a link)
 /// that the named user owns, and the user must be the one that the backend

@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::store::tests
-// Responsibility:   Journal store on the in-memory file system, driven through the journal interface and the entry catalog.
+// Responsibility:   Log store on the in-memory file system, driven through the log interface and the entry catalog.
 // Dependencies:     nurt_contracts, nurt_fs, serde_json
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Journal store on the in-memory file system, driven through the journal
+//! Log store on the in-memory file system, driven through the log
 //! interface and the entry catalog.
 //!
 //! The file system has the volumes `/` and `/home`; only `/home` has a
-//! journal, in `/home/<journal directory>`, and the account state directory
+//! log, in `/home/<log directory>`, and the account state directory
 //! lies on it as well.
 
 use std::sync::Arc;
@@ -48,7 +48,7 @@ const NOTES: &str = "/home/user/docs/notes.txt";
 const USER_CONFIG: &str = "/home/user/.config/nurt/config.toml";
 /// One minute over the built-in age limit of 30 minutes.
 const PAST_AGE_LIMIT: Duration = Duration::from_secs(31 * 60);
-/// Review interval of the journals that repeat the expiry review rarely.
+/// Review interval of the logs that repeat the expiry review rarely.
 const REVIEW_INTERVAL: Duration = Duration::from_secs(60 * 60);
 /// Short lock wait, so that a held entry lock fails a second taker at once.
 const LOCK_TIMEOUT: Duration = Duration::from_millis(20);
@@ -65,7 +65,7 @@ fn trash_layout() -> TrashLayout {
     TrashLayout::new(trash_root())
 }
 
-/// Journal directory of the volume `/home` only.
+/// Log directory of the volume `/home` only.
 struct HomeTrash;
 
 impl VolumeTrashes for HomeTrash {
@@ -162,7 +162,7 @@ fn ids(list: &[OpId]) -> Vec<u64> {
 }
 
 /// In-memory volumes, a virtual clock and the user configuration layer
-/// `{ journal: <settings> }`.
+/// `{ log: <settings> }`.
 struct Env {
     fs: Arc<MemFs>,
     clock: Arc<VirtualClock>,
@@ -201,8 +201,8 @@ impl Env {
         self.builder_in(STATE_DIR)
     }
 
-    /// Builder of the journal of the account whose state directory is
-    /// `state_dir`; the journal directory of the volume is shared.
+    /// Builder of the log of the account whose state directory is
+    /// `state_dir`; the log directory of the volume is shared.
     fn builder_in(&self, state_dir: &str) -> LogBuilder {
         let limits =
             ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &path(state_dir)).unwrap();
@@ -217,7 +217,7 @@ impl Env {
         .lock_timeout(LOCK_TIMEOUT)
     }
 
-    /// Journal of a second account that works on the same volume.
+    /// Log of a second account that works on the same volume.
     fn other_account(&self) -> Log {
         self.fs.seed_dir(&path(OTHER_STATE_DIR)).unwrap();
         self.builder_in(OTHER_STATE_DIR).build().unwrap()
@@ -246,12 +246,12 @@ impl Env {
         .unwrap()
     }
 
-    /// Journal whose process stops at the first pass of `point`.
+    /// Log whose process stops at the first pass of `point`.
     fn crashing_at(&self, point: FailPoint) -> Log {
         self.crashing_at_target(point, None)
     }
 
-    /// Journal that crashes when `point` is reached for the target `n`.
+    /// Log that crashes when `point` is reached for the target `n`.
     fn crashing_at_target(&self, point: FailPoint, n: Option<u32>) -> Log {
         let rule = FailRule {
             point,
@@ -303,7 +303,7 @@ impl Env {
         self.fs.volume(&path(HOME)).unwrap().id
     }
 
-    /// Journal that writes the user configuration file [`USER_CONFIG`].
+    /// Log that writes the user configuration file [`USER_CONFIG`].
     fn log_with_user_config(&self) -> Log {
         self.builder()
             .user_config(path(USER_CONFIG))
@@ -321,7 +321,7 @@ impl Env {
             .unwrap()
     }
 
-    /// Makes the operation of `journal` crash after the switch of `target`,
+    /// Makes the operation of `log` crash after the switch of `target`,
     /// leaving an interrupted entry.
     fn interrupt(&self, target: &AbsPath) {
         let crashed = self.crashing_at(FailPoint::ApplySwitched);
@@ -708,7 +708,7 @@ fn recover_completes_the_source_update_of_an_interrupted_undo() {
     assert_eq!(env.read(&notes), b"draft");
 }
 
-/// Journal with the operations 1, 2 and 3, each writing its own file.
+/// Log with the operations 1, 2 and 3, each writing its own file.
 fn three_operations(env: &Env) -> Log {
     let log = env.log();
     for (n, name) in ["a", "b", "c"].into_iter().enumerate() {
@@ -986,7 +986,7 @@ fn recover_leaves_an_overdue_entry_to_a_later_pass_while_its_lock_is_held() {
     assert_eq!(write(&log, &b, b"B").op, Some(OpId(2)));
 }
 
-/// Journal that repeats the expiry review of `recover` at most once per
+/// Log that repeats the expiry review of `recover` at most once per
 /// [`REVIEW_INTERVAL`].
 fn reviewing_log(env: &Env) -> Log {
     env.builder()

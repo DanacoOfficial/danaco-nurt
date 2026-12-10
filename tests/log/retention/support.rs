@@ -124,7 +124,7 @@ pub(crate) fn large_write(fixture: &Fixture, name: &str, size: u64) -> OpHandle 
     handle
 }
 
-/// Removes a sparse file of `size` bytes; the journal keeps it by rename.
+/// Removes a sparse file of `size` bytes; the log keeps it by rename.
 pub(crate) fn large_remove(fixture: &Fixture, name: &str, size: u64) -> OpId {
     large_remove_swept(fixture, name, size).0
 }
@@ -136,7 +136,7 @@ pub(crate) fn large_remove_swept(fixture: &Fixture, name: &str, size: u64) -> (O
     remove_path_swept(fixture, &path)
 }
 
-/// Removes an existing file; the journal keeps it by rename.
+/// Removes an existing file; the log keeps it by rename.
 pub(crate) fn remove_path(fixture: &Fixture, path: &AbsPath) -> OpId {
     remove_path_swept(fixture, path).0
 }
@@ -171,13 +171,13 @@ pub(crate) fn assert_states(fixture: &Fixture, ops: &[OpId], expected: OpState) 
 
 /// Checks that `log.status` agrees with `history`: the counts of
 /// available and expired entries and the oldest available entry. `history`
-/// covers every journal volume, including the one that holds the user
+/// covers every log volume, including the one that holds the user
 /// configuration file, so the states of all volumes are summed.
 pub(crate) fn status_matches_history(fixture: &Fixture) {
     let states = fixture
         .log
         .status(None)
-        .expect("journal status is readable");
+        .expect("log status is readable");
     let status = Totals {
         entries_available: states.iter().map(|state| state.entries_available).sum(),
         entries_expired: states.iter().map(|state| state.entries_expired).sum(),
@@ -217,7 +217,7 @@ pub(crate) fn status_matches_history(fixture: &Fixture) {
     }
 }
 
-/// Counts of `log.status` summed over the journal volumes.
+/// Counts of `log.status` summed over the log volumes.
 struct Totals {
     entries_available: u64,
     entries_expired: u64,

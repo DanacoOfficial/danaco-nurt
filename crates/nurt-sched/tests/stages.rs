@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-sched/tests/stages.rs
-// Responsibility:   The `schedule.*` commands without a running service: definitions written through the journal transaction, listings, history, undo and errors.
+// Responsibility:   The `schedule.*` commands without a running service: definitions written through the log transaction, listings, history, undo and errors.
 // Dependencies:     nurt_contracts, support
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `schedule.*` commands without a running service: definitions written
-//! through the journal transaction, listings, history, undo and errors.
+//! through the log transaction, listings, history, undo and errors.
 
 #![allow(
     clippy::unwrap_used,

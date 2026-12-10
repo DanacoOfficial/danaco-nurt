@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-directory::link
-// Responsibility:   The connection parameters that a journal entry keeps so that an undo reaches the same directory, and the marker of the entry.
+// Responsibility:   The connection parameters that a log entry keeps so that an undo reaches the same directory, and the marker of the entry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! The connection parameters that a journal entry keeps so that an undo
+//! The connection parameters that a log entry keeps so that an undo
 //! reaches the same directory, and the marker of the entry.
 //!
 //! A password is never kept. The program that undoes a change reads the
@@ -155,7 +155,7 @@ impl Link {
     }
 }
 
-/// The marker that opens the journal entry of a change of the directory; the
+/// The marker that opens the log entry of a change of the directory; the
 /// engine removes it when it derives the inverse from the recorded states.
 #[must_use]
 pub fn marker(command: &str, target: &str, link: &Link) -> IrreversibleEntry {

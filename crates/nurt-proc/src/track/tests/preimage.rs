@@ -267,7 +267,7 @@ fn a_path_ignored_by_gitignore_is_not_irreversible() {
     assert_eq!(
         tx.declared_indexes().len(),
         1,
-        "only the file that is not ignored is reported to the journal"
+        "only the file that is not ignored is reported to the log"
     );
 }
 

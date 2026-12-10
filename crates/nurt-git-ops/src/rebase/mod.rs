@@ -16,7 +16,7 @@
 //! without commits whose patch identifier equals that of a commit of the
 //! upstream; each one is merged onto the new base in the object database.
 //! The working tree and the index are written once, from their state before
-//! the action to the final state, in one journal transaction. A pick that
+//! the action to the final state, in one log transaction. A pick that
 //! leaves conflicts stops the rebase with the state directory
 //! `rebase-merge/` in the format of Git 2.53, so that Git and the console can
 //! continue, skip or abort a rebase started by the other.

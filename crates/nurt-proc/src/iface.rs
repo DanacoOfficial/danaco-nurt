@@ -669,7 +669,7 @@ pub(crate) struct TrackOutcome {
     /// The watched directory is shared with other processes, or other
     /// sessions changed files in it while the program ran.
     pub(crate) shared: bool,
-    /// Changes left out because the journal holds them as operations of
+    /// Changes left out because the log holds them as operations of
     /// other sessions made while the program ran.
     pub(crate) other_sessions: u64,
 }
@@ -751,7 +751,7 @@ pub(crate) struct RunResult {
     pub(crate) output: RenderedOutput,
     /// Detected changes.
     pub(crate) track: TrackOutcome,
-    /// Journal entry of the changes.
+    /// Log entry of the changes.
     pub(crate) op: Option<u64>,
     /// Job identifier, when the run was a job.
     pub(crate) job: Option<String>,

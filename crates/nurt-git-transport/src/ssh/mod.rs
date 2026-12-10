@@ -21,7 +21,7 @@
 //! is refused unless `git.ssh.known_hosts` is `accept_new`, the SSH
 //! configuration sets `StrictHostKeyChecking accept-new` or `no`, or its
 //! fingerprint was accepted explicitly. Accepted keys are recorded only in
-//! the file of Nurt, through the journal, by [`record_host_key`].
+//! the file of Nurt, through the log, by [`record_host_key`].
 
 mod channel;
 mod config;

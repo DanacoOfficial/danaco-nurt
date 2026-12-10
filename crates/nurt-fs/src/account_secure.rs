@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs.account_secure
-// Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
+// Responsibility:   Creates, reads, moves and removes log entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
-//! Access to journal entries of an account without a file system identity
+//! Access to log entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).
 //!
 //! The process has the rights of the administrator, so it must neither follow
-//! a link that the account placed in its journal nor leave a file owned by the
+//! a link that the account placed in its log nor leave a file owned by the
 //! administrator there. Every directory from the state directory of the
-//! account (or from the first journal directory) down is opened with
+//! account (or from the first log directory) down is opened with
 //! `openat(O_NOFOLLOW | O_DIRECTORY)` relative to the directory descriptor
 //! that was opened before it and must be owned by the account. A file is then
 //! created with `openat(O_CREAT | O_EXCL | O_NOFOLLOW)` relative to the
@@ -28,7 +28,7 @@
 //! named relative to the descriptor of its checked directory and is opened,
 //! examined (`fstatat` with `AT_SYMLINK_NOFOLLOW`), renamed (`renameat`),
 //! linked (`linkat`) or removed (`unlinkat`) through that descriptor, with no
-//! second walk of the path. A directory of the journal that the account
+//! second walk of the path. A directory of the log that the account
 //! replaces by a link after the check cannot redirect the call, because the
 //! call no longer resolves the directory by name.
 
@@ -43,7 +43,7 @@ use rustix::fs::{AtFlags, Dir, FileType, FlockOperation, RenameFlags};
 use rustix::io::Errno;
 use xattr::FileExt;
 
-/// Names that mark a directory of the journal of an account: the directory
+/// Names that mark a directory of the log of an account: the directory
 /// `.nurt` with its command log and trash, the roots of the trash at a mount
 /// point and the roots of the system directories. A name that starts with
 /// `.nurt.` is one that `nurt-trash.dir_name` configures instead of `.nurt`.
@@ -58,13 +58,13 @@ const TRASH_NAMES: [&str; 5] = [
 /// Prefix of the directory names that `nurt-trash.dir_name` configures.
 const CONFIGURED_PREFIX: &str = ".nurt.";
 
-/// Whether a path component names a directory of the journal of an account.
+/// Whether a path component names a directory of the log of an account.
 pub(crate) fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
     name.starts_with(CONFIGURED_PREFIX) || TRASH_NAMES.contains(&name.as_ref())
 }
 
-/// The account that owns the journal.
+/// The account that owns the log.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Owner<'a> {
     pub uid: u32,
@@ -131,7 +131,7 @@ fn strict_from(owner: &Owner<'_>, path: &Path) -> Option<usize> {
 ///
 /// # Errors
 ///
-/// Fails when a component below the state directory or a journal directory is
+/// Fails when a component below the state directory or a log directory is
 /// a link, is not a directory or does not belong to the account.
 pub(crate) fn open_dir(owner: &Owner<'_>, dir: &Path) -> io::Result<OwnedFd> {
     if !dir.is_absolute() {
@@ -937,7 +937,7 @@ mod tests {
         assert!(symlink_in(&owner, &dir, OsStr::new("link"), Path::new("/else")).is_err());
     }
 
-    /// Journal directory `ops` that the account swaps for a link to `outside`
+    /// Log directory `ops` that the account swaps for a link to `outside`
     /// after its descriptor was opened: the descriptor, the directory that
     /// moved away and the directory that the link points to.
     fn swapped_directory(root: &Path, owner: &Owner<'_>) -> (OwnedFd, PathBuf, PathBuf) {

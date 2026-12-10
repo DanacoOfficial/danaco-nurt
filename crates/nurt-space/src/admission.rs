@@ -3,22 +3,22 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-space::admission
-// Responsibility:   Admission control of journal data.
+// Responsibility:   Admission control of log data.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Admission control of journal data.
+//! Admission control of log data.
 //!
-//! User space has priority over the journal. For each target the journal
+//! User space has priority over the log. For each target the log
 //! keeps previous content only when the volume is eligible, the space service
 //! is alive, the operation fits the single-operation limit and the size
 //! budget, and after the write free space `F` stays at or above reserve plus
 //! margin: `F − extra ≥ R + m` and `bytes_held + extra ≤ L_size`. Otherwise
 //! the oldest entries are released within the synchronous budget, and when
 //! that is not enough the target is changed without preservation and marked
-//! irreversible. Admission returns a decision on every path, so the journal
+//! irreversible. Admission returns a decision on every path, so the log
 //! never causes a user operation to fail.
 
 use std::collections::HashMap;
@@ -54,7 +54,7 @@ pub trait ServiceLink: Send + Sync {
     /// Liveness of the space service (fresh heartbeat and answered probe).
     fn liveness(&self) -> ServiceLiveness;
 
-    /// Volumes that hold a journal or may hold one.
+    /// Volumes that hold a log or may hold one.
     fn volumes(&self) -> Vec<VolumeInfo>;
 
     /// Wakes the service because free space on a volume fell below the
@@ -98,18 +98,18 @@ struct Known {
     class: Eligibility,
 }
 
-/// Admission control and reclaim of the journal on the volumes of one
+/// Admission control and reclaim of the log on the volumes of one
 /// account.
 ///
 /// One instance serves all threads of a process; reclaim within a process is
 /// serialized, and the [`EntryCatalog`] coordinates with other processes.
-/// The journal must establish [`Admission::eligibility`] of a volume before
+/// The log must establish [`Admission::eligibility`] of a volume before
 /// it asks [`Admission::admit`] for targets on it; targets on a volume not
 /// seen before are changed without preservation (`trash_inactive`).
 ///
-/// As the [`SpaceReporter`] of the journal it produces the `trash.space`
-/// records: free space, free space without the journal, reclaimable bytes,
-/// reserve, soft threshold, journal bytes and the reason the journal is off.
+/// As the [`SpaceReporter`] of the log it produces the `trash.space`
+/// records: free space, free space without the log, reclaimable bytes,
+/// reserve, soft threshold, log bytes and the reason the log is off.
 pub struct SpaceAdmission {
     fs: Arc<dyn FsWrite>,
     clock: Arc<dyn Clock>,
@@ -193,7 +193,7 @@ fn space_record(
 
 impl SpaceAdmission {
     /// Creates admission control over a file system, a clock, a fault
-    /// registry (`NoFailpoints` in production), the service link, the journal
+    /// registry (`NoFailpoints` in production), the service link, the log
     /// catalog and the `[space]` configuration.
     pub fn new(
         fs: Arc<dyn FsWrite>,
@@ -276,7 +276,7 @@ impl SpaceAdmission {
 
     /// Calibrates the cost model of a volume by creating and removing a small
     /// tree under `scratch`, a directory that must not exist and must lie in
-    /// the journal directory of the volume, and returns the smoothed model.
+    /// the log directory of the volume, and returns the smoothed model.
     /// The calibration takes no more than about 150 ms.
     ///
     /// # Errors
@@ -306,7 +306,7 @@ impl SpaceAdmission {
     /// # Errors
     ///
     /// Fails with `E_NOT_FOUND` for a volume whose eligibility was never
-    /// established, and with `E_IO` when free space or the journal index
+    /// established, and with `E_IO` when free space or the log index
     /// cannot be read.
     pub fn reclaim(&self, volume: &VolumeId, budget: Duration) -> Result<ReclaimReport> {
         let known = self.known(volume).ok_or_else(|| {

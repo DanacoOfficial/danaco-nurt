@@ -446,8 +446,8 @@ fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
 
 /// Retention state of the selected volumes (`log.status`).
 ///
-/// A volume that contains the requested path but has no journal yet reports
-/// an empty journal.
+/// A volume that contains the requested path but has no log yet reports
+/// an empty log.
 ///
 /// # Errors
 ///
@@ -573,21 +573,21 @@ pub(crate) fn status_store(
     Ok(states)
 }
 
-/// Retention state of the journal store per volume (`log.status`).
+/// Retention state of the log store per volume (`log.status`).
 ///
-/// A volume that contains `volume` but has no journal yet reports an empty
-/// journal.
+/// A volume that contains `volume` but has no log yet reports an empty
+/// log.
 ///
 /// # Errors
 ///
 /// Returns `E_NOT_FOUND` when no volume contains `volume`,
-/// `E_CONFIG` for an invalid configuration and `E_IO` when a journal
+/// `E_CONFIG` for an invalid configuration and `E_IO` when a log
 /// directory cannot be read.
 pub(crate) fn status(ctx: &LogCtx, request: &StatusRequest) -> Result<Vec<LogState>> {
     status_store(&CtxStore(ctx), request)
 }
 
-/// Removes the session limits of `session` from the journal store; the host
+/// Removes the session limits of `session` from the log store; the host
 /// calls it when the session ends, instead of waiting for the session time
 /// to live to pass.
 ///
@@ -598,17 +598,17 @@ pub(crate) fn end_session(ctx: &LogCtx, session: &SessionId) -> Result<()> {
     end_session_store(&CtxStore(ctx), session)
 }
 
-/// Shows or changes the limits of the journal store (`trash.limits`).
+/// Shows or changes the limits of the log store (`trash.limits`).
 ///
 /// `scope: user` writes the user configuration file set by
-/// [`LogBuilder::user_config`](crate::JournalBuilder::user_config)
+/// [`LogBuilder::user_config`](crate::LogBuilder::user_config)
 /// through a transaction of kind `trash.limits` that does not count as a
 /// step and can be undone.
 ///
 /// # Errors
 ///
 /// As [`limits_store`]; `scope: user` with values fails with
-/// `E_UNSUPPORTED` when the journal has no user configuration file.
+/// `E_UNSUPPORTED` when the log has no user configuration file.
 pub(crate) fn limits(ctx: &LogCtx, request: &LimitsRequest) -> Result<LimitsOutcome> {
     limits_store(&CtxStore(ctx), request)
 }

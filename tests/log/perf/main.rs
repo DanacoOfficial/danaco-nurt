@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           tests/log/perf/main.rs
-// Responsibility:   Performance tests of the journal.
+// Responsibility:   Performance tests of the log.
 // Dependencies:     harness, nurt_contracts
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Performance tests of the journal.
+//! Performance tests of the log.
 //!
 //! Latency limits are checked by time on the in-memory volumes of the
 //! fixture; the cost of bulk removal and of overwrites is checked by
@@ -42,10 +42,10 @@ use nurt_contracts::log::{
 use harness::fixture::{Fixture, FixtureOptions, GIB};
 use harness::request;
 
-/// Upper limit of the median latency of a small journaled write.
+/// Upper limit of the median latency of a small recorded write.
 const SMALL_WRITE_LIMIT: Duration = Duration::from_millis(1);
 /// Factor applied to latency limits in builds without optimization, which
-/// run the journal several times slower.
+/// run the log several times slower.
 const UNOPTIMIZED_FACTOR: u32 = 10;
 /// Writes measured for the median.
 const SAMPLES: usize = 201;

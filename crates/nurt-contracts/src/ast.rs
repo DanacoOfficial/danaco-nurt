@@ -799,7 +799,7 @@ impl JsonSchema for Span {
 /// form: `"sha256:"` ([`AST_HASH_PREFIX`]) followed by the lowercase hex
 /// SHA-256 digest of the RFC 8785 (JCS) canonical JSON of the form, encoded
 /// in UTF-8, taken from the JSON produced by serializing the typed tree. The
-/// report and the journal use `ast_hash` of the bound tree.
+/// report and the log use `ast_hash` of the bound tree.
 ///
 /// # Examples
 ///

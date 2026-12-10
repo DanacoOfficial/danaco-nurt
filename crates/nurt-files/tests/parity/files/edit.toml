@@ -5,7 +5,7 @@ source = "write/tests/edit.test.ts"
 cases = 39
 
 [[scenario]]
-name = "result starts with a decisive line, and the operation has a snapshot and a journal entry in the session directory"
+name = "result starts with a decisive line, and the operation has a snapshot and a log entry in the session directory"
 class = "direct"
 parity_rows = ["ED-01", "ED-02", "ED-03", "WR-27", "WR-29"]
 fs_before = [{ fixture = "code_two_functions" }]

@@ -181,7 +181,7 @@ fn find_mount<'a>(table: &'a MountTable, existing: &Path, stat: &Statx) -> Optio
 /// Description of the volume that contains `path`.
 ///
 /// Describing a volume reads the mount table, the block device attributes and
-/// the table of file system identifiers; the journal asks for the volume of
+/// the table of file system identifiers; the log asks for the volume of
 /// every target of an operation, so a description is kept for
 /// [`DESCRIPTION_LIFETIME`] and shared by the paths of one mount.
 pub(super) fn volume(cache: &VolumeCache, path: &Path) -> FsResult<VolumeInfo> {
