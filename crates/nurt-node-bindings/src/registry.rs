@@ -75,6 +75,7 @@ pub fn internal_binding(
     }
     let exports = scope.new_object()?;
     (definition.register)(scope, environment, exports)?;
+    bindings::permission_guard::guard(scope, environment, definition.name, exports)?;
     let kept = scope.persist(exports, 1)?;
     environment.cache_binding(definition.name, kept);
     Ok(exports)
