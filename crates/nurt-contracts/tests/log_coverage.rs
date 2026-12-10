@@ -24,8 +24,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use nurt_contracts::log::PreserveMode;
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::report::Irreversible;
 use serde::Deserialize;
 
@@ -343,6 +343,66 @@ fn needs_rows(command: &CatalogCommand) -> bool {
     }
 }
 
+/// The problem when the coverage of a row contradicts the reversibility that
+/// the catalog declares for the same command or action.
+fn reversibility_problem(row: &Row, declared: Reversibility) -> Option<String> {
+    match (declared, row.coverage) {
+        (Reversibility::Irreversible, Coverage::Full) => Some(format!(
+            "{}: irreversible in catalog, full in table",
+            row.label()
+        )),
+        (Reversibility::Reversible, Coverage::Uncovered) => Some(format!(
+            "{}: reversible in catalog, none in table",
+            row.label()
+        )),
+        _ => None,
+    }
+}
+
+/// The problems of one catalog command against its rows of the table: a
+/// missing row, a row of another group, a coverage that contradicts the
+/// catalog, and an action without a row.
+fn command_problems(group: &str, command: &CatalogCommand, rows: &[&Row]) -> Vec<String> {
+    let mut problems = Vec::new();
+    if needs_rows(command) && rows.is_empty() {
+        problems.push(format!("{}: no row for command", command.name));
+        return problems;
+    }
+    for row in rows {
+        if row.group != group {
+            problems.push(format!(
+                "{}: row group `{}` differs from catalog group `{}`",
+                row.label(),
+                row.group,
+                group
+            ));
+        }
+    }
+    let whole = rows.iter().find(|row| row.action.is_none());
+    if let Some(row) = whole {
+        problems.extend(reversibility_problem(row, command.reversibility));
+    }
+    for effect in &command.effects {
+        if effect.effect == EffectKind::Read {
+            continue;
+        }
+        let exact = rows
+            .iter()
+            .find(|row| row.action.as_deref() == Some(effect.action.as_str()));
+        let Some(row) = exact.or(whole) else {
+            problems.push(format!(
+                "{} {}: no row for action",
+                command.name, effect.action
+            ));
+            continue;
+        };
+        if exact.is_some() {
+            problems.extend(reversibility_problem(row, effect.reversibility));
+        }
+    }
+    problems
+}
+
 #[test]
 fn every_logged_catalog_command_and_action_has_a_row() {
     let table = load_coverage();
@@ -355,73 +415,7 @@ fn every_logged_catalog_command_and_action_has_a_row() {
                 .iter()
                 .filter(|row| row.command == command.name)
                 .collect();
-            let whole = rows.iter().find(|row| row.action.is_none());
-            if needs_rows(command) && rows.is_empty() {
-                problems.push(format!("{}: no row for command", command.name));
-                continue;
-            }
-            for row in &rows {
-                if row.group != file.group {
-                    problems.push(format!(
-                        "{}: row group `{}` differs from catalog group `{}`",
-                        row.label(),
-                        row.group,
-                        file.group
-                    ));
-                }
-            }
-            if let Some(row) = whole {
-                if command.reversibility == Reversibility::Irreversible
-                    && row.coverage == Coverage::Full
-                {
-                    problems.push(format!(
-                        "{}: irreversible in catalog, full in table",
-                        row.label()
-                    ));
-                }
-                if command.reversibility == Reversibility::Reversible
-                    && row.coverage == Coverage::Uncovered
-                {
-                    problems.push(format!(
-                        "{}: reversible in catalog, none in table",
-                        row.label()
-                    ));
-                }
-            }
-            for effect in &command.effects {
-                if effect.effect == EffectKind::Read {
-                    continue;
-                }
-                let exact = rows
-                    .iter()
-                    .find(|row| row.action.as_deref() == Some(effect.action.as_str()));
-                let Some(row) = exact.or(whole) else {
-                    problems.push(format!(
-                        "{} {}: no row for action",
-                        command.name, effect.action
-                    ));
-                    continue;
-                };
-                if exact.is_none() {
-                    continue;
-                }
-                if effect.reversibility == Reversibility::Irreversible
-                    && row.coverage == Coverage::Full
-                {
-                    problems.push(format!(
-                        "{}: irreversible in catalog, full in table",
-                        row.label()
-                    ));
-                }
-                if effect.reversibility == Reversibility::Reversible
-                    && row.coverage == Coverage::Uncovered
-                {
-                    problems.push(format!(
-                        "{}: reversible in catalog, none in table",
-                        row.label()
-                    ));
-                }
-            }
+            problems.extend(command_problems(&file.group, command, &rows));
         }
     }
     assert!(fail_on(&problems));
