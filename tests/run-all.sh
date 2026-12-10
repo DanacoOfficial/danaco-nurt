@@ -595,7 +595,10 @@ step_bindings_dotnet() {
     # language front end, which the stub does not contain. They run on the
     # library of the step build and are skipped by the test itself when that
     # library has no front end; a failure of a case that did run fails the step.
-    NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
+    # NURT_REQUIRE_LIBRARY_CASES=1 turns the skip into a failure: the acceptance
+    # condition of docs/integrators/library-acceptance.md for a library with a front end.
+    NURT_TEST_REQUIRE_LIBRARY_CASES="${NURT_REQUIRE_LIBRARY_CASES:-0}" \
+      NURT_TEST_LIBRARY="$target_dir/debug/libnurt_ffi.so" \
       dotnet test Danaco.Nurt.sln -c Release --no-build \
       --filter "Name=CasesPassOnTheLibraryBackend" --logger "console;verbosity=normal"
   )

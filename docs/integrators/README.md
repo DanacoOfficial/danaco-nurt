@@ -65,6 +65,8 @@ Which backend to choose:
 3. With `auto` a binding takes the library when it is usable, so a host that needs the complete engine sets the process backend explicitly.
 4. The library is looked up in `NURT_LIBRARY` and in the platform package; the executable in `NURT_EXECUTABLE`, in the platform package and in `PATH`.
 
+The conditions under which a release offers the library backend as equal to the process backend, and the cases that the steps of the bindings run today, are in [library-acceptance.md](library-acceptance.md).
+
 ## Calls to `nurt serve`
 
 A request is a JSON-RPC 2.0 message of `nurt-rpc/1`; `check` takes the same parameters as `run`. Methods, parameters and results are listed in the [protocol reference](../reference/serve-protocol.md):
