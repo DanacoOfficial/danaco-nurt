@@ -29,6 +29,16 @@ their own version numbers, described in the specification.
   `net.Server` objects arrive in the child as in Node.js. A handle that has no
   descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
   Windows a write with a handle fails.
+- PowerShell: desired state configuration. A `configuration` is defined as a
+  function with the extra parameters `-OutputPath` and `-ConfigurationData`;
+  calling it runs the keywords `Node`, `Import-DscResource` and the resources
+  `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
+  node (`<node>.mof`) into `-OutputPath`; `$AllNodes` and `$Node` come from
+  `-ConfigurationData`. `Start-DscConfiguration -Path` applies the documents
+  of this computer in the order of `DependsOn` (a resource whose test fails is
+  set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
+  configuration or a path, `Get-DscResource` lists the resources and
+  `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
 - Node.js: histograms keep the exponentially weighted statistics of a
   `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
   `ewmaErrorRate` and `burnRate` work instead of throwing
