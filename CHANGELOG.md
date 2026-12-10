@@ -54,6 +54,11 @@ their own version numbers, described in the specification.
   the tests run when the choice is not certain, for example for a changed file
   outside every package, and the field `selection` of the header tells which
   packages ran or why all of them did.
+- `read since: last` returns the difference against the version of the file
+  that `read` gave to the session of the call last, or `unchanged: true` when
+  the file did not change, so the caller does not carry etags. A call without a
+  session, and a version that left the cache, give the text with
+  `since_missing: true`.
 - `libnurt` carries the language front end of the executable, so the calls that
   need a program (`parse`, `check`, running a program) work in the library;
   up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was
