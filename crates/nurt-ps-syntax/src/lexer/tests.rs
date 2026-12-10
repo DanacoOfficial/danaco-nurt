@@ -16,18 +16,22 @@ use super::{
 use crate::literal::Constant;
 use crate::token::{Redirection, RedirectionStream, Token, TokenKind, TokenValue};
 
+/// Returns the tokens of the source for the tests.
 fn tokens_of(source: &str) -> Vec<Token> {
     tokenize(source).0
 }
 
+/// Returns the kinds of the tokens of the source for the tests.
 fn kinds(source: &str) -> Vec<TokenKind> {
     tokens_of(source).iter().map(|token| token.kind).collect()
 }
 
+/// Returns the constant of the number text for the tests.
 fn number(text: &str) -> Option<Constant> {
     lex_number(text).and_then(|lexed| lexed.value)
 }
 
+/// Returns the text and the nested tokens of an expandable string for the tests.
 fn expandable(token: Option<&Token>) -> (String, Vec<Token>) {
     match token.map(|t| &t.value) {
         Some(TokenValue::Expandable { value, nested }) => (value.clone(), nested.clone()),
@@ -35,6 +39,7 @@ fn expandable(token: Option<&Token>) -> (String, Vec<Token>) {
     }
 }
 
+/// Covers the case: command with parameter and argument.
 #[test]
 fn command_with_parameter_and_argument() {
     let tokens = tokens_of("Get-ChildItem -Path foo.txt");
@@ -63,6 +68,7 @@ fn command_with_parameter_and_argument() {
     assert!(tokens[1].flags.preceded_by_space);
 }
 
+/// Covers the case: parameter with colon takes the colon.
 #[test]
 fn parameter_with_colon_takes_the_colon() {
     let tokens = tokens_of("Get-Item -Name:x");
@@ -77,6 +83,7 @@ fn parameter_with_colon_takes_the_colon() {
     assert_eq!(tokens[2].text, "x");
 }
 
+/// Covers the case: assignment and arithmetic.
 #[test]
 fn assignment_and_arithmetic() {
     assert_eq!(
@@ -92,6 +99,7 @@ fn assignment_and_arithmetic() {
     );
 }
 
+/// Covers the case: dash words are operators in expressions.
 #[test]
 fn dash_words_are_operators_in_expressions() {
     assert_eq!(
@@ -118,6 +126,7 @@ fn dash_words_are_operators_in_expressions() {
     );
 }
 
+/// Covers the case: the same text depends on the mode.
 #[test]
 fn the_same_text_depends_on_the_mode() {
     let mut command = Tokenizer::new("-eq");
@@ -137,6 +146,7 @@ fn the_same_text_depends_on_the_mode() {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Checks that number literals get the types that PowerShell assigns.
 fn number_types_follow_powershell() {
     assert_eq!(number("42"), Some(Constant::Int32(42)));
     assert_eq!(number("0x1F"), Some(Constant::Int32(31)));
@@ -162,6 +172,7 @@ fn number_types_follow_powershell() {
     assert_eq!(number("10l"), Some(Constant::Int64(10)));
 }
 
+/// Covers the case: invalid numbers have no value.
 #[test]
 fn invalid_numbers_have_no_value() {
     assert_eq!(number("256uy"), None);
@@ -172,6 +183,7 @@ fn invalid_numbers_have_no_value() {
     assert_eq!(lex_number("12 ").map(|n| n.glued), Some(false));
 }
 
+/// Covers the case: negation retypes the smallest int.
 #[test]
 fn negation_retypes_the_smallest_int() {
     assert_eq!(
@@ -190,6 +202,7 @@ fn negation_retypes_the_smallest_int() {
     assert_eq!(number_from_word("5x"), None);
 }
 
+/// Covers the case: command arguments that spell numbers are numbers.
 #[test]
 fn command_arguments_that_spell_numbers_are_numbers() {
     let tokens = tokens_of("foo 5 -3 abc");
@@ -207,6 +220,7 @@ fn command_arguments_that_spell_numbers_are_numbers() {
     assert_eq!(tokens[2].value, TokenValue::Number(Constant::Int32(-3)));
 }
 
+/// Covers the case: single quoted strings double the quote.
 #[test]
 fn single_quoted_strings_double_the_quote() {
     let tokens = tokens_of("'it''s'");
@@ -214,6 +228,7 @@ fn single_quoted_strings_double_the_quote() {
     assert_eq!(tokens[0].value, TokenValue::Text("it's".to_owned()));
 }
 
+/// Covers the case: typographic quotes and dashes act as ascii.
 #[test]
 fn typographic_quotes_and_dashes_act_as_ascii() {
     let tokens = tokens_of("\u{2018}a\u{2019}");
@@ -229,6 +244,7 @@ fn typographic_quotes_and_dashes_act_as_ascii() {
     );
 }
 
+/// Covers the case: double quoted strings resolve escapes.
 #[test]
 fn double_quoted_strings_resolve_escapes() {
     let tokens = tokens_of("\"a`tb`n`0`u{41}\"");
@@ -240,6 +256,7 @@ fn double_quoted_strings_resolve_escapes() {
     assert_eq!(value, "say \"hi\"");
 }
 
+/// Covers the case: double quoted strings embed variables.
 #[test]
 fn double_quoted_strings_embed_variables() {
     let tokens = tokens_of("\"x $y z\"");
@@ -251,6 +268,7 @@ fn double_quoted_strings_embed_variables() {
     assert_eq!(nested[0].span.start.offset, 3);
 }
 
+/// Covers the case: double quoted strings embed subexpressions.
 #[test]
 fn double_quoted_strings_embed_subexpressions() {
     let tokens = tokens_of("\"v=$(1 + (2))!\"");
@@ -260,6 +278,7 @@ fn double_quoted_strings_embed_subexpressions() {
     assert_eq!(nested[0].text, "$(1 + (2))");
 }
 
+/// Covers the case: escaped dollar is not a variable.
 #[test]
 fn escaped_dollar_is_not_a_variable() {
     let tokens = tokens_of("\"cost `$5\"");
@@ -268,6 +287,7 @@ fn escaped_dollar_is_not_a_variable() {
     assert!(nested.is_empty());
 }
 
+/// Covers the case: here strings end only at the start of a line.
 #[test]
 fn here_strings_end_only_at_the_start_of_a_line() {
     let tokens = tokens_of("@'\nabc\ndef\n'@");
@@ -282,6 +302,7 @@ fn here_strings_end_only_at_the_start_of_a_line() {
     assert_eq!(nested.len(), 1);
 }
 
+/// Covers the case: comments are tokens.
 #[test]
 fn comments_are_tokens() {
     assert_eq!(
@@ -300,6 +321,7 @@ fn comments_are_tokens() {
     assert_eq!(tokens[1].span.start.line, 2);
 }
 
+/// Covers the case: special variables.
 #[test]
 fn special_variables() {
     let tokens = tokens_of("$$ $? $^ $_");
@@ -313,6 +335,7 @@ fn special_variables() {
     assert_eq!(names, vec!["$", "?", "^", "_"]);
 }
 
+/// Covers the case: qualified and braced variables.
 #[test]
 fn qualified_and_braced_variables() {
     let tokens = tokens_of("$env:PATH ${a b}");
@@ -332,6 +355,7 @@ fn qualified_and_braced_variables() {
     }
 }
 
+/// Covers the case: splatted variable.
 #[test]
 fn splatted_variable() {
     assert_eq!(
@@ -344,6 +368,7 @@ fn splatted_variable() {
     );
 }
 
+/// Covers the case: redirections.
 #[test]
 fn redirections() {
     let redirection = |source: &str| -> Option<Redirection> {
@@ -382,6 +407,7 @@ fn redirections() {
     );
 }
 
+/// Covers the case: labels and keywords.
 #[test]
 fn labels_and_keywords() {
     assert_eq!(
@@ -403,6 +429,7 @@ fn labels_and_keywords() {
     );
 }
 
+/// Covers the case: if elseif else chain.
 #[test]
 fn if_elseif_else_chain() {
     assert_eq!(
@@ -431,6 +458,7 @@ fn if_elseif_else_chain() {
     );
 }
 
+/// Covers the case: line continuation joins lines.
 #[test]
 fn line_continuation_joins_lines() {
     assert_eq!(
@@ -444,6 +472,7 @@ fn line_continuation_joins_lines() {
     );
 }
 
+/// Covers the case: pipeline chains and call operator.
 #[test]
 fn pipeline_chains_and_call_operator() {
     assert_eq!(
@@ -468,6 +497,7 @@ fn pipeline_chains_and_call_operator() {
     );
 }
 
+/// Covers the case: ternary and null operators.
 #[test]
 fn ternary_and_null_operators() {
     assert_eq!(
@@ -501,6 +531,7 @@ fn ternary_and_null_operators() {
     );
 }
 
+/// Covers the case: member access names are identifiers.
 #[test]
 fn member_access_names_are_identifiers() {
     assert_eq!(
@@ -525,6 +556,7 @@ fn member_access_names_are_identifiers() {
     );
 }
 
+/// Covers the case: increment and compound assignment.
 #[test]
 fn increment_and_compound_assignment() {
     assert_eq!(
@@ -546,6 +578,7 @@ fn increment_and_compound_assignment() {
     );
 }
 
+/// Covers the case: stop parsing symbol is a parameter.
 #[test]
 fn stop_parsing_symbol_is_a_parameter() {
     let tokens = tokens_of("echo --% a b");
@@ -557,6 +590,7 @@ fn stop_parsing_symbol_is_a_parameter() {
     assert_eq!(tokenizer.peek_char(), Some('|'));
 }
 
+/// Covers the case: columns count utf16 units.
 #[test]
 fn columns_count_utf16_units() {
     let tokens = tokens_of("'\u{1F600}' x");
@@ -565,6 +599,7 @@ fn columns_count_utf16_units() {
     assert_eq!(tokens[1].span.start.line, 1);
 }
 
+/// Covers the case: lines are counted for every line break style.
 #[test]
 fn lines_are_counted_for_every_line_break_style() {
     let tokens = tokens_of("a\r\nb\rc\nd");
@@ -576,6 +611,7 @@ fn lines_are_counted_for_every_line_break_style() {
     assert_eq!(lines, vec![1, 2, 3, 4]);
 }
 
+/// Covers the case: unterminated constructs are incomplete input.
 #[test]
 fn unterminated_constructs_are_incomplete_input() {
     let errors = tokenize("'abc").1;
@@ -597,6 +633,7 @@ fn unterminated_constructs_are_incomplete_input() {
     );
 }
 
+/// Covers the case: here string header must end the line.
 #[test]
 fn here_string_header_must_end_the_line() {
     let errors = tokenize("@'abc'@").1;
@@ -604,6 +641,7 @@ fn here_string_header_must_end_the_line() {
     assert!(!errors[0].incomplete_input);
 }
 
+/// Covers the case: bad number is reported.
 #[test]
 fn bad_number_is_reported() {
     let errors = tokenize("$y -eq 1abc").1;
@@ -612,6 +650,7 @@ fn bad_number_is_reported() {
     assert!(errors.iter().any(|e| e.id == "BadNumericConstant"));
 }
 
+/// Covers the case: scanning always makes progress.
 #[test]
 fn scanning_always_makes_progress() {
     let source = "\\ ~ ^ \u{0} \u{2603} ` $ @ 0x 1e ... ?. ?[ -- :";
@@ -624,6 +663,7 @@ fn scanning_always_makes_progress() {
     }
 }
 
+/// Covers the case: checkpoints restore position and errors.
 #[test]
 fn checkpoints_restore_position_and_errors() {
     let mut tokenizer = Tokenizer::new("a 'b");
@@ -639,6 +679,7 @@ fn checkpoints_restore_position_and_errors() {
     assert_eq!(first.kind, TokenKind::Generic);
 }
 
+/// Covers the case: next significant skips comments.
 #[test]
 fn next_significant_skips_comments() {
     let mut tokenizer = Tokenizer::new("<# c #>x");
@@ -648,6 +689,7 @@ fn next_significant_skips_comments() {
     assert_eq!(tokenizer.trivia().len(), 1);
 }
 
+/// Covers the case: ranges keep positions of the whole source.
 #[test]
 fn ranges_keep_positions_of_the_whole_source() {
     let source = "x = $(a b)";
@@ -661,6 +703,7 @@ fn ranges_keep_positions_of_the_whole_source() {
     assert_eq!(tokenizer.scan(Mode::Command).kind, TokenKind::EndOfInput);
 }
 
+/// Covers the case: type names are scanned as one token.
 #[test]
 fn type_names_are_scanned_as_one_token() {
     let mut tokenizer = Tokenizer::new("System.Collections.Generic.List[string]]x");
@@ -674,6 +717,7 @@ fn type_names_are_scanned_as_one_token() {
     assert!(empty.scan_type_name().is_none());
 }
 
+/// Covers the case: unescape resolves escape sequences.
 #[test]
 fn unescape_resolves_escape_sequences() {
     assert_eq!(unescape_expandable("a`tb", false), "a\tb");
@@ -682,6 +726,7 @@ fn unescape_resolves_escape_sequences() {
     assert_eq!(unescape_expandable("\"\"", true), "\"\"");
 }
 
+/// Covers the case: dot source and paths.
 #[test]
 fn dot_source_and_paths() {
     assert_eq!(

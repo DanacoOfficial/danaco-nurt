@@ -93,6 +93,7 @@ struct Generic {
     error: bool,
 }
 
+/// Creates the token flags for the mode and the preceding space.
 fn flags(space: bool, mode: Mode) -> TokenFlags {
     TokenFlags {
         command_mode: mode == Mode::Command,
@@ -101,30 +102,37 @@ fn flags(space: bool, mode: Mode) -> TokenFlags {
     }
 }
 
+/// Reports whether the character is a dash.
 fn is_dash(c: char) -> bool {
     matches!(c, '-' | '\u{2013}' | '\u{2014}' | '\u{2015}')
 }
 
+/// Reports whether the character is a single quote.
 fn is_single_quote(c: char) -> bool {
     matches!(c, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}')
 }
 
+/// Reports whether the character is a double quote.
 fn is_double_quote(c: char) -> bool {
     matches!(c, '"' | '\u{201C}' | '\u{201D}' | '\u{201E}')
 }
 
+/// Reports whether the character is blank space other than a line break.
 fn is_blank(c: char) -> bool {
     c != '\n' && c != '\r' && c.is_whitespace()
 }
 
+/// Reports whether the character may appear in a name.
 fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '?'
 }
 
+/// Reports whether the character may appear in a word.
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+/// Reports whether the character ends a generic token.
 fn is_generic_end(c: char) -> bool {
     is_blank(c)
         || matches!(
@@ -133,6 +141,7 @@ fn is_generic_end(c: char) -> bool {
         )
 }
 
+/// Reports whether the token kind is a contextual keyword.
 fn is_contextual(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -158,6 +167,7 @@ pub fn keyword_kind(text: &str) -> Option<TokenKind> {
     TokenKind::keyword(text).filter(|kind| !is_contextual(*kind))
 }
 
+/// Returns the character of a simple escape sequence.
 fn simple_escape(c: char) -> char {
     match c {
         '0' => '\0',
@@ -173,6 +183,7 @@ fn simple_escape(c: char) -> char {
     }
 }
 
+/// Returns the redirection stream of the digit.
 fn stream_of(digit: char) -> RedirectionStream {
     match digit {
         '*' => RedirectionStream::All,
@@ -403,25 +414,30 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Returns the source text that remains to be scanned.
     fn rest(&self) -> &'a str {
         let src: &'a str = self.src;
         src.get(self.pos..self.end).unwrap_or("")
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.rest().chars().next()
     }
 
+    /// Returns the character at the offset from the position without consuming it.
     fn peek_nth(&self, n: usize) -> Option<char> {
         self.rest().chars().nth(n)
     }
 
+    /// Returns the character at the byte offset of the source.
     fn char_at(&self, offset: usize) -> Option<char> {
         let src: &'a str = self.src;
         src.get(offset..self.end)
             .and_then(|text| text.chars().next())
     }
 
+    /// Returns the character at the byte offset when it is below the limit.
     fn char_bounded(&self, offset: usize, limit: usize) -> Option<char> {
         if offset >= limit {
             None
@@ -430,6 +446,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Creates the token of the kind that spans from the start to the position.
     fn make(
         &self,
         kind: TokenKind,
@@ -448,6 +465,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Consumes the text of the token and creates it.
     fn simple(
         &mut self,
         kind: TokenKind,
@@ -488,6 +506,7 @@ impl<'a> Tokenizer<'a> {
         token
     }
 
+    /// Scans the token that starts with the character in the mode.
     fn scan_from(&mut self, mode: Mode, start: usize, space: bool, c: char) -> Token {
         let next = self.peek_nth(1);
         let fl = flags(space, mode);
@@ -601,6 +620,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a character that starts no known token.
     fn scan_unknown(&mut self, start: usize, space: bool, mode: Mode) -> Token {
         self.pos = start;
         if let Some(c) = self.peek() {
@@ -615,6 +635,7 @@ impl<'a> Tokenizer<'a> {
         )
     }
 
+    /// Scans a line break.
     fn scan_newline(&mut self, start: usize, fl: TokenFlags) -> Token {
         self.pos = start + 1;
         if self.char_at(start) == Some('\r') && self.peek() == Some('\n') {
@@ -623,6 +644,7 @@ impl<'a> Tokenizer<'a> {
         self.make(TokenKind::NewLine, start, self.pos, TokenValue::None, fl)
     }
 
+    /// Scans a line comment.
     fn scan_line_comment(&mut self, start: usize, fl: TokenFlags) -> Token {
         let rest = self.rest();
         let len = rest.find(['\n', '\r']).unwrap_or(rest.len());
@@ -630,6 +652,7 @@ impl<'a> Tokenizer<'a> {
         self.make(TokenKind::Comment, start, self.pos, TokenValue::None, fl)
     }
 
+    /// Scans a block comment.
     fn scan_block_comment(&mut self, start: usize, fl: TokenFlags) -> Token {
         let src: &'a str = self.src;
         let body = src.get(start + 2..self.end).unwrap_or("");
@@ -660,6 +683,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a redirection operator, if one starts here.
     fn scan_redirection(&mut self, start: usize, fl: TokenFlags) -> Option<Token> {
         let c = self.char_at(start)?;
         let mut i = start;
@@ -704,6 +728,7 @@ impl<'a> Tokenizer<'a> {
         ))
     }
 
+    /// Scans the text of a single quoted string into the output.
     fn scan_single_into(&mut self, out: &mut String) -> bool {
         loop {
             let Some(c) = self.char_at(self.pos) else {
@@ -724,6 +749,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a single quoted string.
     fn scan_single_quoted(&mut self, start: usize, fl: TokenFlags) -> Token {
         self.pos = start + self.peek().map_or(1, char::len_utf8);
         let mut value = String::new();
@@ -748,6 +774,7 @@ impl<'a> Tokenizer<'a> {
         )
     }
 
+    /// Scans a double quoted string.
     fn scan_double_quoted(&mut self, start: usize, fl: TokenFlags) -> Token {
         self.pos = start + self.peek().map_or(1, char::len_utf8);
         let (value, nested, terminated) = self.scan_expandable(None);
@@ -828,6 +855,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans an escape sequence into the output.
     fn scan_escape(&mut self, out: &mut String, stop: usize) {
         let c = match self.char_at(self.pos) {
             Some(c) if self.pos < stop => c,
@@ -868,6 +896,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Returns the end of a variable name that starts at the position.
     fn scan_name_end(&self, from: usize, limit: usize) -> usize {
         let mut end = from;
         loop {
@@ -998,6 +1027,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a token that starts with a dollar sign.
     fn scan_dollar(&mut self, start: usize, space: bool, mode: Mode) -> Token {
         let fl = flags(space, mode);
         match self.lex_variable(start, self.end, fl, false) {
@@ -1042,6 +1072,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a token that starts with an at sign.
     fn scan_at_sign(&mut self, start: usize, space: bool, mode: Mode) -> Token {
         let fl = flags(space, mode);
         let next = self.peek_nth(1);
@@ -1075,6 +1106,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Returns the end of the footer of a here-string, if one starts at the position.
     fn footer_end(&self, at: usize, single: bool) -> Option<usize> {
         let q = self.char_at(at)?;
         let matches_kind = if single {
@@ -1093,6 +1125,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Returns the start of the line that follows the position.
     fn next_line_start(&self, from: usize) -> Option<usize> {
         let mut i = from;
         loop {
@@ -1110,6 +1143,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a here-string.
     fn scan_here_string(&mut self, start: usize, fl: TokenFlags, quote: char) -> Token {
         let single = is_single_quote(quote);
         let (kind, closer) = if single {
@@ -1208,6 +1242,7 @@ impl<'a> Tokenizer<'a> {
         self.make(kind, start, end, value, fl)
     }
 
+    /// Skips a single quoted string and returns the position after it.
     fn skip_single(&self, from: usize) -> Option<usize> {
         let first = self.char_at(from)?;
         let mut j = from + first.len_utf8();
@@ -1223,6 +1258,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Skips a double quoted string and returns the position after it.
     fn skip_double(&self, from: usize, limit: usize) -> Option<usize> {
         let first = self.char_at(from)?;
         let mut j = from + first.len_utf8();
@@ -1253,6 +1289,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Skips a here-string and returns the position after it.
     fn skip_here(&self, from: usize, limit: usize) -> Option<usize> {
         let q = self.char_at(from + 1)?;
         let single = is_single_quote(q);
@@ -1296,6 +1333,7 @@ impl<'a> Tokenizer<'a> {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Returns the position of the end of the group that starts at the position.
     fn find_group_end(&self, from: usize, limit: usize) -> Option<usize> {
         let mut i = from;
         let mut depth = 1usize;
@@ -1349,6 +1387,7 @@ impl<'a> Tokenizer<'a> {
         None
     }
 
+    /// Scans the body of a generic token.
     fn scan_generic_body(&mut self) -> Generic {
         let mut generic = Generic {
             value: String::new(),
@@ -1435,6 +1474,7 @@ impl<'a> Tokenizer<'a> {
         generic
     }
 
+    /// Finishes a generic token.
     fn finish_generic(
         &self,
         start: usize,
@@ -1478,6 +1518,7 @@ impl<'a> Tokenizer<'a> {
         )
     }
 
+    /// Scans a token in command mode.
     fn scan_command_token(&mut self, start: usize, space: bool, c: char) -> Token {
         if is_dash(c)
             && let Some(token) = self.scan_command_dash(start, space, c)
@@ -1488,6 +1529,7 @@ impl<'a> Tokenizer<'a> {
         self.finish_generic(start, space, generic, true)
     }
 
+    /// Scans a token that starts with a dash in command mode.
     fn scan_command_dash(&mut self, start: usize, space: bool, c: char) -> Option<Token> {
         let fl = flags(space, Mode::Command);
         let after = start + c.len_utf8();
@@ -1555,6 +1597,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a token in statement mode.
     fn scan_statement_token(&mut self, start: usize, space: bool, c: char) -> Token {
         let next = self.peek_nth(1);
         if c == ':' && next.is_some_and(|n| n.is_alphabetic() || n == '_') {
@@ -1624,6 +1667,7 @@ impl<'a> Tokenizer<'a> {
         self.scan_expression_token(start, space, c)
     }
 
+    /// Scans a number token.
     fn scan_number_token(&mut self, start: usize, space: bool, mode: Mode) -> Token {
         let src: &'a str = self.src;
         let rest = src.get(start..self.end).unwrap_or("");
@@ -1677,6 +1721,7 @@ impl<'a> Tokenizer<'a> {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Scans a token in expression mode.
     fn scan_expression_token(&mut self, start: usize, space: bool, c: char) -> Token {
         let mode = Mode::Expression;
         let fl = flags(space, mode);
@@ -1785,6 +1830,7 @@ impl<'a> Tokenizer<'a> {
         }
     }
 
+    /// Scans a token that starts with a dash in expression mode.
     fn scan_expression_dash(&mut self, start: usize, space: bool, c: char) -> Token {
         let fl = flags(space, Mode::Expression);
         let after = start + c.len_utf8();

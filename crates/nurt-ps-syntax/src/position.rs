@@ -39,6 +39,7 @@ impl Position {
 }
 
 impl fmt::Display for Position {
+    /// Writes the line and the column of the position.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}:{}", self.line, self.column)
     }
@@ -107,6 +108,7 @@ impl Span {
 }
 
 impl fmt::Display for Span {
+    /// Writes the start and the end of the span.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}-{}", self.start, self.end)
     }
@@ -116,6 +118,7 @@ impl fmt::Display for Span {
 mod tests {
     use super::{Position, Span};
 
+    /// Creates a position at the offset and the column for the tests.
     fn at(offset: u32, column: u32) -> Position {
         Position {
             offset,
@@ -124,6 +127,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cover takes the outer ends.
     #[test]
     fn cover_takes_the_outer_ends() {
         let left = Span::new(at(2, 3), at(5, 6));
@@ -132,6 +136,7 @@ mod tests {
         assert_eq!(right.cover(left), Span::new(at(2, 3), at(9, 10)));
     }
 
+    /// Covers the case: text returns the extent.
     #[test]
     fn text_returns_the_extent() {
         let span = Span::new(at(4, 5), at(9, 10));

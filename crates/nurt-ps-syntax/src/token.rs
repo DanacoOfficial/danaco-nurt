@@ -565,6 +565,7 @@ pub struct Token {
 mod tests {
     use super::TokenKind;
 
+    /// Covers the case: keywords ignore case.
     #[test]
     fn keywords_ignore_case() {
         assert_eq!(TokenKind::keyword("ForEach"), Some(TokenKind::Foreach));
@@ -578,6 +579,7 @@ mod tests {
         assert!(!TokenKind::Colon.is_keyword());
     }
 
+    /// Covers the case: dash operators map case variants.
     #[test]
     fn dash_operators_map_case_variants() {
         assert_eq!(TokenKind::dash_operator("EQ"), Some(TokenKind::Ieq));

@@ -61,6 +61,7 @@ impl ParseError {
 }
 
 impl fmt::Display for ParseError {
+    /// Writes the position, the message and the identifier of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {} ({})", self.span.start, self.message, self.id)
     }

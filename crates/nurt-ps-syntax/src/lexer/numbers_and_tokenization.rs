@@ -89,6 +89,7 @@ pub struct LexedNumber {
     pub glued: bool,
 }
 
+/// Reads the type suffix of a number.
 pub(super) fn take_suffix(b: &[u8]) -> (Suffix, usize) {
     let first = b.first().map(u8::to_ascii_lowercase);
     let second = b.get(1).map(u8::to_ascii_lowercase);
@@ -106,6 +107,7 @@ pub(super) fn take_suffix(b: &[u8]) -> (Suffix, usize) {
     }
 }
 
+/// Reads the multiplier suffix of a number.
 pub(super) fn take_multiplier(b: &[u8]) -> (u128, usize) {
     let (Some(&unit), Some(&tail)) = (b.first(), b.get(1)) else {
         return (1, 0);
@@ -124,6 +126,7 @@ pub(super) fn take_multiplier(b: &[u8]) -> (u128, usize) {
     (factor, 2)
 }
 
+/// Parses the decimal digits into an integer.
 pub(super) fn parse_digits(digits: &str) -> Option<u128> {
     if digits.is_empty() {
         Some(0)
@@ -132,6 +135,7 @@ pub(super) fn parse_digits(digits: &str) -> Option<u128> {
     }
 }
 
+/// Creates the integer constant of the value and the suffix.
 pub(super) fn integer_constant(value: u128, suffix: Suffix) -> Option<Constant> {
     match suffix {
         Suffix::Y => i8::try_from(value).ok().map(Constant::SByte),
@@ -148,6 +152,7 @@ pub(super) fn integer_constant(value: u128, suffix: Suffix) -> Option<Constant> 
     }
 }
 
+/// Creates the integer constant of a radix literal.
 pub(super) fn radix_constant(value: u128, suffix: Suffix, mult: u128) -> Option<Constant> {
     let value = value.checked_mul(mult)?;
     match suffix {
@@ -169,6 +174,7 @@ pub(super) fn radix_constant(value: u128, suffix: Suffix, mult: u128) -> Option<
     }
 }
 
+/// Lexes the number of the radix.
 pub(super) fn lex_radix(text: &str, radix: u32) -> LexedNumber {
     let b = text.as_bytes();
     let mut i = 2usize;
@@ -206,6 +212,7 @@ pub(super) fn lex_radix(text: &str, radix: u32) -> LexedNumber {
     }
 }
 
+/// Formats the mantissa and the scale as a decimal.
 pub(super) fn format_decimal(mantissa: u128, scale: i64) -> Option<Constant> {
     if scale > 28 {
         return None;
@@ -234,6 +241,7 @@ pub(super) fn format_decimal(mantissa: u128, scale: i64) -> Option<Constant> {
     Some(Constant::Decimal(text))
 }
 
+/// Creates the real constant of the digits and the exponent.
 pub(super) fn real_constant(
     int_digits: &str,
     frac: &str,
@@ -258,6 +266,7 @@ pub(super) fn real_constant(
     Some(Constant::Double(value * (mult as f64)))
 }
 
+/// Creates the default integer constant of the digits.
 pub(super) fn default_integer(int_digits: &str, mult: u128) -> Option<Constant> {
     let digits = int_digits.trim_start_matches('0');
     match parse_digits(digits).and_then(|v| v.checked_mul(mult)) {
@@ -279,6 +288,7 @@ pub(super) fn default_integer(int_digits: &str, mult: u128) -> Option<Constant> 
     }
 }
 
+/// Creates the decimal constant of the digits and the exponent.
 pub(super) fn decimal_constant(
     int_digits: &str,
     frac: &str,
@@ -339,6 +349,7 @@ pub(super) fn decimal_constant(
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Lexes the text as a number.
 pub fn lex_number(text: &str) -> Option<LexedNumber> {
     let b = text.as_bytes();
     let first = *b.first()?;
@@ -474,6 +485,7 @@ pub(super) struct Driver {
 }
 
 impl Driver {
+    /// Advances the tokenizer after the token scanned in the mode.
     pub(super) fn advance(&mut self, token: &Token, scanned: Mode) {
         use TokenKind as K;
         let kind = token.kind;
@@ -543,6 +555,7 @@ impl Driver {
         }
     }
 
+    /// Updates the state of the tokenizer after the first token.
     pub(super) fn after_first(&mut self, token: &Token) {
         use TokenKind as K;
         let kind = token.kind;
