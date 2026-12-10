@@ -1841,8 +1841,8 @@ impl<'e> Execution<'e> {
     }
 }
 
-mod part_two;
-pub(crate) use self::part_two::*;
+mod outcome_handling;
+pub(crate) use self::outcome_handling::*;
 #[cfg(test)]
 mod tests;
 

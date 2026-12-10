@@ -2,8 +2,8 @@
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
-// Module:           nurt-exec::executor::construct::part_two
-// Responsibility:   Second part of construct: the items that follow the first part
+// Module:           nurt-exec::executor::construct::outcome_handling
+// Responsibility:   Handling of the outcomes of constructs: announcements, exit codes, error records, rollbacks and trace text.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
