@@ -59,7 +59,9 @@ pub(crate) fn parse_line(line: &str) -> Option<LogEntry> {
     })
 }
 
-/// The line of a reflog file of an entry, with its line end.
+/// The line of a reflog file of an entry, with its line end; the tests check
+/// with it that a parsed line is written back unchanged.
+#[cfg(test)]
 pub(crate) fn format_line(entry: &LogEntry) -> String {
     let sign = if entry.tz_offset < 0 { '-' } else { '+' };
     let zone = entry.tz_offset.unsigned_abs();

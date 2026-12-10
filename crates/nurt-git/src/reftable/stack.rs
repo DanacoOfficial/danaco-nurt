@@ -154,6 +154,7 @@ impl Stack {
     /// # Errors
     ///
     /// Fails with `E_FORMAT` for a block that is damaged.
+    #[cfg(test)]
     pub(crate) fn logs(&self) -> Result<Vec<LogRecord>> {
         merge_logs(&self.tables)
     }
@@ -167,7 +168,8 @@ impl Stack {
             .map_or(1, |largest| largest + 1)
     }
 
-    /// Number of the tables of the stack.
+    /// Number of the tables of the stack; the tests check the compaction with it.
+    #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.names.len()
     }
