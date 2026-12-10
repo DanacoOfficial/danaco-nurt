@@ -155,6 +155,7 @@ pub(crate) fn string(text: &str, style: StringStyle, leading_newline: bool) -> S
     }
 }
 
+/// Reports whether the text fits a literal string.
 fn literal_fits(text: &str, multiline: bool) -> bool {
     text.chars().all(|c| {
         let quote_ok = c != '\'' || multiline;
@@ -163,6 +164,7 @@ fn literal_fits(text: &str, multiline: bool) -> bool {
     })
 }
 
+/// Escapes the text for a basic string.
 fn escape_basic(text: &str, multiline: bool) -> String {
     let mut out = String::with_capacity(text.len());
     for c in text.chars() {
@@ -274,6 +276,7 @@ pub(crate) fn dotted(names: &[String]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: keeps the string style when it holds the value.
     #[test]
     fn keeps_the_string_style_when_it_holds_the_value() {
         assert_eq!(inline(&Value::Text("a b".into()), Some("'x'")), "'a b'");
@@ -293,6 +296,7 @@ mod tests {
         assert_eq!(string("end'", StringStyle::MultiLiteral, false), "\"end'\"");
     }
 
+    /// Covers the case: multi line strings keep a leading line break of the text.
     #[test]
     fn multi_line_strings_keep_a_leading_line_break_of_the_text() {
         assert_eq!(
@@ -309,6 +313,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: decimals beyond the float range are rejected.
     #[test]
     fn decimals_beyond_the_float_range_are_rejected() {
         let error = normalize(&Value::Decimal("1e400".into())).unwrap_err();
@@ -323,6 +328,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps the integer radix and writes floats that read back.
     #[test]
     fn keeps_the_integer_radix_and_writes_floats_that_read_back() {
         assert_eq!(integer(255, Some("0xFF")), "0xFF");
@@ -336,6 +342,7 @@ mod tests {
         assert_eq!(float(f64::NAN), "nan");
     }
 
+    /// Covers the case: writes keys bare or quoted.
     #[test]
     fn writes_keys_bare_or_quoted() {
         assert_eq!(key("serde_json-1"), "serde_json-1");
@@ -344,6 +351,7 @@ mod tests {
         assert_eq!(dotted(&["a".into(), "b c".into()]), "a.\"b c\"");
     }
 
+    /// Covers the case: normalizes values and rejects null.
     #[test]
     fn normalizes_values_and_rejects_null() {
         assert_eq!(
