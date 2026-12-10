@@ -53,7 +53,10 @@
 //! interval timer of `resolution` milliseconds that is unreferenced, so it does
 //! not keep the process alive; every tick records the nanoseconds since the
 //! previous tick, which is the resolution plus the delay of the event loop.
-//! Sampling once per loop iteration (`samplePerIteration`) is not implemented.
+//! With `samplePerIteration` the handle arms an unreferenced immediate instead
+//! and re-arms it in its own callback, so that one sample is recorded in the
+//! check phase of every iteration of the loop: the nanoseconds since the
+//! previous iteration.
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -458,33 +461,45 @@ class SlidingWindowHistogram {
 
 class EventLoopDelayHistogram extends Histogram {
   #resolution;
+  #perIteration;
   #timer;
 
-  constructor(resolution, lowest, highest, figures) {
+  constructor(resolution, perIteration, lowest, highest, figures) {
     super(lowest, highest, figures, 0, 0);
     this.#resolution = resolution;
+    this.#perIteration = perIteration;
+  }
+
+  #arm() {
+    if (this.#perIteration) {
+      this.#timer = globalThis.setImmediate(() => {
+        this.recordDelta();
+        this.#arm();
+      });
+    } else {
+      this.#timer = globalThis.setInterval(() => this.recordDelta(), this.#resolution);
+    }
+    this.#timer.unref();
   }
 
   start() {
     if (this.#timer !== undefined) return false;
     this.recordDelta();
-    this.#timer = globalThis.setInterval(() => this.recordDelta(), this.#resolution);
-    this.#timer.unref();
+    this.#arm();
     return true;
   }
 
   stop() {
     if (this.#timer === undefined) return false;
-    clearInterval(this.#timer);
+    if (this.#perIteration) clearImmediate(this.#timer);
+    else clearInterval(this.#timer);
     this.#timer = undefined;
     return true;
   }
 }
 
-const createELDHistogram = (resolution, samplePerIteration, lowest, highest, figures) => {
-  if (samplePerIteration) host.notImplemented('monitorEventLoopDelay samplePerIteration');
-  return new EventLoopDelayHistogram(resolution, lowest, highest, figures);
-};
+const createELDHistogram = (resolution, samplePerIteration, lowest, highest, figures) =>
+  new EventLoopDelayHistogram(resolution, !!samplePerIteration, lowest, highest, figures);
 
 return { Histogram, SlidingWindowHistogram, createELDHistogram };
 "##;

@@ -26,6 +26,7 @@
 //! | `output()`, `plain()` | the bytes for the peer (a `Buffer`) and the decrypted data (an `ArrayBuffer`), or `null` |
 //! | `failure()`, `verifyError()` | `{ code, reason, message }` or `null` |
 //! | `servername()`, `protocol()`, `cipher()`, `alpn()` | the negotiated values |
+//! | `exportKeyingMaterial(length, label, context)` | a `Buffer` of keying material (RFC 5705), or `null` before the handshake is done |
 //! | `hasPeerCertificate()`, `peerCertificate(detailed)` | the certificate of the peer |
 //! | `close()` | releases the session |
 //!
@@ -266,6 +267,31 @@ fn alpn(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// `exportKeyingMaterial(length, label, context)`: a `Buffer` of `length`
+/// bytes derived from the session, or `null` when the session cannot derive it.
+fn export_keying_material(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
+    let engine = engine_of(scope, call.this)?;
+    let length = call.arg(scope, 0);
+    let length = scope.as_number(length).unwrap_or(0.0);
+    let length = num_traits::AsPrimitive::<usize>::as_(length);
+    let label = call.arg(scope, 1);
+    let label = scope.to_rust_string(label)?;
+    let context = call.arg(scope, 2);
+    let context = match scope.kind(context) {
+        ValueKind::Undefined | ValueKind::Null => None,
+        _ => Some(bytes_arg(scope, context, "context")?),
+    };
+    let derived = engine.session.borrow().export_keying_material(
+        length,
+        label.as_bytes(),
+        context.as_deref(),
+    );
+    match derived {
+        Some(bytes) => codec::make_buffer(scope, bytes),
+        None => Ok(scope.null()),
+    }
+}
+
 fn has_peer_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let engine = engine_of(scope, call.this)?;
     let present = !engine.session.borrow().peer_certificates().is_empty();
@@ -440,7 +466,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 
 /// Defines `TlsEngine` and the flag constants on `exports`.
 pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
-    let methods: [(&str, nurt_js::NativeFn); 21] = [
+    let methods: [(&str, nurt_js::NativeFn); 22] = [
         ("setServername", native_fn(set_servername)),
         ("setAlpn", native_fn(set_alpn)),
         ("setVerifyMode", native_fn(set_verify_mode)),
@@ -459,6 +485,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
         ("protocol", native_fn(protocol)),
         ("cipher", native_fn(cipher)),
         ("alpn", native_fn(alpn)),
+        ("exportKeyingMaterial", native_fn(export_keying_material)),
         ("hasPeerCertificate", native_fn(has_peer_certificate)),
         ("peerCertificate", native_fn(peer_certificate)),
         ("close", native_fn(close)),
