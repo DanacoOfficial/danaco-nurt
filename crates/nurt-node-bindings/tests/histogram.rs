@@ -142,6 +142,21 @@ fn sliding_window_keeps_the_most_recent_chunks() {
 }
 
 #[test]
+fn event_loop_delay_samples_once_per_iteration() {
+    let text = evaluate(
+        "let queued = [];
+         globalThis.setImmediate = (fn) => { const handle = { fn, unref() {} }; queued.push(handle); return handle; };
+         globalThis.clearImmediate = (handle) => { queued = queued.filter((item) => item !== handle); };
+         const h = binding.createELDHistogram(10, true, 1, 9007199254740991, 3);
+         const out = [h.start()];
+         for (let iteration = 0; iteration < 3; iteration++) queued.shift().fn();
+         out.push(h.count(), queued.length, h.stop(), queued.length, h.stop());
+         out.join('|')",
+    );
+    assert_eq!(text, "true|3|1|true|0|false");
+}
+
+#[test]
 fn unsupported_statistics_throw_not_implemented() {
     let text = evaluate(
         "const h = new Histogram(1, 9007199254740991, 3, 0, 0);
