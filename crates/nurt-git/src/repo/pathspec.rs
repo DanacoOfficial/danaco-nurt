@@ -70,6 +70,7 @@ const NTFS_DIRECTORY_STREAM: &str = ":$index_allocation";
 /// assert_eq!(relative_path(root, &format!("{drive}/work/app/docs/")).unwrap(), "docs");
 /// assert!(relative_path(root, "../other").is_err());
 /// ```
+/// The example shows the use of `relative_path`.
 pub fn relative_path(root: &Path, path: &str) -> Result<BString, Error> {
     let text = path.replace('\\', "/");
     let relative = if Path::new(&text).is_absolute() || is_windows_absolute(&text) {
@@ -98,11 +99,13 @@ pub fn relative_path(root: &Path, path: &str) -> Result<BString, Error> {
     Ok(BString::from(parts.join("/")))
 }
 
+/// Returns whether the text is an absolute Windows path.
 fn is_windows_absolute(text: &str) -> bool {
     let bytes = text.as_bytes();
     matches!(bytes, [letter, b':', b'/', ..] if letter.is_ascii_alphabetic())
 }
 
+/// Builds the error that reports that the path lies outside the root.
 fn outside(root: &Path, path: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -222,6 +225,7 @@ impl PathFilter {
             .any(|pattern| exclude_matches(pattern.as_bstr(), path))
     }
 
+    /// Returns whether the path is included by the specification.
     fn included(&self, path: &BStr) -> bool {
         self.includes.is_empty()
             || self.includes.iter().any(|include| match include {
@@ -233,6 +237,7 @@ impl PathFilter {
     }
 }
 
+/// Converts the exclude patterns into the patterns used for matching.
 fn exclude_patterns(exclude: &[String]) -> Vec<BString> {
     exclude
         .iter()
@@ -261,6 +266,7 @@ fn literal_dir_prefix(glob: &BStr) -> &BStr {
     }
 }
 
+/// Returns whether the exclude pattern matches the path.
 fn exclude_matches(pattern: &BStr, path: &BStr) -> bool {
     let anchored = pattern.contains(&b'/');
     let pattern = pattern.strip_prefix(b"/").unwrap_or(pattern).as_bstr();
@@ -308,6 +314,7 @@ fn exclude_matches(pattern: &BStr, path: &BStr) -> bool {
 /// assert!(!is_safe_component(".git. ".into()));
 /// assert!(!is_safe_component("..".into()));
 /// ```
+/// The example shows the use of `is_safe_component`.
 #[must_use]
 pub fn is_safe_component(component: &BStr) -> bool {
     if component.is_empty() || component == "." || component == ".." {

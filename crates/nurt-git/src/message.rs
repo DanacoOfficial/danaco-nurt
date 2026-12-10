@@ -94,6 +94,7 @@ pub struct InvalidCleanup {
 }
 
 impl fmt::Display for InvalidCleanup {
+    /// Formats the error that reports an invalid cleanup mode.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -135,6 +136,7 @@ pub fn cleanup(message: &str, mode: Cleanup, comment: char) -> String {
     out
 }
 
+/// Returns whether the character counts as white space for git.
 fn is_git_space(c: char) -> bool {
     matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{0b}' | '\u{0c}')
 }
@@ -209,6 +211,7 @@ impl Trailer {
         })
     }
 
+    /// Returns whether the trailer equals the other trailer, ignoring the case of the token.
     fn same_as(&self, other: &Self) -> bool {
         self.token.eq_ignore_ascii_case(&other.token)
             && self.value.eq_ignore_ascii_case(&other.value)
@@ -216,6 +219,7 @@ impl Trailer {
 }
 
 impl fmt::Display for Trailer {
+    /// Formats the trailer as the token and the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.token, self.value)
     }
@@ -231,6 +235,7 @@ pub struct InvalidTrailer {
 }
 
 impl fmt::Display for InvalidTrailer {
+    /// Formats the error that reports an invalid trailer.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "invalid trailer `{}`: {}", self.text, self.reason)
     }
@@ -238,6 +243,7 @@ impl fmt::Display for InvalidTrailer {
 
 impl std::error::Error for InvalidTrailer {}
 
+/// Returns whether the byte may be part of a trailer token.
 fn is_token_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'-'
 }
@@ -299,6 +305,7 @@ fn find_block(lines: &[&str]) -> Option<Block> {
     is_block.then_some(Block { start, trailers })
 }
 
+/// Returns the content lines of the message without the trailing newline.
 fn content_lines(message: &str) -> Vec<&str> {
     let body = message.strip_suffix('\n').unwrap_or(message);
     if body.is_empty() {
@@ -402,10 +409,12 @@ pub fn trailer_block_start(message: &str) -> Option<usize> {
 mod tests {
     use super::*;
 
+    /// Parses the text into a trailer.
     fn trailer(text: &str) -> Trailer {
         Trailer::parse(text).unwrap()
     }
 
+    /// Covers the case: first nonblank line skips blank lines and does not join lines.
     #[test]
     fn first_nonblank_line_skips_blank_lines_and_does_not_join_lines() {
         assert_eq!(first_nonblank_line(b"one\ntwo\n\nbody"), b"one");
@@ -415,6 +424,7 @@ mod tests {
         assert_eq!(first_nonblank_line(b""), b"");
     }
 
+    /// Covers the case: whitespace cleanup keeps leading spaces and comments.
     #[test]
     fn whitespace_cleanup_keeps_leading_spaces_and_comments() {
         let cleaned = cleanup(
@@ -431,6 +441,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: whitespace cleanup handles crlf and multibyte text.
     #[test]
     fn whitespace_cleanup_handles_crlf_and_multibyte_text() {
         let cleaned = cleanup("żółć \r\n\r\n\r\nzażółć\t\r\n", Cleanup::Whitespace, '#');
@@ -439,11 +450,13 @@ mod tests {
         assert_eq!(cleanup("", Cleanup::Strip, '#'), "");
     }
 
+    /// Covers the case: strip cleanup uses a multibyte comment character.
     #[test]
     fn strip_cleanup_uses_a_multibyte_comment_character() {
         assert_eq!(cleanup("a\n§ note\nb\n", Cleanup::Strip, '§'), "a\nb\n");
     }
 
+    /// Covers the case: trailers with multibyte values round trip.
     #[test]
     fn trailers_with_multibyte_values_round_trip() {
         let out = append_trailers(
@@ -464,6 +477,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: trailer value may contain separators.
     #[test]
     fn trailer_value_may_contain_separators() {
         let parsed = trailer("Link: https://example.com/a=b");
@@ -474,6 +488,7 @@ mod tests {
         assert_eq!(parsed.value, "a: b");
     }
 
+    /// Covers the case: strip cleanup removes lines with the comment character.
     #[test]
     fn strip_cleanup_removes_lines_with_the_comment_character() {
         assert_eq!(
@@ -482,11 +497,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: verbatim cleanup returns the message unchanged.
     #[test]
     fn verbatim_cleanup_returns_the_message_unchanged() {
         assert_eq!(cleanup(" a \n\n\n", Cleanup::Verbatim, '#'), " a \n\n\n");
     }
 
+    /// Covers the case: cleanup mode rejects unknown values with the accepted list.
     #[test]
     fn cleanup_mode_rejects_unknown_values_with_the_accepted_list() {
         let error = Cleanup::from_config(Some("Tidy")).unwrap_err();
@@ -502,6 +519,7 @@ mod tests {
         assert_eq!(Cleanup::from_config(None), Ok(Cleanup::Whitespace));
     }
 
+    /// Covers the case: title paragraph is never a trailer block.
     #[test]
     fn title_paragraph_is_never_a_trailer_block() {
         assert_eq!(
@@ -510,12 +528,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: trailer is appended after a blank line when the body is prose.
     #[test]
     fn trailer_is_appended_after_a_blank_line_when_the_body_is_prose() {
         let out = append_trailers("subj\n\ntext here\n", &[trailer("Refs=3")]);
         assert_eq!(out, "subj\n\ntext here\n\nRefs: 3\n");
     }
 
+    /// Covers the case: trailer joins an existing block without a blank line.
     #[test]
     fn trailer_joins_an_existing_block_without_a_blank_line() {
         let out = append_trailers(
@@ -525,6 +545,7 @@ mod tests {
         assert_eq!(out, "docs: note\n\nRefs: 1\nCo-Authored-By: A <a@x>\n");
     }
 
+    /// Covers the case: duplicate of the last trailer is skipped but not of an earlier one.
     #[test]
     fn duplicate_of_the_last_trailer_is_skipped_but_not_of_an_earlier_one() {
         assert_eq!(
@@ -535,6 +556,7 @@ mod tests {
         assert_eq!(out, "s\n\nRefs: 3\nOther: x\nRefs: 3\n");
     }
 
+    /// Covers the case: repeated trailers in one call are added once.
     #[test]
     fn repeated_trailers_in_one_call_are_added_once() {
         let out = append_trailers("s\n", &[trailer("A: 1"), trailer("A: 1")]);
@@ -542,6 +564,7 @@ mod tests {
         assert_eq!(append_trailers("s\n", &[]), "s\n");
     }
 
+    /// Covers the case: mixed paragraph with sign off counts as a block.
     #[test]
     fn mixed_paragraph_with_sign_off_counts_as_a_block() {
         let message = "subj\n\nsome text\nRefs: 4\nSigned-off-by: A <a@b>\nmore text\n";
@@ -549,6 +572,7 @@ mod tests {
         assert_eq!(out, format!("{message}X: y\n"));
     }
 
+    /// Covers the case: mixed paragraph without recognized prefix is prose.
     #[test]
     fn mixed_paragraph_without_recognized_prefix_is_prose() {
         let message = "subj\n\nsome text\nRefs: 4\nmore text\n";
@@ -556,6 +580,7 @@ mod tests {
         assert_eq!(out, format!("{message}\nX: y\n"));
     }
 
+    /// Covers the case: continuation lines belong to the block.
     #[test]
     fn continuation_lines_belong_to_the_block() {
         let message = "subj\n\nRefs: 5\n  continued\n";
@@ -565,6 +590,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sign off is not repeated when it is the last line.
     #[test]
     fn sign_off_is_not_repeated_when_it_is_the_last_line() {
         let ada = "Tester <t@example.com>";
@@ -578,6 +604,7 @@ mod tests {
         assert_eq!(sign_off("s\n", ada), format!("s\n\nSigned-off-by: {ada}\n"));
     }
 
+    /// Covers the case: sign off precedes trailers given with the call.
     #[test]
     fn sign_off_precedes_trailers_given_with_the_call() {
         let signed = sign_off("feat: x\n\nRefs: 1\n", "Tester <t@example.com>");
@@ -588,6 +615,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: trailer parse rejects malformed text.
     #[test]
     fn trailer_parse_rejects_malformed_text() {
         assert!(Trailer::parse("key with space: v").is_err());
@@ -602,6 +630,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reflog subject uses only the first line.
     #[test]
     fn reflog_subject_uses_only_the_first_line() {
         assert_eq!(reflog_subject("line one\nline two\n\nbody\n"), "line one");
@@ -609,6 +638,7 @@ mod tests {
         assert_eq!(subject(""), "");
     }
 
+    /// Covers the case: trailers of a message are grouped by token.
     #[test]
     fn trailers_of_a_message_are_grouped_by_token() {
         assert!(trailers("subj\n\nbody text\n").is_empty());

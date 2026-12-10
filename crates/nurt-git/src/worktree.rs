@@ -161,10 +161,12 @@ impl AddPlan {
         out
     }
 
+    /// Returns the path of the registration directory of the worktree.
     fn registration(&self) -> PathBuf {
         self.common_dir.join(WORKTREES_DIR).join(&self.name)
     }
 
+    /// Returns the full name of the branch of the worktree when it has one.
     fn full_branch(&self) -> Option<String> {
         self.branch
             .as_ref()
@@ -273,6 +275,7 @@ pub fn plan_add(repo_path: &Path, request: &AddRequest, ctx: &ExecCtx) -> Result
     )
 }
 
+/// Finishes the plan for the worktree at the path.
 fn finish_plan(
     repo: &gix::Repository,
     repo_path: &Path,
@@ -308,6 +311,7 @@ fn is_empty_directory(path: &Path) -> bool {
         && std::fs::read_dir(path).is_ok_and(|mut entries| entries.next().is_none())
 }
 
+/// Returns whether the specification names a local branch.
 fn is_local_branch(repo: &gix::Repository, spec: &str) -> Result<bool> {
     let full = format!("{BRANCH_PREFIX}{spec}");
     if gix::refs::FullName::try_from(full.as_str()).is_err() {
@@ -385,6 +389,7 @@ fn link_file(prefix: &str, path: &Path) -> Vec<u8> {
     content
 }
 
+/// Declares the writes that create the branch.
 fn declare_branch(
     writes: &mut TxPlan,
     plan: &AddPlan,
@@ -458,6 +463,7 @@ fn checkout(repo: &gix::Repository, tree: ObjectId, root: &Path) -> Result<gix::
     Ok(state)
 }
 
+/// Writes the entry of the tree to the working tree.
 fn write_entry(
     repo: &gix::Repository,
     filters: &mut Filters<'_>,
@@ -501,6 +507,7 @@ fn write_entry(
     }
 }
 
+/// Writes the symbolic link to the target at the file path.
 #[cfg(unix)]
 fn write_link(target: &[u8], file: &Path) -> std::io::Result<()> {
     use std::os::unix::ffi::OsStrExt;
@@ -514,17 +521,20 @@ fn write_link(target: &[u8], file: &Path) -> std::io::Result<()> {
     std::fs::write(file, target)
 }
 
+/// Sets the executable bit of the file.
 #[cfg(unix)]
 fn set_executable(file: &Path) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
     std::fs::set_permissions(file, std::fs::Permissions::from_mode(EXECUTABLE_MODE))
 }
 
+/// Does nothing because the platform has no executable bit.
 #[cfg(not(unix))]
 fn set_executable(_file: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
+/// Returns the file status of the path.
 fn stat_of(file: &Path) -> Result<Stat> {
     let read_error =
         |err: &dyn std::fmt::Display| repo_error(&format!("read `{}`", file.display()), err);
@@ -558,6 +568,7 @@ pub fn list(repo: &Path) -> Result<Vec<GitWorktree>> {
     Ok(out)
 }
 
+/// Records the worktree at the path with its head in the registry.
 fn record(
     repo: &gix::Repository,
     path: &Path,
@@ -586,6 +597,7 @@ fn record(
     })
 }
 
+/// Returns the commit to which the branch points when it exists.
 fn branch_commit(repo: &gix::Repository, name: &str) -> Result<Option<ObjectId>> {
     let Some(mut reference) = repo
         .try_find_reference(name)
@@ -862,6 +874,7 @@ struct Registered {
     locked: Option<String>,
 }
 
+/// Reads the head of the worktree from the file.
 fn read_head(file: &Path) -> Result<Head> {
     let content = std::fs::read(file)
         .map_err(|err| repo_error(&format!("read `{}`", file.display()), err))?;
@@ -945,6 +958,7 @@ fn main_worktree(repo: &gix::Repository) -> (PathBuf, bool) {
     }
 }
 
+/// Returns the worktree in which the branch is checked out.
 fn checked_out_at(
     repo: &gix::Repository,
     linked: &[Registered],
@@ -961,6 +975,7 @@ fn checked_out_at(
         .map(|entry| entry.path.clone()))
 }
 
+/// Resolves the specification to the identifier of a commit.
 fn resolve_commit(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
     let not_found = |err: gix::Error| {
         problem(
@@ -1005,6 +1020,7 @@ fn raw_directory_name(path: &Path) -> String {
         .unwrap_or_default()
 }
 
+/// Returns the directory name of the path.
 fn directory_name(path: &Path) -> String {
     let raw = path
         .file_name()
@@ -1066,6 +1082,7 @@ fn same_path(a: &Path, b: &Path) -> bool {
     }
 }
 
+/// Returns the path of the reference in the base directory.
 fn ref_path(base: &Path, name: &str) -> PathBuf {
     let mut path = base.to_path_buf();
     for part in name.split('/') {
@@ -1085,6 +1102,7 @@ enum Planned {
 }
 
 impl StageImpl for WorktreeCommand {
+    /// Returns the descriptor of the worktree stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -1093,16 +1111,19 @@ impl StageImpl for WorktreeCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for WorktreeCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1121,6 +1142,7 @@ impl ReadStage for WorktreeCommand {
 }
 
 impl EffectStage for WorktreeCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1166,6 +1188,7 @@ impl EffectStage for WorktreeCommand {
         }
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -1198,6 +1221,7 @@ impl EffectStage for WorktreeCommand {
     }
 }
 
+/// Returns the required path argument.
 fn required_path(args: &BoundArgs) -> Result<PathBuf> {
     args::text(args, "path")?.map(PathBuf::from).ok_or_else(|| {
         Error::new(
@@ -1207,6 +1231,7 @@ fn required_path(args: &BoundArgs) -> Result<PathBuf> {
     })
 }
 
+/// Builds the effect record of the worktree operation.
 fn effect_record(repo_path: &Path, checkpoint: Option<String>) -> Result<Record> {
     let repo = open_repo(repo_path)?;
     let (main_path, _) = main_worktree(&repo);
@@ -1241,6 +1266,7 @@ mod tests {
         record
     }
 
+    /// Builds the add request for the path, the branch and the start point.
     fn request(path: &Path, branch: Option<&str>, start_point: Option<&str>) -> AddRequest {
         AddRequest {
             path: path.to_path_buf(),
@@ -1264,6 +1290,7 @@ mod tests {
         log.commit(tx);
     }
 
+    /// Reads the content of the file as text.
     fn read(path: &Path) -> String {
         std::fs::read_to_string(path).unwrap()
     }
@@ -1300,6 +1327,7 @@ mod tests {
         assert!(fixture.root.join(".git/refs/heads/feat").is_file());
     }
 
+    /// Covers the case: add refuses a directory with entries.
     #[test]
     fn add_refuses_a_directory_with_entries() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1458,6 +1486,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: add rejects conflicting requests.
     #[test]
     fn add_rejects_conflicting_requests() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1497,6 +1526,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitRevision);
     }
 
+    /// Covers the case: a directory name that is not a branch name is refused like git does.
     #[test]
     fn a_directory_name_that_is_not_a_branch_name_is_refused_like_git_does() {
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
@@ -1569,6 +1599,7 @@ mod tests {
         assert_eq!(plan.path(), path.as_path());
     }
 
+    /// Covers the case: main working tree with a separate git directory is not bare.
     #[cfg(unix)]
     #[test]
     fn main_working_tree_with_a_separate_git_directory_is_not_bare() {
@@ -1676,6 +1707,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: registration names and paths are normalized.
     #[test]
     fn registration_names_and_paths_are_normalized() {
         assert_eq!(directory_name(Path::new("/srv/my tree")), "my-tree");
@@ -1709,6 +1741,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: registration names follow the sanitizing of git.
     #[test]
     fn registration_names_follow_the_sanitizing_of_git() {
         let name = |text: &str| directory_name(&Path::new("/srv").join(text));
@@ -1725,6 +1758,7 @@ mod tests {
         assert_eq!(name(".lock"), FALLBACK_NAME);
     }
 
+    /// Covers the case: paths are taken relative to the repository.
     #[test]
     fn paths_are_taken_relative_to_the_repository() {
         assert_eq!(
@@ -1737,6 +1771,7 @@ mod tests {
         );
     }
 
+    /// Builds the bound arguments from the given pairs.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         for (name, value) in pairs {
@@ -1745,6 +1780,7 @@ mod tests {
         args
     }
 
+    /// Returns the records of the stage output.
     fn records_of(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             nurt_contracts::stage::StageData::Records(stream) => {

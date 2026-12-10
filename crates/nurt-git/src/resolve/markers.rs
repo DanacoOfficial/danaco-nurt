@@ -118,11 +118,13 @@ struct Open {
     eol: &'static [u8],
 }
 
+/// Returns the line without its line ending.
 fn trim_eol(line: &[u8]) -> &[u8] {
     let line = line.strip_suffix(b"\n").unwrap_or(line);
     line.strip_suffix(b"\r").unwrap_or(line)
 }
 
+/// Returns the line ending of the line.
 fn eol_of(line: &[u8]) -> &'static [u8] {
     if line.ends_with(b"\r\n") {
         b"\r\n"
@@ -233,6 +235,7 @@ pub(super) fn parse(data: &[u8]) -> Result<Vec<Conflict>, MarkerError> {
     }
 }
 
+/// Returns the bytes that replace the conflict for the choice.
 fn replacement(conflict: &Conflict, choice: &Choice) -> Result<Vec<u8>, MarkerError> {
     Ok(match choice {
         Choice::Side(Side::Ours) => conflict.ours.clone(),

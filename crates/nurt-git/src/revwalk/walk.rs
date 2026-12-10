@@ -60,12 +60,14 @@ struct Queued {
 }
 
 impl Ord for Queued {
+    /// Compares the entries by time and order.
     fn cmp(&self, other: &Self) -> Ordering {
         (self.time, self.order).cmp(&(other.time, other.order))
     }
 }
 
 impl PartialOrd for Queued {
+    /// Compares the entries by time and order.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -113,6 +115,7 @@ impl<'r> Walk<'r> {
         Ok(walk)
     }
 
+    /// Returns the information about the commit.
     fn info(&self, id: ObjectId) -> Result<CommitInfo, Error> {
         self.repo
             .commits
@@ -120,10 +123,12 @@ impl<'r> Walk<'r> {
             .map_err(|err| self.repo.read_error(format_args!("commit {id}"), err))
     }
 
+    /// Returns the flags of the commit, or zero when it has none.
     fn flag(&self, id: ObjectId) -> u8 {
         self.flags.get(&id).copied().unwrap_or(0)
     }
 
+    /// Adds the commit with the flags to the queue.
     fn enqueue(&mut self, id: ObjectId, flags: u8) -> Result<(), Error> {
         let entry = self.flags.entry(id).or_insert(0);
         let seen = *entry & SEEN != 0;
@@ -158,6 +163,7 @@ impl<'r> Walk<'r> {
         Ok(())
     }
 
+    /// Processes the parents of the commit.
     fn process_parents(&mut self, id: ObjectId, info: &CommitInfo) -> Result<(), Error> {
         if self.flag(id) & ADDED != 0 {
             return Ok(());
@@ -231,10 +237,12 @@ impl<'r> Walk<'r> {
         Ok(info.parents.clone())
     }
 
+    /// Returns whether the commit is older than the lower date limit.
     fn too_old(&self, info: &CommitInfo) -> bool {
         self.options.since.is_some_and(|since| info.time < since)
     }
 
+    /// Returns whether the commit is shown by the walk.
     fn shown(&self, id: ObjectId, info: &CommitInfo) -> bool {
         let flags = self.flag(id);
         if flags & UNINTERESTING != 0 {
@@ -275,6 +283,7 @@ impl<'r> Walk<'r> {
         Ok(())
     }
 
+    /// Returns the remaining slop while the queue still holds interesting commits.
     fn still_interesting(&self, date: i64, slop: u32) -> u32 {
         let Some(newest) = self.queue.peek() else {
             return 0;
@@ -292,6 +301,7 @@ impl<'r> Walk<'r> {
         slop - 1
     }
 
+    /// Returns the next commit of the separated walk.
     fn next_separated(&mut self) -> Option<Result<ObjectId, Error>> {
         loop {
             let id = self.separated.as_mut()?.pop_front()?;
@@ -303,6 +313,7 @@ impl<'r> Walk<'r> {
         }
     }
 
+    /// Returns the next commit of the queue.
     fn next_queued(&mut self) -> Result<Option<ObjectId>, Error> {
         while let Some(Queued { id, .. }) = self.queue.pop() {
             let info = self.info(id)?;
@@ -321,6 +332,7 @@ impl<'r> Walk<'r> {
 impl Iterator for Walk<'_> {
     type Item = Result<ObjectId, Error>;
 
+    /// Returns the next commit of the walk.
     fn next(&mut self) -> Option<Self::Item> {
         if self.failed {
             return None;

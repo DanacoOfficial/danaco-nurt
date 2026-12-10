@@ -89,6 +89,7 @@ impl LogAllRefUpdates {
     /// assert_eq!(LogAllRefUpdates::parse("2"), Some(LogAllRefUpdates::Standard));
     /// assert_eq!(LogAllRefUpdates::parse("sometimes"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let value = value.trim().to_ascii_lowercase();
@@ -353,6 +354,7 @@ impl RefEdit {
         )
     }
 
+    /// Creates the edit with the given name, operation, expectation and message.
     fn with_op(name: FullName, op: EditOp, expected: PreviousValue, message: BString) -> Self {
         Self {
             name,

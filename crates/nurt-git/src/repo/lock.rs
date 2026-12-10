@@ -140,6 +140,7 @@ impl LockedWrite {
     }
 }
 
+/// Converts the path into an absolute path.
 fn abs(path: &Path) -> Result<AbsPath, Error> {
     AbsPath::new(path).map_err(|_| {
         Error::new(
@@ -233,6 +234,7 @@ impl LockedWrites {
         self.apply(tx, first)
     }
 
+    /// Checks that none of the writes is still locked.
     fn ensure_unlocked(&self) -> Result<(), Error> {
         self.writes
             .iter()
@@ -252,6 +254,7 @@ mod tests {
     use super::*;
     use crate::testutil::{RecordingLog, RepoBuilder};
 
+    /// Creates the locked writes with one file and its bytes.
     fn single(file: &Path, bytes: &[u8]) -> LockedWrites {
         LockedWrites::new(vec![LockedWrite::new(file, bytes.to_vec())])
     }
@@ -367,6 +370,7 @@ mod tests {
         assert_eq!(log.last_targets(), vec![first, second]);
     }
 
+    /// Covers the case: lock path appends the suffix.
     #[test]
     fn lock_path_appends_the_suffix() {
         assert_eq!(
@@ -375,6 +379,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content hash is sha256.
     #[test]
     fn content_hash_is_sha256() {
         assert_eq!(

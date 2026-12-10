@@ -57,6 +57,7 @@ impl Scope {
     /// assert_eq!(Scope::from_name("staged"), Some(Scope::Staged));
     /// assert_eq!(Scope::from_name("cached"), None);
     /// ```
+    /// The example shows the use of `from_name`.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         match name {
@@ -169,6 +170,7 @@ pub(crate) fn collect(
     Ok(Collected { changes, tracked })
 }
 
+/// Checks that the repository has a working tree.
 fn require_workdir(repo: &GitRepo) -> Result<()> {
     if repo.workdir().is_some() {
         return Ok(());

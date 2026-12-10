@@ -107,6 +107,7 @@ impl<'a> Moves<'a> {
         Ok(out)
     }
 
+    /// Resolves the piece of the file through the history up to the given depth.
     fn resolve(&mut self, piece: Piece, depth: usize) -> Result<Vec<Piece>, Error> {
         let info = self
             .repo
@@ -149,6 +150,7 @@ impl<'a> Moves<'a> {
         Ok(found)
     }
 
+    /// Finds the origin of the piece in the parents.
     fn find(
         &mut self,
         piece: &Piece,
@@ -236,6 +238,7 @@ impl<'a> Moves<'a> {
         Ok(sources)
     }
 
+    /// Returns the content of the file at the path in the tree when it exists.
     fn blob_at(&self, tree: ObjectId, path: &bstr::BStr) -> Result<Option<Vec<u8>>, Error> {
         let entry = entry_at(self.repo, tree, path)
             .map_err(|err| self.repo.read_error("a tree of the history", err))?;
@@ -338,6 +341,7 @@ fn best_block(
     best.map(|(chunk_at, parent_at, count, _)| (chunk_at + offset, parent_at, count))
 }
 
+/// Converts the value into a 32-bit number, saturating at the maximum.
 fn len32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }
@@ -346,6 +350,7 @@ fn len32(value: usize) -> u32 {
 mod tests {
     use super::*;
 
+    /// Covers the case: finds the block with the most alphanumeric characters.
     #[test]
     fn finds_the_block_with_the_most_alphanumeric_characters() {
         let parent = b"alpha\nbeta\ngamma\ndelta\n";
@@ -355,6 +360,7 @@ mod tests {
         assert_eq!(best_block(parent, text, 0, 100), None);
     }
 
+    /// Covers the case: ignores text without common lines.
     #[test]
     fn ignores_text_without_common_lines() {
         assert_eq!(best_block(b"one\n", b"two\n", 0, 1), None);

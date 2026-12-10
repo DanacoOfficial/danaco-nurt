@@ -78,10 +78,12 @@ struct Unmerged {
 }
 
 impl Unmerged {
+    /// Returns the stage entries of the unmerged path.
     fn entries(&self) -> impl Iterator<Item = StageEntry> {
         [self.base, self.ours, self.theirs].into_iter().flatten()
     }
 
+    /// Returns the mode of the entry to use for the resolved path.
     fn entry_mode(&self) -> u32 {
         self.ours
             .or(self.theirs)
@@ -122,10 +124,12 @@ fn unmerged(state: &gix::index::State) -> Vec<Unmerged> {
     found
 }
 
+/// Returns whether the data is binary.
 fn is_binary(data: &[u8]) -> bool {
     data.iter().take(8000).any(|byte| *byte == 0)
 }
 
+/// Returns the kind of the conflict of the unmerged path.
 fn kind_of(item: &Unmerged, worktree: Option<&[u8]>) -> GitConflictKind {
     if item.entries().any(|entry| entry.mode == MODE_GITLINK) {
         return GitConflictKind::Submodule;
@@ -149,6 +153,7 @@ fn kind_of(item: &Unmerged, worktree: Option<&[u8]>) -> GitConflictKind {
     }
 }
 
+/// Returns the path of the file of the working tree when it exists.
 fn worktree_file(repo: &GitRepo, path: &BStr) -> Result<Option<PathBuf>> {
     let Some(workdir) = repo.workdir() else {
         return Ok(None);
@@ -157,6 +162,7 @@ fn worktree_file(repo: &GitRepo, path: &BStr) -> Result<Option<PathBuf>> {
     Ok(Some(workdir.join(relative)))
 }
 
+/// Reads the file and returns its content when it exists.
 fn read_file(full: &std::path::Path) -> Result<Option<Vec<u8>>> {
     match std::fs::symlink_metadata(full) {
         Ok(metadata) if metadata.is_file() => std::fs::read(full).map(Some).map_err(|error| {
@@ -169,6 +175,7 @@ fn read_file(full: &std::path::Path) -> Result<Option<Vec<u8>>> {
     }
 }
 
+/// Builds the hunk record of the conflict.
 fn hunk_record(conflict: &markers::Conflict) -> GitConflictHunk {
     let text = |bytes: &[u8]| String::from_utf8_lossy(bytes).into_owned();
     GitConflictHunk {
@@ -181,6 +188,7 @@ fn hunk_record(conflict: &markers::Conflict) -> GitConflictHunk {
     }
 }
 
+/// Builds the conflict record of the unmerged path.
 fn conflict_record(
     item: &Unmerged,
     kind: GitConflictKind,
@@ -396,6 +404,7 @@ pub fn plan(repo: &GitRepo, request: &ResolveRequest) -> Result<ResolvePlan> {
     }
 }
 
+/// Resolves the unmerged path hunk by hunk.
 fn by_hunk(
     repo: &GitRepo,
     request: &ResolveRequest,
@@ -446,6 +455,7 @@ fn by_hunk(
     })
 }
 
+/// Resolves the unmerged path as a whole file.
 fn whole_file(
     repo: &GitRepo,
     request: &ResolveRequest,
@@ -587,6 +597,7 @@ pub fn describe_left(repo: &GitRepo, effect: &mut GitEffect) -> Result<()> {
     Ok(())
 }
 
+/// Returns the text of the resolve call for the path and the choice.
 fn resolve_call(repo: &GitRepo, path: &BStr, choice: &str) -> String {
     format!(
         "git.resolve {} action: resolve path: {} {choice}",
@@ -595,6 +606,7 @@ fn resolve_call(repo: &GitRepo, path: &BStr, choice: &str) -> String {
     )
 }
 
+/// Builds the error that reports an invalid path.
 fn invalid_path(path: &BStr) -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -604,6 +616,7 @@ fn invalid_path(path: &BStr) -> Error {
     .with_found(path.to_str_lossy().into_owned())
 }
 
+/// Builds the error that reports that the path is not conflicted.
 fn not_conflicted(repo: &GitRepo, path: &BStr, left: usize) -> Error {
     let note = if left == 0 {
         "the repository has no conflicts".to_owned()
@@ -622,6 +635,7 @@ fn not_conflicted(repo: &GitRepo, path: &BStr, left: usize) -> Error {
     ))
 }
 
+/// Builds the error that reports that no choice was selected for the path.
 fn nothing_selected(repo: &GitRepo, path: &BStr) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -633,6 +647,7 @@ fn nothing_selected(repo: &GitRepo, path: &BStr) -> Error {
     .with_next_step(format!("git.resolve {} action: list", quoted_repo(repo.gix())))
 }
 
+/// Builds the error that reports that the path cannot be resolved because of the given reason.
 fn unsupported(repo: &GitRepo, path: &BStr, what: &str) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -647,6 +662,7 @@ fn unsupported(repo: &GitRepo, path: &BStr, what: &str) -> Error {
     ))
 }
 
+/// Builds the error that reports a failure to process the conflict markers of the path.
 fn marker_error(repo: &GitRepo, path: &BStr, failure: markers::MarkerError) -> Error {
     use markers::MarkerError;
     let list = format!("git.resolve {} action: list", quoted_repo(repo.gix()));

@@ -68,6 +68,7 @@ const SECONDS_PER_DAY: i64 = 86_400;
 pub struct GitLog;
 
 impl StageImpl for GitLog {
+    /// Returns the descriptor of the log stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -76,6 +77,7 @@ impl StageImpl for GitLog {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
@@ -144,6 +146,7 @@ struct Query {
 }
 
 impl Query {
+    /// Builds the query from the bound arguments.
     fn from_args(bound: &BoundArgs) -> Result<Self, Error> {
         let repo = args::required_path(bound, "repo")?;
         let paths = args::paths(bound, "path")?;
@@ -222,6 +225,7 @@ impl Query {
     }
 }
 
+/// Returns the pickaxe that the arguments request.
 fn pickaxe(bound: &BoundArgs) -> Result<Option<Pickaxe>, Error> {
     let text = match bound.value("pickaxe") {
         Some(Value::Regex(regex)) => Some(Pickaxe::Pattern(args::bytes_regex(
@@ -330,6 +334,7 @@ fn commit_record(commit: Commit) -> Record {
     record
 }
 
+/// Selects the commits that match the query from the identifiers.
 fn select(
     ids: impl Iterator<Item = Result<ObjectId, Error>>,
     selector: &mut Selector<'_, '_>,
@@ -370,6 +375,7 @@ struct Selector<'q, 'r> {
 }
 
 impl Selector<'_, '_> {
+    /// Returns the commit with the identifier when it matches the query.
     fn select(&mut self, id: ObjectId) -> Result<Option<Commit>, Error> {
         let mut commit = self.records.commit(id)?;
         if !self.text_matches(&commit) {
@@ -431,6 +437,7 @@ impl Selector<'_, '_> {
         Ok(Some(commit))
     }
 
+    /// Returns whether the commit matches the text filters of the query.
     fn text_matches(&self, commit: &Commit) -> bool {
         if let Some(author) = &self.query.author {
             let identity = format!(
@@ -470,6 +477,7 @@ impl Selector<'_, '_> {
         Ok(found)
     }
 
+    /// Returns the changes that the pickaxe selects.
     fn picked(&self, pickaxe: &Pickaxe, found: Vec<FileChange>) -> Result<Vec<FileChange>, Error> {
         let mut kept = Vec::new();
         for change in found {
@@ -489,10 +497,12 @@ impl Selector<'_, '_> {
     }
 }
 
+/// Returns whether the side is a submodule.
 fn is_submodule(side: Option<changes::Side>) -> bool {
     side.is_some_and(|side| side.mode.kind() == gix::objs::tree::EntryKind::Commit)
 }
 
+/// Returns whether the pickaxe matches the old and the new content.
 fn pickaxe_matches(pickaxe: &Pickaxe, old: &[u8], new: &[u8]) -> bool {
     match pickaxe {
         Pickaxe::Text(needle) => old.find_iter(needle).count() != new.find_iter(needle).count(),
@@ -521,6 +531,7 @@ fn pickaxe_matches(pickaxe: &Pickaxe, old: &[u8], new: &[u8]) -> bool {
     }
 }
 
+/// Groups the commit records by the given grouping.
 fn group_records(
     records: &CommitRecords<'_>,
     commits: &[(ObjectId, Commit)],
@@ -695,12 +706,14 @@ struct Traced {
 }
 
 impl Ord for Traced {
+    /// Compares the entries by time and order.
     fn cmp(&self, other: &Self) -> Ordering {
         (self.time, self.order).cmp(&(other.time, other.order))
     }
 }
 
 impl PartialOrd for Traced {
+    /// Compares the entries by time and order.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -721,6 +734,7 @@ struct LineTrace<'r> {
 }
 
 impl<'r> LineTrace<'r> {
+    /// Creates the tracer for the path starting at the tips.
     fn new(
         repo: &'r OpenRepo,
         tips: &Tips,
@@ -753,6 +767,7 @@ impl<'r> LineTrace<'r> {
         Ok(trace)
     }
 
+    /// Adds the path and the ranges of the commit to trace.
     fn give(&mut self, id: ObjectId, path: BString, ranges: Vec<Range<u32>>) -> Result<(), Error> {
         if ranges.is_empty() || self.hidden.contains(&id) {
             return Ok(());
@@ -781,6 +796,7 @@ impl<'r> LineTrace<'r> {
         Ok(())
     }
 
+    /// Advances the tracer and returns the next commit.
     fn step(&mut self) -> Result<Option<ObjectId>, Error> {
         while let Some(Traced { id, time, .. }) = self.queue.pop() {
             if self.since.is_some_and(|since| time < since) {
@@ -872,6 +888,7 @@ impl<'r> LineTrace<'r> {
 impl Iterator for LineTrace<'_> {
     type Item = Result<ObjectId, Error>;
 
+    /// Returns the next commit of the traced history.
     fn next(&mut self) -> Option<Self::Item> {
         if self.failed {
             return None;
@@ -884,6 +901,7 @@ impl Iterator for LineTrace<'_> {
     }
 }
 
+/// Merges the overlapping ranges into a sorted list of ranges.
 fn union(mut ranges: Vec<Range<u32>>) -> Vec<Range<u32>> {
     ranges.sort_by_key(|range| (range.start, range.end));
     let mut out: Vec<Range<u32>> = Vec::with_capacity(ranges.len());
@@ -903,6 +921,7 @@ mod tests {
     use nurt_contracts::value::{Instant, Regex};
     use std::sync::Arc;
 
+    /// Runs the log stage in the fixture and returns its records.
     fn log(fixture: &Fixture, values: &[(&str, Value)]) -> Vec<Record> {
         let mut all = vec![("repo", Value::Path(fixture.root()))];
         all.extend(values.iter().cloned());
@@ -910,6 +929,7 @@ mod tests {
         execute(&GitLog, &args, &exec_ctx(Some(Arc::new(LineCode)))).unwrap()
     }
 
+    /// Runs the log stage in the fixture and returns the error code.
     fn log_error(fixture: &Fixture, values: &[(&str, Value)]) -> ErrorCode {
         let mut all = vec![("repo", Value::Path(fixture.root()))];
         all.extend(values.iter().cloned());
@@ -917,6 +937,7 @@ mod tests {
         execute(&GitLog, &args, &exec_ctx(None)).unwrap_err().code()
     }
 
+    /// Returns the subjects of the commit records.
     fn subjects(records: &[Record]) -> Vec<String> {
         records
             .iter()
@@ -927,10 +948,12 @@ mod tests {
             .collect()
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Builds the fixture with a linear history.
     fn linear() -> Fixture {
         let mut fixture = Fixture::new();
         fixture.commit(
@@ -983,6 +1006,7 @@ mod tests {
         assert_eq!(subjects(&records).len(), 5);
     }
 
+    /// Covers the case: lists commits newest first with count and skip.
     #[test]
     fn lists_commits_newest_first_with_count_and_skip() {
         let fixture = linear();
@@ -1010,12 +1034,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty repository has no commits.
     #[test]
     fn empty_repository_has_no_commits() {
         let fixture = Fixture::new();
         assert!(log(&fixture, &[]).is_empty());
     }
 
+    /// Covers the case: limits history to paths.
     #[test]
     fn limits_history_to_paths() {
         let fixture = linear();
@@ -1044,6 +1070,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: filters by author message and dates.
     #[test]
     fn filters_by_author_message_and_dates() {
         let fixture = linear();
@@ -1068,6 +1095,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pickaxe finds commits that change occurrences.
     #[test]
     fn pickaxe_finds_commits_that_change_occurrences() {
         let fixture = linear();
@@ -1099,6 +1127,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: stat lists changed files.
     #[test]
     fn stat_lists_changed_files() {
         let fixture = linear();
@@ -1113,6 +1142,7 @@ mod tests {
         assert_eq!(commit.stats.unwrap().files, 1);
     }
 
+    /// Covers the case: find renames and find copies control the pairing of files.
     #[test]
     fn find_renames_and_find_copies_control_the_pairing_of_files() {
         let mut fixture = Fixture::new();
@@ -1170,6 +1200,7 @@ mod tests {
         clippy::disallowed_methods,
         reason = "the measurement compares with the git program, which the test starts directly"
     )]
+    /// Creates a repository with a large history in the root directory.
     fn large_repository(root: &std::path::Path) {
         use std::io::Write as _;
         use std::process::{Command, Stdio};
@@ -1220,6 +1251,7 @@ mod tests {
         clippy::disallowed_methods,
         reason = "the measurement compares with the git program, which the test starts directly"
     )]
+    /// Covers the case: listing a history of one hundred thousand commits within twice the time of git.
     fn lists_a_history_of_one_hundred_thousand_commits_within_twice_the_time_of_git() {
         use std::time::Instant as Clock;
 
@@ -1261,6 +1293,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exclude leaves files out of stat and pickaxe.
     #[test]
     fn exclude_leaves_files_out_of_stat_and_pickaxe() {
         let fixture = linear();
@@ -1288,6 +1321,7 @@ mod tests {
         assert!(commit.files.unwrap().is_empty());
     }
 
+    /// Covers the case: groups commits.
     #[test]
     fn groups_commits() {
         let fixture = linear();
@@ -1309,6 +1343,7 @@ mod tests {
         assert_eq!(days[0].get("key"), Some(&text("2026-01-01")));
     }
 
+    /// Covers the case: rejects inconsistent arguments.
     #[test]
     fn rejects_inconsistent_arguments() {
         let fixture = linear();
@@ -1354,6 +1389,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: symbol follows the lines of a function.
     #[test]
     fn symbol_follows_the_lines_of_a_function() {
         let mut fixture = Fixture::new();
@@ -1400,6 +1436,7 @@ mod tests {
         );
     }
 
+    /// Runs the log stage in the fixture and returns the code of its error.
     fn log_error_with_code(fixture: &Fixture, values: &[(&str, Value)]) -> ErrorCode {
         let mut all = vec![("repo", Value::Path(fixture.root()))];
         all.extend(values.iter().cloned());
@@ -1409,6 +1446,7 @@ mod tests {
             .code()
     }
 
+    /// Covers the case: classifies conventional commit types.
     #[test]
     fn classifies_conventional_commit_types() {
         assert_eq!(commit_type("feat: x"), "feat");
@@ -1418,6 +1456,7 @@ mod tests {
         assert_eq!(commit_type("v1.0: notes"), "other");
     }
 
+    /// Covers the case: computes local days.
     #[test]
     fn computes_local_days() {
         assert_eq!(civil_from_days(0), (1970, 1, 1));
@@ -1432,6 +1471,7 @@ mod tests {
         assert_eq!(day_of(&person), "2026-01-01");
     }
 
+    /// Covers the case: merges overlapping ranges.
     #[test]
     fn merges_overlapping_ranges() {
         assert_eq!(union(vec![5..7, 0..2, 1..3, 7..8]), vec![0..3, 5..8]);

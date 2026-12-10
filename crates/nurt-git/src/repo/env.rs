@@ -152,6 +152,7 @@ impl GitEnv {
     }
 }
 
+/// Returns the candidate paths of the system configuration for the operating system.
 fn system_config_candidates(os: Option<Os>) -> &'static [&'static str] {
     match os {
         Some(Os::Windows) => &[
@@ -167,11 +168,13 @@ fn system_config_candidates(os: Option<Os>) -> &'static [&'static str] {
     }
 }
 
+/// Returns whether the value is a true value.
 fn is_true(value: &OsString) -> bool {
     let text = value.to_string_lossy().to_ascii_lowercase();
     matches!(text.as_str(), "1" | "true" | "yes" | "on")
 }
 
+/// Returns the configuration pairs that the environment variables define.
 fn config_pairs(host: &dyn Host) -> Vec<(String, String)> {
     let Some(count) = host
         .env_var("GIT_CONFIG_COUNT")
@@ -195,6 +198,7 @@ fn config_pairs(host: &dyn Host) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Splits the path list into paths according to the separator of the operating system.
 fn split_path_list(value: &OsString, os: Os) -> Vec<PathBuf> {
     let separator = if os == Os::Windows { ';' } else { ':' };
     value
@@ -210,6 +214,7 @@ mod tests {
     use super::*;
     use crate::testutil::TestHost;
 
+    /// Covers the case: global files follow xdg then home.
     #[test]
     fn global_files_follow_xdg_then_home() {
         let host = TestHost::new("/home/user").with_var("XDG_CONFIG_HOME", "/xdg");
@@ -223,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: git config global replaces default files.
     #[test]
     fn git_config_global_replaces_default_files() {
         let host = TestHost::new("/home/user").with_var("GIT_CONFIG_GLOBAL", "/etc/custom");
@@ -233,12 +239,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: empty git config global disables global configuration.
     #[test]
     fn empty_git_config_global_disables_global_configuration() {
         let host = TestHost::new("/home/user").with_var("GIT_CONFIG_GLOBAL", "");
         assert!(GitEnv::from_host(&host).global_config_files().is_empty());
     }
 
+    /// Covers the case: nosystem disables system configuration.
     #[test]
     fn nosystem_disables_system_configuration() {
         let host = TestHost::new("/home/user")
@@ -247,6 +255,7 @@ mod tests {
         assert_eq!(GitEnv::from_host(&host).system_config_file(), None);
     }
 
+    /// Covers the case: git config system names the system file.
     #[test]
     fn git_config_system_names_the_system_file() {
         let host = TestHost::new("/home/user")
@@ -258,6 +267,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: config pairs are read in order up to the count.
     #[test]
     fn config_pairs_are_read_in_order_up_to_the_count() {
         let host = TestHost::new("/home/user")
@@ -277,6 +287,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: config pairs stop at the first missing key.
     #[test]
     fn config_pairs_stop_at_the_first_missing_key() {
         let host = TestHost::new("/home/user")
@@ -291,6 +302,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: home expansion handles tilde forms.
     #[test]
     fn home_expansion_handles_tilde_forms() {
         let env = GitEnv::from_host(&TestHost::new("/home/user"));
@@ -302,6 +314,7 @@ mod tests {
         assert_eq!(env.expand_home("/abs"), None);
     }
 
+    /// Covers the case: ceiling directories are split by the platform separator.
     #[test]
     fn ceiling_directories_are_split_by_the_platform_separator() {
         let host = TestHost::new("/home/user").with_var("GIT_CEILING_DIRECTORIES", "/a::/b");

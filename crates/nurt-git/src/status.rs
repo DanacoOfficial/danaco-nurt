@@ -87,6 +87,7 @@ impl Untracked {
     /// assert!(Untracked::parse("some").is_err());
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(text: &str) -> Result<Self, Error> {
         match text {
             "normal" => Ok(Self::Normal),
@@ -195,6 +196,7 @@ impl StatusRequest {
         Ok(())
     }
 
+    /// Returns the options of the status query.
     fn options(&self) -> StatusOptions {
         StatusOptions {
             untracked: self.untracked,
@@ -206,6 +208,7 @@ impl StatusRequest {
     }
 }
 
+/// Builds the error that reports an invalid limit.
 fn limit_error(value: i64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -214,6 +217,7 @@ fn limit_error(value: i64) -> Error {
     .with_problem("out_of_range")
 }
 
+/// Returns the paths held by the list value.
 fn path_list(value: &Value) -> Vec<PathBuf> {
     match value {
         Value::List(items) => items.iter().flat_map(path_list).collect(),
@@ -222,6 +226,7 @@ fn path_list(value: &Value) -> Vec<PathBuf> {
     }
 }
 
+/// Returns the strings held by the optional list value.
 fn text_list(value: Option<&Value>) -> Vec<String> {
     match value {
         Some(Value::List(items)) => items
@@ -362,6 +367,7 @@ pub fn repo_status(
     Ok(entries)
 }
 
+/// Builds the error that reports that the repository is bare.
 fn bare_error(root: &StdPath) -> Error {
     Error::new(
         ErrorCode::GitNotRepository,
@@ -383,6 +389,7 @@ fn path_text(path: &StdPath) -> String {
     }
 }
 
+/// Adds the note for the count when the count is not zero.
 fn push_count(
     notes: &mut Vec<NotableEntry>,
     code: Notable,
@@ -400,6 +407,7 @@ fn push_count(
     notes.push(note);
 }
 
+/// Adds the notes that describe the state of the repository.
 fn repository_notes(
     repo: &GitRepo,
     root: &Path,
@@ -437,6 +445,7 @@ struct Tracked {
 }
 
 impl Tracked {
+    /// Returns the status of an unchanged file.
     fn unchanged() -> Self {
         Self {
             index: GitFileState::Unmodified,
@@ -452,12 +461,14 @@ impl Tracked {
         }
     }
 
+    /// Returns whether the file has any change.
     fn is_changed(&self) -> bool {
         self.conflict.is_some()
             || self.index != GitFileState::Unmodified
             || self.worktree != GitFileState::Unmodified
     }
 
+    /// Returns the mode of the file after the changes, when it exists.
     fn mode_after(&self) -> Option<u32> {
         match self.worktree {
             GitFileState::Deleted => None,
@@ -465,6 +476,7 @@ impl Tracked {
         }
     }
 
+    /// Converts the tracked state into a status entry for the path.
     fn to_entry(&self, path: &BStr, root: &Path) -> StatusEntry {
         let kind = if self.conflict.is_some() {
             GitStatusKind::Conflict
@@ -500,10 +512,12 @@ impl Tracked {
     }
 }
 
+/// Formats the mode as a six-digit octal number.
 fn mode_octal(mode: u32) -> String {
     format!("{mode:06o}")
 }
 
+/// Builds the entries for the paths with the given kind and state.
 fn listed(
     paths: &[BString],
     kind: GitStatusKind,
@@ -586,11 +600,13 @@ fn tracked_changes(
     Ok(tracked)
 }
 
+/// Returns whether the path lies below the directory.
 fn is_below(path: &BStr, directory: &BStr) -> bool {
     let directory = directory.strip_suffix(b"/").unwrap_or(directory);
     path.starts_with(directory) && path.get(directory.len()) == Some(&b'/')
 }
 
+/// Returns the rename detection options from the configuration.
 fn rename_options(repo: &GitRepo) -> Option<RenameOptions> {
     let setting = repo
         .config_string("status.renames")
@@ -598,6 +614,7 @@ fn rename_options(repo: &GitRepo) -> Option<RenameOptions> {
     RenameOptions::from_config(setting.as_deref())
 }
 
+/// Applies the file pair to the tracked states.
 fn apply_pair(tracked: &mut BTreeMap<BString, Tracked>, pair: FilePair) {
     let state = match (&pair.old, &pair.new) {
         (_, Some(_)) if pair.old_path.is_some() => {
@@ -659,6 +676,7 @@ struct Scan {
     ignored: Vec<BString>,
 }
 
+/// Scans the working tree and returns the changes.
 fn scan_worktree(repo: &gix::Repository, options: &StatusOptions) -> Result<Scan, Error> {
     use gix::dir::walk::EmissionMode;
     use gix::status::index_worktree::Item;
@@ -707,6 +725,7 @@ fn scan_worktree(repo: &gix::Repository, options: &StatusOptions) -> Result<Scan
     Ok(scan)
 }
 
+/// Converts the working tree status of an entry into a change.
 fn worktree_change(
     status: gix::status::plumbing::index_as_worktree::EntryStatus<(), gix::submodule::Status>,
     index_mode: u32,
@@ -745,6 +764,7 @@ fn worktree_change(
     }
 }
 
+/// Returns the mode with the executable bit toggled.
 fn toggle_executable(mode: u32) -> u32 {
     if mode == MODE_EXECUTABLE {
         MODE_FILE
@@ -753,6 +773,7 @@ fn toggle_executable(mode: u32) -> u32 {
     }
 }
 
+/// Returns the summary of the status of the submodule.
 fn submodule_summary(status: &gix::submodule::Status) -> Submodule {
     use gix::status::index_worktree::Item as WorktreeItem;
     let commit_changed = matches!(
@@ -777,6 +798,7 @@ fn submodule_summary(status: &gix::submodule::Status) -> Submodule {
     summary
 }
 
+/// Adds the directory entry to the scan.
 fn directory_entry(scan: &mut Scan, entry: gix::dir::Entry, options: &StatusOptions) {
     use gix::dir::entry::{Kind, Status};
     let mut path = entry.rela_path;
@@ -839,6 +861,7 @@ fn line_counts(
 pub struct GitStatus;
 
 impl StageImpl for GitStatus {
+    /// Returns the descriptor of the status stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.status".to_owned(),
@@ -847,17 +870,20 @@ impl StageImpl for GitStatus {
         }
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo, Error> {
         StatusRequest::from_args(args, ctx.config().git.status.limit)?.validate()?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitStatus {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -881,6 +907,7 @@ mod tests {
     use crate::diff::fixture::Fixture;
     use crate::testutil::test_ctx;
 
+    /// Returns the status entries and the notes of the fixture for the options.
     fn status_with(
         fixture: &Fixture,
         options: &StatusOptions,
@@ -892,10 +919,12 @@ mod tests {
         (entries, notes)
     }
 
+    /// Returns the status entries of the fixture for the default options.
     fn status(fixture: &Fixture) -> Vec<StatusEntry> {
         status_with(fixture, &StatusOptions::default()).0
     }
 
+    /// Returns the paths with their index and working tree states.
     fn summary(entries: &[StatusEntry]) -> Vec<(String, GitFileState, GitFileState)> {
         entries
             .iter()
@@ -955,6 +984,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses untracked values and checks limit.
     #[test]
     fn parses_untracked_values_and_checks_limit() {
         assert_eq!(Untracked::parse("normal").unwrap(), Untracked::Normal);
@@ -981,6 +1011,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: clean repository has no entries.
     #[test]
     fn clean_repository_has_no_entries() {
         let fixture = Fixture::new();
@@ -988,6 +1019,7 @@ mod tests {
         assert!(status(&fixture).is_empty());
     }
 
+    /// Covers the case: reports index and worktree states in path order.
     #[test]
     fn reports_index_and_worktree_states_in_path_order() {
         let fixture = Fixture::new();
@@ -1032,6 +1064,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: untracked all lists files and no hides them.
     #[test]
     fn untracked_all_lists_files_and_no_hides_them() {
         let fixture = Fixture::new();
@@ -1055,6 +1088,7 @@ mod tests {
         assert!(status_with(&fixture, &none).0.is_empty());
     }
 
+    /// Covers the case: ignored files follow untracked files.
     #[test]
     fn ignored_files_follow_untracked_files() {
         let fixture = Fixture::new();
@@ -1086,6 +1120,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: file removed from the index and kept on disk is also untracked.
     #[test]
     fn file_removed_from_the_index_and_kept_on_disk_is_also_untracked() {
         let fixture = Fixture::new();
@@ -1111,6 +1146,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: conflict stages map to conflict kinds.
     #[test]
     fn conflict_stages_map_to_conflict_kinds() {
         let fixture = Fixture::new();
@@ -1155,6 +1191,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: every stage combination has a kind.
     #[test]
     fn every_stage_combination_has_a_kind() {
         let some = Some(Entry {
@@ -1175,6 +1212,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: staged rename reports old path and similarity.
     #[test]
     fn staged_rename_reports_old_path_and_similarity() {
         let fixture = Fixture::new();
@@ -1208,6 +1246,7 @@ mod tests {
         assert_eq!(entries[0].similarity, Some(100));
     }
 
+    /// Covers the case: stat counts lines from head to worktree.
     #[test]
     fn stat_counts_lines_from_head_to_worktree() {
         let fixture = Fixture::new();
@@ -1230,6 +1269,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: exclude and limit are reported.
     #[test]
     fn exclude_and_limit_are_reported() {
         let fixture = Fixture::new();
@@ -1253,6 +1293,7 @@ mod tests {
         assert_eq!(counts, [Some(2), Some(1)]);
     }
 
+    /// Covers the case: executable bit change reports modes.
     #[cfg(unix)]
     #[test]
     fn executable_bit_change_reports_modes() {
@@ -1268,6 +1309,7 @@ mod tests {
         assert_eq!(entries[0].mode_after.as_deref(), Some("100755"));
     }
 
+    /// Covers the case: unborn branch lists staged and untracked files.
     #[test]
     fn unborn_branch_lists_staged_and_untracked_files() {
         let fixture = Fixture::new();
@@ -1292,6 +1334,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: detached head is noted.
     #[test]
     fn detached_head_is_noted() {
         let fixture = Fixture::new();
@@ -1302,6 +1345,7 @@ mod tests {
         assert!(notes.iter().any(|note| note.code == Notable::DetachedHead));
     }
 
+    /// Covers the case: bare repository is rejected.
     #[test]
     fn bare_repository_is_rejected() {
         let dir = tempfile::tempdir().unwrap();
@@ -1313,6 +1357,7 @@ mod tests {
         assert_eq!(error.data().problem.as_deref(), Some("bare_repository"));
     }
 
+    /// Covers the case: run status covers every repository.
     #[test]
     fn run_status_covers_every_repository() {
         let first = Fixture::new();
@@ -1336,6 +1381,7 @@ mod tests {
         assert_ne!(entries[0].repo, entries[1].repo);
     }
 
+    /// Covers the case: sparse directory covers head files.
     #[test]
     fn sparse_directory_covers_head_files() {
         assert!(is_below("dir/a.txt".into(), "dir/".into()));
