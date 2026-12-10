@@ -21,7 +21,7 @@ built for people and AI agents. One tool for Linux, Windows and macOS.
 
 [![Version 0.1.9](https://img.shields.io/badge/version-0.1.9-blue)](https://github.com/DanacoOfficial/danaco-nurt/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
-[![CI status](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/ci.yml)
+[![Branch policy](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/branch-policy.yml/badge.svg?branch=main)](https://github.com/DanacoOfficial/danaco-nurt/actions/workflows/branch-policy.yml)
 
 Maintainer: Dariusz Naharnowicz ([@DanacoGroup](https://github.com/DanacoGroup))
 
