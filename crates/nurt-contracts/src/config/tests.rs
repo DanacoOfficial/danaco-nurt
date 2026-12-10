@@ -11,6 +11,19 @@
 
 use super::*;
 
+/// A variable of release 0.1.9 and earlier is refused with its new name
+/// instead of being ignored.
+#[test]
+fn a_former_variable_names_its_new_name() {
+    let former = format!("{FORMER_VARIABLE}_MAX_AGE");
+    let error = env_layer([(former.as_str(), "7d")], ':').unwrap_err();
+    assert!(error.to_string().contains("`NURT_TRASH_MAX_AGE`"), "{error}");
+    let steps = format!("{FORMER_VARIABLE}_MAX_OPS");
+    assert_eq!(renamed_variable(&steps).as_deref(), Some("NURT_LOG_MAX_OPS"));
+    assert_eq!(renamed_variable(FORMER_VARIABLE).as_deref(), Some("NURT_TRASH"));
+    assert_eq!(renamed_variable("NURT_TRASH_MAX_AGE"), None);
+}
+
 #[test]
 fn writes_sizes_with_the_largest_exact_unit_of_both_families() {
     let cases = [
@@ -122,9 +135,10 @@ fn a_value_given_for_a_table_names_the_key_level_and_origin() {
     assert_eq!(error.origin.as_deref(), Some("nurt.toml"));
 }
 
-/// Checks that a key of the former log section names the new key.
+/// Checks that a key of the former section of release 0.1.9 names its new key in
+/// `nurt-log` or `nurt-trash`.
 #[test]
-fn a_key_of_the_former_trash_section_names_the_new_key() {
+fn a_key_of_the_former_section_names_the_new_key() {
     for (former, renamed) in [
         (r#"{"journal": {"max_ops": 5}}"#, "nurt-log.max_ops"),
         (r#"{"journal": {"max_age": "1h"}}"#, "nurt-trash.max_age"),

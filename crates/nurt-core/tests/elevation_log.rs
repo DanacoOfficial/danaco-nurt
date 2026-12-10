@@ -296,7 +296,7 @@ fn world() -> World {
         engine: Engine::open(config).unwrap(),
         dir,
         programs,
-        session: format!("elevation-journal{}", trash_name.replace('.', "-")),
+        session: format!("elevation-log{}", trash_name.replace('.', "-")),
         trash_name,
     }
 }

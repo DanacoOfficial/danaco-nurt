@@ -282,14 +282,14 @@ impl std::fmt::Display for BlobId {
     }
 }
 
-/// Paths inside the log directory of one volume.
+/// Paths inside the trash directory of one volume.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct TrashLayout {
     root: AbsPath,
 }
 
 impl TrashLayout {
-    /// Layout of the log directory `root`.
+    /// Layout of the trash directory `root`.
     #[must_use]
     pub fn new(root: AbsPath) -> Self {
         Self { root }
@@ -305,7 +305,7 @@ impl TrashLayout {
     ///
     /// # Errors
     ///
-    /// Fails with [`FsErrorKind::InvalidPath`] when the log directory is
+    /// Fails with [`FsErrorKind::InvalidPath`] when the trash directory is
     /// not a valid base for file names; this applies to every path method.
     pub fn version(&self) -> FsResult<AbsPath> {
         self.root.join_name(VERSION_FILE)
@@ -454,7 +454,7 @@ impl TrashLayout {
             .join_name(&format!("{}{TOMB_SUFFIX}", entry_name(op)))
     }
 
-    /// Directories created inside an existing log directory before the
+    /// Directories created inside an existing trash directory before the
     /// first entry is written, in creation order.
     ///
     /// # Errors
@@ -657,7 +657,7 @@ impl StateLayout {
     }
 
     /// Identifier of the account: the text of its state directory. Entries
-    /// record it, because the log directory of a volume is shared by
+    /// record it, because the trash directory of a volume is shared by
     /// every account that works on the volume.
     #[must_use]
     pub fn account_id(&self) -> String {

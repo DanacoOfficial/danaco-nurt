@@ -59,7 +59,11 @@ fn a_missing_action_offers_the_value_that_only_reads() {
     let others = expected_values(&error);
     assert!(others.contains(&"push".to_owned()), "{others:?}");
     assert!(others.contains(&"drop".to_owned()), "{others:?}");
-    assert!(!others.contains(&"list".to_owned()), "{others:?}");
+    assert_eq!(
+        others.first().map(String::as_str),
+        Some("list"),
+        "the value of the fix comes first: {others:?}"
+    );
 }
 
 #[test]

@@ -75,7 +75,7 @@ przeszukiwany jest tylko ten plik. Receptura konta, którą ukrywa receptura pro
 o tej samej nazwie, jest wymieniana z `shadowed: true` i osiągana przez
 `scope: account`. `E_NOT_FOUND` wymienia istniejące nazwy.
 
-## 4. Kosz {#4-journal}
+## 4. Kosz {#4-trash}
 
 `save` i `remove` są operacjami kosza na jednym pliku: `save` tworzy plik (wraz
 z brakującymi katalogami) lub zastępuje jego zawartość, `remove` zastępuje

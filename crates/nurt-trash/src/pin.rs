@@ -13,7 +13,7 @@
 //!
 //! A pin protects an entry from expiry by steps, age and size until a given
 //! wall time; it never protects it from reclaim when the user needs space.
-//! Pins are kept outside the manifest, in the pin file of the log
+//! Pins are kept outside the manifest, in the pin file of the trash
 //! directory of every volume that holds a part of the entry, so that pinning
 //! changes neither the manifest hash nor the hash chain. Pinning creates no
 //! entry and consumes no operation number and no step.
@@ -167,7 +167,7 @@ pub(crate) trait PinBackend: EntrySource {
     fn expire_over_limits(&self) -> Result<Vec<OpId>>;
 }
 
-/// Pins of the log directory of one volume; an absent or damaged pin
+/// Pins of the trash directory of one volume; an absent or damaged pin
 /// file yields the empty set, which the next pin replaces.
 ///
 /// Fails with the file system error when the pin file cannot be read.
@@ -189,11 +189,11 @@ fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> 
     Ok(None)
 }
 
-/// Pin files in the log directories of the log store. The default
+/// Pin files in the trash directories of the log store. The default
 /// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
 impl PinBackend for LogCtx {
-    /// Reads the pin file of the log of `volume`, and returns no pins when the volume has no trash.
+    /// Reads the pin file of the trash of `volume`, and returns no pins when the volume has no trash.
     ///
     /// # Errors
     ///
@@ -205,7 +205,7 @@ impl PinBackend for LogCtx {
         }
     }
 
-    /// Writes `pins` to the pin file of the log of `volume`.
+    /// Writes `pins` to the pin file of the trash of `volume`.
     ///
     /// # Errors
     ///

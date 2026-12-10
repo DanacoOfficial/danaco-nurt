@@ -306,7 +306,7 @@ Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatni
 | zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
 | zdalne wykonanie | `Invoke-Command -ComputerName`, `New-PSSession` i `Enter-PSSession` przez natywne polecenia zdalne Nurt po SSH |
 
-## Kosz skryptu {#the-journal-of-a-script}
+## Kosz skryptu {#the-trash-of-a-script}
 
 Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana wprowadzona przez skrypt trafia do logu operacji, dlatego `nurt undo` przywraca na przykład plik usunięty przez `pwsh -Command "Remove-Item /tmp/x.txt"`, a `-WhatIf` oblicza skutek przez `preview` bez wprowadzania zmian.
 

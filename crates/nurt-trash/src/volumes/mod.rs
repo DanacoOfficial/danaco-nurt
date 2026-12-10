@@ -42,11 +42,11 @@ pub use self::registry::{Registry, RegistryChange, VolumeRecord, state_dir};
 use self::registry::Lookup;
 use crate::store::{TrashLocation, VolumeTrashes, scope};
 
-/// Operation of maintenance scopes: maintenance of log directories and
+/// Operation of maintenance scopes: maintenance of trash directories and
 /// state files belongs to no user operation, and operation numbers start at 1.
 const MAINTENANCE_OP: OpId = OpId(0);
 
-/// Scope for writes that maintain log directories and state files.
+/// Scope for writes that maintain trash directories and state files.
 pub(crate) fn maintenance_scope() -> TxScope {
     scope(MAINTENANCE_OP, ScopePurpose::Maintenance)
 }
@@ -75,13 +75,13 @@ pub enum TrashPlace {
     Inactive(InactiveReason),
 }
 
-/// Finds or creates the log directory for `target`.
+/// Finds or creates the trash directory for `target`.
 ///
 /// The volume of the target is classified first. An ineligible volume yields
-/// an inactive place without touching the disk. A log directory recorded
+/// an inactive place without touching the disk. A trash directory recorded
 /// in the registry is used when it still exists. Otherwise the anchor is the
 /// mount point or the highest writable ancestor of the target on the same
-/// volume and mount. The log directory is created there and the choice is
+/// volume and mount. The trash directory is created there and the choice is
 /// recorded. A volume without a usable anchor yields the reason `no_anchor`.
 ///
 /// Admission decides liveness of the space service and free space.
@@ -90,7 +90,7 @@ pub enum TrashPlace {
 ///
 /// Fails with the error of the file system when the volume of the target
 /// cannot be determined, when the registry cannot be read or written, or when
-/// creating the log directory fails for another reason than a refused
+/// creating the trash directory fails for another reason than a refused
 /// anchor. Callers keep the operation and report the target as changed
 /// without preservation.
 pub fn resolve(
@@ -143,7 +143,7 @@ fn place(
     }
 }
 
-/// Place of a volume whose recorded log directory exists. The directory
+/// Place of a volume whose recorded trash directory exists. The directory
 /// is kept unless a better one is available: the system trash of the account
 /// once the administrator prepared it. The entries are then moved into the
 /// system trash and the old directory is recorded as its predecessor.
@@ -198,7 +198,7 @@ fn select_trash(
 }
 
 /// System trash directory of the account on `volume`, completed with the
-/// files of a log directory; `None` when the administrator did not
+/// files of a trash directory; `None` when the administrator did not
 /// prepare it or the file system compares no users.
 fn system_trash(fs: &dyn FsWrite, volume: &VolumeInfo) -> FsResult<Option<AbsPath>> {
     let Some(owner) = fs.log_owner() else {
@@ -273,7 +273,7 @@ pub struct TrashDirectories {
 ///
 /// A recorded volume can be unreachable (an unmounted share, a stalled NFS or
 /// SMB server) and the session then skips it. The log never reads the
-/// log directory of a skipped volume, so recovery and every listing of
+/// trash directory of a skipped volume, so recovery and every listing of
 /// the logs of the account do not wait for it. Implemented by the probe
 /// of the space module; a closure over a path also implements it.
 pub trait VolumeAvailability: Send + Sync {
@@ -401,7 +401,7 @@ impl VolumeTrashes for TrashDirectories {
         found
     }
 
-    /// Recorded log directories that exist, in path order; an unreadable
+    /// Recorded trash directories that exist, in path order; an unreadable
     /// registry yields none. The directories of skipped volumes are not read.
     fn active(&self) -> Vec<AbsPath> {
         let fs = self.fs.as_ref();
@@ -504,7 +504,7 @@ mod tests {
         );
     }
 
-    /// Checks that volume resolution creates and records log directory once.
+    /// Checks that volume resolution creates and records trash directory once.
     #[test]
     fn creates_and_records_trash_directory_once() {
         let (fs, registry) = setup();
@@ -588,7 +588,7 @@ mod tests {
         );
     }
 
-    /// Checks that volume resolution recreates log directory that disappeared.
+    /// Checks that volume resolution recreates trash directory that disappeared.
     #[test]
     fn recreates_trash_directory_that_disappeared() {
         let (fs, registry) = setup();

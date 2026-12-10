@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::volumes::registry
-// Responsibility:   Registry of log directories of the account (`volumes.json` in the state directory).
+// Responsibility:   Registry of trash directories of the account (`volumes.json` in the state directory).
 // Dependencies:     nurt_contracts, nurt_testkit, serde
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Registry of log directories of the account (`volumes.json` in the
+//! Registry of trash directories of the account (`volumes.json` in the
 //! state directory).
 //!
-//! The registry maps each mounted volume to the log directory chosen for
+//! The registry maps each mounted volume to the trash directory chosen for
 //! it, so that later operations find the log without selecting the anchor
 //! again. It is a cache: a missing or unreadable registry is rebuilt by
 //! resolution. Writers serialise on `volumes.json.lock` and replace the file
@@ -53,11 +53,11 @@ pub struct VolumeRecord {
     pub mount: AbsPath,
     /// File system type name.
     pub fs_type: String,
-    /// Log directory of the volume; the member keeps the name `log`
-    /// of the registry files written by earlier releases.
+    /// Trash directory of the volume; the member keeps the name under which
+    /// earlier releases wrote it in the registry files.
     #[serde(rename = "journal")]
     pub log: AbsPath,
-    /// Earlier log directories of the volume whose entries were moved
+    /// Earlier trash directories of the volume whose entries were moved
     /// into `log`. Manifests and the index keep the directory they were
     /// written in, so a recorded directory is translated to the current one.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -75,10 +75,10 @@ struct RegistryFile {
 }
 
 /// Difference between the registry and the mounted volume, found while
-/// resolving a log directory.
+/// resolving a trash directory.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RegistryChange {
-    /// The volume had no log directory; one was created.
+    /// The volume had no trash directory; one was created.
     Created,
     /// Another volume is mounted where the recorded one was; its log
     /// entries are not available on the current volume.
@@ -86,7 +86,7 @@ pub enum RegistryChange {
         /// Identity of the volume recorded at this mount point.
         previous: VolumeId,
     },
-    /// The recorded log directory no longer exists; it was created again
+    /// The recorded trash directory no longer exists; it was created again
     /// and the entries it held are lost.
     LogMissing {
         /// Log directory that disappeared.
@@ -97,7 +97,7 @@ pub enum RegistryChange {
         /// Mount point recorded earlier.
         previous: AbsPath,
     },
-    /// The entries of the recorded log directory were moved into the
+    /// The entries of the recorded trash directory were moved into the
     /// system trash of the account.
     Moved {
         /// Log directory recorded earlier.
@@ -108,7 +108,7 @@ pub enum RegistryChange {
 /// Result of looking a mounted volume up in the registry.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Lookup {
-    /// The recorded log directory exists.
+    /// The recorded trash directory exists.
     Current(AbsPath),
     /// The volume was recorded at another mount point and its log
     /// directory exists at the corresponding place under the new mount.
@@ -118,13 +118,13 @@ pub(crate) enum Lookup {
         /// Mount point recorded earlier.
         previous: AbsPath,
     },
-    /// The record no longer matches; a log directory must be selected.
+    /// The record no longer matches; a trash directory must be selected.
     Changed(RegistryChange),
     /// The volume is not recorded.
     Unknown,
 }
 
-/// Registry of log directories in the state directory of the account.
+/// Registry of trash directories in the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Registry {
     dir: AbsPath,
@@ -141,7 +141,7 @@ impl Registry {
         StateLayout::new(self.dir.clone()).volumes()
     }
 
-    /// Recorded log directories, in mount point order.
+    /// Recorded trash directories, in mount point order.
     ///
     /// The list is empty when the registry is missing, cannot be parsed or has
     /// another format version.
@@ -183,7 +183,7 @@ impl Registry {
             .unwrap_or_default())
     }
 
-    /// Looks up the log directory of a mounted volume.
+    /// Looks up the trash directory of a mounted volume.
     pub(crate) fn lookup(&self, fs: &dyn Fs, volume: &VolumeInfo) -> FsResult<Lookup> {
         let records = self.load(fs)?;
         if let Some(record) = records.iter().find(|record| record.mount == volume.mount) {
@@ -219,7 +219,7 @@ impl Registry {
         }))
     }
 
-    /// Earlier log directories recorded for the mount point `mount`; empty
+    /// Earlier trash directories recorded for the mount point `mount`; empty
     /// when there are none or the registry cannot be read.
     pub(crate) fn previous_of(&self, fs: &dyn Fs, mount: &AbsPath) -> Vec<AbsPath> {
         self.load(fs)
@@ -230,8 +230,8 @@ impl Registry {
             .unwrap_or_default()
     }
 
-    /// Current log directory of a directory recorded in a manifest or in
-    /// the index: the directory itself, or the log directory that took
+    /// Current trash directory of a directory recorded in a manifest or in
+    /// the index: the directory itself, or the trash directory that took
     /// over its entries. An unreadable registry translates nothing.
     pub fn current_dir(&self, fs: &dyn Fs, recorded: &AbsPath) -> AbsPath {
         self.load(fs)
@@ -241,7 +241,7 @@ impl Registry {
             .map_or_else(|| recorded.clone(), |record| record.log)
     }
 
-    /// Records the log directory of a mount point, replacing an earlier
+    /// Records the trash directory of a mount point, replacing an earlier
     /// record of the same mount point.
     ///
     /// Records of other mount points are kept, also when they name the same
@@ -293,7 +293,7 @@ fn same_identity(left: &VolumeId, right: &VolumeId) -> bool {
     same_device && left.subvolume == right.subvolume
 }
 
-/// Moves the log directory `log` from below `from` to the same relative place below `to`, and returns nothing when `log` is not below `from` or the result is not an absolute path.
+/// Moves the trash directory `log` from below `from` to the same relative place below `to`, and returns nothing when `log` is not below `from` or the result is not an absolute path.
 fn relocate(log: &AbsPath, from: &AbsPath, to: &AbsPath) -> Option<AbsPath> {
     let relative = log.as_path().strip_prefix(from.as_path()).ok()?;
     AbsPath::new(to.as_path().join(relative)).ok()

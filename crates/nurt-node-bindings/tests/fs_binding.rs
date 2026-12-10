@@ -554,7 +554,7 @@ fn with_the_log_on_a_write_is_one_committed_entry() {
 }
 
 #[test]
-fn with_the_trash_on_a_directory_tree_copy_is_one_entry() {
+fn with_the_log_on_a_directory_tree_copy_is_one_entry() {
     let space = Workspace::new();
     let source = space.path("src");
     std::fs::create_dir_all(source.join("sub")).expect("tree");

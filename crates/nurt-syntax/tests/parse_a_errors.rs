@@ -286,7 +286,11 @@ fn rejects_malformed_calls_lists_and_parentheses() {
     assert_syntax("x {1: 2}", "unexpected_token", 1, 4);
     assert_syntax("x (count", "unexpected_token", 1, 9);
     assert_syntax("x ()", "unexpected_token", 1, 4);
-    assert_syntax("x (1 + 2 |> count)", "expected_command", 1, 4);
+    let closed = assert_syntax("x (1 + 2 |> count)", "expected_command", 1, 4);
+    assert!(
+        closed.fix.is_empty() && closed.message.starts_with("a pipeline"),
+        "{closed:?}"
+    );
     assert_syntax("x @ y", "unexpected_token", 1, 5);
     assert_syntax("x a. b", "unexpected_token", 1, 6);
 }

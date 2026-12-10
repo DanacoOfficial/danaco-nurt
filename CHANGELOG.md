@@ -31,6 +31,15 @@ their own version numbers, described in the specification.
   of the `path` of a record, also for records that have no field `directory`,
   such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
   summarize by: directory` counts the lines of a tree per directory.
+- More refusals carry the program to send again in `fix`: `edit` with the keys
+  `old` and `new` (the keys `replace` and `with`, also nested), `run` with a
+  command line written as one text (the list of words, or `shell: sh` for the
+  syntax of a shell), a `(` not closed before `|>` or before the `as` of
+  `each` (the program with `)`), and `recipe save` of a program without a
+  base (`scope: account`). The accepted values of a missing parameter list
+  every value, the value of the fix first.
+- The parameter `name` is corrected to `symbol`, `type` to `cell_type`, and
+  the values `up` and `down` to `asc` and `desc`.
 - The library `libnurt` can be built in smaller variants: `nurt-core` has the
   features `language`, `code`, `directory`, `documents`, `extensions`, `git`,
   `log`, `network`, `remote`, `schedule` and `verify` (all in the default
@@ -41,6 +50,20 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
+  `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
+  `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,
+  `NURT_TRASH_OVERWRITE`, `NURT_TRASH_NETWORK`, `NURT_TRASH_REMOVABLE`), and
+  `NURT_JOURNAL` is `NURT_TRASH`. A former name is refused with the error of
+  the configuration that names the new one, as a key of the former section is.
+- In the replacement template of a regular expression without groups, a `$`
+  that starts no reference (`${HOME}`, `$PATH`) is a literal `$`; a group
+  number above zero stays an error.
+- The setup wizard for Windows calls the file of its changes the setup log in
+  its windows, messages and documentation; the stage that writes it is
+  `setup-log`, and an unreadable file ends Undo with the error
+  `setup-log-unreadable` (formerly `journal-unreadable`). The file
+  `setup-log.jsonl` and its format `nurt-setup-log/1` do not change.
 - The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
   (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
   above it or above its statement. Eight crates denied it in their own source
@@ -176,6 +199,12 @@ their own version numbers, described in the specification.
   program uses only its first records and needs no entity tag (`first 5`, the
   page limit of the call): a file of 50 MiB gave its first lines after about 10
   seconds, because the whole file was read, hashed and decoded.
+
+### Fixed
+
+- The next step of `git.stage` and `git.restore` for a file without hunks names
+  the root of the repository and the absolute path of the file, so it runs as
+  written.
 
 ## [0.1.9] - 2026-12-09
 

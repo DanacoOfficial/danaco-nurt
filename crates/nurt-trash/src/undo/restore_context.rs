@@ -615,7 +615,7 @@ pub(super) fn preserved_content_step(
     }
     let data = preserved_path(entry, record, op)?;
     // A pipe, a socket or a device node cannot be copied; the node
-    // that was moved into the log is moved back.
+    // that was moved into the trash is moved back.
     let node = target.mode == PreserveMode::Moved && record.before.kind == Some(FileKind::Special);
     if let (true, Expect::Absent, TargetPath::Fs(path)) =
         (shared || node, &item.expect, &target.path)

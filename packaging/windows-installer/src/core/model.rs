@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           packaging/windows-installer/src/core/model.rs
-// Responsibility:   Data model shared by the interface and the engine: scope, options, layout, events and results.
+// Responsibility:   Data model shared by the interface and the engine: scope, options, layout and checks; events and results in events.rs.
 // Dependencies:     none
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-04
@@ -11,12 +11,17 @@
 
 //! Data model of the setup program.
 //!
-//! The types that cross to the elevated worker or into the journal are serialised
+//! The types that cross to the elevated worker or into the setup log are serialised
 //! with serde; the others are plain data.
 
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+
+pub(crate) use crate::events::{
+    FinishEvent, Job, JobKind, LogLine, ProgressEvent, StageState, Summary, Tone, Undone,
+    WorkerEvent,
+};
 
 /// Scope of an installation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -30,7 +35,7 @@ pub(crate) enum Scope {
 }
 
 impl Scope {
-    /// Name used in messages and in the journal.
+    /// Name used in messages and in the setup log.
     pub(crate) fn name(self) -> &'static str {
         match self {
             Self::User => "user",
@@ -65,6 +70,7 @@ pub(crate) struct ConfigChoices {
 }
 
 impl Default for ConfigChoices {
+    /// English output, colour when the terminal supports it, syntax variant A.
     fn default() -> Self {
         Self {
             language: "en".into(),
@@ -119,6 +125,9 @@ impl Options {
 }
 
 impl Default for Options {
+    /// The choices of the wizard before the user changes any: the scope of the
+    /// user, the default folder, `PATH`, documentation, Start menu, first
+    /// configuration and the interpreter names.
     fn default() -> Self {
         Self {
             scope: Scope::User,
@@ -207,9 +216,9 @@ impl Layout {
         self.root.join("uninstall.exe")
     }
 
-    /// File of the journal of the setup.
-    pub(crate) fn journal(&self) -> PathBuf {
-        self.root.join(crate::journal::FILE_NAME)
+    /// File of the setup log.
+    pub(crate) fn setup_log(&self) -> PathBuf {
+        self.root.join(crate::setup_log::FILE_NAME)
     }
 
     /// Script of the PowerShell completion.
@@ -231,10 +240,10 @@ pub(crate) struct Existing {
     pub(crate) root: PathBuf,
     /// Scope of the installation.
     pub(crate) scope: Scope,
-    /// Number of the entries of its journal; 0 when the journal is missing.
+    /// Number of the entries of its setup log; 0 when the setup log is missing.
     pub(crate) entries: usize,
-    /// The journal exists and can be read.
-    pub(crate) journal_ok: bool,
+    /// The setup log exists and can be read.
+    pub(crate) setup_log_ok: bool,
 }
 
 /// Result of one check of the requirements.
@@ -278,174 +287,6 @@ pub(crate) enum Issue {
     NoSpace,
 }
 
-/// Tone of a line of the log.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum Tone {
-    /// Plain answer.
-    Plain,
-    /// Success: silver.
-    Ok,
-    /// Failure: alert.
-    Alert,
-}
-
-/// A line of the log of a run, drawn like a session of `nurt`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase")]
-pub(crate) enum LogLine {
-    /// `nurt> name "argument"`.
-    Command {
-        /// Command name.
-        name: String,
-        /// Argument; empty for none.
-        arg: String,
-    },
-    /// An answer indented by two spaces.
-    Answer {
-        /// Text.
-        text: String,
-        /// Tone.
-        tone: Tone,
-    },
-}
-
-impl LogLine {
-    /// A command line.
-    pub(crate) fn command(name: &str, arg: &str) -> Self {
-        Self::Command {
-            name: name.to_string(),
-            arg: arg.to_string(),
-        }
-    }
-
-    /// An answer line.
-    pub(crate) fn answer(text: impl Into<String>, tone: Tone) -> Self {
-        Self::Answer {
-            text: text.into(),
-            tone,
-        }
-    }
-}
-
-/// State of a stage of a run.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum StageState {
-    /// The stage runs.
-    Running,
-    /// The stage is done.
-    Done,
-    /// The stage had nothing to do.
-    Skipped,
-    /// The stage failed.
-    Failed,
-    /// The entries of the stage are being undone.
-    Rollback,
-}
-
-/// Event of the progress of a run.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(crate) struct ProgressEvent {
-    /// Identifier of the stage.
-    pub(crate) stage: String,
-    /// State of the stage.
-    pub(crate) state: StageState,
-    /// Progress of the whole run, 0 to 1.
-    pub(crate) overall: f32,
-    /// Lines for the log.
-    pub(crate) log: Vec<LogLine>,
-}
-
-/// One entry of the journal that was undone.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct Undone {
-    /// Number of the entry.
-    pub(crate) n: u64,
-    /// Description of the entry.
-    pub(crate) text: String,
-}
-
-/// Result of a finished run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-pub(crate) struct Summary {
-    /// Folder of `nurt.exe`.
-    pub(crate) bin: String,
-    /// Root of the installation.
-    pub(crate) root: String,
-    /// Version.
-    pub(crate) version: String,
-    /// Scope: `user` or `machine`.
-    pub(crate) scope: String,
-    /// Number of the entries of the journal.
-    pub(crate) entries: u64,
-    /// `PATH` was changed.
-    pub(crate) path_changed: bool,
-    /// The entries that were undone, in the order of the undo.
-    pub(crate) undone: Vec<Undone>,
-    /// Problems that did not stop the run.
-    pub(crate) warnings: Vec<String>,
-}
-
-/// Event that ends a run.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct FinishEvent {
-    /// The run succeeded.
-    pub(crate) ok: bool,
-    /// The user cancelled the run.
-    pub(crate) cancelled: bool,
-    /// Code of the failure; see `error.rs`.
-    pub(crate) code: String,
-    /// Detail of the failure.
-    pub(crate) detail: String,
-    /// Stage that failed.
-    pub(crate) stage: String,
-    /// The changes were rolled back completely.
-    pub(crate) rolled_back: bool,
-    /// Number of the entries that were undone.
-    pub(crate) undone: u64,
-    /// Result of a successful run.
-    pub(crate) summary: Option<Summary>,
-}
-
-/// What a worker sends to the interface.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(tag = "event", rename_all = "lowercase")]
-pub(crate) enum WorkerEvent {
-    /// Progress of a stage.
-    Progress(ProgressEvent),
-    /// The run ended.
-    Finish(FinishEvent),
-}
-
-/// What the run does.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
-pub(crate) enum JobKind {
-    /// Installs, repairs or updates.
-    Install,
-    /// Undoes the setup.
-    Undo,
-}
-
-/// Job handed to the elevated worker.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Job {
-    /// What to do.
-    pub(crate) kind: JobKind,
-    /// Choices of the user (for an installation).
-    pub(crate) options: Options,
-    /// Directories of the user who started the setup.
-    pub(crate) user: UserPaths,
-    /// Root of the installation to undo.
-    pub(crate) root: PathBuf,
-    /// Scope of the installation to undo.
-    pub(crate) scope: Scope,
-    /// File that receives the events as JSON lines.
-    pub(crate) events: PathBuf,
-    /// File whose existence cancels the run.
-    pub(crate) cancel: PathBuf,
-}
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

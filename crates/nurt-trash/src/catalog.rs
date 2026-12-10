@@ -46,7 +46,7 @@ use crate::retention::port::RetentionStore;
 use crate::retention::tomb::{self, Tombstone};
 use crate::store::{EntrySummary, HeldItem, LogCtx, ReclaimPaths, scope};
 
-/// Permission bits of log directories created on demand.
+/// Permission bits of trash directories created on demand.
 const DIR_MODE: u32 = 0o700;
 
 /// Files of every entry directory besides preserved data: the manifest and

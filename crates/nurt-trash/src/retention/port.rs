@@ -145,7 +145,7 @@ pub(crate) trait RetentionStore {
     ///
     /// # Errors
     ///
-    /// Returns `E_IO` when the log directory cannot be read.
+    /// Returns `E_IO` when the trash directory cannot be read.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>>;
 
     /// Entry parts of a volume as an expiry review needs them. A review
@@ -156,7 +156,7 @@ pub(crate) trait RetentionStore {
     ///
     /// # Errors
     ///
-    /// Returns `E_IO` when the log directory cannot be read.
+    /// Returns `E_IO` when the trash directory cannot be read.
     fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         self.entries(volume)
     }
@@ -192,7 +192,7 @@ pub(crate) trait RetentionStore {
     /// # Errors
     ///
     /// Returns `E_NOT_FOUND` for a volume without an active log and
-    /// `E_IO` when a log directory cannot be listed.
+    /// `E_IO` when a trash directory cannot be listed.
     fn discard_orphan_locks(&self, _volume: &AbsPath, _limit: usize) -> Result<usize> {
         Ok(0)
     }

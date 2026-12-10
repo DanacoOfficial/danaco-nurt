@@ -34,7 +34,9 @@ of the named cell or, without `index` and `id`, within the sources of all
 cells. `whole_word` matches only where the text is neither preceded nor
 followed by a letter, a digit or `_`, so `df` does not match within `df2`.
 With a regular expression, `with` is a template: `$1` or `${1}` inserts a
-capture group by number, `$0` the whole match and `$$` a `$`. With
+capture group by number, `$0` the whole match and `$$` a `$`. Any other `$` is an error,
+except in a pattern without groups, where it is a literal `$` (for example
+`${HOME}`). With
 `reset_outputs`, the cells in which text was replaced lose their outputs. At
 least one match is required.
 

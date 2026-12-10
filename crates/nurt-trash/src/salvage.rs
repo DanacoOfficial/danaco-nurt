@@ -153,8 +153,8 @@ pub struct ExtractedItem {
 pub struct Extraction {
     /// Entry.
     pub op: OpId,
-    /// Log directory of the volume; the member keeps the name `log`
-    /// of the written description.
+    /// Trash directory of the volume; the member keeps the name under which
+    /// earlier releases wrote it in the description.
     #[serde(rename = "journal")]
     pub log: AbsPath,
     /// Extraction directory.

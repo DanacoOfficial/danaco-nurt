@@ -84,7 +84,7 @@ fn classify(volume: &VolumeInfo) -> VolumeClass {
 /// 5. A file system without durable metadata (FAT, exFAT, some network
 ///    shares) is excluded ([`InactiveReason::NotDurable`]).
 ///
-/// Overlay volumes are eligible: the log directory lives in the upper
+/// Overlay volumes are eligible: the trash directory lives in the upper
 /// layer and entries of the lower layer are preserved by copy.
 ///
 /// # Examples

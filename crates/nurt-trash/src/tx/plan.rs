@@ -261,7 +261,7 @@ impl Tx<'_> {
         let target = table_at(&self.targets, position)?;
         let before = target.record.before.clone();
         // A pipe, a socket or a device node has no content to keep; a removal
-        // moves the node itself into the log by rename, which keeps it
+        // moves the node itself into the trash by rename, which keeps it
         // identical, so only a change of its content or metadata is lost.
         if before.kind == Some(FileKind::Special)
             && !matches!(action, TargetAction::Delete | TargetAction::Replace)

@@ -22,10 +22,10 @@
 //! | `$0`, `${0}` | the whole match |
 //! | `$$` | a literal `$` |
 //!
-//! Any other `$` is an error, so a misspelt reference never passes silently.
-//! A template is checked against the groups of its pattern once, before any
-//! match is replaced; a reference to a group that does not exist is an error
-//! with its position. [`Template::literal`] disables the syntax.
+//! Any other `$` is an error, except in a pattern without groups, where it is a
+//! literal `$` (`${HOME}`). A template is checked against the groups of its
+//! pattern once, before any match is replaced; a reference to a missing group
+//! is an error with its position. [`Template::literal`] disables the syntax.
 
 use std::error::Error;
 use std::fmt;

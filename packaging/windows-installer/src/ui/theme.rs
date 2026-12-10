@@ -63,6 +63,7 @@ pub(crate) struct Palette {
     pub(crate) high_contrast: bool,
 }
 
+/// Colour from a value written as `0xRRGGBB`.
 const fn rgb(value: u32) -> Color32 {
     Color32::from_rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
 }

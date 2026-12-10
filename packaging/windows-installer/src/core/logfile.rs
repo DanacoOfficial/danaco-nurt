@@ -41,6 +41,7 @@ fn civil(seconds: u64) -> (u64, u64, u64, u64, u64, u64) {
     (year, month, day, rest / 3600, rest % 3600 / 60, rest % 60)
 }
 
+/// Seconds since the Unix epoch; 0 when the clock is before it.
 fn now() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -87,6 +88,7 @@ pub(crate) fn line(text: &str) {
 mod tests {
     use super::civil;
 
+    /// Seconds of the epoch become the civil date and time, leap days included.
     #[test]
     fn converts_epoch_seconds() {
         assert_eq!(civil(0), (1970, 1, 1, 0, 0, 0));

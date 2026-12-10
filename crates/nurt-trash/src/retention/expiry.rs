@@ -904,7 +904,7 @@ pub(crate) fn complete_reap_store(store: &dyn RetentionStore, op: OpId) -> Resul
 /// # Errors
 ///
 /// Returns `E_CONFIG` for an invalid configuration, `E_IN_USE` or `E_IO`
-/// when an entry lock cannot be taken, and `E_IO` when a log directory
+/// when an entry lock cannot be taken, and `E_IO` when a trash directory
 /// cannot be read or an entry cannot be reclaimed.
 pub(crate) fn sweep(ctx: &LogCtx) -> Result<SweepReport> {
     sweep_store(&CtxStore(ctx))

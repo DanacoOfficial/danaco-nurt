@@ -131,7 +131,7 @@ fn discard_one(
 /// # Errors
 ///
 /// Returns `E_NOT_FOUND` for a volume without an active log and `E_IO`
-/// when a log directory cannot be listed. A file that cannot be removed is
+/// when a trash directory cannot be listed. A file that cannot be removed is
 /// left for a later pass.
 pub(super) fn discard(store: &CtxStore<'_>, volume: &AbsPath, limit: usize) -> Result<usize> {
     let log = store.log(volume)?;

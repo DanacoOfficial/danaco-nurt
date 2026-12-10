@@ -98,7 +98,7 @@ Usage: setup [/S] [options]\n\
   --version <X.Y.Z>         version to install; the setup carries exactly one\n\
   --no-animation            open the wizard without the splash\n\
   --repair                  install the same version again over an installation\n\
-  --undo                    reverse the journal of the setup\n\
+  --undo                    reverse the setup log\n\
   --remove-config           remove nurt.toml too when undoing\n\
   --log <file>              log file\n\
   -h, --help                this text\n\
@@ -106,7 +106,76 @@ Usage: setup [/S] [options]\n\
 Exit codes: 0 done, 1 failed and rolled back, 2 invalid arguments,\n\
 3 requirements not met, 4 administrator approval declined.\n";
 
-/// Parses the arguments after the program name.
+/// A switch without a value: its names and the field of `Cli` that it sets.
+type Flag = (&'static [&'static str], fn(&mut Cli) -> &mut bool);
+
+/// A switch with a value: its name and the function that stores the value in
+/// `Cli`, or refuses it with a message.
+type Valued = (&'static str, fn(&mut Cli, String) -> Result<(), String>);
+
+/// The switches without a value.
+const FLAGS: [Flag; 18] = [
+    (&["/s", "--silent", "--quiet"], |cli| &mut cli.silent),
+    (&["--no-path"], |cli| &mut cli.no_path),
+    (&["--no-docs"], |cli| &mut cli.no_docs),
+    (&["--no-start-menu"], |cli| &mut cli.no_start_menu),
+    (&["--desktop"], |cli| &mut cli.desktop),
+    (&["--quick-launch"], |cli| &mut cli.quick_launch),
+    (&["--terminal-profile"], |cli| &mut cli.terminal_profile),
+    (&["--terminal-default"], |cli| &mut cli.terminal_default),
+    (&["--completions"], |cli| &mut cli.completions),
+    (&["--no-interpreters"], |cli| &mut cli.no_interpreters),
+    (&["--replace-cmd"], |cli| &mut cli.replace_cmd),
+    (&["--no-config"], |cli| &mut cli.no_config),
+    (&["--remove-config"], |cli| &mut cli.remove_config),
+    (&["--no-animation", "--noanim"], |cli| &mut cli.no_animation),
+    (&["--repair"], |cli| &mut cli.repair),
+    (&["--undo", "--uninstall", "/uninstall"], |cli| &mut cli.undo),
+    (&["--elevated"], |cli| &mut cli.elevated),
+    (&["-h", "--help", "/?"], |cli| &mut cli.help),
+];
+
+/// The switches with a value, given as the next argument or after `=`.
+const VALUED: [Valued; 8] = [
+    ("--dir", |cli, value| {
+        cli.dir = Some(value);
+        Ok(())
+    }),
+    ("--scope", |cli, value| {
+        cli.scope = Some(scope_of(&value)?);
+        Ok(())
+    }),
+    ("--version", |cli, value| {
+        if !is_version(&value) {
+            return Err(format!("invalid version: {value}; use MAJOR.MINOR.PATCH"));
+        }
+        cli.version = Some(value);
+        Ok(())
+    }),
+    ("--log", |cli, value| {
+        cli.log = Some(PathBuf::from(value));
+        Ok(())
+    }),
+    ("--resume", |cli, value| {
+        cli.resume = Some(PathBuf::from(value));
+        Ok(())
+    }),
+    ("--worker", |cli, value| {
+        cli.worker = Some(PathBuf::from(value));
+        Ok(())
+    }),
+    ("--job-sha256", |cli, value| {
+        cli.job_sha256 = Some(value);
+        Ok(())
+    }),
+    ("--from-temp", |cli, value| {
+        cli.from_temp = Some(PathBuf::from(value));
+        Ok(())
+    }),
+];
+
+/// Parses the arguments after the program name; an unknown switch, a missing
+/// or invalid value is refused with a message for the user.
 pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
     let mut cli = Cli::default();
     let mut index = 0;
@@ -114,60 +183,41 @@ pub(crate) fn parse(arguments: &[String]) -> Result<Cli, String> {
         let argument = arguments[index].as_str();
         index += 1;
         let (name, inline) = split_value(argument);
-        let value = |index: &mut usize| -> Result<String, String> {
-            if let Some(inline) = &inline {
-                return Ok(inline.clone());
-            }
-            let next = arguments
-                .get(*index)
-                .ok_or_else(|| format!("{name} needs a value"))?;
-            *index += 1;
-            Ok(next.clone())
-        };
-        match name.to_ascii_lowercase().as_str() {
-            "/s" | "--silent" | "--quiet" => cli.silent = true,
-            "/d" => cli.dir = Some(inline.clone().ok_or("/D needs a value: /D=<path>")?),
-            "--dir" => cli.dir = Some(value(&mut index)?),
-            "--scope" => {
-                cli.scope = Some(match value(&mut index)?.to_ascii_lowercase().as_str() {
-                    "user" => Scope::User,
-                    "machine" => Scope::Machine,
-                    other => return Err(format!("invalid scope: {other}; use user or machine")),
-                });
-            }
-            "--no-path" => cli.no_path = true,
-            "--no-docs" => cli.no_docs = true,
-            "--no-start-menu" => cli.no_start_menu = true,
-            "--desktop" => cli.desktop = true,
-            "--quick-launch" => cli.quick_launch = true,
-            "--terminal-profile" => cli.terminal_profile = true,
-            "--terminal-default" => cli.terminal_default = true,
-            "--completions" => cli.completions = true,
-            "--no-interpreters" => cli.no_interpreters = true,
-            "--replace-cmd" => cli.replace_cmd = true,
-            "--no-config" => cli.no_config = true,
-            "--remove-config" => cli.remove_config = true,
-            "--version" => {
-                let version = value(&mut index)?;
-                if !is_version(&version) {
-                    return Err(format!("invalid version: {version}; use MAJOR.MINOR.PATCH"));
-                }
-                cli.version = Some(version);
-            }
-            "--no-animation" | "--noanim" => cli.no_animation = true,
-            "--repair" => cli.repair = true,
-            "--undo" | "--uninstall" | "/uninstall" => cli.undo = true,
-            "--log" => cli.log = Some(PathBuf::from(value(&mut index)?)),
-            "--elevated" => cli.elevated = true,
-            "--resume" => cli.resume = Some(PathBuf::from(value(&mut index)?)),
-            "--worker" => cli.worker = Some(PathBuf::from(value(&mut index)?)),
-            "--job-sha256" => cli.job_sha256 = Some(value(&mut index)?),
-            "--from-temp" => cli.from_temp = Some(PathBuf::from(value(&mut index)?)),
-            "-h" | "--help" | "/?" => cli.help = true,
-            _ => return Err(format!("unknown argument: {argument}")),
+        let lower = name.to_ascii_lowercase();
+        if let Some((_, field)) = FLAGS.iter().find(|(names, _)| names.contains(&lower.as_str())) {
+            *field(&mut cli) = true;
+            continue;
         }
+        if lower == "/d" {
+            cli.dir = Some(inline.ok_or("/D needs a value: /D=<path>")?);
+            continue;
+        }
+        let Some((_, store)) = VALUED.iter().find(|(valued, _)| *valued == lower) else {
+            return Err(format!("unknown argument: {argument}"));
+        };
+        let value = match inline {
+            Some(value) => value,
+            None => {
+                let next = arguments
+                    .get(index)
+                    .ok_or_else(|| format!("{name} needs a value"))?;
+                index += 1;
+                next.clone()
+            }
+        };
+        store(&mut cli, value)?;
     }
     Ok(cli)
+}
+
+/// The scope named by `text`, `user` or `machine` in any case; any other text
+/// is refused with a message for the user.
+fn scope_of(text: &str) -> Result<Scope, String> {
+    match text.to_ascii_lowercase().as_str() {
+        "user" => Ok(Scope::User),
+        "machine" => Ok(Scope::Machine),
+        other => Err(format!("invalid scope: {other}; use user or machine")),
+    }
 }
 
 /// `MAJOR.MINOR.PATCH` with an optional pre-release or build suffix.
@@ -244,10 +294,12 @@ pub(crate) fn quote(argument: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the arguments `list` as owned texts, as the process receives them.
     fn args(list: &[&str]) -> Vec<String> {
         list.iter().map(|item| (*item).to_string()).collect()
     }
 
+    /// The silent switch, a scope, a folder after `=` and two switches are all read.
     #[test]
     fn silent_with_options() {
         let cli = parse(&args(&[
@@ -264,6 +316,8 @@ mod tests {
         assert_eq!(cli.dir.as_deref(), Some("C:\\Program Files\\Nurt\\bin"));
     }
 
+    /// The interpreter switches turn the names off and the replacement of
+    /// `cmd.exe` on, which applies only to the scope of all users.
     #[test]
     fn interpreter_switches_change_the_options() {
         let defaults = options_of(&Cli::default(), Options::default());
@@ -277,6 +331,7 @@ mod tests {
         assert!(options_of(&cli, Options::default()).replaces_cmd());
     }
 
+    /// The NSIS forms `/s` and `/D=<path>` work together with `--undo`.
     #[test]
     fn nsis_style_directory_and_undo() {
         let cli = parse(&args(&["/s", "/D=C:\\Tools\\Nurt\\bin", "--undo"])).unwrap_or_default();
@@ -284,6 +339,7 @@ mod tests {
         assert_eq!(cli.dir.as_deref(), Some("C:\\Tools\\Nurt\\bin"));
     }
 
+    /// An unknown switch, a switch without its value and invalid values are refused.
     #[test]
     fn rejects_unknown_and_incomplete() {
         assert!(parse(&args(&["--bogus"])).is_err());
@@ -292,12 +348,14 @@ mod tests {
         assert!(parse(&args(&["--version", "1.2"])).is_err());
     }
 
+    /// A version has three numbers and may carry a pre-release or build suffix.
     #[test]
     fn versions_have_three_numbers() {
         assert!(is_version("0.1.2") && is_version("1.2.3-rc.1") && is_version("1.2.3+build.5"));
         assert!(!is_version("1.2") && !is_version("a.b.c") && !is_version("1.2.3."));
     }
 
+    /// Quoting doubles the backslashes before a quote and at the end, as Windows reads them.
     #[test]
     fn quoting_follows_the_rules_of_windows() {
         assert_eq!(quote("plain"), "plain");

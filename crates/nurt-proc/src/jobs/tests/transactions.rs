@@ -162,7 +162,7 @@ fn an_observed_link_is_reported_as_a_link() {
 }
 
 #[test]
-fn the_trash_entry_names_the_command_of_the_run() {
+fn the_log_entry_names_the_command_of_the_run() {
     let dir = tempfile::tempdir().unwrap();
     let (ctx, _) = context(dir.path());
     let request = request(dir.path(), 0, 0, 1);

@@ -14,7 +14,7 @@
 //! One executable that carries the program archive. Without arguments it opens the wizard,
 //! a window drawn by egui (`ui/`); with `/S` it installs without a window. Copied to
 //! `uninstall.exe` it undoes the setup. `packaging/windows-installer/README.md` describes the
-//! steps, the switches, the journal and the build.
+//! steps, the switches, the setup log and the build.
 
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
@@ -31,8 +31,8 @@ mod engine;
 #[path = "core/error.rs"]
 mod error;
 #[cfg(windows)]
-#[path = "core/journal.rs"]
-mod journal;
+#[path = "core/events.rs"]
+mod events;
 #[cfg(windows)]
 #[path = "core/jobseal.rs"]
 mod jobseal;
@@ -46,6 +46,9 @@ mod logfile;
 #[path = "core/model.rs"]
 mod model;
 #[cfg(windows)]
+#[path = "core/path_variable.rs"]
+mod path_variable;
+#[cfg(windows)]
 #[path = "core/paths.rs"]
 mod paths;
 #[cfg(windows)]
@@ -55,8 +58,17 @@ mod payload;
 #[path = "core/registry.rs"]
 mod registry;
 #[cfg(windows)]
+#[path = "core/registry_values.rs"]
+mod registry_values;
+#[cfg(windows)]
 #[path = "core/requirements.rs"]
 mod requirements;
+#[cfg(windows)]
+#[path = "core/runner.rs"]
+mod runner;
+#[cfg(windows)]
+#[path = "core/setup_log.rs"]
+mod setup_log;
 #[cfg(windows)]
 mod shortcuts;
 #[cfg(windows)]
@@ -67,10 +79,14 @@ mod sys;
 #[cfg(windows)]
 mod terminal;
 #[cfg(windows)]
+mod terminal_settings;
+#[cfg(windows)]
 mod textedit;
 #[cfg(windows)]
 mod ui;
 
+/// Shows `text` in the console of the parent process; without one it writes
+/// the text to the log when `quiet` is set and shows a message box otherwise.
 #[cfg(windows)]
 fn print_or_box(text: &str, quiet: bool) {
     use std::io::Write;
@@ -83,6 +99,10 @@ fn print_or_box(text: &str, quiet: bool) {
     }
 }
 
+/// Reads the command line, opens the log and runs the setup: the help, the
+/// elevated worker, a copy in the temporary folder when the program runs from
+/// the installation, the silent mode or the wizard; the process ends with the
+/// exit code of what ran, 2 for a command line that cannot be read.
 #[cfg(windows)]
 fn main() {
     let arguments = app::own_arguments();
@@ -97,16 +117,7 @@ fn main() {
         }
     };
     logfile::open(cli.log.clone());
-    let quiet_panic = cli.silent || cli.worker.is_some();
-    std::panic::set_hook(Box::new(move |info| {
-        logfile::line(&format!("panic: {info}"));
-        if !quiet_panic {
-            sys::error_box(
-                "Danaco Nurt Setup",
-                "The setup stopped because of an unexpected error. The details are in the log file nurt-setup.log in the temporary folder of this account.\n\nThe silent mode (setup.exe /S) does not need the window.",
-            );
-        }
-    }));
+    set_panic_hook(cli.silent || cli.worker.is_some());
     logfile::line(&format!("start {} {}", app::VERSION, arguments.join(" ")));
     if cli.help {
         print_or_box(cli::USAGE, cli.silent);
@@ -148,6 +159,22 @@ fn main() {
     std::process::exit(ui::run(startup));
 }
 
+/// Writes every panic to the log and, unless `quiet`, tells the user in a
+/// message box where the log is.
+#[cfg(windows)]
+fn set_panic_hook(quiet: bool) {
+    std::panic::set_hook(Box::new(move |info| {
+        logfile::line(&format!("panic: {info}"));
+        if !quiet {
+            sys::error_box(
+                "Danaco Nurt Setup",
+                "The setup stopped because of an unexpected error. The details are in the log file nurt-setup.log in the temporary folder of this account.\n\nThe silent mode (setup.exe /S) does not need the window.",
+            );
+        }
+    }));
+}
+
+/// The setup runs only on Windows; elsewhere the program ends with exit code 1.
 #[cfg(not(windows))]
 fn main() {
     std::process::exit(1);

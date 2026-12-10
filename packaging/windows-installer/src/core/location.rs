@@ -35,6 +35,7 @@ pub(crate) fn resolve(options: &Options, user: &UserPaths) -> PathBuf {
     PathBuf::from(trimmed)
 }
 
+/// Whether `path` is `root` or lies below it, compared without regard to case.
 fn inside(path: &Path, root: &Path) -> bool {
     let left = path.to_string_lossy().to_ascii_lowercase();
     let right = root.to_string_lossy().to_ascii_lowercase();
@@ -42,6 +43,8 @@ fn inside(path: &Path, root: &Path) -> bool {
     left == right || left.starts_with(&format!("{right}\\"))
 }
 
+/// Whether this process can create a file in `directory`: a probe file is
+/// created and removed again.
 fn writable(directory: &Path) -> bool {
     let probe = directory.join(format!(".nurt-setup-probe-{}", std::process::id()));
     match fs::File::create(&probe) {
@@ -118,6 +121,7 @@ pub(crate) fn check(
 mod tests {
     use super::*;
 
+    /// The directories of a sample account `user` on drive `C:`.
     fn user() -> UserPaths {
         UserPaths {
             profile: PathBuf::from("C:\\Users\\user"),
@@ -128,6 +132,7 @@ mod tests {
         }
     }
 
+    /// Without a folder the default folder of the scope of the user is chosen.
     #[test]
     fn empty_directory_selects_the_default() {
         assert_eq!(
@@ -136,6 +141,7 @@ mod tests {
         );
     }
 
+    /// Quotes, forward slashes and a trailing separator are normalised.
     #[test]
     fn slashes_and_trailing_separators_are_normalised() {
         let options = Options {
@@ -148,6 +154,7 @@ mod tests {
         );
     }
 
+    /// A full path has a drive, a folder name and no forbidden character or name ending.
     #[test]
     fn full_paths_follow_the_rule_of_the_design() {
         assert!(is_full_path("C:\\Tools\\Nurt\\bin"));
@@ -158,6 +165,7 @@ mod tests {
         assert!(!is_full_path("C:\\a\\b."));
     }
 
+    /// A path for the test `name` in the temporary folder; anything left there is removed.
     fn scratch(name: &str) -> PathBuf {
         let path =
             std::env::temp_dir().join(format!("nurt-location-{}-{name}", std::process::id()));
@@ -165,6 +173,7 @@ mod tests {
         path
     }
 
+    /// The default options with the folder `dir` and the scope `scope`.
     fn with_dir(dir: &str, scope: Scope) -> Options {
         Options {
             dir: dir.into(),
@@ -173,12 +182,14 @@ mod tests {
         }
     }
 
+    /// A relative folder is reported as not a full path.
     #[test]
     fn a_relative_folder_is_not_a_full_path() {
         let report = check(&with_dir("tools\\nurt", Scope::User), &user(), false, 1);
         assert_eq!(report.issue, Some(Issue::NotFullPath));
     }
 
+    /// The scope of all users accepts only a folder below `%ProgramFiles%`.
     #[test]
     fn all_users_need_a_folder_inside_program_files() {
         let outside = check(
@@ -198,6 +209,7 @@ mod tests {
         assert!(inside.dir.to_ascii_lowercase().contains("program files"));
     }
 
+    /// An existing file in place of the folder is reported.
     #[test]
     fn a_file_is_not_a_folder() {
         let directory = scratch("file");
@@ -214,6 +226,7 @@ mod tests {
         let _ = fs::remove_dir_all(&directory);
     }
 
+    /// The free space of the nearest existing folder decides the last check, which creates nothing.
     #[test]
     fn free_space_decides_the_last_check() {
         let directory = scratch("space");
@@ -229,6 +242,7 @@ mod tests {
         assert!(!directory.exists(), "the check creates nothing");
     }
 
+    /// A folder that denies writing to everybody is reported as not writable.
     #[test]
     fn a_folder_that_cannot_be_written_is_reported() {
         let directory = scratch("denied");
@@ -253,6 +267,7 @@ mod tests {
         assert_eq!(report.issue, Some(Issue::NotWritable));
     }
 
+    /// Variables of the environment in the folder are expanded before the checks.
     #[test]
     fn variables_of_the_environment_are_expanded() {
         let report = check(

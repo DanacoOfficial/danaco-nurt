@@ -110,7 +110,7 @@ trash.pin 18 until: 24h
 18
 ```
 
-## Wyświetlanie miejsca kosza {#show-the-space-of-the-journal}
+## Wyświetlanie miejsca kosza {#show-the-space-of-the-trash}
 
 Pokaż wolne miejsce oraz miejsce zajęte przez kosz woluminu.
 
@@ -122,7 +122,7 @@ trash.space
 free
 ```
 
-## Wyświetlanie stanu kosza {#show-the-state-of-the-journal}
+## Wyświetlanie stanu kosza {#show-the-state-of-the-trash}
 
 Pokaż, czy kosz jest włączony i ile operacji zawiera.
 
@@ -290,7 +290,7 @@ trash.pin 18 release: true
 18
 ```
 
-## Ograniczenie wieku kosza dla konta {#limit-the-age-of-the-journal-for-the-account}
+## Ograniczenie wieku kosza dla konta {#limit-the-age-of-the-trash-for-the-account}
 
 Zachowaj operacje z ostatnich siedmiu dni dla bieżącego konta.
 

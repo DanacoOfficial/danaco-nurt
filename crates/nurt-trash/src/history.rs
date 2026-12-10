@@ -321,7 +321,7 @@ pub(crate) trait EntrySource {
     fn now(&self) -> WallTime;
 }
 
-/// One part of an entry as stored in the log directory of its volume.
+/// One part of an entry as stored in the trash directory of its volume.
 pub(crate) struct StoredPart {
     /// Log directory of the volume.
     pub(crate) root: AbsPath,
@@ -384,7 +384,7 @@ pub(crate) fn stored_parts(ctx: &LogCtx, op: OpId) -> Result<(Vec<StoredPart>, b
 /// Whether the manifest of the entry names another account than the one of
 /// the context. Only the manifest of the first part found is read, so an
 /// entry of another account costs one small file and not its states and
-/// items; the log directory of a volume is shared by all accounts, and a
+/// items; the trash directory of a volume is shared by all accounts, and a
 /// listing would otherwise read every entry of the others whole to drop it.
 /// An entry without a readable manifest or without an account is not
 /// decided here.
@@ -485,7 +485,7 @@ pub(crate) fn preserved_files(
     Ok(files)
 }
 
-/// Entries of the log directories of all active volumes, their
+/// Entries of the trash directories of all active volumes, their
 /// tombstones and their pin files.
 ///
 /// An entry whose manifest cannot be read is listed as corrupt from its row
@@ -662,7 +662,7 @@ pub(crate) fn history(ctx: &LogCtx, query: &HistoryQuery) -> Result<Vec<Operatio
 /// the names of the entries and so without loading any of them. The number
 /// counts whatever the account and the state of the entry.
 ///
-/// Fails with the error of the listing of a log directory.
+/// Fails with the error of the listing of a trash directory.
 pub(crate) fn newest_op(ctx: &LogCtx) -> Result<Option<OpId>> {
     Ok(EntrySource::entry_ids(ctx)?.into_iter().max())
 }

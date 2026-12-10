@@ -786,7 +786,7 @@ impl<'a> Tx<'a> {
 
     /// Assigns a number that no active log names yet.
     ///
-    /// A log directory can be shared by accounts that keep separate
+    /// A trash directory can be shared by accounts that keep separate
     /// sequences. A number already named there is dropped and the sequence is
     /// rebuilt from the logs, so that an entry of another account is never
     /// overwritten or shadowed.
@@ -1046,7 +1046,7 @@ impl<'a> Tx<'a> {
         position
     }
 
-    /// Opens the part of the transaction that lies in the log directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
+    /// Opens the part of the transaction that lies in the trash directory `dir` of `volume`: checks its version, creates its directories, takes the lock of the entry `op` and writes the pending marker.
     ///
     /// # Errors
     ///

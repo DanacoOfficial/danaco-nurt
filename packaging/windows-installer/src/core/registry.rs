@@ -12,7 +12,7 @@
 //! Registry access of the installation.
 //!
 //! The functions that change the registry return what they replaced, so that the
-//! rollback of a failed run can put it back and the journal can record it.
+//! rollback of a failed run can put it back and the setup log can record it.
 
 use std::borrow::Cow;
 use std::io;
@@ -20,15 +20,21 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 use winreg::enums::{
-    HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ,
-    REG_QWORD, REG_SZ, RegType,
+    HKEY_CURRENT_USER, KEY_READ, REG_BINARY, REG_DWORD, REG_EXPAND_SZ, REG_MULTI_SZ, REG_QWORD,
+    REG_SZ, RegType,
 };
 use winreg::{RegKey, RegValue};
 
 use crate::model::{Layout, Scope};
+pub(crate) use crate::path_variable::{
+    environment_path, path_delete, path_insert, path_insert_front, read_path, write_path,
+};
 use crate::paths::expand_env;
-use crate::sys;
-use crate::textedit::{path_add, path_add_front, path_remove};
+#[cfg(test)]
+pub(crate) use crate::registry_values::read_text;
+pub(crate) use crate::registry_values::{
+    ValueRecord, inherit_previous, restore_value, value_state, write_text,
+};
 
 /// Key of the entry in "Installed apps".
 pub(crate) const UNINSTALL_KEY: &str =
@@ -37,9 +43,6 @@ pub(crate) const UNINSTALL_KEY: &str =
 /// Key of the registration of `nurt.exe` for the "Run" dialog.
 pub(crate) const APP_PATHS_KEY: &str =
     r"Software\Microsoft\Windows\CurrentVersion\App Paths\nurt.exe";
-
-const USER_ENVIRONMENT: &str = "Environment";
-const MACHINE_ENVIRONMENT: &str = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment";
 
 /// A value of a key, kept as bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -83,8 +86,9 @@ pub(crate) struct UninstallEntry {
     pub(crate) date: String,
 }
 
+/// The hive of `scope`: `HKCU` for the user, `HKLM` for the machine.
 #[cfg(not(test))]
-fn root(scope: Scope) -> RegKey {
+pub(crate) fn root(scope: Scope) -> RegKey {
     RegKey::predef(match scope {
         Scope::User => HKEY_CURRENT_USER,
         Scope::Machine => winreg::enums::HKEY_LOCAL_MACHINE,
@@ -97,14 +101,14 @@ fn test_hive_path() -> String {
     format!(r"Software\DanacoNurtInstallerTests\{}", std::process::id())
 }
 
-/// The tests never touch the registry of the account: both scopes are keys of a private tree
-/// below `HKCU` that belongs to the test process and is removed by [`discard_test_hive`].
 #[cfg(test)]
 #[allow(
     clippy::expect_used,
     reason = "a test registry that cannot be created has to stop the test with a message"
 )]
-fn root(scope: Scope) -> RegKey {
+/// The tests never touch the registry of the account: both scopes are keys of a private tree
+/// below `HKCU` that belongs to the test process and is removed by [`discard_test_hive`].
+pub(crate) fn root(scope: Scope) -> RegKey {
     let name = match scope {
         Scope::User => "user",
         Scope::Machine => "machine",
@@ -122,7 +126,9 @@ pub(crate) fn discard_test_hive() {
     let _ = RegKey::predef(HKEY_CURRENT_USER).delete_subkey_all(test_hive_path());
 }
 
-fn kind_of(number: u32) -> RegType {
+/// The type of the registry with the number `number`; any number that the
+/// setup does not store by name is `REG_BINARY`.
+pub(crate) fn kind_of(number: u32) -> RegType {
     match number {
         0 => RegType::REG_NONE,
         1 => REG_SZ,
@@ -134,7 +140,9 @@ fn kind_of(number: u32) -> RegType {
     }
 }
 
-fn number_of(kind: &RegType) -> u32 {
+/// The number of the registry type `kind`, as the setup log keeps it; a type
+/// that the setup does not name is stored as 3, `REG_BINARY`.
+pub(crate) fn number_of(kind: &RegType) -> u32 {
     match kind {
         RegType::REG_NONE => 0,
         RegType::REG_SZ => 1,
@@ -146,11 +154,14 @@ fn number_of(kind: &RegType) -> u32 {
     }
 }
 
-fn to_hex(bytes: &[u8]) -> String {
+/// Returns `bytes` as lowercase hexadecimal digits, two per byte.
+pub(crate) fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
-fn from_hex(text: &str) -> Vec<u8> {
+/// Returns the bytes written as hexadecimal digits in `text`; a pair that is
+/// not hexadecimal is skipped.
+pub(crate) fn from_hex(text: &str) -> Vec<u8> {
     (0..text.len() / 2)
         .filter_map(|index| u8::from_str_radix(&text[index * 2..index * 2 + 2], 16).ok())
         .collect()
@@ -202,122 +213,6 @@ pub(crate) fn delete_tree(scope: Scope, path: &str) -> io::Result<()> {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),
     }
-}
-
-/// A value that the setup wrote, with what it replaced.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(crate) struct ValueRecord {
-    /// Path of the key below the hive.
-    pub(crate) key: String,
-    /// Name of the value; empty for the default value of the key.
-    pub(crate) name: String,
-    /// The text that the setup wrote.
-    pub(crate) written: String,
-    /// The value before; `None` when the key had none.
-    pub(crate) previous: Option<StoredValue>,
-    /// The topmost key that the setup created for the value; `None` when the key existed.
-    pub(crate) created: Option<String>,
-}
-
-/// Takes the state of a value before it is written.
-pub(crate) fn value_state(scope: Scope, key: &str, name: &str, written: &str) -> ValueRecord {
-    let hive = root(scope);
-    let previous = hive
-        .open_subkey_with_flags(key, KEY_READ)
-        .ok()
-        .and_then(|opened| opened.get_raw_value(name).ok())
-        .map(|value| StoredValue {
-            name: name.to_string(),
-            kind: number_of(&value.vtype),
-            data: to_hex(&value.bytes),
-        });
-    let parts: Vec<&str> = key.split('\\').collect();
-    let created = (1..=parts.len())
-        .map(|count| parts[..count].join("\\"))
-        .find(|prefix| hive.open_subkey_with_flags(prefix, KEY_READ).is_err());
-    ValueRecord {
-        key: key.to_string(),
-        name: name.to_string(),
-        written: written.to_string(),
-        previous,
-        created,
-    }
-}
-
-/// Reads a text value of the test registry; `None` when the key or the value does not exist.
-#[cfg(test)]
-pub(crate) fn read_text(scope: Scope, key: &str, name: &str) -> Option<String> {
-    let opened = root(scope).open_subkey_with_flags(key, KEY_READ).ok()?;
-    opened.get_raw_value(name).ok().map(|value| decode(&value))
-}
-
-/// A run that finds the value its own earlier run wrote keeps what that earlier run replaced, so
-/// that Undo puts back the state before the first installation.
-pub(crate) fn inherit_previous(record: &mut ValueRecord, earlier: &ValueRecord) {
-    let ours = record
-        .previous
-        .as_ref()
-        .is_some_and(|stored| stored.data == to_hex(&encode(&earlier.written)));
-    if ours {
-        record.previous.clone_from(&earlier.previous);
-        record.created.clone_from(&earlier.created);
-    }
-}
-
-/// Writes a text value and creates the key when it does not exist.
-pub(crate) fn write_text(
-    scope: Scope,
-    key: &str,
-    name: &str,
-    text: &str,
-    expand: bool,
-) -> io::Result<()> {
-    let (opened, _) = root(scope).create_subkey_with_flags(key, KEY_READ | KEY_WRITE)?;
-    opened.set_raw_value(
-        name,
-        &RegValue {
-            bytes: Cow::Owned(encode(text)),
-            vtype: if expand { REG_EXPAND_SZ } else { REG_SZ },
-        },
-    )
-}
-
-/// Puts a value back to the state taken before the setup wrote it. A value that has another text
-/// than the setup wrote stays as it is: somebody changed it since.
-pub(crate) fn restore_value(scope: Scope, record: &ValueRecord) -> io::Result<()> {
-    let Ok(opened) = root(scope).open_subkey_with_flags(&record.key, KEY_READ | KEY_WRITE) else {
-        return Ok(());
-    };
-    let current = opened
-        .get_raw_value(&record.name)
-        .ok()
-        .map(|value| decode(&value));
-    if current.is_some_and(|text| text != record.written) {
-        return Ok(());
-    }
-    match &record.previous {
-        Some(stored) => {
-            let bytes = from_hex(&stored.data);
-            opened.set_raw_value(
-                &record.name,
-                &RegValue {
-                    bytes: Cow::Borrowed(&bytes),
-                    vtype: kind_of(stored.kind),
-                },
-            )?;
-        }
-        None => match opened.delete_value(&record.name) {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        },
-    }
-    drop(opened);
-    if record.previous.is_none()
-        && let Some(top) = &record.created
-    {
-        delete_tree(scope, top)?;
-    }
-    Ok(())
 }
 
 /// An installation found in the registry, the machine one first.
@@ -378,130 +273,6 @@ pub(crate) fn write_app_paths(scope: Scope, layout: &Layout) -> io::Result<()> {
     Ok(())
 }
 
-/// Path of the key of the environment variables of a scope, below the hive.
-pub(crate) fn environment_path(scope: Scope) -> &'static str {
-    if scope == Scope::Machine {
-        MACHINE_ENVIRONMENT
-    } else {
-        USER_ENVIRONMENT
-    }
-}
-
-fn environment_key(scope: Scope) -> io::Result<RegKey> {
-    let path = if scope == Scope::Machine {
-        MACHINE_ENVIRONMENT
-    } else {
-        USER_ENVIRONMENT
-    };
-    #[cfg(test)]
-    {
-        // The test registry starts empty, so the `Environment` key is made on first use.
-        root(scope)
-            .create_subkey_with_flags(path, KEY_READ | KEY_WRITE)
-            .map(|(key, _)| key)
-    }
-    #[cfg(not(test))]
-    {
-        root(scope).open_subkey_with_flags(path, KEY_READ | KEY_WRITE)
-    }
-}
-
-fn decode(value: &RegValue<'_>) -> String {
-    let units: Vec<u16> = value
-        .bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| u16::from_le_bytes(*pair))
-        .collect();
-    String::from_utf16_lossy(&units)
-        .trim_end_matches('\0')
-        .to_string()
-}
-
-fn encode(text: &str) -> Vec<u8> {
-    text.encode_utf16()
-        .chain(std::iter::once(0))
-        .flat_map(u16::to_le_bytes)
-        .collect()
-}
-
-/// Reads the unexpanded `Path` of a scope; `None` when the value does not exist.
-pub(crate) fn read_path(scope: Scope) -> io::Result<Option<String>> {
-    let key = environment_key(scope)?;
-    match key.get_raw_value("Path") {
-        Ok(value) => Ok(Some(decode(&value))),
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(error),
-    }
-}
-
-/// Writes the unexpanded `Path` of a scope and announces the change. A value that exists as
-/// `REG_SZ` keeps that type, so that a `%` in it stays a literal character; every other value is
-/// written as `REG_EXPAND_SZ`, the type that Windows gives to `Path`.
-pub(crate) fn write_path(scope: Scope, text: Option<&str>) -> io::Result<()> {
-    let key = environment_key(scope)?;
-    match text {
-        Some(text) => {
-            let vtype = match key.get_raw_value("Path") {
-                Ok(current) if matches!(current.vtype, RegType::REG_SZ) => REG_SZ,
-                _ => REG_EXPAND_SZ,
-            };
-            key.set_raw_value(
-                "Path",
-                &RegValue {
-                    bytes: Cow::Owned(encode(text)),
-                    vtype,
-                },
-            )?;
-        }
-        None => match key.delete_value("Path") {
-            Err(error) if error.kind() != io::ErrorKind::NotFound => return Err(error),
-            _ => {}
-        },
-    }
-    sys::broadcast_environment_change();
-    Ok(())
-}
-
-/// Adds a directory to `Path`; returns the previous value when `Path` changed.
-pub(crate) fn path_insert(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
-    let current = read_path(scope)?;
-    match path_add(current.as_deref().unwrap_or(""), entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(Some(current))
-        }
-        None => Ok(None),
-    }
-}
-
-/// Puts a directory at the start of `Path`; returns the previous value when `Path` changed.
-pub(crate) fn path_insert_front(scope: Scope, entry: &str) -> io::Result<Option<Option<String>>> {
-    let current = read_path(scope)?;
-    match path_add_front(current.as_deref().unwrap_or(""), entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(Some(current))
-        }
-        None => Ok(None),
-    }
-}
-
-/// Removes a directory from `Path`; returns whether `Path` changed.
-pub(crate) fn path_delete(scope: Scope, entry: &str) -> io::Result<bool> {
-    let Some(current) = read_path(scope)? else {
-        return Ok(false);
-    };
-    match path_remove(&current, entry) {
-        Some(updated) => {
-            write_path(scope, Some(&updated))?;
-            Ok(true)
-        }
-        None => Ok(false),
-    }
-}
-
 /// Reads a folder of the user from the shell folders of the registry and expands the variables.
 pub(crate) fn shell_folder(name: &str) -> Option<PathBuf> {
     let key = RegKey::predef(HKEY_CURRENT_USER)
@@ -518,12 +289,14 @@ pub(crate) fn shell_folder(name: &str) -> Option<PathBuf> {
 mod tests {
     use super::*;
 
+    /// Bytes written as hexadecimal text are read back unchanged.
     #[test]
     fn hex_round_trips() {
         let bytes = vec![0u8, 1, 0xab, 0xff, 0x10];
         assert_eq!(from_hex(&to_hex(&bytes)), bytes);
     }
 
+    /// The registry types that the setup stores survive the conversion to a number and back.
     #[test]
     fn types_round_trip_through_numbers() {
         for number in [0u32, 1, 2, 4, 7, 11] {

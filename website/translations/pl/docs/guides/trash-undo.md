@@ -16,7 +16,7 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 
 # kosz i cofnięcie {#trash-undo}
 
-## Kosz {#the-journal}
+## Kosz {#the-trash}
 
 Każda zmiana plików, wartości dostawców lub stanu repozytorium jest rejestrowana wraz z poprzednim stanem. `history` wyświetla operacje, od najnowszej, wraz z ich stanem: `available`, `partial`, `expired` lub `undone`. `limit`, `since`, `before` i `path` zawężają listę.
 

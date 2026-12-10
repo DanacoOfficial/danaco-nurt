@@ -28,7 +28,7 @@ mod hash_support;
 use std::fs;
 
 use hash_support::{
-    Format, all_trees, d1_golden, decode_json, read_text, spec_schemas, spec_trees,
+    Format, all_trees, decode_json, language_golden, read_text, spec_schemas, spec_trees,
 };
 use nurt_contracts::ast::{AST_FORMAT, AST_VERSION};
 use nurt_contracts::bound::BOUND_FORMAT;
@@ -105,7 +105,7 @@ struct Case {
 }
 
 fn cases() -> Vec<Case> {
-    let index = read_text(&d1_golden().join("invalid/expected.tsv"));
+    let index = read_text(&language_golden().join("invalid/expected.tsv"));
     index
         .lines()
         .skip(1)
@@ -135,7 +135,7 @@ fn cases() -> Vec<Case> {
 #[test]
 fn expected_index_lists_every_negative_case() {
     let listed: Vec<String> = cases().into_iter().map(|case| case.file).collect();
-    let mut present: Vec<String> = fs::read_dir(d1_golden().join("invalid"))
+    let mut present: Vec<String> = fs::read_dir(language_golden().join("invalid"))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| name.ends_with(".json"))
@@ -151,7 +151,7 @@ fn expected_index_lists_every_negative_case() {
 #[test]
 fn negative_cases_are_rejected_by_the_expected_layer_with_the_expected_code() {
     for case in cases() {
-        let path = d1_golden().join(&case.file);
+        let path = language_golden().join(&case.file);
         let text = read_text(&path);
         let instance: Value = serde_json::from_str(&text).unwrap();
         let schema_valid = validator_for(case.format).is_valid(&instance);

@@ -13,7 +13,7 @@
 //! interface and the entry catalog.
 //!
 //! The file system has the volumes `/` and `/home`; only `/home` has a
-//! log, in `/home/<log directory>`, and the account state directory
+//! log, in `/home/<trash directory>`, and the account state directory
 //! lies on it as well.
 
 use std::sync::Arc;
@@ -202,7 +202,7 @@ impl Env {
     }
 
     /// Builder of the log of the account whose state directory is
-    /// `state_dir`; the log directory of the volume is shared.
+    /// `state_dir`; the trash directory of the volume is shared.
     fn builder_in(&self, state_dir: &str) -> LogBuilder {
         let limits =
             ConfiguredLimits::new(&self.layers, false, self.fs.clone(), &path(state_dir)).unwrap();

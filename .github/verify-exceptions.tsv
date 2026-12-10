@@ -343,7 +343,7 @@ absolute-path	crates/nurt/src/request.rs		Test data of the module: paths, number
 absolute-path	packaging/windows-installer/src/core/cli.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	packaging/windows-installer/src/core/engine_test.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	packaging/windows-installer/src/core/error.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
-absolute-path	packaging/windows-installer/src/core/journal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
+absolute-path	packaging/windows-installer/src/core/setup_log.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	packaging/windows-installer/src/core/location.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	packaging/windows-installer/src/core/payload.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings
 absolute-path	packaging/windows-installer/src/terminal.rs		Test data of the module: paths, numbers and addresses are inputs under test, not settings

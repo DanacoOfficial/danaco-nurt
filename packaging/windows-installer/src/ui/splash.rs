@@ -6,7 +6,7 @@
 // Responsibility:   Splash of the wizard: the timeline of section 7.2 of the design, drawn in the window of the wizard.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splash of the wizard.
@@ -19,9 +19,13 @@
 
 use eframe::egui::{Color32, Mesh, Painter, Pos2, Rect, Shape, Vec2, epaint::Vertex, pos2, vec2};
 
-use super::draw::{Canvas, Run};
+use super::draw::Canvas;
 use super::mark::{Art, Image, MARK_CENTER};
 use super::motion::{in_out_cubic, lerp, norm, out_back, out_cubic, smoothstep};
+
+#[path = "splash_terminal.rs"]
+mod terminal;
+use terminal::draw_terminal;
 
 /// Length of the splash in seconds.
 pub(crate) const END: f32 = 6.2;
@@ -45,57 +49,6 @@ pub(crate) fn splash_alpha(t: f32) -> f32 {
     1.0 - smoothstep(norm(t, 5.7, 6.0))
 }
 
-/// The lines that the terminal types: the start, the number of characters per second and the segments.
-struct Typed {
-    start: f32,
-    per_second: f32,
-    segments: Vec<(&'static str, String)>,
-}
-
-fn rows(version: &str) -> Vec<Typed> {
-    vec![
-        Typed {
-            start: 2.4,
-            per_second: 38.0,
-            segments: vec![
-                ("gold", "nurt".into()),
-                ("silver", "> ".into()),
-                ("command", "setup".into()),
-                ("body", format!(" {version}")),
-            ],
-        },
-        Typed {
-            start: 3.05,
-            per_second: 70.0,
-            segments: vec![("soft", "  every change of this setup is journaled".into())],
-        },
-        Typed {
-            start: 3.9,
-            per_second: 28.0,
-            segments: vec![
-                ("gold", "nurt".into()),
-                ("silver", "> ".into()),
-                ("command", "undo".into()),
-            ],
-        },
-        Typed {
-            start: 4.4,
-            per_second: 90.0,
-            segments: vec![
-                ("silver", "  ready".into()),
-                ("soft", "  -  nothing has been changed yet".into()),
-            ],
-        },
-    ]
-}
-
-fn total_chars(row: &Typed) -> usize {
-    row.segments
-        .iter()
-        .map(|(_, text)| text.chars().count())
-        .sum()
-}
-
 /// The transform of a group of the splash: `screen = origin + unit * scale + translation`.
 #[derive(Clone, Copy)]
 struct Place {
@@ -104,17 +57,20 @@ struct Place {
 }
 
 impl Place {
+    /// Screen position of a point of the group given in units.
     fn point(self, origin: Pos2, unit: Vec2) -> Pos2 {
         origin + unit * self.scale + self.translation
     }
 }
 
+/// Screen rectangle of an image of a group, moved by `extra` units.
 fn image_rect(origin: Pos2, place: Place, image: &Image, extra: Vec2) -> Rect {
     let min = place.point(origin, image.origin + extra);
     let max = place.point(origin, image.origin + extra + image.size);
     Rect::from_min_max(min, max)
 }
 
+/// Draws an image into a rectangle with an opacity; nothing when the image is invisible.
 fn draw_image(painter: &Painter, image: &Image, rect: Rect, alpha: f32) {
     if alpha <= 0.0 {
         return;
@@ -174,6 +130,28 @@ fn draw_trace(c: &mut Canvas<'_>, t: f32) {
     if opacity <= 0.0 {
         return;
     }
+    draw_hairlines(c, opacity);
+    let drift = t * 10.0;
+    let silver = c.pal.silver.gamma_multiply(0.35 * 0.9 * opacity);
+    let gold = c.pal.gold.gamma_multiply(0.45 * 0.9 * opacity);
+    c.painter.line_segment(
+        [
+            c.point(-200.0 + drift, -150.0 + drift * 0.75),
+            c.point(1160.0 + drift, 870.0 + drift * 0.75),
+        ],
+        eframe::egui::Stroke::new(1.0, c.col(silver)),
+    );
+    c.painter.line_segment(
+        [
+            c.point(-200.0 + drift, -144.0 + drift * 0.75),
+            c.point(1160.0 + drift, 876.0 + drift * 0.75),
+        ],
+        eframe::egui::Stroke::new(1.0, c.col(gold)),
+    );
+}
+
+/// The hairlines of the trace at the slope 3 : 4, fading toward the centre.
+fn draw_hairlines(c: &mut Canvas<'_>, opacity: f32) {
     let line = Color32::from_rgb(0x23, 0x26, 0x2B);
     let mask = |x: f32, y: f32| {
         let d = (((x - 480.0) / (0.62 * 960.0)).powi(2) + ((y - 276.0) / (0.62 * 600.0)).powi(2))
@@ -218,100 +196,6 @@ fn draw_trace(c: &mut Canvas<'_>, t: f32) {
             );
         }
     }
-    let drift = t * 10.0;
-    let silver = c.pal.silver.gamma_multiply(0.35 * 0.9 * opacity);
-    let gold = c.pal.gold.gamma_multiply(0.45 * 0.9 * opacity);
-    c.painter.line_segment(
-        [
-            c.point(-200.0 + drift, -150.0 + drift * 0.75),
-            c.point(1160.0 + drift, 870.0 + drift * 0.75),
-        ],
-        eframe::egui::Stroke::new(1.0, c.col(silver)),
-    );
-    c.painter.line_segment(
-        [
-            c.point(-200.0 + drift, -144.0 + drift * 0.75),
-            c.point(1160.0 + drift, 876.0 + drift * 0.75),
-        ],
-        eframe::egui::Stroke::new(1.0, c.col(gold)),
-    );
-}
-
-/// The terminal under the mark: the frame and the typed text.
-fn draw_terminal(c: &mut Canvas<'_>, t: f32, version: &str) {
-    let term_in = out_cubic(norm(t, 2.0, 2.45));
-    let term_out = norm(t, 4.75, 5.15);
-    let opacity = term_in * (1.0 - term_out);
-    if opacity <= 0.0 {
-        return;
-    }
-    let shift = 14.0 * (1.0 - term_in) + 10.0 * term_out;
-    let pal = c.pal;
-    let saved = c.dy;
-    c.dy += shift;
-    let saved_alpha = c.alpha;
-    c.alpha *= opacity;
-    c.painter.rect_filled(
-        c.rect(190.0, 372.0, 580.0, 164.0),
-        0.0,
-        c.col(Color32::from_rgb(0x1F, 0x22, 0x26)),
-    );
-    c.painter.rect_filled(
-        c.rect(191.0, 373.0, 578.0, 162.0),
-        0.0,
-        c.col(Color32::from_rgb(0x0E, 0x10, 0x13)),
-    );
-    let baselines = [410.0, 438.0, 474.0, 502.0];
-    let rows = rows(version);
-    let (mut active, mut active_count, mut typing) = (0usize, 0usize, false);
-    for (index, row) in rows.iter().enumerate() {
-        let typed = if t < row.start {
-            0
-        } else {
-            (((t - row.start) * row.per_second).floor() as usize).min(total_chars(row))
-        };
-        let mut left = typed;
-        let mut runs: Vec<Run> = Vec::new();
-        for (kind, text) in &row.segments {
-            let take = text.chars().count().min(left);
-            left -= take;
-            if take == 0 {
-                continue;
-            }
-            let slice: String = text.chars().take(take).collect();
-            let (color, weight) = match *kind {
-                "gold" => (pal.gold, 400.0),
-                "silver" => (pal.silver, 400.0),
-                "command" => (pal.gold, 700.0),
-                "body" => (pal.text_body, 400.0),
-                _ => (pal.text_soft, 400.0),
-            };
-            runs.push(Run::mono(slice, 15.0, weight, color));
-        }
-        if !runs.is_empty() {
-            c.text(214.0, baselines[index] - 15.0, f32::INFINITY, &runs, 19.0);
-        }
-        if typed > 0 {
-            active = index;
-            active_count = typed;
-            typing = typed < total_chars(row);
-        }
-    }
-    let blink = ((t * 2.2).floor() as i64) % 2 == 0;
-    if t > 2.45 && t < 4.85 && (typing || blink) {
-        c.painter.rect_filled(
-            c.rect(
-                214.0 + 9.0 * active_count as f32,
-                baselines[active] - 14.0,
-                9.0,
-                19.0,
-            ),
-            0.0,
-            c.col(pal.gold),
-        );
-    }
-    c.alpha = saved_alpha;
-    c.dy = saved;
 }
 
 /// Draws the splash at the time `t`; the canvas carries the fade of the splash.
@@ -356,7 +240,13 @@ pub(crate) fn draw(c: &mut Canvas<'_>, art: &Art, t: f32, version: &str) {
         draw_glint(&c.painter, &art.mask_forward, origin, place, band, c.alpha);
     }
 
-    // The name appears beside the mark.
+    draw_name(c, art, t, final_translation);
+    draw_terminal(c, t, version);
+}
+
+/// The name beside the mark: the two weights slide in one after the other.
+fn draw_name(c: &Canvas<'_>, art: &Art, t: f32, final_translation: Vec2) {
+    let origin = c.origin;
     let name_place = Place {
         scale: 0.5,
         translation: final_translation,
@@ -385,8 +275,6 @@ pub(crate) fn draw(c: &mut Canvas<'_>, art: &Art, t: f32, version: &str) {
         ),
         n2 * c.alpha,
     );
-
-    draw_terminal(c, t, version);
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

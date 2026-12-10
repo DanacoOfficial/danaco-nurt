@@ -83,6 +83,7 @@ mod tests {
 
     const JOB: &[u8] = br#"{"kind":"install","root":"C:/Program Files/Danaco Nurt"}"#;
 
+    /// The digest is the SHA-256 sum in lowercase hexadecimal digits.
     #[test]
     fn digest_is_lowercase_hex_of_sha256() {
         assert_eq!(
@@ -91,16 +92,19 @@ mod tests {
         );
     }
 
+    /// A job with its own sum is accepted.
     #[test]
     fn untouched_job_is_accepted() {
         assert_eq!(verify(JOB, Some(&digest(JOB))), Ok(()));
     }
 
+    /// The sum is compared without regard to the case of its digits.
     #[test]
     fn upper_case_sum_is_accepted() {
         assert_eq!(verify(JOB, Some(&digest(JOB).to_uppercase())), Ok(()));
     }
 
+    /// A job changed after the sum was taken is refused.
     #[test]
     fn changed_job_is_refused() {
         let sum = digest(JOB);
@@ -108,6 +112,7 @@ mod tests {
         assert_eq!(verify(changed, Some(&sum)), Err(SealError::Mismatch));
     }
 
+    /// One byte appended to the job is enough to refuse it.
     #[test]
     fn one_byte_more_is_refused() {
         let sum = digest(JOB);
@@ -116,11 +121,13 @@ mod tests {
         assert_eq!(verify(&longer, Some(&sum)), Err(SealError::Mismatch));
     }
 
+    /// A job without a sum on the command line is refused.
     #[test]
     fn missing_sum_is_refused() {
         assert_eq!(verify(JOB, None), Err(SealError::Missing));
     }
 
+    /// A sum that is empty, too short, too long or not hexadecimal is refused.
     #[test]
     fn malformed_sum_is_refused() {
         assert_eq!(verify(JOB, Some("")), Err(SealError::Malformed));
@@ -131,6 +138,7 @@ mod tests {
         assert_eq!(verify(JOB, Some(&too_long)), Err(SealError::Malformed));
     }
 
+    /// The valid sum of another job is refused.
     #[test]
     fn sum_of_another_job_is_refused() {
         let other = digest(b"{}");

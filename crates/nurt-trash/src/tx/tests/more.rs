@@ -1137,7 +1137,7 @@ pub(super) fn a_number_whose_entry_lock_another_process_holds_is_replaced() {
     assert_eq!(env.read(&a), b"two");
 }
 
-/// Checks that failed move of a removed file into the log keeps the file.
+/// Checks that failed move of a removed file into the trash keeps the file.
 #[test]
 pub(super) fn failed_move_of_a_removed_file_into_the_log_keeps_the_file() {
     let env = Env::new();

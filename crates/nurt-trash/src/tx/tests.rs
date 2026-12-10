@@ -890,7 +890,7 @@ fn special_files_are_never_preserved() {
     assert_eq!(preserved[0].irreversible, Some(Irreversible::SpecialFile));
 }
 
-/// Checks that a removed special file is moved into the log.
+/// Checks that a removed special file is moved into the trash.
 #[test]
 fn a_removed_special_file_is_moved_into_the_log() {
     let env = Env::new();

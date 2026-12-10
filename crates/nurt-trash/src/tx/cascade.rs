@@ -213,7 +213,7 @@ impl Tx<'_> {
         target.record.before.blob = Some(rescue::external_name(&file));
         target.record.before.meta = None;
         target.record.before.inline = None;
-        // The content lies outside the log directory and outside its
+        // The content lies outside the trash directory and outside its
         // budget; the notable effect of the target records its size.
         target.record.bytes_held = 0;
         let late = self.phase == Phase::Applying
