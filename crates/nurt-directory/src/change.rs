@@ -70,6 +70,7 @@ impl GroupScope {
     ///
     /// assert_eq!(GroupScope::parse("domain_local"), Some(GroupScope::DomainLocal));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -88,6 +89,7 @@ impl GroupScope {
     /// assert_eq!(GroupScope::Global.group_type(true), -2_147_483_646);
     /// assert_eq!(GroupScope::Universal.group_type(false), 8);
     /// ```
+    /// The example shows the use of `group_type`.
     #[must_use]
     pub const fn group_type(self, security: bool) -> i64 {
         let scope: i64 = match self {
@@ -148,6 +150,7 @@ impl CreateRequest {
     }
 }
 
+/// Creates the error of an invalid value with the message.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -220,6 +223,7 @@ fn check_attribute_name(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Checks that the attribute name is valid and may be written.
 fn check_writable(name: &str) -> Result<()> {
     check_attribute_name(name)?;
     if PROTECTED_ATTRIBUTES
@@ -239,6 +243,7 @@ fn check_writable(name: &str) -> Result<()> {
     Ok(())
 }
 
+/// Converts the text values into byte values.
 pub(crate) fn bytes_of(values: &[String]) -> Vec<Vec<u8>> {
     values
         .iter()
@@ -268,6 +273,7 @@ fn require_container(directory: &mut dyn Directory, dn: &str) -> Result<()> {
     }
 }
 
+/// Sets the values of the attribute, replacing any existing ones.
 fn set_attribute(attributes: &mut Vec<(String, Vec<Vec<u8>>)>, name: &str, values: Vec<Vec<u8>>) {
     if let Some(slot) = attributes
         .iter_mut()
@@ -279,6 +285,7 @@ fn set_attribute(attributes: &mut Vec<(String, Vec<Vec<u8>>)>, name: &str, value
     }
 }
 
+/// Returns the first value of the attribute as text.
 fn attribute_text(attributes: &[(String, Vec<Vec<u8>>)], name: &str) -> Option<String> {
     attributes
         .iter()
@@ -524,12 +531,14 @@ struct Touched {
     after: Vec<String>,
 }
 
+/// Returns the touched attribute by name for mutation.
 fn touched_mut<'a>(touched: &'a mut [Touched], name: &str) -> Option<&'a mut Touched> {
     touched
         .iter_mut()
         .find(|item| item.name.eq_ignore_ascii_case(name))
 }
 
+/// Returns the state of the touched attributes before or after the change.
 fn state_attributes(touched: &[Touched], after: bool) -> Vec<(String, Option<Vec<String>>)> {
     touched
         .iter()
@@ -562,6 +571,7 @@ fn state_attributes(touched: &[Touched], after: bool) -> Vec<(String, Option<Vec
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Plans the modification of the object from the request.
 pub fn plan_modify(directory: &mut dyn Directory, request: &ModifyRequest) -> Result<Plan> {
     let mut touched: Vec<Touched> = Vec::new();
     for (name, values) in request
@@ -795,6 +805,7 @@ mod tests {
 
     const BASE: &str = "DC=corp,DC=example";
 
+    /// Creates the directory used by the tests.
     fn directory() -> MemoryDirectory {
         let mut dir = MemoryDirectory::new(BASE);
         dir.insert(
@@ -820,10 +831,12 @@ mod tests {
         dir
     }
 
+    /// Returns the text values of the attribute of the entry for the tests.
     fn texts(entry: &Entry, attribute: &str) -> Vec<String> {
         entry.texts(attribute)
     }
 
+    /// Covers the case: a user is created disabled and a password enables it.
     #[test]
     fn a_user_is_created_disabled_and_a_password_enables_it() {
         let mut dir = directory();
@@ -840,6 +853,7 @@ mod tests {
         assert_eq!(plan.states[0].before, None);
     }
 
+    /// Covers the case: a user without a password stays disabled and says so.
     #[test]
     fn a_user_without_a_password_stays_disabled_and_says_so() {
         let mut dir = directory();
@@ -856,6 +870,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a password is refused on a plain connection.
     #[test]
     fn a_password_is_refused_on_a_plain_connection() {
         let mut dir = directory();
@@ -869,6 +884,7 @@ mod tests {
         assert!(dir.log.is_empty());
     }
 
+    /// Covers the case: groups computers and units get their defaults.
     #[test]
     fn groups_computers_and_units_get_their_defaults() {
         let mut dir = directory();
@@ -891,6 +907,7 @@ mod tests {
         assert!(dir.get(&format!("OU=Sales,OU=Staff,{BASE}")).is_some());
     }
 
+    /// Covers the case: existing names and missing containers are refused.
     #[test]
     fn existing_names_and_missing_containers_are_refused() {
         let mut dir = directory();
@@ -913,6 +930,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names with special characters are escaped in the distinguished name.
     #[test]
     fn names_with_special_characters_are_escaped_in_the_distinguished_name() {
         let mut dir = directory();
@@ -932,6 +950,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: modify records the values before and after.
     #[test]
     fn modify_records_the_values_before_and_after() {
         let mut dir = directory();
@@ -961,6 +980,7 @@ mod tests {
         assert_eq!(texts(alice, "title"), ["Lead"]);
     }
 
+    /// Covers the case: modify that changes nothing is unchanged.
     #[test]
     fn modify_that_changes_nothing_is_unchanged() {
         let mut dir = directory();
@@ -976,6 +996,7 @@ mod tests {
         assert!(plan.operations.is_empty());
     }
 
+    /// Covers the case: modify renames and moves.
     #[test]
     fn modify_renames_and_moves() {
         let mut dir = directory();
@@ -997,6 +1018,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: protected attributes are refused with a pointer to the command.
     #[test]
     fn protected_attributes_are_refused_with_a_pointer_to_the_command() {
         let mut dir = directory();
@@ -1011,6 +1033,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: remove needs recursion for a container and names the loss.
     #[test]
     fn remove_needs_recursion_for_a_container_and_names_the_loss() {
         let mut dir = directory();
@@ -1032,6 +1055,7 @@ mod tests {
         assert!(dir.get(&format!("OU=Staff,{BASE}")).is_none());
     }
 
+    /// Covers the case: the root of the domain and critical objects are not removed.
     #[test]
     fn the_root_of_the_domain_and_critical_objects_are_not_removed() {
         let mut dir = directory();
@@ -1056,6 +1080,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: group types follow active directory.
     #[test]
     fn group_types_follow_active_directory() {
         assert_eq!(GroupScope::DomainLocal.group_type(true), -2_147_483_644);

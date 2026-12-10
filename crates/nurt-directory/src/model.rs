@@ -47,6 +47,7 @@ impl Kind {
     /// assert_eq!(Kind::parse("computer"), Some(Kind::Computer));
     /// assert_eq!(Kind::parse("printer"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -78,6 +79,7 @@ impl Kind {
     ///
     /// assert_eq!(Kind::Group.filter(), "(objectCategory=group)");
     /// ```
+    /// The example shows the use of `filter`.
     #[must_use]
     pub fn filter(self) -> String {
         match self {
@@ -98,6 +100,7 @@ impl Kind {
     /// let filter = Kind::Group.named("ops*");
     /// assert_eq!(filter, "(&(objectCategory=group)(|(sAMAccountName=ops*)(cn=ops*)))");
     /// ```
+    /// The example shows the use of `named`.
     #[must_use]
     pub fn named(self, name: &str) -> String {
         let mut alternatives = match self {
@@ -248,6 +251,7 @@ impl Identity {
     /// assert!(matches!(Identity::parse("S-1-5-21-1-2-3-500"), Identity::Filter(_)));
     /// assert!(matches!(Identity::parse("alice"), Identity::Name(_)));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Self {
         let text = text.trim();
@@ -362,6 +366,7 @@ impl Scope {
     ///
     /// assert_eq!(Scope::parse("onelevel"), Some(Scope::OneLevel));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -450,6 +455,7 @@ impl Modification {
         }
     }
 
+    /// Returns the name of the operation.
     fn operation(&self) -> &'static str {
         match self {
             Self::Add(..) => "add",
@@ -460,6 +466,7 @@ impl Modification {
 }
 
 impl std::fmt::Debug for Modification {
+    /// Writes the debug form of the request without the secret.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let secret = SECRET_ATTRIBUTES
             .iter()
@@ -553,6 +560,7 @@ pub fn identity_filter(kind: Kind, identity: &Identity) -> Option<String> {
 /// assert_eq!(member_of("CN=g,DC=x", false), "(memberOf=CN=g,DC=x)");
 /// assert!(member_of("CN=g,DC=x", true).contains("1.2.840.113556.1.4.1941"));
 /// ```
+/// The example shows the use of `member_of`.
 #[must_use]
 pub fn member_of(group_dn: &str, recursive: bool) -> String {
     if recursive {
@@ -566,6 +574,7 @@ pub fn member_of(group_dn: &str, recursive: bool) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: kinds have names and filters.
     #[test]
     fn kinds_have_names_and_filters() {
         for kind in [
@@ -581,6 +590,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a computer name also matches the account with a dollar.
     #[test]
     fn a_computer_name_also_matches_the_account_with_a_dollar() {
         let filter = Kind::Computer.named("srv01");
@@ -589,6 +599,7 @@ mod tests {
         assert!(!with_dollar.contains("srv01$$"));
     }
 
+    /// Covers the case: names cannot inject filter syntax.
     #[test]
     fn names_cannot_inject_filter_syntax() {
         let filter = Kind::User.named("x)(objectClass=*");
@@ -596,6 +607,7 @@ mod tests {
         assert!(filter.contains("x\\29\\28objectClass=*"));
     }
 
+    /// Covers the case: identities are told apart.
     #[test]
     fn identities_are_told_apart() {
         assert!(matches!(
@@ -613,6 +625,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: entries read attributes without regard to case.
     #[test]
     fn entries_read_attributes_without_regard_to_case() {
         let entry = Entry::new("CN=a,DC=b")

@@ -72,6 +72,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
     all
 }
 
+/// Returns the function that reads the environment variables of the host.
 fn env_of(ctx: &ExecCtx) -> impl Fn(&str) -> Option<String> + '_ {
     move |name| {
         ctx.host()
@@ -106,6 +107,7 @@ fn static_info(args: &BoundArgs) -> StaticInfo {
 pub struct Find;
 
 impl StageImpl for Find {
+    /// Returns the descriptor of the find stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: FIND.to_owned(),
@@ -114,18 +116,21 @@ impl StageImpl for Find {
         }
     }
 
+    /// Checks the arguments of the find stage.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         args::check_connection(args)?;
         args::find_request(args)?;
         Ok(static_info(args))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Find {
+    /// Executes the find stage and returns the records found.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -220,6 +225,7 @@ fn check_command(command: &str, args: &BoundArgs) -> Result<()> {
     }
 }
 
+/// Converts the state of the target into a change.
 fn state_change(state: &State) -> Change {
     let mut change = Change::new(state.target.clone(), ChangeAction::State);
     change.before.clone_from(&state.before);
@@ -227,6 +233,7 @@ fn state_change(state: &State) -> Change {
     change
 }
 
+/// Creates the record of the effect with the status.
 fn effect_record(command: &str, state: &State, status: EffectStatus) -> Record {
     Record::from(Effect {
         status,
@@ -246,6 +253,7 @@ fn reason_entry(reason: &str) -> IrreversibleEntry {
     entry
 }
 
+/// Creates the plan of the effect from the prepared change.
 fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
     let mut effect = EffectPlan::new();
     if let Some(reason) = &prepared.plan.unchanged {
@@ -289,6 +297,7 @@ fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
 }
 
 impl StageImpl for Changing {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -297,17 +306,20 @@ impl StageImpl for Changing {
         }
     }
 
+    /// Checks the arguments of the stage.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         check_command(self.command, args)?;
         Ok(static_info(args))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Changing {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -329,6 +341,7 @@ impl EffectStage for Changing {
         ))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

@@ -171,6 +171,7 @@ pub fn apply(directory: &mut dyn Directory, plan: &Plan) -> Result<()> {
 /// );
 /// assert_eq!(text, r#"{"dn":"CN=a,DC=b","attributes":{"mail":["a@b"],"title":null}}"#);
 /// ```
+/// The example shows the use of `attributes_state`.
 #[must_use]
 pub fn attributes_state(dn: &str, attributes: &[(String, Option<Vec<String>>)]) -> String {
     let mut map = serde_json::Map::new();
@@ -193,6 +194,7 @@ pub fn attributes_state(dn: &str, attributes: &[(String, Option<Vec<String>>)]) 
 ///
 /// assert_eq!(object_target("CN=a,DC=b"), "directory:CN=a,DC=b");
 /// ```
+/// The example shows the use of `object_target`.
 #[must_use]
 pub fn object_target(dn: &str) -> String {
     format!("{TARGET_PREFIX}{dn}")
@@ -205,6 +207,7 @@ mod tests {
     use crate::model::Entry;
     use nurt_contracts::error::ErrorCode;
 
+    /// Covers the case: operations describe themselves.
     #[test]
     fn operations_describe_themselves() {
         let add = Operation::Add {
@@ -220,6 +223,7 @@ mod tests {
         assert_eq!(moved.describe(), "move CN=a,DC=b to CN=c,OU=d,DC=b");
     }
 
+    /// Covers the case: a failure after a first operation says the change was applied.
     #[test]
     fn a_failure_after_a_first_operation_says_the_change_was_applied() {
         let mut directory = MemoryDirectory::new("DC=b");
@@ -249,6 +253,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the state document keeps the order of the attributes.
     #[test]
     fn the_state_document_keeps_the_order_of_the_attributes() {
         let text = attributes_state(

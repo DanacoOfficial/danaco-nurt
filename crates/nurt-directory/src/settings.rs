@@ -57,6 +57,7 @@ impl Tls {
     ///
     /// assert_eq!(Tls::parse("starttls"), Some(Tls::StartTls));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -99,6 +100,7 @@ impl Auth {
     ///
     /// assert_eq!(Auth::parse("ntlm"), Some(Auth::Ntlm));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -141,6 +143,7 @@ impl Secret {
 }
 
 impl std::fmt::Debug for Secret {
+    /// Writes the hidden form of the secret.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("Secret(hidden)")
     }
@@ -167,6 +170,7 @@ pub struct Settings {
     pub timeout: Duration,
 }
 
+/// Creates the error of an unsupported setting with the fix.
 fn unsupported(what: &str, fix: &str) -> Error {
     Error::new(ErrorCode::Unsupported, format!("{what}; {fix}")).with_help("help directory.find")
 }
@@ -200,6 +204,7 @@ impl Settings {
     /// assert_eq!(settings.url(), "ldap://dc1.corp.example");
     /// assert_eq!(Settings::new("ldaps://dc1:3269").url(), "ldaps://dc1:3269");
     /// ```
+    /// The example shows the use of `url`.
     #[must_use]
     pub fn url(&self) -> String {
         if self.server.contains("://") {
@@ -219,6 +224,7 @@ impl Settings {
     /// assert_eq!(Settings::new("ldaps://dc1.corp.example:636").host(), "dc1.corp.example");
     /// assert_eq!(Settings::new("dc1:389").host(), "dc1");
     /// ```
+    /// The example shows the use of `host`.
     #[must_use]
     pub fn host(&self) -> String {
         let without_scheme = self
@@ -302,6 +308,7 @@ impl Settings {
 mod tests {
     use super::*;
 
+    /// Creates settings with credentials for the server for the tests.
     fn with_credentials(server: &str) -> Settings {
         let mut settings = Settings::new(server);
         settings.bind_user = Some("CN=admin,DC=x".to_owned());
@@ -309,6 +316,7 @@ mod tests {
         settings
     }
 
+    /// Covers the case: the url follows the transport security.
     #[test]
     fn the_url_follows_the_transport_security() {
         let mut settings = Settings::new("dc1");
@@ -319,6 +327,7 @@ mod tests {
         assert!(Settings::new("ldaps://dc1").secure());
     }
 
+    /// Covers the case: the host is taken from every form of the server.
     #[test]
     fn the_host_is_taken_from_every_form_of_the_server() {
         assert_eq!(Settings::new("dc1").host(), "dc1");
@@ -326,12 +335,14 @@ mod tests {
         assert_eq!(Settings::new("[::1]:636").host(), "::1");
     }
 
+    /// Covers the case: a password and tls choose a simple bind.
     #[test]
     fn a_password_and_tls_choose_a_simple_bind() {
         let settings = with_credentials("dc1");
         assert_eq!(settings.choose_auth().unwrap(), Auth::Simple);
     }
 
+    /// Covers the case: a simple bind without tls is refused.
     #[test]
     fn a_simple_bind_without_tls_is_refused() {
         let mut settings = with_credentials("dc1");
@@ -343,6 +354,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a bind without credentials is refused.
     #[test]
     fn a_bind_without_credentials_is_refused() {
         let mut settings = Settings::new("dc1");
@@ -353,6 +365,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the password is never in the debug output.
     #[test]
     fn the_password_is_never_in_the_debug_output() {
         let settings = with_credentials("dc1");
@@ -360,6 +373,7 @@ mod tests {
         assert!(format!("{settings:?}").contains("hidden"));
     }
 
+    /// Covers the case: the link keeps the chosen mode and no password.
     #[test]
     fn the_link_keeps_the_chosen_mode_and_no_password() {
         let settings = with_credentials("dc1");

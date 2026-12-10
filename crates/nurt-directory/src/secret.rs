@@ -35,6 +35,7 @@ pub const MAX_PASSWORD_LENGTH: usize = 256;
 /// assert!(check_password("").is_err());
 /// assert!(check_password("a\0b").is_err());
 /// ```
+/// The example shows the use of `check_password`.
 pub fn check_password(password: &str) -> Result<()> {
     let problem = if password.is_empty() {
         Some("the password is empty")
@@ -59,6 +60,7 @@ pub fn check_password(password: &str) -> Result<()> {
 ///
 /// assert_eq!(unicode_pwd("a"), [0x22, 0x00, 0x61, 0x00, 0x22, 0x00]);
 /// ```
+/// The example shows the use of `unicode_pwd`.
 #[must_use]
 pub fn unicode_pwd(password: &str) -> Vec<u8> {
     format!("\"{password}\"")
@@ -71,11 +73,13 @@ pub fn unicode_pwd(password: &str) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// Covers the case: non ascii passwords are encoded as utf16.
     #[test]
     fn non_ascii_passwords_are_encoded_as_utf16() {
         assert_eq!(unicode_pwd("\u{105}"), [0x22, 0x00, 0x05, 0x01, 0x22, 0x00]);
     }
 
+    /// Covers the case: the message does not show the password.
     #[test]
     fn the_message_does_not_show_the_password() {
         let long = "p".repeat(MAX_PASSWORD_LENGTH + 1);
