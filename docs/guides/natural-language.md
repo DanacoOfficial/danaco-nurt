@@ -44,6 +44,7 @@ zbuduj i przetestuj
 | files larger than a size, or changed in the last days or hours | `filter size > 1mb`, `filter modified > ago(7d)` |
 | lines of code, in total or for each directory | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory` |
 | what changed, what failed, the session | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+| how many files changed, how many calls failed | `@changed \|> count`, `@failed \|> count` |
 | build, lint or test | `project.check steps: [build, test]` |
 
 `P` is the text after a word of place (`w`, `in`), or the first path of the
