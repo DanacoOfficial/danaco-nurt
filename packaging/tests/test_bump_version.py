@@ -32,7 +32,7 @@ FILES = {
     "tests/golden/hashes.tsv": "# Version:          0.1.9, 2026-12-08\nrecorded\t0.1.9\n",
     "third_party/lib/data.txt": "# Version:          0.1.9, 2026-12-08\nthird party 0.1.9\n",
     "website/src/page.md": "<!-- Version:          0.1.9, 2026-12-08 -->\nwebsite 0.1.9\n",
-    "CHANGELOG.md": "<!-- Version:          0.1.9, 2026-12-08 -->\n# Changelog\n\n## [Unreleased]\n\n- a change\n\n## [0.1.9] - 2026-12-09\n\n[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.8...v0.1.9\n",
+    "CHANGELOG.md": "<!-- Version:          0.1.9, 2026-12-08 -->\n# Changelog\n\n## [Unreleased]\n\n- a change\n\n## [0.1.9] - 2026-12-09\n\n[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...HEAD\n[0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.8...v0.1.9\n",
 }
 
 
@@ -111,12 +111,23 @@ class BumpVersionTest(unittest.TestCase):
         self.assertIn("nurt-0.1.10-x86_64.tar.gz of release 0.1.10", text)
         self.assertIn("v0.1.9", text)
 
+    def test_a_file_that_states_what_the_old_release_was_keeps_its_text(self):
+        """The header follows the release; the sentence about the old release stays true."""
+        (self.root / "docs/integrators").mkdir(parents=True)
+        (self.root / "docs/integrators/README.md").write_text("<!-- Version:          0.1.9, 2026-12-05 -->\nUp to 0.1.9 the library had no front end.\n", encoding="utf-8")
+        subprocess.run(["git", "add", "-A"], cwd=self.root, check=True)
+        self.run_script()
+        text = self.read("docs/integrators/README.md")
+        self.assertIn("Version:          0.1.10, 2026-12-05", text)
+        self.assertIn("Up to 0.1.9 the library", text)
+
     def test_the_changelog_opens_the_section_of_the_new_version(self):
         self.run_script()
         text = self.read("CHANGELOG.md")
         self.assertIn("## [Unreleased]\n\n## [0.1.10] - 2026-12-11\n\n- a change", text)
         self.assertIn("[0.1.10]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...v0.1.10\n[0.1.9]:", text)
         self.assertIn("## [0.1.9] - 2026-12-09", text)
+        self.assertIn("[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.10...HEAD", text)
         self.assertIn("Version:          0.1.10, 2026-12-08", text)
 
     def test_running_it_twice_changes_nothing_the_second_time(self):

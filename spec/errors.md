@@ -44,7 +44,7 @@ The error is the member `error` of the effect report. Members other than `code` 
 |---|---|---|
 | `command` | list of text | The arguments of the run. |
 | `exit_code` | int or null | Exit code of the run; null for a run ended by a signal or a limit. |
-| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
+| `diagnostics` | object | Only when the output was a known tool: `tool`, `errors`, `warnings` (the numbers of all), `distinct_errors` (the number of distinct causes, when larger than the number listed) and `first`, the first at most 10 distinct errors (`file`, `line`, `col`, `code`, `message`, `severity`, `count`). |
 | `tail` | list of text | The last at most 10 lines of the output (standard output, then standard error), each at most 200 characters. |
 | `output_file` | text | File with the whole output; absent when the run kept none. |
 

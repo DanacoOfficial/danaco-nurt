@@ -31,9 +31,9 @@ use crate::literal::duration_ms;
 use crate::signature::Bound;
 
 /// Commands admitted after the effect stage, on the records it produced.
-pub(crate) const AFTER_STAGES: [&str; 12] = [
+pub(crate) const AFTER_STAGES: [&str; 13] = [
     "assert", "filter", "select", "first", "last", "skip", "count", "sort", "group", "lines",
-    "parse", "split",
+    "parse", "split", "join",
 ];
 
 /// Command that checks the effect and rolls it back on failure.

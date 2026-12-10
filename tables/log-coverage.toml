@@ -788,6 +788,13 @@ changes = "Nothing; the command only reads."
 preserve = []
 coverage = "no_effect"
 
+[[row]]
+command = "join"
+group = "text"
+changes = "Nothing; the command only reads."
+preserve = []
+coverage = "no_effect"
+
 # Group code.
 
 [[row]]

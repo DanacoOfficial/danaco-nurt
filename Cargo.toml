@@ -43,6 +43,7 @@ todo = "warn"
 unimplemented = "warn"
 cognitive_complexity = "warn"
 ignore_without_reason = "deny"
+undocumented_unsafe_blocks = "deny"
 
 [workspace.lints.rustdoc]
 broken_intra_doc_links = "warn"
@@ -254,7 +255,9 @@ xattr = "1.7.0"
 file-id = "0.2.3"
 same-file = "1.0.6"
 notify = "9.0.0"
-sysinfo = "0.40.4"
+# The code reads the host name, the kernel version, the uptime, the processes and
+# the disks; the features component, gpu, network and user stay off.
+sysinfo = { version = "0.40.4", default-features = false, features = ["disk", "system"] }
 which = "8.0.6"
 cap-primitives = "4.0.3"
 camino = { version = "1.2.6", features = ["serde1"] }
@@ -452,6 +455,17 @@ debug = 0
 
 [profile.release]
 lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# Profile of the library libnurt: `cargo build --profile library -p nurt-ffi`.
+# The size of the library matters more than the speed of its code, so the code
+# is optimised for size and linked as one unit. Panics keep unwinding: the panic
+# boundary of nurt-ffi catches a panic and returns it as NURT_E_INTERNAL.
+[profile.library]
+inherits = "release"
+opt-level = "z"
+lto = "fat"
 codegen-units = 1
 strip = "symbols"
 

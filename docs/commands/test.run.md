@@ -54,7 +54,13 @@ pass), each only when it applies. With `slowest: n` the header carries
 
 `failures` limits how many failed tests keep their `message`, `stack`,
 `stdout` and `stderr` in the output; `message_lines` cuts each of them to
-that number of lines. The stored run keeps the complete texts.
+that number of lines. The stored run keeps the complete texts. When more tests
+failed or ended with an error than `failures`, the header carries `causes`:
+the causes of all of them, the most frequent first, each as `{cause, count,
+example}` where `cause` is the first line of the message of the first test with
+it, `count` the number of tests and `example` the identifier of the first test.
+Tests whose first lines differ only in numbers, paths and addresses have one
+cause. At most 20 causes are listed; `causes_more` is the number left out.
 
 With `coverage: true` the framework measures coverage: `--coverage` for bun,
 vitest and jest, `pytest-cov` for pytest, `-coverprofile` for go and
@@ -62,6 +68,53 @@ vitest and jest, `pytest-cov` for pytest, `-coverprofile` for go and
 report that the tests produce themselves; it is read after the run and its
 format (LCOV, Cobertura, Istanbul, Go, LLVM) is detected from its content.
 The result is the `coverage` field of the `test_run`.
+
+With `affected: true` a `cargo` project runs only the tests of the packages
+that the changed files affect. The changed files are those that differ from
+`HEAD`, or from the revision `affected_since`, and the untracked files. A file
+belongs to the package with the longest directory that holds it; the affected
+packages are the packages that own changed files and every package of the
+workspace that depends on them, directly or not, through any kind of
+dependency. Files of documentation (`*.md`) and `LICENSE*` are not counted. A
+changed file outside every package (`Cargo.lock`, the manifest of the
+workspace, `catalog/`, `docs/`) can be read by any test, so all the tests run.
+All the tests also run when the framework is not `cargo`, when `command` or
+`coverage` is given, when the project is not in a repository, when `cargo
+metadata --no-deps --offline` fails and when no changed file can be read by a
+test. The command is `cargo test -p <package>` for each affected package. The
+header carries `selection`: `mode` (`affected` or `all`), `packages` (the
+packages that ran), `skipped_packages` (the number of packages that did not
+run) and, for `all`, `reason`: `framework_unsupported`, `not_a_repository`,
+`outside_package:<path>`, `metadata_failed` or `no_changes`. A preview shows
+the choice and the command and starts no test. An `affected_since` that is not
+a revision fails with `E_INVALID_VALUE`.
+
+With `cache: true` a stored run answers the call without starting the tests
+when it passed for the same code and the same command: its `fingerprint`, its
+directory, its command, its `targets` and its `filter` equal those of the
+call. The answer is the header of the stored run with the field `reused_from`
+(the identifier of that run) and its results, shaped by `failures` and
+`message_lines`; nothing is stored again and the history of times does not
+change. A run that did not pass, a run with `coverage`, a rerun of failed
+tests, a run repeated more than once and a run whose fingerprint covers only
+part of the files are never reused. The environment and the versions of the
+tools are not part of the key, so `cache` is for tests that depend on the
+tracked files only. Without a match the tests run as without `cache`. A
+preview shows `reused_from` and starts nothing when a run fits.
+
+With `repetitions: n` (from 1 to 100) the command runs `n` times, one run after
+another, to find the tests whose results differ. `timeout` limits each run and
+`wait` the whole call; when `wait` is over, the run in progress continues as a
+job, and the job runs the repetitions that are left and stores the result. The
+runs are stored as one run. Its results are the results of the repetitions
+merged by the identifier of the test, each from the first run in which the test
+did not pass (from the first run when it always passed); `status` is the status
+of the first run that did not pass. The header carries `repetitions` (the
+number of runs) and, when a test passed in some runs and did not pass in
+others, `unstable`, a list of `{id, passed, failed}` with the numbers of runs,
+and `flaky`, the number of such tests. `coverage: true` cannot be combined with
+`repetitions` above 1 (`E_PARAM_CONFLICT`), and a call with `repetitions` above
+1 never reuses a stored run with `cache`.
 
 The `fingerprint` of the header is `sha256:` and the digest of the sorted list
 of file paths and content hashes. In a git repository the files are the
@@ -135,6 +188,10 @@ has no `progress_line`.
 | `command` | `list<text>` | none | Test command run instead of the detected framework command. |
 | `coverage` | `bool` | `false` | Collect code coverage and return it with the run. |
 | `coverage_file` | `path` | none | Coverage report in LCOV, Cobertura or Go format produced by the tests; detected from the framework when omitted. |
+| `affected` | `bool` | `false` | Run only the tests of the Cargo packages that the files changed in the repository affect, and of the packages that depend on them; all the tests run when the choice is not certain. |
+| `affected_since` | `text` | HEAD, with the untracked files | Revision the changed files are counted from, with affected. |
+| `repetitions` | `int` | `1` | Number of runs of the same command, from 1 to 100, one after another; the tests with different results in the runs are reported as unstable. |
+| `cache` | `bool` | `false` | Return a stored run that passed for the same code and command instead of running the tests again; for tests that depend on the tracked files only. |
 | `timeout` | `duration` | `30m` | Time limit of the test run. |
 | `wait` | `duration` | `3s` | Time to wait before the run continues in the background as a job. |
 | `slowest` | `int` | `0` | Number of slowest tests reported. |
@@ -187,6 +244,13 @@ Run a Go project with coverage and show the coverage of the run.
 test.run framework: go coverage: true |> select coverage
 ```
 
+Run the tests of the Cargo packages that the changed files affect and show
+which packages ran.
+
+```nurt example
+test.run affected: true |> select id selection
+```
+
 ## Errors
 
 | Code | Meaning | Typical fix |
@@ -194,7 +258,8 @@ test.run framework: go coverage: true |> select coverage
 | `E_TEST_NO_FRAMEWORK` | No framework was recognised. | Name the framework or give `command:`. |
 | `E_EXTERNAL_MISSING` | The test program is not installed. | Install it or give `command:`. |
 | `E_OUTPUT_PARSE` | The report or the output cannot be read. | Run with `command:` to see the output; the error carries the execution record. |
-| `E_INVALID_VALUE` | A target looks like an option. | Pass options through `command:`. |
+| `E_INVALID_VALUE` | A target looks like an option, `affected_since` is not a revision of the repository, or `repetitions` is not from 1 to 100. | Pass options through `command:`; name an existing revision; give a count from 1 to 100. |
+| `E_PARAM_CONFLICT` | `coverage` is combined with `repetitions` above 1. | Measure the coverage in a run of its own. |
 
 ## Related
 

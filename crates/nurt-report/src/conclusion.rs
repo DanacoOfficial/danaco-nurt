@@ -104,7 +104,7 @@ fn groups(rows: &[Record]) -> Option<String> {
         let key = row
             .fields
             .iter()
-            .find(|(name, _)| name.to_string() != COUNT)
+            .find(|(name, _)| *name != COUNT)
             .map(|(_, value)| value_text(value))?;
         total += count;
         if largest.as_ref().is_none_or(|(best, _)| count > *best) {
@@ -113,8 +113,9 @@ fn groups(rows: &[Record]) -> Option<String> {
     }
     let (count, key) = largest?;
     Some(format!(
-        "{} hold {}; the largest is {key} ({})",
+        "{} {} {}; the largest is {key} ({})",
         plural(rows.len() as u64, "group", "groups"),
+        if rows.len() == 1 { "holds" } else { "hold" },
         plural(total, "record", "records"),
         format_count(count)
     ))
@@ -168,6 +169,16 @@ mod tests {
         assert_eq!(
             of(&page(RecordKind::Group, None, rows)).as_deref(),
             Some("3 groups hold 12 records; the largest is src (7)")
+        );
+    }
+
+    /// One group is named in the singular: `1 group holds 3 records`.
+    #[test]
+    fn one_group_holds_in_the_singular() {
+        let rows = vec![group("src", 3)];
+        assert_eq!(
+            of(&page(RecordKind::Group, None, rows)).as_deref(),
+            Some("1 group holds 3 records; the largest is src (3)")
         );
     }
 

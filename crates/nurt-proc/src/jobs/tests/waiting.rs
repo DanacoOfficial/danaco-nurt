@@ -94,6 +94,7 @@ fn diagnostics(tool: &str, errors: u64, warnings: u64) -> ExecDiagnostics {
         errors,
         failed: None,
         warnings,
+        distinct_errors: None,
         first: vec![ExecDiagnostic {
             message: "mismatched types".to_owned(),
             ..ExecDiagnostic::default()

@@ -272,6 +272,7 @@ mod tests {
         }
     }
 
+    /// The errors of a recognised tool are never a reason to run again.
     #[test]
     fn recognised_errors_of_a_tool_are_never_repeated() {
         let mut failed = result(1, "ETIMEDOUT\n");
@@ -280,6 +281,7 @@ mod tests {
             errors: 2,
             failed: None,
             warnings: 0,
+            distinct_errors: None,
             first: Vec::new(),
         });
         assert_eq!(

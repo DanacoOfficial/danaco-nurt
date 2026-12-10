@@ -22,12 +22,19 @@ use nurt_contracts::value::Record;
 use nurt_proc::{JobFinisher, ToolResult};
 
 mod args;
+mod causes;
+mod details;
 mod failed;
 mod finish;
 mod launch;
 mod list;
 mod output;
 mod run;
+mod repeat;
+mod request;
+mod reuse;
+mod run_spec;
+mod selection;
 mod show;
 #[cfg(test)]
 pub(crate) mod support;
@@ -130,6 +137,7 @@ pub(crate) fn run_for_check(
         wait: request.wait,
         shape,
         retry_of: None,
+        modes: launch::Modes::default(),
     })?;
     Ok(
         match launch::start(ctx, &prepared, request.wait, Some(wrap))? {

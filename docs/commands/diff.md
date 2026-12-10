@@ -56,6 +56,17 @@ compared by their characters, and the difference of encodings is reported as
 binary content are compared by content hash; a difference gives one record
 with `binary: true` and no lines.
 
+With `stat: true` the result has one `change` record for each file that
+differs instead of the hunks, as `git.diff stat: true` has: `path`, `action`
+(`create`, `modify`, `delete` or `rename`), `from` for a rename, and the
+numbers `added` and `removed` of lines; a binary file has the flag `binary`.
+
+With `ignore_moved: true` a block of at least 3 consecutive removed lines that
+appears as consecutive added lines elsewhere in the same file, compared
+without white space, is a move, and a hunk whose changed lines all belong to
+moves is left out; a hunk that also holds another change stays whole. Blocks
+are searched within one file, not between the files of a directory.
+
 Equal inputs give no records.
 
 ## Parameters
@@ -67,13 +78,15 @@ Equal inputs give no records.
 | `against` | `path \| stream<any>` | none | File or named result that the input is compared with in the stage form. |
 | `context` | `int` | `3` | Lines of context around each change. |
 | `ignore_whitespace` | `bool` | `false` | Ignore changes in whitespace. |
+| `stat` | `bool` | `false` | Only the numbers of added and removed lines of each file, as change records. |
+| `ignore_moved` | `bool` | `false` | Leave out the hunks that only move blocks of lines within a file. |
 
 ## Input and output
 
 | Form | Input | Output |
 |---|---|---|
-| `source` | `none` | `hunk` |
-| `stage` | `entry`, `content` | `hunk` |
+| `source` | `none` | `hunk`, `change` |
+| `stage` | `entry`, `content` | `hunk`, `change` |
 
 Fields of the `hunk` record:
 

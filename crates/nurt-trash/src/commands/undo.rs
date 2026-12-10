@@ -15,7 +15,7 @@
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::{
-    MutationTx, OnConflict, OpId, Since, TargetPath, UndoRequest, UndoSelector,
+    MutationTx, OnConflict, OpId, Since, TargetPath, UndoPreview, UndoRequest, UndoSelector,
 };
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
@@ -214,6 +214,18 @@ fn request(parsed: &UndoArgs, ctx: &ExecCtx) -> Result<UndoRequest> {
     })
 }
 
+/// Adds to the warnings of a preview the scope of `on_conflict: partial` when
+/// the preview found items that differ from the log, so that the preview does
+/// not suggest that `partial` decides them.
+fn note_partial_scope(preview: &mut UndoPreview, mode: OnConflict) {
+    if mode == OnConflict::Partial && !preview.conflicts.is_empty() {
+        preview.warnings.push(
+            "on_conflict: partial applies only to items released for space; items that differ from the log refuse the undo, choose force, restore or include_later"
+                .to_owned(),
+        );
+    }
+}
+
 /// The `undo` command.
 pub(super) struct Undo;
 
@@ -257,7 +269,8 @@ impl EffectStage for Undo {
         let previewing = super::previewing(args, ctx);
         match &request.selector {
             UndoSelector::Op(_) | UndoSelector::Paths { .. } => {
-                let preview = store.undo_preview(&request)?;
+                let mut preview = store.undo_preview(&request)?;
+                note_partial_scope(&mut preview, request.on_conflict);
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
                 if previewing || !preview.warnings.is_empty() {
@@ -265,7 +278,8 @@ impl EffectStage for Undo {
                 }
             }
             UndoSelector::To { .. } if previewing => {
-                let preview = store.undo_preview(&request)?;
+                let mut preview = store.undo_preview(&request)?;
+                note_partial_scope(&mut preview, request.on_conflict);
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
                 plan.preview.push(records::preview_record(NAME, &preview));

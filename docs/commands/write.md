@@ -116,7 +116,7 @@ With `privilege: auto` the stage runs with the account and is repeated once with
 | `format` | `enum(auto\|json\|yaml\|toml\|csv\|tsv\|text)` | `auto` | Serialization of written records; auto follows the file extension. |
 | `files` | `list<map<any>>` | one of `target` | Batch of files written in one transaction, each with path, text and optional mode. |
 | `value_type` | `enum(string\|dword\|qword\|multi_string\|expand_string\|binary)` | none | Type of a registry value; only for registry: paths. |
-| `file_mode` | `text` | none | Permissions of a new file, such as "0644". |
+| `file_mode` | `text` | none | Permissions of a new file, such as "0644"; a read-only mode such as "0444" is applied after the content is written, so the file is created with that mode. |
 | `size` | `size` | none | Truncate or extend the file to this size. |
 | `data` | `bytes` | none | Bytes to write. |
 | `offset` | `int` | none | Byte offset at which data is written. |

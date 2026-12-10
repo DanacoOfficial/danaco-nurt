@@ -421,7 +421,7 @@ fails with `E_TYPE`.
 | `check` | `assert` before the effect; failure changes nothing | none |
 | `mutate` | the single change stage | change, recorded |
 | `run` | the single program-running stage | program effects, tracked |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`, `join` on the records produced by the effect | none; a failed `assert` reports `E_ASSERT` without rolling the effect back |
 | `verify` | `verify (…)`; failure rolls the effect back | rollback |
 
 A pipeline has at most one stage of phase `mutate` or `run`. Stages of phase

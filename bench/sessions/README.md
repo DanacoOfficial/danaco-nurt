@@ -24,10 +24,10 @@ Every scenario in `scenarios/` (format `nurt-bench-session/1`) lists the steps o
 
 | Measure | Meaning |
 |---|---|
-| calls | The commands or the programs that run; every one is a call of the agent |
+| calls | The commands or the programs that run; the number is the length of the lists of commands written in the scenario, so it measures the scenario and not the behaviour of an agent |
 | chars | The characters of the output of the calls, that is what the agent has to read |
 | seconds | The wall time of the calls |
-| errors | The calls that end with a code other than 0 where the step does not expect it |
+| errors | The calls that end with a code other than 0 where the step does not expect it; a call over the time limit of 600 seconds ends with code 124 |
 | repeats | The calls whose command equals an earlier one of the run |
 | disk | The growth in bytes of the project and of the home directory of the run |
 

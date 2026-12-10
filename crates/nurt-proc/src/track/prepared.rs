@@ -275,6 +275,28 @@ pub(super) struct Prepared {
     pub(super) watch: Option<EventWatch>,
 }
 
+/// The outcome of a run whose changes are not detected: the reason that the
+/// detection was skipped, when there is one, is noted.
+fn undetected(state: &State, mut outcome: TrackOutcome) -> TrackOutcome {
+    if let Some(reason) = &state.skipped {
+        outcome.notes.push(NotableEntry {
+            detail: Some(reason.clone()),
+            ..NotableEntry::new(Notable::DetectionScope)
+        });
+    }
+    outcome
+}
+
+/// Why the scan after a run stopped before it was complete.
+fn stop_reason(stop: Stop) -> &'static str {
+    match stop {
+        Stop::Cancelled => "the execution was cancelled",
+        Stop::TimeLimit => "the time limit of the run ended",
+        Stop::Budget => "it took longer than the time budget of automatic detection",
+        Stop::Entries => "the scope holds more entries than automatic detection accepts",
+    }
+}
+
 impl PreparedScan for Prepared {
     /// Finishes the tracking of a run: finds the changes the program made, either from the events of the watcher or by scanning, leaves out the changes covered by other sessions, records the rest in the transaction `tx` and returns the outcome with its notes.
     ///
@@ -292,13 +314,7 @@ impl PreparedScan for Prepared {
             ..TrackOutcome::default()
         };
         if state.detection == Detection::None {
-            if let Some(reason) = &state.skipped {
-                outcome.notes.push(NotableEntry {
-                    detail: Some(reason.clone()),
-                    ..NotableEntry::new(Notable::DetectionScope)
-                });
-            }
-            return Ok(outcome);
+            return Ok(undetected(&state, outcome));
         }
         let fs = ctx.require_fs()?;
         let grace = Instant::now().checked_add(POST_SCAN_MIN);
@@ -335,14 +351,7 @@ impl PreparedScan for Prepared {
                 detail: Some(format!(
                     "changes made by the program were not detected: the scan after the run \
                      stopped because {}",
-                    match stop {
-                        Stop::Cancelled => "the execution was cancelled",
-                        Stop::TimeLimit => "the time limit of the run ended",
-                        Stop::Budget =>
-                            "it took longer than the time budget of automatic detection",
-                        Stop::Entries =>
-                            "the scope holds more entries than automatic detection accepts",
-                    }
+                    stop_reason(stop)
                 )),
                 ..NotableEntry::new(Notable::DetectionScope)
             });

@@ -897,34 +897,47 @@ impl<'a> Scanner<'a> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            let found = child(path, &entry.name)?;
-            if is_trash_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
-                return Err(protected(
-                    &found,
-                    "log",
-                    "is a trash directory inside a target",
-                ));
+            match self.visit_entry(path, &entry.name, volume)? {
+                Visited::Gone => {}
+                Visited::Kept => kept = true,
+                Visited::Child(child) => children.push(*child),
             }
-            let meta = match self.probe(&found)? {
-                Probe::Gone => continue,
-                Probe::Unreadable => {
-                    kept = true;
-                    continue;
-                }
-                Probe::Meta(meta) => meta,
-            };
-            if self.one_filesystem && meta.file_id.volume != volume {
-                self.scan.other_filesystem += 1;
-                kept = true;
-                continue;
-            }
-            let node = self.visit(&found, &meta, volume)?;
-            children.push((found, meta, node));
         }
         if !kept && children.iter().all(|(_, _, node)| node.clean) {
             return Ok(clean_directory(&children));
         }
         Ok(self.queue_clean_children(children))
+    }
+
+    /// Scans the entry `name` of the directory `path` on `volume`: a trash directory inside the
+    /// target is refused; an entry that vanished is `Gone`; an entry that cannot be read or lies
+    /// on another file system, when the scan is limited to one file system, keeps its directory;
+    /// any other entry is visited and returned with its node.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the entry cannot be read for a reason other than a missing permission,
+    /// or when it is a trash directory.
+    fn visit_entry(&mut self, path: &AbsPath, name: &std::ffi::OsStr, volume: u64) -> Result<Visited> {
+        let found = child(path, name)?;
+        if is_trash_name(name) && !protect::is_empty_rescue_dir(self.fs, &found) {
+            return Err(protected(
+                &found,
+                "trash",
+                "is a trash directory inside a target",
+            ));
+        }
+        let meta = match self.probe(&found)? {
+            Probe::Gone => return Ok(Visited::Gone),
+            Probe::Unreadable => return Ok(Visited::Kept),
+            Probe::Meta(meta) => meta,
+        };
+        if self.one_filesystem && meta.file_id.volume != volume {
+            self.scan.other_filesystem += 1;
+            return Ok(Visited::Kept);
+        }
+        let node = self.visit(&found, &meta, volume)?;
+        Ok(Visited::Child(Box::new((found, meta, node))))
     }
 
     /// Reads the metadata of an entry of a directory: an entry that vanished or
@@ -965,6 +978,16 @@ impl<'a> Scanner<'a> {
             directories_inside: node.directories_inside,
         });
     }
+}
+
+/// What the scan of an entry of a directory found.
+enum Visited {
+    /// The entry vanished after the listing.
+    Gone,
+    /// The entry keeps its directory: it cannot be read or lies on another file system.
+    Kept,
+    /// The path, the metadata and the node of an entry that was visited.
+    Child(Box<(AbsPath, FileMeta, Node)>),
 }
 
 /// What the metadata of an entry of a directory turned out to be.

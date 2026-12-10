@@ -314,6 +314,13 @@ class RunTest(unittest.TestCase):
         self.assertIn("stub failure", (self.out / "fmt.log").read_text())
         self.assertEqual((self.out / "exit-code.txt").read_text().strip(), "1")
 
+    def test_a_step_fails_when_its_first_command_fails_and_the_next_ones_pass(self):
+        """The step patterns runs five commands; a failure of the first one fails the step."""
+        done = self.run_script("--only", "patterns", "--no-cache", STUB_CARGO_FAIL_WORD="nurt-contracts")
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        self.assertEqual(self.summary()["patterns"][0], "FAIL")
+        self.assertIn("stub failure", (self.out / "patterns.log").read_text())
+
     def test_the_logs_are_printed_in_the_summary_and_removed_without_keep_logs(self):
         env = {"PATH": str(self.bin), "STUB_LOG": str(self.log), "HOME": str(self.dir), "STUB_CARGO_FAIL_WORD": "fmt"}
         done = subprocess.run(
@@ -339,6 +346,15 @@ class RunTest(unittest.TestCase):
         third = self.run_script("--only", "fmt", "--no-cache", NURT_CHECK_RESULTS_DIR=results)
         self.assertEqual(third.returncode, 0, third.stdout + third.stderr)
         self.assertEqual(self.log.read_text().count("cargo fmt"), 2)
+
+    def test_the_step_advisories_is_run_again_for_the_same_tree(self):
+        """The database of advisories changes daily, so a passed run is not kept."""
+        results = self.dir / "results"
+        for _ in range(2):
+            shutil.rmtree(self.out, ignore_errors=True)
+            done = self.run_script("--only", "advisories", NURT_CHECK_RESULTS_DIR=results)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        self.assertEqual(self.log.read_text().count("deny --locked check advisories"), 2)
 
     def test_a_failed_step_is_not_cached(self):
         results = self.dir / "results"

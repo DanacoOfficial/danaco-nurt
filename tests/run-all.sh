@@ -682,7 +682,9 @@ for name in "${STEPS[@]}"; do
     hygiene-*) if [ "$scope" = changed ]; then step_scope="changed@$base"; fi ;;
   esac
   cacheable=0
-  case "$name" in head) ;; *) if [ -n "$tree" ]; then cacheable=1; fi ;; esac
+  # The result of head is never kept; the result of advisories depends on the date, because the
+  # database of advisories changes daily, so a passed run for the same tree proves nothing later.
+  case "$name" in head | advisories) ;; *) if [ -n "$tree" ]; then cacheable=1; fi ;; esac
   if [ "$cacheable" -eq 1 ] && cached=$(cycle_tool cycle_result.py get --tree "$tree" --step "$name" --scope "$step_scope"); then
     printf '[run-all] %s: cached\n' "$name"
     printf 'PASS\t%s\t0s\tcached, passed in %ss for this tree\n' "$name" "$cached" >>"$summary"
@@ -691,11 +693,17 @@ for name in "${STEPS[@]}"; do
   started="$(date +%s)"
   printf '[run-all] %s\n' "$name"
   code=0
-(
-    cd "$root" || exit 1
+    # The step runs with the exit on error off in this shell: a subshell that is the left
+    # side of `||` or the condition of `if` would ignore its own `set -e`, and a step with
+    # several commands would then end with the code of the last one.
+    set +e
+    (
+      cd "$root" || exit 1
+      set -e
+      "$function_name"
+    ) >"$log" 2>&1
+    code=$?
     set -e
-    "$function_name"
-  ) >"$log" 2>&1 || code=$?
   seconds=$(($(date +%s) - started))
   case "$code" in
     0)

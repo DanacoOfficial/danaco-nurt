@@ -25,21 +25,54 @@ publish.workspace = true
 workspace = true
 
 [features]
+# Every command group and the language front end: the build of the executable.
+default = ["full"]
+full = [
+    "code",
+    "directory",
+    "documents",
+    "extensions",
+    "git",
+    "language",
+    "log",
+    "network",
+    "remote",
+    "schedule",
+    "verify",
+]
+# Language front end (`LanguageFrontend`): parsing, binding and correction of
+# programs. Without it an embedding application gives its own front end.
+language = ["dep:nurt-bind"]
+# Command groups of the catalog. A group that is left out is not registered:
+# its commands stay in the catalog and report that they have no registered
+# implementation.
+code = ["dep:nurt-code", "dep:nurt-lspclient"]
+directory = ["dep:nurt-directory"]
+documents = ["dep:nurt-doc"]
+git = ["dep:nurt-git", "dep:nurt-git-ops"]
+log = ["dep:nurt-syslog"]
+network = ["dep:nurt-net"]
+remote = ["dep:nurt-remote"]
+schedule = ["dep:nurt-sched"]
+verify = ["dep:nurt-verify"]
+# Installed extensions (WebAssembly and native), loaded from the extension
+# directory.
+extensions = ["dep:nurt-ext"]
 # Language front end answering from `nurt-bound/1` files, for tests of the
 # interfaces built on the engine.
 fixtures = []
 # Native extension libraries: the engine registers the commands of the native
 # extensions that `ext.native = true` allows.
-native = ["nurt-ext/native"]
+native = ["extensions", "nurt-ext/native"]
 
 [dependencies]
 nurt-contracts = { workspace = true }
 nurt-catalog = { workspace = true }
 nurt-exec = { workspace = true }
-nurt-ext = { workspace = true }
-nurt-lspclient = { workspace = true }
+nurt-ext = { workspace = true, optional = true }
+nurt-lspclient = { workspace = true, optional = true }
 nurt-syntax = { workspace = true }
-nurt-bind = { workspace = true }
+nurt-bind = { workspace = true, optional = true }
 nurt-correct = { workspace = true }
 nurt-help = { workspace = true }
 nurt-fs = { workspace = true }
@@ -47,18 +80,18 @@ nurt-trash = { workspace = true }
 nurt-space = { workspace = true }
 nurt-files = { workspace = true }
 nurt-text = { workspace = true }
-nurt-doc = { workspace = true }
-nurt-code = { workspace = true }
+nurt-doc = { workspace = true, optional = true }
+nurt-code = { workspace = true, optional = true }
 nurt-proc = { workspace = true }
-nurt-verify = { workspace = true }
-nurt-syslog = { workspace = true }
-nurt-git = { workspace = true }
-nurt-git-ops = { workspace = true }
+nurt-verify = { workspace = true, optional = true }
+nurt-syslog = { workspace = true, optional = true }
+nurt-git = { workspace = true, optional = true }
+nurt-git-ops = { workspace = true, optional = true }
 nurt-sys = { workspace = true }
-nurt-directory = { workspace = true }
-nurt-remote = { workspace = true }
-nurt-net = { workspace = true }
-nurt-sched = { workspace = true }
+nurt-directory = { workspace = true, optional = true }
+nurt-remote = { workspace = true, optional = true }
+nurt-net = { workspace = true, optional = true }
+nurt-sched = { workspace = true, optional = true }
 nurt-programs = { workspace = true }
 nurt-plan = { workspace = true }
 nurt-report = { workspace = true }

@@ -10,7 +10,7 @@
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 229
+total = 230
 
 [[file]]
 name = "core"
@@ -28,7 +28,7 @@ commands = 3
 name = "text"
 file = "text.toml"
 summary = "Differences, patches, hashes, encodings, expressions and record operations."
-commands = 13
+commands = 14
 
 [[file]]
 name = "code"

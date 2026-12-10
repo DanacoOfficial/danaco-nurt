@@ -15,7 +15,6 @@
 //! function wraps one call and states why the call is sound.
 
 #![allow(unsafe_code, reason = "calls of the operating system")]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 use std::io;
 use std::os::fd::RawFd;

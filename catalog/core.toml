@@ -332,7 +332,7 @@ summary = "Etag; an unchanged file is returned without text."
 [[command.param]]
 name = "since"
 type = "text"
-summary = "Etag of an earlier read; the result holds the differences since then."
+summary = "Etag of an earlier read, or last for the version of the file that this session was given last; the result holds the differences since then."
 
 [[command.param]]
 name = "known"

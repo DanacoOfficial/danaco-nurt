@@ -19,9 +19,11 @@
 //! directly. A call of `run` that reaches this stage stands inside a larger
 //! program, which the engine does not accept.
 
+use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use nurt_contracts::config::Config;
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::fs::AbsPath;
 use nurt_contracts::log::{
@@ -522,15 +524,32 @@ fn plan_remove(args: &BoundArgs, ctx: &ExecCtx) -> Result<FileChange> {
     })
 }
 
+/// Configuration of the context with the call parameter `base` as `scope.base`,
+/// as the engine binds the program of a call, so that a relative path of a
+/// recipe that is saved resolves against the base of the call.
+fn config_with_call_base(ctx: &ExecCtx) -> Cow<'_, Config> {
+    let config = ctx.config();
+    match ctx.options().base.as_deref() {
+        Some(base) if config.scope.base.as_deref() != Some(base) => {
+            let mut copy = config.clone();
+            copy.scope.base = Some(base.to_owned());
+            Cow::Owned(copy)
+        }
+        _ => Cow::Borrowed(config),
+    }
+}
+
 /// Compiles the program of a recipe that is about to be saved, so that a
 /// recipe that does not parse or bind is refused at once and not at its first
-/// run. A context without a front end skips the check.
+/// run. The program is bound with the base of the call, so a relative path is
+/// accepted when the call gives `base`. A context without a front end skips
+/// the check.
 fn validate_program(ctx: &ExecCtx, name: &str, program: &str) -> Result<()> {
     let Some(frontend) = ctx.extensions().get::<dyn Frontend>() else {
         return Ok(());
     };
     frontend
-        .compile(program, None, ctx.config())
+        .compile(program, None, &config_with_call_base(ctx))
         .map(|_| ())
         .map_err(|mut error| {
             error.message = format!(

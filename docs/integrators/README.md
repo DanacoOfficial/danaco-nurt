@@ -50,6 +50,8 @@ Every interface accepts the request envelope `nurt-request/1` and returns the re
 
 Every binding (Python, Node.js, Go, Java and .NET) reaches the engine by one of two backends. The process backend starts `nurt serve --stdio` as a child process and speaks `nurt-rpc/1` with it; it runs every command of the console, with the isolation of a separate process, and is present in all five bindings. The library backend calls `libnurt` in the process of the host through the C ABI; it has no child process and no start time, and a fault in the library stops the host.
 
+Variants of the library. `crates/nurt-ffi` builds the library with the default feature `full`: the language front end and every command group of the console, as the releases ship it. A smaller variant is built with `--no-default-features` and the features that it keeps: `language` (parsing, binding and running of programs) and the groups `code`, `directory`, `documents`, `extensions`, `git`, `log`, `network`, `remote`, `schedule` and `verify`. A command of a group that a variant leaves out stays in the catalog and reports that it has no registered implementation; a variant without `language` answers every request that needs a program with `E_UNSUPPORTED`. The interface of the library (`nurt.h`) is the same in every variant.
+
 | Binding | Default | Process backend | Library backend |
 |---|---|---|---|
 | Python | `auto`: the library when it is present and compatible, otherwise the process | `Nurt(backend="process")` | `Nurt(backend="library")` through `ctypes`; the platform wheels hold the library |

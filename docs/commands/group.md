@@ -35,6 +35,10 @@ of the input; the output declares this order. `group` reads the whole input;
 the number of groups, and with `keep_items` the number of held records, is
 bounded by the record limit of the request. An empty input gives no groups.
 
+`by: directory` groups records that have a `path` by the directory of the path, also
+records that have no field `directory` of their own, such as the matches of `search`.
+The derived field is read by every stage that reads a field (`filter`, `sort`, `select`).
+
 The first line of a result that holds all its groups ends with a conclusion in one
 sentence: `3 groups hold 12 records; the largest is src (7)`. A result cut by `limit` has
 none.

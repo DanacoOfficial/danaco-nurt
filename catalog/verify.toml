@@ -71,6 +71,30 @@ type = "path"
 summary = "Coverage report in LCOV, Cobertura or Go format produced by the tests; detected from the framework when omitted."
 
 [[command.param]]
+name = "affected"
+type = "bool"
+default = "false"
+summary = "Run only the tests of the Cargo packages that the files changed in the repository affect, and of the packages that depend on them; all the tests run when the choice is not certain."
+
+[[command.param]]
+name = "affected_since"
+type = "text"
+default_note = "HEAD, with the untracked files"
+summary = "Revision the changed files are counted from, with affected."
+
+[[command.param]]
+name = "repetitions"
+type = "int"
+default = "1"
+summary = "Number of runs of the same command, from 1 to 100, one after another; the tests with different results in the runs are reported as unstable."
+
+[[command.param]]
+name = "cache"
+type = "bool"
+default = "false"
+summary = "Return a stored run that passed for the same code and command instead of running the tests again; for tests that depend on the tracked files only."
+
+[[command.param]]
 name = "timeout"
 type = "duration"
 default = "30m"

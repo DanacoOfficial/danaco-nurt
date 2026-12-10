@@ -423,7 +423,7 @@ typu, kończy się błędem `E_TYPE`.
 | `check` | `assert` przed skutkiem; niepowodzenie niczego nie zmienia | brak |
 | `mutate` | jedyny etap zmiany | zmiana, zapisana w koszu |
 | `run` | jedyny etap uruchamiający program | skutki programu, śledzone |
-| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
+| `after` | `assert`, `filter`, `select`, `first`, `last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`, `join` na rekordach wytworzonych przez skutek | brak; nieudany `assert` zgłasza `E_ASSERT` bez wycofywania skutku |
 | `verify` | `verify (…)`; niepowodzenie wycofuje skutek | wycofanie |
 
 Potok ma co najwyżej jeden etap fazy `mutate` lub `run`. Etapy fazy `after`

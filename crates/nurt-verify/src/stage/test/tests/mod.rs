@@ -31,6 +31,10 @@ use super::support::{corpus, ctx, write};
 use crate::iface::{EntryKind, StoredEntry};
 use crate::store::DirStore;
 
+mod causes;
+mod reuse;
+mod selection;
+
 const SHAPE: Shape = Shape {
     failures: 10,
     message_lines: 5,
@@ -578,6 +582,12 @@ fn spec(run_id: &str, framework: &str, dir: &Path) -> RunSpec {
         fingerprint: Some("sha256:abc".to_owned()),
         only_ids: Vec::new(),
         shape: SHAPE,
+        packages: Vec::new(),
+        selection: None,
+        env: Vec::new(),
+        timeout: std::time::Duration::from_secs(60),
+        repetitions: 0,
+        rounds: Vec::new(),
     }
 }
 

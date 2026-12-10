@@ -68,6 +68,19 @@ class PrepareTest(unittest.TestCase):
             self.assertTrue((Path(out) / "bash" / "search-000" / "root" / "a" / "b.yaml").is_file())
             self.assertIn("Bash tool", json.loads((Path(out) / "bash" / "search-000" / "spec.json").read_text(encoding="utf-8"))["prompt"])
 
+    def test_a_fixture_a_binary_file_a_link_and_a_mode_are_written(self):
+        snapshot = {"fixture": "web-logs", "overlay": [
+            {"path": "bin.dat", "type": "file", "content_base64": "AAEC", "mode": "0600"},
+            {"path": "link", "type": "symlink", "target": "bin.dat"},
+        ]}
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "root"
+            runs.materialize(snapshot, root)
+            self.assertTrue((root / "logs" / "app.log").stat().st_size > 0)
+            self.assertEqual((root / "bin.dat").read_bytes(), b"\x00\x01\x02")
+            self.assertEqual((root / "bin.dat").stat().st_mode & 0o777, 0o600)
+            self.assertEqual((root / "link").readlink(), Path("bin.dat"))
+
 
 class CollectTest(unittest.TestCase):
     def test_the_measures_come_from_the_transcript_of_the_session_of_the_run(self):

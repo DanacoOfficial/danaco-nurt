@@ -39,6 +39,7 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::MutationTx;
+use nurt_contracts::record::Job;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
@@ -51,8 +52,8 @@ use crate::api::{ToolKind, ToolOutcome, ToolResult, ToolRun};
 use crate::classify::EffectClassifier;
 use crate::continuation;
 use crate::iface::{
-    OutputView, Priority, ProcessLimits, RunHost, RunKind, RunRequest, RunResult, RunWait,
-    ShowMode, StdinSource, TerminalUse, TrackMode, TrackSpec,
+    OutputView, PreparedScan, Priority, ProcessLimits, RunHost, RunKind, RunRequest, RunResult,
+    RunWait, ShowMode, StdinSource, TerminalUse, TrackMode, TrackSpec,
 };
 use crate::jobs::{exec_record, external_effect};
 use crate::spawn::{self, ChildEnv, InheritEnv, Platform, batch};
@@ -771,39 +772,22 @@ fn run_single<'a>(
     let policy = &state.retry;
     let mut causes: Vec<String> = Vec::new();
     let mut changes = Vec::new();
-    let joined = ctx.foreground() && state.wait.is_none();
     let mut request = launch.request.clone();
     let mut scan = None;
     let mut run_ctx = ctx.clone();
-    if joined {
-        scan = Some(
-            crate::api::components()
-                .tracker
-                .prepare(ctx, &request.track, tx)?,
-        );
-        for entry in &irreversible {
-            tx.mark_irreversible(entry.clone());
-        }
-        request.track.mode = TrackMode::None;
-        request.track.exact = None;
-        run_ctx = ctx.without_log();
+    if ctx.foreground() && state.wait.is_none() {
+        let (prepared, without_log) = join_transaction(ctx, tx, &mut request, &irreversible)?;
+        scan = Some(prepared);
+        run_ctx = without_log;
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {
             RunWait::Finished(mut result) => {
-                let again = causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
-                    && retry::cause(policy, &launch.request.command, &result).is_some();
-                if !again && let Some(prepared) = scan.take() {
-                    // A program that a limit ended may have changed files as
-                    // well: they are recorded, so that the rollback of the
-                    // entry that holds this run restores them. The end of the
-                    // program is reported below, so a scan that the end
-                    // itself cut short is not an error of its own.
-                    match prepared.finish(ctx, tx) {
-                        Ok(track) => result.track = track,
-                        Err(error) if result.end.killed_by.is_none() => return Err(error),
-                        Err(_) => {}
-                    }
+                let cause = retry_cause(policy, &launch.request.command, &causes, &result);
+                if cause.is_none()
+                    && let Some(prepared) = scan.take()
+                {
+                    record_changes(prepared, ctx, tx, &mut result)?;
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
                 if let Some(error) = record::deadline_error(ctx, &result.end, &exec)
@@ -812,9 +796,7 @@ fn run_single<'a>(
                     return Err(error);
                 }
                 changes.extend(result.track.changes.iter().cloned());
-                if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
-                    && let Some(cause) = retry::cause(policy, &launch.request.command, &result)
-                {
+                if let Some(cause) = cause {
                     ctx.sleep(policy.pause(causes.len()))?;
                     causes.push(cause);
                     continue;
@@ -831,21 +813,93 @@ fn run_single<'a>(
                 return Ok(outcome);
             }
             RunWait::Background(job) => {
-                let mut job = *job;
-                if policy.retries > 0 {
-                    job.attempts = Some(attempts(&causes));
-                    job.retried = (!causes.is_empty()).then(|| causes.clone());
-                }
-                let mut outcome = one_record(Record::from(job));
-                outcome.detached = true;
-                outcome
-                    .notable
-                    .push(NotableEntry::new(Notable::PostStagesDeferred));
-                outcome.irreversible = irreversible;
-                return Ok(outcome);
+                return Ok(background_outcome(*job, policy, &causes, irreversible));
             }
         }
     }
+}
+
+/// The cause that makes the run repeat, when the policy has retries left after the attempts
+/// that `causes` lists and the `result` of the attempt calls for one.
+fn retry_cause(
+    policy: &retry::Policy,
+    command: &[String],
+    causes: &[String],
+    result: &RunResult,
+) -> Option<String> {
+    if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX) {
+        retry::cause(policy, command, result)
+    } else {
+        None
+    }
+}
+
+/// Joins the run to the transaction: the previous content of the files that it may change is
+/// kept before the start, the effect that it has outside the files is marked as irreversible,
+/// and the request is changed so that the run itself tracks and logs nothing. Returns the scan
+/// to finish after the run and the context to run in.
+///
+/// # Errors
+///
+/// Returns the error of keeping the previous content.
+fn join_transaction(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    request: &mut RunRequest,
+    irreversible: &[IrreversibleEntry],
+) -> Result<(Box<dyn PreparedScan>, ExecCtx)> {
+    let scan = crate::api::components()
+        .tracker
+        .prepare(ctx, &request.track, tx)?;
+    for entry in irreversible {
+        tx.mark_irreversible(entry.clone());
+    }
+    request.track.mode = TrackMode::None;
+    request.track.exact = None;
+    Ok((scan, ctx.without_log()))
+}
+
+/// Compares the watched files with their state before the run and records the changes in the
+/// transaction. A program that a limit ended may have changed files as well: they are recorded,
+/// so that the rollback of the entry that holds this run restores them. The end of the program
+/// is reported by the caller, so a scan that the end itself cut short is not an error of its own.
+///
+/// # Errors
+///
+/// Returns the error of the scan when the program was not ended by a limit or a signal.
+fn record_changes(
+    prepared: Box<dyn PreparedScan>,
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    result: &mut RunResult,
+) -> Result<()> {
+    match prepared.finish(ctx, tx) {
+        Ok(track) => result.track = track,
+        Err(error) if result.end.killed_by.is_none() => return Err(error),
+        Err(_) => {}
+    }
+    Ok(())
+}
+
+/// The outcome of a run that continues in the background as `job`: the attempts so far are
+/// noted when the policy retries, and the stages after it are deferred.
+fn background_outcome<'a>(
+    mut job: Job,
+    policy: &retry::Policy,
+    causes: &[String],
+    irreversible: Vec<IrreversibleEntry>,
+) -> EffectOutcome<'a> {
+    if policy.retries > 0 {
+        job.attempts = Some(attempts(causes));
+        job.retried = (!causes.is_empty()).then(|| causes.to_vec());
+    }
+    let mut outcome = one_record(Record::from(job));
+    outcome.detached = true;
+    outcome
+        .notable
+        .push(NotableEntry::new(Notable::PostStagesDeferred));
+    outcome.irreversible = irreversible;
+    outcome
 }
 
 /// Number of attempts after `causes.len()` repetitions.

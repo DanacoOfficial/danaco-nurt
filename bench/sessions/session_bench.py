@@ -68,6 +68,7 @@ SCHEMA = "nurt-bench-session/1"
 CONDITIONS = ("bash", "nurt")
 STEP_FIELDS = ("id", "phase", "intent", "bash", "nurt")
 TIMEOUT_SECONDS = 600
+TIMEOUT_EXIT_CODE = 124
 PLACEHOLDER = re.compile(r"\{([A-Za-z_]+)\}")
 
 
@@ -141,12 +142,15 @@ def run_environment(home):
 
 
 def call(condition, command, work, home, nurt):
-    """Run one command of a condition and return (seconds, characters, exit code)."""
+    """Run one command of a condition and return (seconds, characters, exit code); a command over the time limit counts as a failure with exit code 124."""
     work_text = str(work)
     text = command.replace("{work}", work_text)
     arguments = ["bash", "-c", text] if condition == "bash" else [nurt, text]
     started = time.monotonic()
-    done = subprocess.run(arguments, cwd=work, capture_output=True, text=True, check=False, env=run_environment(home), timeout=TIMEOUT_SECONDS)
+    try:
+        done = subprocess.run(arguments, cwd=work, capture_output=True, text=True, check=False, env=run_environment(home), timeout=TIMEOUT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return time.monotonic() - started, 0, TIMEOUT_EXIT_CODE
     return time.monotonic() - started, len(done.stdout) + len(done.stderr), done.returncode
 
 

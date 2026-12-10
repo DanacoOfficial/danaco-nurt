@@ -47,6 +47,16 @@ ROOT = Path(__file__).resolve().parents[2]
 BUDGET_FILE = Path(__file__).resolve().with_name("size-budget.json")
 
 
+def per_target(entry, key, target):
+    """Return the value of `key` of a budget entry for a target; a table without the target is an error of the budget."""
+    value = entry[key]
+    if not isinstance(value, dict):
+        return value
+    if target not in value:
+        raise ToolError(f"the budget has no {key} for the target {target}")
+    return value[target]
+
+
 class ToolError(Exception):
     """A usage error or a failure of a program that the check runs."""
 
@@ -88,19 +98,18 @@ def check_archives(budget, directory, version, require_all):
         for target in entry["targets"]:
             name = archive_names(entry["kind"], version, target)
             archive = base / name
-            limit = entry["budget_mib"][target] if isinstance(entry["budget_mib"], dict) else entry["budget_mib"]
+            limit = per_target(entry, "budget_mib", target)
             if not archive.exists():
                 if require_all:
                     failures.append(f"{name}: the archive is missing")
                 continue
             size = archive.stat().st_size
-            baseline = entry["baseline_mib"]
-            reference = baseline[target] if isinstance(baseline, dict) else baseline
+            sizes = member_sizes(archive) if entry.get("members") else {}
+            reference = per_target(entry, "baseline_mib", target)
             rows.append((name, size, reference, limit))
             if size > limit * MIB:
                 failures.append(f"{name}: {mib(size)} MiB is over the budget of {limit} MiB")
             for member, member_limit in entry.get("members", {}).items():
-                sizes = member_sizes(archive)
                 if member in sizes:
                     rows.append((f"{name}:{member}", sizes[member], member_limit["baseline_mib"], member_limit["budget_mib"]))
                     if sizes[member] > member_limit["budget_mib"] * MIB:

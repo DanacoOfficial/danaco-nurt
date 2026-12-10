@@ -430,6 +430,52 @@ pub(crate) fn keep(ctx: &LogCtx, subject: &Subject<'_>) -> Result<Kept, Vec<Atte
         return Err(attempts);
     }
     let stem = stem(subject);
+    let stored = Stored {
+        stem: &stem,
+        kind: meta.kind,
+        size: meta.size,
+    };
+    if let Some(kept) = keep_in_places(ctx, subject, &stored, &mut attempts) {
+        return Ok(kept);
+    }
+    let file = meta.kind == FileKind::File;
+    if let Some(kept) = keep_inline(ctx, subject, file, &mut attempts) {
+        return Ok(kept);
+    }
+    if let Some(kept) = keep_in_result_dir(ctx, subject, &stored, &mut attempts) {
+        return Ok(kept);
+    }
+    keep_in_memory(ctx, subject, file, attempts)
+}
+
+/// What the cascade stores for a subject: the stem of the name of the copy, and the kind and the
+/// size of the entry.
+struct Stored<'a> {
+    stem: &'a str,
+    kind: FileKind,
+    size: u64,
+}
+
+/// The kept content that a copy in the file `file` of the site `site` gives.
+fn kept_file(site: RescueSite, file: AbsPath, size: u64) -> Kept {
+    Kept {
+        site,
+        file: Some(file),
+        memory: None,
+        content_hex: None,
+        size,
+    }
+}
+
+/// Tries the places of the cascade on the volume of the subject and on the volume of the state
+/// in order and stores a copy at the first that accepts it; every place that does not is noted in
+/// `attempts`.
+fn keep_in_places(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    stored: &Stored<'_>,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
     for place in places(ctx, subject) {
         let same_disk = subject
             .volume
@@ -441,56 +487,63 @@ pub(crate) fn keep(ctx: &LogCtx, subject: &Subject<'_>) -> Result<Kept, Vec<Atte
             });
             continue;
         }
-        match store_file(ctx, subject, &place.dir, &stem, meta.kind) {
-            Ok(file) => {
-                return Ok(Kept {
-                    site: place.site,
-                    file: Some(file),
-                    memory: None,
-                    content_hex: None,
-                    size: meta.size,
-                });
-            }
+        match store_file(ctx, subject, &place.dir, stored.stem, stored.kind) {
+            Ok(file) => return Some(kept_file(place.site, file, stored.size)),
             Err(error) => attempts.push(Attempt {
                 site: place.site,
                 cause: Cause::Fs(error.kind),
             }),
         }
     }
-    let file = meta.kind == FileKind::File;
+    None
+}
+
+/// Carries the content of a small file in the result; `attempts` gets the site when the entry is
+/// no file or does not fit.
+fn keep_inline(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    file: bool,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
+    let fs = ctx.fs.as_ref();
     match file
         .then(|| read_limited(fs, subject.path, ctx.rescue.inline_max))
         .flatten()
     {
-        Some(bytes) => {
-            return Ok(Kept {
-                site: RescueSite::ResultInline,
-                file: None,
-                memory: None,
-                size: bytes.len() as u64,
-                content_hex: Some(hex::encode(bytes)),
-            });
-        }
-        None => attempts.push(Attempt {
+        Some(bytes) => Some(Kept {
             site: RescueSite::ResultInline,
-            cause: unfit(file),
+            file: None,
+            memory: None,
+            size: bytes.len() as u64,
+            content_hex: Some(hex::encode(bytes)),
         }),
+        None => {
+            attempts.push(Attempt {
+                site: RescueSite::ResultInline,
+                cause: unfit(file),
+            });
+            None
+        }
     }
+}
+
+/// Stores a copy next to the result when the configuration names a directory for it; `attempts`
+/// gets the site when the copy fails or no directory is configured.
+fn keep_in_result_dir(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    stored: &Stored<'_>,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
+    let fs = ctx.fs.as_ref();
     let mut result_places = Vec::new();
     if let Some(base) = &ctx.rescue.result_dir {
         push_place(&mut result_places, fs, RescueSite::ResultFile, base);
     }
     match result_places.first() {
-        Some(place) => match store_file(ctx, subject, &place.dir, &stem, meta.kind) {
-            Ok(file) => {
-                return Ok(Kept {
-                    site: RescueSite::ResultFile,
-                    file: Some(file),
-                    memory: None,
-                    content_hex: None,
-                    size: meta.size,
-                });
-            }
+        Some(place) => match store_file(ctx, subject, &place.dir, stored.stem, stored.kind) {
+            Ok(file) => return Some(kept_file(RescueSite::ResultFile, file, stored.size)),
             Err(error) => attempts.push(Attempt {
                 site: RescueSite::ResultFile,
                 cause: Cause::Fs(error.kind),
@@ -501,6 +554,18 @@ pub(crate) fn keep(ctx: &LogCtx, subject: &Subject<'_>) -> Result<Kept, Vec<Atte
             cause: Cause::Unavailable,
         }),
     }
+    None
+}
+
+/// Holds the content of a file in memory, the last path of the cascade; fails with every attempt
+/// when the entry is no file or the memory has no room.
+fn keep_in_memory(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    file: bool,
+    mut attempts: Vec<Attempt>,
+) -> Result<Kept, Vec<Attempt>> {
+    let fs = ctx.fs.as_ref();
     let held = file
         .then(|| read_limited(fs, subject.path, ctx.rescue.item_max))
         .flatten()
@@ -776,6 +841,14 @@ pub(crate) fn alert_lost(path: &str, reason: Irreversible, attempts: &[Attempt])
 pub(crate) fn alert_erased(path: &str) -> String {
     format!(
         "The operation erased {path} on request: its content was deliberately not kept, no copy exists in the trash or anywhere else, and `undo` cannot bring it back."
+    )
+}
+
+/// Complete message of the removal of a reproducible directory (`node_modules`,
+/// the output of a build) that the trash did not keep. Never shortened.
+pub(crate) fn alert_reproducible(path: &str) -> String {
+    format!(
+        "The operation removed {path} without a copy in the trash: the directory can be recreated by the build, so its content was deliberately not kept and `undo` cannot bring it back."
     )
 }
 

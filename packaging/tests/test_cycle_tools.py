@@ -76,6 +76,13 @@ class ScopeTest(unittest.TestCase):
             self.assertNotIn(name, steps)
         self.assertIn("hygiene-style", steps)
 
+    def test_a_page_of_the_documentation_and_the_script_of_the_steps_need_the_steps_that_check_them(self):
+        """The examples of the pages are checked against the catalog, and the tests of run-all are in the release tests."""
+        self.assertIn("docgen-repository", scope.needed_steps(["docs/commands/summarize.md"], set(), False))
+        steps = scope.needed_steps(["tests/run-all.sh"], set(), False)
+        for name in ("release-tests", "shell-scripts"):
+            self.assertIn(name, steps)
+
     def test_a_change_of_a_crate_needs_the_rust_steps_but_not_the_dependency_audit(self):
         crates, everything = self.classify("crates/core/src/lib.rs")
         steps = scope.needed_steps(["crates/core/src/lib.rs"], crates, everything)

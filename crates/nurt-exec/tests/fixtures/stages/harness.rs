@@ -83,7 +83,9 @@ impl PipelineRunner for ScriptedRunner {
         _ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        input.into_records()?.for_each(drop);
+        if !input.is_none() {
+            input.into_records()?.for_each(drop);
+        }
         match &self.outcome {
             Ok(records) => Ok(StageOutput::records(RecordStream::new(
                 records.clone().into_iter().map(Ok),

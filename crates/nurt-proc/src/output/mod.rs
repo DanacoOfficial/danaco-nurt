@@ -24,6 +24,8 @@ mod select;
 mod spool;
 mod window;
 
+pub use formats::cause_key;
+
 #[cfg(test)]
 mod tests;
 

@@ -1035,6 +1035,12 @@ Test run.
 | `regressions` | list<text> | no | Tests that passed in the baseline and fail now. |
 | `fixed` | list<text> | no | Tests that failed in the baseline and pass now. |
 | `slowest` | list<text> | no | The slowest tests, each as `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | no | Causes of the failed tests and errors, with their counts, at most 20; only when more tests failed than the command shows in detail. |
+| `causes_more` | int | no | Number of causes left out of `causes`. |
+| `selection` | object [`TestSelection`](#testselection) | no | Packages whose tests the run executed, when `affected` chose them or asked to. |
+| `reused_from` | text | no | Earlier run whose result answers this call, when `cache` reused it and started no tests. |
+| `repetitions` | int | no | Number of times the command ran, when `repetitions` asked for more than one. |
+| `unstable` | list<object [`TestUnstable`](#testunstable)> | no | Tests with different results in the repetitions. |
 
 ### test_result
 
@@ -1701,7 +1707,39 @@ Errors and warnings found in the output of a known tool.
 | `errors` | int | yes | Number of errors in the output. |
 | `failed` | int | no | Of the errors, the number of tests that failed; only for `pytest`. The rest are errors outside a test, such as an error of collection. |
 | `warnings` | int | yes | Number of warnings in the output. |
+| `distinct_errors` | int | no | Number of distinct causes of the errors, after the numbers, paths and addresses of the messages are ignored; only when it is more than the number of errors listed in `first`. A lower bound when the output has more than 100000 causes. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | yes | The first distinct errors, at most 10. |
+
+### TestSelection
+
+Choice of the packages whose tests a run executed.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `mode` | text | yes | `affected` when only the tests of the affected packages ran, `all` when the tests of every package ran. |
+| `packages` | list<text> | yes | Packages whose tests ran; empty for the mode `all`. |
+| `skipped_packages` | int | yes | Number of packages of the workspace whose tests did not run. |
+| `reason` | text | no | Why all the tests ran, for the mode `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` or `no_changes`. |
+
+### TestUnstable
+
+Test whose results differed between the repetitions of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `id` | text | yes | Stable identifier of the test. |
+| `passed` | int | yes | Number of repetitions in which the test passed. |
+| `failed` | int | yes | Number of repetitions in which the test failed or ended with an error. |
+
+### TestCause
+
+Failure cause shared by the tests of a run.
+
+| Field | Type | Required | Meaning |
+|---|---|---|---|
+| `cause` | text | yes | First line of the message of the first test with the cause. |
+| `count` | int | yes | Number of tests with the cause; numbers, paths and addresses of the messages are ignored. |
+| `example` | text | yes | Identifier of the first test with the cause. |
 
 ### Progress
 

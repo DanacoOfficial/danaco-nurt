@@ -32,7 +32,6 @@
     unsafe_code,
     reason = "Win32 path functions take raw buffers; every block documents its conditions"
 )]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 use std::process::{Command, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};

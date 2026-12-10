@@ -55,12 +55,15 @@ cycle_name=release
 # shellcheck source=tools/release/cycle-lib.sh
 . "$root/tools/release/cycle-lib.sh"
 
+# Prints the usage of the command (the header of this file) and ends with exit code 2.
 release_usage() {
   sed -n '/^# Usage:/,/^# Exit code/p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
   exit 2
 }
 
+# Prints a line of progress to the standard error. Arguments: the words of the message.
 release_log() { printf '[release] %s\n' "$*" >&2; }
+# Prints an error to the standard error and ends with exit code 1. Arguments: the words of the message.
 release_die() { printf '[release] error: %s\n' "$*" >&2; exit 1; }
 
 # Prints the section of a version from CHANGELOG.md without its heading, for the notes of
@@ -141,7 +144,7 @@ release_require_status() {
 
 # Reads the version of the workspace from Cargo.toml.
 release_current_version() {
-  sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' "$root/Cargo.toml" | head -n 1
+  cycle_workspace_version
 }
 
 # Regenerates the patterns that record the version: the same commands as the step patterns of
@@ -178,10 +181,12 @@ Co-Authored-By: Danaco Agent in Danaco Code CLI [danaco-agent-5-0] <support@dana
 EOF
 }
 
-# Runs the full check and the build at the same time and waits for both. Arguments: version,
-# output directory, directory of the logs. The array release_check_arguments holds
-# --post-status when the check posts its result as the status danaco/git-test of the commit.
+# The arguments of the full check: --post-status when the check posts its result as the status
+# danaco/git-test of the commit.
 release_check_arguments=()
+
+# Runs the full check and the build at the same time and waits for both. Arguments: version,
+# output directory, directory of the logs. The check gets the arguments of release_check_arguments.
 release_check_and_build() {
   local version="$1" output="$2" logs="$3" check_status=0 build_status=0
   bash "$root/tools/release/full-check.sh" "${release_check_arguments[@]}" >"$logs/check.log" 2>&1 &
@@ -204,15 +209,19 @@ release_check_and_build() {
 }
 
 # Waits for the workflow of the macOS archives of the tag and downloads its artifacts.
-# Arguments: version, directory of the archives.
+# Arguments: version, directory of the archives. The run that is taken is the one that this call
+# started: its identifier is above the newest identifier before the start and its commit is the
+# commit of the tag, so the run of an earlier attempt is never taken.
 release_macos_archives() {
-  local version="$1" macos="$2" run_id="" field ref
-  field="version=$version"
-  ref="v$version"
-  gh workflow run release.yml -f "$field" --ref "$ref"
+  local version="$1" macos="$2" run_id="" before sha filter
+  sha="$(git -C "$root" rev-parse "v$version^{commit}")"
+  before="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId // 0')"
+  [[ "$before" =~ ^[0-9]+$ ]] || release_die "the newest run of the workflow release.yml cannot be read"
+  gh workflow run release.yml -f "version=$version" --ref "v$version"
+  printf -v filter '[.[] | select(.databaseId > %s and .headSha == "%s")] | first | .databaseId // empty' "$before" "$sha"
   for _ in 1 2 3 4 5 6 7 8 9 10; do
     sleep 6
-    run_id="$(gh run list --workflow release.yml --event workflow_dispatch --limit 1 --json databaseId --jq '.[0].databaseId')"
+    run_id="$(gh run list --workflow release.yml --event workflow_dispatch --limit 20 --json databaseId,headSha --jq "$filter")"
     [ -n "$run_id" ] && break
   done
   [ -n "$run_id" ] || release_die "the workflow of the macOS archives did not start"
@@ -232,13 +241,23 @@ release_verify_published() {
   gpg --batch --verify "$directory/checksums.txt.asc" "$directory/checksums.txt"
 }
 
-# Step 4: publishes the release. Arguments: version, output directory, work directory.
+# Sends the release branch: the status danaco/git-test that the full check posts belongs to a
+# commit that the server must know. Argument: version.
+release_push_branch() {
+  git -C "$root" push origin "release-$1"
+}
+
+# Step 4: publishes the release. Arguments: version, output directory, work directory. The head
+# of the release branch must have the status danaco/git-test with the state success before the
+# tag is made: the merge and the release rely on that result.
 release_publish() {
   local version="$1" output="$2" work="$3" branch notes title body
   branch="release-$version"
+  release_log "the status danaco/git-test of the head of $branch"
+  release_require_status
   release_log "tag v$version and push"
   git -C "$root" tag -s "v$version" -m "Danaco Nurt $version"
-  git -C "$root" push origin "$branch" "refs/tags/v$version"
+  git -C "$root" push origin "refs/tags/v$version"
   release_log "the archives of macOS"
   release_macos_archives "$version" "$work/macos"
   release_merge_checksums "$output" "$work/macos"
@@ -247,8 +266,6 @@ release_publish() {
   release_notes "$version" >"$notes"
   release_log "the GitHub Release v$version"
   gh release create "v$version" --title "Danaco Nurt $version" --notes-file "$notes" "$output"/nurt-* "$output/checksums.txt" "$output/checksums.txt.asc"
-  release_log "the status danaco/git-test of the head of $branch"
-  release_require_status
   release_log "the merge of $branch into main"
   printf -v title 'chore(release): release %s' "$version"
   printf -v body 'Merges the release %s into main.\n\nGenerated in Danaco Code CLI by Danaco Agent [danaco-agent-5-0]' "$version"
@@ -258,8 +275,10 @@ release_publish() {
   release_verify_published "$version" "$work/published"
 }
 
-# Prints the summary of the run: the time of every step against the budget.
+# The steps that ran: seconds and name, in order.
 release_steps=()
+
+# Prints the summary of the run: the time of every step against the budget.
 release_summary() {
   local entry
   printf '\n[release] summary of the release %s, exit code %s\n' "${release_version:-?}" "$cycle_exit_code" >&2
@@ -280,6 +299,8 @@ release_step() {
   release_steps+=("$((SECONDS - started))|$name")
 }
 
+# Runs the release of the version named by the arguments: preflight, version, check and build,
+# and, with --publish, the publication. Arguments: version [--publish].
 release_main() {
   local publish=0 version="" old output work logs branch changes
   while [ $# -gt 0 ]; do
@@ -309,6 +330,7 @@ release_main() {
   release_step "preflight" cycle_preflight "$version"
   release_step "version $old -> $version" release_prepare_version "$old" "$version"
   if [ "$publish" -eq 1 ]; then
+    release_step "push of the branch" release_push_branch "$version"
     release_check_arguments=(--post-status)
   fi
   release_step "full check and build of the six targets" release_check_and_build "$version" "$output" "$logs"

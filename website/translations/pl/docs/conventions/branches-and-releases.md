@@ -133,17 +133,18 @@ przekroczyło tam limit czasu.
 
 Reguła: **wydanie jest scalane do `main` dopiero po zielonej pełnej kontroli na
 czole `release-X.Y.Z`.** Pełna kontrola to skrypt `tools/release/full-check.sh`
-uruchomiony na czystym drzewie tego czoła:
+uruchomiony na czystym drzewie tego czoła. Wywołuje program `danaco-git-test` z zakresem
+`release`, a program uruchamia kroki należące do Nurta skryptem `tests/run-all.sh`:
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-X.Y.Z
+tools/release/full-check.sh
 ```
 
-Skrypt wykonuje kroki `head`, `fmt`, `patterns` (odświeżenie wzorców kontraktów,
+Skrypt `tests/run-all.sh` wykonuje kroki `head`, `fmt`, `patterns` (odświeżenie wzorców kontraktów,
 golden, korpusu, skrótów i definicji narzędzi, które nie może niczego zmienić),
 `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
-`hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
+`hygiene-headers`, `shell-scripts`,
 `actionlint`, `release-tests`, następnie kontrole, które workflow powiązań
 wykonują po scaleniu (`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
@@ -158,8 +159,8 @@ narzędzie; osoba scalająca akceptuje każde `SKIP` albo instaluje narzędzie i
 uruchamia krok ponownie.
 
 Nowy workflow uruchamiany po scaleniu, nowy plik generowany z opcją `--check` i
-nowy workflow powiązań są dodawane do skryptu w tym samym pull requeście; w
-przeciwnym razie zawodzi `packaging/tests/test_full_check.py`.
+nowy workflow powiązań są dodawane do `tests/run-all.sh` w tym samym pull requeście; w
+przeciwnym razie zawodzi `packaging/tests/test_run_all.py`.
 
 ## Poprawka opublikowanego wydania {#fix-of-a-published-release}
 

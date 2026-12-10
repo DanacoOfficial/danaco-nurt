@@ -51,7 +51,7 @@ i kolumny; liczba rekordów każdej roli jest liczbą tej roli.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | wymagany | Plik źródłowy w postaci źródła. |
+| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu: przy katalogu `symbol` i `language` są wymagane, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. |
 | `line` | `int` | brak | Wiersz symbolu, liczony od 1. |
 | `column` | `int` | brak | Kolumna symbolu, liczona od 1. |
 | `symbol` | `text` | brak | Nazwa symbolu, opcjonalnie kwalifikowana jako Container.name, zamiast położenia. |
@@ -104,8 +104,8 @@ code.symbols path: ["/srv/app/src"] kind: class exported_only: true |> code.refe
 | `E_MISSING_PARAM` | W postaci źródła nie podano ani `line`, ani `symbol`. | Podaj `line` lub `symbol`. |
 | `E_INVALID_VALUE` | `scope`, `source` lub położenie jest niepoprawne. | Sprawdź parametry. |
 | `E_TYPE` | Rekord wejściowy nie jest rekordem `symbol`. | Przekaż potokiem wynik `code.symbols` lub `code.definition`. |
-| `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku. | Sprawdź nazwę za pomocą `code.symbols`. |
-| `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji. | Zakwalifikuj nazwę jako `Container.name` albo podaj `line` i `column`. |
+| `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku ani poniżej katalogu podanego w `path`. | Sprawdź nazwę za pomocą `code.symbols`. |
+| `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji albo jest zdefiniowany w kilku plikach poniżej katalogu podanego w `path`. | Zakwalifikuj nazwę jako `Container.name`, podaj `line` i `column` albo podaj ścieżkę pliku. |
 | `E_UNSUPPORTED_LANGUAGE` | Potrzebna jest analiza składniowa, a dla pliku nie ma dostępnej gramatyki. | Podaj `language`. |
 | `E_EXTERNAL_MISSING` | Przy `source: lsp` dla języka nie ma dostępnego serwera. | Zainstaluj serwer wskazany w `fix`. |
 | `E_EXTERNAL_FAILED` | Przy `source: lsp` serwer zakończył się awarią. | Zobacz komunikat serwera. |
