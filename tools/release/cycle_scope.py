@@ -73,6 +73,9 @@ PREFIX_STEPS = (
     ("spec/", ("docgen-repository", "patterns")),
     ("catalog/", ("docgen-repository", "patterns")),
     ("tables/", ("docgen-repository", "patterns")),
+    ("docs/", ("doc", "docgen-repository")),
+    ("examples/", ("docgen-repository",)),
+    ("tests/run-all.sh", ("release-tests", "shell-scripts")),
 )
 
 # Steps that every change of a Rust file needs.
@@ -241,7 +244,11 @@ def main(argv):
         print(__doc__.split("Usage:")[1].split("The exit code")[0].rstrip(), file=sys.stderr)
         return 2
     if files is None:
-        files = changed_files(root, base)
+        try:
+            files = changed_files(root, base)
+        except RuntimeError as error:
+            print(f"cycle_scope.py: the base {base} cannot be read: {error}", file=sys.stderr)
+            return 2
     directories, dependents, library_crates = workspace_graph(root)
     crates, everything = classify(files, directories, dependents)
     if command == "crates":
