@@ -80,6 +80,10 @@ their own version numbers, described in the specification.
 - The conflict of an `undo` reports in `actual` the hash of a file that exists
   also when the log expected no hash (for example a file created again after a
   deletion), instead of `null`.
+- `copy` of a file keeps the permission bits of the source whatever the umask
+  of the process: a file with mode `0640` was copied with mode `0600` under a
+  umask of `0077`, because the bits were given to the creation of the copy and
+  the umask removed them; the bits are now set on the copy after the data.
 
 ## [0.1.9] - 2026-12-09
 

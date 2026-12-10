@@ -50,6 +50,9 @@ w miejscu docelowym: `overwrite` je zastępuje, `skip` je zachowuje i pomija
 zmiany. Dowiązanie symboliczne jest kopiowane jako dowiązanie o tym samym
 celu; jego cel nie jest kopiowany.
 
+Skopiowany plik ma bity uprawnień źródła, niezależnie od umask procesu: plik
+z trybem `0640` jest kopiowany z trybem `0640`.
+
 `preserve: true` zachowuje bity uprawnień katalogów, z tym że katalog, którego
 uprawnienia użytkownika nie obejmują odczytu, zapisu lub przeszukiwania, jest
 tworzony z `rwx` dla użytkownika, ponieważ jego zawartość jest do niego

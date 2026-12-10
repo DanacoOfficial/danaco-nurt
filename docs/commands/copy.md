@@ -49,6 +49,9 @@ destination: `overwrite` replaces it, `skip` keeps it and leaves the source
 out, `error` fails before anything changes. A symbolic link is copied as a
 link with the same target; its target is not copied.
 
+A copied file has the permission bits of the source, whatever the umask of the
+process: a file with mode `0640` is copied with mode `0640`.
+
 `preserve: true` keeps the permission bits of directories, except that a
 directory whose user permissions lack read, write or search is created with
 `rwx` for the user, because its content is copied into it afterwards; the

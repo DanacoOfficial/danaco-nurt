@@ -44,6 +44,9 @@ struct Pair {
     source: OwnedFd,
     destination: OwnedFd,
     size: u64,
+    /// Permission bits of the source, applied to the destination after the
+    /// data, independently of the umask.
+    mode: Mode,
 }
 
 fn open_pair(src: &Path, dst: &Path, op: &str) -> FsResult<Pair> {
@@ -81,7 +84,14 @@ fn open_pair(src: &Path, dst: &Path, op: &str) -> FsResult<Pair> {
         source,
         destination,
         size: meta.size,
+        mode,
     })
+}
+
+/// Sets the permission bits of the source on the destination, which the umask
+/// reduced when the destination was created.
+fn apply_mode(pair: &Pair) -> rustix::io::Result<()> {
+    retry(|| rustix::fs::fchmod(pair.destination.as_fd(), pair.mode))
 }
 
 /// Removes a destination created by this module after a failure; the
@@ -93,7 +103,9 @@ fn discard(dst: &Path) {
 pub(super) fn clone_file(src: &Path, dst: &Path) -> FsResult<()> {
     const OP: &str = "clone_file";
     let pair = open_pair(src, dst, OP)?;
-    match retry(|| rustix::fs::ioctl_ficlone(pair.destination.as_fd(), pair.source.as_fd())) {
+    match retry(|| rustix::fs::ioctl_ficlone(pair.destination.as_fd(), pair.source.as_fd()))
+        .and_then(|()| apply_mode(&pair))
+    {
         Ok(()) => Ok(()),
         Err(errno) => {
             drop(pair);
@@ -122,7 +134,9 @@ pub(super) fn copy_file(src: &Path, dst: &Path) -> FsResult<u64> {
         copier.copy_data(pair.size)
     };
     let result = copied.and_then(|length| {
-        retry(|| rustix::fs::ftruncate(pair.destination.as_fd(), length)).map(|()| length)
+        retry(|| rustix::fs::ftruncate(pair.destination.as_fd(), length))
+            .and_then(|()| apply_mode(&pair))
+            .map(|()| length)
     });
     match result {
         Ok(length) => Ok(length),
