@@ -1389,7 +1389,7 @@ pub(crate) mod tests {
     #[test]
     fn errors_have_short_messages_and_map_to_language_codes() {
         let corrupt: Error = ReadError::Format(FormatError::Checksum).into();
-        assert_eq!(corrupt.code(), ErrorCode::LogCorrupt);
+        assert_eq!(corrupt.code(), ErrorCode::TrashCorrupt);
         let missing: Error =
             ReadError::Fs(FsError::new(FsErrorKind::NotFound, "open", None)).into();
         assert_eq!(missing.code(), ErrorCode::NotFound);

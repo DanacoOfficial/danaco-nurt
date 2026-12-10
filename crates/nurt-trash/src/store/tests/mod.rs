@@ -1283,7 +1283,7 @@ fn undo_of_an_entry_with_a_damaged_manifest_reports_corruption_and_changes_nothi
             ..undo_last()
         })
         .unwrap_err();
-    assert_eq!(error.code, ErrorCode::LogCorrupt);
+    assert_eq!(error.code, ErrorCode::TrashCorrupt);
     assert_eq!(env.read(&notes), b"final");
 }
 

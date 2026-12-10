@@ -1341,7 +1341,7 @@ mod tests {
         log.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(
             details(&log, OpId(2)).unwrap_err().code,
-            ErrorCode::LogCorrupt
+            ErrorCode::TrashCorrupt
         );
     }
 
