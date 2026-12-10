@@ -343,9 +343,11 @@ impl Printer {
         }
     }
 
+    /// Writes the expression that has no operands, a literal or a reference, into `out`.
     fn scalar(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
             Expr::Text { v, .. } => out.push(&literal::text_value(v)),
+            Expr::Bytes { v, .. } => out.push(&literal::bytes_value(v.as_slice())),
             Expr::Ident { v, span } => {
                 if !literal::is_identifier(v) {
                     self.unprintable("ident", IDENT_PROBLEM, *span);

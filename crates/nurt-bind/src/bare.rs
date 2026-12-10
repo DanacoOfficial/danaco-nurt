@@ -326,6 +326,7 @@ fn is_operand(kind: &TokenKind) -> bool {
             | TokenKind::Null
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number

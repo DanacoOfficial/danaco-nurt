@@ -475,6 +475,11 @@ pub enum BoundExpr {
         /// Value.
         v: String,
     },
+    /// Bytes. The JSON form is standard base64.
+    Bytes {
+        /// Byte value.
+        v: crate::value::Bytes,
+    },
     /// Absolute path in canonical form.
     Path {
         /// Path.

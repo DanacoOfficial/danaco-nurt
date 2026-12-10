@@ -27,10 +27,11 @@ use bind_support::{catalog, named, pipeline, program};
 use nurt_bind::{BindContext, bind};
 use nurt_contracts::ast::{Arg, AstDocument, Expr, MapEntry, Statement};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamType, ScalarType, StageSpec};
+use nurt_contracts::value::Bytes;
 use nurt_correct::policy::is_effecting;
 
 /// Number of commands of the reference catalog.
-const COMMANDS: usize = 230;
+const COMMANDS: usize = 231;
 
 /// Field names tried, in order, where a parameter names a record field.
 const FIELDS: [&str; 6] = ["name", "path", "text", "pid", "id", "port"];
@@ -53,6 +54,10 @@ fn scalar(ty: ScalarType, field: &str, os: Os) -> Expr {
             span: None,
         },
         ScalarType::Glob => text("*"),
+        ScalarType::Bytes => Expr::Bytes {
+            v: Bytes::new(b"x".to_vec()),
+            span: None,
+        },
         ScalarType::Regex => Expr::Regex {
             v: "x".to_owned(),
             flags: String::new(),

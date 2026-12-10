@@ -162,6 +162,9 @@ pub enum TokenKind {
     /// Raw text `r"…"`, `r#"…"#`, `r##"…"##`, from `r` to the last `#` of the
     /// closing delimiter inclusive.
     RawText,
+    /// Bytes `b"…"`, from `b` to the closing quote inclusive; the escapes are
+    /// checked by [`decode_bytes`](super::decode_bytes).
+    BytesText,
     /// Regular expression `/…/flags`, from the opening `/` to the last flag
     /// inclusive.
     Regex,

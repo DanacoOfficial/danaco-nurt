@@ -321,6 +321,10 @@ pub(crate) fn surface_expr(value: &BoundExpr) -> Option<Expr> {
             v: v.clone(),
             span: None,
         },
+        BoundExpr::Bytes { v } => Expr::Bytes {
+            v: v.clone(),
+            span: None,
+        },
         BoundExpr::Int { v } => Expr::Int { v: *v, span: None },
         BoundExpr::Num { v } => Expr::Num { v: *v, span: None },
         BoundExpr::Size { v } => Expr::Size { v: *v, span: None },
