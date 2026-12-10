@@ -35,11 +35,13 @@ pub(super) fn optional_bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Ve
     data_bytes(scope, value, undefined)
 }
 
+/// Returns the bytes of the value.
 fn bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     let undefined = scope.undefined();
     data_bytes(scope, value, undefined)
 }
 
+/// Returns the number of the value, if it is one.
 fn number(scope: &mut dyn Scope, value: Value) -> Option<f64> {
     match scope.kind(value) {
         ValueKind::Number => scope.as_number(value),
@@ -52,6 +54,7 @@ fn bytes_of_bits(bits: f64) -> usize {
     num_traits::AsPrimitive::<usize>::as_((bits.max(0.0) / 8.0).ceil())
 }
 
+/// Returns the strength of the algorithm with the prefix.
 fn strength_of(name: &str, prefix: &str) -> Option<Strength> {
     let lower = name.to_ascii_lowercase();
     match lower.strip_prefix(prefix)? {
@@ -61,6 +64,7 @@ fn strength_of(name: &str, prefix: &str) -> Option<Strength> {
     }
 }
 
+/// Builds the error of an unsupported algorithm.
 fn unsupported_algorithm(name: &str) -> nurt_js::Thrown {
     errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_DIGEST", format!("Invalid digest: {name}"))
 }
@@ -180,6 +184,7 @@ pub(super) fn kangaroo_twelve_job(scope: &mut dyn Scope, call: &CallInfo<'_>) ->
 mod tests {
     use super::*;
 
+    /// Covers the case: output lengths in bits round up to bytes.
     #[test]
     fn output_lengths_in_bits_round_up_to_bytes() {
         assert_eq!(bytes_of_bits(0.0), 0);
@@ -189,6 +194,7 @@ mod tests {
         assert_eq!(bytes_of_bits(-8.0), 0);
     }
 
+    /// Covers the case: strengths follow the algorithm names.
     #[test]
     fn strengths_follow_the_algorithm_names() {
         assert_eq!(strength_of("KMAC128", "kmac"), Some(Strength::Bits128));

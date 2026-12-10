@@ -86,6 +86,7 @@ pub(crate) fn hash(name: &str, data: &[u8]) -> Vec<u8> {
     digest.finish()
 }
 
+/// Returns the length of the digest of the algorithm.
 fn digest_length(name: &str) -> usize {
     hash(name, &[]).len()
 }
@@ -95,14 +96,17 @@ fn ossl(code: &str, message: &str) -> Thrown {
     keys::ossl_error(code, message)
 }
 
+/// Builds the error of an invalid digest of the cryptography library.
 fn invalid_digest_ossl() -> Thrown {
     ossl("ERR_OSSL_INVALID_DIGEST", "error:1C80007A:Provider routines::invalid digest")
 }
 
+/// Builds the error of an operation that is not supported.
 fn operation_failed() -> Thrown {
     ossl("ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE", "error:03000096:digital envelope routines::operation not supported for this keytype")
 }
 
+/// Builds the error of an invalid digest name.
 fn invalid_digest_name(name: &str) -> Thrown {
     errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_DIGEST", format!("Invalid digest: {name}"))
 }
@@ -157,6 +161,7 @@ fn mgf1(name: &str, seed: &[u8], length: usize) -> Vec<u8> {
     out
 }
 
+/// Returns the random bytes of the length.
 fn random_bytes(length: usize) -> JsResult<Vec<u8>> {
     let mut bytes = vec![0_u8; length];
     getrandom::fill(&mut bytes)
@@ -286,6 +291,7 @@ fn signature_digest(key: &Asymmetric, digest: Option<&str>) -> &'static str {
     "sha256"
 }
 
+/// Returns the padding of the RSA key under the options.
 fn rsa_padding(key: &Asymmetric, options: &SignOptions) -> i32 {
     match key {
         Asymmetric::Rsa { pss: Some(_), .. } => PADDING_PSS,
@@ -293,6 +299,7 @@ fn rsa_padding(key: &Asymmetric, options: &SignOptions) -> i32 {
     }
 }
 
+/// Returns the length of the salt of the PSS signature.
 fn pss_salt(key: &Asymmetric, options: &SignOptions) -> i32 {
     if let Some(salt) = options.salt_length {
         return salt;
@@ -448,6 +455,7 @@ pub(crate) struct RsaCipherOptions {
     pub(crate) label: Vec<u8>,
 }
 
+/// Pads the data with OAEP.
 fn oaep_pad(options: &RsaCipherOptions, data: &[u8], size: usize) -> JsResult<Vec<u8>> {
     let name = canonical_digest(&options.oaep_hash).ok_or_else(|| invalid_digest_name(&options.oaep_hash))?;
     let mgf = options.mgf1_hash.as_deref().and_then(canonical_digest).unwrap_or(name);
@@ -470,6 +478,7 @@ fn oaep_pad(options: &RsaCipherOptions, data: &[u8], size: usize) -> JsResult<Ve
     Ok(block)
 }
 
+/// Removes the OAEP padding of the block.
 fn oaep_unpad(options: &RsaCipherOptions, block: &[u8]) -> JsResult<Vec<u8>> {
     let failure = || ossl("ERR_OSSL_RSA_OAEP_DECODING_ERROR", "error:02000079:rsa routines::oaep decoding error");
     let name = canonical_digest(&options.oaep_hash).ok_or_else(|| invalid_digest_name(&options.oaep_hash))?;
@@ -518,6 +527,7 @@ fn pkcs1_pad(data: &[u8], size: usize, block_type: u8) -> JsResult<Vec<u8>> {
     Ok(block)
 }
 
+/// Removes the PKCS#1 padding of the block.
 fn pkcs1_unpad(block: &[u8], block_type: u8) -> JsResult<Vec<u8>> {
     let failure = || {
         if block_type == 1 {
@@ -539,6 +549,7 @@ fn pkcs1_unpad(block: &[u8], block_type: u8) -> JsResult<Vec<u8>> {
     Ok(block.get(separator + 1..).unwrap_or_default().to_vec())
 }
 
+/// Handles the data without padding.
 fn no_padding(data: &[u8], size: usize) -> JsResult<Vec<u8>> {
     match data.len().cmp(&size) {
         std::cmp::Ordering::Less => Err(ossl("ERR_OSSL_RSA_DATA_TOO_SMALL_FOR_KEY_SIZE", "error:0200007A:rsa routines::data too small for key size")),
@@ -556,6 +567,7 @@ pub(crate) enum RsaDirection {
     PublicDecrypt,
 }
 
+/// Returns the public and the private part of the RSA key.
 fn rsa_parts(key: &Asymmetric) -> JsResult<(&Rc<rsa::PublicKey>, Option<&Rc<rsa::PrivateKey>>)> {
     match key {
         Asymmetric::Rsa { public, private, .. } => Ok((public, private.as_ref())),
@@ -609,6 +621,7 @@ pub(crate) struct SignState {
     data: RefCell<Vec<u8>>,
 }
 
+/// Returns the signature object of the call.
 fn this_sign(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<SignState>> {
     wrapped::<SignState>(scope, call.this)?.ok_or_else(|| errors::invalid_this("Sign"))
 }
@@ -641,6 +654,7 @@ pub(crate) fn update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Returns the optional integer of the value.
 fn optional_int(scope: &mut dyn Scope, value: Value) -> Option<i32> {
     scope.as_number(value).map(num_traits::AsPrimitive::<i32>::as_)
 }
@@ -655,6 +669,7 @@ fn key_arguments(scope: &mut dyn Scope, call: &CallInfo<'_>, first: usize) -> [V
     ]
 }
 
+/// Returns the asymmetric key of the key data.
 fn asymmetric_of(data: &KeyData) -> JsResult<&Asymmetric> {
     data.asymmetric().ok_or_else(operation_failed)
 }
@@ -795,6 +810,7 @@ pub(crate) fn rsa_function(scope: &mut dyn Scope, call: &CallInfo<'_>, direction
 mod tests {
     use super::*;
 
+    /// Builds an RSA key for the tests.
     fn rsa_key() -> Asymmetric {
         let mut rng = getrandom::SysRng;
         let private = rsa::PrivateKey::new(&mut rng, 1024).unwrap();
@@ -802,6 +818,7 @@ mod tests {
         Asymmetric::Rsa { public: Rc::new(public), private: Some(Rc::new(private)), pss: None }
     }
 
+    /// Covers the case: rsa signatures verify with both paddings.
     #[test]
     fn rsa_signatures_verify_with_both_paddings() {
         let key = rsa_key();
@@ -813,6 +830,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rsa encryption round trips.
     #[test]
     fn rsa_encryption_round_trips() {
         let key = rsa_key();
@@ -826,6 +844,7 @@ mod tests {
         assert_eq!(rsa_cipher(&key, RsaDirection::PublicDecrypt, &sealed, &options).unwrap(), b"hello");
     }
 
+    /// Covers the case: ecdsa and ed25519 signatures verify.
     #[test]
     fn ecdsa_and_ed25519_signatures_verify() {
         let ec = keys::ec_from_secret(keys::Curve::P384, &[5; 48]).unwrap();

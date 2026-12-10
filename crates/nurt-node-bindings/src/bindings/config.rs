@@ -59,6 +59,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the default locale.
 fn default_locale(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let raw = ["LC_ALL", "LC_MESSAGES", "LANG"]
         .iter()

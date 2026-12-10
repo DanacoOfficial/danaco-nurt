@@ -11,6 +11,7 @@
 
 use super::*;
 
+/// Builds the error of an unknown cipher.
 pub(super) fn unknown_cipher() -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -84,6 +85,7 @@ pub(crate) fn parse_der_key(
     }
 }
 
+/// Reports whether the bytes are an encrypted private key.
 pub(super) fn is_encrypted_info(bytes: &[u8]) -> bool {
     let check = || -> der::DerResult<bool> {
         let mut seq = Reader::new(bytes).sequence()?;
@@ -95,6 +97,7 @@ pub(super) fn is_encrypted_info(bytes: &[u8]) -> bool {
 
 // The JSON Web Keys follow.
 
+/// Returns the field of the JSON Web Key.
 pub(super) fn jwk_field(scope: &mut dyn Scope, jwk: Value, name: &str) -> JsResult<Option<Vec<u8>>> {
     let value = scope.get_named(jwk, name)?;
     if scope.kind(value) != ValueKind::String {
@@ -104,6 +107,7 @@ pub(super) fn jwk_field(scope: &mut dyn Scope, jwk: Value, name: &str) -> JsResu
     Ok(Some(codec::base64_decode(&text)))
 }
 
+/// Returns the text of the field of the JSON Web Key.
 pub(super) fn jwk_text(scope: &mut dyn Scope, jwk: Value, name: &str) -> JsResult<Option<String>> {
     let value = scope.get_named(jwk, name)?;
     if scope.kind(value) != ValueKind::String {
@@ -328,6 +332,7 @@ pub(super) fn other_jwk(
 
 // The export of keys follows.
 
+/// Returns the DER of the algorithm of the PSS parameters.
 pub(super) fn pss_algorithm(pss: &PssParams) -> Vec<u8> {
     let Some(hash) = pss.hash.as_deref().and_then(oid_of_hash) else {
         return der::sequence(&[&der::oid(OID_RSA_PSS)]);
@@ -361,6 +366,7 @@ pub(super) fn pss_algorithm(pss: &PssParams) -> Vec<u8> {
     der::sequence(&[&der::oid(OID_RSA_PSS), &der::sequence(&refs)])
 }
 
+/// Returns the DER of the RSA public key.
 pub(super) fn rsa_public_der(public: &rsa::PublicKey) -> Vec<u8> {
     der::sequence(&[
         &der::unsigned(&uint_bytes(public.n().as_ref())),
@@ -368,6 +374,7 @@ pub(super) fn rsa_public_der(public: &rsa::PublicKey) -> Vec<u8> {
     ])
 }
 
+/// Returns the DER of the RSA private key.
 pub(super) fn rsa_private_der(key: &rsa::PrivateKey) -> Vec<u8> {
     let parts = rsa_components(key);
     let mut encoded = vec![der::small(0)];
@@ -376,6 +383,7 @@ pub(super) fn rsa_private_der(key: &rsa::PrivateKey) -> Vec<u8> {
     der::sequence(&refs)
 }
 
+/// Returns the SEC1 DER of the key of the curve.
 pub(super) fn sec1_der(curve: Curve, secret: &[u8], point: &[u8], with_params: bool) -> Vec<u8> {
     let mut parts = vec![
         der::small(1),
@@ -646,6 +654,7 @@ pub(crate) fn key_from_arguments(
     ))
 }
 
+/// Returns the name of the type of the arguments.
 pub(super) fn arguments_type_name(scope: &mut dyn Scope, value: Value) -> JsResult<String> {
     if matches!(scope.kind(value), ValueKind::String) {
         scope.to_rust_string(value)
@@ -715,6 +724,7 @@ pub(super) fn adjust_kind(mut data: KeyData, want: f64) -> KeyData {
 
 // The methods of KeyObjectHandle follow.
 
+/// Returns the key object of the call.
 pub(super) fn this_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<KeyHandle>> {
     wrapped::<KeyHandle>(scope, call.this)?.ok_or_else(|| errors::invalid_this("KeyObjectHandle"))
 }

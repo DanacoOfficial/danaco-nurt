@@ -36,6 +36,7 @@ pub(crate) struct Certificate {
     info: CertInfo,
 }
 
+/// Builds the error of an invalid certificate.
 fn invalid_certificate() -> nurt_js::Thrown {
     keys::ossl_error("ERR_OSSL_PEM_NO_START_LINE", "error:0480006C:PEM routines::no start line")
 }
@@ -62,6 +63,7 @@ struct Parts<'a> {
     version: u64,
 }
 
+/// Splits the bytes of the certificate into its parts.
 fn parts(bytes: &[u8]) -> Option<Parts<'_>> {
     let parse = || -> der::DerResult<Parts<'_>> {
         let mut certificate = Reader::new(bytes).sequence()?;
@@ -151,10 +153,12 @@ fn pss_parameters(parameters: Option<&[u8]>) -> (&'static str, i32) {
     (hash, salt)
 }
 
+/// Returns the certificate of the call.
 fn this_certificate(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<Certificate>> {
     wrapped::<Certificate>(scope, call.this)?.ok_or_else(|| errors::invalid_this("X509Certificate"))
 }
 
+/// Returns the text of the names.
 fn names_text(names: &[(String, String)]) -> String {
     names.iter().map(|(name, value)| format!("{name}={value}")).collect::<Vec<_>>().join("\n")
 }
@@ -210,6 +214,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Converts the optional text to a string or an undefined value.
 fn string_or_undefined(scope: &mut dyn Scope, text: Option<String>) -> JsResult<Value> {
     match text {
         Some(text) => scope.string(&text),
@@ -217,22 +222,26 @@ fn string_or_undefined(scope: &mut dyn Scope, text: Option<String>) -> JsResult<
     }
 }
 
+/// Returns the subject of the certificate.
 fn subject(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&names_text(&certificate.info.subject))
 }
 
+/// Returns the issuer of the certificate.
 fn issuer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&names_text(&certificate.info.issuer))
 }
 
+/// Returns the alternative names of the subject.
 fn subject_alt_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let text = certificate.info.alt_names.clone();
     string_or_undefined(scope, text)
 }
 
+/// Returns the information access extension.
 fn info_access(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let lines: Vec<String> =
@@ -240,16 +249,19 @@ fn info_access(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     string_or_undefined(scope, (!lines.is_empty()).then(|| lines.join("\n")))
 }
 
+/// Returns the start of the validity.
 fn valid_from(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&certificate.info.valid_from)
 }
 
+/// Returns the end of the validity.
 fn valid_to(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&certificate.info.valid_to)
 }
 
+/// Returns the date of the start or of the end of the validity.
 fn validity_date(scope: &mut dyn Scope, call: &CallInfo<'_>, to: bool) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let seconds = x509_parser::parse_x509_certificate(&certificate.der)
@@ -262,6 +274,7 @@ fn validity_date(scope: &mut dyn Scope, call: &CallInfo<'_>, to: bool) -> JsResu
     scope.new_date(seconds as f64 * 1000.0)
 }
 
+/// Returns the fingerprint of the certificate.
 fn fingerprint(scope: &mut dyn Scope, call: &CallInfo<'_>, which: u8) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let text = match which {
@@ -272,6 +285,7 @@ fn fingerprint(scope: &mut dyn Scope, call: &CallInfo<'_>, which: u8) -> JsResul
     scope.string(&text)
 }
 
+/// Returns the key usages.
 fn key_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     if certificate.info.ext_key_usage.is_empty() {
@@ -284,11 +298,13 @@ fn key_usage(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.new_array_from(&items)
 }
 
+/// Returns the serial number.
 fn serial_number(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&certificate.info.serial)
 }
 
+/// Returns the name of the signature algorithm.
 fn signature_algorithm_name(scope: &mut dyn Scope, call: &CallInfo<'_>, oid: bool) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let Some(parts) = parts(&certificate.der) else { return Ok(scope.undefined()) };
@@ -300,31 +316,37 @@ fn signature_algorithm_name(scope: &mut dyn Scope, call: &CallInfo<'_>, oid: boo
     }
 }
 
+/// Returns the raw bytes of the certificate.
 fn raw(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     codec::make_buffer(scope, certificate.der.clone())
 }
 
+/// Returns the PEM text of the certificate.
 fn pem(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     scope.string(&keys::to_pem("CERTIFICATE", &[], &certificate.der))
 }
 
+/// Reports whether the certificate is a certificate authority.
 fn check_ca(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     Ok(scope.boolean(certificate.info.ca))
 }
 
+/// Returns the public key of the certificate.
 fn public_key_of(certificate: &Certificate) -> JsResult<Asymmetric> {
     keys::parse_certificate_der(&certificate.der)
 }
 
+/// Returns the public key object of the certificate.
 fn public_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let key = public_key_of(&certificate)?;
     keys::new_handle(scope, KeyData { kind: KEY_PUBLIC, material: Material::Asymmetric(key) })
 }
 
+/// Checks that the certificate matches the host name.
 fn check_host(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let name = call.arg(scope, 0);
@@ -350,6 +372,7 @@ fn check_host(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Checks that the certificate matches the e-mail address.
 fn check_email(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let email = call.arg(scope, 0);
@@ -370,6 +393,7 @@ fn check_email(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Checks that the certificate matches the IP address.
 fn check_ip(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let ip = call.arg(scope, 0);
@@ -383,6 +407,7 @@ fn check_ip(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Checks that the certificate was issued by the other certificate.
 fn check_issued(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let other = call.arg(scope, 0);
@@ -392,6 +417,7 @@ fn check_issued(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(issued))
 }
 
+/// Checks that the private key matches the certificate.
 fn check_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let handle = call.arg(scope, 0);
@@ -401,6 +427,7 @@ fn check_private_key(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.boolean(matches))
 }
 
+/// Verifies the certificate with the public key.
 fn verify(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     let handle = call.arg(scope, 0);
@@ -409,15 +436,18 @@ fn verify(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(valid))
 }
 
+/// Returns the certificate of the issuer.
 fn issuer_certificate(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Converts the certificate to the legacy object.
 fn to_legacy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     crate::tls::engine::certificate_object(scope, &certificate.info)
 }
 
+/// Returns the version of the certificate.
 fn version(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     match parts(&certificate.der) {
@@ -426,6 +456,7 @@ fn version(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the signed part of the certificate.
 fn tbs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     match parts(&certificate.der) {
@@ -434,6 +465,7 @@ fn tbs(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns the signature of the certificate.
 fn signature(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let certificate = this_certificate(scope, call)?;
     match parts(&certificate.der) {
@@ -442,6 +474,7 @@ fn signature(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns an undefined value.
 fn undefined(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
@@ -546,6 +579,7 @@ pub(crate) fn new_certificate(scope: &mut dyn Scope, der_bytes: Vec<u8>) -> JsRe
 mod tests {
     use super::*;
 
+    /// Covers the case: wildcards match one label.
     #[test]
     fn wildcards_match_one_label() {
         assert!(host_matches("*.example.com", "www.example.com", true));

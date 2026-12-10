@@ -38,6 +38,7 @@ pub(crate) type NativeWork = Box<dyn FnOnce(&mut dyn Scope) -> JsResult<Value>>;
 /// `kWebCryptoCipherEncrypt`.
 const WEB_ENCRYPT: f64 = 0.0;
 
+/// Returns the bytes of the value, or nothing for an undefined value.
 fn undefined_or_bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Vec<u8>>> {
     if matches!(scope.kind(value), ValueKind::Undefined | ValueKind::Null) {
         return Ok(None);
@@ -46,11 +47,13 @@ fn undefined_or_bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Option<Ve
     Ok(Some(data_bytes(scope, value, undefined)?))
 }
 
+/// Returns the bytes of the value.
 fn bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     let undefined = scope.undefined();
     data_bytes(scope, value, undefined)
 }
 
+/// Returns the text of the value, if it is text.
 fn text(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
     if matches!(scope.kind(value), ValueKind::String) {
         Ok(Some(scope.to_rust_string(value)?))
@@ -59,10 +62,12 @@ fn text(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
     }
 }
 
+/// Returns the number of the value, if it is one.
 fn number(scope: &mut dyn Scope, value: Value) -> Option<f64> {
     scope.as_number(value)
 }
 
+/// Builds the error of a failed operation.
 fn operation_failed(message: &str) -> Thrown {
     errors::node_error(ErrorKind::Error, "ERR_CRYPTO_OPERATION_FAILED", message)
 }
@@ -73,6 +78,7 @@ fn handle_key(scope: &mut dyn Scope, value: Value) -> JsResult<KeyData> {
         .ok_or_else(|| errors::invalid_arg_type(scope, "key", &["KeyObjectHandle"], value))
 }
 
+/// Returns the random bytes of the length.
 fn random(length: usize) -> JsResult<Vec<u8>> {
     let mut out = vec![0_u8; length];
     getrandom::fill(&mut out).map_err(|_| operation_failed("random generator"))?;
@@ -410,6 +416,7 @@ enum PairOutput {
     Web([nurt_js::Persistent; 4]),
 }
 
+/// Returns the output of a key pair.
 fn pair_output(
     scope: &mut dyn Scope,
     call: &CallInfo<'_>,
@@ -465,6 +472,7 @@ fn pair_output(
     Ok((false, PairOutput::Node(PairEncoding { public, private })))
 }
 
+/// Encodes the key data in the requested encoding.
 fn encode_key(
     scope: &mut dyn Scope,
     data: KeyData,
@@ -492,6 +500,7 @@ fn encode_key(
     }
 }
 
+/// Finishes the generation of a key pair.
 fn finish_pair(scope: &mut dyn Scope, key: Asymmetric, output: PairOutput) -> JsResult<Value> {
     let public = KeyData {
         kind: KEY_PUBLIC,
@@ -551,6 +560,7 @@ fn finish_pair(scope: &mut dyn Scope, key: Asymmetric, output: PairOutput) -> Js
     }
 }
 
+/// Returns the value true of the scope.
 fn scope_true(scope: &mut dyn Scope) -> Value {
     scope.boolean(true)
 }
@@ -641,6 +651,7 @@ pub(crate) fn rsa_pair_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResu
     }))
 }
 
+/// Builds the error of an invalid curve.
 fn invalid_curve() -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -977,6 +988,7 @@ const SMALL_PRIMES: [u32; 54] = [
     197, 199, 211, 223, 227, 229, 233, 239, 241, 251,
 ];
 
+/// Returns a random number below the limit.
 fn random_below(limit: &BigUint) -> BigUint {
     let length = num_traits::AsPrimitive::<usize>::as_(limit.bits()).div_ceil(8) + 8;
     let bytes = random(length).unwrap_or_else(|_| vec![7; length]);
@@ -1064,6 +1076,7 @@ pub(crate) fn generate_prime(
     }
 }
 
+/// Returns the big number of the value, if it is one.
 fn big_from_value(scope: &mut dyn Scope, value: Value) -> JsResult<Option<BigUint>> {
     Ok(undefined_or_bytes(scope, value)?.map(|bytes| BigUint::from_bytes_be(&bytes)))
 }
@@ -1142,6 +1155,7 @@ fn dh_check(prime: &BigUint, generator: &BigUint) -> u32 {
     flags
 }
 
+/// Creates a Diffie-Hellman object.
 fn dh_new(
     scope: &mut dyn Scope,
     this: Value,
@@ -1214,10 +1228,12 @@ pub(crate) fn dh_group_construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> 
     dh_new(scope, call.this, prime, BigUint::from(2_u32))
 }
 
+/// Returns the Diffie-Hellman object of the call.
 fn this_dh(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<DhState>> {
     wrapped::<DhState>(scope, call.this)?.ok_or_else(|| errors::invalid_this("DiffieHellman"))
 }
 
+/// Returns the bytes of the number padded to the length.
 fn padded(value: &BigUint, length: usize) -> Vec<u8> {
     keys::left_pad(&value.to_bytes_be(), length)
 }
@@ -1311,6 +1327,7 @@ pub(crate) struct EcdhState {
     point: std::cell::RefCell<Option<Vec<u8>>>,
 }
 
+/// Returns the ECDH object of the call.
 fn this_ecdh(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<EcdhState>> {
     wrapped::<EcdhState>(scope, call.this)?.ok_or_else(|| errors::invalid_this("ECDH"))
 }
@@ -1437,6 +1454,7 @@ pub(crate) fn sign_job(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<N
 mod tests {
     use super::*;
 
+    /// Decodes the hexadecimal text for the tests.
     fn hex(text: &str) -> Vec<u8> {
         (0..text.len())
             .step_by(2)
@@ -1444,6 +1462,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: hkdf matches rfc 5869 case 1.
     #[test]
     fn hkdf_matches_rfc_5869_case_1() {
         let ikm = hex("0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b");
@@ -1458,6 +1477,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: scrypt matches rfc 7914.
     #[test]
     fn scrypt_matches_rfc_7914() {
         let params = scrypt::Params::new(4, 1, 1).unwrap();
@@ -1471,6 +1491,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: primes are found and checked.
     #[test]
     fn primes_are_found_and_checked() {
         let prime = generate_prime(64, false, None, None).unwrap();
@@ -1481,6 +1502,7 @@ mod tests {
         assert!(is_probable_prime(&(&safe >> 1_u32), 20));
     }
 
+    /// Covers the case: ecdh agrees on both sides.
     #[test]
     fn ecdh_agrees_on_both_sides() {
         let a = generate_ec(Curve::P256).unwrap();
