@@ -211,7 +211,7 @@ const SUBCOMMAND_USAGE: &[(&str, &str, &[&str])] = &[
     (
         "migrate",
         "Translate a shell script to a Nurt script.",
-        &["<file.sh | file.ps1>"],
+        &["<file.sh | file.ps1 | file.bat | file.cmd>"],
     ),
     (
         "service",

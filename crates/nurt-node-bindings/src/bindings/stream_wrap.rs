@@ -32,8 +32,10 @@
 //! synchronously). `close(callback)` calls the callback in the pending phase.
 //!
 //! The write methods accept the optional third argument of `Pipe` handles of
-//! the IPC kind, a handle to send over the channel. Sending handles is not
-//! implemented: a write with a handle throws `ERR_METHOD_NOT_IMPLEMENTED`.
+//! the IPC kind, a handle to send over the channel; `ipc_handle` sends its
+//! descriptor with the message on Unix and receives it on the reading side,
+//! which stores the new handle in `pendingHandle` before `onread`. On Windows
+//! a write with a handle fails.
 //! On Unix a socket (the channel of a forked child) is an `Endpoint::Unix`;
 //! closing it shuts both directions down, so the reading thread and the peer
 //! see the end of the stream even while a duplicate of the descriptor lives.
@@ -49,6 +51,7 @@ use nurt_js::{
 };
 
 use crate::bindings::buffer::{EncodingId, encode_units};
+use crate::bindings::ipc_handle::{self, Received};
 use crate::environment::Environment;
 use crate::loop_api::{HandleCallback, HandleId, HandleKind};
 use crate::uv;
@@ -130,6 +133,48 @@ pub(crate) enum Endpoint {
 }
 
 impl Endpoint {
+    /// The descriptor number of the endpoint, when it has one.
+    pub(crate) fn raw_fd(&self) -> Option<i32> {
+        #[cfg(unix)]
+        {
+            use std::os::fd::AsRawFd as _;
+            match self {
+                Endpoint::File(file) => Some(file.as_raw_fd()),
+                Endpoint::Tcp(stream) => Some(stream.as_raw_fd()),
+                Endpoint::Unix(stream) => Some(stream.as_raw_fd()),
+                Endpoint::Standard(fd) => Some(*fd),
+            }
+        }
+        #[cfg(not(unix))]
+        {
+            None
+        }
+    }
+
+    /// Writes `data` and, when `handle` is a descriptor, sends it with the
+    /// first bytes; only a Unix socket can carry a descriptor.
+    fn write_message(&mut self, data: &[u8], handle: Option<i32>) -> std::io::Result<()> {
+        let Some(fd) = handle else {
+            return self.write_all(data);
+        };
+        #[cfg(unix)]
+        if let Endpoint::Unix(stream) = self {
+            return ipc_handle::send(stream, data, fd);
+        }
+        let _ = fd;
+        Err(std::io::Error::from(std::io::ErrorKind::Unsupported))
+    }
+
+    /// Reads into `buffer` and returns the count with a descriptor that came
+    /// with the bytes over a Unix socket.
+    fn read_message(&mut self, buffer: &mut [u8]) -> std::io::Result<(usize, Option<Received>)> {
+        #[cfg(unix)]
+        if let Endpoint::Unix(stream) = self {
+            return ipc_handle::receive(stream, buffer);
+        }
+        self.read(buffer).map(|count| (count, None))
+    }
+
     fn try_clone(&self) -> std::io::Result<Endpoint> {
         Ok(match self {
             Endpoint::File(file) => Endpoint::File(file.try_clone()?),
@@ -212,7 +257,8 @@ impl Endpoint {
 
 /// An event that a reading thread posts.
 enum ReadEvent {
-    Data(Vec<u8>),
+    /// Bytes, with the handle that the peer sent along with them.
+    Data(Vec<u8>, Option<Received>),
     End,
     Error(i32),
 }
@@ -234,6 +280,9 @@ pub(crate) struct StreamState {
     closed: Cell<bool>,
     /// Data specific to the kind of the handle (the mode of a TTY).
     pub(crate) extra: Cell<i32>,
+    /// Whether a duplicate of the descriptor was sent to another process, so
+    /// that closing the handle must not shut the connection down.
+    pub(crate) shared: Cell<bool>,
 }
 
 impl StreamState {
@@ -252,6 +301,7 @@ impl StreamState {
             bytes_written: Cell::new(0.0),
             closed: Cell::new(false),
             extra: Cell::new(0),
+            shared: Cell::new(false),
         }
     }
 }
@@ -322,13 +372,19 @@ fn post_event(scope: &mut dyn Scope, target: Persistent, event: ReadEvent) -> Js
     emit(scope, this, &state, event)
 }
 
+/// Passes a chunk, an end or an error to `onread` of the handle, after it has
+/// stored the handle that came with the chunk in `pendingHandle`.
 fn emit(scope: &mut dyn Scope, this: Value, state: &StreamState, event: ReadEvent) -> JsResult<()> {
     let callback = scope.get(this, PropertyKey::Name("onread"))?;
     if !scope.is_callable(callback) {
         return Ok(());
     }
     match event {
-        ReadEvent::Data(bytes) => {
+        ReadEvent::Data(bytes, received) => {
+            if let Some(received) = received {
+                let pending = ipc_handle::adopt(scope, received)?;
+                scope.set(this, PropertyKey::Name("pendingHandle"), pending)?;
+            }
             state.bytes_read.set(state.bytes_read.get() + bytes.len() as f64);
             set_state(scope, READ_BYTES_OR_ERROR, num_traits::AsPrimitive::<i32>::as_(bytes.len()))?;
             set_state(scope, ARRAY_BUFFER_OFFSET, 0)?;
@@ -378,6 +434,8 @@ fn stop_loop_handle(scope: &mut dyn Scope, state: &StreamState) -> JsResult<()> 
     Ok(())
 }
 
+/// Starts the thread that reads the endpoint and posts every chunk to the loop;
+/// returns 0, or the error number of a failure to start it.
 fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsResult<i32> {
     if state.reader_started.get() {
         return Ok(0);
@@ -405,14 +463,14 @@ fn start_reader(scope: &mut dyn Scope, this: Value, state: &StreamState) -> JsRe
             let mut reader = reader;
             let mut buffer = vec![0_u8; READ_CHUNK];
             loop {
-                let event = match reader.read(&mut buffer) {
-                    Ok(0) => ReadEvent::End,
-                    Ok(count) => ReadEvent::Data(buffer.get(..count).unwrap_or_default().to_vec()),
+                let event = match reader.read_message(&mut buffer) {
+                    Ok((0, None)) => ReadEvent::End,
+                    Ok((count, received)) => ReadEvent::Data(buffer.get(..count).unwrap_or_default().to_vec(), received),
                     Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(error) if error.kind() == std::io::ErrorKind::BrokenPipe => ReadEvent::End,
                     Err(error) => ReadEvent::Error(uv::from_io_error(&error)),
                 };
-                let last = !matches!(event, ReadEvent::Data(_));
+                let last = !matches!(event, ReadEvent::Data(..));
                 if !remote.post(Box::new(move |scope: &mut dyn Scope| post_event(scope, Persistent::from_raw(target_id), event))) {
                     return;
                 }
@@ -466,9 +524,9 @@ fn read_stop(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 }
 
 /// Writes `data`; the result protocol of the write methods.
-fn write_bytes(scope: &mut dyn Scope, state: &StreamState, data: &[u8]) -> JsResult<Value> {
+fn write_bytes(scope: &mut dyn Scope, state: &StreamState, data: &[u8], handle: Option<i32>) -> JsResult<Value> {
     let result = match state.endpoint.borrow_mut().as_mut() {
-        Some(endpoint) => endpoint.write_all(data).map_err(|error| uv::from_io_error(&error)),
+        Some(endpoint) => endpoint.write_message(data, handle).map_err(|error| uv::from_io_error(&error)),
         None => Err(uv::code_of_name("EBADF").unwrap_or(uv::UV_UNKNOWN)),
     };
     match result {
@@ -515,38 +573,39 @@ fn encoding_named(name: &str) -> EncodingId {
     }
 }
 
-/// Fails when a write passes a handle to send over an IPC channel (the
-/// third argument), which is not implemented.
-fn reject_send_handle(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<()> {
+/// The descriptor of the handle that a write sends over an IPC channel (the
+/// third argument), if it passes one.
+fn send_handle(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Option<i32>> {
     let handle = call.arg(scope, 2);
-    if matches!(scope.kind(handle), ValueKind::Object) {
-        return Err(crate::errors::node_error(
-            nurt_js::ErrorKind::Error,
-            "ERR_METHOD_NOT_IMPLEMENTED",
-            "The send(message, handle) method is not implemented: handles cannot be sent over the IPC channel",
-        ));
+    if !matches!(scope.kind(handle), ValueKind::Object) {
+        return Ok(None);
     }
-    Ok(())
+    ipc_handle::descriptor(scope, handle).map(Some)
 }
 
+/// `writeBuffer(req, buffer, handle)`: writes a view, sending the handle with it
+/// when the third argument is one.
 fn write_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
-    reject_send_handle(scope, call)?;
+    let handle = send_handle(scope, call)?;
     let data = call.arg(scope, 1);
     let Some(bytes) = view_bytes(scope, data) else {
         return Err(crate::errors::invalid_arg_type(scope, "buffer", &["Buffer", "TypedArray", "DataView"], data));
     };
-    write_bytes(scope, &state, &bytes)
+    write_bytes(scope, &state, &bytes, handle)
 }
 
+/// `write<Encoding>String(req, string, handle)`: writes a string in the encoding,
+/// sending the handle with it when the third argument is one.
 fn write_string(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
-    reject_send_handle(scope, call)?;
+    let handle = send_handle(scope, call)?;
     let data = call.arg(scope, 1);
     let bytes = string_bytes(scope, data, encoding)?;
-    write_bytes(scope, &state, &bytes)
+    write_bytes(scope, &state, &bytes, handle)
 }
 
+/// `writev(req, chunks, allBuffers)`: writes the chunks in one piece.
 fn writev(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = stream_of(scope, call.this)?;
     let chunks = call.arg(scope, 1);
@@ -576,7 +635,7 @@ fn writev(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
             index += 2;
         }
     }
-    write_bytes(scope, &state, &bytes)
+    write_bytes(scope, &state, &bytes, None)
 }
 
 fn shutdown(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
@@ -594,7 +653,9 @@ pub(crate) fn close_stream(scope: &mut dyn Scope, state: &StreamState, callback:
         return Ok(());
     }
     state.reading.set(false);
-    if let Some(endpoint) = state.endpoint.borrow_mut().take() {
+    if let Some(endpoint) = state.endpoint.borrow_mut().take()
+        && !state.shared.get()
+    {
         endpoint.hang_up();
     }
     state.queue.borrow_mut().clear();

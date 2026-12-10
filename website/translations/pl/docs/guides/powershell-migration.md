@@ -304,7 +304,9 @@ Kod wyjścia wynosi 0 po powodzeniu, 1 po błędzie kończącym albo gdy ostatni
 | COM w systemie Windows | `WScript.Shell`, `Scripting.FileSystemObject` i `Shell.Application` przez `New-Object -ComObject` i `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
 | moduły | `Import-Module`, manifesty `.psd1`, skrypty `.psm1`, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` z PowerShell Gallery |
 | zadania | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
-| zdalne wykonanie | `Invoke-Command -ComputerName`, `New-PSSession` i `Enter-PSSession` przez natywne polecenia zdalne Nurt po SSH |
+| zdalne wykonanie | `Invoke-Command`, `New-PSSession` i `Enter-PSSession`: `-ComputerName` z protokołem zdalnym przez WS-Management (HTTPS, NTLM, Basic albo bilet Kerberos), `-HostName` i `-SSHTransport` przez natywne polecenia zdalne Nurt po SSH |
+| przepływy pracy | `workflow` z `parallel`, `sequence`, `InlineScript` i `foreach -Parallel` |
+| konfiguracja żądanego stanu | `configuration` z `Node`, `Import-DscResource` i zasobami `File`, `Script`, `Log` i `Environment`; `Start-DscConfiguration`, `Test-DscConfiguration`, `Get-DscConfiguration`, `Get-DscResource` i `Invoke-DscResource` na tym komputerze |
 
 ## Kosz skryptu {#the-trash-of-a-script}
 
@@ -317,11 +319,11 @@ Cmdlety plików, procesów i usług działają przez silnik Nurt. Każda zmiana 
 | typ lub składowa .NET spoza emulacji, na przykład `[System.Windows.Forms.Form]::new()` | błąd kończący `E_DOTNET_UNAVAILABLE` z nazwą typu |
 | moduł binarny (`.dll`) | `E_BINARY_MODULE` z nazwą pliku |
 | `Add-Type -TypeDefinition` z kodem C#, `Add-Type -AssemblyName` biblioteki graficznej | `E_ADD_TYPE_UNSUPPORTED` |
-| protokół zdalny przez WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| protokół zdalny przez WSMan po zwykłym HTTP (port 5985) lub z CredSSP, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
 | klasa COM inna niż trzy wymienione wyżej | `E_COM_UNSUPPORTED` z identyfikatorem ProgID |
 | cmdlet lub składowa dostępne tylko w systemie Windows, użyte w systemie Linux lub macOS | `E_PLATFORM` |
 | cmdlet administracyjny, którego natywnego polecenia brakuje w danej kompilacji | `E_NOT_IMPLEMENTED` z nazwą polecenia Nurt |
-| przepływy pracy Windows PowerShell 5.1 i `Configuration` | odrzucane, jak w PowerShell 7 |
+| przepływy pracy Windows PowerShell 5.1 i `Configuration` | odrzucane z nazwą nieobsługiwanego elementu |
 
 ## Przeniesienie skryptu do programu Nurt {#moving-a-script-to-a-nurt-program}
 

@@ -22,6 +22,7 @@
 //! results of `Parser.ParseInput` in PowerShell.
 
 mod command;
+mod configuration;
 mod expr;
 mod stmt;
 mod types;

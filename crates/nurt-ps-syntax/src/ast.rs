@@ -306,7 +306,7 @@ pub enum StatementAst {
     /// `parallel`, `sequence` or `InlineScript` with its statement block
     /// (workflow only).
     Block(BlockStatementAst),
-    /// `configuration` (desired state configuration, rejected at run time).
+    /// `configuration` (desired state configuration).
     Configuration(ConfigurationDefinitionAst),
 }
 
@@ -981,8 +981,7 @@ pub struct BlockStatementAst {
     pub body: StatementBlockAst,
 }
 
-/// `configuration Name { … }`: `ConfigurationDefinitionAst` (rejected at run
-/// time).
+/// `configuration Name { … }`: `ConfigurationDefinitionAst`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConfigurationDefinitionAst {
     /// Extent of the statement.
@@ -991,6 +990,10 @@ pub struct ConfigurationDefinitionAst {
     pub instance_name: ExpressionAst,
     /// Body as a script block.
     pub body: Arc<ScriptBlockAst>,
+    /// Whether the statement is the body of the function that the runtime
+    /// makes of a definition and runs when the configuration is called; the
+    /// parser always sets `false`.
+    pub invocation: bool,
 }
 
 /// A statement that could not be parsed: `ErrorStatementAst`. The errors

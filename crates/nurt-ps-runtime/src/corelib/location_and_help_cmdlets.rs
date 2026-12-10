@@ -1042,6 +1042,7 @@ pub fn register_core(registry: &mut CommandRegistry, platform: Platform) {
         || only_process(remove_psdrive),
     );
     crate::core_more::register_more(registry, platform);
+    crate::dsc::register(registry, platform);
 }
 
 pub(super) trait FromPipelineByName {

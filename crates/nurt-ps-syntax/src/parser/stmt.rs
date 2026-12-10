@@ -244,19 +244,7 @@ impl<'a> Parser<'a> {
             TokenKind::Parallel | TokenKind::Sequence | TokenKind::InlineScript => {
                 self.parse_block_statement()
             }
-            TokenKind::Configuration => {
-                let keyword = self.bump(Mode::Statement);
-                self.report_token(
-                    "ConfigurationNotSupportedInPowerShellCore",
-                    &format!(
-                        "The '{}' keyword is not supported in PowerShell Core.",
-                        keyword.text
-                    ),
-                    &keyword,
-                );
-                self.recover_statement();
-                self.error_statement(keyword.span.start)
-            }
+            TokenKind::Configuration => self.parse_configuration(),
             TokenKind::Param => {
                 let keyword = self.peek(Mode::Statement);
                 self.report_token(

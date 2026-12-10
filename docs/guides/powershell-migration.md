@@ -304,7 +304,9 @@ The exit code is 0 on success, 1 after a terminating error or when the last stat
 | COM on Windows | `WScript.Shell`, `Scripting.FileSystemObject` and `Shell.Application` through `New-Object -ComObject` and `[Activator]::CreateInstance([type]::GetTypeFromProgID(…))` |
 | modules | `Import-Module`, `.psd1` manifests, `.psm1` scripts, `Export-ModuleMember`, `$env:PSModulePath`, `Install-Module` from the PowerShell Gallery |
 | jobs | `Start-Job`, `Start-ThreadJob`, `ForEach-Object -Parallel`, `Receive-Job`, `Wait-Job` |
-| remote execution | `Invoke-Command -ComputerName`, `New-PSSession` and `Enter-PSSession` through the native remote commands of Nurt over SSH |
+| remote execution | `Invoke-Command`, `New-PSSession` and `Enter-PSSession`: `-ComputerName` with the remoting protocol over WS-Management (HTTPS, NTLM, Basic or the Kerberos ticket), `-HostName` and `-SSHTransport` through the native remote commands of Nurt over SSH |
+| workflows | `workflow` with `parallel`, `sequence`, `InlineScript` and `foreach -Parallel` |
+| desired state configuration | `configuration` with `Node`, `Import-DscResource` and the resources `File`, `Script`, `Log` and `Environment`; `Start-DscConfiguration`, `Test-DscConfiguration`, `Get-DscConfiguration`, `Get-DscResource` and `Invoke-DscResource` on this computer |
 
 ## The trash of a script
 
@@ -317,11 +319,11 @@ File, process and service cmdlets run through the Nurt engine. Every change of a
 | a .NET type or member outside the emulation, such as `[System.Windows.Forms.Form]::new()` | terminating error `E_DOTNET_UNAVAILABLE` that names the type |
 | a binary module (`.dll`) | `E_BINARY_MODULE` with the file name |
 | `Add-Type -TypeDefinition` with C# code, `Add-Type -AssemblyName` of a graphical library | `E_ADD_TYPE_UNSUPPORTED` |
-| the remoting protocol over WSMan, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
+| the remoting protocol over WSMan on plain HTTP (port 5985) or with CredSSP, `pwsh -ServerMode`, `-SSHServerMode` | `E_PSRP_UNSUPPORTED` |
 | a COM class other than the three above | `E_COM_UNSUPPORTED` with the ProgID |
 | a Windows-only cmdlet or member on Linux or macOS | `E_PLATFORM` |
 | an administration cmdlet whose native command is missing in the build | `E_NOT_IMPLEMENTED` with the name of the Nurt command |
-| Windows PowerShell 5.1 workflows and `Configuration` | rejected, as in PowerShell 7 |
+| a workflow with checkpoints, suspension or a computer name, a configuration with a resource other than `File`, `Script`, `Log` and `Environment` | rejected with the name of the unsupported element |
 
 ## Moving a script to a Nurt program
 

@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::server::{Accepted, Acceptor};
@@ -37,6 +38,7 @@ use rustls::{
 };
 
 use crate::tls::context::{ContextData, suite_names};
+use crate::tls::key_log::LineLog;
 use crate::tls::verify::{SharedOutcome, VerifyFailure};
 
 /// The handshake completed.
@@ -86,6 +88,8 @@ pub(crate) struct Session {
     servername: Option<String>,
     request_cert: bool,
     cert_callback: bool,
+    alpn_callback: bool,
+    client_alpn: Option<Vec<Vec<u8>>>,
     out: Vec<u8>,
     plain: Vec<u8>,
     pending_plain: Vec<u8>,
@@ -93,6 +97,7 @@ pub(crate) struct Session {
     reported_handshake: bool,
     reported_close: bool,
     failure: Option<Failure>,
+    key_log: Option<Arc<LineLog>>,
 }
 
 fn snake(text: &str) -> String {
@@ -200,6 +205,8 @@ impl Session {
             servername: None,
             request_cert: false,
             cert_callback: false,
+            alpn_callback: false,
+            client_alpn: None,
             out: Vec::new(),
             plain: Vec::new(),
             pending_plain: Vec::new(),
@@ -207,6 +214,7 @@ impl Session {
             reported_handshake: false,
             reported_close: false,
             failure: None,
+            key_log: None,
         }
     }
 
@@ -228,6 +236,62 @@ impl Session {
     /// Makes a server stop after the ClientHello that carries a server name.
     pub(crate) fn set_cert_callback(&mut self, enabled: bool) {
         self.cert_callback = enabled;
+    }
+
+    /// Makes a server stop after a ClientHello that offers protocols, so that
+    /// the script selects the protocol (`ALPNCallback`).
+    pub(crate) fn set_alpn_callback(&mut self, enabled: bool) {
+        self.alpn_callback = enabled;
+    }
+
+    /// The protocols that the ClientHello offered, in the wire form of the
+    /// extension (a length byte and the name of each protocol), or `None` when
+    /// the client offered none.
+    pub(crate) fn client_alpn_wire(&self) -> Option<Vec<u8>> {
+        let protocols = self.client_alpn.as_ref()?;
+        let mut wire = Vec::new();
+        for protocol in protocols {
+            wire.push(u8::try_from(protocol.len()).unwrap_or(u8::MAX));
+            wire.extend_from_slice(protocol);
+        }
+        Some(wire)
+    }
+
+    /// Accepts the protocol that starts at `offset` of the wire form of the
+    /// offered protocols, or, for `None` and for an offset that starts no
+    /// protocol, rejects all of them: the handshake then fails with the alert
+    /// `no_application_protocol`, as in Node.js.
+    pub(crate) fn select_alpn(&mut self, offset: Option<usize>) {
+        let offered = self.client_alpn.clone().unwrap_or_default();
+        let mut start = 0;
+        let mut chosen = None;
+        for protocol in &offered {
+            if Some(start) == offset {
+                chosen = Some(protocol.clone());
+                break;
+            }
+            start += 1 + protocol.len();
+        }
+        self.alpn = vec![chosen.unwrap_or_else(|| {
+            let mut none = vec![0_u8];
+            while offered.contains(&none) {
+                none.push(0);
+            }
+            none
+        })];
+    }
+
+    /// Keeps the key log of the handshake that starts after the call.
+    pub(crate) fn enable_key_log(&mut self) {
+        self.key_log.get_or_insert_with(Arc::default);
+    }
+
+    /// Takes the lines of the key log written since the last call.
+    pub(crate) fn take_key_log(&self) -> Vec<Vec<u8>> {
+        self.key_log
+            .as_ref()
+            .map(|log| log.take())
+            .unwrap_or_default()
     }
 
     /// Replaces the context after the ClientHello (`SNICallback`).
@@ -260,7 +324,7 @@ impl Session {
             .context
             .borrow()
             .client_config(&self.alpn, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -270,6 +334,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         let name = self
             .servername
             .as_deref()
@@ -336,12 +403,20 @@ impl Session {
         0
     }
 
+    /// Reads the server name and the offered protocols of a ClientHello and
+    /// stops for the script when a callback waits for them, otherwise
+    /// continues the handshake; returns the flags of the events.
     fn on_hello(&mut self, accepted: Accepted) -> u32 {
         let name = accepted.client_hello().server_name().map(str::to_owned);
         if let Some(name) = name {
             self.servername = Some(name);
         }
-        if self.cert_callback && self.servername.is_some() {
+        self.client_alpn = accepted
+            .client_hello()
+            .alpn()
+            .map(|protocols| protocols.map(<[u8]>::to_vec).collect());
+        let waits_for_alpn = self.alpn_callback && self.client_alpn.is_some();
+        if (self.cert_callback && self.servername.is_some()) || waits_for_alpn {
             self.stage = Stage::Pending(Box::new(accepted));
             return CLIENT_HELLO;
         }
@@ -359,6 +434,11 @@ impl Session {
         }
     }
 
+    /// Builds the server connection for the ClientHello `accepted` with the
+    /// context that `SNICallback` selected, or the context of the session,
+    /// and feeds it the bytes received after the ClientHello; returns the
+    /// flags of `feed`, or `FAILED` when the configuration or the connection
+    /// cannot be built.
     fn proceed(&mut self, accepted: Accepted) -> u32 {
         let context = self
             .sni_context
@@ -368,7 +448,7 @@ impl Session {
             context
                 .borrow()
                 .server_config(&self.alpn, self.request_cert, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -378,6 +458,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         match accepted.into_connection(config) {
             Ok(connection) => {
                 let mut connection = Connection::Server(connection);

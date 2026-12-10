@@ -22,6 +22,57 @@ their own version numbers, described in the specification.
 
 ### Added
 
+- PowerShell: `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with
+  `-ComputerName` (item 17.2) use the PowerShell remoting protocol over WS-Management, as
+  PowerShell does, instead of SSH: HTTPS (port 5986 unless `-Port` says another);
+  with `-Credential` the account is proved with NTLM, or with a user name and
+  password for `-Authentication Basic`, and without `-Credential` (or with
+  `-Authentication Kerberos`) the Kerberos ticket of the user is used, through the
+  program `curl` of the system, which reads the ticket (`kinit` on Linux and
+  macOS, the logon on Windows). `-HostName` and `-SSHTransport` keep SSH. A
+  session keeps its transport, the output of a script comes back as the text of
+  its objects, each command and each line of `Enter-PSSession` runs in a runspace
+  pool of its own, and plain HTTP (port 5985) and CredSSP stay
+  `E_PSRP_UNSUPPORTED`. A `workflow` and a `configuration` run (see the entries
+  above) instead of being rejected.
+- On Linux, `run` learns the process that wrote each file of the watched
+  directories (fanotify; it needs `CAP_SYS_ADMIN`), on Windows (administrator
+  rights) it does so with an event trace of the file and process providers, and on
+  macOS (root) with `fs_usage`; a change that only processes outside the process
+  tree of the program wrote, such as a build started elsewhere, is left out. A
+  write by a process that cannot be recognised stays attributed to the program.
+  Without the right nothing changes: the changes are found by the comparison, and
+  the note `detection_scope` says that the changes of other processes are not told
+  apart.
+- Node.js: the missing parts of the TLS, IPC and performance layers are in:
+  handles sent over the IPC channel of a child process (`child.send(message,
+  handle)`), the `ALPNCallback` of a TLS server, `SecureContext.loadPKCS12`, the
+  event `keylog`, the exported keying material, `samplePerIteration` of the
+  event loop delay histogram, and the `halfLife` and the export of histograms.
+  The entries below describe each of them.
+- Node.js: the `ALPNCallback` option of `tls.createServer` works: the server
+  calls it with the `servername` and the protocols that the client offered and
+  accepts the protocol that it returns; `undefined` rejects the handshake with
+  the alert `no_application_protocol`, and a protocol that is not offered throws
+  `ERR_TLS_ALPN_CALLBACK_INVALID_RESULT` in the socket. The callback is not
+  called for a client that offers no protocol.
+- Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
+  a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
+  descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
+  gets a new handle in `pendingHandle` before `onread`, so `net.Socket` and
+  `net.Server` objects arrive in the child as in Node.js. A handle that has no
+  descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
+  Windows a write with a handle fails.
+- PowerShell: desired state configuration (item 17.2). A `configuration` is defined as a
+  function with the extra parameters `-OutputPath` and `-ConfigurationData`;
+  calling it runs the keywords `Node`, `Import-DscResource` and the resources
+  `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
+  node (`<node>.mof`) into `-OutputPath`; `$AllNodes` and `$Node` come from
+  `-ConfigurationData`. `Start-DscConfiguration -Path` applies the documents
+  of this computer in the order of `DependsOn` (a resource whose test fails is
+  set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
+  configuration or a path, `Get-DscResource` lists the resources and
+  `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
 - Node.js: histograms keep the exponentially weighted statistics of a
   `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
   `ewmaErrorRate` and `burnRate` work instead of throwing
@@ -35,7 +86,7 @@ their own version numbers, described in the specification.
   `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
   `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
   the new dependency.
-- PowerShell: a `workflow` is parsed and runs. `parallel { }` runs each of
+- PowerShell: a `workflow` is parsed and runs (item 17.2). `parallel { }` runs each of
   its statements on a thread of its own, `sequence { }` runs them in order,
   `InlineScript { }` runs its statements in a scope of their own and
   `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
@@ -48,12 +99,17 @@ their own version numbers, described in the specification.
   addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
   the `permission` and the `resource`, and `process.permission.has()` and
   `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
 - Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
   `type`, the `name` and the `size` of the key exchange of the handshake, `null`
   on a server socket and an empty object for a hybrid group; `renegotiate()`
   fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
   renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
-- PowerShell: `Add-Member` accepts every member type, including `MemberSet`
+- PowerShell: `Add-Member` accepts every member type (item 17.2), including `MemberSet`
   (items given as description objects or hashtables with `Name`,
   `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
   (static `Type::Method` references that receive the object) and
@@ -151,6 +207,19 @@ their own version numbers, described in the specification.
 - The command line has the option `--answer` (no value) for `exec`, `script`,
   `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
   to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files (item 17.1): the extensions `.bat` and
+  `.cmd` and `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up. The translation is described in `docs/cli/nurt.md`
+  (`nurt migrate`) and `docs/conventions/shell-replacement-measures.md`.
 - `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
   `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
   `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
@@ -390,8 +459,6 @@ their own version numbers, described in the specification.
   with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
   `missing_selection` is unchanged, and a conflict of the three keeps
   `E_PARAM_CONFLICT`.
-- On Linux, `run` learns the process that wrote each file of the watched directories (fanotify; it needs `CAP_SYS_ADMIN`) and leaves out a change that only processes outside the process tree of Nurt wrote, such as a build started elsewhere. Without the capability, and on the other systems, nothing changes: the changes are found by the comparison, and the note `detection_scope` says that the changes of other processes are not told apart.
-- On Windows (administrator rights) and on macOS (root), `run` learns the process that wrote each file of the watched directories the same way (an event trace of the file and process providers; `fs_usage`) and leaves out a change that only processes outside the process tree of the program wrote. A write by a process that cannot be recognised stays attributed to the program.
 - The first line of a result no longer says `next: cursor c_…`, which `next`
   refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
   (`c3`, the form that `next` takes and the field `continuation` of the report

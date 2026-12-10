@@ -12,8 +12,9 @@
 //! Translation of shell scripts into Danaco Nurt programs.
 //!
 //! [`migrate`] reads a bash or PowerShell script with its tree-sitter
-//! grammar, submits each statement to a [`TableTranslator`] that applies the
-//! bash and PowerShell habit tables, and returns a `.nurt` file with the
+//! grammar, and a batch file (`.bat`, `.cmd`) with the batch-file parser of
+//! `nurt-cmd`. It submits each statement to a [`TableTranslator`] that applies
+//! the habit tables, and returns a `.nurt` file with the
 //! translated statements and a [`MigrationReport`]. Each translated
 //! statement is preceded by the comment `# translated:` with the rules
 //! applied and, for probable rules, `# assumption:` lines. A statement
@@ -25,6 +26,7 @@
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
 
+mod cmd;
 mod language;
 mod migrate;
 mod output;

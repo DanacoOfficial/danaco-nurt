@@ -77,7 +77,7 @@ Instrukcja skryptu lub polecenia jest klasyfikowana na podstawie jej pozycji w r
 | `run` | Przetłumaczona i uruchamia program przez `run`, bez powłoki. Uruchomienie pliku skryptu projektu (`run ["bash", "tools/x.sh"]`) jest klasą `run`; mierzy je M3. |
 | `needs_base` | Zależy od bieżącego katalogu (`E_PATH_RELATIVE`, samo `cd`, program bez `cwd`). Katalog dostarcza parametr wywołania `base`. |
 | `requires_shell` | Konstrukcja powłoki bez tłumaczenia (pętla, warunek, funkcja, blok, `eval`, `source`, parametry, sterowanie przepływem, `||`, here-document) albo tłumaczenie uruchamiające powłokę: `run ["bash", "-c", ...]`, `run ["sh", "-c", ...]`, `run ["pwsh", "-Command", ...]`, `run ["cmd", "/C", ...]` lub parametr `shell:`. |
-| `rejected` | Odrzucona: nieznana flaga, program lub operand albo nieobsługiwana forma. Polecenie `cmd` jest odrzucane, ponieważ nie istnieje tłumacz. |
+| `rejected` | Odrzucona: nieznana flaga, program lub operand albo nieobsługiwana forma. Polecenie `cmd` jest tłumaczone przez `nurt migrate --language cmd`, tak jak polecenie bash przez `--language bash`; polecenie bez reguły jest odrzucane. |
 
 Polecenie przechodzi, gdy jego klasą jest `native`, `run` lub `needs_base`. Jednowierszowe polecenie bash jest tłumaczone jako `cd /home/user/work && POLECENIE`, co zastępuje katalog roboczy narzędzia agenta; każde inne polecenie jest tłumaczone w postaci pierwotnej. Katalog dotyczy pierwszej instrukcji wiersza, ponieważ `nurt migrate` stosuje `cd` tylko do polecenia po nim w tym samym wierszu; późniejsza instrukcja wiersza albo instrukcja polecenia wielowierszowego, która wymaga katalogu, jest klasy `needs_base`.
 
