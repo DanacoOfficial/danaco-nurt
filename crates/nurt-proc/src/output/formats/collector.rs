@@ -46,6 +46,7 @@ pub(in super::super) struct Collector {
     cargo: cargo::State,
     cargo_tests: cargo_tests::State,
     pytest: pytest::State,
+    go: go::State,
 }
 
 impl Collector {
@@ -60,7 +61,7 @@ impl Collector {
             || pytest::observe(&mut self.pytest, &mut tallies.pytest, line)
             || tsc::observe(&mut tallies.tsc, line)
             || gcc::observe(&mut tallies.gcc, line)
-            || go::observe(&mut tallies.go, line);
+            || go::observe(&mut self.go, &mut tallies.go, line);
     }
 
     /// The numbers and the first errors of the tool with the most findings,
@@ -69,6 +70,7 @@ impl Collector {
         cargo::finish(&mut self.cargo, &mut self.tallies.cargo);
         cargo_tests::finish(&mut self.cargo_tests, &mut self.tallies.cargo);
         pytest::finish(&mut self.pytest, &mut self.tallies.pytest);
+        go::finish(&mut self.go, &mut self.tallies.go);
         let mut best: Option<(&'static str, Tally)> = None;
         for (name, tally) in self.tallies.named() {
             let better = best.as_ref().is_none_or(|(_, held)| {
