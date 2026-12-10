@@ -6,7 +6,7 @@
 // Responsibility:   Run-time limit changes and retention status.
 // Dependencies:     nurt_contracts, nurt_testkit, serde, serde_json, sha2, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Run-time limit changes and retention status.
@@ -216,27 +216,7 @@ pub(crate) fn limits_store(
         (Some(_), Some(volume)) => Some(volume.mount.to_language_string()),
         _ => None,
     };
-    match &request.scope {
-        LimitsScope::Session(session) => {
-            apply_session(
-                store,
-                &mut snapshot,
-                session,
-                mount.as_deref(),
-                &values,
-                request.preview,
-            )?;
-        }
-        LimitsScope::User => {
-            apply_user(
-                store,
-                &mut snapshot,
-                mount.as_deref(),
-                &values,
-                request.preview,
-            )?;
-        }
-    }
+    apply_scope(store, &mut snapshot, request, mount.as_deref(), &values)?;
     let limits = snapshot.limits();
     let plan = snapshot.plan(&limits);
     let expiring: Vec<OpId> = plan.iter().map(|expired| expired.op).collect();
@@ -250,6 +230,26 @@ pub(crate) fn limits_store(
         expiring_bytes,
         applied: !request.preview,
     })
+}
+
+/// Applies the limits to the scope of the request: the limits of the session or the limits of the user.
+///
+/// # Errors
+///
+/// Returns an error when the limits cannot be written.
+fn apply_scope(
+    store: &dyn RetentionStore,
+    snapshot: &mut Snapshot,
+    request: &LimitsRequest,
+    mount: Option<&str>,
+    values: &LimitValues,
+) -> Result<()> {
+    match &request.scope {
+        LimitsScope::Session(session) => {
+            apply_session(store, snapshot, session, mount, values, request.preview)
+        }
+        LimitsScope::User => apply_user(store, snapshot, mount, values, request.preview),
+    }
 }
 
 fn apply_session(

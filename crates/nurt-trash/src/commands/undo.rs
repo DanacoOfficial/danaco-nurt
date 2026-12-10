@@ -6,7 +6,7 @@
 // Responsibility:   Stage of the `undo` command: restores the state that preceded selected log entries, as a new log entry.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `undo` command: restores the state that preceded selected
@@ -75,13 +75,37 @@ pub(super) struct UndoArgs {
     on_conflict: OnConflict,
 }
 
-/// Reads the arguments of `undo`.
-pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
-    let params = Params::new(args);
-    let id = params.op("id")?;
-    let to = params.op("to")?;
-    let file = params.path("file")?;
-    let since = match params.value("since")? {
+/// Checks the arguments that apply to one form only: `since` as a time needs `file`, and `all_sessions` needs `to`.
+///
+/// # Errors
+///
+/// Returns an error when an argument is given without the one that it applies to.
+fn check_scopes(
+    params: &Params<'_>,
+    since: Option<&SinceArg>,
+    has_file: bool,
+    has_to: bool,
+    all_sessions: bool,
+) -> Result<()> {
+    if matches!(since, Some(SinceArg::Time(_))) && !has_file {
+        return Err(params.invalid(
+            "`since` as a time applies only with `file`; give an operation number or a mark to select the session",
+        ));
+    }
+    if all_sessions && !has_to {
+        return Err(params
+            .invalid("`all_sessions` applies only with `to`; add `to` or remove `all_sessions`"));
+    }
+    Ok(())
+}
+
+/// Reads `since`: an operation number, a time or the name of a mark; nothing when it is not given.
+///
+/// # Errors
+///
+/// Returns an error when `since` is empty or of another type.
+fn since_arg(params: &Params<'_>) -> Result<Option<SinceArg>> {
+    Ok(match params.value("since")? {
         None => None,
         Some(Value::Int(number)) => Some(SinceArg::Op(params.op_number(*number)?)),
         Some(Value::Instant(time)) => Some(SinceArg::Time(*time)),
@@ -92,7 +116,16 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             ));
         }
         Some(_) => return Err(params.type_error("since", "int, instant or text")),
-    };
+    })
+}
+
+/// Reads the arguments of `undo`.
+pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
+    let params = Params::new(args);
+    let id = params.op("id")?;
+    let to = params.op("to")?;
+    let file = params.path("file")?;
+    let since = since_arg(&params)?;
     let paths = params.paths("paths")?;
     let all_sessions = params.flag("all_sessions")?;
     let session = params.has("session") && params.flag("session")?;
@@ -107,15 +140,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             "give only one of `id`, `to`, `file` and `session` (`since` without `file` selects the session)",
         ));
     }
-    if matches!(since, Some(SinceArg::Time(_))) && file.is_none() {
-        return Err(params.invalid(
-            "`since` as a time applies only with `file`; give an operation number or a mark to select the session",
-        ));
-    }
-    if all_sessions && to.is_none() {
-        return Err(params
-            .invalid("`all_sessions` applies only with `to`; add `to` or remove `all_sessions`"));
-    }
+    check_scopes(&params, since.as_ref(), file.is_some(), to.is_some(), all_sessions)?;
     if paths.as_ref().is_some_and(Vec::is_empty) {
         return Err(
             params.invalid("`paths` lists no path; give at least one path or remove `paths`")

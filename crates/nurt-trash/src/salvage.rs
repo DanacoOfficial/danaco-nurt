@@ -6,7 +6,7 @@
 // Responsibility:   Repair of corrupt entries.
 // Dependencies:     nurt_contracts, nurt_fs, proptest, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repair of corrupt entries.
@@ -529,6 +529,52 @@ impl Plan {
             .unwrap_or_default()
     }
 
+    /// Places the directory `current` and queues its children, sorted by name, below it; a directory that cannot be read is reported as unreadable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a place cannot be chosen or a name cannot be joined.
+    fn expand_directory(
+        &mut self,
+        fs: &dyn Fs,
+        current: AbsPath,
+        source: String,
+        components: Vec<String>,
+        pending: &mut Vec<(AbsPath, String, Vec<String>)>,
+    ) -> Result<()> {
+        let Ok(listing) = fs.read_dir(&current) else {
+            self.report(source, &components, ItemStatus::Unreadable);
+            return Ok(());
+        };
+        let place = self.place(&components)?;
+        self.directories.insert(place.clone());
+        self.entries.push((place.clone(), Planned::Directory));
+        // Children go below the directory as placed, whose name may
+        // carry a numbered suffix.
+        let mut placed = components.clone();
+        if let (Some(last), Some(name)) = (
+            placed.last_mut(),
+            place.file_name().and_then(|name| name.to_str()),
+        ) {
+            name.clone_into(last);
+        }
+        let mut children: Vec<String> = Vec::new();
+        for child in listing.flatten() {
+            children.push(child.name.to_string_lossy().into_owned());
+        }
+        children.sort();
+        for child in children.into_iter().rev() {
+            let mut nested = placed.clone();
+            nested.push(child.clone());
+            pending.push((
+                current.join_name(&child)?,
+                format!("{source}/{child}"),
+                nested,
+            ));
+        }
+        Ok(())
+    }
+
     /// Adds preserved data at `path` (a file, link or directory tree).
     fn add_tree(
         &mut self,
@@ -545,36 +591,7 @@ impl Plan {
             };
             match meta.kind {
                 FileKind::Directory => {
-                    let Ok(listing) = fs.read_dir(&current) else {
-                        self.report(source, &components, ItemStatus::Unreadable);
-                        continue;
-                    };
-                    let place = self.place(&components)?;
-                    self.directories.insert(place.clone());
-                    self.entries.push((place.clone(), Planned::Directory));
-                    // Children go below the directory as placed, whose name may
-                    // carry a numbered suffix.
-                    let mut placed = components.clone();
-                    if let (Some(last), Some(name)) = (
-                        placed.last_mut(),
-                        place.file_name().and_then(|name| name.to_str()),
-                    ) {
-                        name.clone_into(last);
-                    }
-                    let mut children: Vec<String> = Vec::new();
-                    for child in listing.flatten() {
-                        children.push(child.name.to_string_lossy().into_owned());
-                    }
-                    children.sort();
-                    for child in children.into_iter().rev() {
-                        let mut nested = placed.clone();
-                        nested.push(child.clone());
-                        pending.push((
-                            current.join_name(&child)?,
-                            format!("{source}/{child}"),
-                            nested,
-                        ));
-                    }
+                    self.expand_directory(fs, current, source, components, &mut pending)?;
                 }
                 FileKind::File if fs.open_read(&current).is_ok() => {
                     let place = self.place(&components)?;

@@ -294,6 +294,45 @@ impl Tx<'_> {
         }
     }
 
+    /// The irreversible entries of a target: the one for its own content, with the alert that says why it was not kept, and the one for the content that its destination replaced.
+    fn target_irreversible(&self, target: &Target) -> Vec<IrreversibleEntry> {
+        let mut entries = Vec::new();
+        let record = &target.record;
+        if let Some(reason) = record.irreversible {
+            let erased =
+                self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
+            let detail = if target.reproducible && reason == Irreversible::PreviousContentNotKept {
+                rescue::alert_reproducible(&record_path(&target.spec.path))
+            } else if erased {
+                rescue::alert_erased(&record_path(&target.spec.path))
+            } else {
+                target.alert(reason)
+            };
+            entries.push(IrreversibleEntry {
+                path: Some(record_path(&target.spec.path)),
+                raw_path: conflict::raw_path(&target.spec.path),
+                detail: Some(detail),
+                ..IrreversibleEntry::new(reason)
+            });
+        }
+        if let Some(dest) = &target.dest
+            && let Some(reason) = dest.record.irreversible
+        {
+            entries.push(IrreversibleEntry {
+                path: Some(dest.path.to_string()),
+                raw_path: dest.path.raw_bytes(),
+                detail: Some(alert_text(
+                    &dest.path.to_string(),
+                    reason,
+                    dest.rescued.as_ref(),
+                    &dest.attempts,
+                )),
+                ..IrreversibleEntry::new(reason)
+            });
+        }
+        entries
+    }
+
     /// Builds the handle of the operation `op`: the outcome of every target
     /// and the irreversible and notable entries of the report, with the alert
     /// text that names why a target was not kept.
@@ -303,39 +342,7 @@ impl Tx<'_> {
         let mut outcomes = Vec::new();
         for target in &self.targets {
             let record = &target.record;
-            if let Some(reason) = record.irreversible {
-                let erased =
-                    self.request.kind.is_erase() && reason == Irreversible::PreviousContentNotKept;
-                let detail = if target.reproducible && reason == Irreversible::PreviousContentNotKept
-                {
-                    rescue::alert_reproducible(&record_path(&target.spec.path))
-                } else if erased {
-                    rescue::alert_erased(&record_path(&target.spec.path))
-                } else {
-                    target.alert(reason)
-                };
-                irreversible.push(IrreversibleEntry {
-                    path: Some(record_path(&target.spec.path)),
-                    raw_path: conflict::raw_path(&target.spec.path),
-                    detail: Some(detail),
-                    ..IrreversibleEntry::new(reason)
-                });
-            }
-            if let Some(dest) = &target.dest
-                && let Some(reason) = dest.record.irreversible
-            {
-                irreversible.push(IrreversibleEntry {
-                    path: Some(dest.path.to_string()),
-                    raw_path: dest.path.raw_bytes(),
-                    detail: Some(alert_text(
-                        &dest.path.to_string(),
-                        reason,
-                        dest.rescued.as_ref(),
-                        &dest.attempts,
-                    )),
-                    ..IrreversibleEntry::new(reason)
-                });
-            }
+            irreversible.extend(self.target_irreversible(target));
             notable.extend(record.notable.iter().cloned());
             outcomes.push(TargetOutcome {
                 index: record.index,

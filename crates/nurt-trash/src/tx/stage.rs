@@ -12,6 +12,11 @@
 use super::*;
 
 impl Tx<'_> {
+    /// Preserves the targets that the operation declares: inspects them, numbers the operation, plans and writes their entry and returns the facts of each.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a target cannot be inspected or planned, or the log halts.
     pub(super) fn do_preserve(&mut self, specs: &[TargetSpec]) -> Result<Vec<Preserved>> {
         self.inline_batch = specs.len() >= INLINE_MIN_TARGETS;
         let start = self.targets.len();
@@ -31,7 +36,34 @@ impl Tx<'_> {
             .filter(|t| t.record.before.exists)
             .map(|t| t.record.before.size.unwrap_or(0))
             .sum();
-        for position in range.clone() {
+        self.plan_range(range.clone(), op_size)?;
+        self.admit_inline(op_size);
+        let steps = self.write_range(range.clone());
+        match steps {
+            Ok(()) => {}
+            Err(Fault::Halt) => return Err(self.halt()),
+            Err(Fault::Fs(_)) => {
+                for position in range.clone() {
+                    let target = table_at(&self.targets, position)?;
+                    if target.mode().is_preserved() && target.part.is_some() {
+                        self.lose(position, Irreversible::TrashError);
+                    }
+                }
+            }
+        }
+        if self.halt_pending {
+            return Err(self.halt());
+        }
+        Ok(self.preserved_of(range))
+    }
+
+    /// Plans how the targets of the range are kept, in order: the loss that the state of the log forces, the file target or the provider target; the plan stops the operation when a target fails or a halt is pending.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the halt when a target cannot be planned.
+    fn plan_range(&mut self, range: std::ops::Range<usize>, op_size: u64) -> Result<()> {
+        for position in range {
             let planned = if let Some(reason) = self.unavailable.filter(|_| self.op.is_none()) {
                 self.lose(position, reason);
                 Ok(())
@@ -44,7 +76,11 @@ impl Tx<'_> {
                 return Err(self.halt());
             }
         }
-        self.admit_inline(op_size);
+        Ok(())
+    }
+
+    /// Writes the entry of the targets of the range: the parts and the content that is kept, and the parts again when the content is inline, adopted or degraded.
+    fn write_range(&mut self, range: std::ops::Range<usize>) -> std::result::Result<(), Fault> {
         // Targets that keep their content in the manifest write no file into the
         // entry, so the entry is first written with the content in it.
         let manifest_waits = range.clone().all(|position| {
@@ -52,7 +88,7 @@ impl Tx<'_> {
                 .get(position)
                 .is_some_and(|target| target.inline)
         });
-        let steps = self
+        self
             .ctx
             .hit(FailPoint::PlanDecided, None)
             .and_then(|()| {
@@ -82,23 +118,12 @@ impl Tx<'_> {
                 } else {
                     Ok(())
                 }
-            });
-        match steps {
-            Ok(()) => {}
-            Err(Fault::Halt) => return Err(self.halt()),
-            Err(Fault::Fs(_)) => {
-                for position in range.clone() {
-                    let target = table_at(&self.targets, position)?;
-                    if target.mode().is_preserved() && target.part.is_some() {
-                        self.lose(position, Irreversible::TrashError);
-                    }
-                }
-            }
-        }
-        if self.halt_pending {
-            return Err(self.halt());
-        }
-        Ok(self
+            })
+    }
+
+    /// The facts of the kept targets of the range that the caller of `preserve` gets back.
+    fn preserved_of(&self, range: std::ops::Range<usize>) -> Vec<Preserved> {
+        self
             .targets
             .get(range)
             .unwrap_or_default()
@@ -115,7 +140,7 @@ impl Tx<'_> {
                 irreversible: target.irreversible(),
                 notable: target.record.notable.clone(),
             })
-            .collect())
+            .collect()
     }
 
     pub(super) fn plan_provider(&mut self, position: usize) -> std::result::Result<(), Fault> {
@@ -202,12 +227,17 @@ impl Tx<'_> {
         Ok(handle)
     }
 
-    pub(super) fn do_apply(&mut self, index: TargetIndex, mutation: Mutation) -> Result<Applied> {
+    /// Checks that a mutation matches the action that its target was declared with and, for a change that orders its own flushes, flushes the deferred changes first; returns the position of the target.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target is unknown, the mutation does not match its action or the flush fails.
+    fn check_mutation(&mut self, index: TargetIndex, mutation: &Mutation) -> Result<usize> {
         let position = self.position(index)?;
         let provider = table_at(&self.targets, position)?.snapshot.is_some();
         if !accepts(
             &table_at(&self.targets, position)?.spec.action,
-            &mutation,
+            mutation,
             provider,
         ) {
             return Err(misuse("the mutation does not match the declared action"));
@@ -224,7 +254,45 @@ impl Tx<'_> {
             // deferred changes may still use.
             self.flush_unsynced()?;
         }
+        Ok(position)
+    }
+
+    /// Applies a mutation to the declared target: checks it against the declared action, then writes, creates, removes, renames, changes the metadata or changes the value of a provider.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the mutation does not match the action or the change fails.
+    pub(super) fn do_apply(&mut self, index: TargetIndex, mutation: Mutation) -> Result<Applied> {
+        let position = self.check_mutation(index, &mutation)?;
         self.phase = Phase::Applying;
+        match mutation {
+            Mutation::WriteBytes(_)
+            | Mutation::CommitStaged
+            | Mutation::CopyFrom { .. }
+            | Mutation::WriteAt { .. }
+            | Mutation::SetLength(_) => self.apply_write(position, mutation),
+            Mutation::CreateDir { .. }
+            | Mutation::CreateNode { .. }
+            | Mutation::CreateLink { .. }
+            | Mutation::CreateHardLink { .. } => self.apply_create(position, mutation),
+            Mutation::ProviderSet(_)
+            | Mutation::ProviderRemove
+            | Mutation::ProviderCopy(_)
+            | Mutation::ProviderRestore(_) => self.apply_provider(position, mutation),
+            Mutation::AppendBytes(bytes) => self.append(position, &bytes),
+            Mutation::Remove => self.remove(position),
+            Mutation::Rename => self.rename(position),
+            Mutation::SetMeta(change) => self.apply_meta(index, position, &change),
+            _ => Err(misuse("the mutation is not supported")),
+        }
+    }
+
+    /// Applies a mutation that writes the content of the target: bytes, the staged file, a copy, bytes at an offset or a length.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the write fails or the mutation is not a write.
+    fn apply_write(&mut self, position: usize, mutation: Mutation) -> Result<Applied> {
         match mutation {
             Mutation::WriteBytes(bytes) => self.write(position, Content::Bytes(bytes)),
             Mutation::CommitStaged => self.write(position, Content::Staged),
@@ -235,9 +303,17 @@ impl Tx<'_> {
                 self.write(position, Content::At { offset, bytes })
             }
             Mutation::SetLength(length) => self.write(position, Content::Length(length)),
-            Mutation::AppendBytes(bytes) => self.append(position, &bytes),
-            Mutation::Remove => self.remove(position),
-            Mutation::Rename => self.rename(position),
+            _ => Err(misuse("the mutation is not supported")),
+        }
+    }
+
+    /// Applies a mutation that creates the target: a directory, a node, a symbolic link or a hard link.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the creation fails or the mutation is not a creation.
+    fn apply_create(&mut self, position: usize, mutation: Mutation) -> Result<Applied> {
+        match mutation {
             Mutation::CreateDir { mode } => {
                 self.create(position, |fs, scope, path| fs.create_dir(scope, path, mode))
             }
@@ -250,18 +326,17 @@ impl Tx<'_> {
             Mutation::CreateHardLink { existing } => self.create(position, |fs, scope, path| {
                 fs.hard_link(scope, &existing, path)
             }),
-            Mutation::SetMeta(change) => {
-                let target = table_at(&self.targets, position)?;
-                self.check_expect(target)?;
-                let path = target.fs_path()?.clone();
-                let fs = self.ctx.fs.as_ref();
-                fs.set_meta(&self.scope(), &path, &change)
-                    .map_err(|error| target_error(index, error))?;
-                table_at_mut(&mut self.targets, position)?.changed = true;
-                blob::sync_entry(fs, &self.scope(), &path)
-                    .map_err(|error| target_error(index, error))?;
-                self.finish(position, None)
-            }
+            _ => Err(misuse("the mutation is not supported")),
+        }
+    }
+
+    /// Applies a mutation of the value of a provider: set, remove, copy or restore.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the change fails or the mutation is not a change of a provider.
+    fn apply_provider(&mut self, position: usize, mutation: Mutation) -> Result<Applied> {
+        match mutation {
             Mutation::ProviderSet(value) => self.provider(position, ProviderChange::Set(value)),
             Mutation::ProviderRemove => self.provider(position, ProviderChange::Remove),
             Mutation::ProviderCopy(from) => self.provider(position, ProviderChange::Copy(from)),
@@ -270,6 +345,28 @@ impl Tx<'_> {
             }
             _ => Err(misuse("the mutation is not supported")),
         }
+    }
+
+    /// Changes the metadata of the target and syncs its entry.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the expectation of the target does not hold or the change or the sync fails.
+    fn apply_meta(
+        &mut self,
+        index: TargetIndex,
+        position: usize,
+        change: &nurt_contracts::fs::MetaChange,
+    ) -> Result<Applied> {
+        let target = table_at(&self.targets, position)?;
+        self.check_expect(target)?;
+        let path = target.fs_path()?.clone();
+        let fs = self.ctx.fs.as_ref();
+        fs.set_meta(&self.scope(), &path, change)
+            .map_err(|error| target_error(index, error))?;
+        table_at_mut(&mut self.targets, position)?.changed = true;
+        blob::sync_entry(fs, &self.scope(), &path).map_err(|error| target_error(index, error))?;
+        self.finish(position, None)
     }
 
     pub(super) fn finish(&mut self, position: usize, hash: Option<ContentHash>) -> Result<Applied> {

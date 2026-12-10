@@ -6,7 +6,7 @@
 // Responsibility:   Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
 // Dependencies:     nurt_contracts, nurt_testkit, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.9, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log entries as seen by `history`, `undo`, `redo` and `trash.pin`.
@@ -181,6 +181,48 @@ impl LogEntry {
     }
 }
 
+/// The items and the irreversible entries of the entry, collected from its parts in order: every record of a manifest becomes an item with the state of its part, and the markers of the manifests and of the records that were not kept are listed once.
+fn collect_items(parts: &[(Manifest, StateRecord, Items)]) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
+    let mut items = Vec::new();
+    let mut irreversible: Vec<IrreversibleEntry> = Vec::new();
+    for (manifest, _, states) in parts {
+        let states: HashMap<TargetIndex, &ItemState> = states
+            .items
+            .iter()
+            .map(|state| (state.index, state))
+            .collect();
+        for marker in &manifest.irreversible {
+            if !irreversible.contains(marker) {
+                irreversible.push(marker.clone());
+            }
+        }
+        for record in &manifest.targets {
+            if let Some(reason) = record.irreversible {
+                irreversible.push(IrreversibleEntry {
+                    path: Some(conflict::display_path(&record.path)),
+                    raw_path: conflict::raw_path(&record.path),
+                    ..IrreversibleEntry::new(reason)
+                });
+            }
+            let state = states.get(&record.index);
+            items.push(EntryItem {
+                target: target_outcome(record),
+                role: record.role,
+                source: usize::try_from(record.index.0)
+                    .ok()
+                    .and_then(|position| manifest.items.get(position))
+                    .map(|item| ItemSource {
+                        op: item.op,
+                        index: item.index,
+                    }),
+                undone_by: state.and_then(|state| state.undone_by),
+                released: state.is_some_and(|state| state.released),
+            });
+        }
+    }
+    (items, irreversible)
+}
+
 impl LogEntry {
     /// Entry built from the parts read from its volumes: the manifest, the
     /// state file and the item state file of every part, ordered by volume.
@@ -191,43 +233,7 @@ impl LogEntry {
     /// agree. Returns `None` without parts.
     pub(crate) fn from_parts(parts: &[(Manifest, StateRecord, Items)]) -> Option<Self> {
         let (first, _, _) = parts.first()?;
-        let mut items = Vec::new();
-        let mut irreversible: Vec<IrreversibleEntry> = Vec::new();
-        for (manifest, _, states) in parts {
-            let states: HashMap<TargetIndex, &ItemState> = states
-                .items
-                .iter()
-                .map(|state| (state.index, state))
-                .collect();
-            for marker in &manifest.irreversible {
-                if !irreversible.contains(marker) {
-                    irreversible.push(marker.clone());
-                }
-            }
-            for record in &manifest.targets {
-                if let Some(reason) = record.irreversible {
-                    irreversible.push(IrreversibleEntry {
-                        path: Some(conflict::display_path(&record.path)),
-                        raw_path: conflict::raw_path(&record.path),
-                        ..IrreversibleEntry::new(reason)
-                    });
-                }
-                let state = states.get(&record.index);
-                items.push(EntryItem {
-                    target: target_outcome(record),
-                    role: record.role,
-                    source: usize::try_from(record.index.0)
-                        .ok()
-                        .and_then(|position| manifest.items.get(position))
-                        .map(|item| ItemSource {
-                            op: item.op,
-                            index: item.index,
-                        }),
-                    undone_by: state.and_then(|state| state.undone_by),
-                    released: state.is_some_and(|state| state.released),
-                });
-            }
-        }
+        let (items, irreversible) = collect_items(parts);
         let mut indexes: Vec<TargetIndex> = items.iter().map(|item| item.target.index).collect();
         indexes.sort_unstable();
         indexes.dedup();
