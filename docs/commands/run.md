@@ -803,10 +803,11 @@ wrappers such as `sudo` or `env`) or a pattern of `run.irreversible_patterns`
 lists the matched rules in `exec.external_effect`, and the report marks the
 call `irreversible: external_effect`.
 
-Approval. With the rule of the zones of risk on (`scope.zones`, default
-`true`), `run` needs an approval before the program starts when its command
-line has such an external effect, and when the program runs with elevated
-rights (`privilege: elevated`, `as_user`, or the elevated run of
+Approval. A command line with an external or irreversible effect starts
+without an approval; the report marks it irreversible. With the rule of the
+zones of risk on (`scope.zones`, default `true`), `run` needs an approval
+before the program starts only when the program runs with elevated rights
+(`privilege: elevated`, `as_user`, or the elevated run of
 `privilege: auto`). Without the approval the program does not start: the
 operation ends with the status `planned` and `E_APPROVAL_REQUIRED`, whose `fix`
 repeats the same program and whose `details.approve` names the approval. The
@@ -815,9 +816,6 @@ to `1`, `true` or `yes` in the environment of the console. The files a program
 changes are not known before it starts, so the thresholds
 `scope.approve_targets` and `scope.approve_bytes` and the zones of paths do not
 hold back a run. With `scope.zones = false` a run never waits for an approval.
-The message of `E_APPROVAL_REQUIRED` says `the change cannot be undone` and the
-details carry `irreversible: true` when the command line is irreversible by the
-table or by the plan.
 
 ### Paths outside the watched directories
 
@@ -980,7 +978,7 @@ ERROR run · exit_code 1 · 41.2s · more: next
 | `E_INVALID_VALUE` | `terminal: true` is used with input records, or a `prompt` of `answers` is not a regular expression. | Remove `terminal`, or write a valid expression. |
 | `E_TIMEOUT` | The program reached `timeout` or `idle_timeout`; the details give `reason`, `command`, `cwd`, `pid`, `elapsed`, `timed_out`, `stalled` and the sizes of the output, without a nested record. | Raise the limit or start the program with `background: true`. |
 | `E_LIMIT` | The program exceeded `max_cpu` or `max_memory`. | Raise the limit. |
-| `E_APPROVAL_REQUIRED` | The command line has an external effect, or the program runs with elevated rights, and the call is not approved; the program did not start. | Repeat the call with `approve: true`. |
+| `E_APPROVAL_REQUIRED` | The program runs with elevated rights and the call is not approved; the program did not start. | Repeat the call with `approve: true`. |
 | `E_CANCELLED` | The call was cancelled while the program ran. | Run the call again. |
 
 ## Related
