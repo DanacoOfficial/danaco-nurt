@@ -427,6 +427,11 @@ impl<'scope, 'env> Connection<'scope, 'env> {
         None
     }
 
+    /// Answers `initialize`: checks the versions that the client names, refuses a second initialization and `config_overrides`, opens the session and returns the protocol, the versions, the features, the groups and the limits of the server.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the protocol when the connection is already initialized, a version differs or the parameters are not supported.
     fn initialize(&mut self, params: Option<Value>) -> Result<Value, RpcError> {
         if self.initialized.is_some() {
             return Err(RpcError::invalid_request(
