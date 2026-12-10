@@ -146,18 +146,22 @@ struct UserConfigLimits {
 }
 
 impl RetentionLimits for UserConfigLimits {
+    /// Returns the effective retention of the volume.
     fn effective(&self, volume: &VolumeInfo) -> EffectiveRetention {
         self.limits.effective(volume)
     }
 
+    /// Returns the configuration layers.
     fn layers(&self) -> Vec<nurt_contracts::config::ConfigLayer> {
         self.limits.layers()
     }
 
+    /// Returns whether the project configuration is trusted.
     fn project_trusted(&self) -> bool {
         self.limits.project_trusted()
     }
 
+    /// Returns the path of the user configuration file.
     fn user_config(&self) -> Option<AbsPath> {
         Some(self.path.clone())
     }
@@ -387,6 +391,7 @@ pub(crate) enum Fault {
 }
 
 impl From<FsError> for Fault {
+    /// Converts the file system error into the error of the store.
     fn from(error: FsError) -> Self {
         Self::Fs(error)
     }
@@ -398,6 +403,7 @@ impl From<FsError> for Fault {
     clippy::disallowed_methods,
     reason = "the operation store is the component entitled to create scopes"
 )]
+/// Builds the scope of the operation for the purpose.
 pub(crate) fn scope(op: OpId, purpose: ScopePurpose) -> TxScope {
     TxScope::new_for_log(op, purpose)
 }
@@ -687,50 +693,61 @@ impl LogStore for Log {
         Ok(report)
     }
 
+    /// Begins the transaction after recovering the store.
     fn begin(&self, request: BeginRequest) -> Box<dyn MutationTx + '_> {
         self.ensure_recovered();
         tx::begin(&self.ctx, request)
     }
 
+    /// Returns the forecast for the targets.
     fn forecast(&self, targets: &[ForecastTarget]) -> Forecast {
         crate::forecast::forecast(&self.ctx, targets)
     }
 
+    /// Rolls back the committed operation for the reason.
     fn rollback_committed(&self, op: OpId, reason: RollbackReason) -> Result<UndoOutcome> {
         self.ensure_recovered();
         undo::rollback_committed(&self.ctx, op, reason)
     }
 
+    /// Returns the operation records that match the query.
     fn history(&self, query: &HistoryQuery) -> Result<Vec<OperationRecord>> {
         history::history(&self.ctx, query)
     }
 
+    /// Returns the newest operation when there is one.
     fn newest_op(&self) -> Result<Option<OpId>> {
         history::newest_op(&self.ctx)
     }
 
+    /// Returns the details of the operation.
     fn details(&self, op: OpId) -> Result<OperationDetails> {
         history::details(&self.ctx, op)
     }
 
+    /// Undoes the operation selected by the request.
     fn undo(&self, request: &UndoRequest) -> Result<UndoOutcome> {
         self.ensure_recovered();
         undo::undo(&self.ctx, request)
     }
 
+    /// Redoes the operation selected by the request.
     fn redo(&self, request: &RedoRequest) -> Result<UndoOutcome> {
         self.ensure_recovered();
         undo::redo(&self.ctx, request)
     }
 
+    /// Pins the entries selected by the request.
     fn pin(&self, request: &PinRequest) -> Result<PinOutcome> {
         pin::pin(&self.ctx, request)
     }
 
+    /// Purges the entries selected by the request.
     fn purge(&self, request: &PurgeRequest) -> Result<PurgeOutcome> {
         retention::expiry::purge(&self.ctx, request)
     }
 
+    /// Returns the plan of the purge for the request.
     fn purge_plan(&self, request: &PurgeRequest) -> Result<PurgePlan> {
         let facts = retention::expiry::purge_plan(&self.ctx, request)?;
         // The sessions are recorded in the index of the account, so only the
@@ -770,6 +787,7 @@ impl LogStore for Log {
         retention::limits::status(&self.ctx, request)
     }
 
+    /// Applies the limits request and returns its outcome.
     fn limits(&self, request: &LimitsRequest) -> Result<LimitsOutcome> {
         retention::limits::limits(&self.ctx, request)
     }
@@ -791,18 +809,22 @@ impl LogStore for Log {
         }
     }
 
+    /// Removes the entries that expired and returns the report.
     fn sweep(&self) -> Result<SweepReport> {
         retention::expiry::sweep(&self.ctx)
     }
 
+    /// Returns the changes of the session that match the query.
     fn session_changes(&self, query: &SessionChangesQuery) -> Result<SessionChanges> {
         session::session_changes(&self.ctx, query)
     }
 
+    /// Returns the changes of the entry, optionally with the content.
     fn entry_changes(&self, op: OpId, with_content: bool) -> Result<SessionChanges> {
         session::entry_changes(&self.ctx, op, with_content)
     }
 
+    /// Returns the reasons recorded for the session after the operation.
     fn session_reasons(
         &self,
         session: &SessionId,
@@ -811,33 +833,40 @@ impl LogStore for Log {
         session::session_reasons(&self.ctx, session, after)
     }
 
+    /// Returns the preview of the undo for the request.
     fn undo_preview(&self, request: &UndoRequest) -> Result<UndoPreview> {
         self.ensure_recovered();
         undo::preview(&self.ctx, request)
     }
 
+    /// Marks the session at the position that the request selects.
     fn mark_session(&self, request: &MarkRequest) -> Result<MarkOutcome> {
         session::mark_session(&self.ctx, request)
     }
 
+    /// Returns the marks of the session.
     fn session_marks(&self, session: &SessionId) -> Result<Vec<SessionMark>> {
         session::session_marks(&self.ctx, session)
     }
 }
 
 impl EntryCatalog for Log {
+    /// Locks the entry of the operation on the volume.
     fn lock_entry(&self, volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
         catalog::lock_entry(&self.ctx, volume, op)
     }
 
+    /// Returns the summaries of the entries of the volume.
     fn entries(&self, volume: &VolumeId) -> Result<Vec<EntrySummary>> {
         catalog::entries(&self.ctx, volume)
     }
 
+    /// Returns the items that the entry of the operation holds.
     fn held_items(&self, volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
         catalog::held_items(&self.ctx, volume, op)
     }
 
+    /// Begins the reclaim of the entry of the operation.
     fn begin_reclaim(
         &self,
         volume: &VolumeId,
@@ -847,14 +876,17 @@ impl EntryCatalog for Log {
         catalog::begin_reclaim(&self.ctx, volume, op, reason)
     }
 
+    /// Completes the reclaim of the entry and returns it.
     fn complete_reclaim(&self, volume: &VolumeId, op: OpId) -> Result<ExpiredEntry> {
         catalog::complete_reclaim(&self.ctx, volume, op)
     }
 
+    /// Marks the items of the entry as released.
     fn mark_released(&self, volume: &VolumeId, op: OpId, items: &[u32]) -> Result<()> {
         catalog::mark_released(&self.ctx, volume, op, items)
     }
 
+    /// Finishes the release of the entry.
     fn finish_release(&self, volume: &VolumeId, op: OpId) -> Result<()> {
         catalog::finish_release(&self.ctx, volume, op)
     }

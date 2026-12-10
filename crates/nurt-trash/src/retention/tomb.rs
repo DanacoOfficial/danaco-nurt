@@ -157,6 +157,7 @@ pub(crate) fn prune(store: &dyn RetentionStore, volume: &AbsPath, keep: u32) -> 
     Ok(excess)
 }
 
+/// Parses the operation identifier from the name of the marker.
 fn parse_name(name: &str) -> Option<OpId> {
     let digits = name.strip_suffix(SUFFIX)?;
     if digits.len() < NUMBER_WIDTH || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -171,6 +172,7 @@ mod tests {
     use super::super::testing::{MemStore, entry, mount};
     use super::*;
 
+    /// Covers the case: tombstone file names are zero padded.
     #[test]
     fn tombstone_file_names_are_zero_padded() {
         assert_eq!(file_name(OpId(12)), "tomb/000000000012.json");
@@ -225,6 +227,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::TrashCorrupt);
     }
 
+    /// Covers the case: history keep removes the oldest tombstones.
     #[test]
     fn history_keep_removes_the_oldest_tombstones() {
         let store = MemStore::new();
@@ -245,6 +248,7 @@ mod tests {
         assert_eq!(prune(&store, &volume, 1000).unwrap(), 0);
     }
 
+    /// Covers the case: names of numbers above twelve digits round trip.
     #[test]
     fn names_of_numbers_above_twelve_digits_round_trip() {
         for op in [999_999_999_999, 1_000_000_000_000, u64::MAX] {
@@ -258,6 +262,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names with superfluous zeros or foreign characters are not tombstones.
     #[test]
     fn names_with_superfluous_zeros_or_foreign_characters_are_not_tombstones() {
         for name in [
@@ -300,6 +305,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: pruning keeps the newest tombstones at every boundary.
     #[test]
     fn pruning_keeps_the_newest_tombstones_at_every_boundary() {
         let volume = mount("/home");
@@ -326,6 +332,7 @@ mod tests {
         assert!(list(&store, &volume).unwrap().is_empty());
     }
 
+    /// Covers the case: writing a tombstone twice keeps one file.
     #[test]
     fn writing_a_tombstone_twice_keeps_one_file() {
         let store = MemStore::new();
@@ -337,6 +344,7 @@ mod tests {
         assert_eq!(read(&store, &volume, OpId(4)).unwrap(), Some(tombstone));
     }
 
+    /// Covers the case: tombstone keeps multibyte kind and the metrics of the entry.
     #[test]
     fn tombstone_keeps_multibyte_kind_and_the_metrics_of_the_entry() {
         let store = MemStore::new();

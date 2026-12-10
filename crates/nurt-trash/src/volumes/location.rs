@@ -158,6 +158,7 @@ fn refused(kind: FsErrorKind) -> bool {
     )
 }
 
+/// Returns whether the error kind means that the path is absent.
 fn is_absent(kind: FsErrorKind) -> bool {
     matches!(
         kind,
@@ -221,6 +222,7 @@ mod tests {
         assert_eq!(system_log_root(Os::Windows), None);
     }
 
+    /// Covers the case: the directory of the account is used only below an existing root.
     #[test]
     fn the_directory_of_the_account_is_used_only_below_an_existing_root() {
         let fs = TestFs::new();
@@ -237,6 +239,7 @@ mod tests {
         assert!(owned_dir(&fs, &abs("/var/lib/nurt.log/1000"), 1000).unwrap());
     }
 
+    /// Covers the case: a missing directory of the account is created when the root allows it.
     #[test]
     fn a_missing_directory_of_the_account_is_created_when_the_root_allows_it() {
         let fs = TestFs::new();

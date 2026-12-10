@@ -49,6 +49,7 @@ pub(super) fn target_raw(path: &TargetPath) -> Option<Bytes> {
     crate::conflict::raw_path(path)
 }
 
+/// Converts the target action into the change action.
 fn change_action(action: &TargetAction) -> ChangeAction {
     match action {
         TargetAction::Create | TargetAction::CreateTree => ChangeAction::Create,
@@ -393,6 +394,7 @@ pub(super) fn outcome_with_rows<'a>(
     result
 }
 
+/// Converts the skipped entry into a value.
 fn skipped(entry: &SkippedEntry) -> Value {
     let mut fields = Fields::new();
     fields.insert("op".to_owned(), number(entry.op.0));
@@ -547,10 +549,12 @@ mod tests {
 
     use super::*;
 
+    /// Builds the target path for the test from the text.
     fn path(text: &str) -> TargetPath {
         TargetPath::Fs(AbsPath::for_test(text))
     }
 
+    /// Builds the item detail for the target and the action.
     fn detail(target: &str, action: TargetAction) -> ItemDetail {
         ItemDetail {
             path: path(target),
@@ -583,6 +587,7 @@ mod tests {
         }
     }
 
+    /// Builds the in-memory file system for the tests.
     fn tree_fs() -> nurt_fs::mem::MemFs {
         let fs = nurt_fs::mem::MemFs::builder()
             .volume(nurt_fs::mem::VolumeSpec::posix(AbsPath::for_test("/")))
@@ -600,6 +605,7 @@ mod tests {
         fs
     }
 
+    /// Covers the case: restored tree reports its kind content and size.
     #[test]
     fn restored_tree_reports_its_kind_content_and_size() {
         let fs = tree_fs();
@@ -616,6 +622,7 @@ mod tests {
         assert_eq!(item.size_after, Some(Size::from_bytes(7)));
     }
 
+    /// Covers the case: restored directory without a file system is still marked as a directory.
     #[test]
     fn restored_directory_without_a_file_system_is_still_marked_as_a_directory() {
         let create = restored("/d/tree", TargetAction::Create, FileKind::Directory);
@@ -624,6 +631,7 @@ mod tests {
         assert_eq!(item.size_after, Some(Size::from_bytes(4096)));
     }
 
+    /// Covers the case: restored file has no directory notes.
     #[test]
     fn restored_file_has_no_directory_notes() {
         let fs = tree_fs();
@@ -631,6 +639,7 @@ mod tests {
         assert_eq!(change(&create, Some(&fs)).flags, None);
     }
 
+    /// Covers the case: tree count gives up when a directory is missing.
     #[test]
     fn tree_count_gives_up_when_a_directory_is_missing() {
         let fs = tree_fs();
@@ -642,6 +651,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reversals swap the states and reverse the actions.
     #[test]
     fn reversals_swap_the_states_and_reverse_the_actions() {
         let mut released = detail("/d/c.txt", TargetAction::Modify);
@@ -683,6 +693,7 @@ mod tests {
         assert_eq!(reversals(&details, Some(&only)).len(), 1);
     }
 
+    /// Covers the case: undo outcome lists sources skipped and forced entries.
     #[test]
     fn undo_outcome_lists_sources_skipped_and_forced_entries() {
         let result = UndoOutcome {
@@ -724,6 +735,7 @@ mod tests {
         assert_eq!(records[0].get("op"), Some(&Value::Int(9)));
     }
 
+    /// Covers the case: markers count entries and are absent for none.
     #[test]
     fn markers_count_entries_and_are_absent_for_none() {
         assert_eq!(marker(Irreversible::Purged, &[]), None);
@@ -733,6 +745,7 @@ mod tests {
 
     use nurt_contracts::log::{AfterState, BeforeState, TargetIndex};
 
+    /// Builds the target outcome for the target and the action.
     fn outcome_of(target: &str, action: TargetAction) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(0),
@@ -757,6 +770,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: numbers and counts saturate instead of wrapping.
     #[test]
     fn numbers_and_counts_saturate_instead_of_wrapping() {
         assert_eq!(number(0), Value::Int(0));
@@ -777,6 +791,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: restored items are reported with their actions sizes and hashes.
     #[test]
     #[allow(clippy::cognitive_complexity)] // one scenario with many checks
     fn restored_items_are_reported_with_their_actions_sizes_and_hashes() {
@@ -789,6 +804,7 @@ mod tests {
         assert_eq!(modified.to, None);
     }
 
+    /// Covers the case: restored items are reported with the paths of a creation a rename and a delete.
     #[test]
     fn restored_items_are_reported_with_the_paths_of_a_creation_a_rename_and_a_delete() {
         let created = change(&outcome_of("/d/ñüé", TargetAction::CreateTree), None);
@@ -830,6 +846,7 @@ mod tests {
         assert_eq!(removed.hash_after, None);
     }
 
+    /// Covers the case: reversing an entry reverses each action.
     #[test]
     fn reversing_an_entry_reverses_each_action() {
         let expected = [
@@ -857,6 +874,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: items already undone or not selected are not reversed.
     #[test]
     fn items_already_undone_or_not_selected_are_not_reversed() {
         let mut undone = detail("/d/a.txt", TargetAction::Modify);
@@ -877,6 +895,7 @@ mod tests {
         assert!(reversals(&empty, None).is_empty());
     }
 
+    /// Covers the case: effect outcomes carry changes and markers only when there are some.
     #[test]
     fn effect_outcomes_carry_changes_and_markers_only_when_there_are_some() {
         let bare = outcome(
@@ -899,6 +918,7 @@ mod tests {
         assert_eq!(full.irreversible.len(), 1);
     }
 
+    /// Covers the case: every kind of difference is named for the language.
     #[test]
     fn every_kind_of_difference_is_named_for_the_language() {
         let named = |kind: ConflictKind| {
@@ -934,6 +954,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: undoing an append truncates and undoing a truncate modifies.
     #[test]
     fn undoing_an_append_truncates_and_undoing_a_truncate_modifies() {
         assert_eq!(
@@ -948,6 +969,7 @@ mod tests {
         assert_eq!(reverse_action(&TargetAction::Delete), ChangeAction::Create);
     }
 
+    /// Covers the case: provider targets are shown as keys.
     #[test]
     fn provider_targets_are_shown_as_keys() {
         use nurt_contracts::fs::{ProviderKey, ProviderScheme};

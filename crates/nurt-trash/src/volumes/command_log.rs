@@ -120,6 +120,7 @@ fn move_file(fs: &dyn FsWrite, from: &AbsPath, to: &AbsPath) -> FsResult<()> {
     }
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(_) => Ok(true),
@@ -153,6 +154,7 @@ mod tests {
         format!("/home/user/{holder}/nurt.log{name}")
     }
 
+    /// Builds the test file system with a home volume.
     fn home() -> TestFs {
         let fs = TestFs::new();
         fs.add_volume(

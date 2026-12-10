@@ -122,6 +122,7 @@ fn items_of(store: &dyn LogStore, operation: &OperationRecord) -> Result<Vec<Ope
     Ok(details.items.iter().map(operation_item).collect())
 }
 
+/// Converts the item detail into an operation item.
 fn operation_item(detail: &ItemDetail) -> OperationItem {
     OperationItem {
         path: Path::from(display_path(&detail.path)),
@@ -135,6 +136,7 @@ fn operation_item(detail: &ItemDetail) -> OperationItem {
     }
 }
 
+/// Returns the name of the target action.
 fn action_name(action: &TargetAction) -> String {
     serde_json::to_value(action)
         .ok()
@@ -146,21 +148,25 @@ fn action_name(action: &TargetAction) -> String {
 pub(super) struct History;
 
 impl StageImpl for History {
+    /// Returns the descriptor of the history stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let parsed = parse(args)?;
         Ok(super::static_info(parsed.path.into_iter().collect()))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for History {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

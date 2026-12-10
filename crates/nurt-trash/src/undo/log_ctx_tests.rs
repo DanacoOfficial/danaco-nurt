@@ -49,10 +49,12 @@ const MOUNT: &str = "/a";
 /// Trash directory of the test volume.
 const LOG: &str = "/a/nurt.trash";
 
+/// Builds the absolute path for the test from the text.
 fn abs(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
 
+/// Builds the file system target path from the text.
 fn fs_path(text: &str) -> TargetPath {
     TargetPath::Fs(abs(text))
 }
@@ -116,6 +118,7 @@ impl World {
         Self { fs, ctx, registry }
     }
 
+    /// Returns the content of the file when it exists.
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         manifest::read_bytes(&*self.fs, &abs(path)).ok()
     }
@@ -145,6 +148,7 @@ impl World {
         manifest::read_manifest(&*self.fs, &entry.manifest().unwrap()).unwrap()
     }
 
+    /// Returns the mode of the file.
     fn mode(&self, path: &str) -> u32 {
         self.fs.metadata(&abs(path), Follow::NoFollow).unwrap().mode
     }
@@ -170,6 +174,7 @@ struct ReadCounter {
 }
 
 impl ReadCounter {
+    /// Returns how many times the path was read.
     fn reads_of(&self, path: &AbsPath) -> usize {
         self.reads
             .lock()
@@ -179,29 +184,35 @@ impl ReadCounter {
             .unwrap_or_default()
     }
 
+    /// Clears the record of the reads.
     fn reset(&self) {
         self.reads.lock().unwrap().clear();
     }
 }
 
 impl Fs for ReadCounter {
+    /// Returns the metadata of the path from the inner file system.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         self.inner.metadata(path, follow)
     }
 
+    /// Returns the extended metadata of the path from the inner file system.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         self.inner.extended_metadata(path, follow)
     }
 
+    /// Opens the file for reading and records the read.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         *self.reads.lock().unwrap().entry(path.clone()).or_default() += 1;
         self.inner.open_read(path)
     }
 
+    /// Opens the stream of the file for reading in the inner file system.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.inner.open_stream_read(path, stream)
     }
 
+    /// Returns the entries of the directory from the inner file system.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -209,40 +220,49 @@ impl Fs for ReadCounter {
         self.inner.read_dir(path)
     }
 
+    /// Returns the target of the link from the inner file system.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         self.inner.read_link(path)
     }
 
+    /// Returns the real path from the inner file system.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         self.inner.real_path(path)
     }
 
+    /// Returns the content hash of the file from the inner file system.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         self.inner.content_hash(path)
     }
 
+    /// Returns the information about the volume from the inner file system.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         self.inner.volume(path)
     }
 
+    /// Returns the space of the volume from the inner file system.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         self.inner.space(volume)
     }
 
+    /// Returns the key of the path from the inner file system.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.inner.path_key(path)
     }
 
+    /// Returns the holders of the path from the inner file system.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.inner.holders(path)
     }
 
+    /// Returns whether the directory is writable in the inner file system.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         self.inner.can_write_dir(dir)
     }
 }
 
 impl FsWrite for ReadCounter {
+    /// Creates a temporary file in the directory of the inner file system.
     fn create_temp_in(
         &self,
         scope: &TxScope,
@@ -252,14 +272,17 @@ impl FsWrite for ReadCounter {
         self.inner.create_temp_in(scope, dir, name_hint)
     }
 
+    /// Creates a new file in the inner file system.
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.inner.create_new(scope, path)
     }
 
+    /// Opens the file for writing in place in the inner file system.
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.inner.open_in_place(scope, path)
     }
 
+    /// Opens the stream of the file for writing in the inner file system.
     fn open_stream_write(
         &self,
         scope: &TxScope,
@@ -269,6 +292,7 @@ impl FsWrite for ReadCounter {
         self.inner.open_stream_write(scope, path, stream)
     }
 
+    /// Renames the path in the inner file system.
     fn rename(
         &self,
         scope: &TxScope,
@@ -279,10 +303,12 @@ impl FsWrite for ReadCounter {
         self.inner.rename(scope, from, to, mode)
     }
 
+    /// Exchanges the two paths in the inner file system.
     fn exchange(&self, scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         self.inner.exchange(scope, a, b)
     }
 
+    /// Replaces the target with the new file and keeps a backup in the inner file system.
     fn replace_with_backup(
         &self,
         scope: &TxScope,
@@ -294,26 +320,32 @@ impl FsWrite for ReadCounter {
             .replace_with_backup(scope, target, replacement, backup)
     }
 
+    /// Creates a hard link in the inner file system.
     fn hard_link(&self, scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         self.inner.hard_link(scope, existing, new)
     }
 
+    /// Clones the file in the inner file system.
     fn clone_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         self.inner.clone_file(scope, src, dst)
     }
 
+    /// Copies the file in the inner file system and returns the number of copied bytes.
     fn copy_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         self.inner.copy_file(scope, src, dst)
     }
 
+    /// Removes the file in the inner file system.
     fn remove_file(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.inner.remove_file(scope, path)
     }
 
+    /// Removes the directory in the inner file system.
     fn remove_dir(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.inner.remove_dir(scope, path)
     }
 
+    /// Removes the tree in the inner file system.
     fn remove_tree(
         &self,
         scope: &TxScope,
@@ -323,10 +355,12 @@ impl FsWrite for ReadCounter {
         self.inner.remove_tree(scope, path, parallelism)
     }
 
+    /// Creates the directory with the mode in the inner file system.
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         self.inner.create_dir(scope, path, mode)
     }
 
+    /// Creates the link to the target in the inner file system.
     fn create_link(
         &self,
         scope: &TxScope,
@@ -337,10 +371,12 @@ impl FsWrite for ReadCounter {
         self.inner.create_link(scope, target, link, kind)
     }
 
+    /// Changes the metadata of the path in the inner file system.
     fn set_meta(&self, scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         self.inner.set_meta(scope, path, change)
     }
 
+    /// Restores the metadata of the path in the inner file system.
     fn restore_meta(
         &self,
         scope: &TxScope,
@@ -350,18 +386,22 @@ impl FsWrite for ReadCounter {
         self.inner.restore_meta(scope, path, meta)
     }
 
+    /// Truncates the file to the length in the inner file system.
     fn truncate(&self, scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         self.inner.truncate(scope, path, length)
     }
 
+    /// Synchronizes the directory in the inner file system.
     fn sync_dir(&self, scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         self.inner.sync_dir(scope, dir)
     }
 
+    /// Locks the path exclusively in the inner file system.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         self.inner.lock_exclusive(path, timeout)
     }
 
+    /// Marks the path as hidden in the inner file system.
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         self.inner.mark_hidden(scope, path)
     }
@@ -397,6 +437,7 @@ fn manifest_reads_of_bulk_undo(count: usize) -> usize {
     counter.reads_of(&source)
 }
 
+/// Covers the case: bulk undo reads the source manifest a constant number of times.
 #[test]
 fn bulk_undo_reads_the_source_manifest_a_constant_number_of_times() {
     let small = manifest_reads_of_bulk_undo(SMALL_BULK);
@@ -428,10 +469,12 @@ fn link_operation(world: &World, existing: &str, link: &str) -> OpId {
     tx.commit().unwrap().op.unwrap()
 }
 
+/// Returns the metadata of the path in the world.
 fn meta(world: &World, path: &str) -> nurt_contracts::fs::FileMeta {
     world.fs.metadata(&abs(path), Follow::NoFollow).unwrap()
 }
 
+/// Covers the case: undo of a rename over a file restores both names and redo repeats it.
 #[test]
 fn undo_of_a_rename_over_a_file_restores_both_names_and_redo_repeats_it() {
     let world = World::new();
@@ -456,6 +499,7 @@ fn undo_of_a_rename_over_a_file_restores_both_names_and_redo_repeats_it() {
     assert_eq!(world.read("/a/dst").as_deref(), Some(&b"displaced"[..]));
 }
 
+/// Covers the case: undo of an entry that changes one file twice restores the oldest content once.
 #[test]
 fn undo_of_an_entry_that_changes_one_file_twice_restores_the_oldest_content_once() {
     let world = World::new();
@@ -474,6 +518,7 @@ fn undo_of_an_entry_that_changes_one_file_twice_restores_the_oldest_content_once
     assert_eq!(world.read("/a/f").as_deref(), Some(&b"old"[..]));
 }
 
+/// Covers the case: undo of an entry that writes and then removes a file restores the oldest content.
 #[test]
 fn undo_of_an_entry_that_writes_and_then_removes_a_file_restores_the_oldest_content() {
     let world = World::new();
@@ -517,6 +562,7 @@ fn undo_of_a_created_directory_is_refused_while_another_program_keeps_an_entry_i
     );
 }
 
+/// Covers the case: undo of a created directory removes it when it holds only what the operation created.
 #[test]
 fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_created() {
     let world = World::new();
@@ -529,6 +575,7 @@ fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_
     assert_eq!(world.state(op).state, EntryState::Undone);
 }
 
+/// Covers the case: undo of an entry that appends twice truncates to the oldest length.
 #[test]
 fn undo_of_an_entry_that_appends_twice_truncates_to_the_oldest_length() {
     let world = World::new();
@@ -543,6 +590,7 @@ fn undo_of_an_entry_that_appends_twice_truncates_to_the_oldest_length() {
     assert_eq!(world.state(op).state, EntryState::Undone);
 }
 
+/// Covers the case: undo of several entries that change one file restores the oldest content.
 #[test]
 fn undo_of_several_entries_that_change_one_file_restores_the_oldest_content() {
     let world = World::new();
@@ -623,6 +671,7 @@ fn redo_without_a_started_log_changes_nothing() {
     assert_eq!(world.state(undone.entry).state, EntryState::Committed);
 }
 
+/// Covers the case: undo of a rename over a file is one entry of two targets.
 #[test]
 fn undo_of_a_rename_over_a_file_is_one_entry_of_two_targets() {
     let world = World::new();
@@ -637,6 +686,7 @@ fn undo_of_a_rename_over_a_file_is_one_entry_of_two_targets() {
     assert_eq!(entry.items[0].index, entry.items[1].index);
 }
 
+/// Covers the case: redo of a removed hard link recreates a link to the same file.
 #[test]
 fn redo_of_a_removed_hard_link_recreates_a_link_to_the_same_file() {
     let world = World::new();
@@ -652,6 +702,7 @@ fn redo_of_a_removed_hard_link_recreates_a_link_to_the_same_file() {
     assert_eq!(world.read("/a/link").as_deref(), Some(&b"shared"[..]));
 }
 
+/// Builds the begin request for the command.
 fn begin(command: &str) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -664,6 +715,7 @@ fn begin(command: &str) -> BeginRequest {
     }
 }
 
+/// Builds the undo request for the selector.
 fn select(selector: UndoSelector) -> UndoRequest {
     UndoRequest {
         selector,
@@ -673,6 +725,7 @@ fn select(selector: UndoSelector) -> UndoRequest {
     }
 }
 
+/// Builds the redo request for the latest undo.
 fn redo_latest() -> RedoRequest {
     RedoRequest {
         undo_entry: None,
@@ -681,6 +734,7 @@ fn redo_latest() -> RedoRequest {
     }
 }
 
+/// Returns the key of the registry provider.
 fn registry_key() -> ProviderKey {
     ProviderKey {
         scheme: ProviderScheme("registry".to_owned()),
@@ -922,6 +976,7 @@ fn undo_on_the_log_store_restores_a_tree_metadata_and_a_value() {
     );
 }
 
+/// Builds the extended attribute with the name and the value.
 fn xattr(name: &str, value: &[u8]) -> nurt_contracts::fs::Xattr {
     nurt_contracts::fs::Xattr {
         name: name.into(),
@@ -929,6 +984,7 @@ fn xattr(name: &str, value: &[u8]) -> nurt_contracts::fs::Xattr {
     }
 }
 
+/// Returns the extended attributes of the path in the world.
 fn xattrs_of(world: &World, path: &str) -> Vec<nurt_contracts::fs::Xattr> {
     world
         .fs
@@ -937,6 +993,7 @@ fn xattrs_of(world: &World, path: &str) -> Vec<nurt_contracts::fs::Xattr> {
         .xattrs
 }
 
+/// Covers the case: undo of a removed directory restores its time and attributes.
 #[test]
 fn undo_of_a_removed_directory_restores_its_time_and_attributes() {
     let world = World::new();
@@ -961,6 +1018,7 @@ fn undo_of_a_removed_directory_restores_its_time_and_attributes() {
     assert_eq!(restored.xattrs, wanted.set_xattrs);
 }
 
+/// Covers the case: undo of an attribute change restores the extended attributes.
 #[test]
 fn undo_of_an_attribute_change_restores_the_extended_attributes() {
     let world = World::new();
@@ -984,6 +1042,7 @@ fn undo_of_an_attribute_change_restores_the_extended_attributes() {
     undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
     assert_eq!(xattrs_of(&world, "/a/m"), before.set_xattrs);
 }
+/// Builds the provider operation that sets the value.
 fn provider_set(value: &str) -> FileOp {
     FileOp {
         target: TargetSpec {
@@ -996,6 +1055,7 @@ fn provider_set(value: &str) -> FileOp {
     }
 }
 
+/// Covers the case: undo of a provider change is a restore of the kept snapshot.
 #[test]
 fn undo_of_a_provider_change_is_a_restore_of_the_kept_snapshot() {
     let world = World::new();
@@ -1016,6 +1076,7 @@ fn undo_of_a_provider_change_is_a_restore_of_the_kept_snapshot() {
     );
 }
 
+/// Covers the case: undo of a created provider target restores its absence through the provider.
 #[test]
 fn undo_of_a_created_provider_target_restores_its_absence_through_the_provider() {
     let world = World::new();
@@ -1056,6 +1117,7 @@ fn undo_rollback_on_the_log_store_records_the_failed_check() {
     );
 }
 
+/// Covers the case: rollback after the commit marks the source whatever the reason.
 #[test]
 fn rollback_after_the_commit_marks_the_source_whatever_the_reason() {
     for reason in [
@@ -1140,6 +1202,7 @@ fn history_on_the_log_store_lists_tombstones_as_expired() {
     assert_eq!(error.code, ErrorCode::TrashExpired);
 }
 
+/// Covers the case: history lists the tombstones of the account and of no account only.
 #[test]
 fn history_lists_the_tombstones_of_the_account_and_of_no_account_only() {
     let world = World::new();
@@ -1221,6 +1284,7 @@ fn age(world: &World, path: &str, mode: u32) {
     world.fs.set_meta(&scope, &abs(path), &change).unwrap();
 }
 
+/// Covers the case: overwrite keeps the mode and dates the new content while undo restores the old time.
 #[test]
 fn overwrite_keeps_the_mode_and_dates_the_new_content_while_undo_restores_the_old_time() {
     let world = World::new();
@@ -1238,6 +1302,7 @@ fn overwrite_keeps_the_mode_and_dates_the_new_content_while_undo_restores_the_ol
     assert_eq!(restored.modified_ns, OLD_MTIME_NS);
 }
 
+/// Covers the case: undo of a removed file restores its mode and time and redo finds no conflict.
 #[test]
 fn undo_of_a_removed_file_restores_its_mode_and_time_and_redo_finds_no_conflict() {
     let world = World::new();
@@ -1254,6 +1319,7 @@ fn undo_of_a_removed_file_restores_its_mode_and_time_and_redo_finds_no_conflict(
     assert_eq!(world.read("/a/secret"), None);
 }
 
+/// Covers the case: undo of an append restores the previous modification time.
 #[test]
 fn undo_of_an_append_restores_the_previous_modification_time() {
     let world = World::new();

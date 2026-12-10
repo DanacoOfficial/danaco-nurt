@@ -71,6 +71,7 @@ fn session_file(session: &SessionId) -> String {
     format!("{SESSION_DIR}/{}{SESSION_SUFFIX}", hex::encode(digest))
 }
 
+/// Reads the session file with the name when it exists.
 fn read_session(store: &dyn RetentionStore, name: &str) -> Result<Option<SessionFile>> {
     let Some(content) = store.read_file(Area::State, name)? else {
         return Ok(None);
@@ -78,6 +79,7 @@ fn read_session(store: &dyn RetentionStore, name: &str) -> Result<Option<Session
     Ok(serde_json::from_slice(&content).ok())
 }
 
+/// Writes the session file.
 fn write_session(store: &dyn RetentionStore, file: &SessionFile) -> Result<()> {
     let content = serde_json::to_vec(file).map_err(|error| {
         Error::new(
@@ -252,6 +254,7 @@ fn apply_scope(
     }
 }
 
+/// Applies the limits of the session to the snapshot.
 fn apply_session(
     store: &dyn RetentionStore,
     snapshot: &mut Snapshot,
@@ -279,6 +282,7 @@ fn apply_session(
     write_session(store, &file)
 }
 
+/// Applies the limits of the user to the snapshot.
 fn apply_user(
     store: &dyn RetentionStore,
     snapshot: &mut Snapshot,
@@ -336,6 +340,7 @@ fn edit_user_config(
     Ok(document.to_string())
 }
 
+/// Returns the child table with the key of the parent table.
 fn child_table<'t>(parent: &'t mut dyn TableLike, key: &str) -> Result<&'t mut dyn TableLike> {
     parent
         .entry(key)
@@ -421,6 +426,7 @@ fn with_user_values(
     Ok(layers)
 }
 
+/// Returns the effective limits of the selected volumes.
 fn effective_of(
     selected: &[VolumeFacts],
     limits: &std::collections::BTreeMap<AbsPath, EffectiveRetention>,
@@ -436,6 +442,7 @@ fn effective_of(
         .collect()
 }
 
+/// Returns the bytes that the entries of the operations hold.
 fn bytes_of(entries: &[EntryFacts], ops: &[OpId]) -> u64 {
     entries
         .iter()
@@ -621,6 +628,7 @@ pub(crate) fn limits(ctx: &LogCtx, request: &LimitsRequest) -> Result<LimitsOutc
     limits_store(&CtxStore(ctx), request)
 }
 
+/// Converts the number into a 64-bit number, saturating at the maximum.
 fn count(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
@@ -635,6 +643,7 @@ fn bytes_where(parts: &[&EntryFacts], select: impl Fn(&EntryFacts) -> bool) -> u
         .sum()
 }
 
+/// Returns the bytes that the parts hold.
 fn held(parts: &[&EntryFacts], bytes: impl Fn(&EntryFacts) -> u64) -> u64 {
     parts
         .iter()
@@ -665,10 +674,12 @@ mod tests {
         store
     }
 
+    /// Returns the limits scope of the session with the name.
     fn session(name: &str) -> LimitsScope {
         LimitsScope::Session(SessionId(name.to_owned()))
     }
 
+    /// Builds the limits request that sets the step limit.
     fn steps(count: u32, scope: LimitsScope, preview: bool) -> LimitsRequest {
         LimitsRequest {
             steps: Some(StepLimit::Limited(count)),
@@ -680,6 +691,7 @@ mod tests {
         }
     }
 
+    /// Builds the limits request that only reports the limits.
     fn report_only(volume: Option<AbsPath>) -> LimitsRequest {
         LimitsRequest {
             steps: None,
@@ -691,10 +703,12 @@ mod tests {
         }
     }
 
+    /// Returns the numbers of the operations.
     fn ops(list: &[OpId]) -> Vec<u64> {
         list.iter().map(|op| op.0).collect()
     }
 
+    /// Returns the effective step limit of the store.
     fn effective_steps(store: &MemStore) -> StepLimit {
         limits_store(store, &report_only(None)).unwrap().effective[0]
             .limits
@@ -732,11 +746,13 @@ mod tests {
         store
     }
 
+    /// Returns the counts of the entries that the status request lists.
     fn counted(store: &MemStore, request: &StatusRequest) -> (u64, u64) {
         let state = status_store(store, request).unwrap().remove(0);
         (state.entries_available, state.bytes_held)
     }
 
+    /// Covers the case: the status counts the entries of the account by default.
     #[test]
     fn the_status_counts_the_entries_of_the_account_by_default() {
         let store = shared_store();
@@ -749,6 +765,7 @@ mod tests {
         assert_eq!(state.entries_total, 3);
     }
 
+    /// Covers the case: the status of all accounts counts every entry.
     #[test]
     fn the_status_of_all_accounts_counts_every_entry() {
         let store = shared_store();
@@ -770,6 +787,7 @@ mod tests {
         assert_eq!(counted(&store, &request), (1, MIB));
     }
 
+    /// Covers the case: the report of limits names only the entries of the account.
     #[test]
     fn the_report_of_limits_names_only_the_entries_of_the_account() {
         let store = shared_store_with(false);
@@ -785,6 +803,7 @@ mod tests {
         assert_eq!(ops(&outcome.expiring), vec![1, 3]);
     }
 
+    /// Covers the case: lowering the step limit expires entries at once.
     #[test]
     fn lowering_the_step_limit_expires_entries_at_once() {
         let store = store();
@@ -808,6 +827,7 @@ mod tests {
         assert_eq!(tombstone.reason, ExpiryReason::Ops);
     }
 
+    /// Covers the case: raising a limit does not restore expired entries.
     #[test]
     fn raising_a_limit_does_not_restore_expired_entries() {
         let store = store();
@@ -819,6 +839,7 @@ mod tests {
         assert_eq!(effective_steps(&store), StepLimit::Limited(30));
     }
 
+    /// Covers the case: preview reports the effect without changing anything.
     #[test]
     fn preview_reports_the_effect_without_changing_anything() {
         let store = store();
@@ -832,6 +853,7 @@ mod tests {
         assert_eq!(effective_steps(&store), StepLimit::Limited(30));
     }
 
+    /// Covers the case: report without values shows the volume of a path.
     #[test]
     fn report_without_values_shows_the_volume_of_a_path() {
         let store = store();
@@ -850,6 +872,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: values out of range change nothing.
     #[test]
     fn values_out_of_range_change_nothing() {
         let store = store();
@@ -865,6 +888,7 @@ mod tests {
         assert_eq!(store.live("/home").len(), 5);
     }
 
+    /// Covers the case: volume limit applies to that volume only.
     #[test]
     fn volume_limit_applies_to_that_volume_only() {
         let store = store();
@@ -879,6 +903,7 @@ mod tests {
         assert_eq!(effective_steps(&store), StepLimit::Limited(30));
     }
 
+    /// Covers the case: session limits expire without calls.
     #[test]
     fn session_limits_expire_without_calls() {
         let store = store();
@@ -899,6 +924,7 @@ mod tests {
         assert!(store.list_dir(Area::State, SESSION_DIR).unwrap().is_empty());
     }
 
+    /// Covers the case: ended session removes its limits.
     #[test]
     fn ended_session_removes_its_limits() {
         let store = store();
@@ -909,6 +935,7 @@ mod tests {
         assert!(store.list_dir(Area::State, SESSION_DIR).unwrap().is_empty());
     }
 
+    /// Covers the case: most recent session change wins.
     #[test]
     fn most_recent_session_change_wins() {
         let store = store();
@@ -922,6 +949,7 @@ mod tests {
         assert_eq!(effective_steps(&store), StepLimit::Limited(25));
     }
 
+    /// Covers the case: unreadable session file is removed.
     #[test]
     fn unreadable_session_file_is_removed() {
         let store = store();
@@ -969,6 +997,7 @@ mod tests {
         assert_eq!(mark.kind, StepKind::NotCounted);
     }
 
+    /// Covers the case: user scope preview writes nothing.
     #[test]
     fn user_scope_preview_writes_nothing() {
         let store = store();
@@ -1074,6 +1103,7 @@ mod tests {
         assert_eq!(store.live("/home"), [1, 2, 3]);
     }
 
+    /// Covers the case: status keeps the entries being released out of the held bytes.
     #[test]
     fn status_keeps_the_entries_being_released_out_of_the_held_bytes() {
         let store = store();
@@ -1163,6 +1193,7 @@ mod tests {
         assert_eq!(keys, ["applied", "effective", "expiring", "expiring_bytes"]);
     }
 
+    /// Covers the case: session limit files are named by a digest of the identifier.
     #[test]
     fn session_limit_files_are_named_by_a_digest_of_the_identifier() {
         let mut names = BTreeSet::new();
@@ -1178,6 +1209,7 @@ mod tests {
         assert_eq!(names.len(), 5);
     }
 
+    /// Covers the case: the latest change wins and equal times are ordered by session.
     #[test]
     fn the_latest_change_wins_and_equal_times_are_ordered_by_session() {
         let content = |session: &str, steps: u32, changed: u64| {
@@ -1194,6 +1226,7 @@ mod tests {
         assert_eq!(newer.all.steps, Some(StepLimit::Limited(5)));
     }
 
+    /// Covers the case: unreadable or empty session contents set no limits.
     #[test]
     fn unreadable_or_empty_session_contents_set_no_limits() {
         assert!(sessions_from_contents(&[]).is_none());
@@ -1276,6 +1309,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Config);
     }
 
+    /// Covers the case: step limits are accepted from one to one hundred thousand.
     #[test]
     fn step_limits_are_accepted_from_one_to_one_hundred_thousand() {
         for count in [1, 100_000] {
@@ -1291,6 +1325,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: limits for an unknown volume are refused without storing anything.
     #[test]
     fn limits_for_an_unknown_volume_are_refused_without_storing_anything() {
         let store = store();
@@ -1301,6 +1336,7 @@ mod tests {
         assert!(store.list_dir(Area::State, SESSION_DIR).unwrap().is_empty());
     }
 
+    /// Returns the expiry configuration resolved from the store.
     fn expiry_config(store: &MemStore) -> Resolved {
         super::super::expiry::resolve_config(store).unwrap()
     }

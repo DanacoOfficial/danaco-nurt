@@ -41,6 +41,7 @@ use crate::store::test_support::Fixture;
 use crate::tx::begin;
 use crate::undo::undo;
 
+/// Builds the bound document of the test program.
 fn program() -> BoundDocument {
     BoundDocument::new(
         "cat-1",
@@ -51,6 +52,7 @@ fn program() -> BoundDocument {
     )
 }
 
+/// Builds the begin request for the command.
 fn request(command: &str) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -63,6 +65,7 @@ fn request(command: &str) -> BeginRequest {
     }
 }
 
+/// Builds the target specification for the path and the action.
 fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
@@ -122,6 +125,7 @@ fn refuse(fixture: &Fixture, place: &str) {
     );
 }
 
+/// Makes the fixture refuse every rescue place.
 fn refuse_every_place(fixture: &Fixture) {
     for place in ["vol-a", "vol-a/state", "vol-b"] {
         refuse(fixture, place);
@@ -144,6 +148,7 @@ fn relocated(handle: &OpHandle) -> (RescueSite, Option<String>, Option<String>) 
     (*site, location.clone(), content_hex.clone())
 }
 
+/// Returns the alert text of the first irreversible entry of the operation.
 fn alert(handle: &OpHandle) -> &str {
     handle.irreversible[0].detail.as_deref().unwrap()
 }
@@ -620,6 +625,7 @@ fn free_volume_a(fixture: &Fixture) {
     fixture.fs.clear_faults();
 }
 
+/// Covers the case: a truncation on a full volume runs in place and the cascade keeps the content.
 #[test]
 fn a_truncation_on_a_full_volume_runs_in_place_and_the_cascade_keeps_the_content() {
     let fixture = Fixture::new();
@@ -641,6 +647,7 @@ fn a_truncation_on_a_full_volume_runs_in_place_and_the_cascade_keeps_the_content
     assert_eq!(fixture.read(&file), b"previous content");
 }
 
+/// Covers the case: an overwrite with shorter content on a full volume runs in place.
 #[test]
 fn an_overwrite_with_shorter_content_on_a_full_volume_runs_in_place() {
     let fixture = Fixture::new();
@@ -698,6 +705,7 @@ fn a_write_at_an_offset_and_a_copy_that_fit_run_in_place_on_a_full_volume() {
     assert_eq!(handle.targets[0].irreversible, None);
 }
 
+/// Covers the case: an in place write that stops half way is rolled back into the same file.
 #[cfg(unix)]
 #[test]
 fn an_in_place_write_that_stops_half_way_is_rolled_back_into_the_same_file() {
@@ -726,6 +734,7 @@ fn an_in_place_write_that_stops_half_way_is_rolled_back_into_the_same_file() {
     assert_eq!(std::fs::metadata(file.as_path()).unwrap().ino(), inode);
 }
 
+/// Covers the case: a write that makes the file larger on a full volume fails with no space and changes nothing.
 #[test]
 fn a_write_that_makes_the_file_larger_on_a_full_volume_fails_with_no_space_and_changes_nothing() {
     let fixture = Fixture::new();
@@ -902,6 +911,7 @@ fn assert_kept_at(ctx: &LogCtx, fixture: &Fixture, handle: &OpHandle, site: Resc
     }
 }
 
+/// Covers the case: every path of the cascade keeps every kind of change running.
 #[test]
 fn every_path_of_the_cascade_keeps_every_kind_of_change_running() {
     let large = usize::try_from(RESULT_INLINE_MAX).unwrap() + 1;

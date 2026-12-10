@@ -439,12 +439,14 @@ mod tests {
         })
     }
 
+    /// Adds the digest to the manifest.
     fn with_digest(mut manifest: Value) -> Value {
         let digest = manifest_sha256(&manifest).unwrap();
         manifest["integrity"]["manifest_sha256"] = json!(digest.to_string());
         manifest
     }
 
+    /// Builds the content hash filled with the byte.
     fn hash(byte: u8) -> ContentHash {
         ContentHash([byte; 32])
     }
@@ -457,6 +459,7 @@ mod tests {
         r#""v":1}"#
     );
 
+    /// Covers the case: digest matches fixed vector.
     #[test]
     fn digest_matches_fixed_vector() {
         let expected = ContentHash(Sha256::digest(SAMPLE_CANONICAL.as_bytes()).into());
@@ -468,6 +471,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: digest ignores recorded digest.
     #[test]
     fn digest_ignores_recorded_digest() {
         let plain = sample_manifest();
@@ -478,6 +482,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: digest covers chain and low digits of large integers.
     #[test]
     fn digest_covers_chain_and_low_digits_of_large_integers() {
         let base = manifest_sha256(&sample_manifest()).unwrap();
@@ -492,6 +497,7 @@ mod tests {
         assert_ne!(manifest_sha256(&negative).unwrap(), base);
     }
 
+    /// Covers the case: digest does not depend on member order or whitespace.
     #[test]
     fn digest_does_not_depend_on_member_order_or_whitespace() {
         let text = r#"{ "op": 18, "v": 1,
@@ -505,6 +511,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: intact manifest verifies.
     #[test]
     fn intact_manifest_verifies() {
         let bytes = serde_json::to_vec(&with_digest(sample_manifest())).unwrap();
@@ -516,6 +523,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: changed member is a mismatch.
     #[test]
     fn changed_member_is_a_mismatch() {
         let mut manifest = with_digest(sample_manifest());
@@ -526,6 +534,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: defects are classified.
     #[test]
     fn defects_are_classified() {
         let cases: [(&[u8], ManifestDefect); 6] = [
@@ -551,6 +560,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: deep nesting is rejected without overflow.
     #[test]
     fn deep_nesting_is_rejected_without_overflow() {
         let depth = 100_000;
@@ -562,6 +572,7 @@ mod tests {
         );
     }
 
+    /// Builds the chain entry for the operation, the digest and the link.
     fn row(op: u64, digest: u8, link: RecordedLink) -> ChainEntry {
         ChainEntry {
             op: OpId(op),
@@ -570,6 +581,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: linear chain verifies.
     #[test]
     fn linear_chain_verifies() {
         let rows = [
@@ -588,6 +600,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing link or trimmed predecessor is unverifiable.
     #[test]
     fn missing_link_or_trimmed_predecessor_is_unverifiable() {
         let rows = [
@@ -607,6 +620,7 @@ mod tests {
         assert!(report.is_unbroken());
     }
 
+    /// Covers the case: reappended row after crash is a fork.
     #[test]
     fn reappended_row_after_crash_is_a_fork() {
         // Entry 2 committed with link to 1, crashed before its index row was
@@ -637,6 +651,7 @@ mod tests {
         assert!(report.is_unbroken());
     }
 
+    /// Covers the case: unknown or forward link and late first are broken.
     #[test]
     fn unknown_or_forward_link_and_late_first_are_broken() {
         let rows = [
@@ -658,6 +673,7 @@ mod tests {
         assert!(!report.is_unbroken());
     }
 
+    /// Covers the case: integers are widened only beyond two to the fifty third.
     #[test]
     fn integers_are_widened_only_beyond_two_to_the_fifty_third() {
         let mut value = json!({
@@ -684,6 +700,7 @@ mod tests {
         assert_eq!(value["j"], json!(true));
     }
 
+    /// Covers the case: the digest distinguishes neighbouring large integers in nested members.
     #[test]
     fn the_digest_distinguishes_neighbouring_large_integers_in_nested_members() {
         let with = |low: u64| {
@@ -697,6 +714,7 @@ mod tests {
         assert_ne!(first, manifest_sha256(&with(2)).unwrap());
     }
 
+    /// Covers the case: manifest problems have stable names.
     #[test]
     fn manifest_problems_have_stable_names() {
         assert_eq!(ManifestStatus::Intact(hash(1)).problem(), None);
@@ -715,6 +733,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an empty index has an unbroken chain and a self link is broken.
     #[test]
     fn an_empty_index_has_an_unbroken_chain_and_a_self_link_is_broken() {
         let empty = verify_chain(&[]);
@@ -729,6 +748,7 @@ mod tests {
         assert!(!report.is_unbroken());
     }
 
+    /// Covers the case: rows with the same digest resolve a link to the first of them.
     #[test]
     fn rows_with_the_same_digest_resolve_a_link_to_the_first_of_them() {
         let rows = [
@@ -751,6 +771,7 @@ mod tests {
         assert_eq!(report.forks[0].successors, [OpId(2), OpId(3)]);
     }
 
+    /// Checks the files of the entry and returns the result.
     fn entry_files(state: &[u8], manifest_bytes: &[u8], items: &[u8]) -> EntryCheck {
         use nurt_contracts::fs::AbsPath;
         use nurt_fs::mem::{MemFs, VolumeSpec};
@@ -767,6 +788,7 @@ mod tests {
         check_entry(&fs, &entry).unwrap()
     }
 
+    /// Covers the case: intact entry passes and damaged files are reported.
     #[test]
     fn intact_entry_passes_and_damaged_files_are_reported() {
         let manifest_bytes = serde_json::to_vec(&with_digest(sample_manifest())).unwrap();
@@ -786,6 +808,7 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]
 
+        /// Covers the case: entry check never panics on arbitrary files.
         #[test]
         fn entry_check_never_panics_on_arbitrary_files(
             state in proptest::collection::vec(any::<u8>(), 0..64),
@@ -798,16 +821,19 @@ mod tests {
     }
 
     proptest! {
+        /// Covers the case: manifest verification never panics.
         #[test]
         fn manifest_verification_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
             let _ = verify_manifest(&bytes);
         }
 
+        /// Covers the case: json shaped input never panics.
         #[test]
         fn json_shaped_input_never_panics(text in r#"[\[\]{}",:0-9a-z\-\. ]{0,256}"#) {
             prop_assert_eq!(verify_manifest(text.as_bytes()), verify_manifest(text.as_bytes()));
         }
 
+        /// Covers the case: chain verification never panics.
         #[test]
         fn chain_verification_never_panics(
             rows in proptest::collection::vec((0_u64..8, 0_u8..6, 0_u8..8), 0..24)

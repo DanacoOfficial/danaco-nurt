@@ -280,6 +280,7 @@ pub(super) fn load(
 mod tests {
     use super::*;
 
+    /// Covers the case: counts added and removed lines and builds one hunk.
     #[test]
     fn counts_added_and_removed_lines_and_builds_one_hunk() {
         let (added, removed, hunks) = compare(
@@ -298,6 +299,7 @@ mod tests {
         assert_eq!(hunks[0].id.as_deref(), Some("/home/user/a.txt#1"));
     }
 
+    /// Covers the case: marks a missing line feed and empty sides.
     #[test]
     fn marks_a_missing_line_feed_and_empty_sides() {
         let (added, removed, hunks) =
@@ -312,6 +314,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: binary content has no text.
     #[test]
     fn binary_content_has_no_text() {
         assert!(as_text(b"a\0b").is_none());
@@ -322,6 +325,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a pattern without a separator matches names at any depth.
     #[test]
     fn a_pattern_without_a_separator_matches_names_at_any_depth() {
         let rust = matcher("*.rs").unwrap();

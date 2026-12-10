@@ -260,14 +260,17 @@ struct Target {
 }
 
 impl Target {
+    /// Returns the index of the target.
     fn index(&self) -> TargetIndex {
         self.record.index
     }
 
+    /// Returns the preserve mode of the target.
     fn mode(&self) -> PreserveMode {
         self.record.before.store
     }
 
+    /// Degrades the preservation of the target for the reason.
     fn degrade(&mut self, reason: Irreversible) {
         self.adopted = false;
         self.record.before.store = PreserveMode::None;
@@ -278,6 +281,7 @@ impl Target {
         self.record.bytes_held = 0;
     }
 
+    /// Returns the file system path of the target.
     fn fs_path(&self) -> Result<&AbsPath> {
         self.path
             .as_ref()
@@ -399,21 +403,25 @@ struct Unsynced {
 }
 
 impl Unsynced {
+    /// Adds the file to the list.
     fn file(&mut self, path: AbsPath) {
         self.files.push(path);
     }
 
+    /// Adds the directory to the list when it is not known yet.
     fn dir(&mut self, path: AbsPath) {
         if self.known_dirs.insert(path.clone()) {
             self.dirs.push(path);
         }
     }
 
+    /// Returns whether no file and no directory is listed.
     fn is_empty(&self) -> bool {
         self.files.is_empty() && self.dirs.is_empty()
     }
 }
 
+/// Builds the error that reports a violation of the protocol.
 fn misuse(problem: &str) -> Error {
     Error::new(
         ErrorCode::StageFailed,
@@ -429,6 +437,7 @@ fn log_kept_nothing(index: TargetIndex, error: FsError) -> Error {
         .with_problem("the trash could not keep the previous content; nothing was removed")
 }
 
+/// Builds the error that reports that the transaction was rolled back.
 fn rolled_back() -> Error {
     Error::new(
         ErrorCode::RolledBack,
@@ -436,6 +445,7 @@ fn rolled_back() -> Error {
     )
 }
 
+/// Builds the error that reports that the transaction stopped at an injected crash.
 fn halted() -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -444,6 +454,7 @@ fn halted() -> Error {
     .with_problem("injected_crash")
 }
 
+/// Builds the error that reports that the path changed after it was observed.
 fn stale(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Stale,
@@ -452,6 +463,7 @@ fn stale(path: &AbsPath) -> Error {
     .with_detail("path", serde_json::Value::from(path.to_string()))
 }
 
+/// Builds the error of the target from the file system error.
 fn target_error(index: TargetIndex, error: FsError) -> Error {
     Error::from(error).with_detail("target", serde_json::Value::from(index.0))
 }
@@ -496,6 +508,7 @@ fn overwrite_in_place(
     handle: &mut dyn WriteHandle,
     content: &Content,
 ) -> FsResult<()> {
+    /// Moves the position of the handle to the offset.
     fn seek(handle: &mut dyn WriteHandle, offset: u64) -> FsResult<()> {
         handle
             .seek(SeekFrom::Start(offset))
@@ -537,6 +550,7 @@ fn alert_text(
     }
 }
 
+/// Returns the text of the target path for the record.
 fn record_path(path: &TargetPath) -> String {
     match path {
         TargetPath::Fs(path) => path.to_string(),
@@ -551,6 +565,7 @@ fn record_path(path: &TargetPath) -> String {
     }
 }
 
+/// Returns the content hash of the syntax tree without its volatile parts.
 fn ast_hash(ast: &serde_json::Value) -> ContentHash {
     let stripped = nurt_contracts::ast::strip_for_hash(ast);
     let canonical = serde_json_canonicalizer::to_vec(&stripped).unwrap_or_default();
@@ -572,6 +587,7 @@ fn plain_meta(meta: &ExtendedMeta) -> bool {
             .is_none_or(|flags| flags & !KERNEL_FILE_FLAGS == 0)
 }
 
+/// Returns whether the action writes content.
 fn writes_content(action: &TargetAction) -> bool {
     matches!(
         action,
@@ -583,6 +599,7 @@ fn writes_content(action: &TargetAction) -> bool {
     )
 }
 
+/// Returns whether the action requires the target to exist.
 fn must_exist(action: &TargetAction) -> bool {
     matches!(
         action,
@@ -594,6 +611,7 @@ fn must_exist(action: &TargetAction) -> bool {
     )
 }
 
+/// Returns whether the action requires the target to be absent.
 fn must_be_absent(action: &TargetAction) -> bool {
     matches!(
         action,
@@ -620,6 +638,7 @@ fn provider_accepts(action: &TargetAction, mutation: &Mutation) -> bool {
     }
 }
 
+/// Returns whether the action accepts the mutation.
 fn accepts(action: &TargetAction, mutation: &Mutation, provider: bool) -> bool {
     if provider {
         return provider_accepts(action, mutation);
@@ -716,6 +735,7 @@ impl<'a> Tx<'a> {
         }
     }
 
+    /// Returns the scope of the operation.
     fn scope(&self) -> TxScope {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Operation)
     }
@@ -725,6 +745,7 @@ impl<'a> Tx<'a> {
         store::scope(self.op.unwrap_or(OpId(0)), ScopePurpose::Maintenance)
     }
 
+    /// Returns an error when the transaction can no longer be used.
     fn usable(&self) -> Result<()> {
         match self.phase {
             Phase::Open | Phase::Applying => Ok(()),
@@ -733,11 +754,13 @@ impl<'a> Tx<'a> {
         }
     }
 
+    /// Halts the transaction and returns the error that reports it.
     fn halt(&mut self) -> Error {
         self.phase = Phase::Halted;
         halted()
     }
 
+    /// Marks the transaction as failed and returns the error.
     fn fail(&mut self, error: Error) -> Error {
         if self.phase == Phase::Halted {
             return error;
@@ -1170,6 +1193,7 @@ impl<'a> Tx<'a> {
         }
     }
 
+    /// Returns the expiry settings of the volume.
     fn expires(&self, volume: &VolumeInfo) -> Expires {
         let limits = self.ctx.limits.effective(volume);
         let after_seconds = match limits.max_age.value {
@@ -1272,6 +1296,7 @@ impl<'a> Tx<'a> {
         Ok(())
     }
 
+    /// Marks the range of the part as broken.
     fn break_part(&mut self, part: usize, range: std::ops::Range<usize>) {
         if let Some(entry) = self.parts.get_mut(part) {
             entry.broken = true;
@@ -1302,6 +1327,7 @@ impl<'a> Tx<'a> {
         }
     }
 
+    /// Checks that the target matches its expectation.
     fn check_expect(&self, target: &Target) -> Result<()> {
         let Some(path) = &target.path else {
             return Ok(());
@@ -1408,6 +1434,7 @@ fn lost_number_race(error: &FsError) -> bool {
         || (error.kind == FsErrorKind::InUse && error.op == "lock_exclusive")
 }
 
+/// Builds the error that reports the targets that failed to roll back.
 fn rollback_failed(failed: &[TargetPath], cause: Error) -> Error {
     let paths: Vec<String> = failed.iter().map(record_path).collect();
     Error::new(
@@ -1581,22 +1608,27 @@ fn absent_target(index: TargetIndex, path: &AbsPath) -> Target {
 }
 
 impl MutationTx for Tx<'_> {
+    /// Returns the operation identifier.
     fn op(&self) -> Option<OpId> {
         self.op
     }
 
+    /// Allows the incremental application of the mutations.
     fn allow_incremental(&mut self) {
         self.incremental = true;
     }
 
+    /// Records a savepoint at the current number of targets.
     fn savepoint(&mut self) {
         self.savepoints.push(self.targets.len());
     }
 
+    /// Releases the last savepoint.
     fn release_savepoint(&mut self) {
         self.savepoints.pop();
     }
 
+    /// Rolls back to the last savepoint.
     fn rollback_to_savepoint(&mut self) -> Result<()> {
         let Some(mark) = self.savepoints.pop() else {
             return Ok(());
@@ -1614,6 +1646,7 @@ impl MutationTx for Tx<'_> {
         }
     }
 
+    /// Preserves the content of the targets.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         self.usable()?;
         if self.phase == Phase::Applying && !self.incremental {
@@ -1627,6 +1660,7 @@ impl MutationTx for Tx<'_> {
         }
     }
 
+    /// Stages the write of the target and returns its handle.
     fn stage(&mut self, target: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         self.usable()?;
         match self.do_stage(target) {
@@ -1635,6 +1669,7 @@ impl MutationTx for Tx<'_> {
         }
     }
 
+    /// Applies the mutation to the target.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.usable()?;
         match self.do_apply(target, mutation) {
@@ -1644,6 +1679,7 @@ impl MutationTx for Tx<'_> {
         }
     }
 
+    /// Records the external changes.
     fn observe_external(&mut self, changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         self.usable()?;
         match self.do_observe(changes) {
@@ -1652,14 +1688,17 @@ impl MutationTx for Tx<'_> {
         }
     }
 
+    /// Marks the entry as irreversible.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.irreversible.push(marker);
     }
 
+    /// Records the exempt write.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.exempt.push(write);
     }
 
+    /// Commits the transaction.
     fn commit(mut self: Box<Self>) -> Result<OpHandle> {
         self.usable()?;
         let result = self.do_commit();
@@ -1676,6 +1715,7 @@ impl MutationTx for Tx<'_> {
         result
     }
 
+    /// Rolls back the transaction for the reason.
     fn rollback(mut self: Box<Self>, reason: RollbackReason) -> Result<RollbackReport> {
         match self.phase {
             Phase::Halted => return Err(halted()),
@@ -1706,6 +1746,7 @@ impl MutationTx for Tx<'_> {
 }
 
 impl Drop for Tx<'_> {
+    /// Restores the targets when the transaction is dropped while still open.
     fn drop(&mut self) {
         if matches!(self.phase, Phase::Open | Phase::Applying) {
             self.restore_all(UndoneCause::RolledBack).ok();
@@ -1715,6 +1756,7 @@ impl Drop for Tx<'_> {
 }
 
 impl std::fmt::Debug for Tx<'_> {
+    /// Formats the transaction for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Tx")
             .field("op", &self.op)

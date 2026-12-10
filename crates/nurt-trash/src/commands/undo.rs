@@ -186,6 +186,7 @@ fn since_op(ctx: &ExecCtx, since: &SinceArg) -> Result<Option<OpId>> {
     })
 }
 
+/// Builds the undo request from the parsed arguments.
 fn request(parsed: &UndoArgs, ctx: &ExecCtx) -> Result<UndoRequest> {
     let selector = match &parsed.selection {
         Selection::Last => UndoSelector::Last,
@@ -255,10 +256,12 @@ fn note_partial_scope(preview: &mut UndoPreview, mode: OnConflict) {
 pub(super) struct Undo;
 
 impl StageImpl for Undo {
+    /// Returns the descriptor of the undo stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let paths = match parse(args)?.selection {
             Selection::File { path, .. } => vec![path],
@@ -271,6 +274,7 @@ impl StageImpl for Undo {
         Ok(super::static_info(paths))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -320,6 +324,7 @@ impl EffectStage for Undo {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

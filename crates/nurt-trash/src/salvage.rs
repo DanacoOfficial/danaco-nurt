@@ -236,6 +236,7 @@ fn recorded_link(fs: &dyn Fs, trash_dir: &AbsPath, op: OpId) -> Result<RecordedL
     })
 }
 
+/// Inspects the entry and returns the damage description when it is damaged.
 fn inspect(fs: &dyn Fs, entry: &EntryLayout, op: OpId) -> Result<Option<DamagedEntry>> {
     let check = integrity::check_entry(fs, entry)?;
     if !check.is_corrupt() && check.items_intact {
@@ -327,6 +328,7 @@ fn targets_of(manifest: &Value) -> Vec<SalvageTarget> {
     found
 }
 
+/// Returns the text at the path of the members in the value.
 fn text_at(value: &Value, members: &[&str]) -> Option<String> {
     let mut current = value;
     for member in members {
@@ -487,6 +489,7 @@ struct Plan {
 }
 
 impl Plan {
+    /// Creates the target writer for the destination.
     fn new(destination: AbsPath) -> Self {
         // The description is written last, so the data must not take its name.
         let description = destination.join_name(DESCRIPTION_FILE).ok();
@@ -522,6 +525,7 @@ impl Plan {
         Ok(candidate)
     }
 
+    /// Returns the path relative to the destination as text.
     fn relative(&self, path: &AbsPath) -> String {
         path.as_path()
             .strip_prefix(self.destination.as_path())
@@ -627,6 +631,7 @@ impl Plan {
         Ok(())
     }
 
+    /// Reports the item with the source, the components and the status.
     fn report(&mut self, source: String, components: &[String], status: ItemStatus) {
         let path = components.join("/");
         self.items.push(ExtractedItem {
@@ -692,10 +697,12 @@ mod tests {
     use crate::manifest::{Items, StateRecord};
     use crate::store;
 
+    /// Builds the absolute path for the test from the text.
     fn abs(text: &str) -> AbsPath {
         AbsPath::for_test(text)
     }
 
+    /// Builds the in-memory file system for the tests.
     fn mem() -> Arc<MemFs> {
         Arc::new(
             MemFs::builder()
@@ -712,6 +719,7 @@ mod tests {
     }
 
     impl DirectTx {
+        /// Creates the test transaction on the file system.
         fn new(fs: &Arc<MemFs>) -> Self {
             Self {
                 fs: fs.clone(),
@@ -721,10 +729,12 @@ mod tests {
     }
 
     impl MutationTx for DirectTx {
+        /// Returns the fixed operation identifier of the test transaction.
         fn op(&self) -> Option<OpId> {
             Some(OpId(99))
         }
 
+        /// Preserves the content of the targets.
         fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
             let mut preserved = Vec::new();
             for spec in targets {
@@ -748,6 +758,7 @@ mod tests {
             Ok(preserved)
         }
 
+        /// Reports that staging is not supported by the test transaction.
         fn stage(
             &mut self,
             _target: TargetIndex,
@@ -758,6 +769,7 @@ mod tests {
             ))
         }
 
+        /// Applies the mutation to the target.
         fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
             let TargetPath::Fs(path) = &self.declared[target.0 as usize].path else {
                 return Err(Error::new(ErrorCode::Io, "file system targets only"));
@@ -783,6 +795,7 @@ mod tests {
             })
         }
 
+        /// Accepts the external changes and reports no applied changes.
         fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
             Ok(Vec::new())
         }
@@ -791,6 +804,7 @@ mod tests {
 
         fn record_exempt(&mut self, _write: ExemptWrite) {}
 
+        /// Commits the test transaction.
         fn commit(self: Box<Self>) -> Result<OpHandle> {
             Ok(OpHandle {
                 op: Some(OpId(99)),
@@ -803,6 +817,7 @@ mod tests {
             })
         }
 
+        /// Rolls back the test transaction.
         fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
             Ok(RollbackReport {
                 op: Some(OpId(99)),
@@ -819,6 +834,7 @@ mod tests {
         TrashLayout::new(abs(LOG)).entry(OpId(op)).unwrap()
     }
 
+    /// Returns the path of the blob of the operation and the target index.
     fn blob(op: u64, index: u32) -> AbsPath {
         entry(op)
             .blob(BlobId::new(TargetIndex(index), layout::BlobRole::Previous))
@@ -1019,6 +1035,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: duplicate places get numbered names.
     #[test]
     fn duplicate_places_get_numbered_names() {
         let mut plan = Plan::new(abs("/v/rescue"));
@@ -1130,6 +1147,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: components of recorded paths never leave the extraction directory.
     #[test]
     fn components_of_recorded_paths_never_leave_the_extraction_directory() {
         assert_eq!(relative_components("/a/../b/./c"), ["a", "b", "c"]);
@@ -1144,6 +1162,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: data without a usable recorded path is placed under the raw directory.
     #[test]
     fn data_without_a_usable_recorded_path_is_placed_under_the_raw_directory() {
         let target = |blob: &str, path: Option<&str>| SalvageTarget {
@@ -1169,6 +1188,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: targets are read member by member from a damaged manifest.
     #[test]
     fn targets_are_read_member_by_member_from_a_damaged_manifest() {
         let manifest = serde_json::json!({ "targets": [
@@ -1342,6 +1362,7 @@ mod tests {
         manifest::write_atomic(fs, &scope, &state_dir, &index, &content).unwrap();
     }
 
+    /// Covers the case: verifies the chain of the account index.
     #[test]
     fn verifies_the_chain_of_the_account_index() {
         let fs = mem();
@@ -1359,6 +1380,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports forks and unverifiable links without failing.
     #[test]
     fn reports_forks_and_unverifiable_links_without_failing() {
         let fs = mem();
@@ -1381,6 +1403,7 @@ mod tests {
         assert!(report.is_unbroken());
     }
 
+    /// Covers the case: missing index yields an empty report.
     #[test]
     fn missing_index_yields_an_empty_report() {
         let fs = mem();

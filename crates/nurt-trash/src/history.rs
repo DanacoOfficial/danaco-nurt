@@ -174,6 +174,7 @@ impl LogEntry {
         session.is_none_or(|session| self.session.as_ref() == Some(session))
     }
 
+    /// Returns whether the entry deletes at least one item.
     fn has_deletion(&self) -> bool {
         self.items
             .iter()
@@ -269,6 +270,7 @@ impl LogEntry {
     }
 }
 
+/// Converts the target record into the target outcome.
 fn target_outcome(record: &TargetRecord) -> TargetOutcome {
     TargetOutcome {
         index: record.index,
@@ -295,6 +297,7 @@ fn changed_bytes(target: &TargetOutcome) -> u64 {
 /// State of an entry from the states of its parts: the part that advanced
 /// furthest decides.
 fn merged_state(states: impl Iterator<Item = EntryState>) -> EntryState {
+    /// Returns the rank of the entry state for ordering.
     fn rank(state: EntryState) -> u8 {
         match state {
             EntryState::Committed => 0,
@@ -575,6 +578,7 @@ impl EntrySource for LogCtx {
         Ok(merged)
     }
 
+    /// Returns the current time of the clock.
     fn now(&self) -> WallTime {
         self.clock.now()
     }
@@ -831,6 +835,7 @@ where
     })
 }
 
+/// Converts the entry item into the item detail.
 fn item_detail(item: &EntryItem) -> ItemDetail {
     ItemDetail {
         path: item.target.path.clone(),
@@ -862,6 +867,7 @@ fn summary(entry: &LogEntry) -> String {
     action_counts(&entry.items)
 }
 
+/// Returns the counts of the actions of the items as text.
 fn action_counts(items: &[EntryItem]) -> String {
     const LABELS: [&str; 10] = [
         "created",
@@ -909,6 +915,7 @@ fn action_counts(items: &[EntryItem]) -> String {
     text
 }
 
+/// Returns the count followed by the singular or the plural noun.
 fn count_phrase(count: u64, one: &str, many: &str) -> String {
     if count == 1 {
         format!("1 {one}")
@@ -917,6 +924,7 @@ fn count_phrase(count: u64, one: &str, many: &str) -> String {
     }
 }
 
+/// Returns the operation identifiers as text.
 fn op_list(ops: &[OpId]) -> String {
     let mut text = String::new();
     for (position, op) in ops.iter().enumerate() {
@@ -942,6 +950,7 @@ mod tests {
     use crate::pin::pin_with as pin;
     use crate::undo::testkit::{TestLog, abs, fs_path};
 
+    /// Returns the default history query.
     fn query() -> HistoryQuery {
         HistoryQuery::default()
     }
@@ -1351,6 +1360,7 @@ mod tests {
         );
     }
 
+    /// Builds the manifest, the state record and the items of the entry in the given state.
     fn part(state: EntryState) -> (Manifest, StateRecord, Items) {
         (
             crate::manifest::tests::sample(),

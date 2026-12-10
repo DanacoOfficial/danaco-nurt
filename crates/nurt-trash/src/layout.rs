@@ -121,6 +121,7 @@ pub const VOLUMES_FILE: &str = "volumes.json";
 /// assert_eq!(entry_name(OpId(18)), "000000000018");
 /// assert_eq!(parse_entry_name("000000000018"), Some(OpId(18)));
 /// ```
+/// The example shows the use of `entry_name`.
 #[must_use]
 pub fn entry_name(op: OpId) -> String {
     format!("{:0width$}", op.0, width = ENTRY_DIGITS)
@@ -152,6 +153,7 @@ pub fn parse_entry_name(name: &str) -> Option<OpId> {
 /// assert_eq!(name, ".nurt-tmp-7-2");
 /// assert_eq!(parse_staged_name(&name), Some((OpId(7), TargetIndex(2))));
 /// ```
+/// The example shows the use of `staged_name`.
 #[must_use]
 pub fn staged_name(op: OpId, index: TargetIndex) -> String {
     format!("{STAGED_PREFIX}{}-{}", op.0, index.0)
@@ -180,6 +182,7 @@ pub enum BlobRole {
 }
 
 impl BlobRole {
+    /// Returns the numeric code of the kind.
     const fn code(self) -> u32 {
         match self {
             Self::Previous => 0,
@@ -187,6 +190,7 @@ impl BlobRole {
         }
     }
 
+    /// Returns the kind with the given numeric code when it exists.
     const fn from_code(code: u32) -> Option<Self> {
         match code {
             0 => Some(Self::Previous),
@@ -277,6 +281,7 @@ impl BlobId {
 }
 
 impl std::fmt::Display for BlobId {
+    /// Formats the identifier as two hexadecimal numbers.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{:08x}{:08x}", self.index.0, self.role.code())
     }
@@ -758,6 +763,7 @@ pub fn highest_number(fs: &dyn Fs, layout: &TrashLayout) -> FsResult<Option<OpId
     Ok(highest)
 }
 
+/// Returns the operation identifiers named by the entries of the directory.
 fn list_entry_names(fs: &dyn Fs, dir: &AbsPath) -> FsResult<Vec<OpId>> {
     let mut ops: Vec<OpId> = list_names(fs, dir)?
         .iter()
@@ -767,6 +773,7 @@ fn list_entry_names(fs: &dyn Fs, dir: &AbsPath) -> FsResult<Vec<OpId>> {
     Ok(ops)
 }
 
+/// Returns the names of the entries of the directory.
 fn list_names(fs: &dyn Fs, dir: &AbsPath) -> FsResult<Vec<String>> {
     let entries = match fs.read_dir(dir) {
         Ok(entries) => entries,
@@ -786,10 +793,12 @@ fn list_names(fs: &dyn Fs, dir: &AbsPath) -> FsResult<Vec<String>> {
 mod tests {
     use super::*;
 
+    /// Returns the root directory of the tests.
     fn root() -> AbsPath {
         AbsPath::new(if cfg!(windows) { "C:\\j" } else { "/j" }).unwrap()
     }
 
+    /// Covers the case: entry names have twelve digits and round trip.
     #[test]
     fn entry_names_have_twelve_digits_and_round_trip() {
         assert_eq!(entry_name(OpId(0)), "000000000000");
@@ -799,6 +808,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects names that are not entries.
     #[test]
     fn rejects_names_that_are_not_entries() {
         for name in ["18", "00000000001x", "000000000018.tmp", "", "-00000000001"] {
@@ -806,6 +816,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: staged names are derived from operation and target.
     #[test]
     fn staged_names_are_derived_from_operation_and_target() {
         assert_eq!(
@@ -824,6 +835,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: blob ids encode target and role.
     #[test]
     fn blob_ids_encode_target_and_role() {
         let id = BlobId::new(TargetIndex(0x1234), BlobRole::Destination);
@@ -912,6 +924,7 @@ mod tests {
         assert!(entry.resolve("blobs/0000000000000000.tree").is_ok());
     }
 
+    /// Covers the case: state paths are inside the state directory.
     #[test]
     fn state_paths_are_inside_the_state_directory() {
         let state = StateLayout::new(root());
@@ -928,6 +941,7 @@ mod tests {
         assert_eq!(state.root(), &root());
     }
 
+    /// Covers the case: rejects entry names with superfluous leading zeros or foreign digits.
     #[test]
     fn rejects_entry_names_with_superfluous_leading_zeros_or_foreign_digits() {
         for name in [
@@ -950,6 +964,7 @@ mod tests {
         assert_eq!(parse_entry_name("99999999999999999999999"), None);
     }
 
+    /// Covers the case: entry names of large numbers round trip.
     #[test]
     fn entry_names_of_large_numbers_round_trip() {
         for op in [999_999_999_999, 1_000_000_000_000, u64::MAX] {
@@ -959,6 +974,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects staged names with overflowing or foreign digits.
     #[test]
     fn rejects_staged_names_with_overflowing_or_foreign_digits() {
         for name in [
@@ -978,6 +994,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects blob names with uppercase signs or multibyte characters.
     #[test]
     fn rejects_blob_names_with_uppercase_signs_or_multibyte_characters() {
         for text in [
@@ -1030,6 +1047,7 @@ mod tests {
             .unwrap()
     }
 
+    /// Creates the file at the path in the in-memory file system.
     fn seeded(fs: &nurt_fs::mem::MemFs, path: &str) {
         fs.seed_file(&AbsPath::for_test(path), b"x").unwrap();
     }

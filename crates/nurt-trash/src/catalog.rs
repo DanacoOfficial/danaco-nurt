@@ -81,6 +81,7 @@ fn trash_of(ctx: &LogCtx, volume: &VolumeId) -> Result<VolumeTrash> {
     ))
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(_) => Ok(true),
@@ -522,6 +523,7 @@ mod tests {
     use super::*;
     use crate::manifest::tests::sample;
 
+    /// Covers the case: a tombstone lists every irreversible reason once.
     #[test]
     fn a_tombstone_lists_every_irreversible_reason_once() {
         let mut manifest = sample();

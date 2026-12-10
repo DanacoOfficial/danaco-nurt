@@ -139,11 +139,13 @@ impl PinSet {
     }
 }
 
+/// Returns the checksum of the pin records.
 fn checksum(pins: &[PinRecord]) -> Result<u32> {
     let bytes = serde_json::to_vec(pins).map_err(|_| damaged())?;
     Ok(crc32fast::hash(&bytes))
 }
 
+/// Builds the error that reports that the pin file is damaged.
 fn damaged() -> Error {
     Error::new(
         ErrorCode::Io,
@@ -236,6 +238,7 @@ impl PinBackend for LogCtx {
         })
     }
 
+    /// Expires the entries that exceed the limits and returns their identifiers.
     fn expire_over_limits(&self) -> Result<Vec<OpId>> {
         let report = retention::expiry::sweep(self)?;
         Ok(report.expired.into_iter().map(|entry| entry.op).collect())

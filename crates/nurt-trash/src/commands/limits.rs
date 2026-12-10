@@ -68,10 +68,12 @@ pub(super) fn parse(args: &BoundArgs) -> Result<LimitsArgs> {
     })
 }
 
+/// Converts the parsed setting into the result, reporting a parse error as an argument error.
 fn setting<T>(params: &Params<'_>, parsed: std::result::Result<T, SettingParseError>) -> Result<T> {
     parsed.map_err(|error| params.invalid(error))
 }
 
+/// Returns the step limit given in the parameters.
 fn steps(params: &Params<'_>) -> Result<Option<StepLimit>> {
     match params.value("steps")? {
         None => Ok(None),
@@ -81,6 +83,7 @@ fn steps(params: &Params<'_>) -> Result<Option<StepLimit>> {
     }
 }
 
+/// Returns the age limit given in the parameters.
 fn age(params: &Params<'_>) -> Result<Option<AgeLimit>> {
     match params.value("age")? {
         None => Ok(None),
@@ -94,6 +97,7 @@ fn age(params: &Params<'_>) -> Result<Option<AgeLimit>> {
     }
 }
 
+/// Returns the size limit given in the parameters.
 fn size(params: &Params<'_>) -> Result<Option<SizeLimit>> {
     match params.value("size")? {
         None => Ok(None),
@@ -112,6 +116,7 @@ fn size(params: &Params<'_>) -> Result<Option<SizeLimit>> {
     }
 }
 
+/// Builds the limits request from the parsed arguments.
 fn request(parsed: &LimitsArgs, ctx: &ExecCtx, preview: bool) -> Result<LimitsRequest> {
     let scope = match parsed.scope {
         Scope::User => LimitsScope::User,
@@ -209,16 +214,19 @@ fn limits_row(request: &LimitsRequest, result: &LimitsOutcome) -> Record {
 pub(super) struct Limits;
 
 impl StageImpl for Limits {
+    /// Returns the descriptor of the limits stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }

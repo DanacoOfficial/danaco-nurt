@@ -140,6 +140,7 @@ pub fn evaluate(volume: &VolumeInfo, config: &NurtTrashConfig) -> Eligibility {
     }
 }
 
+/// Returns the eligibility of the volume with regard to writability.
 fn writability(volume: &VolumeInfo) -> Eligibility {
     if volume.read_only {
         Eligibility::Inactive(InactiveReason::NoAnchor)
@@ -148,6 +149,7 @@ fn writability(volume: &VolumeInfo) -> Eligibility {
     }
 }
 
+/// Returns the eligibility of the volume with regard to durability.
 fn durability(volume: &VolumeInfo) -> Eligibility {
     let fs_type = volume.fs_type.to_ascii_lowercase();
     if !volume.features.durable_metadata || NOT_DURABLE_TYPES.contains(&fs_type.as_str()) {

@@ -137,6 +137,7 @@ impl Registry {
         Self { dir: state_dir }
     }
 
+    /// Returns the path of the registry file.
     fn file(&self) -> FsResult<AbsPath> {
         StateLayout::new(self.dir.clone()).volumes()
     }
@@ -166,6 +167,7 @@ impl Registry {
         self.update(fs, |registry| registry.log = Some(dir.clone()))
     }
 
+    /// Loads the registry file.
     fn load_file(&self, fs: &dyn Fs) -> FsResult<RegistryFile> {
         let file = self.file()?;
         let mut handle = match fs.open_read(&file) {
@@ -310,6 +312,7 @@ fn is_own_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     }
 }
 
+/// Returns whether the path is a directory.
 fn is_dir(fs: &dyn Fs, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(meta) => Ok(meta.kind == FileKind::Directory),
@@ -390,6 +393,7 @@ pub fn state_dir(host: &dyn Host, config: &StateConfig) -> FsResult<AbsPath> {
     AbsPath::new(dir)
 }
 
+/// Returns the absolute path held by the environment variable when it is set.
 fn absolute_var(host: &dyn Host, name: &str) -> Option<PathBuf> {
     host.env_var(name)
         .map(PathBuf::from)

@@ -177,6 +177,7 @@ pub(crate) struct Rescue {
 }
 
 impl Default for Rescue {
+    /// Returns the default rescue limits.
     fn default() -> Self {
         Self::with_limits(RESULT_INLINE_MAX, MEMORY_ITEM_MAX, MEMORY_TOTAL_MAX)
     }
@@ -216,10 +217,12 @@ impl Rescue {
         }
     }
 
+    /// Returns the guard of the memory store.
     fn memory(&self) -> MutexGuard<'_, Memory> {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Holds the bytes of the path in memory and returns their size when they fit.
     fn hold(&self, op: OpId, path: String, bytes: Vec<u8>) -> Option<u64> {
         let size = bytes.len() as u64;
         let mut memory = self.memory();
@@ -260,6 +263,7 @@ struct Place {
     volume: Option<VolumeId>,
 }
 
+/// Adds the place of the site below the base path.
 fn push_place(places: &mut Vec<Place>, fs: &dyn FsWrite, site: RescueSite, base: &AbsPath) {
     let Ok(dir) = base.join_name(RESCUE_DIR) else {
         return;
@@ -398,6 +402,7 @@ fn read_limited(fs: &dyn FsWrite, path: &AbsPath, limit: u64) -> Option<Vec<u8>>
     (bytes.len() as u64 <= limit).then_some(bytes)
 }
 
+/// Returns the cause that explains why the item does not fit.
 fn unfit(file: bool) -> Cause {
     if file {
         Cause::TooLarge
@@ -740,6 +745,7 @@ fn cause_text(cause: Cause) -> &'static str {
     }
 }
 
+/// Returns the text that describes the rescue site.
 fn site_text(site: RescueSite) -> &'static str {
     match site {
         RescueSite::SameVolume => "another place on the volume",
@@ -876,6 +882,7 @@ pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> Strin
 mod tests {
     use super::*;
 
+    /// Covers the case: external names round trip only inside rescue directories.
     #[test]
     fn external_names_round_trip_only_inside_rescue_directories() {
         let inside = AbsPath::for_test("/vol/.nurt-rescue/0000000000000001-00000000-abc.blob");
@@ -891,6 +898,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every reason of the irreversible marker has its own text.
     #[test]
     fn every_reason_of_the_irreversible_marker_has_its_own_text() {
         let generic = reason_text(Irreversible::TrashError);
@@ -907,6 +915,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the alert names every path that was tried.
     #[test]
     fn the_alert_names_every_path_that_was_tried() {
         let attempts = [
@@ -943,6 +952,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: memory holds content and gives it back once.
     #[test]
     fn memory_holds_content_and_gives_it_back_once() {
         let rescue = Rescue::default();

@@ -143,6 +143,7 @@ impl Tx<'_> {
             .collect()
     }
 
+    /// Plans the change of the provider for the target at the position.
     pub(super) fn plan_provider(&mut self, position: usize) -> std::result::Result<(), Fault> {
         let ctx = self.ctx;
         let TargetPath::Provider(key) = table_at(&self.targets, position)?.spec.path.clone() else {
@@ -176,6 +177,7 @@ impl Tx<'_> {
         }
     }
 
+    /// Returns the position of the target with the index.
     pub(super) fn position(&self, index: TargetIndex) -> Result<usize> {
         let position = usize::try_from(index.0).unwrap_or(usize::MAX);
         if position < self.targets.len() {
@@ -197,6 +199,7 @@ impl Tx<'_> {
         })
     }
 
+    /// Returns the path of the staged file of the target at the position.
     pub(super) fn staged_path(&self, position: usize) -> Result<AbsPath> {
         let target = table_at(&self.targets, position)?;
         let path = target.fs_path()?;
@@ -208,6 +211,7 @@ impl Tx<'_> {
             .map_err(|error| target_error(target.index(), error))
     }
 
+    /// Stages the write of the target and returns its handle.
     pub(super) fn do_stage(&mut self, index: TargetIndex) -> Result<Box<dyn WriteHandle>> {
         let position = self.position(index)?;
         if !writes_content(&table_at(&self.targets, position)?.spec.action)
@@ -369,6 +373,7 @@ impl Tx<'_> {
         self.finish(position, None)
     }
 
+    /// Finishes the write of the target at the position with the optional hash.
     pub(super) fn finish(&mut self, position: usize, hash: Option<ContentHash>) -> Result<Applied> {
         let index = table_at(&self.targets, position)?.index();
         let after = match table_at(&self.targets, position)?.path.clone() {
@@ -423,6 +428,7 @@ impl Tx<'_> {
         (unchanged && !bytes.contains(&0) && std::str::from_utf8(&bytes).is_ok()).then_some(bytes)
     }
 
+    /// Applies the change of the provider to the target at the position.
     pub(super) fn provider(&mut self, position: usize, change: ProviderChange) -> Result<Applied> {
         let index = table_at(&self.targets, position)?.index();
         let TargetPath::Provider(key) = table_at(&self.targets, position)?.spec.path.clone() else {
@@ -458,6 +464,7 @@ impl Tx<'_> {
         })
     }
 
+    /// Creates the target at the position with the function.
     pub(super) fn create(
         &mut self,
         position: usize,

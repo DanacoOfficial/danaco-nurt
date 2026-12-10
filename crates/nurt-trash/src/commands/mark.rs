@@ -55,6 +55,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<MarkArgs> {
     Ok(MarkArgs { name, remove })
 }
 
+/// Converts the session mark into a value.
 fn mark_value(mark: &SessionMark) -> Value {
     let mut fields = Fields::new();
     fields.insert("name".to_owned(), Value::Text(mark.name.clone()));
@@ -152,21 +153,25 @@ fn session_of(ctx: &ExecCtx) -> Result<nurt_contracts::log::SessionId> {
 pub(super) struct Mark;
 
 impl StageImpl for Mark {
+    /// Returns the descriptor of the mark stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         parse(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Mark {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -219,10 +224,12 @@ mod tests {
     use super::super::testing::{Env, apply, call};
     use super::*;
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Returns the names and the numbers of the marks of the finished test operation.
     fn marks_of(done: &super::super::testing::Done) -> Vec<(String, i64)> {
         let effect = Effect::try_from(done.records[0].clone()).unwrap();
         let Some(Value::Map(after)) = effect.after else {
@@ -247,6 +254,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: sets moves lists and removes marks without an entry.
     #[test]
     fn sets_moves_lists_and_removes_marks_without_an_entry() {
         let env = Env::new();
@@ -277,6 +285,7 @@ mod tests {
         assert_eq!(env.available(), 2, "marks are not entries");
     }
 
+    /// Covers the case: the rows say what the call did and the effect states no targets.
     #[test]
     fn the_rows_say_what_the_call_did_and_the_effect_states_no_targets() {
         let env = Env::new();
@@ -310,6 +319,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects bad names missing marks and a call without a session.
     #[test]
     fn rejects_bad_names_missing_marks_and_a_call_without_a_session() {
         let env = Env::new();
@@ -336,6 +346,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: marks of other sessions are separate.
     #[test]
     fn marks_of_other_sessions_are_separate() {
         let env = Env::new();

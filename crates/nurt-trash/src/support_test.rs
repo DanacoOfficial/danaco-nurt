@@ -46,16 +46,19 @@ const NEW: &[u8] = b"new content of the operation";
 struct Admit;
 
 impl Admission for Admit {
+    /// Returns that the volume is eligible.
     fn eligibility(&self, _volume: &VolumeInfo) -> Eligibility {
         Eligibility::Eligible
     }
 
+    /// Returns the decision to keep the request.
     fn admit(&self, _request: &AdmissionRequest) -> AdmissionDecision {
         AdmissionDecision::Keep
     }
 
     fn after_operation(&self, _volume: &VolumeId) {}
 
+    /// Returns the status of the volume.
     fn volume_status(&self, _volume: &VolumeId) -> VolumeStatus {
         VolumeStatus {
             state: VolumeState::Normal,
@@ -68,6 +71,7 @@ impl Admission for Admit {
         }
     }
 
+    /// Returns that the service is alive.
     fn liveness(&self) -> ServiceLiveness {
         ServiceLiveness::Alive
     }
@@ -75,6 +79,7 @@ impl Admission for Admit {
 
 struct Limits;
 
+/// Returns the value with the built-in source.
 fn sourced<T>(value: T) -> Sourced<T> {
     Sourced {
         value,
@@ -84,6 +89,7 @@ fn sourced<T>(value: T) -> Sourced<T> {
 }
 
 impl RetentionLimits for Limits {
+    /// Returns the effective retention of the test volume.
     fn effective(&self, _volume: &VolumeInfo) -> EffectiveRetention {
         EffectiveRetention {
             max_ops: sourced(StepLimit::Limited(30)),
@@ -124,10 +130,12 @@ impl VolumeTrashes for Logs {
     }
 }
 
+/// Builds the absolute path for the test from the text.
 fn abs(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
 
+/// Returns the file system features used by the tests.
 fn features() -> FsFeatures {
     FsFeatures {
         exchange: true,

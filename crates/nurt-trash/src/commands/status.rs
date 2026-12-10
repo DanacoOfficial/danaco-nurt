@@ -177,6 +177,7 @@ fn log_limit<T>(
     }
 }
 
+/// Converts the step limit into a value.
 fn step_value(limit: StepLimit) -> Value {
     match limit {
         StepLimit::Limited(steps) => Value::Int(i64::from(steps)),
@@ -184,6 +185,7 @@ fn step_value(limit: StepLimit) -> Value {
     }
 }
 
+/// Converts the age limit into a value.
 fn age_value(limit: AgeLimit) -> Value {
     match limit {
         AgeLimit::Limited(age) => Value::Duration(value::Duration::from_millis(
@@ -193,6 +195,7 @@ fn age_value(limit: AgeLimit) -> Value {
     }
 }
 
+/// Converts the size limit into a value.
 fn size_value(limit: SizeLimit) -> Value {
     match limit {
         SizeLimit::Bytes(size) => Value::Size(Size::from_bytes(size.bytes())),
@@ -205,22 +208,26 @@ fn size_value(limit: SizeLimit) -> Value {
 pub(super) struct Status;
 
 impl StageImpl for Status {
+    /// Returns the descriptor of the status stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Status {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

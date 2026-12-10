@@ -148,6 +148,7 @@ pub(crate) fn sync_tree(fs: &dyn FsWrite, scope: &TxScope, path: &AbsPath) -> Fs
     sync_parents(fs, scope, &[path])
 }
 
+/// Copies the source into the scope of the transaction.
 fn copy_into(
     fs: &dyn FsWrite,
     scope: &TxScope,

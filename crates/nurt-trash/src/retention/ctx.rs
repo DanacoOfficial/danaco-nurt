@@ -89,6 +89,7 @@ impl CtxStore<'_> {
         }
     }
 
+    /// Returns the write access to the file system.
     fn fs(&self) -> &dyn FsWrite {
         self.0.fs.as_ref()
     }
@@ -126,6 +127,7 @@ impl CtxStore<'_> {
         Ok(path)
     }
 
+    /// Ensures that the directory exists.
     fn ensure_dir(&self, dir: &AbsPath) -> Result<()> {
         let scope = scope(MAINTENANCE_OP, ScopePurpose::Maintenance);
         match self.fs().create_dir(&scope, dir, DIR_MODE) {
@@ -135,6 +137,7 @@ impl CtxStore<'_> {
         }
     }
 
+    /// Reads the age state from the state area.
     fn age_state(&self) -> Result<AgeState> {
         Ok(match self.read_file(Area::State, AGE_STATE_FILE)? {
             Some(content) => AgeState::decode(&content).unwrap_or_default(),
@@ -265,6 +268,7 @@ impl CtxStore<'_> {
         Ok(ops)
     }
 
+    /// Returns the reason why the entry expired, when it did.
     fn reason(&self, entry: &EntryLayout) -> Result<Option<ExpiryReason>> {
         match manifest::read_bytes(self.fs(), &entry.dir().join_name(EXPIRY_FILE)?) {
             Ok(content) => Ok(parse_reason(&content)),
@@ -273,6 +277,7 @@ impl CtxStore<'_> {
         }
     }
 
+    /// Returns the path of the user configuration file.
     fn user_config(&self) -> Result<AbsPath> {
         self.0
             .limits
@@ -335,6 +340,7 @@ impl<'a> Commits<'a> {
             .is_some_and(|committed| !committed.contains(&op))
     }
 
+    /// Reads the set of the operations that the index lists.
     fn read(&self) -> Option<BTreeSet<OpId>> {
         let index = self.ctx.state.index().ok()?;
         let rows = manifest::read_index(self.ctx.fs.as_ref(), &index).ok()?;
@@ -352,6 +358,7 @@ struct PartState<'a> {
     rolled_back: bool,
 }
 
+/// Builds the facts of the entry from the part, the manifest and the time basis.
 fn facts_of(part: &PartState<'_>, manifest: &Manifest, basis: EntryTimeBasis) -> EntryFacts {
     let mut irreversible: Vec<_> = Vec::new();
     for reason in manifest
@@ -452,11 +459,13 @@ pub(crate) fn reason_text(reason: ExpiryReason) -> String {
     }
 }
 
+/// Parses the expiry reason from the content.
 fn parse_reason(content: &[u8]) -> Option<ExpiryReason> {
     let text = std::str::from_utf8(content).ok()?.trim_end();
     serde_json::from_value(serde_json::Value::String(text.to_owned())).ok()
 }
 
+/// Returns the names of the entries of the directory.
 fn list_names(fs: &dyn FsWrite, dir: &AbsPath) -> Result<Vec<String>> {
     let entries = match fs.read_dir(dir) {
         Ok(entries) => entries,
@@ -470,6 +479,7 @@ fn list_names(fs: &dyn FsWrite, dir: &AbsPath) -> Result<Vec<String>> {
     Ok(names)
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
     match fs.metadata(path, Follow::NoFollow) {
         Ok(_) => Ok(true),
@@ -478,6 +488,7 @@ fn exists(fs: &dyn FsWrite, path: &AbsPath) -> FsResult<bool> {
     }
 }
 
+/// Converts the read error into an error, ignoring the missing file.
 fn read_error(error: ReadError) -> Option<Error> {
     match error {
         ReadError::Fs(error) if error.kind == FsErrorKind::NotFound => None,
@@ -487,22 +498,27 @@ fn read_error(error: ReadError) -> Option<Error> {
 }
 
 impl RetentionStore for CtxStore<'_> {
+    /// Returns the identifier of the account.
     fn account_id(&self) -> Option<String> {
         Some(self.0.state.account_id())
     }
 
+    /// Returns the configuration layers of the limits.
     fn config_layers(&self) -> Vec<ConfigLayer> {
         self.0.limits.layers()
     }
 
+    /// Returns whether the project configuration is trusted.
     fn project_trusted(&self) -> bool {
         self.0.limits.project_trusted()
     }
 
+    /// Returns the stamp of the clock.
     fn clock(&self) -> ClockStamp {
         self.0.clock.stamp()
     }
 
+    /// Returns the facts of the volume that holds the path.
     fn volume_at(&self, path: &AbsPath) -> Result<Option<VolumeFacts>> {
         let info = match self.0.fs.volume(path) {
             Ok(info) => info,
@@ -550,14 +566,17 @@ impl RetentionStore for CtxStore<'_> {
         Ok(volumes.into_values().collect())
     }
 
+    /// Returns the facts of the entries of the volume.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         self.collect_entries(volume, false)
     }
 
+    /// Returns the facts of the entries of the volume for the review.
     fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         self.collect_entries(volume, true)
     }
 
+    /// Returns the length of the file in the area when it exists.
     fn file_len(&self, area: Area<'_>, name: &str) -> Result<Option<u64>> {
         match self
             .fs()
@@ -569,6 +588,7 @@ impl RetentionStore for CtxStore<'_> {
         }
     }
 
+    /// Returns the step marks recorded in the index.
     fn steps(&self) -> Result<Vec<StepMark>> {
         let rows = manifest::read_index(self.fs(), &self.0.state.index()?)?;
         Ok(rows
@@ -599,6 +619,7 @@ impl RetentionStore for CtxStore<'_> {
             .lock_exclusive(&layout.entry_lock(op)?, self.0.settings.lock_timeout)?)
     }
 
+    /// Discards the orphan locks of the volume up to the limit.
     fn discard_orphan_locks(&self, volume: &AbsPath, limit: usize) -> Result<usize> {
         orphans::discard(self, volume, limit)
     }
@@ -675,6 +696,7 @@ impl RetentionStore for CtxStore<'_> {
         Ok(self.fs().sync_dir(&scope, &layout.reap_dir()?)?)
     }
 
+    /// Triggers the fail point of the tests.
     fn hit(&self, point: FailPoint) -> Result<()> {
         self.0.hit(point, None).map_err(|fault| match fault {
             Fault::Fs(error) => error.into(),
@@ -685,6 +707,7 @@ impl RetentionStore for CtxStore<'_> {
         })
     }
 
+    /// Reads the file of the area when it exists.
     fn read_file(&self, area: Area<'_>, name: &str) -> Result<Option<Vec<u8>>> {
         match manifest::read_bytes(self.fs(), &self.path(area, name)?) {
             Ok(content) => Ok(Some(content)),
@@ -693,6 +716,7 @@ impl RetentionStore for CtxStore<'_> {
         }
     }
 
+    /// Writes the content to the file of the area.
     fn write_file(&self, area: Area<'_>, name: &str, content: &[u8]) -> Result<()> {
         let path = self.path(area, name)?;
         let parent = path.parent().ok_or_else(|| {
@@ -713,6 +737,7 @@ impl RetentionStore for CtxStore<'_> {
         )?)
     }
 
+    /// Removes the file of the area.
     fn remove_file(&self, area: Area<'_>, name: &str) -> Result<()> {
         let scope = scope(MAINTENANCE_OP, ScopePurpose::Maintenance);
         match self.fs().remove_file(&scope, &self.path(area, name)?) {
@@ -722,10 +747,12 @@ impl RetentionStore for CtxStore<'_> {
         }
     }
 
+    /// Returns the names of the entries of the directory of the area.
     fn list_dir(&self, area: Area<'_>, dir: &str) -> Result<Vec<String>> {
         list_names(self.fs(), &self.path(area, dir)?)
     }
 
+    /// Appends the record to the audit file.
     fn audit(&self, record: &serde_json::Value) -> Result<()> {
         let path = self.0.state.root().join_name(AUDIT_FILE)?;
         let mut line = serde_json::to_vec(record).map_err(|error| {
@@ -749,6 +776,7 @@ impl RetentionStore for CtxStore<'_> {
         Ok(handle.sync(Durability::Data)?)
     }
 
+    /// Reads the content of the user configuration when it exists.
     fn read_user_config(&self) -> Result<Option<String>> {
         let path = self.user_config()?;
         let content = match manifest::read_bytes(self.fs(), &path) {
@@ -807,6 +835,7 @@ impl RetentionStore for CtxStore<'_> {
     }
 }
 
+/// Builds the error that reports that the user configuration is unavailable.
 fn user_config_unavailable() -> Error {
     Error::new(
         ErrorCode::Unsupported,
@@ -831,6 +860,7 @@ mod durability_tests {
     use crate::tx;
     use nurt_contracts::fs::AbsPath;
 
+    /// Builds the begin request of a write command.
     fn request() -> BeginRequest {
         BeginRequest {
             kind: OpKind::command("write"),
@@ -849,6 +879,7 @@ mod durability_tests {
         }
     }
 
+    /// Builds the target specification for the path and the action.
     fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
         TargetSpec {
             path: TargetPath::Fs(path.clone()),
@@ -858,6 +889,7 @@ mod durability_tests {
         }
     }
 
+    /// Covers the case: begin reap flushes both directories of the rename.
     #[test]
     fn begin_reap_flushes_both_directories_of_the_rename() {
         let fixture = Fixture::new();
@@ -881,6 +913,7 @@ mod durability_tests {
         assert!(pending.is_empty(), "{pending:#?}\n{log:#?}");
     }
 
+    /// Covers the case: complete reclaim of a purged entry keeps its tombstone.
     #[test]
     fn complete_reclaim_of_a_purged_entry_keeps_its_tombstone() {
         use nurt_contracts::fs::Fs as _;

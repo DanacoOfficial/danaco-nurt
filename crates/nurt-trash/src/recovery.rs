@@ -102,6 +102,7 @@ enum Identity {
     Copy,
 }
 
+/// Returns how closely the current facts resemble the recorded facts.
 fn likeness(before: &Facts, now: &Facts, identity: Identity) -> Likeness {
     if let (Some(recorded), Some(observed)) = (before.hash, now.hash) {
         return if recorded == observed {
@@ -355,6 +356,7 @@ pub(crate) struct RecoveryOutcome {
 }
 
 impl RecoveryOutcome {
+    /// Merges the other result into this one.
     fn merge(&mut self, other: Self) {
         let report = other.report;
         self.report.rolled_back.extend(report.rolled_back);
@@ -378,6 +380,7 @@ impl RecoveryOutcome {
         self.states_read += other.states_read;
     }
 
+    /// Sorts the lists of the report.
     fn sort(&mut self) {
         for list in [
             &mut self.report.rolled_back,
@@ -398,6 +401,7 @@ impl RecoveryOutcome {
         self.deferred.sort();
     }
 
+    /// Records the result of the operation in the matching list.
     fn record(&mut self, op: OpId, result: EntryResult) {
         let list = match result {
             EntryResult::Discarded | EntryResult::RolledBack => &mut self.report.rolled_back,
@@ -536,6 +540,7 @@ pub(crate) fn recover_detailed(ctx: &LogCtx) -> Result<RecoveryOutcome> {
     Ok(outcome)
 }
 
+/// Converts the fault into an error.
 fn fault_error(fault: Fault) -> Error {
     match fault {
         Fault::Fs(error) => error.into(),
@@ -769,14 +774,17 @@ struct Entry<'a> {
 type Step<T> = std::result::Result<T, Fault>;
 
 impl Entry<'_> {
+    /// Returns the write access to the file system.
     fn fs(&self) -> &dyn FsWrite {
         &*self.ctx.fs
     }
 
+    /// Returns the read access to the file system.
     fn read(&self) -> &dyn Fs {
         reader(self.ctx)
     }
 
+    /// Recovers the entry and returns the result.
     fn recover(&self, states_read: &AtomicU64) -> Step<EntryResult> {
         if !exists(self.read(), self.layout.dir())? {
             return self.discard_unfinished();
@@ -840,6 +848,7 @@ impl Entry<'_> {
         Ok(result)
     }
 
+    /// Marks the entry as corrupt when it was marked before.
     fn corrupt_if_marked(&self) -> Step<EntryResult> {
         if self.marked {
             self.mark_corrupt()
@@ -848,11 +857,13 @@ impl Entry<'_> {
         }
     }
 
+    /// Marks the entry as corrupt.
     fn mark_corrupt(&self) -> Step<EntryResult> {
         self.write_state(StateRecord::new(EntryState::Corrupt))?;
         self.finish(EntryResult::Corrupt)
     }
 
+    /// Writes the state record of the entry.
     fn write_state(&self, record: StateRecord) -> Step<()> {
         manifest::write_state(
             self.fs(),
@@ -870,6 +881,7 @@ impl Entry<'_> {
         load_manifest(self.read(), &self.layout)
     }
 
+    /// Recovers the entry that was prepared.
     fn prepared(&self) -> Step<EntryResult> {
         let Some((manifest, _)) = self.manifest()? else {
             return self.mark_corrupt();
@@ -989,6 +1001,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Returns the path of the blob recorded for the entry.
     fn blob_path(&self, recorded: Option<&str>) -> Option<AbsPath> {
         recorded.and_then(|recorded| self.layout.resolve(recorded).ok())
     }
@@ -1008,6 +1021,7 @@ impl Entry<'_> {
         Ok(blob)
     }
 
+    /// Plans the actions that restore the content of the target.
     fn plan_content(&self, record: &TargetRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let fs = self.read();
         let before = &record.before;
@@ -1067,6 +1081,7 @@ impl Entry<'_> {
         Ok(Some(vec![action]))
     }
 
+    /// Plans the actions that restore the metadata of the target.
     fn plan_meta(&self, before: &BeforeRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let Some(meta) = self.blob_path(before.meta.as_deref()) else {
             return Ok(None);
@@ -1084,6 +1099,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Plans the actions that restore the appended content of the target.
     fn plan_append(&self, record: &TargetRecord, target: &AbsPath) -> Step<Option<Vec<Action>>> {
         let before = &record.before;
         let (Some(current), Some(length)) = (observe(self.read(), target)?, before.size) else {
@@ -1180,6 +1196,7 @@ impl Entry<'_> {
         Ok(Some(actions))
     }
 
+    /// Plans the actions that restore the target through its provider.
     fn plan_provider(&self, before: &BeforeRecord) -> Step<Option<Vec<Action>>> {
         let Some(blob) = self.blob_path(before.blob.as_deref()) else {
             return Ok(None);
@@ -1193,6 +1210,7 @@ impl Entry<'_> {
         }
     }
 
+    /// Executes the recovery action.
     fn execute(&self, action: &Action) -> Step<()> {
         let fs = self.fs();
         match action {
@@ -1668,6 +1686,7 @@ fn load_manifest(
         .map(|manifest| (manifest, digest)))
 }
 
+/// Returns whether the manifest describes an undo entry.
 fn is_undo_entry(manifest: &Manifest) -> bool {
     UNDO_COMMANDS.contains(&manifest.kind.command.as_str())
 }
@@ -1685,6 +1704,7 @@ fn holds_data(mode: PreserveMode) -> bool {
     )
 }
 
+/// Converts the read error into a fault.
 fn read_fault(error: ReadError) -> Fault {
     match error {
         ReadError::Fs(error) => error.into(),
@@ -1694,6 +1714,7 @@ fn read_fault(error: ReadError) -> Fault {
     }
 }
 
+/// Writes the items of the entry.
 fn write_items(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -1717,10 +1738,12 @@ fn index_has_row(fs: &dyn Fs, index: &AbsPath, op: OpId) -> std::result::Result<
         .any(|row| row.op == op))
 }
 
+/// Returns whether the path exists.
 fn exists(fs: &dyn Fs, path: &AbsPath) -> std::result::Result<bool, Fault> {
     Ok(observe(fs, path)?.is_some())
 }
 
+/// Builds the facts that the file metadata describes.
 fn facts_of(meta: &FileMeta) -> Facts {
     Facts {
         kind: Some(meta.kind),
@@ -1731,6 +1754,7 @@ fn facts_of(meta: &FileMeta) -> Facts {
     }
 }
 
+/// Builds the facts that the record of the state before describes.
 fn before_facts(before: &BeforeRecord) -> Facts {
     Facts {
         kind: before.kind,
@@ -1758,6 +1782,7 @@ fn observe(fs: &dyn Fs, path: &AbsPath) -> std::result::Result<Option<Facts>, Fa
     }
 }
 
+/// Observes the facts of the optional path.
 fn observe_optional(
     fs: &dyn Fs,
     path: Option<&AbsPath>,
@@ -1853,6 +1878,7 @@ fn write_in_place(
     Ok(())
 }
 
+/// Removes the entry at the path.
 fn remove_entry(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -1867,6 +1893,7 @@ fn remove_entry(
     sync_parent(fs, scope, path)
 }
 
+/// Synchronizes the parent directory of the path.
 fn sync_parent(
     fs: &dyn FsWrite,
     scope: &TxScope,

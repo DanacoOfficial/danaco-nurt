@@ -57,6 +57,7 @@ fn copy_of_old() -> Facts {
     }
 }
 
+/// Builds the scene of the target from the facts of the target, the blob and the staged file.
 fn scene(target: Option<Facts>, blob: Option<Facts>, staged: Option<Facts>) -> TargetScene {
     TargetScene {
         existed: true,
@@ -67,6 +68,7 @@ fn scene(target: Option<Facts>, blob: Option<Facts>, staged: Option<Facts>) -> T
     }
 }
 
+/// Covers the case: untouched target is kept for every strategy.
 #[test]
 fn untouched_target_is_kept_for_every_strategy() {
     for mode in [
@@ -82,6 +84,7 @@ fn untouched_target_is_kept_for_every_strategy() {
     }
 }
 
+/// Covers the case: moved target is moved back without displacement.
 #[test]
 fn moved_target_is_moved_back_without_displacement() {
     let action = decide_content(PreserveMode::Moved, &scene(None, Some(old_file()), None));
@@ -94,6 +97,7 @@ fn moved_target_is_moved_back_without_displacement() {
     );
 }
 
+/// Covers the case: exchange before move to block restores from staged name.
 #[test]
 fn exchange_before_move_to_block_restores_from_staged_name() {
     let action = decide_content(
@@ -109,6 +113,7 @@ fn exchange_before_move_to_block_restores_from_staged_name() {
     );
 }
 
+/// Covers the case: exchange staged new content is not mistaken for old.
 #[test]
 fn exchange_staged_new_content_is_not_mistaken_for_old() {
     let action = decide_content(
@@ -118,6 +123,7 @@ fn exchange_staged_new_content_is_not_mistaken_for_old() {
     assert_eq!(action, ContentAction::Keep);
 }
 
+/// Covers the case: exchange after move to block restores from block.
 #[test]
 fn exchange_after_move_to_block_restores_from_block() {
     let action = decide_content(
@@ -133,6 +139,7 @@ fn exchange_after_move_to_block_restores_from_block() {
     );
 }
 
+/// Covers the case: hard link block shares identity with untouched target.
 #[test]
 fn hard_link_block_shares_identity_with_untouched_target() {
     let action = decide_content(
@@ -142,6 +149,7 @@ fn hard_link_block_shares_identity_with_untouched_target() {
     assert_eq!(action, ContentAction::Keep);
 }
 
+/// Covers the case: replace backup with missing target name restores backup.
 #[test]
 fn replace_backup_with_missing_target_name_restores_backup() {
     let action = decide_content(
@@ -157,6 +165,7 @@ fn replace_backup_with_missing_target_name_restores_backup() {
     );
 }
 
+/// Covers the case: copy block restores after switch.
 #[test]
 fn copy_block_restores_after_switch() {
     for mode in [PreserveMode::Clone, PreserveMode::Copy] {
@@ -171,6 +180,7 @@ fn copy_block_restores_after_switch() {
     }
 }
 
+/// Covers the case: in place write is detected by modification time.
 #[test]
 fn in_place_write_is_detected_by_modification_time() {
     let written_in_place = Facts {
@@ -190,6 +200,7 @@ fn in_place_write_is_detected_by_modification_time() {
     );
 }
 
+/// Covers the case: copy block of wrong size is not used.
 #[test]
 fn copy_block_of_wrong_size_is_not_used() {
     let truncated = Facts {
@@ -203,12 +214,14 @@ fn copy_block_of_wrong_size_is_not_used() {
     assert_eq!(action, ContentAction::Lost);
 }
 
+/// Covers the case: changed target without previous content is lost.
 #[test]
 fn changed_target_without_previous_content_is_lost() {
     let action = decide_content(PreserveMode::Moved, &scene(Some(new_file()), None, None));
     assert_eq!(action, ContentAction::Lost);
 }
 
+/// Covers the case: target with the recorded identity and another modification time is not kept.
 #[test]
 fn target_with_the_recorded_identity_and_another_modification_time_is_not_kept() {
     let touched = Facts {
@@ -227,6 +240,7 @@ fn target_with_the_recorded_identity_and_another_modification_time_is_not_kept()
     assert_eq!(untouched, ContentAction::Keep);
 }
 
+/// Covers the case: created target is displaced and absent one kept.
 #[test]
 fn created_target_is_displaced_and_absent_one_kept() {
     let created = TargetScene {
@@ -253,6 +267,7 @@ fn created_target_is_displaced_and_absent_one_kept() {
     );
 }
 
+/// Covers the case: known hash decides when identity is missing.
 #[test]
 fn known_hash_decides_when_identity_is_missing() {
     let hash = ContentHash([7; 32]);
@@ -303,6 +318,7 @@ fn known_hash_decides_when_identity_is_missing() {
     );
 }
 
+/// Covers the case: untouched target without identity is hashed before a copy block is used.
 #[test]
 fn untouched_target_without_identity_is_hashed_before_a_copy_block_is_used() {
     let hash = ContentHash([7; 32]);
@@ -343,6 +359,7 @@ fn untouched_target_without_identity_is_hashed_before_a_copy_block_is_used() {
     );
 }
 
+/// Covers the case: directory identity ignores modification time.
 #[test]
 fn directory_identity_ignores_modification_time() {
     let before = Facts {
@@ -371,6 +388,7 @@ fn directory_identity_ignores_modification_time() {
     );
 }
 
+/// Covers the case: kind change is a difference.
 #[test]
 fn kind_change_is_a_difference() {
     let link = Facts {
@@ -390,6 +408,7 @@ fn kind_change_is_a_difference() {
     );
 }
 
+/// Covers the case: strategies without content are not decided here.
 #[test]
 fn strategies_without_content_are_not_decided_here() {
     for mode in [
@@ -408,6 +427,7 @@ fn strategies_without_content_are_not_decided_here() {
     }
 }
 
+/// Covers the case: equal hashes are the same and different hashes are different.
 #[test]
 fn equal_hashes_are_the_same_and_different_hashes_are_different() {
     let recorded = Facts {
@@ -429,6 +449,7 @@ fn equal_hashes_are_the_same_and_different_hashes_are_different() {
     }
 }
 
+/// Covers the case: another kind is different for both identities.
 #[test]
 fn another_kind_is_different_for_both_identities() {
     let directory = Facts {
@@ -443,6 +464,7 @@ fn another_kind_is_different_for_both_identities() {
     }
 }
 
+/// Covers the case: target restored from a copy is decided by its hash.
 #[test]
 fn target_restored_from_a_copy_is_decided_by_its_hash() {
     let hash = ContentHash([7; 32]);
@@ -486,6 +508,7 @@ fn target_restored_from_a_copy_is_decided_by_its_hash() {
     );
 }
 
+/// Covers the case: copy identity is decided by size and then by hash.
 #[test]
 fn copy_identity_is_decided_by_size_and_then_by_hash() {
     let sized = Facts {
@@ -526,6 +549,7 @@ fn copy_identity_is_decided_by_size_and_then_by_hash() {
     );
 }
 
+/// Covers the case: original identity without file identity is decided by size and hash.
 #[test]
 fn original_identity_without_file_identity_is_decided_by_size_and_hash() {
     let sized = Facts {
@@ -555,6 +579,7 @@ fn original_identity_without_file_identity_is_decided_by_size_and_hash() {
     );
 }
 
+/// Covers the case: original identity with a missing modification time is the same file.
 #[test]
 fn original_identity_with_a_missing_modification_time_is_the_same_file() {
     let recorded = Facts {

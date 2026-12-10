@@ -44,10 +44,12 @@ const VOLUMES: [&str; 2] = ["/a", "/b"];
 const OLD: &[u8] = b"previous content";
 const NEW: &[u8] = b"new content of the operation";
 
+/// Builds the absolute path for the test from the text.
 fn abs(text: &str) -> AbsPath {
     AbsPath::for_test(text)
 }
 
+/// Returns the file system features used by the tests.
 fn features() -> FsFeatures {
     FsFeatures {
         exchange: true,
@@ -126,14 +128,17 @@ impl World {
         &self.logs[0]
     }
 
+    /// Returns the scope of the operation.
     fn scope(op: u64) -> nurt_contracts::fs::TxScope {
         store::scope(OpId(op), ScopePurpose::Operation)
     }
 
+    /// Returns the content of the file when it exists.
     fn read(&self, path: &str) -> Option<Vec<u8>> {
         manifest::read_bytes(&*self.fs, &abs(path)).ok()
     }
 
+    /// Returns whether the path exists.
     fn exists(&self, path: &AbsPath) -> bool {
         self.fs.metadata(path, Follow::NoFollow).is_ok()
     }
@@ -147,6 +152,7 @@ impl World {
             .unwrap()
     }
 
+    /// Returns the path of the staged file of the operation and the target index.
     fn staged(path: &str, op: u64, index: u32) -> AbsPath {
         let target = abs(path);
         target
@@ -241,6 +247,7 @@ impl World {
     }
 }
 
+/// Builds the manifest of the operation with the targets and the parts.
 fn entry_of(op: u64, targets: Vec<TargetRecord>, parts: Vec<PartRef>) -> Manifest {
     let wall = WallTime(1_700_000_000_000_000_000);
     Manifest {
@@ -298,6 +305,7 @@ fn absent(store: PreserveMode) -> BeforeRecord {
     }
 }
 
+/// Builds the target record with the index, the path, the action and the state before.
 fn target(index: u32, path: &str, action: TargetAction, before: BeforeRecord) -> TargetRecord {
     TargetRecord {
         index: TargetIndex(index),
@@ -314,6 +322,7 @@ fn target(index: u32, path: &str, action: TargetAction, before: BeforeRecord) ->
     }
 }
 
+/// Builds the state record of a prepared entry.
 fn prepared() -> StateRecord {
     StateRecord::new(EntryState::Prepared)
 }
@@ -335,6 +344,7 @@ fn overwrite_entry(world: &World, store: PreserveMode) {
         .unwrap();
 }
 
+/// Asserts that the world is in the state before the operation.
 fn assert_rolled_back(world: &World) {
     assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
     assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
@@ -363,6 +373,7 @@ fn unfinished_entry_directory_is_removed_and_targets_untouched() {
     assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
 }
 
+/// Covers the case: prepared entry without preserved content becomes undone by crash.
 #[test]
 fn prepared_entry_without_preserved_content_becomes_undone_by_crash() {
     let world = World::new();
@@ -372,6 +383,7 @@ fn prepared_entry_without_preserved_content_becomes_undone_by_crash() {
     assert_rolled_back(&world);
 }
 
+/// Covers the case: moved file and tree are moved back by rename.
 #[test]
 fn moved_file_and_tree_are_moved_back_by_rename() {
     let world = World::new();
@@ -468,6 +480,7 @@ fn removed_file_and_directory(world: &World) {
     }
 }
 
+/// Covers the case: a file is moved back into the directory that the same rollback restores.
 #[test]
 fn a_file_is_moved_back_into_the_directory_that_the_same_rollback_restores() {
     let world = World::new();
@@ -479,6 +492,7 @@ fn a_file_is_moved_back_into_the_directory_that_the_same_rollback_restores() {
     assert!(!world.marked(0, 1));
 }
 
+/// Covers the case: a rollback into a directory that is gone ends as corrupt with the content kept.
 #[test]
 fn a_rollback_into_a_directory_that_is_gone_ends_as_corrupt_with_the_content_kept() {
     let world = World::new();
@@ -521,6 +535,7 @@ fn a_rollback_into_a_directory_that_is_gone_ends_as_corrupt_with_the_content_kep
     assert!(again.corrupt.is_empty() && again.rolled_back.is_empty());
 }
 
+/// Covers the case: a started rollback into a directory that is gone ends as corrupt.
 #[test]
 fn a_started_rollback_into_a_directory_that_is_gone_ends_as_corrupt() {
     let world = World::new();
@@ -554,6 +569,7 @@ fn a_started_rollback_into_a_directory_that_is_gone_ends_as_corrupt() {
     assert!(!world.marked(0, 1));
 }
 
+/// Covers the case: exchange interrupted before move to block restores from staged name.
 #[test]
 fn exchange_interrupted_before_move_to_block_restores_from_staged_name() {
     let world = World::new();
@@ -567,6 +583,7 @@ fn exchange_interrupted_before_move_to_block_restores_from_staged_name() {
     assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
 }
 
+/// Covers the case: repeated target is restored by the first one.
 #[test]
 fn repeated_target_is_restored_by_the_first_one() {
     let world = World::new();
@@ -594,6 +611,7 @@ fn repeated_target_is_restored_by_the_first_one() {
     assert_rolled_back(&world);
 }
 
+/// Covers the case: exchange after move to block restores from block.
 #[test]
 fn exchange_after_move_to_block_restores_from_block() {
     let world = World::new();
@@ -610,6 +628,7 @@ fn exchange_after_move_to_block_restores_from_block() {
     assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
 }
 
+/// Covers the case: hard link fallback is restored after switch.
 #[test]
 fn hard_link_fallback_is_restored_after_switch() {
     let world = World::new();
@@ -632,6 +651,7 @@ fn hard_link_fallback_is_restored_after_switch() {
     assert_rolled_back(&world);
 }
 
+/// Covers the case: backup name is restored after complete and partial replacement.
 #[test]
 fn backup_name_is_restored_after_complete_and_partial_replacement() {
     let world = World::new();
@@ -663,6 +683,7 @@ fn backup_name_is_restored_after_complete_and_partial_replacement() {
     assert_rolled_back(&partial);
 }
 
+/// Covers the case: copy block is restored after switch and new content kept in entry.
 #[test]
 fn copy_block_is_restored_after_switch_and_new_content_kept_in_entry() {
     let world = World::new();
@@ -686,6 +707,7 @@ fn copy_block_is_restored_after_switch_and_new_content_kept_in_entry() {
     assert_eq!(world.displaced(1, 0).as_deref(), Some(NEW));
 }
 
+/// Covers the case: target equal to recorded hash is kept.
 #[test]
 fn target_equal_to_recorded_hash_is_kept() {
     let world = World::new();
@@ -714,6 +736,7 @@ fn target_equal_to_recorded_hash_is_kept() {
     assert!(world.exists(&world.blob(0, 1, 0)));
 }
 
+/// Covers the case: staged files are removed.
 #[test]
 fn staged_files_are_removed() {
     let world = World::new();
@@ -723,6 +746,7 @@ fn staged_files_are_removed() {
     assert_rolled_back(&world);
 }
 
+/// Covers the case: started rollback is completed after each restored target.
 #[test]
 fn started_rollback_is_completed_after_each_restored_target() {
     for restored in 0..=2_u32 {
@@ -886,6 +910,7 @@ fn two_volume_entry(world: &World, states: [StateRecord; 2]) {
     }
 }
 
+/// Covers the case: multi volume entry is completed when any part is committed.
 #[test]
 fn multi_volume_entry_is_completed_when_any_part_is_committed() {
     let world = World::new();
@@ -904,6 +929,7 @@ fn multi_volume_entry_is_completed_when_any_part_is_committed() {
     assert!(!world.exists(&abs("/b/g")));
 }
 
+/// Covers the case: multi volume entry is rolled back when no part is committed.
 #[test]
 fn multi_volume_entry_is_rolled_back_when_no_part_is_committed() {
     let world = World::new();
@@ -1057,6 +1083,7 @@ fn part_state_tells_a_rollback_after_the_commit_from_one_before_it() {
     }
 }
 
+/// Covers the case: index row of an entry of another account is left to that account.
 #[test]
 fn index_row_of_an_entry_of_another_account_is_left_to_that_account() {
     let world = World::new();
@@ -1091,6 +1118,7 @@ fn tamper_manifest(world: &World, op: u64) {
     handle.write_all(&bytes).unwrap();
 }
 
+/// Covers the case: committed entry with mismatching digest becomes corrupt with data kept.
 #[test]
 fn committed_entry_with_mismatching_digest_becomes_corrupt_with_data_kept() {
     let world = World::new();
@@ -1103,6 +1131,7 @@ fn committed_entry_with_mismatching_digest_becomes_corrupt_with_data_kept() {
     assert!(world.exists(&world.blob(0, 1, 1)));
 }
 
+/// Covers the case: prepared entry with mismatching digest is kept as found.
 #[test]
 fn prepared_entry_with_mismatching_digest_is_kept_as_found() {
     let world = World::new();
@@ -1139,6 +1168,7 @@ fn garbage_state_marks_entry_corrupt() {
     assert_eq!(world.read("/a/f").as_deref(), Some(OLD));
 }
 
+/// Covers the case: previous content that cannot be found marks entry corrupt without changes.
 #[test]
 fn previous_content_that_cannot_be_found_marks_entry_corrupt_without_changes() {
     let world = World::new();
@@ -1210,6 +1240,7 @@ fn two_entries(world: &World) {
         .unwrap();
 }
 
+/// Covers the case: interrupted recovery reaches the same final state.
 #[test]
 fn interrupted_recovery_reaches_the_same_final_state() {
     let reference = World::new();
@@ -1268,6 +1299,7 @@ fn interrupted_recovery_reaches_the_same_final_state() {
     );
 }
 
+/// Covers the case: first transaction waits for one recovery pass.
 #[test]
 fn first_transaction_waits_for_one_recovery_pass() {
     let world = World::new();
@@ -1616,6 +1648,7 @@ fn prepared_entry_with_a_truncated_manifest_becomes_corrupt_without_changes() {
     assert!(world.exists(&World::staged("/a/f", 1, 0)));
 }
 
+/// Covers the case: started rollback with a damaged manifest becomes corrupt.
 #[test]
 fn started_rollback_with_a_damaged_manifest_becomes_corrupt() {
     let world = World::new();
@@ -1655,6 +1688,7 @@ fn append_entry(world: &World) {
     );
 }
 
+/// Covers the case: append rollback of an unchanged file changes nothing.
 #[test]
 fn append_rollback_of_an_unchanged_file_changes_nothing() {
     let world = World::new();
@@ -1666,6 +1700,7 @@ fn append_rollback_of_an_unchanged_file_changes_nothing() {
     assert_eq!(world.state(0, 1), StateRecord::undone(UndoneCause::Crash));
 }
 
+/// Covers the case: append rollback of a shortened file marks the entry corrupt.
 #[test]
 fn append_rollback_of_a_shortened_file_marks_the_entry_corrupt() {
     let world = World::new();
@@ -1682,6 +1717,7 @@ fn append_rollback_of_a_shortened_file_marks_the_entry_corrupt() {
     assert_eq!(world.state(0, 1).state, EntryState::Corrupt);
 }
 
+/// Covers the case: repeated recovery changes nothing.
 #[test]
 fn repeated_recovery_changes_nothing() {
     let world = World::new();

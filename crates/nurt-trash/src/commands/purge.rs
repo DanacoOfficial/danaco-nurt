@@ -136,6 +136,7 @@ enum Owner {
 impl Owner {
     const ALL: [Self; 3] = [Self::OwnSession, Self::OtherSessions, Self::OtherAccounts];
 
+    /// Returns the group of the purge candidate relative to the current session.
     fn of(entry: &PurgeCandidate, current: Option<&SessionId>) -> Self {
         if !entry.own {
             Self::OtherAccounts
@@ -146,6 +147,7 @@ impl Owner {
         }
     }
 
+    /// Returns the key of the group.
     fn key(self) -> &'static str {
         match self {
             Self::OwnSession => "own_session",
@@ -165,6 +167,7 @@ struct Described {
     detail: String,
 }
 
+/// Returns the tally of the candidates as a value.
 fn tally(entries: &[&PurgeCandidate]) -> Value {
     let mut fields = Fields::new();
     fields.insert(
@@ -178,6 +181,7 @@ fn tally(entries: &[&PurgeCandidate]) -> Value {
     Value::Map(fields)
 }
 
+/// Returns the sample of the candidate as a value.
 fn sample(entry: &PurgeCandidate, current: Option<&SessionId>) -> Value {
     let mut fields = Fields::new();
     fields.insert("op".to_owned(), records::number(entry.op.0));
@@ -322,6 +326,7 @@ fn describe(entries: &[PurgeCandidate], current: Option<&SessionId>) -> Describe
     }
 }
 
+/// Returns the irreversible entry that describes the purge.
 fn purged(described: &Described) -> Option<IrreversibleEntry> {
     let mut entry = records::marker(Irreversible::Purged, &described.ops)?;
     entry.detail = Some(described.detail.clone());
@@ -332,16 +337,19 @@ fn purged(described: &Described) -> Option<IrreversibleEntry> {
 pub(super) struct Purge;
 
 impl StageImpl for Purge {
+    /// Returns the descriptor of the purge stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -370,6 +378,7 @@ impl EffectStage for Purge {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -419,6 +428,7 @@ mod tests {
     use super::super::testing::{Env, apply, call, plan};
     use super::*;
 
+    /// Covers the case: releases the selected entries.
     #[test]
     fn releases_the_selected_entries() {
         let env = Env::new();
@@ -439,6 +449,7 @@ mod tests {
         assert_eq!(env.available(), 2);
     }
 
+    /// Covers the case: the scope all accounts needs the privilege elevated in the preview too.
     #[test]
     fn the_scope_all_accounts_needs_the_privilege_elevated_in_the_preview_too() {
         let env = Env::new();
@@ -454,6 +465,7 @@ mod tests {
         assert_eq!(env.available(), 3, "nothing was released");
     }
 
+    /// Covers the case: an unknown scope is an invalid value.
     #[test]
     fn an_unknown_scope_is_an_invalid_value() {
         let env = Env::new();
@@ -464,6 +476,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Returns the integer held by the value, or zero.
     fn int(value: Option<&Value>) -> i64 {
         match value {
             Some(Value::Int(number)) => *number,
@@ -479,6 +492,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the preview lists what would be released and releases nothing.
     #[test]
     fn the_preview_lists_what_would_be_released_and_releases_nothing() {
         let env = Env::new();
@@ -500,6 +514,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the preview groups the entries by owner and session.
     #[test]
     fn the_preview_groups_the_entries_by_owner_and_session() {
         let env = Env::new();
@@ -518,6 +533,7 @@ mod tests {
         assert_eq!(int(sessions.get("s2").unwrap().get("entries")), 1);
     }
 
+    /// Covers the case: the preview names the oldest entries and what cannot be undone.
     #[test]
     fn the_preview_names_the_oldest_entries_and_what_cannot_be_undone() {
         let env = Env::new();
@@ -540,6 +556,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the preview marks the release as irreversible and names what is lost.
     #[test]
     fn the_preview_marks_the_release_as_irreversible_and_names_what_is_lost() {
         let env = Env::new();
@@ -558,6 +575,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the result carries the counters of the preview.
     #[test]
     fn the_result_carries_the_counters_of_the_preview() {
         let env = Env::new();
@@ -596,6 +614,7 @@ mod tests {
         assert_eq!(env.available(), 1);
     }
 
+    /// Covers the case: a selection without entries gives an empty plan and no irreversible marker.
     #[test]
     fn a_selection_without_entries_gives_an_empty_plan_and_no_irreversible_marker() {
         let env = Env::new();
@@ -607,6 +626,7 @@ mod tests {
         assert!(planned.irreversible.is_empty());
     }
 
+    /// Covers the case: entries of other accounts are a group of their own.
     #[test]
     fn entries_of_other_accounts_are_a_group_of_their_own() {
         use nurt_contracts::env::WallTime;
@@ -649,6 +669,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unknown volume is not found.
     #[test]
     fn an_unknown_volume_is_not_found() {
         let env = Env::new();
@@ -663,6 +684,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the word all selects every volume whether given as word or text.
     #[test]
     fn the_word_all_selects_every_volume_whether_given_as_word_or_text() {
         for value in [Value::Enum("all".to_owned()), Value::Text("all".to_owned())] {
@@ -676,6 +698,7 @@ mod tests {
         assert_eq!(other.volume.as_deref(), Some("ALL"));
     }
 
+    /// Covers the case: rejects volumes of a wrong type and empty or invalid entry lists.
     #[test]
     fn rejects_volumes_of_a_wrong_type_and_empty_or_invalid_entry_lists() {
         let wrong = parse(&call(NAME, &[("volume", Value::Int(1))])).unwrap_err();
@@ -701,6 +724,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: selects one form of release.
     #[test]
     fn selects_one_form_of_release() {
         let all = parse(&call(NAME, &[])).unwrap();

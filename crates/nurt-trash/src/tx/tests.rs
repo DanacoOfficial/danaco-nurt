@@ -23,6 +23,7 @@ use nurt_fs::failpoint::{FailAction, FailPlan, FailRule, NoFailpoints, SeededFai
 use super::*;
 use crate::store::test_support::{Fixture, unflushed};
 
+/// Builds the begin request for the command.
 fn request(command: &str) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -41,6 +42,7 @@ fn request(command: &str) -> BeginRequest {
     }
 }
 
+/// Builds the target specification for the path and the action.
 fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
@@ -57,12 +59,14 @@ struct Env {
 }
 
 impl Env {
+    /// Creates the environment with a new fixture.
     fn new() -> Self {
         let fixture = Fixture::new();
         let ctx = fixture.ctx();
         Self { fixture, ctx }
     }
 
+    /// Creates the environment with an audited context.
     fn audited() -> Self {
         let fixture = Fixture::new();
         let ctx = fixture.audited_ctx();
@@ -90,29 +94,35 @@ impl Env {
         TrashLayout::new(self.fixture.trash_dir(volume))
     }
 
+    /// Returns the state record of the operation on the volume.
     fn state(&self, volume: usize, op: u64) -> StateRecord {
         let entry = self.layout(volume).entry(OpId(op)).unwrap();
         manifest::read_state(&self.fixture.fs, &entry.state().unwrap()).unwrap()
     }
 
+    /// Returns the manifest of the operation on the volume.
     fn manifest(&self, volume: usize, op: u64) -> Manifest {
         let entry = self.layout(volume).entry(OpId(op)).unwrap();
         manifest::read_manifest(&self.fixture.fs, &entry.manifest().unwrap()).unwrap()
     }
 
+    /// Returns the path of the blob of the operation on the volume.
     fn blob(&self, volume: usize, op: u64, index: u32, role: BlobRole) -> AbsPath {
         let entry = self.layout(volume).entry(OpId(op)).unwrap();
         entry.blob(BlobId::new(TargetIndex(index), role)).unwrap()
     }
 
+    /// Returns the pending operations of the volume.
     fn pending(&self, volume: usize) -> Vec<OpId> {
         layout::pending_entries(&self.fixture.fs, &self.layout(volume)).unwrap()
     }
 
+    /// Returns the rows of the index.
     fn index(&self) -> Vec<IndexRow> {
         manifest::read_index(&self.fixture.fs, &self.ctx.state.index().unwrap()).unwrap()
     }
 
+    /// Returns the content of the file.
     fn read(&self, path: &AbsPath) -> Vec<u8> {
         self.fixture.read(path)
     }
@@ -127,12 +137,14 @@ impl Env {
     }
 }
 
+/// Returns the position of the first log line that satisfies the predicate.
 fn position(log: &[String], predicate: impl Fn(&str) -> bool) -> usize {
     log.iter()
         .position(|entry| predicate(entry))
         .unwrap_or_else(|| panic!("no matching entry in {log:#?}"))
 }
 
+/// Covers the case: overwrite of a large file exchanges names without copying.
 #[test]
 fn overwrite_of_a_large_file_exchanges_names_without_copying() {
     let env = Env::new();
@@ -183,6 +195,7 @@ fn bulk_files(env: &Env, count: usize) -> Vec<AbsPath> {
         .collect()
 }
 
+/// Returns the permission mode of the file.
 #[cfg(unix)]
 fn mode_of(path: &AbsPath) -> u32 {
     std::os::unix::fs::PermissionsExt::mode(
@@ -190,6 +203,7 @@ fn mode_of(path: &AbsPath) -> u32 {
     ) & 0o777
 }
 
+/// Covers the case: bulk overwrite keeps small previous content in a packed manifest.
 #[test]
 #[allow(clippy::cognitive_complexity)] // one scenario with many checks
 fn bulk_overwrite_keeps_small_previous_content_in_a_packed_manifest() {
@@ -244,6 +258,7 @@ fn bulk_overwrite_keeps_small_previous_content_in_a_packed_manifest() {
     assert_eq!(env.state(0, op.0).state, EntryState::Committed);
 }
 
+/// Covers the case: rollback of a bulk overwrite restores inline content and permissions.
 #[test]
 fn rollback_of_a_bulk_overwrite_restores_inline_content_and_permissions() {
     let env = Env::new();
@@ -269,6 +284,7 @@ fn rollback_of_a_bulk_overwrite_restores_inline_content_and_permissions() {
     assert!(env.pending(0).is_empty());
 }
 
+/// Covers the case: failed flush before the commit rolls the bulk operation back.
 #[test]
 fn failed_flush_before_the_commit_rolls_the_bulk_operation_back() {
     let env = Env::new();
@@ -297,6 +313,7 @@ fn failed_flush_before_the_commit_rolls_the_bulk_operation_back() {
     assert!(env.index().is_empty());
 }
 
+/// Covers the case: small operations keep the block per file layout.
 #[test]
 fn small_operations_keep_the_block_per_file_layout() {
     let env = Env::new();
@@ -327,6 +344,7 @@ fn small_operations_keep_the_block_per_file_layout() {
     );
 }
 
+/// Covers the case: consecutive entries are chained through the index.
 #[test]
 fn consecutive_entries_are_chained_through_the_index() {
     let env = Env::new();
@@ -342,6 +360,7 @@ fn consecutive_entries_are_chained_through_the_index() {
     );
 }
 
+/// Covers the case: exchange unsupported falls back to a hard link.
 #[test]
 fn exchange_unsupported_falls_back_to_a_hard_link() {
     let env = Env::new();
@@ -359,6 +378,7 @@ fn exchange_unsupported_falls_back_to_a_hard_link() {
     assert_eq!(env.fixture.fs.copied(), 0);
 }
 
+/// Covers the case: windows style volume replaces with a backup name.
 #[test]
 fn windows_style_volume_replaces_with_a_backup_name() {
     let env = Env::new();
@@ -373,6 +393,7 @@ fn windows_style_volume_replaces_with_a_backup_name() {
     assert_eq!(env.read(&env.blob(0, 1, 0, BlobRole::Previous)), b"old");
 }
 
+/// Covers the case: incomplete metadata transfer skips the exchange and writes in place.
 #[test]
 fn incomplete_metadata_transfer_skips_the_exchange_and_writes_in_place() {
     for reflink in [false, true] {
@@ -403,6 +424,7 @@ fn incomplete_metadata_transfer_skips_the_exchange_and_writes_in_place() {
     }
 }
 
+/// Covers the case: changed account after replacement reverts to a copy.
 #[test]
 fn changed_account_after_replacement_reverts_to_a_copy() {
     let env = Env::new();
@@ -427,6 +449,7 @@ fn changed_account_after_replacement_reverts_to_a_copy() {
     assert_eq!(account.as_deref(), Some("S-1-5-21-1001"));
 }
 
+/// Covers the case: clone or copy strategy clones or copies before the change.
 #[test]
 fn clone_or_copy_strategy_clones_or_copies_before_the_change() {
     for (reflink, mode) in [(true, PreserveMode::Clone), (false, PreserveMode::Copy)] {
@@ -446,6 +469,7 @@ fn clone_or_copy_strategy_clones_or_copies_before_the_change() {
     }
 }
 
+/// Covers the case: lack of space for a copy overwrites without preservation.
 #[test]
 fn lack_of_space_for_a_copy_overwrites_without_preservation() {
     let env = Env::new();
@@ -489,6 +513,7 @@ fn file_with_several_links_is_written_in_place() {
     assert_eq!(env.read(&other), b"newer");
 }
 
+/// Covers the case: writes through a handle opened before the exchange change the blob.
 #[test]
 fn writes_through_a_handle_opened_before_the_exchange_change_the_blob() {
     let env = Env::new();
@@ -514,6 +539,7 @@ fn writes_through_a_handle_opened_before_the_exchange_change_the_blob() {
     );
 }
 
+/// Covers the case: append records length and prefix hash and rolls back by truncation.
 #[test]
 fn append_records_length_and_prefix_hash_and_rolls_back_by_truncation() {
     let env = Env::new();
@@ -535,6 +561,7 @@ fn append_records_length_and_prefix_hash_and_rolls_back_by_truncation() {
     );
 }
 
+/// Covers the case: prepend is recorded as an overwrite.
 #[test]
 fn prepend_is_recorded_as_an_overwrite() {
     let env = Env::new();
@@ -580,6 +607,7 @@ fn a_reproducible_directory_is_removed_without_a_copy_in_the_trash() {
     assert!(detail.contains("node_modules"), "{detail}");
 }
 
+/// Covers the case: deletion moves a file or a whole tree with one rename.
 #[test]
 fn deletion_moves_a_file_or_a_whole_tree_with_one_rename() {
     let env = Env::new();
@@ -646,6 +674,7 @@ fn deleting_a_file_with_other_names_holds_no_bytes() {
     ));
 }
 
+/// Covers the case: creation metadata rename and truncation use their modes.
 #[test]
 fn creation_metadata_rename_and_truncation_use_their_modes() {
     let env = Env::new();
@@ -714,6 +743,7 @@ fn creation_metadata_rename_and_truncation_use_their_modes() {
     assert!(manifest::read_meta(&env.fixture.fs, &meta_blob).is_ok());
 }
 
+/// Covers the case: rollback restores created renamed and attribute targets.
 #[test]
 fn rollback_restores_created_renamed_and_attribute_targets() {
     let env = Env::new();
@@ -761,6 +791,7 @@ fn rollback_restores_created_renamed_and_attribute_targets() {
     );
 }
 
+/// Covers the case: provider values are snapshotted and restored.
 #[test]
 fn provider_values_are_snapshotted_and_restored() {
     let env = Env::new();
@@ -805,6 +836,7 @@ fn provider_values_are_snapshotted_and_restored() {
     assert!(refs.values.lock().unwrap().is_empty());
 }
 
+/// Covers the case: external writes are copied before and observed after.
 #[test]
 fn external_writes_are_copied_before_and_observed_after() {
     let env = Env::new();
@@ -845,6 +877,7 @@ fn external_writes_are_copied_before_and_observed_after() {
     assert!(!env.fixture.exists(&env.blob(0, 1, 1, BlobRole::Previous)));
 }
 
+/// Covers the case: an undeclared created entry is not irreversible.
 #[test]
 fn an_undeclared_created_entry_is_not_irreversible() {
     let env = Env::new();
@@ -860,6 +893,7 @@ fn an_undeclared_created_entry_is_not_irreversible() {
     assert!(handle.irreversible.is_empty());
 }
 
+/// Covers the case: operation with markers only gets an entry at commit.
 #[test]
 fn operation_with_markers_only_gets_an_entry_at_commit() {
     let env = Env::new();
@@ -879,6 +913,7 @@ fn operation_with_markers_only_gets_an_entry_at_commit() {
     assert_eq!(empty.op, None);
 }
 
+/// Covers the case: special files are never preserved.
 #[test]
 fn special_files_are_never_preserved() {
     let env = Env::new();
@@ -908,6 +943,7 @@ fn a_removed_special_file_is_moved_into_the_log() {
     assert!(env.fixture.exists(&kept));
 }
 
+/// Covers the case: operation on two volumes has one number and commits after all changes.
 #[test]
 fn operation_on_two_volumes_has_one_number_and_commits_after_all_changes() {
     let env = Env::new();
@@ -1026,6 +1062,7 @@ fn move_across_volumes_records_source_and_destination_in_their_trashes() {
     assert_eq!(env.read(&env.blob(0, 1, 0, BlobRole::Previous)), b"moved");
 }
 
+/// Covers the case: stale target rolls back without a new entry.
 #[test]
 fn stale_target_rolls_back_without_a_new_entry() {
     let env = Env::new();
@@ -1059,6 +1096,7 @@ fn stale_target_rolls_back_without_a_new_entry() {
     assert_eq!(env.overwrite(&a, b"x").op, Some(OpId(2)));
 }
 
+/// Covers the case: failure of a target restores the targets changed before.
 #[test]
 fn failure_of_a_target_restores_the_targets_changed_before() {
     let env = Env::new();
@@ -1091,6 +1129,7 @@ fn failure_of_a_target_restores_the_targets_changed_before() {
     );
 }
 
+/// Covers the case: dropping an uncommitted transaction rolls it back.
 #[test]
 fn dropping_an_uncommitted_transaction_rolls_it_back() {
     let env = Env::new();
@@ -1105,6 +1144,7 @@ fn dropping_an_uncommitted_transaction_rolls_it_back() {
     assert!(env.pending(0).is_empty());
 }
 
+/// Covers the case: incomplete rollback leaves the entry rolling back.
 #[test]
 fn incomplete_rollback_leaves_the_entry_rolling_back() {
     let env = Env::new();
@@ -1135,6 +1175,7 @@ fn incomplete_rollback_leaves_the_entry_rolling_back() {
     assert_eq!(env.read(&env.blob(0, 1, 0, BlobRole::Previous)), b"gone");
 }
 
+/// Covers the case: protocol misuse fails and rolls back.
 #[test]
 fn protocol_misuse_fails_and_rolls_back() {
     let env = Env::new();
@@ -1173,6 +1214,7 @@ fn protocol_misuse_fails_and_rolls_back() {
     assert_eq!(error.code(), ErrorCode::Exists);
 }
 
+/// Covers the case: abandoned transaction before preserve consumes no number.
 #[test]
 fn abandoned_transaction_before_preserve_consumes_no_number() {
     let env = Env::new();
@@ -1229,6 +1271,7 @@ impl crate::store::VolumeTrashes for FirstUse {
         location
     }
 
+    /// Returns the known active volumes.
     fn active(&self) -> Vec<AbsPath> {
         self.known.lock().unwrap().clone()
     }
@@ -1253,6 +1296,7 @@ fn number_used_by_another_account_on_a_volume_met_first_is_replaced() {
     assert!(env.fixture.exists(used.dir()));
 }
 
+/// Covers the case: failed preparation removes its temporary entry directory.
 #[test]
 fn failed_preparation_removes_its_temporary_entry_directory() {
     let env = Env::new();
@@ -1271,6 +1315,7 @@ fn failed_preparation_removes_its_temporary_entry_directory() {
     assert!(env.pending(0).is_empty());
 }
 
+/// Covers the case: overwrite keeps the mode and gives the new content the time of the write.
 #[test]
 fn overwrite_keeps_the_mode_and_gives_the_new_content_the_time_of_the_write() {
     let env = Env::new();
@@ -1292,6 +1337,7 @@ fn overwrite_keeps_the_mode_and_gives_the_new_content_the_time_of_the_write() {
     assert!(written.modified_ns > 1_000_000_000_000, "{written:?}");
 }
 
+/// Covers the case: copied content is made by the file system copy which keeps holes.
 #[test]
 fn copied_content_is_made_by_the_file_system_copy_which_keeps_holes() {
     let env = Env::new();
@@ -1318,6 +1364,7 @@ fn copied_content_is_made_by_the_file_system_copy_which_keeps_holes() {
     }
 }
 
+/// Covers the case: a copy over a file with several names takes the time of its source.
 #[test]
 fn a_copy_over_a_file_with_several_names_takes_the_time_of_its_source() {
     let env = Env::new();
@@ -1348,6 +1395,7 @@ fn a_copy_over_a_file_with_several_names_takes_the_time_of_its_source() {
     assert_eq!(written.modified_ns, 1_000_000_000_000);
 }
 
+/// Covers the case: a copy takes the times of its source.
 #[test]
 fn a_copy_takes_the_times_of_its_source() {
     let env = Env::new();
@@ -1376,6 +1424,7 @@ fn a_copy_takes_the_times_of_its_source() {
     assert_eq!(copied.modified_ns, 1_000_000_000_000);
 }
 
+/// Covers the case: write at and set length change the content in place of the range.
 #[test]
 fn write_at_and_set_length_change_the_content_in_place_of_the_range() {
     let env = Env::new();
@@ -1401,6 +1450,7 @@ fn write_at_and_set_length_change_the_content_in_place_of_the_range() {
     assert_eq!(env.read(&grown), b"abc\0\0");
 }
 
+/// Covers the case: append to a missing file creates it and rollback removes it.
 #[test]
 fn append_to_a_missing_file_creates_it_and_rollback_removes_it() {
     let env = Env::new();
@@ -1415,6 +1465,7 @@ fn append_to_a_missing_file_creates_it_and_rollback_removes_it() {
     assert!(!env.fixture.exists(&path));
 }
 
+/// Covers the case: a created fifo is a created target and rollback removes it.
 #[cfg(target_os = "linux")]
 #[test]
 fn a_created_fifo_is_a_created_target_and_rollback_removes_it() {
@@ -1439,6 +1490,7 @@ fn a_created_fifo_is_a_created_target_and_rollback_removes_it() {
     assert!(!env.fixture.exists(&path));
 }
 
+/// Covers the case: replacing a file by a directory is rolled back to the file.
 #[test]
 fn replacing_a_file_by_a_directory_is_rolled_back_to_the_file() {
     let env = Env::new();
@@ -1517,6 +1569,7 @@ fn copy_of_a_read_only_file_is_made_with_the_mode_of_the_source() {
     assert_eq!(mode & 0o777, 0o444);
 }
 
+/// Covers the case: expected state that differs fails the declaration as stale.
 #[test]
 fn expected_state_that_differs_fails_the_declaration_as_stale() {
     let env = Env::new();
@@ -1554,6 +1607,7 @@ fn foreign_rewrite_keeping_time(path: &AbsPath, bytes: &[u8], time: std::time::S
         .unwrap();
 }
 
+/// Modifies the file in a way that races with the operation.
 fn racy_modify(env: &Env, path: &AbsPath, etag: nurt_contracts::fs::Etag) -> Result<()> {
     let mut target = spec(path, TargetAction::Modify);
     target.expect = Expect::Etag(etag);
