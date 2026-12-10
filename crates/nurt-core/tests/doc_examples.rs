@@ -290,7 +290,11 @@ fn every_example_program_binds() {
         .filter(|path| path.extension().is_some_and(|ext| ext == "nurt"))
         .collect();
     programs.sort();
-    assert!(!programs.is_empty(), "no programs in {}", directory.display());
+    assert!(
+        !programs.is_empty(),
+        "no programs in {}",
+        directory.display()
+    );
     let mut failures = Vec::new();
     for path in &programs {
         let options = RequestOptions {
@@ -306,6 +310,43 @@ fn every_example_program_binds() {
                 error.code(),
                 error.data().message
             ));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+/// Checks that the site shows every program of `examples/nurt` as it is kept
+/// in the repository: the text after the comment lines of the head of the file
+/// is a block `nurt` of the page of use cases in English and in Polish.
+#[test]
+fn the_site_shows_every_example_program_as_it_is_kept() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join("..");
+    let pages: Vec<String> = ["en", "pl"]
+        .iter()
+        .map(|language| {
+            let page = root
+                .join("website/src/content/pages")
+                .join(language)
+                .join("product/use-cases.mdx");
+            fs::read_to_string(page).unwrap()
+        })
+        .collect();
+    let mut failures = Vec::new();
+    for entry in fs::read_dir(root.join(PROGRAMS_DIRECTORY)).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|ext| ext != "nurt") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).unwrap();
+        let body: Vec<&str> = text
+            .lines()
+            .skip_while(|line| line.starts_with('#'))
+            .collect();
+        let block = format!("```nurt\n{}\n```", body.join("\n").trim_end());
+        for (language, page) in ["en", "pl"].iter().zip(&pages) {
+            if !page.contains(&block) {
+                failures.push(format!("{language}: {}", path.display()));
+            }
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

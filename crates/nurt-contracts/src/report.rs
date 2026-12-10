@@ -682,6 +682,10 @@ impl Notable {
 
     /// Returns the stable code, as written in JSON.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "a table of the stable codes of the notable notes, one arm for each code"
+    )]
     pub const fn as_str(self) -> &'static str {
         match self {
             Self::OutsideProject => "outside_project",
@@ -793,6 +797,10 @@ impl Notable {
     /// The report builder may raise the severity; for example `mass_delete`
     /// at ten times its threshold is an alert.
     #[must_use]
+    #[allow(
+        clippy::too_many_lines,
+        reason = "a table of the default severity of the notable notes, one arm for each code"
+    )]
     pub const fn default_severity(self) -> Severity {
         match self {
             Self::OutsideProject | Self::SystemPath | Self::ForcePush | Self::AmendPublished => {

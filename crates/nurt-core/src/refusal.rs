@@ -480,6 +480,11 @@ impl Engine {
             .registry
             .command(command)
             .is_some_and(|spec| spec.param(SHELL).is_some());
+        let takes_a_list = self.inner.registry.command(command).is_some_and(|spec| {
+            spec.positional()
+                .first()
+                .is_some_and(|param| matches!(param.ty, ParamType::List(_)))
+        });
         self.edit_program(document, command, |stage| {
             let Some(arg) = stage.args.iter_mut().find(|arg| arg.name.is_none()) else {
                 return false;
@@ -487,7 +492,7 @@ impl Engine {
             let Expr::Text { v: line, .. } = &arg.value else {
                 return false;
             };
-            if !line.trim().contains(char::is_whitespace) {
+            if !line.trim().contains(char::is_whitespace) || self.names_an_entry(line) {
                 return false;
             }
             if line.contains(SHELL_SYNTAX) {
@@ -496,6 +501,9 @@ impl Engine {
                 }
                 set_param(stage, SHELL, ident("sh"));
                 return true;
+            }
+            if !takes_a_list {
+                return false;
             }
             let items = line
                 .split_whitespace()
@@ -507,6 +515,13 @@ impl Engine {
             arg.value = Expr::List { items, span: None };
             true
         })
+    }
+
+    /// Whether the text is the absolute path of an existing entry, such as the
+    /// path of a program that contains a space, which is not a command line.
+    fn names_an_entry(&self, line: &str) -> bool {
+        let path = Path::new(line.trim());
+        path.is_absolute() && self.inner.fs.as_deref().is_some_and(|fs| exists(fs, path))
     }
 
     /// The program that sends again as a read of all jobs, when the job
