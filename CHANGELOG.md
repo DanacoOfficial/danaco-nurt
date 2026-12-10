@@ -86,6 +86,9 @@ their own version numbers, described in the specification.
 
 ### Changed
 
+- The messages of `run` about a missing or unusable working directory name it
+  as the working directory of the program (`cwd`) and say that the console has
+  no current directory; the codes are unchanged.
 - `if_match` accepts the first digits of the content hash, at least 8, with or
   without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
   refuses them with `E_INVALID_VALUE`.

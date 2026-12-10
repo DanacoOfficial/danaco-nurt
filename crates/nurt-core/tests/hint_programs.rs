@@ -3,7 +3,7 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-core/tests/hint_programs.rs
-// Responsibility:   The ready programs of refusals (fix, candidates) run in preview without an error of form.
+// Responsibility:   The ready programs of refusals (fix, candidates) run in preview without an error and name no placeholder.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
 // Version:          0.1.9, 2026-12-10
@@ -13,10 +13,15 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 //! The ready programs that refusals offer (`fix` and `candidates`) are sent
-//! back in preview: none of them may fail with an error of syntax or of the
-//! form of a call, which would make the hint useless.
+//! back in preview: none of them may fail, whether with an error of syntax or
+//! of the form of a call or with an error of a value that does not exist, and
+//! none of them names a placeholder such as `"<name>"`, which would make the
+//! hint useless. The refusals of `git.merge` and `git.rebase` are asked in a
+//! repository with two branches, so that their programs name a real branch.
+//! The version of 0.1.9 stopped at the errors of form, so a placeholder passed.
 
 use std::path::Path;
+use std::process::Command;
 use std::sync::Arc;
 
 use nurt_contracts::envelope::Request;
@@ -54,13 +59,36 @@ fn engine(dir: &Path) -> Engine {
     Engine::open(config).unwrap()
 }
 
+/// Runs `git` in `repo` with a fixed identity; false when `git` is not available.
+fn git(repo: &Path, arguments: &[&str]) -> bool {
+    Command::new("git")
+        .args(["-c", "user.name=Test", "-c", "user.email=test@example.com"])
+        .args(arguments)
+        .current_dir(repo)
+        .output()
+        .is_ok_and(|done| done.status.success())
+}
+
+/// A repository `repo` with the branches `main` and `topic`, `topic` being
+/// the current one; false when `git` is not available.
+fn repository(repo: &Path) -> bool {
+    std::fs::create_dir_all(repo).unwrap();
+    std::fs::write(repo.join("a.txt"), "a\n").unwrap();
+    git(repo, &["init", "-q", "-b", "main"])
+        && git(repo, &["add", "a.txt"])
+        && git(repo, &["commit", "-q", "-m", "first"])
+        && git(repo, &["switch", "-q", "-c", "topic"])
+}
+
 #[test]
-fn every_offered_program_runs_in_preview_without_an_error_of_form() {
+fn every_offered_program_runs_in_preview_without_an_error() {
     let temp = tempfile::tempdir().unwrap();
     let dir = temp.path().to_string_lossy().replace('\\', "/");
     std::fs::write(temp.path().join("notes.txt"), "old\n").unwrap();
     let engine = engine(temp.path());
-    let refused = [
+    let repo = temp.path().join("repo");
+    let with_repository = repository(&repo);
+    let mut refused = vec![
         format!("write \"{dir}/notes.txt\" \"new\" mode: create"),
         format!("read \"{dir}/notse.txt\""),
         format!("list \"{dir}\" |> sort name order: sideways"),
@@ -68,10 +96,20 @@ fn every_offered_program_runs_in_preview_without_an_error_of_form() {
         format!("search /old/ \"{dir}\" |> filter (no > 1 |> count"),
         format!("each (find \"{dir}\" glob: \"*.txt\" as f {{ info f.path }}"),
     ];
+    if with_repository {
+        refused.extend([
+            format!("git.merge \"{dir}/repo\""),
+            format!("git.merge \"{dir}/repo\" action: abort"),
+            format!("git.rebase \"{dir}/repo\""),
+            format!("git.rebase \"{dir}/repo\" action: continue"),
+        ]);
+    }
     let mut checked = 0;
     for program in &refused {
         let report = engine.run(&Request::program(program)).report;
-        let error = report.error.unwrap_or_else(|| panic!("{program} was not refused"));
+        let error = report
+            .error
+            .unwrap_or_else(|| panic!("{program} was not refused"));
         let offered: Vec<String> = error
             .fix
             .iter()
@@ -82,12 +120,17 @@ fn every_offered_program_runs_in_preview_without_an_error_of_form() {
         for hint in offered {
             let mut request = Request::program(&hint);
             request.options.preview = Some(true);
+            assert!(
+                !hint.contains("\"<"),
+                "{program} offered {hint}, which names a placeholder"
+            );
             let answer = engine.run(&request).report;
             if let Some(failure) = answer.error {
                 assert!(
                     !FORM_ERRORS.contains(&failure.code()),
-                    "{program} offered {hint}, which fails: {failure:?}"
+                    "{program} offered {hint}, which is refused for its form: {failure:?}"
                 );
+                panic!("{program} offered {hint}, which does not run: {failure:?}");
             }
             checked += 1;
         }
