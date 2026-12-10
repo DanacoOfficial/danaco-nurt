@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of the configuration: levels and layers, the known keys, the errors and the layer of the environment variables.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-10
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -399,7 +399,7 @@ pub fn known_keys() -> Result<Vec<String>, ConfigError> {
     Ok(keys)
 }
 
-/// Section that release 0.1.9 and earlier used for the keys of
+/// Section that release 0.1.10 and earlier used for the keys of
 /// `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_SECTION: &str = "journal";
 
@@ -435,7 +435,7 @@ pub(super) fn default_values() -> Result<Map<String, Json>, ConfigError> {
 /// # Errors
 ///
 /// Returns a [`ConfigError`] naming the key and the layer for a key of the
-/// former section of release 0.1.9 and earlier and for a value given for a
+/// former section of release 0.1.10 and earlier and for a value given for a
 /// table.
 pub(super) fn gate(
     known: &KnownKeys,
@@ -646,7 +646,7 @@ pub(super) fn set_path(root: &mut Map<String, Json>, segments: &[String], value:
 /// ```
 /// use nurt_contracts::config::display_key;
 ///
-/// let segments = ["journal", "volume", "/mnt/data", "max_size"].map(String::from);
+/// let segments = ["nurt-trash", "volume", "/mnt/data", "max_size"].map(String::from);
 /// assert_eq!(display_key(&segments), "nurt-trash.volume.\"/mnt/data\".max_size");
 /// ```
 #[must_use]
@@ -761,7 +761,7 @@ pub const ENV_VARS: &[EnvVar] = &[
 /// # Errors
 ///
 /// Returns [`ConfigError`] when a boolean variable has another value, and
-/// for a variable of release 0.1.9 and earlier, naming its new name.
+/// for a variable of release 0.1.10 and earlier, naming its new name.
 ///
 /// # Examples
 ///
@@ -799,11 +799,11 @@ where
     Ok(layer)
 }
 
-/// Prefix of the variables that release 0.1.9 and earlier used for the keys
+/// Prefix of the variables that release 0.1.10 and earlier used for the keys
 /// of `[nurt-trash]` and `[nurt-log]`.
 pub(super) const FORMER_VARIABLE: &str = "NURT_JOURNAL";
 
-/// New name of a variable of release 0.1.9 and earlier: the step limit moved
+/// New name of a variable of release 0.1.10 and earlier: the step limit moved
 /// to `NURT_LOG_MAX_OPS`, the switch and every other limit to `NURT_TRASH*`.
 pub(super) fn renamed_variable(name: &str) -> Option<String> {
     let rest = name.strip_prefix(FORMER_VARIABLE)?;
