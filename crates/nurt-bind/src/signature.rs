@@ -390,7 +390,8 @@ impl<'a> Binder<'a> {
                 }
             }
         }
-        assign_positional(stage, spec, form, &positional, &mut written)?;
+        assign_positional(stage, spec, form, &positional, &mut written)
+            .map_err(|error| self.with_path_first_fix(error, spec, &positional))?;
         for given in written.iter_mut().flatten() {
             given.args.sort_by_key(|(index, _)| *index);
         }
@@ -614,6 +615,36 @@ impl<'a> Binder<'a> {
                             .get(other)
                             .is_some_and(|param| param.default.is_some())
                 }),
+        }
+    }
+
+    /// Adds the program in the right order to the `E_ARITY` of `code.rename`
+    /// written with a path first, as `code.rename "/src" "newName"`: the new
+    /// name is the first positional argument, as in `rename`, and the path
+    /// is named (`code.rename "newName" path: "/src"`). The error is returned
+    /// unchanged when the arguments are not those two texts.
+    fn with_path_first_fix(
+        &self,
+        error: BindError,
+        spec: &StageSpec,
+        positional: &[(usize, &Arg)],
+    ) -> BindError {
+        if spec.name != PATH_NAMED_COMMAND || error.code() != ErrorCode::Arity {
+            return error;
+        }
+        let [(_, head), (_, tail)] = positional else {
+            return error;
+        };
+        let (Expr::Text { v: path, .. }, Expr::Text { v: name, .. }) = (&head.value, &tail.value)
+        else {
+            return error;
+        };
+        if !looks_like_path(path) || looks_like_path(name) {
+            return error;
+        }
+        match self.program_naming(head.span, "path") {
+            Some(program) => error.fix(program),
+            None => error,
         }
     }
 
@@ -1397,6 +1428,10 @@ fn expand_flags(stage: &Stage, spec: &StageSpec) -> Option<Stage> {
 
 /// Command whose source form also accepts the path as the first argument.
 const PATH_FIRST_COMMAND: &str = "query";
+
+/// Command whose new name is the first positional argument and whose path is
+/// named, as the name of `rename` is.
+const PATH_NAMED_COMMAND: &str = "code.rename";
 
 /// Name of the source form of a command.
 const SOURCE_FORM: &str = "source";

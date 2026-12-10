@@ -427,7 +427,7 @@ Plik projektu nie może ustawiać `privilege.*`.
 
 | Klucz | Typ | Wartość domyślna | Znaczenie |
 |---|---|---|---|
-| `mcp.notify_jobs` | wartość logiczna | `true` | gdy `true` (wartość domyślna), serwer MCP wysyła zdarzenia `job.started` i `job.finished` zadań sesji do tej sesji jako `notifications/message` (rejestrator `nurt.job`, poziom `notice`), także po zakończeniu wywołania, które uruchomiło zadanie, tak aby agent poznał wynik zadania w tle bez odpytywania; `data` zdarzenia `job.started` jest jednym wierszem, `data` zdarzenia `job.finished` jest obiektem z polami `text` (werdykt), `job`, `state`, `exit_code`, `signal`, `stdout_tail` i `stderr_tail` (ostatnie 20 wierszy każdego strumienia), `changes`, `op` (numer operacji, który przyjmuje `undo`) i `output_file`; `false` wyłącza powiadomienia; to klient decyduje, czy powiadomienie dociera do modelu |
+| `mcp.notify_jobs` | wartość logiczna | `true` | gdy `true` (wartość domyślna), serwer MCP wysyła zdarzenia `job.started` i `job.finished` zadań sesji do tej sesji jako `notifications/message` (rejestrator `nurt.job`, poziom `notice`), także po zakończeniu wywołania, które uruchomiło zadanie, tak aby agent poznał wynik zadania w tle bez odpytywania; `data` zdarzeń `job.started` i `job.finished` jest obiektem o jednym kształcie z polami `text`, `job`, `state`, `program`, `label` i `started`, a koniec dodaje `elapsed_ms`, `exit_code`, `signal`, `stdout_tail` i `stderr_tail` (ostatnie 20 wierszy każdego strumienia), `changes`, `op` (numer operacji, który przyjmuje `undo`) i `output_file`; `false` wyłącza powiadomienia; to klient decyduje, czy powiadomienie dociera do modelu |
 
 Plik projektu nie może ustawiać `mcp.*`.
 

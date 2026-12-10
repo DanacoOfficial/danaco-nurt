@@ -483,8 +483,7 @@ file, and a file directly in the working directory is never folded. The
 format `json` and the verbosity `detailed` list every file.
 
 `watch` observes directories, not the process: the change tracker compares the
-watched directories before and after the program and cannot tell which process
-wrote a file. The text of the report therefore says `changes observed in
+watched directories before and after the program and, without the capability `CAP_SYS_ADMIN` on Linux and always on the other systems, cannot tell which process wrote a file; with the capability it leaves out a change that only processes outside the process tree of Nurt wrote. The text of the report therefore says `changes observed in
 <directory> while the program ran`, and the `exec` record carries
 `changes_scope`: `directory` for the changes observed in the watched
 directories, `shared` when the watched directory is shared with other

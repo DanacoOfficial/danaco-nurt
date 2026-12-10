@@ -424,6 +424,24 @@ fn a_program_that_is_not_in_the_path_offers_the_nearest_one() {
 }
 
 #[test]
+fn the_path_of_a_program_with_a_space_is_not_split_into_words() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = real(temp.path());
+    std::fs::create_dir(root.join("My App")).unwrap();
+    let program = root.join("My App").join("app");
+    std::fs::write(&program, "").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!("run {} cwd: {}", quoted(&program), quoted(temp.path())),
+    );
+    assert!(
+        error.fix.iter().all(|fix| !fix.contains("My\", \"App")),
+        "{error:?}"
+    );
+}
+
+#[test]
 fn a_fix_stays_on_one_line_relative_to_the_base_and_names_the_replaced_file() {
     let temp = tempfile::tempdir().unwrap();
     let root = real(temp.path());

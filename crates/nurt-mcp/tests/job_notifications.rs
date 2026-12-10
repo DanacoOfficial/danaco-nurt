@@ -122,6 +122,43 @@ async fn a_job_that_outlives_the_call_is_announced_when_it_starts_and_when_it_fi
     assert!(quiet_notices(&mut client, 2).await.is_empty());
 }
 
+/// The next notification about a job among the messages already read and the
+/// ones that follow.
+async fn next_notice(client: &mut Client, seen: &[Value]) -> Value {
+    if let Some(message) = seen.iter().find(|message| is_job_notice(message)) {
+        return message.clone();
+    }
+    loop {
+        let message = client.recv().await;
+        if is_job_notice(&message) {
+            return message;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_start_and_the_end_notifications_are_objects_of_one_shape() {
+    let backend = MockBackend::notifying_jobs();
+    let mut client = started(&backend).await;
+    let (_, messages) = client.tool(1, "nurt", json!({"program": "job:j1"})).await;
+    let start = next_notice(&mut client, &messages).await;
+    let begun = &start["params"]["data"];
+    assert_eq!(begun["job"], "j1");
+    assert_eq!(begun["state"], "running");
+    assert_eq!(begun["program"], "cargo");
+    assert!(begun["started"].is_string());
+
+    backend.release_jobs();
+    let end = next_notice(&mut client, &[]).await;
+    let ended = &end["params"]["data"];
+    for field in ["job", "program", "label", "started"] {
+        assert_eq!(begun[field], ended[field], "{field}");
+    }
+    assert_eq!(ended["state"], "failed");
+    assert_eq!(ended["exit_code"], 101);
+    assert_eq!(ended["elapsed_ms"], 1500);
+}
+
 #[tokio::test]
 async fn the_notification_of_the_end_carries_the_result_of_the_job() {
     let backend = MockBackend::notifying_jobs();
