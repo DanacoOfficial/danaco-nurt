@@ -1071,8 +1071,8 @@ fn role_list(project: &Project, found: &[Reference]) -> Vec<(String, u64, u64, R
         .collect()
 }
 
-#[path = "navigation_commands/part_two.rs"]
-mod part_two;
+#[path = "navigation_commands/symbol_queries.rs"]
+mod symbol_queries;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
