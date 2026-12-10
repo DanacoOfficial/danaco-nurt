@@ -659,24 +659,27 @@ pub(crate) fn bad_pipeline_head(p: &Parser<'_>, span: Span, range: &Range<usize>
 }
 
 /// Error for an expression in parentheses followed by `|>`, which is most
-/// likely a `(` not closed before the next stage. The fix closes it before
-/// `|>` when the rest of the program closes no more parentheses than it
-/// opens.
-pub(crate) fn unclosed_before_pipe(p: &Parser<'_>, span: Span, range: &Range<usize>) -> SyntaxError {
+/// likely a `(` not closed before the next stage; the fix closes it before
+/// `|>`. When the rest of the program closes more parentheses than it opens,
+/// the parenthesis is closed later and the error is that of a pipeline head.
+pub(crate) fn unclosed_before_pipe(
+    p: &Parser<'_>,
+    span: Span,
+    range: &Range<usize>,
+) -> SyntaxError {
     let rest = p.text().get(range.end..).unwrap_or_default();
-    let closes_later = rest.matches(')').count() > rest.matches('(').count();
-    let error = at_node(
+    if rest.matches(')').count() > rest.matches('(').count() {
+        return bad_pipeline_head(p, span, range);
+    }
+    at_node(
         p,
         span,
         range,
         "expected_command",
         "`(` is not closed before `|>`: close the expression with `)`; a pipeline in parentheses starts with a command or a reference".to_owned(),
     )
-    .with_expected(["`)`", "command", "`@name`"]);
-    if closes_later {
-        return error;
-    }
-    error.with_fix(edit(p.text(), &(range.end..range.end), ")"))
+    .with_expected(["`)`", "command", "`@name`"])
+    .with_fix(edit(p.text(), &(range.end..range.end), ")"))
 }
 
 /// Error for the source of `each` whose `(` is not closed before `as`; the
