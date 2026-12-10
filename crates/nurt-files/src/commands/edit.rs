@@ -386,6 +386,8 @@ pub(crate) fn effect_plan(
     }))
 }
 
+/// Builds the planned `change` record of one edited file: the text details
+/// of the file, the number of replacements and the difference of the text.
 fn planned_text_change(edit: &FileEdit, bytes: &[u8], max_hunks: usize) -> Change {
     let mut change = Change {
         replacements: edit.replacements,

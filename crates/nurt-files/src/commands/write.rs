@@ -324,6 +324,8 @@ fn apply_one(
     ))
 }
 
+/// Joins the applied `change` record with the text details and the
+/// difference that the plan computed.
 fn merge_change(applied: Change, planned: Change) -> Change {
     Change {
         encoding_before: planned.encoding_before,
@@ -1576,6 +1578,8 @@ impl<'c> Planner<'c> {
         Ok(())
     }
 
+    /// Plans the replacement of the text of an existing file: its change
+    /// record carries the encoding details and the difference of the text.
     fn rewrite_text(
         &mut self,
         file: &TextFile,

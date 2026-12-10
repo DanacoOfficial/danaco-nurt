@@ -86,6 +86,8 @@ impl StageImpl for Convert {
 }
 
 impl EffectStage for Convert {
+    /// Plans the conversion of every source file that is a text and has not
+    /// the requested form yet; each change carries the difference of the text.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
