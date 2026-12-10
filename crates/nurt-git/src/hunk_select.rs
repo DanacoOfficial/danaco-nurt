@@ -6,7 +6,7 @@
 // Responsibility:   Selection of hunks and rows by identifier, and the index content that results from it.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of hunks and rows by identifier, and the index content that results from it.
@@ -27,6 +27,7 @@ use std::str::FromStr;
 use bstr::{BStr, BString, ByteSlice};
 use nurt_contracts::error::Result;
 
+use crate::branch::{quoted_path, quoted_repo};
 use crate::diff::{
     Direction, Hunk, HunkId, HunkProblem, Side, apply_selected, hunk_error, hunks_for, text_hunks,
 };
@@ -41,6 +42,7 @@ pub enum Mode {
 }
 
 impl Mode {
+    /// Returns the side that the mode reads from.
     fn side(self) -> Side {
         match self {
             Self::Add => Side::Worktree,
@@ -48,6 +50,7 @@ impl Mode {
         }
     }
 
+    /// Returns the direction in which the mode applies the hunks.
     fn direction(self) -> Direction {
         match self {
             Self::Add => Direction::Forward,
@@ -55,6 +58,7 @@ impl Mode {
         }
     }
 
+    /// Returns the name of the changes that the mode selects from.
     fn changes(self) -> &'static str {
         match self {
             Self::Add => "unstaged",
@@ -142,16 +146,18 @@ pub fn selected_content(
         Base::New { worktree } if mode == Mode::Add => {
             (&b""[..], text_hunks(&path.to_str_lossy(), b"", worktree))
         }
-        Base::New { .. } => return Err(no_changes(path, mode)),
+        Base::New { .. } => return Err(no_changes(repo, path, mode)),
     };
     if hunks.is_empty() {
-        return Err(no_changes(path, mode));
+        return Err(no_changes(repo, path, mode));
     }
     apply_selected(content, &hunks, ids, mode.direction())
 }
 
-fn no_changes(path: &BStr, mode: Mode) -> nurt_contracts::error::Error {
-    let quoted = serde_json::Value::String(path.to_str_lossy().into_owned());
+/// `E_NOT_FOUND` for a file without changes of the kind `mode` selects; the
+/// next step lists the hunks of the file, named by its absolute path in the
+/// repository named by its root.
+fn no_changes(repo: &gix::Repository, path: &BStr, mode: Mode) -> nurt_contracts::error::Error {
     hunk_error(
         HunkProblem::NotFound,
         format!(
@@ -160,7 +166,11 @@ fn no_changes(path: &BStr, mode: Mode) -> nurt_contracts::error::Error {
         ),
     )
     .with_found(path.to_str_lossy().into_owned())
-    .with_next_step(format!("git.stage action: list paths: [{quoted}]"))
+    .with_next_step(format!(
+        "git.stage {} action: list paths: [{}]",
+        quoted_repo(repo),
+        quoted_path(repo, path)
+    ))
 }
 
 #[cfg(test)]
@@ -170,6 +180,7 @@ mod tests {
     use super::*;
     use crate::testutil::RepoBuilder;
 
+    /// Parses the texts into hunk identifiers.
     fn ids(texts: &[&str]) -> Vec<HunkId> {
         texts
             .iter()
@@ -177,6 +188,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: identifiers are grouped by path and validated.
     #[test]
     fn identifiers_are_grouped_by_path_and_validated() {
         let groups = group_ids(&["dir/a#b.txt#3", "z#1", "dir/a#b.txt#1@2"]).unwrap();
@@ -186,6 +198,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Arg);
     }
 
+    /// Covers the case: staging rows of a worktree hunk keeps unselected lines.
     #[test]
     fn staging_rows_of_a_worktree_hunk_keeps_unselected_lines() {
         let fixture = RepoBuilder::new()
@@ -216,6 +229,7 @@ mod tests {
         assert_eq!(rows, b"a\nB\nc\n");
     }
 
+    /// Covers the case: unstaging a staged hunk restores the head content.
     #[test]
     fn unstaging_a_staged_hunk_restores_the_head_content() {
         let fixture = RepoBuilder::new()
@@ -237,6 +251,7 @@ mod tests {
         assert_eq!(restored, b"one\ntwo\n");
     }
 
+    /// Covers the case: new file can be staged partially.
     #[test]
     fn new_file_can_be_staged_partially() {
         let fixture = RepoBuilder::new()
@@ -257,6 +272,8 @@ mod tests {
         assert_eq!(content, b"one\nthree\n");
     }
 
+    /// A file without changes of the mode is `not_found`, and the next step
+    /// lists its hunks by the root of the repository and its absolute path.
     #[test]
     fn file_without_changes_of_the_mode_is_reported() {
         let fixture = RepoBuilder::new()
@@ -273,7 +290,13 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error.problem.as_deref(), Some("not_found"));
-        assert!(error.next_steps[0].starts_with("git.stage action: list"));
+        let root = fixture.open().workdir().unwrap().to_path_buf();
+        let expected = format!(
+            "git.stage {} action: list paths: [{}]",
+            serde_json::Value::String(root.to_string_lossy().into_owned()),
+            serde_json::Value::String(root.join("a.txt").to_string_lossy().into_owned())
+        );
+        assert_eq!(error.next_steps[0], expected);
         let error = selected_content(
             &repo,
             BStr::new("n.txt"),
@@ -285,6 +308,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("not_found"));
     }
 
+    /// Covers the case: stale fingerprint is rejected.
     #[test]
     fn stale_fingerprint_is_rejected() {
         let fixture = RepoBuilder::new()

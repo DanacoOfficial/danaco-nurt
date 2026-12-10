@@ -6,7 +6,7 @@
 // Responsibility:   Reading of compressed files after decompression.
 // Dependencies:     nurt_archive, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of compressed files after decompression.
@@ -55,6 +55,7 @@ const TAR_EXTENSION: &str = "tar";
 /// assert_eq!(compression_of("app.log.gz", b"plain text"), None);
 /// assert_eq!(compression_of("app.log", b"\x1f\x8b\x08\x00"), None);
 /// ```
+/// The example shows the use of `compression_of`.
 pub fn compression_of(file_name: &str, prefix: &[u8]) -> Option<Algorithm> {
     let (_, extension) = file_name.rsplit_once('.')?;
     let by_name = Algorithm::from_extension(extension)?;
@@ -77,6 +78,7 @@ pub fn compression_of(file_name: &str, prefix: &[u8]) -> Option<Algorithm> {
 /// assert_eq!(decompressed_name("backup.TGZ").as_deref(), Some("backup.tar"));
 /// assert_eq!(decompressed_name("notes.txt"), None);
 /// ```
+/// The example shows the use of `decompressed_name`.
 pub fn decompressed_name(file_name: &str) -> Option<String> {
     let (stem, extension) = file_name.rsplit_once('.')?;
     let algorithm = Algorithm::from_extension(extension)?;
@@ -119,6 +121,7 @@ impl DecompressError {
     ///
     /// assert_eq!(DecompressError::Limit { limit: 1024 }.code(), ErrorCode::Limit);
     /// ```
+    /// The example shows the use of `code`.
     pub fn code(&self) -> ErrorCode {
         match self {
             Self::Limit { .. } => ErrorCode::Limit,
@@ -157,6 +160,7 @@ impl DecompressError {
 }
 
 impl fmt::Display for DecompressError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Limit { limit } => write!(
@@ -173,6 +177,7 @@ impl fmt::Display for DecompressError {
 }
 
 impl std::error::Error for DecompressError {
+    /// Returns the cause of the error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Io(error) => Some(error),
@@ -188,6 +193,7 @@ struct LimitExceeded {
 }
 
 impl fmt::Display for LimitExceeded {
+    /// Writes the description of the decompression error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "decompressed content exceeds {} bytes", self.limit)
     }
@@ -201,6 +207,7 @@ impl std::error::Error for LimitExceeded {}
 struct SourceError(io::Error);
 
 impl fmt::Display for SourceError {
+    /// Writes the description of the wrapped error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         self.0.fmt(f)
     }
@@ -211,6 +218,7 @@ impl std::error::Error for SourceError {}
 struct Source<R>(R);
 
 impl<R: Read> Read for Source<R> {
+    /// Reads decompressed bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.0
             .read(buf)
@@ -232,6 +240,7 @@ pub struct DecompressedReader<'a> {
 }
 
 impl fmt::Debug for DecompressedReader<'_> {
+    /// Writes the debug description of the decoder.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("DecompressedReader")
             .field("limit", &self.limit)
@@ -275,6 +284,7 @@ impl<'a> DecompressedReader<'a> {
 }
 
 impl Read for DecompressedReader<'_> {
+    /// Reads bytes and fails when the size limit is exceeded.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.exceeded {
             return Err(io::Error::other(LimitExceeded { limit: self.limit }));
@@ -331,6 +341,7 @@ impl Read for DecompressedReader<'_> {
 /// ));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `read_limited`.
 pub fn read_limited<R: Read + Send>(
     algorithm: Algorithm,
     source: R,

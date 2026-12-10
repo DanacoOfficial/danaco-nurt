@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of IISAdministration and WebAdministration and the helpers of the IIS: provider.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of `IISAdministration` and `WebAdministration` and the
@@ -275,6 +275,7 @@ fn read_kind(
     Ok(records(&result).to_vec())
 }
 
+/// Implements the Get-Website cmdlet.
 fn get_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let mut out = Vec::new();
@@ -286,6 +287,7 @@ fn get_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Get-IISAppPool cmdlet.
 fn get_app_pool(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let mut out = Vec::new();
@@ -297,6 +299,7 @@ fn get_app_pool(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Get-WebBinding cmdlet.
 fn get_web_binding(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let site = text(cx, "Name");
     let port = int(cx, "Port");
@@ -337,6 +340,7 @@ fn required_names(cx: &mut dyn CmdletContext) -> Result<Vec<String>, RuntimeErro
     Ok(names)
 }
 
+/// Runs the state action of the cmdlet on the named items.
 fn state_action(
     cx: &mut dyn CmdletContext,
     cmdlet: &str,
@@ -353,6 +357,7 @@ fn state_action(
     Ok(())
 }
 
+/// Implements the Remove-Website cmdlet.
 fn remove_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     for name in required_names(cx)? {
         let program = Prog::new("iis.site remove").pos(&name).build();
@@ -361,22 +366,27 @@ fn remove_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Start-Website cmdlet.
 fn start_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     state_action(cx, "Start-IISSite", "start", "site")
 }
 
+/// Implements the Stop-Website cmdlet.
 fn stop_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     state_action(cx, "Stop-IISSite", "stop", "site")
 }
 
+/// Implements the Start-WebAppPool cmdlet.
 fn start_app_pool(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     state_action(cx, "Start-WebAppPool", "start", "pool")
 }
 
+/// Implements the Stop-WebAppPool cmdlet.
 fn stop_app_pool(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     state_action(cx, "Stop-WebAppPool", "stop", "pool")
 }
 
+/// Implements the Restart-WebAppPool cmdlet.
 fn restart_app_pool(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     state_action(cx, "Restart-WebAppPool", "recycle", "pool")
 }
@@ -397,6 +407,7 @@ fn split_binding(information: &str) -> Result<(String, i64, String), RuntimeErro
     Ok((address, port, host))
 }
 
+/// Returns the validated protocol word.
 fn protocol_word(protocol: &str) -> Result<String, RuntimeError> {
     let lower = protocol.to_ascii_lowercase();
     if lower == "http" || lower == "https" {
@@ -408,6 +419,7 @@ fn protocol_word(protocol: &str) -> Result<String, RuntimeError> {
     }
 }
 
+/// Adds the binding arguments to the program.
 fn binding_arguments(program: Prog, address: &str, port: i64, host: &str) -> Prog {
     let program = if address == "*" {
         program
@@ -434,6 +446,7 @@ struct NewSite<'a> {
     pool: Option<&'a str>,
 }
 
+/// Creates the site from the description.
 fn create_site(cx: &mut dyn CmdletContext, site: &NewSite<'_>) -> Result<(), RuntimeError> {
     let program = Prog::new("iis.site create")
         .pos(site.name)
@@ -446,6 +459,7 @@ fn create_site(cx: &mut dyn CmdletContext, site: &NewSite<'_>) -> Result<(), Run
     Ok(())
 }
 
+/// Implements the New-IISSite cmdlet.
 fn new_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let path = text(cx, "PhysicalPath");
@@ -467,6 +481,7 @@ fn new_site(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     )
 }
 
+/// Implements the New-Website cmdlet.
 fn new_website(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name").unwrap_or_default();
     let path = text(cx, "PhysicalPath");
@@ -489,6 +504,7 @@ fn new_website(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     )
 }
 
+/// Adds the binding to the site with the cmdlet.
 fn add_binding(
     cx: &mut dyn CmdletContext,
     cmdlet: &str,
@@ -504,6 +520,7 @@ fn add_binding(
     Ok(())
 }
 
+/// Implements the New-IISSiteBinding cmdlet.
 fn new_site_binding(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let site = text(cx, "Name").unwrap_or_default();
     let information = text(cx, "BindingInformation").unwrap_or_default();
@@ -518,6 +535,7 @@ fn new_site_binding(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     )
 }
 
+/// Implements the New-WebBinding cmdlet.
 fn new_web_binding(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let site = text(cx, "Name").unwrap_or_default();
     let port = int(cx, "Port").unwrap_or(80);

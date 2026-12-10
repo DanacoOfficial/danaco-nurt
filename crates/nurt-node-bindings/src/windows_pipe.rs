@@ -6,7 +6,7 @@
 // Responsibility:   Windows named pipes (\\.\pipe\name): server instances, client connection and overlapped duplex reads and writes.
 // Dependencies:     windows_sys, std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows named pipes.
@@ -58,6 +58,7 @@ const BUSY_RETRIES: u32 = 12;
 struct Event(HANDLE);
 
 impl Event {
+    /// Creates an unnamed event.
     fn new() -> io::Result<Event> {
         // SAFETY: null attributes and name ask for an unnamed event with default
         // security; the event is manual-reset and starts unsignaled.
@@ -71,6 +72,7 @@ impl Event {
 }
 
 impl Drop for Event {
+    /// Closes the event handle.
     fn drop(&mut self) {
         // SAFETY: the handle is owned by this value and closed once.
         unsafe { CloseHandle(self.0) };
@@ -92,16 +94,19 @@ unsafe impl Send for Pipe {}
 unsafe impl Sync for Pipe {}
 
 impl Drop for Pipe {
+    /// Closes the pipe handle.
     fn drop(&mut self) {
         // SAFETY: the handle is owned by this value and closed once.
         unsafe { CloseHandle(self.handle) };
     }
 }
 
+/// Converts the name into a null-terminated wide string.
 fn wide(name: &str) -> Vec<u16> {
     name.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Converts the error code into an input and output error.
 fn os_error(code: u32) -> io::Error {
     io::Error::from_raw_os_error(code as i32)
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Values, units and dynamic records of the language.
 // Dependencies:     indexmap, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, units and dynamic records of the language.
@@ -94,6 +94,7 @@ impl ValueError {
 }
 
 impl fmt::Display for ValueError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -176,6 +177,7 @@ impl Value {
     /// assert_eq!(Value::Int(3).type_name(), "int");
     /// assert_eq!(Value::Path("/tmp".to_owned()).type_name(), "path");
     /// ```
+    /// The example shows the use of `type_name`.
     #[must_use]
     pub const fn type_name(&self) -> &'static str {
         match self {
@@ -294,6 +296,7 @@ impl Value {
     ///
     /// assert_eq!(Value::Size(Size::from_bytes(512)).to_plain_json(), serde_json::json!(512));
     /// ```
+    /// The example shows the use of `to_plain_json`.
     #[must_use]
     pub fn to_plain_json(&self) -> serde_json::Value {
         use serde_json::Value as Json;
@@ -346,6 +349,7 @@ impl Value {
     }
 }
 
+/// Converts the fields into a plain JSON object.
 fn plain_object(fields: &Fields) -> serde_json::Map<String, serde_json::Value> {
     fields
         .iter()
@@ -353,6 +357,7 @@ fn plain_object(fields: &Fields) -> serde_json::Map<String, serde_json::Value> {
         .collect()
 }
 
+/// Converts the JSON number into a value.
 fn plain_number(number: &serde_json::Number) -> Value {
     if let Some(value) = number.as_i64() {
         Value::Int(value)
@@ -364,30 +369,35 @@ fn plain_number(number: &serde_json::Number) -> Value {
 }
 
 impl From<bool> for Value {
+    /// Converts the value into this type.
     fn from(value: bool) -> Self {
         Self::Bool(value)
     }
 }
 
 impl From<i32> for Value {
+    /// Converts the value into this type.
     fn from(value: i32) -> Self {
         Self::Int(i64::from(value))
     }
 }
 
 impl From<i64> for Value {
+    /// Converts the value into this type.
     fn from(value: i64) -> Self {
         Self::Int(value)
     }
 }
 
 impl From<u32> for Value {
+    /// Converts the value into this type.
     fn from(value: u32) -> Self {
         Self::Int(i64::from(value))
     }
 }
 
 impl From<u64> for Value {
+    /// Converts the value into this type.
     fn from(value: u64) -> Self {
         i64::try_from(value).map_or_else(|_| Self::BigInt(value.to_string()), Self::Int)
     }
@@ -397,6 +407,7 @@ impl From<u64> for Value {
 /// [`Value::Null`], as in [`Value::to_plain_json`], because the tagged JSON
 /// form of a `number` cannot carry them and could not be read back.
 impl From<f64> for Value {
+    /// Converts the value into this type.
     fn from(value: f64) -> Self {
         if value.is_finite() {
             Self::Number(value)
@@ -407,72 +418,84 @@ impl From<f64> for Value {
 }
 
 impl From<&str> for Value {
+    /// Converts the value into this type.
     fn from(value: &str) -> Self {
         Self::Text(value.to_owned())
     }
 }
 
 impl From<String> for Value {
+    /// Converts the value into this type.
     fn from(value: String) -> Self {
         Self::Text(value)
     }
 }
 
 impl From<Size> for Value {
+    /// Converts the value into this type.
     fn from(value: Size) -> Self {
         Self::Size(value)
     }
 }
 
 impl From<Duration> for Value {
+    /// Converts the value into this type.
     fn from(value: Duration) -> Self {
         Self::Duration(value)
     }
 }
 
 impl From<Instant> for Value {
+    /// Converts the value into this type.
     fn from(value: Instant) -> Self {
         Self::Instant(value)
     }
 }
 
 impl From<Path> for Value {
+    /// Converts the value into this type.
     fn from(value: Path) -> Self {
         Self::Path(value.0)
     }
 }
 
 impl From<Regex> for Value {
+    /// Converts the value into this type.
     fn from(value: Regex) -> Self {
         Self::Regex(value)
     }
 }
 
 impl From<Bytes> for Value {
+    /// Converts the value into this type.
     fn from(value: Bytes) -> Self {
         Self::Bytes(value)
     }
 }
 
 impl From<Range> for Value {
+    /// Converts the value into this type.
     fn from(value: Range) -> Self {
         Self::Range(value)
     }
 }
 
 impl From<Vec<Value>> for Value {
+    /// Converts the value into this type.
     fn from(value: Vec<Value>) -> Self {
         Self::List(value)
     }
 }
 
 impl From<Fields> for Value {
+    /// Converts the value into this type.
     fn from(value: Fields) -> Self {
         Self::Map(value)
     }
 }
 
 impl From<Record> for Value {
+    /// Converts the value into this type.
     fn from(value: Record) -> Self {
         Self::Record(value)
     }
@@ -631,6 +654,7 @@ macro_rules! record_kinds {
             /// assert_eq!(RecordKind::TestResult.as_str(), "test_result");
             /// assert_eq!("test_result".parse::<RecordKind>(), Ok(RecordKind::TestResult));
             /// ```
+            /// The example shows the use of `as_str`.
             #[must_use]
             pub const fn as_str(self) -> &'static str {
                 match self {
@@ -642,6 +666,7 @@ macro_rules! record_kinds {
         impl FromStr for RecordKind {
             type Err = ValueError;
 
+            /// Parses the value from text.
             fn from_str(text: &str) -> Result<Self, Self::Err> {
                 match text {
                     $($name => Ok(RecordKind::$variant),)+
@@ -732,7 +757,7 @@ record_kinds! {
     RegistryValue = "registry_value",
     /// State and limits of the operation log (`log.status`,
     /// `trash.limits`).
-    JournalState = "log_state",
+    LogState = "log_state",
     /// Result of an expression (`evaluate`).
     Value = "value",
     /// Group of records (`group`).
@@ -797,6 +822,7 @@ record_kinds! {
 }
 
 impl fmt::Display for RecordKind {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -859,12 +885,14 @@ impl Size {
 }
 
 impl From<u64> for Size {
+    /// Converts the value into this type.
     fn from(bytes: u64) -> Self {
         Self(bytes)
     }
 }
 
 impl From<Size> for u64 {
+    /// Converts the value into this type.
     fn from(size: Size) -> Self {
         size.0
     }
@@ -1022,7 +1050,7 @@ impl Instant {
 
     /// Instant of a wall-clock time, saturated to the supported range
     /// (about 1677 to 2262), so that every component converts the time of
-    /// the journal in the same way.
+    /// the log in the same way.
     ///
     /// ```
     /// use nurt_contracts::env::WallTime;
@@ -1035,6 +1063,7 @@ impl Instant {
     /// let early = WallTime::from_unix_nanos(i128::MIN);
     /// assert_eq!(Instant::saturating_from_wall(early).as_unix_nanos(), i64::MIN);
     /// ```
+    /// The example shows the use of `saturating_from_wall`.
     #[must_use]
     pub fn saturating_from_wall(time: crate::env::WallTime) -> Self {
         let nanos = time.unix_nanos();
@@ -1101,6 +1130,7 @@ impl Instant {
 }
 
 impl fmt::Display for Instant {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let seconds = self.0.div_euclid(NANOS_PER_SECOND);
         let nanos = self.0.rem_euclid(NANOS_PER_SECOND);
@@ -1127,6 +1157,7 @@ impl fmt::Display for Instant {
 impl FromStr for Instant {
     type Err = ValueError;
 
+    /// Parses the value from text.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         parse_rfc3339(text).map(Self).ok_or_else(|| {
             ValueError::new(
@@ -1139,6 +1170,7 @@ impl FromStr for Instant {
 }
 
 impl Serialize for Instant {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -1152,10 +1184,12 @@ impl<'de> Deserialize<'de> for Instant {
 }
 
 impl JsonSchema for Instant {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Instant")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "description": "Point in time in UTC, RFC 3339 with the suffix `Z`.",
@@ -1218,6 +1252,7 @@ const fn is_leap_year(year: i64) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % YEARS_PER_ERA == 0
 }
 
+/// Returns the number of days in the month.
 const fn days_in_month(year: i64, month: i64) -> i64 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
@@ -1235,6 +1270,7 @@ struct Cursor<'a> {
 }
 
 impl Cursor<'_> {
+    /// Reads a number of the width.
     fn number(&mut self, width: usize) -> Option<i64> {
         let end = self.position.checked_add(width)?;
         let digits = self.bytes.get(self.position..end)?;
@@ -1246,11 +1282,13 @@ impl Cursor<'_> {
         Some(value)
     }
 
+    /// Consumes one of the accepted bytes.
     fn literal(&mut self, accepted: &[u8]) -> Option<()> {
         let byte = *self.bytes.get(self.position)?;
         accepted.contains(&byte).then(|| self.position += 1)
     }
 
+    /// Reads the fraction of a second.
     fn fraction(&mut self) -> Option<i64> {
         if self.bytes.get(self.position) != Some(&b'.') {
             return Some(0);
@@ -1276,6 +1314,7 @@ impl Cursor<'_> {
         Some(nanos * 10_i64.pow(FRACTION_DIGITS - width))
     }
 
+    /// Reads the offset of the time zone in seconds.
     fn offset_seconds(&mut self) -> Option<i64> {
         let sign = match self.bytes.get(self.position)? {
             b'Z' | b'z' => {
@@ -1294,6 +1333,7 @@ impl Cursor<'_> {
             .then_some(sign * (hours * SECONDS_PER_HOUR + minutes * SECONDS_PER_MINUTE))
     }
 
+    /// Reads the date.
     fn date(&mut self) -> Option<i64> {
         let year = self.number(YEAR_DIGITS)?;
         self.literal(b"-")?;
@@ -1305,6 +1345,7 @@ impl Cursor<'_> {
         valid.then(|| days_from_civil(year, month, day))
     }
 
+    /// Reads the time of day.
     fn time_of_day(&mut self) -> Option<i64> {
         let hour = self.number(FIELD_DIGITS)?;
         self.literal(b":")?;
@@ -1406,6 +1447,7 @@ struct RangeBounds {
 impl TryFrom<RangeBounds> for Range {
     type Error = ValueError;
 
+    /// Converts the value into this type, reporting an error when it is invalid.
     fn try_from(bounds: RangeBounds) -> Result<Self, Self::Error> {
         Self::new(bounds.start, bounds.end)
     }
@@ -1484,6 +1526,7 @@ impl Range {
 }
 
 impl fmt::Display for Range {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.start, self.end) {
             (Some(start), Some(end)) if start == end => write!(f, "{start}"),
@@ -1519,6 +1562,7 @@ impl RegexFlags {
 }
 
 impl fmt::Display for RegexFlags {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let flags = [
             (self.case_insensitive, 'i'),
@@ -1565,6 +1609,7 @@ impl FromStr for RegexFlags {
 }
 
 impl Serialize for RegexFlags {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
     }
@@ -1578,10 +1623,12 @@ impl<'de> Deserialize<'de> for RegexFlags {
 }
 
 impl JsonSchema for RegexFlags {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("RegexFlags")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "description": "Flag letters in the order `imsx`.",
@@ -1628,6 +1675,7 @@ impl Regex {
 }
 
 impl fmt::Display for Regex {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str("/")?;
         let mut escaped = false;
@@ -1676,6 +1724,7 @@ impl Bytes {
     /// assert_eq!(bytes.to_base64(), "bnVydA==");
     /// assert_eq!(Bytes::from_base64("bnVydA=="), Ok(bytes));
     /// ```
+    /// The example shows the use of `to_base64`.
     #[must_use]
     pub fn to_base64(&self) -> String {
         let groups = self.0.len().div_ceil(BASE64_GROUP_BYTES);
@@ -1721,12 +1770,14 @@ const BASE64_DIGIT_BITS: u32 = 6;
 const BASE64_DIGIT_MASK: u32 = (1 << BASE64_DIGIT_BITS) - 1;
 const BITS_PER_BYTE: u32 = 8;
 
+/// Returns the Base64 digit of the group.
 fn base64_digit(group: u32) -> char {
     BASE64_ALPHABET
         .get((group & BASE64_DIGIT_MASK) as usize)
         .map_or(char::from(BASE64_PADDING), |&byte| char::from(byte))
 }
 
+/// Returns the value of the Base64 digit.
 fn base64_value(byte: u8) -> Option<u32> {
     BASE64_ALPHABET
         .iter()
@@ -1734,6 +1785,7 @@ fn base64_value(byte: u8) -> Option<u32> {
         .and_then(|value| u32::try_from(value).ok())
 }
 
+/// Decodes the Base64 text.
 fn decode_base64(text: &[u8]) -> Option<Vec<u8>> {
     if !text.len().is_multiple_of(BASE64_GROUP_DIGITS) {
         return None;
@@ -1762,18 +1814,21 @@ fn decode_base64(text: &[u8]) -> Option<Vec<u8>> {
 }
 
 impl From<Vec<u8>> for Bytes {
+    /// Converts the value into this type.
     fn from(bytes: Vec<u8>) -> Self {
         Self(bytes)
     }
 }
 
 impl From<&[u8]> for Bytes {
+    /// Converts the value into this type.
     fn from(bytes: &[u8]) -> Self {
         Self(bytes.to_vec())
     }
 }
 
 impl Serialize for Bytes {
+    /// Serializes the value.
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.serialize_str(&self.to_base64())
     }
@@ -1787,10 +1842,12 @@ impl<'de> Deserialize<'de> for Bytes {
 }
 
 impl JsonSchema for Bytes {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Bytes")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "description": "Binary data, standard base64 with padding.",
@@ -1835,24 +1892,28 @@ impl Path {
 }
 
 impl From<String> for Path {
+    /// Converts the value into this type.
     fn from(path: String) -> Self {
         Self(path)
     }
 }
 
 impl From<&str> for Path {
+    /// Converts the value into this type.
     fn from(path: &str) -> Self {
         Self(path.to_owned())
     }
 }
 
 impl AsRef<str> for Path {
+    /// Returns the value as a reference.
     fn as_ref(&self) -> &str {
         &self.0
     }
 }
 
 impl fmt::Display for Path {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
@@ -1862,6 +1923,7 @@ impl fmt::Display for Path {
 mod tests {
     use super::*;
 
+    /// Covers the case: instant rejects fractions longer than nine digits.
     #[test]
     fn instant_rejects_fractions_longer_than_nine_digits() {
         assert!("2026-11-21T10:00:00.123456789Z".parse::<Instant>().is_ok());
@@ -1874,6 +1936,7 @@ mod tests {
         assert!(long.parse::<Instant>().is_err());
     }
 
+    /// Covers the case: instant extremes round trip through text.
     #[test]
     fn instant_extremes_round_trip_through_text() {
         for nanos in [i64::MIN, i64::MIN + 1, -1, 0, 1, i64::MAX] {
@@ -1891,6 +1954,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: instant outside the supported range is rejected.
     #[test]
     fn instant_outside_the_supported_range_is_rejected() {
         assert!("2262-04-11T23:47:16.854775808Z".parse::<Instant>().is_err());
@@ -1899,6 +1963,7 @@ mod tests {
         assert!("0000-01-01T00:00:00Z".parse::<Instant>().is_err());
     }
 
+    /// Covers the case: instant applies numeric offsets and rejects invalid calendar dates.
     #[test]
     fn instant_applies_numeric_offsets_and_rejects_invalid_calendar_dates() {
         let local: Instant = "2026-11-21T11:00:00+01:00".parse().unwrap();
@@ -1913,6 +1978,7 @@ mod tests {
         assert!("2026-11-21T10:00:00.Z".parse::<Instant>().is_err());
     }
 
+    /// Covers the case: bytes round trip through base64 for every padding length.
     #[test]
     fn bytes_round_trip_through_base64_for_every_padding_length() {
         for length in 0..=7_u8 {
@@ -1925,6 +1991,7 @@ mod tests {
         assert_eq!(Bytes::new(vec![0xff, 0xfe]).to_base64(), "//4=");
     }
 
+    /// Covers the case: bytes reject malformed base64.
     #[test]
     fn bytes_reject_malformed_base64() {
         for text in [
@@ -1934,6 +2001,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: range rejects reversed bounds and prints every form.
     #[test]
     fn range_rejects_reversed_bounds_and_prints_every_form() {
         assert!(Range::new(Some(2), Some(1)).is_err());
@@ -1946,6 +2014,7 @@ mod tests {
         assert!(reversed.is_err());
     }
 
+    /// Covers the case: regex text form escapes unescaped slashes only.
     #[test]
     fn regex_text_form_escapes_unescaped_slashes_only() {
         let regex = Regex::new("a/b\\/c\\\\/d", "ms").unwrap();
@@ -1954,6 +2023,7 @@ mod tests {
         assert!(Regex::new("a", "q").is_err());
     }
 
+    /// Covers the case: plain json keeps large integers and drops non finite numbers.
     #[test]
     fn plain_json_keeps_large_integers_and_drops_non_finite_numbers() {
         assert_eq!(Value::from(u64::MAX), Value::BigInt(u64::MAX.to_string()));
@@ -1971,6 +2041,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: non finite floats convert to null and round trip.
     #[test]
     fn non_finite_floats_convert_to_null_and_round_trip() {
         for float in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
@@ -1985,6 +2056,7 @@ mod tests {
         assert_eq!(serde_json::from_value::<Value>(json).unwrap(), value);
     }
 
+    /// Covers the case: duration conversions report overflow and negative values.
     #[test]
     fn duration_conversions_report_overflow_and_negative_values() {
         assert_eq!(Duration::from_secs(i64::MAX), None);

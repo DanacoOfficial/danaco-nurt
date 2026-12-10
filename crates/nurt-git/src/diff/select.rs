@@ -6,7 +6,7 @@
 // Responsibility:   Application of selected hunks and rows to a text.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Application of selected hunks and rows to a text.
@@ -68,6 +68,7 @@ pub enum Direction {
 /// assert_eq!(staged, b"a\nB\nc\n");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `apply_selected`.
 pub fn apply_selected(
     base: &[u8],
     hunks: &[Hunk],
@@ -115,6 +116,7 @@ pub fn apply_selected(
 
 type Picks = BTreeMap<u32, Option<Vec<RowRange>>>;
 
+/// Collects the selected rows of the hunks that the identifiers name.
 fn collect_picks(hunks: &[Hunk], ids: &[HunkId]) -> Result<Picks, Error> {
     let mut picks = Picks::new();
     for id in ids {
@@ -148,6 +150,7 @@ fn collect_picks(hunks: &[Hunk], ids: &[HunkId]) -> Result<Picks, Error> {
     Ok(picks)
 }
 
+/// Checks that the rows lie within the hunk.
 fn check_rows(hunk: &Hunk, id: &HunkId, rows: &[RowRange]) -> Result<(), Error> {
     if hunk.status != HunkStatus::Modified && hunk.status != HunkStatus::Renamed {
         return Err(hunk_error(
@@ -179,6 +182,7 @@ fn check_rows(hunk: &Hunk, id: &HunkId, rows: &[RowRange]) -> Result<(), Error> 
     }
 }
 
+/// Returns whether the row of the hunk is selected.
 fn row_selected(hunk: &Hunk, index: usize, rows: Option<&[RowRange]>) -> bool {
     let Some(rows) = rows else {
         return true;
@@ -194,6 +198,7 @@ fn row_selected(hunk: &Hunk, index: usize, rows: Option<&[RowRange]>) -> bool {
     hit(index) || (marker_follows && hit(index + 1))
 }
 
+/// Applies the selected rows of the hunk to the output.
 fn apply_hunk(
     out: &mut Vec<u8>,
     base: &[&[u8]],
@@ -236,6 +241,7 @@ fn apply_hunk(
     Ok(cursor)
 }
 
+/// Appends the line to the output.
 fn push(out: &mut Vec<u8>, line: &[u8]) {
     separate(out);
     out.extend_from_slice(line);
@@ -248,6 +254,7 @@ fn separate(out: &mut Vec<u8>) {
     }
 }
 
+/// Builds the error that reports that the hunk number does not exist.
 fn not_found(hunks: &[Hunk], number: u32) -> Error {
     let path = hunks
         .first()
@@ -262,6 +269,7 @@ fn not_found(hunks: &[Hunk], number: u32) -> Error {
     )
 }
 
+/// Builds the error that reports that the hunk does not match the base.
 fn mismatch(hunk: &Hunk) -> Error {
     hunk_error(
         HunkProblem::ApplyFailed,
@@ -277,6 +285,7 @@ mod tests {
     use super::*;
     use crate::diff::text_hunks;
 
+    /// Parses the texts into hunk identifiers.
     fn ids(list: &[&str]) -> Vec<HunkId> {
         list.iter().map(|text| text.parse().unwrap()).collect()
     }
@@ -284,6 +293,7 @@ mod tests {
     const OLD: &[u8] = b"1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n";
     const NEW: &[u8] = b"1\nTWO\n3\n4\n5\n6\n7\n8\n9\n10\n11\nTWELVE\n13\n";
 
+    /// Covers the case: forward whole hunk stages only that hunk.
     #[test]
     fn forward_whole_hunk_stages_only_that_hunk() {
         let hunks = text_hunks("f", OLD, NEW);
@@ -294,6 +304,7 @@ mod tests {
         assert_eq!(all, NEW);
     }
 
+    /// Covers the case: reverse discards selected hunk from new text.
     #[test]
     fn reverse_discards_selected_hunk_from_new_text() {
         let hunks = text_hunks("f", OLD, NEW);
@@ -303,6 +314,7 @@ mod tests {
         assert_eq!(none, OLD);
     }
 
+    /// Covers the case: rows select single lines.
     #[test]
     fn rows_select_single_lines() {
         let hunks = text_hunks("f", OLD, NEW);
@@ -319,6 +331,7 @@ mod tests {
         assert_eq!(reverse, b"1\nTWO\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n");
     }
 
+    /// Covers the case: handles missing final line feed.
     #[test]
     fn handles_missing_final_line_feed() {
         let old = b"a\nb";
@@ -330,6 +343,7 @@ mod tests {
         assert_eq!(back, old);
     }
 
+    /// Covers the case: reports selection problems.
     #[test]
     fn reports_selection_problems() {
         let hunks = text_hunks("f", OLD, NEW);
@@ -352,6 +366,7 @@ mod tests {
         assert_eq!(wrong_base.data().problem.as_deref(), Some("apply_failed"));
     }
 
+    /// Covers the case: rejects rows in added file.
     #[test]
     fn rejects_rows_in_added_file() {
         let mut hunks = text_hunks("f", b"", b"a\nb\n");
@@ -365,6 +380,7 @@ mod tests {
         assert_eq!(whole, b"a\nb\n");
     }
 
+    /// Covers the case: rejects binary hunk.
     #[test]
     fn rejects_binary_hunk() {
         let hunks = vec![Hunk::binary_placeholder("f".into())];

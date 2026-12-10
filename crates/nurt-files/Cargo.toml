@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-files/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -54,6 +54,10 @@ toml = { workspace = true }
 unicode-normalization = { workspace = true }
 which = { workspace = true }
 encoding_rs = { workspace = true }
+
+# The crate kamadak-exif is used as exif, the name of its library, which cargo-machete does not match to the dependency.
+[package.metadata.cargo-machete]
+ignored = ["kamadak-exif"]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

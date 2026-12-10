@@ -6,7 +6,7 @@
 // Responsibility:   The `jobs`, `stop`, `retry`, `suspend` and `resume` commands and `remove` on job records, and `stop`, `suspend` and `resume` on process records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `jobs`, `stop`, `retry`, `suspend`, `resume`, `signal`, `renice` and
@@ -28,6 +28,7 @@ mod renice;
 mod retry;
 mod signal;
 
+/// Returns the stages of the jobs command.
 pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     with_components(&crate::api::components())
 }

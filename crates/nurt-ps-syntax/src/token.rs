@@ -6,7 +6,7 @@
 // Responsibility:   Tokens of the PowerShell 7 language.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tokens of the PowerShell 7 language.
@@ -296,7 +296,7 @@ pub enum TokenKind {
     Var,
     /// Keyword `while`.
     While,
-    /// Keyword `workflow` (parsed and rejected as in PowerShell 7).
+    /// Keyword `workflow`.
     Workflow,
     /// Keyword `parallel` (workflow only).
     Parallel,
@@ -565,6 +565,7 @@ pub struct Token {
 mod tests {
     use super::TokenKind;
 
+    /// Covers the case: keywords ignore case.
     #[test]
     fn keywords_ignore_case() {
         assert_eq!(TokenKind::keyword("ForEach"), Some(TokenKind::Foreach));
@@ -578,6 +579,7 @@ mod tests {
         assert!(!TokenKind::Colon.is_keyword());
     }
 
+    /// Covers the case: dash operators map case variants.
     #[test]
     fn dash_operators_map_case_variants() {
         assert_eq!(TokenKind::dash_operator("EQ"), Some(TokenKind::Ieq));

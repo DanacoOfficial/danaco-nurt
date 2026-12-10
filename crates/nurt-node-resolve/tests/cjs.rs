@@ -6,7 +6,7 @@
 // Responsibility:   Tests of CommonJS resolution: extensions, main, node_modules, global folders, errors, symbolic links, Windows paths and file formats.
 // Dependencies:     nurt_node_resolve
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `require.resolve` on an in-memory file system. The cases follow

@@ -6,7 +6,7 @@
 // Responsibility:   Error and exception types of the engine facade.
 // Dependencies:     thiserror, crate::value
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error and exception types of the engine facade.
@@ -187,6 +187,7 @@ impl Thrown {
 }
 
 impl From<ErrorSpec> for Thrown {
+    /// Converts the error specification into a thrown error.
     fn from(spec: ErrorSpec) -> Thrown {
         Thrown::Error(spec)
     }

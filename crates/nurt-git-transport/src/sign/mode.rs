@@ -6,7 +6,7 @@
 // Responsibility:   The `sign` parameter of the commands that create commits, and the one path that signs them.
 // Dependencies:     gix_hash, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `sign` parameter of the commands that create commits (`git.commit`,
@@ -151,6 +151,7 @@ enum Kind {
 }
 
 impl fmt::Debug for CommitSigning {
+    /// Writes the description of the mode to the formatter.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match &self.kind {
             Kind::Live { config, .. } => formatter
@@ -212,6 +213,7 @@ impl CommitSigning {
         clippy::panic,
         reason = "a helper of tests: a key that cannot be made stops the test"
     )]
+    /// Builds the signing mode of the test key in the directory.
     pub fn for_tests(dir: &Path) -> Self {
         let key = dir.join("id_signing");
         let private = ssh_key::PrivateKey::new(
@@ -328,6 +330,7 @@ fn with_signature_header(data: &[u8], field: &str, armored: &[u8]) -> Vec<u8> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the modes of a call are the words and the booleans.
     #[test]
     fn the_modes_of_a_call_are_the_words_and_the_booleans() {
         assert_eq!(
@@ -348,6 +351,7 @@ mod tests {
         assert_eq!(SignMode::True.word(), "true");
     }
 
+    /// Covers the case: auto follows the configuration and the others do not.
     #[test]
     fn auto_follows_the_configuration_and_the_others_do_not() {
         let on = gix::config::File::try_from("[commit]\n\tgpgSign = true\n").unwrap();
@@ -361,6 +365,7 @@ mod tests {
         assert!(resolve_commit_signing(SignMode::Auto, &on));
     }
 
+    /// Covers the case: the signature goes after the headers and before the message.
     #[test]
     fn the_signature_goes_after_the_headers_and_before_the_message() {
         let data = b"tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\nauthor A <a@e.test> 1 +0000\ncommitter A <a@e.test> 1 +0000\n\nmessage\n\nmore\n";
@@ -372,6 +377,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: a commit without a message still gets the header in the headers.
     #[test]
     fn a_commit_without_a_message_still_gets_the_header_in_the_headers() {
         let data = b"tree 4b825dc642cb6eb9a060e54bf8d69288fbee4904\n";

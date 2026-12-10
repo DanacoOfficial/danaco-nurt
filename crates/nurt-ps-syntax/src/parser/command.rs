@@ -6,7 +6,7 @@
 // Responsibility:   Pipelines, commands, assignments and redirections of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pipelines, pipeline chains, commands with their arguments, assignments and
@@ -29,6 +29,7 @@ use crate::lexer::Mode;
 use crate::position::Span;
 use crate::token::{Redirection, Token, TokenKind, TokenValue};
 
+/// Returns the assignment operator of the token kind.
 fn assignment_operator(kind: TokenKind) -> Option<AssignmentOperator> {
     match kind {
         TokenKind::Equals => Some(AssignmentOperator::Equals),
@@ -42,6 +43,7 @@ fn assignment_operator(kind: TokenKind) -> Option<AssignmentOperator> {
     }
 }
 
+/// Reports whether the token kind can start an expression.
 fn starts_expression(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -72,6 +74,7 @@ fn starts_expression(kind: TokenKind) -> bool {
     )
 }
 
+/// Reports whether the token kind ends a command.
 fn is_terminator(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -86,6 +89,7 @@ fn is_terminator(kind: TokenKind) -> bool {
     )
 }
 
+/// Reports whether the expression can be the target of an assignment.
 fn is_assignable(expression: &ExpressionAst) -> bool {
     match expression {
         ExpressionAst::Variable(_)
@@ -189,6 +193,7 @@ impl<'a> Parser<'a> {
         base
     }
 
+    /// Finishes an assignment with the left side and the operator.
     fn finish_assignment(
         &mut self,
         left: ExpressionAst,
@@ -291,6 +296,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses an expression that is an element of a command.
     fn parse_expression_element(&mut self) -> CommandBaseAst {
         let expression = self.parse_expression();
         let mut span = expression.span();
@@ -307,6 +313,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the expression that names the command.
     fn command_name_expression(&mut self, token: &Token) -> ExpressionAst {
         match (&token.kind, &token.value) {
             (TokenKind::Generic | TokenKind::StringExpandable, _) => self.build_string(token),
@@ -318,6 +325,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the target of an invocation.
     fn parse_invocation_target(&mut self) -> ExpressionAst {
         let token = self.peek(Mode::Statement);
         match token.kind {
@@ -336,6 +344,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a command.
     fn parse_command(&mut self, invocation: Option<InvocationOperator>) -> CommandAst {
         let start = self.peek(Mode::Statement).span.start;
         let mut elements = Vec::new();
@@ -395,6 +404,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a command parameter.
     fn parse_command_parameter(&mut self) -> CommandParameterAst {
         let token = self.bump(Mode::Command);
         let (name, uses_colon) = match &token.value {
@@ -452,6 +462,7 @@ impl<'a> Parser<'a> {
         ExpressionAst::ArrayLiteral(ArrayLiteralAst { span, elements })
     }
 
+    /// Parses the postfix operators that follow the expression without space.
     fn adjacent_postfix(&mut self, expression: ExpressionAst) -> ExpressionAst {
         if matches!(self.tz.peek_char(), Some('.' | '[')) {
             self.parse_postfix(expression)
@@ -553,6 +564,7 @@ impl<'a> Parser<'a> {
     }
 }
 
+/// Returns the span of the redirection.
 fn redirection_span(redirection: &RedirectionAst) -> Span {
     match redirection {
         RedirectionAst::File(node) => node.span,

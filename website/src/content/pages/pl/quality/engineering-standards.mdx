@@ -39,7 +39,7 @@ Komunikaty commitów stosują Conventional Commits 1.0.0: `<typ>(<zakres>)[!]: <
 | stopki | `BREAKING CHANGE:` z `!` po zakresie; `Refs:` lub `Closes:`; `Signed-off-by:` zgodne z autorem |
 
 ```text
-feat(journal): record the pre-image of truncated files
+feat(log): record the pre-image of truncated files
 ```
 
 Każdy commit niesie podpis Developer Certificate of Origin 1.1. `tools/ci/check-commits.sh <zakres>` sprawdza temat i stopkę każdego commitu w zakresie i kończy się kodem 1, gdy jakikolwiek commit jest nieprawidłowy. Lokalna weryfikacja `danaco-git-test` uruchamia go dla commitów każdego pull requestu (hooki `pre-commit` i `pre-push` w `.githooks`), a zadanie o tej samej nazwie w `ci.yml` uruchamia go dla `origin/main..HEAD` w pełnym przebiegu wydania. Skrypt pomija commity wymienione w `tools/ci/commits-allow.txt`, opublikowane, zanim objęły je kontrole.
@@ -54,7 +54,7 @@ Licencja produktu jest podana tylko w `LICENSE` (Apache-2.0). Pliki źródłowe 
 
 | Grupa | Kontrole |
 |---|---|
-| `content` | `user-path` (katalogi domowe prawdziwych użytkowników), `private-address` (adresy IPv4 sieci prywatnych), `work-marker` (znaczniki niedokończonej pracy), `process-id` i `process-word` (identyfikatory i słownictwo procesu wytwórczego), `polish-text` (polskie litery w plikach pisanych po angielsku), `external-pattern` (wzorce wdrożenia) |
+| `content` | `user-path` (katalogi domowe prawdziwych użytkowników), `private-address` (adresy IPv4 sieci prywatnych), `work-marker` (znaczniki niedokończonej pracy), `process-id` i `process-word` (identyfikatory i słownictwo procesu wytwórczego), `former-term` (dawna nazwa dziennika operacji i kosza), `polish-text` (polskie litery w plikach pisanych po angielsku), `external-pattern` (wzorce wdrożenia) |
 | `style` | `promotional-word`, `hedging`, `reader-address`, `boilerplate` (nagłówki i wstępy), `tool-mention`, `emoji`, `allow-attribute` (wyłączenia lintu bez uzasadnienia), `history-comment`, `placeholder-macro` |
 | `headers` | `producer-header` (brak nagłówka), `spdx-line` (wiersze z identyfikatorem licencji w pliku), `tool-mark` |
 

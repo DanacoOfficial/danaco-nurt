@@ -6,7 +6,7 @@
 // Responsibility:   Response `nurt-response/1`, language errors and events.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Response `nurt-response/1`, language errors and events.
@@ -159,6 +159,8 @@ impl Response {
     /// assert!(response.into_result().is_ok());
     /// # Ok::<(), nurt::Error>(())
     /// ```
+    ///
+    /// A response that carries an error gives the error instead.
     pub fn into_result(self) -> Result<Self, LanguageError> {
         match self.error() {
             Some(error) => Err(error),
@@ -175,10 +177,12 @@ pub struct LanguageError {
 }
 
 impl LanguageError {
+    /// Wraps the raw value.
     fn from_value(raw: Value) -> Self {
         Self { raw }
     }
 
+    /// Returns the text field of the raw value.
     fn text_field(&self, name: &str) -> Option<&str> {
         self.raw.get(name).and_then(Value::as_str)
     }
@@ -237,6 +241,7 @@ impl LanguageError {
 }
 
 impl fmt::Display for LanguageError {
+    /// Writes the code and the message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.code(), self.message())
     }
@@ -245,7 +250,7 @@ impl fmt::Display for LanguageError {
 impl std::error::Error for LanguageError {}
 
 /// Event of the server (`nurt/event`): progress and output of an execution,
-/// background jobs, journal changes, free space, schedules and log messages.
+/// background jobs, log changes, free space, schedules and log messages.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Event {
     raw: Value,

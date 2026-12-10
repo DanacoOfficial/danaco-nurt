@@ -6,7 +6,7 @@
 // Responsibility:   The arguments of the remote commands: the host, the transport and the credentials.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The arguments of the remote commands: the host, the transport and the
@@ -17,7 +17,7 @@
 //! | `NURT_REMOTE_USER` | `user` |
 //! | `NURT_REMOTE_PASSWORD` | `password` of WinRM |
 //!
-//! A password is never written in the journal or the report: the catalog marks
+//! A password is never written in the log or the report: the catalog marks
 //! the parameter secret, and the target keeps it out of the `Debug` text.
 
 use std::fmt;
@@ -83,6 +83,7 @@ pub struct Target {
 }
 
 impl fmt::Debug for Target {
+    /// Writes the target for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Target")
             .field("host", &self.host)
@@ -104,17 +105,19 @@ impl Target {
         })
     }
 
-    /// The target of the changes that the journal records: `remote:<host>`.
+    /// The target of the changes that the log records: `remote:<host>`.
     #[must_use]
     pub fn label(&self) -> String {
         format!("remote:{}", self.host)
     }
 }
 
+/// Builds the error for an invalid value.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// Returns the text of the argument, or `None` when it is missing or null.
 fn text(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -123,6 +126,7 @@ fn text(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Returns the text of the required argument, or reports it as missing.
 fn required(args: &BoundArgs, name: &str) -> Result<String> {
     args.require(name)?;
     text(args, name)?.ok_or_else(|| {
@@ -153,6 +157,7 @@ pub fn check_host(host: &str) -> Result<()> {
     }
 }
 
+/// Checks that the user name is not empty, does not start with a hyphen and has no control or white space characters.
 fn check_user(user: &str) -> Result<()> {
     let bad = user.is_empty()
         || user.starts_with('-')
@@ -163,6 +168,7 @@ fn check_user(user: &str) -> Result<()> {
     Ok(())
 }
 
+/// Returns the duration of the argument, or the default when it is missing.
 fn duration(args: &BoundArgs, name: &str, default: Duration) -> Result<Duration> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(default),
@@ -286,6 +292,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of `remote.run` from the values.
     fn args(values: &[(&str, Value)]) -> BoundArgs {
         values
             .iter()
@@ -294,14 +301,17 @@ mod tests {
             })
     }
 
+    /// Returns the text value.
     fn word(text: &str) -> Value {
         Value::Text(text.to_owned())
     }
 
+    /// Returns no environment variable.
     fn no_env(_: &str) -> Option<String> {
         None
     }
 
+    /// Covers the case: reads an ssh target with its defaults.
     #[test]
     fn reads_an_ssh_target_with_its_defaults() {
         let given = args(&[("host", word("web01")), ("user", word("deploy"))]);
@@ -313,6 +323,7 @@ mod tests {
         assert_eq!(found.label(), "remote:web01");
     }
 
+    /// Covers the case: winrm needs a user and a password from the call or the environment.
     #[test]
     fn winrm_needs_a_user_and_a_password_from_the_call_or_the_environment() {
         let given = args(&[("host", word("win01")), ("via", word("winrm"))]);
@@ -331,6 +342,7 @@ mod tests {
         assert_eq!(found.user.as_deref(), Some("admin"));
     }
 
+    /// Covers the case: the debug text hides the password.
     #[test]
     fn the_debug_text_hides_the_password() {
         let given = args(&[
@@ -344,6 +356,7 @@ mod tests {
         assert!(text.contains("***"));
     }
 
+    /// Covers the case: refuses values that ssh would read as options.
     #[test]
     fn refuses_values_that_ssh_would_read_as_options() {
         for bad in ["-oProxyCommand=x", "a b", "", "a;b"] {
@@ -358,6 +371,7 @@ mod tests {
         assert!(target(&via, &no_env).is_err());
     }
 
+    /// Covers the case: the payload is required and not empty.
     #[test]
     fn the_payload_is_required_and_not_empty() {
         let given = args(&[("host", word("h")), ("command", word("uname -a"))]);

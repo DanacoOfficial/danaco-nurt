@@ -6,7 +6,7 @@
 // Responsibility:   The command plan of a test run of cargo and the parsing of the output of its test harness.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cargo tests.
@@ -54,6 +54,10 @@ pub(crate) fn plan(request: &PlanRequest<'_>) -> CommandPlan {
         };
     }
     let mut argv = vec!["cargo".to_owned(), "test".to_owned()];
+    for package in request.packages {
+        argv.push("-p".to_owned());
+        argv.push(package.clone());
+    }
     argv.extend(request.targets.iter().cloned());
     let mut notes = Vec::new();
     if !request.only.is_empty() {

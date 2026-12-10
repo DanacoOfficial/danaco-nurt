@@ -6,7 +6,7 @@
 // Responsibility:   Final filtering of log events.
 // Dependencies:     nurt_contracts, proptest, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Final filtering of log events.
@@ -122,6 +122,7 @@ mod tests {
     const UNITS: [&str; 3] = ["ssh.service", "cron.service", "user@1000.service"];
     const MESSAGES: [&str; 3] = ["accepted key", "session opened", "failed password"];
 
+    /// Creates an event for the tests.
     fn event(
         source: usize,
         unit: Option<usize>,
@@ -144,6 +145,7 @@ mod tests {
         event
     }
 
+    /// Returns the text of the field of the record.
     fn text_field<'r>(record: &'r Record, name: &str) -> Option<&'r str> {
         match record.get(name) {
             Some(Value::Text(text)) => Some(text.as_str()),
@@ -151,6 +153,7 @@ mod tests {
         }
     }
 
+    /// Returns the rank of the level of the record.
     fn level_rank(record: &Record) -> u8 {
         let level = match record.get("level") {
             Some(Value::Enum(text) | Value::Text(text)) => text.parse::<LogLevel>().unwrap(),
@@ -186,6 +189,7 @@ mod tests {
                 .is_none_or(|regex| regex.is_match(message))
     }
 
+    /// Covers the case: empty query admits info and rejects debug.
     #[test]
     fn empty_query_admits_info_and_rejects_debug() {
         let query = LogQuery::default();
@@ -194,6 +198,7 @@ mod tests {
         assert!(!filter.matches(&event(0, None, 7, 0, 0)));
     }
 
+    /// Covers the case: time range includes start and excludes end.
     #[test]
     fn time_range_includes_start_and_excludes_end() {
         let query = LogQuery {
@@ -210,6 +215,7 @@ mod tests {
         assert!(!filter.is_before_range(Instant::from_unix_nanos(10)));
     }
 
+    /// Covers the case: unit condition rejects events without unit.
     #[test]
     fn unit_condition_rejects_events_without_unit() {
         let query = LogQuery {
@@ -221,6 +227,7 @@ mod tests {
         assert!(filter.matches(&event(0, Some(0), 6, 0, 0)));
     }
 
+    /// Covers the case: replaced unit condition is used.
     #[test]
     fn replaced_unit_condition_is_used() {
         let query = LogQuery {
@@ -232,6 +239,7 @@ mod tests {
         assert!(filter.matches(&event(0, Some(0), 6, 0, 0)));
     }
 
+    /// Covers the case: logs message regex filter equivalence.
     #[test]
     fn logs_message_regex_filter_equivalence() {
         let query = LogQuery {
@@ -249,6 +257,7 @@ mod tests {
         }
     }
 
+    /// Generates random queries for the tests.
     fn arb_query() -> impl Strategy<Value = LogQuery> {
         (
             proptest::option::of(prop_oneof![
@@ -283,6 +292,7 @@ mod tests {
             })
     }
 
+    /// Generates random events for the tests.
     fn arb_event() -> impl Strategy<Value = LogEvent> {
         (
             0..SOURCES.len(),
@@ -297,6 +307,7 @@ mod tests {
     }
 
     proptest! {
+        /// Covers the case: filter is equivalent to conditions on the record.
         #[test]
         fn filter_is_equivalent_to_conditions_on_the_record(
             query in arb_query(),

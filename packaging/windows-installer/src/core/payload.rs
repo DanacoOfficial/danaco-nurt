@@ -6,7 +6,7 @@
 // Responsibility:   The embedded program archive: verification of its SHA-256 sum, listing, reading of texts and extraction with the sum of every file.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The embedded program archive.
@@ -75,6 +75,8 @@ pub(crate) fn expected_sum() -> String {
     EXPECTED.trim().to_string()
 }
 
+/// Opens the embedded program archive; `payload-missing` when the setup was
+/// built without one, `payload-corrupt` when it is not a ZIP archive.
 fn open() -> SetupResult<ZipArchive<Cursor<&'static [u8]>>> {
     if !present() {
         return Err(SetupError::new(
@@ -143,6 +145,7 @@ pub(crate) fn installed_size(docs: bool) -> u64 {
         .unwrap_or(0)
 }
 
+/// Returns `bytes` as lowercase hexadecimal digits, two per byte.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }

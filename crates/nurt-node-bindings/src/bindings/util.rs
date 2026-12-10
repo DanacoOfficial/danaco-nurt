@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('util') binding: object inspection helpers, lazy properties, handle type guessing and call sites.
 // Dependencies:     nurt_js, libc, crate::bindings::builtins, crate::dotenv, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `util` binding.
@@ -132,6 +132,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the state and the result of the promise given as the first argument.
 fn get_promise_details(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let promise = call.arg(scope, 0);
     let Some(state) = scope.promise_state(promise) else {
@@ -158,16 +159,19 @@ fn get_promise_details(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<V
     }
 }
 
+/// Returns undefined because proxy details are not available.
 fn get_proxy_details(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Marks the promise given as the first argument as handled.
 fn mark_promise_as_handled(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let promise = call.arg(scope, 0);
     scope.promise_mark_handled(promise)?;
     Ok(scope.undefined())
 }
 
+/// Returns the preview entries of the collection given as the first argument.
 fn preview_entries(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let object = call.arg(scope, 0);
     let wants_pair = call.len() > 1;
@@ -203,6 +207,7 @@ fn list_values(scope: &mut dyn Scope, iterable: Value) -> JsResult<Vec<Value>> {
     Ok(values)
 }
 
+/// Flattens the entries of the map into a vector of keys and values.
 fn flatten_pairs(scope: &mut dyn Scope, map: Value) -> JsResult<Vec<Value>> {
     let pairs = list_values(scope, map)?;
     let mut flat = Vec::with_capacity(pairs.len() * 2);
@@ -222,6 +227,7 @@ fn is_array_index(text: &str) -> bool {
         && text.bytes().all(|byte| byte.is_ascii_digit())
 }
 
+/// Returns the own properties of the object given as the first argument that are not indices.
 fn get_own_non_index_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let object = call.arg(scope, 0);
     let filter = call.arg(scope, 1);
@@ -249,6 +255,7 @@ fn get_own_non_index_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> J
     scope.new_array_from(&kept)
 }
 
+/// Returns the name of the constructor of the object given as the first argument.
 fn get_constructor_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let object = call.arg(scope, 0);
     if !matches!(scope.kind(object), ValueKind::Object | ValueKind::Function) {
@@ -285,6 +292,7 @@ fn get_constructor_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     scope.string("")
 }
 
+/// Returns the value held by the external value given as the first argument.
 fn get_external_value(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     if scope.kind(value) != ValueKind::External {
@@ -339,6 +347,7 @@ fn define_lazy_properties(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResul
     Ok(scope.undefined())
 }
 
+/// Defines a lazy getter that loads the value on the first access.
 fn lazy_getter(
     scope: &mut dyn Scope,
     id: String,
@@ -374,6 +383,7 @@ fn lazy_getter(
     )
 }
 
+/// Defines the setter that replaces the lazy property with the assigned value.
 fn lazy_setter(scope: &mut dyn Scope, key: String, enumerable: bool) -> JsResult<Value> {
     let name = key.clone();
     scope.function_from(
@@ -393,6 +403,7 @@ fn lazy_setter(scope: &mut dyn Scope, key: String, enumerable: bool) -> JsResult
     )
 }
 
+/// Returns the type of the handle behind the descriptor given as the first argument.
 fn guess_handle_type(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let number = scope.as_number(value).unwrap_or(-1.0);
@@ -419,6 +430,7 @@ mod handle {
         unsafe_code,
         reason = "fstat, isatty and getsockopt take a descriptor and plain buffers"
     )]
+    /// Returns the name of the handle type of the given descriptor.
     pub(super) fn kind_of(fd: i32) -> &'static str {
         if fd < 0 {
             return "INVALID";
@@ -564,6 +576,7 @@ fn parse_stack(stack: &str) -> Vec<Frame> {
     frames
 }
 
+/// Returns the frames of the current call stack.
 fn current_frames(scope: &mut dyn Scope) -> JsResult<Vec<Frame>> {
     let error = scope.new_error(&ErrorSpec::error(""))?;
     let stack = scope.get_named(error, "stack")?;
@@ -575,6 +588,7 @@ fn current_frames(scope: &mut dyn Scope) -> JsResult<Vec<Frame>> {
     Ok(frames)
 }
 
+/// Returns the call sites of the current call stack.
 fn get_call_sites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let count = call.arg(scope, 0);
     let count = num_traits::AsPrimitive::<usize>::as_(scope.as_number(count).unwrap_or(10.0).max(0.0));
@@ -593,6 +607,7 @@ fn get_call_sites(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     scope.new_array_from(&sites)
 }
 
+/// Returns the location of the caller of the current function.
 fn get_caller_location(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let frames = current_frames(scope)?;
     let Some(frame) = frames.get(2) else {
@@ -604,6 +619,7 @@ fn get_caller_location(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<
     scope.new_array_from(&[line, column, file])
 }
 
+/// Returns whether the caller is located inside the node_modules directory.
 fn is_inside_node_modules(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let frames = current_frames(scope)?;
     for frame in frames.iter().skip(1) {
@@ -617,6 +633,7 @@ fn is_inside_node_modules(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResu
     Ok(scope.boolean(false))
 }
 
+/// Parses the content of an environment file given as the first argument.
 fn parse_env(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let content = call.arg(scope, 0);
     let content = scope.to_rust_string(content)?;
@@ -627,6 +644,7 @@ fn parse_env(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(result)
 }
 
+/// Suspends the current thread for the number of milliseconds given as the first argument.
 fn sleep(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let milliseconds = call.arg(scope, 0);
     let milliseconds = scope.as_number(milliseconds).unwrap_or(0.0).max(0.0);
@@ -634,12 +652,14 @@ fn sleep(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns whether the value given as the first argument is a constructor.
 fn is_constructor(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let answer = scope.is_constructor(value);
     Ok(scope.boolean(answer))
 }
 
+/// Constructs a shared array buffer from the arguments of the call.
 fn construct_shared_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let length = call.arg(scope, 0);
     let global = scope.global();
@@ -647,6 +667,7 @@ fn construct_shared_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> 
     scope.construct(constructor, &[length])
 }
 
+/// Returns whether the shared array buffer given as the first argument is growable.
 fn shared_array_buffer_growable(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let growable = scope.get_named(buffer, "growable")?;
@@ -654,6 +675,7 @@ fn shared_array_buffer_growable(scope: &mut dyn Scope, call: &CallInfo<'_>) -> J
     Ok(scope.boolean(answer))
 }
 
+/// Returns whether the array buffer given as the first argument is detached.
 fn is_array_buffer_detached(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let answer = scope.is_detached(buffer);
@@ -668,6 +690,7 @@ struct WeakReferenceState {
     count: Cell<u32>,
 }
 
+/// Returns the weak reference state wrapped in the given value.
 fn weak_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<WeakReferenceState>> {
     let wrapped = scope.wrapped(this)?;
     wrapped
@@ -675,6 +698,7 @@ fn weak_state(scope: &mut dyn Scope, this: Value) -> JsResult<Rc<WeakReferenceSt
         .ok_or_else(|| errors::invalid_this("WeakReference"))
 }
 
+/// Defines the weak reference class on the exports object.
 fn define_weak_reference(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
     let constructor = native_fn(|scope: &mut dyn Scope, call: &CallInfo<'_>| {
         let target = call.arg(scope, 0);

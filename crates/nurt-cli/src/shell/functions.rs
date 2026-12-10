@@ -6,7 +6,7 @@
 // Responsibility:   Functions defined in the startup files and made available to every line of the session.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions defined in the startup files.
@@ -48,6 +48,7 @@ fn code_only(line: &str) -> String {
         .collect()
 }
 
+/// Returns whether the code calls the function.
 fn calls(code: &str, name: &str) -> bool {
     let call = format!("{name}(");
     code.match_indices(&call).any(|(index, _)| {
@@ -147,6 +148,7 @@ impl Functions {
 mod tests {
     use super::*;
 
+    /// Builds the functions for the tests.
     fn functions() -> Functions {
         let mut functions = Functions::new();
         functions
@@ -155,6 +157,7 @@ mod tests {
         functions
     }
 
+    /// Covers the case: a definition gives its name and parameters.
     #[test]
     fn a_definition_gives_its_name_and_parameters() {
         let functions = functions();
@@ -163,6 +166,7 @@ mod tests {
         assert_eq!(functions.names().collect::<Vec<_>>(), ["greet"]);
     }
 
+    /// Covers the case: only a definition is accepted.
     #[test]
     fn only_a_definition_is_accepted() {
         let mut functions = Functions::new();
@@ -172,6 +176,7 @@ mod tests {
         assert!(functions.is_empty());
     }
 
+    /// Covers the case: a call brings the definitions.
     #[test]
     fn a_call_brings_the_definitions() {
         let functions = functions();
@@ -181,6 +186,7 @@ mod tests {
         assert_eq!(functions.program("list \"/a\""), "list \"/a\"");
     }
 
+    /// Covers the case: text and other names are not calls.
     #[test]
     fn text_and_other_names_are_not_calls() {
         let functions = functions();
@@ -192,6 +198,7 @@ mod tests {
         assert_eq!(functions.program("x.greet(1)"), "x.greet(1)");
     }
 
+    /// Covers the case: a new definition replaces the old one.
     #[test]
     fn a_new_definition_replaces_the_old_one() {
         let mut functions = functions();

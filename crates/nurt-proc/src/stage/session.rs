@@ -6,7 +6,7 @@
 // Responsibility:   The `session` command: base directory, environment and virtual environment of a session.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `session` command: base directory, environment and virtual
@@ -15,7 +15,7 @@
 //! Without parameters the command shows the state. The state is kept in the
 //! state directory and read by the engine (`base`) and by `run` (`env`,
 //! `venv`); it does not pass to other sessions and does not enter the
-//! journal. The result names the variables but never shows their values.
+//! log. The result names the variables but never shows their values.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -40,6 +40,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 pub(crate) struct Session;
 
 impl StageImpl for Session {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "session".to_owned(),
@@ -48,6 +49,7 @@ impl StageImpl for Session {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         path_of(args, "base")?;
         path_of(args, "venv")?;
@@ -57,12 +59,14 @@ impl StageImpl for Session {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Session {
+    /// Executes the stage and returns the state of the session.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -293,6 +297,7 @@ fn limit_list(limits: &SessionLimits) -> Value {
     Value::List(items.into_iter().map(Value::Text).collect())
 }
 
+/// Builds the error for the argument of the wrong type.
 fn wrong(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -303,6 +308,7 @@ fn wrong(name: &str, expected: &str, found: &Value) -> Error {
     )
 }
 
+/// Builds the error for the argument out of range.
 fn out_of_range(name: &str, reason: &str) -> Error {
     Error::new(ErrorCode::InvalidValue, format!("`{name}` {reason}"))
 }

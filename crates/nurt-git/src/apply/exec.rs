@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a plan through one mutation transaction.
 // Dependencies:     bstr, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a plan through one mutation transaction.
@@ -28,7 +28,7 @@ use bstr::{BStr, ByteSlice};
 use gix_index::entry::{Flags, Stage};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, LinkKind};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 
@@ -132,6 +132,7 @@ pub fn apply_plan(
     Ok(run.report)
 }
 
+/// Converts the path into an absolute path.
 fn abs(path: &Path) -> Result<AbsPath> {
     AbsPath::new(path).map_err(|err| {
         Error::new(
@@ -148,6 +149,7 @@ struct Targets {
 }
 
 impl Targets {
+    /// Adds the target with the given action and expectation and returns its position.
     fn push(&mut self, path: &Path, action: TargetAction, expect: Expect) -> Result<usize> {
         self.specs.push(TargetSpec {
             path: TargetPath::Fs(abs(path)?),
@@ -230,6 +232,7 @@ struct Declared {
 }
 
 impl Declared {
+    /// Creates the targets that the plan requires.
     fn new(
         ctx: &ApplyContext<'_>,
         plan: &ApplyPlan,
@@ -285,6 +288,7 @@ impl Declared {
     }
 }
 
+/// Returns the target action for the entry action under the given capabilities.
 fn target_action(action: EntryAction, caps: &gix_fs::Capabilities) -> TargetAction {
     match action {
         EntryAction::Create | EntryAction::Mkdir => TargetAction::Create,
@@ -297,6 +301,7 @@ fn target_action(action: EntryAction, caps: &gix_fs::Capabilities) -> TargetActi
     }
 }
 
+/// Declares the targets that the reference update needs.
 fn declare_ref(
     repo: &gix::Repository,
     reference: &RefPlan,
@@ -380,6 +385,7 @@ fn is_shared_state(name: &str) -> bool {
     SHARED_FILES.contains(&name) || SHARED_DIRECTORIES.iter().any(|prefix| under(prefix))
 }
 
+/// Declares the targets that the state file update needs.
 fn declare_state(
     repo: &gix::Repository,
     state: &StateFilePlan,
@@ -421,6 +427,7 @@ struct Run<'t, 'c, 'r> {
 }
 
 impl Run<'_, '_, '_> {
+    /// Returns the target index at the given position.
     fn index_at(&self, position: usize) -> Result<TargetIndex> {
         self.index_of.get(position).copied().ok_or_else(|| {
             Error::new(
@@ -430,11 +437,13 @@ impl Run<'_, '_, '_> {
         })
     }
 
+    /// Applies the mutation to the target at the given position.
     fn mutate(&mut self, position: usize, mutation: Mutation) -> Result<()> {
         let index = self.index_at(position)?;
         self.tx.apply(index, mutation).map(|_| ())
     }
 
+    /// Applies the plan entry to its targets.
     fn entry(&mut self, entry: &PlanEntry, targets: &EntryTargets) -> Result<()> {
         let position = targets.main;
         let path = native_path(&self.ctx.root, entry.path.as_bstr())?;
@@ -485,6 +494,7 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
+    /// Creates the file system object of the plan entry.
     fn create(&mut self, entry: &PlanEntry, targets: &EntryTargets) -> Result<()> {
         let position = targets.main;
         let kind = entry.kind.unwrap_or(EntryKind::File);
@@ -531,6 +541,7 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
+    /// Returns the content bytes of the plan entry of the given kind.
     fn content(&mut self, entry: &PlanEntry, kind: EntryKind) -> Result<Vec<u8>> {
         match &entry.content {
             Some(Content::Bytes(bytes)) => Ok(bytes.clone()),
@@ -554,6 +565,7 @@ impl Run<'_, '_, '_> {
         }
     }
 
+    /// Sets the mode of the target at the given position.
     fn set_mode(&mut self, position: usize, mode: u32) -> Result<()> {
         self.mutate(
             position,
@@ -587,6 +599,7 @@ impl Run<'_, '_, '_> {
         self.tx.apply(index, Mutation::CommitStaged).map(|_| ())
     }
 
+    /// Writes the new bytes to the target at the given position.
     #[cfg(not(unix))]
     fn write_new(&mut self, position: usize, bytes: Vec<u8>, _executable: bool) -> Result<()> {
         self.mutate(position, Mutation::WriteBytes(bytes))
@@ -612,6 +625,7 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
+    /// Applies the reference update to its targets.
     fn reference(&mut self, reference: &RefPlan, targets: &RefTargets) -> Result<()> {
         for dir in &targets.dirs {
             self.mutate(
@@ -647,6 +661,7 @@ impl Run<'_, '_, '_> {
         Ok(())
     }
 
+    /// Applies the state file update to its targets.
     fn state_file(&mut self, state: &StateFilePlan, targets: &StateTargets) -> Result<()> {
         for dir in &targets.dirs {
             self.mutate(
@@ -685,6 +700,7 @@ fn mode_change(path: &Path, executable: bool, caps: &gix_fs::Capabilities) -> Re
     Ok((wanted != current).then_some(wanted))
 }
 
+/// Changes the mode of the path on platforms that support it.
 #[cfg(not(unix))]
 fn mode_change(
     _path: &Path,
@@ -721,6 +737,7 @@ mod mode {
         }
     }
 
+    /// Converts the seconds and nanoseconds into nanoseconds.
     fn nanos(seconds: i64, nanoseconds: i64) -> i64 {
         seconds
             .saturating_mul(NANOS_PER_SECOND)
@@ -763,6 +780,7 @@ mod mode {
 mod shared_state_tests {
     use super::is_shared_state;
 
+    /// Covers the case: state files of a working tree stay in its directory.
     #[test]
     fn state_files_of_a_working_tree_stay_in_its_directory() {
         for name in [
@@ -784,6 +802,7 @@ mod shared_state_tests {
         }
     }
 
+    /// Covers the case: files shared by all working trees live in the common directory.
     #[test]
     fn files_shared_by_all_working_trees_live_in_the_common_directory() {
         for name in [

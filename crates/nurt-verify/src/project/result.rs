@@ -6,7 +6,7 @@
 // Responsibility:   Outcome of the steps of a project check and the records of the verdict.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Outcome of the steps of a project check and the records of the verdict.
@@ -17,6 +17,8 @@ use nurt_contracts::record::{
 use nurt_contracts::value::{Duration, Instant, Path};
 use serde::{Deserialize, Serialize};
 
+use super::plan::PlannedStep;
+use super::rules::StepName;
 use super::spec::CheckSpec;
 
 /// Reason of a step skipped because an earlier step failed.
@@ -86,6 +88,7 @@ impl StepResult {
         }
     }
 
+    /// Creates the result of the step with the status.
     fn of(name: &str, status: CheckStepStatus) -> Self {
         Self {
             name: name.to_owned(),
@@ -112,6 +115,7 @@ impl StepResult {
         )
     }
 
+    /// Returns the summary of the step.
     fn summary(&self) -> CheckStepSummary {
         CheckStepSummary {
             name: self.name.clone(),
@@ -127,6 +131,7 @@ impl StepResult {
         }
     }
 
+    /// Returns the record of the step with the first lines of its output.
     fn record(&self, run: &str, shown: usize) -> CheckStep {
         let first: Vec<String> = self.lines.iter().take(shown).cloned().collect();
         CheckStep {
@@ -160,6 +165,26 @@ pub(crate) struct Verdict {
     pub(crate) header: CheckRun,
     /// One record per step, in the order of the plan.
     pub(crate) steps: Vec<CheckStep>,
+}
+
+/// Program that repeats the step `name`: `steps` names a step of the table,
+/// and a step of the call is repeated with its command, because only the call
+/// holds it.
+fn rerun_program(spec: &CheckSpec, name: &str) -> String {
+    let own = StepName::from_name(name).is_none();
+    let command = spec
+        .plan
+        .steps
+        .iter()
+        .find(|step| step.name == name)
+        .and_then(PlannedStep::command);
+    match command {
+        Some(argv) if own => format!(
+            "project.check commands: {{{name}: {}}}",
+            serde_json::to_string(&argv).unwrap_or_default()
+        ),
+        _ => format!("project.check steps: [{name}]"),
+    }
 }
 
 /// Verdict of the steps of a check.
@@ -203,7 +228,7 @@ pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
         failed_step: failed.map(|step| step.name.clone()),
         first: (!first.is_empty()).then_some(first),
         more: more.filter(|count| *count > 0),
-        rerun: failed.map(|step| format!("project.check steps: [{}]", step.name)),
+        rerun: failed.map(|step| rerun_program(spec, &step.name)),
         baseline: spec.baseline.clone(),
         op: None,
         status: Some(status),
@@ -220,127 +245,7 @@ pub(crate) fn conclude(spec: &CheckSpec, results: &[StepResult]) -> Verdict {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::project::plan::Plan;
-    use crate::project::spec::Options;
-
-    fn spec(failures: usize) -> CheckSpec {
-        CheckSpec {
-            id: "ck-1".to_owned(),
-            dir: "/work/p".to_owned(),
-            plan: Plan {
-                project: "cargo".to_owned(),
-                steps: Vec::new(),
-            },
-            options: Options {
-                never_stop: false,
-                changed_only: false,
-                timeout_ms: 1000,
-                failures,
-                message_lines: 5,
-            },
-            baseline: None,
-            started_ns: 0,
-            done: Vec::new(),
-        }
-    }
-
-    fn failed(name: &str, lines: &[&str]) -> StepResult {
-        StepResult {
-            status: CheckStepStatus::Failed,
-            errors: lines.len() as u64,
-            lines: lines.iter().map(|line| (*line).to_owned()).collect(),
-            ..StepResult::passed(name)
-        }
-    }
-
-    #[test]
-    fn a_check_with_every_step_run_and_clean_passes() {
-        let results = [StepResult::passed("format"), StepResult::passed("lint")];
-        let verdict = conclude(&spec(10), &results);
-        assert!(verdict.header.passed);
-        assert_eq!(verdict.header.status, Some(VerdictStatus::Passed));
-        assert_eq!(verdict.header.not_run, None);
-        assert_eq!(verdict.header.hint, None);
-        assert!(verdict.steps.iter().all(|step| step.passed));
-    }
-
-    #[test]
-    fn a_step_that_did_not_run_makes_the_check_incomplete_and_not_passed() {
-        let results = [
-            StepResult::passed("format"),
-            StepResult::skipped("lint", REASON_TOOL_MISSING),
-        ];
-        let verdict = conclude(&spec(10), &results);
-        assert!(!verdict.header.passed);
-        assert_eq!(verdict.header.status, Some(VerdictStatus::Incomplete));
-        assert_eq!(verdict.header.failed_step, None);
-        assert_eq!(
-            verdict.header.not_run.as_deref(),
-            Some(&["lint: tool_missing".to_owned()][..])
-        );
-        assert!(
-            verdict
-                .header
-                .hint
-                .is_some_and(|hint| hint.contains("commands:"))
-        );
-        assert!(verdict.steps[0].passed);
-        assert!(!verdict.steps[1].passed, "assert all: passed must fail");
-    }
-
-    #[test]
-    fn the_first_failed_step_gives_the_diagnostics_and_the_rerun() {
-        let results = [
-            StepResult::passed("format"),
-            failed(
-                "build",
-                &[
-                    "a.rs:1:1  E1  one",
-                    "b.rs:2:2  E2  two",
-                    "c.rs:3:3  E3  three",
-                ],
-            ),
-            StepResult::skipped("test", REASON_AFTER_FAILURE),
-        ];
-        let verdict = conclude(&spec(2), &results);
-        let header = verdict.header;
-        assert!(!header.passed);
-        assert_eq!(header.failed_step.as_deref(), Some("build"));
-        assert_eq!(header.first.as_ref().map(Vec::len), Some(2));
-        assert_eq!(header.more, Some(1));
-        assert_eq!(
-            header.rerun.as_deref(),
-            Some("project.check steps: [build]")
-        );
-        assert!(!verdict.steps[1].passed);
-        assert!(!verdict.steps[2].passed);
-        assert_eq!(header.status, Some(VerdictStatus::Failed));
-    }
-
-    #[test]
-    fn an_errored_step_fails_the_check() {
-        let results = [StepResult::errored(
-            "test",
-            REASON_TIMEOUT,
-            "ended by the limit",
-        )];
-        let verdict = conclude(&spec(10), &results);
-        assert!(!verdict.header.passed);
-        assert_eq!(verdict.header.steps[0].reason.as_deref(), Some("timeout"));
-    }
-
-    #[test]
-    fn the_duration_is_the_sum_of_the_steps() {
-        let mut one = StepResult::passed("format");
-        one.duration_ms = 1200;
-        let mut two = StepResult::passed("build");
-        two.duration_ms = 800;
-        let verdict = conclude(&spec(10), &[one, two]);
-        assert_eq!(verdict.header.duration.as_millis(), 2000);
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

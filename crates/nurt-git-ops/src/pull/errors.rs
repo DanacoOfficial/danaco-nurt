@@ -6,7 +6,7 @@
 // Responsibility:   Errors of `git.pull` with ready replacements of the program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of `git.pull` with ready replacements of the program.
@@ -30,6 +30,7 @@ pub(crate) struct PullCall {
 }
 
 impl PullCall {
+    /// Creates the context of the error for the repository, the remote and the branch.
     pub(crate) fn new(repo: &str, remote: Option<&str>, branch: Option<&str>) -> Self {
         Self {
             repo: repo.to_owned(),
@@ -38,6 +39,7 @@ impl PullCall {
         }
     }
 
+    /// Returns the repository of the context.
     pub(crate) fn repo(&self) -> &str {
         &self.repo
     }
@@ -84,6 +86,7 @@ pub(crate) fn quote(text: &str) -> String {
     quoted
 }
 
+/// Builds the error of the planning step.
 fn plan_error(code: ErrorCode, problem: &str, message: String) -> Error {
     Error::new(code, message)
         .with_stage(Stage::Plan)
@@ -91,6 +94,7 @@ fn plan_error(code: ErrorCode, problem: &str, message: String) -> Error {
         .with_help(HELP)
 }
 
+/// Builds the error of the apply step.
 fn apply_error(code: ErrorCode, problem: &str, message: String) -> Error {
     Error::new(code, message)
         .with_stage(Stage::Apply)
@@ -98,6 +102,7 @@ fn apply_error(code: ErrorCode, problem: &str, message: String) -> Error {
         .with_help(HELP)
 }
 
+/// Adds the sample paths to the error.
 fn with_samples(mut error: Error, paths: &[String]) -> Error {
     for path in paths.iter().take(SAMPLE_LIMIT) {
         error = error.with_sample(path.clone());

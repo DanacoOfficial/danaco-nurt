@@ -6,7 +6,7 @@
 // Responsibility:   The three-dimensional mark of the home page drawn with WebGL on a transparent ground: the two chevrons extruded from the path data of the identity, in brushed metal under a studio environment. The colours are the mark colours of the current theme and follow a change of theme. The chevrons part and close again in a slow cycle (a change and its undo) and turn towards the pointer. The scene renders only while it is in view and the page is visible. The scene is built in short portions with pauses between them and its shaders are compiled asynchronously, so that no long task blocks the page while the mark is prepared.
 // Dependencies:     three (MIT), website.src.components.brand.brand-data
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import {
@@ -33,6 +33,7 @@ import { markPaths, markViewBox } from '../../components/brand/brand-data';
 const cycleSeconds = 9;
 const cameraDistance = 285;
 
+// Returns the shapes of the path.
 function shapesOf(path: string): Shape[] {
   const [x, y, width, height] = markViewBox.split(' ').map(Number);
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${width} ${height}"><path d="${path}"/></svg>`;
@@ -40,6 +41,7 @@ function shapesOf(path: string): Shape[] {
   return data.paths.flatMap((shapePath) => SVGLoader.createShapes(shapePath));
 }
 
+// Builds the mesh of the chevron from the path.
 function chevron(path: string, material: MeshPhysicalMaterial): Mesh {
   const geometry = new ExtrudeGeometry(shapesOf(path), {
     depth: 7,
@@ -54,6 +56,7 @@ function chevron(path: string, material: MeshPhysicalMaterial): Mesh {
   return new Mesh(geometry, material);
 }
 
+// Builds the brushed texture of the metal.
 function brushedTexture(): CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -83,10 +86,12 @@ function pause(): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
+// Returns the eased value of the transition.
 function easeInOut(value: number): number {
   return value < 0.5 ? 4 * value * value * value : 1 - Math.pow(-2 * value + 2, 3) / 2;
 }
 
+// Starts the scene of the mark.
 export async function startMarkScene(): Promise<void> {
   const stages = Array.from(document.querySelectorAll<HTMLElement>('[data-mark-scene]'));
   for (const stage of stages) {
@@ -167,6 +172,7 @@ export async function startMarkScene(): Promise<void> {
       pointer.targetY = 0;
     });
 
+    // Resizes the renderer to the size of the canvas.
     const resize = (): void => {
       const { width, height } = canvas.getBoundingClientRect();
       if (width === 0 || height === 0) {
@@ -184,6 +190,7 @@ export async function startMarkScene(): Promise<void> {
     let last = performance.now();
     let elapsed = 0;
 
+    // Renders one frame of the scene.
     const frame = (now: number): void => {
       if (!running) {
         return;
@@ -208,6 +215,7 @@ export async function startMarkScene(): Promise<void> {
       requestAnimationFrame(frame);
     };
 
+    // Starts or stops the scene according to its visibility.
     const update = (): void => {
       const shouldRun = visible && document.visibilityState === 'visible';
       if (shouldRun && !running) {

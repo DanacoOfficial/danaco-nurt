@@ -6,7 +6,7 @@
 # Responsibility:   Allowlist of gitleaks: test fixtures with throw-away keys and the public IndexNow key.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 title = "Danaco Nurt gitleaks"
@@ -17,17 +17,19 @@ useDefault = true
 # Every path below holds data that is public by design or generated for tests:
 # throw-away SSH and PEM keys of the signing scenarios and of the crypto tests,
 # recorded agent transcripts, parity fixtures and the public IndexNow key of the
-# website (the same value is served as a file in website/public/).
+# website (the same value is served as a file in website/public/). The directory of
+# the document tests has its former name d5 as well, because the scan of a new branch
+# reads the whole history, where the files lie under that name.
 [allowlist]
 description = "Test fixtures with throw-away keys and the public IndexNow key"
 paths = [
   '''^crates/nurt-git-difftest/scenarios/sign/.*\.toml$''',
-  '''^crates/nurt-node-bindings/src/bindings/crypto/keys\.rs$''',
+  '''^crates/nurt-node-bindings/src/bindings/crypto/keys(/[a-z_]+)?\.rs$''',
   '''^crates/nurt-git/src/review/tests\.rs$''',
   '''^crates/nurt-net/src/serve/websocket\.rs$''',
   '''^crates/nurt-files/tests/parity/fixtures\.toml$''',
   '''^tests/corpus/agent-commands/.*\.jsonl$''',
-  '''^tests/d5/data/.*\.json$''',
+  '''^tests/(documents|d5)/data/.*\.json$''',
   '''^website/config/seo\.ts$''',
 ]
 

@@ -6,7 +6,7 @@
 // Responsibility:   Syntax tree of a cmd.exe command line after phase 2.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax tree of a `cmd.exe` command line after phase 2.
@@ -135,6 +135,7 @@ impl SimpleCommand {
     /// };
     /// assert_eq!(command.command_line(), "tool.exe -a \"b c\"");
     /// ```
+    /// The example shows the use of `command_line`.
     #[must_use]
     pub fn command_line(&self) -> String {
         format!("{}{}", self.name, self.arguments)
@@ -177,6 +178,7 @@ impl Operator {
     ///
     /// assert_eq!(Operator::And.symbol(), "&&");
     /// ```
+    /// The example shows the use of `symbol`.
     #[must_use]
     pub fn symbol(self) -> &'static str {
         match self {
@@ -229,6 +231,7 @@ impl CompareOperator {
     /// assert_eq!(CompareOperator::StringEqual.symbol(), "==");
     /// assert_eq!(CompareOperator::GreaterOrEqual.symbol(), "geq");
     /// ```
+    /// The example shows the use of `symbol`.
     #[must_use]
     pub fn symbol(self) -> &'static str {
         match self {

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Crate graph and visibility. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Crate graph and visibility
@@ -68,10 +68,12 @@ shared crates:
 | `nurt-types` | values and records |
 | `nurt-catalog` | the command registry used by binding, help and the language server |
 | `nurt-fs` | the file system layer of every platform |
-| `nurt-log` | the command log and the errors of the journal files |
+| `nurt-log` | the command log and the errors of the log files |
 | `nurt-trash` | the trash of changes |
 | `nurt-testkit` | test support; may also be a development dependency of any crate of the base layer or above |
 | `nurt-interp-host` | the selection of the compatibility interpreter and the invocation record that every interpreter crate receives |
+| `nurt-text` | the differences and hashes of text, which the documents group also shows after a change of `set` |
+| `nurt-cmd` | the reader and the parser of batch files, which `nurt migrate` also uses to translate `.bat` and `.cmd` files |
 
 Commands of one area never call another area directly. When a command needs
 a service of another area (for example structured documents in a test
@@ -99,7 +101,7 @@ so that its entry is reviewed when the crate is created.
   are private (`mod`, not `pub mod`) and the public items are re-exported
   with `pub use`. The exception is `nurt-contracts`, whose public modules are
   the namespaces of the contracts (`nurt_contracts::config`,
-  `nurt_contracts::journal`, and so on).
+  `nurt_contracts::log`, and so on).
 - The lint `unreachable_pub` is enabled for the workspace: a `pub` item that
   is not reachable from `lib.rs` is reported.
 - `#[doc(hidden)] pub` is not used to share internals between crates; a

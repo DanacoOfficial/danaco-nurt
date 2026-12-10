@@ -6,7 +6,7 @@
 # Responsibility:   Configures argv-classes.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 # Classes of command lines: programs that wait without end, programs that
 # need a terminal, and interpreters given a script in their arguments.

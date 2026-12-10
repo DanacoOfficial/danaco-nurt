@@ -6,7 +6,7 @@
 // Responsibility:   Configuration of an engine, assembled from its seven levels.
 // Dependencies:     nurt_contracts, nurt_testkit, schemars, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Configuration of an engine, assembled from its seven levels.
@@ -17,10 +17,10 @@
 //! `NURT_*` variables of the host and the run-time overrides. The levels are
 //! merged by [`nurt_contracts::config::resolve`], which also applies the trust
 //! rules of project files. The loader then checks that path keys are absolute
-//! and raises the journal limits to the protection floors ([`JournalLimits`]).
+//! and raises the log limits to the protection floors ([`LogLimits`]).
 //!
 //! The project file is the nearest `.nurt.toml` in the base directory or one
-//! of its parents. Its `journal.*` keys apply only when its directory is
+//! of its parents. Its `nurt-trash.*` and `nurt-log.*` keys apply only when its directory is
 //! listed in `scope.trusted_projects` by a level that may grant trust.
 //!
 //! # Examples
@@ -29,11 +29,11 @@
 //! use nurt_core::config::{ConfigLoader, ConfigSources, toml_table};
 //! use nurt_testkit::host::TestHost;
 //!
-//! let overrides = toml_table("[journal]\nmax_ops = 50\n", "overrides").unwrap();
+//! let overrides = toml_table("[nurt-log]\nmax_ops = 50\n", "overrides").unwrap();
 //! let sources = ConfigSources::isolated().with_overrides(overrides);
 //! let loader = ConfigLoader::new(&sources, &TestHost::linux()).unwrap();
 //! let loaded = loader.load(None).unwrap();
-//! assert_eq!(loaded.config().journal.max_ops.to_string(), "50");
+//! assert_eq!(loaded.config().nurt_log.max_ops.to_string(), "50");
 //! ```
 
 use std::fmt::Display;
@@ -75,7 +75,6 @@ const PATH_KEYS: &[&str] = &[
 const PATH_LIST_KEYS: &[&str] = &[
     "scope.project_roots",
     "scope.trusted_projects",
-    "scope.free_dirs",
 ];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,6 +102,7 @@ pub struct ConfigSources {
 }
 
 impl Default for ConfigSources {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -190,6 +190,7 @@ impl ConfigSources {
 /// assert_eq!(table["run"]["timeout"], "5m");
 /// assert!(toml_table("[run", "inline").is_err());
 /// ```
+/// The example shows the use of `toml_table`.
 pub fn toml_table(text: &str, origin: &str) -> Result<Map<String, Json>, ConfigError> {
     let invalid = |message: String| ConfigError {
         key: None,
@@ -224,17 +225,17 @@ pub struct ProjectFile {
     pub trusted: bool,
 }
 
-/// Which floor raised a journal limit.
+/// Which floor raised a log limit.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum FloorSource {
-    /// A configured `journal.floor.*` key.
+    /// A configured `nurt-log.floor.*`, `nurt-trash.floor.*` key.
     Configured,
     /// The floor of values set by a project file.
     ProjectFile,
 }
 
-/// A journal limit raised to a protection floor.
+/// A log limit raised to a protection floor.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct FloorRaise {
     /// Dotted key of the limit.
@@ -247,60 +248,60 @@ pub struct FloorRaise {
     pub floor: FloorSource,
 }
 
-/// Effective step and age limits of the journal after the protection floors.
+/// Effective step and age limits of the log after the protection floors.
 ///
 /// A floor only raises protection: a lower limit is raised to the floor and
 /// `unlimited` is above every floor. Values set by a project file are raised
 /// at least to [`PROJECT_FLOOR_MAX_OPS`] and [`PROJECT_FLOOR_MAX_AGE`]. Limits
-/// of single volumes (`journal.volume.*`) are raised by the journal itself.
+/// of single volumes (`nurt-trash.volume.*`) are raised by the log itself.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct JournalLimits {
-    /// Effective `journal.max_ops`.
+pub struct LogLimits {
+    /// Effective `nurt-log.max_ops`.
     pub max_ops: StepLimit,
-    /// Effective `journal.max_age`.
+    /// Effective `nurt-trash.max_age`.
     pub max_age: AgeLimit,
     /// Limits that were raised, for `log.status`.
     pub raised: Vec<FloorRaise>,
 }
 
-impl JournalLimits {
+impl LogLimits {
     /// Limits of a merged configuration.
     #[must_use]
     pub fn from_resolved(resolved: &Resolved) -> Self {
-        let journal = &resolved.config.journal;
+        let (trash, log) = (&resolved.config.nurt_trash, &resolved.config.nurt_log);
         let from_project = |key: &str| resolved.source(key) == ConfigLevel::Project;
         let mut raised = Vec::new();
         let ops_floor = stronger(
-            journal
+            log
                 .floor
                 .max_ops
                 .map(|floor| (floor, FloorSource::Configured)),
-            from_project("journal.max_ops")
+            from_project("nurt-log.max_ops")
                 .then_some((PROJECT_FLOOR_MAX_OPS, FloorSource::ProjectFile)),
             step_rank,
         );
         let age_floor = stronger(
-            journal
+            trash
                 .floor
                 .max_age
                 .map(|floor| (floor, FloorSource::Configured)),
-            from_project("journal.max_age")
+            from_project("nurt-trash.max_age")
                 .then_some((PROJECT_FLOOR_MAX_AGE, FloorSource::ProjectFile)),
             age_rank,
         );
         Self {
             max_ops: raise(
-                journal.max_ops,
+                log.max_ops,
                 ops_floor,
                 step_rank,
-                "journal.max_ops",
+                "nurt-log.max_ops",
                 &mut raised,
             ),
             max_age: raise(
-                journal.max_age,
+                trash.max_age,
                 age_floor,
                 age_rank,
-                "journal.max_age",
+                "nurt-trash.max_age",
                 &mut raised,
             ),
             raised,
@@ -308,6 +309,7 @@ impl JournalLimits {
     }
 }
 
+/// Returns the rank of the step limit.
 fn step_rank(limit: StepLimit) -> u64 {
     match limit {
         StepLimit::Limited(steps) => u64::from(steps),
@@ -315,6 +317,7 @@ fn step_rank(limit: StepLimit) -> u64 {
     }
 }
 
+/// Returns the rank of the age limit.
 fn age_rank(limit: AgeLimit) -> u64 {
     match limit {
         AgeLimit::Limited(age) => age.as_millis(),
@@ -322,6 +325,7 @@ fn age_rank(limit: AgeLimit) -> u64 {
     }
 }
 
+/// Returns the stronger of the two floors.
 fn stronger<T: Copy>(
     first: Option<(T, FloorSource)>,
     second: Option<(T, FloorSource)>,
@@ -333,6 +337,7 @@ fn stronger<T: Copy>(
     }
 }
 
+/// Raises the value to the floor and reports the source of the floor.
 fn raise<T: Copy + Display>(
     value: T,
     floor: Option<(T, FloorSource)>,
@@ -359,7 +364,7 @@ fn raise<T: Copy + Display>(
 pub struct LoadedConfig {
     resolved: Resolved,
     project: Option<ProjectFile>,
-    journal: JournalLimits,
+    log: LogLimits,
 }
 
 impl LoadedConfig {
@@ -393,10 +398,10 @@ impl LoadedConfig {
         self.project.as_ref()
     }
 
-    /// Effective journal limits after the protection floors.
+    /// Effective log limits after the protection floors.
     #[must_use]
-    pub fn journal_limits(&self) -> &JournalLimits {
-        &self.journal
+    pub fn log_limits(&self) -> &LogLimits {
+        &self.log
     }
 
     /// Notable effects reporting keys that were not applied, for example
@@ -564,14 +569,15 @@ impl ConfigLoader {
         let trusted = project.as_ref().is_some_and(|project| project.trusted);
         let resolved = resolve(&layers, trusted).map_err(EngineError::config)?;
         check_paths(&resolved)?;
-        let journal = JournalLimits::from_resolved(&resolved);
+        let log = LogLimits::from_resolved(&resolved);
         Ok(LoadedConfig {
             resolved,
             project,
-            journal,
+            log,
         })
     }
 
+    /// Reports whether the directory is trusted.
     fn is_trusted(&self, dir: &Path) -> bool {
         let wanted = self.normalize(&dir.to_string_lossy());
         self.trusted
@@ -579,6 +585,7 @@ impl ConfigLoader {
             .any(|trusted| self.normalize(trusted) == wanted)
     }
 
+    /// Normalizes the path for comparison.
     fn normalize(&self, path: &str) -> String {
         if self.case_insensitive {
             path.replace('\\', "/").trim_end_matches('/').to_lowercase()
@@ -588,6 +595,7 @@ impl ConfigLoader {
     }
 }
 
+/// Adds the configuration file as a layer.
 fn push_file(
     layers: &mut Vec<ConfigLayer>,
     level: ConfigLevel,
@@ -622,6 +630,7 @@ fn read_text(path: &Path) -> io::Result<String> {
     decode_text(&fs::read(path)?)
 }
 
+/// Decodes the bytes of the configuration file into text.
 fn decode_text(bytes: &[u8]) -> io::Result<String> {
     let invalid = |reason: &str| io::Error::new(io::ErrorKind::InvalidData, reason.to_owned());
     let utf16 = |body: &[u8], unit: fn([u8; 2]) -> u16| {
@@ -646,6 +655,7 @@ fn decode_text(bytes: &[u8]) -> io::Result<String> {
     String::from_utf8(body.to_vec()).map_err(|_| invalid("stream did not contain valid UTF-8"))
 }
 
+/// Returns the configuration file named by the environment variable.
 fn config_file_var(host: &dyn Host) -> Result<Option<PathBuf>, EngineError> {
     let Some(value) = host.env_var(CONFIG_FILE_VAR) else {
         return Ok(None);
@@ -663,6 +673,7 @@ fn config_file_var(host: &dyn Host) -> Result<Option<PathBuf>, EngineError> {
     Ok(Some(PathBuf::from(text)))
 }
 
+/// Builds the layer of the environment variables.
 fn environment_layer(host: &dyn Host) -> Result<ConfigLayer, EngineError> {
     let separator = if host.info().os == Os::Windows {
         ';'
@@ -676,6 +687,7 @@ fn environment_layer(host: &dyn Host) -> Result<ConfigLayer, EngineError> {
     env_layer(vars, separator).map_err(EngineError::config)
 }
 
+/// Checks the paths of the resolved configuration.
 fn check_paths(resolved: &Resolved) -> Result<(), EngineError> {
     let Ok(Json::Object(values)) = serde_json::to_value(&resolved.config) else {
         return Ok(());
@@ -719,21 +731,25 @@ mod tests {
 
     use super::*;
 
+    /// Builds the sources with the overrides for the tests.
     fn overrides(text: &str) -> ConfigSources {
         ConfigSources::isolated().with_overrides(toml_table(text, "test").unwrap())
     }
 
+    /// Loads the configuration from the sources for the tests.
     fn load(sources: &ConfigSources) -> Result<LoadedConfig, EngineError> {
         ConfigLoader::new(sources, &TestHost::linux())?.load(None)
     }
 
+    /// Covers the case: invalid toml names the origin.
     #[test]
     fn invalid_toml_names_the_origin() {
-        let error = toml_table("[journal\nmax_ops = 1", "/etc/nurt/nurt.toml").unwrap_err();
+        let error = toml_table("[log\nmax_ops = 1", "/etc/nurt/nurt.toml").unwrap_err();
         assert_eq!(error.origin.as_deref(), Some("/etc/nurt/nurt.toml"));
         assert!(!error.message.contains('\n'));
     }
 
+    /// Covers the case: a file is read as utf8 with or without a mark or as utf16 with a mark.
     #[test]
     fn a_file_is_read_as_utf8_with_or_without_a_mark_or_as_utf16_with_a_mark() {
         let text = "[run]\ntimeout = \"5m\"\n";
@@ -758,6 +774,7 @@ mod tests {
         assert!(decode_text(&[0xC3, 0x28]).is_err());
     }
 
+    /// Covers the case: isolated sources give the defaults.
     #[test]
     fn isolated_sources_give_the_defaults() {
         let loaded = load(&ConfigSources::isolated()).unwrap();
@@ -766,13 +783,14 @@ mod tests {
         assert!(loaded.project().is_none());
     }
 
+    /// Checks that a configured floor raises lower limits.
     #[test]
     fn configured_floor_raises_lower_limits() {
         let loaded = load(&overrides(
-            "[journal]\nmax_ops = 5\nmax_age = \"1m\"\n[journal.floor]\nmax_ops = 20\nmax_age = \"10m\"\n",
+            "[nurt-trash]\nmax_age = \"1m\"\n\n[nurt-log]\nmax_ops = 5\n[nurt-trash.floor]\nmax_age = \"10m\"\n\n[nurt-log.floor]\nmax_ops = 20\n",
         ))
         .unwrap();
-        let limits = loaded.journal_limits();
+        let limits = loaded.log_limits();
         assert_eq!(limits.max_ops, StepLimit::Limited(20));
         assert_eq!(
             limits.max_age,
@@ -784,35 +802,39 @@ mod tests {
         assert_eq!(limits.raised[0].effective, "20");
     }
 
+    /// Checks that unlimited is above every floor.
     #[test]
     fn unlimited_is_above_every_floor() {
         let loaded = load(&overrides(
-            "[journal]\nmax_ops = \"unlimited\"\n[journal.floor]\nmax_ops = 100\n",
+            "[nurt-log]\nmax_ops = \"unlimited\"\n[nurt-log.floor]\nmax_ops = 100\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Unlimited);
-        assert!(loaded.journal_limits().raised.is_empty());
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Unlimited);
+        assert!(loaded.log_limits().raised.is_empty());
     }
 
+    /// Checks that unlimited floor raises every limit.
     #[test]
     fn unlimited_floor_raises_every_limit() {
         let loaded = load(&overrides(
-            "[journal]\nmax_ops = 99\n[journal.floor]\nmax_ops = \"unlimited\"\n",
+            "[nurt-log]\nmax_ops = 99\n[nurt-log.floor]\nmax_ops = \"unlimited\"\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Unlimited);
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Unlimited);
     }
 
+    /// Checks that higher values are kept.
     #[test]
     fn higher_values_are_kept() {
         let loaded = load(&overrides(
-            "[journal]\nmax_ops = 50\n[journal.floor]\nmax_ops = 10\n",
+            "[nurt-log]\nmax_ops = 50\n[nurt-log.floor]\nmax_ops = 10\n",
         ))
         .unwrap();
-        assert_eq!(loaded.journal_limits().max_ops, StepLimit::Limited(50));
-        assert!(loaded.journal_limits().raised.is_empty());
+        assert_eq!(loaded.log_limits().max_ops, StepLimit::Limited(50));
+        assert!(loaded.log_limits().raised.is_empty());
     }
 
+    /// Covers the case: relative path keys are rejected.
     #[test]
     fn relative_path_keys_are_rejected() {
         let error = load(&overrides("[state]\ndir = \"state\"\n")).unwrap_err();
@@ -823,13 +845,15 @@ mod tests {
         assert!(error.message().contains("`src`"));
     }
 
-    fn project_journal_limits(trusted: bool) -> JournalLimits {
+    /// Log limits resolved for a project whose file sets
+    /// `nurt-trash.max_age` and `nurt-log.max_ops`, trusted or not.
+    fn project_log_limits(trusted: bool) -> LogLimits {
         let temp = tempfile::tempdir().unwrap();
         let project = temp.path().join("app");
         fs::create_dir_all(&project).unwrap();
         fs::write(
             project.join(PROJECT_FILE_NAME),
-            "[journal]\nmax_ops = 3\nmax_age = \"1m\"\n",
+            "[nurt-trash]\nmax_age = \"1m\"\n\n[nurt-log]\nmax_ops = 3\n",
         )
         .unwrap();
         let user = temp.path().join("user.toml");
@@ -848,12 +872,13 @@ mod tests {
         let loader = ConfigLoader::new(&sources, &TestHost::linux()).unwrap();
         let loaded = loader.load(Some(&project.join(PROJECT_FILE_NAME))).unwrap();
         assert_eq!(loaded.project().unwrap().trusted, trusted);
-        loaded.journal_limits().clone()
+        loaded.log_limits().clone()
     }
 
+    /// Checks that trusted project log limits are raised to the project floor.
     #[test]
-    fn trusted_project_journal_limits_are_raised_to_the_project_floor() {
-        let limits = project_journal_limits(true);
+    fn trusted_project_log_limits_are_raised_to_the_project_floor() {
+        let limits = project_log_limits(true);
         assert_eq!(limits.max_ops, PROJECT_FLOOR_MAX_OPS);
         assert_eq!(limits.max_age, PROJECT_FLOOR_MAX_AGE);
         assert_eq!(limits.raised.len(), 2);
@@ -865,14 +890,16 @@ mod tests {
         );
     }
 
+    /// Checks that untrusted project log limits are ignored.
     #[test]
-    fn untrusted_project_journal_limits_are_ignored() {
-        let limits = project_journal_limits(false);
-        assert_eq!(limits.max_ops, Config::default().journal.max_ops);
-        assert_eq!(limits.max_age, Config::default().journal.max_age);
+    fn untrusted_project_log_limits_are_ignored() {
+        let limits = project_log_limits(false);
+        assert_eq!(limits.max_ops, Config::default().nurt_log.max_ops);
+        assert_eq!(limits.max_age, Config::default().nurt_trash.max_age);
         assert!(limits.raised.is_empty());
     }
 
+    /// Covers the case: runtime trust is ignored.
     #[test]
     fn runtime_trust_is_ignored() {
         let loaded = load(&overrides("[scope]\ntrusted_projects = [\"/srv/app\"]\n")).unwrap();
@@ -886,13 +913,15 @@ mod tests {
         );
     }
 
+    /// Checks that unknown keys are noted but not notable.
     #[test]
     fn unknown_keys_are_noted_but_not_notable() {
-        let loaded = load(&overrides("[journal]\nmax_opz = 3\n")).unwrap();
+        let loaded = load(&overrides("[nurt-trash]\nmax_opz = 3\n")).unwrap();
         assert_eq!(loaded.notes()[0].kind, ConfigNoteKind::UnknownKey);
         assert!(loaded.notable().is_empty());
     }
 
+    /// Covers the case: the account directory is the directory of the user file.
     #[test]
     fn the_account_directory_is_the_directory_of_the_user_file() {
         let loader = ConfigLoader {
@@ -915,6 +944,7 @@ mod tests {
         assert_eq!(without.account_dir(), None);
     }
 
+    /// Covers the case: trust comparison follows the host.
     #[test]
     fn trust_comparison_follows_the_host() {
         let unix = ConfigLoader {
@@ -936,6 +966,7 @@ mod tests {
         assert!(windows.is_trusted(Path::new("c:/work/app/")));
     }
 
+    /// Covers the case: project file is found above the base.
     #[test]
     fn project_file_is_found_above_the_base() {
         let temp = tempfile::tempdir().unwrap();
@@ -953,6 +984,7 @@ mod tests {
         assert!(loader.project_for(None).is_none());
     }
 
+    /// Covers the case: explicit project directory wins.
     #[test]
     fn explicit_project_directory_wins() {
         let temp = tempfile::tempdir().unwrap();
@@ -965,6 +997,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: platform sources name the platform state directory.
     #[test]
     fn platform_sources_name_the_platform_state_directory() {
         let loader = ConfigLoader::new(

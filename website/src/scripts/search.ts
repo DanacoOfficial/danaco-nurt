@@ -6,7 +6,7 @@
 // Responsibility:   Search page script: loads the Pagefind module of the built index, runs the query and renders the results as a list of links with excerpts.
 // Dependencies:     the Pagefind output of the build, loaded at run time.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 interface PagefindResultData {
@@ -22,6 +22,7 @@ interface PagefindModule {
 
 const root = document.getElementById('search');
 
+// Creates the element with the class and the text.
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
   if (className) {
@@ -33,6 +34,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className?: stri
   return node;
 }
 
+// Starts the search in the host element.
 async function start(host: HTMLElement): Promise<void> {
   const base = host.dataset.index ?? '';
   const limit = Number(host.dataset.results ?? 8);
@@ -61,6 +63,7 @@ async function start(host: HTMLElement): Promise<void> {
 
   let timer: number | undefined;
 
+  // Runs the search for the query and renders the results.
   async function run(): Promise<void> {
     const query = input.value.trim();
     list.replaceChildren();

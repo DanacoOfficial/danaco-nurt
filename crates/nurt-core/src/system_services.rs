@@ -6,7 +6,7 @@
 // Responsibility:   Shared services of the running process.
 // Dependencies:     nurt_code, nurt_contracts, nurt_doc, nurt_files, nurt_fs, nurt_git, nurt_proc, nurt_sys, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared services of the running process.
@@ -21,14 +21,18 @@
 
 use std::sync::Arc;
 
+#[cfg(feature = "code")]
 use nurt_code::service::CodeAnalysis;
 use nurt_contracts::config::Config;
 use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::fs::Fs;
 use nurt_contracts::services::Services;
+#[cfg(feature = "documents")]
 use nurt_doc::registry::{DocOptions, Registry};
+#[cfg(feature = "documents")]
 use nurt_doc::service::DocumentService;
 use nurt_files::walk::FileList;
+#[cfg(feature = "git")]
 use nurt_git::query::RepoQueries;
 use nurt_sys::open_files::SystemFileHolders;
 use nurt_text::TextCodec;
@@ -46,11 +50,15 @@ pub(crate) fn complete(
     host: &Arc<dyn Host>,
     config: &Config,
 ) -> Services {
+    #[cfg(not(feature = "git"))]
+    let _ = (clock, host);
     let mut services = services;
+    #[cfg(feature = "documents")]
     if services.doc().is_none() {
         let options = DocOptions::from_config(&config.documents);
         services = services.with_doc(Arc::new(DocumentService::new(Registry::builtin(), options)));
     }
+    #[cfg(feature = "code")]
     if services.code().is_none() {
         services = services.with_code(Arc::new(CodeAnalysis::builtin()));
     }
@@ -62,6 +70,7 @@ pub(crate) fn complete(
     {
         services = services.with_file_list(Arc::new(FileList::new(Arc::clone(fs))));
     }
+    #[cfg(feature = "git")]
     if services.git_query().is_none() {
         services = services.with_git_query(Arc::new(RepoQueries::new(
             Arc::clone(clock),
@@ -86,12 +95,14 @@ mod tests {
 
     use super::*;
 
+    /// Completes the services with the defaults for the file system.
     fn complete_with(services: Services, fs: Option<&Arc<dyn Fs>>) -> Services {
         let clock: Arc<dyn Clock> = Arc::new(VirtualClock::new());
         let host: Arc<dyn Host> = Arc::new(TestHost::linux());
         complete(services, fs, &clock, &host, &Config::default())
     }
 
+    /// Covers the case: every group of the build registers its service.
     #[test]
     fn every_group_of_the_build_registers_its_service() {
         let fs: Arc<dyn Fs> = nurt_fs::system_fs();
@@ -110,6 +121,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the file listing needs a file system.
     #[test]
     fn the_file_listing_needs_a_file_system() {
         let services = complete_with(Services::new(), None);
@@ -117,6 +129,7 @@ mod tests {
         assert!(services.has(ServiceKind::Doc));
     }
 
+    /// Covers the case: a service given by the embedding application is kept.
     #[test]
     fn a_service_given_by_the_embedding_application_is_kept() {
         let given = Arc::new(CodeAnalysis::builtin());

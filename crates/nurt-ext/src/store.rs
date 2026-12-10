@@ -6,7 +6,7 @@
 // Responsibility:   Installation, removal and listing of extensions.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Installation, removal and listing of extensions.
@@ -47,6 +47,7 @@ const UTF16_LE_MARK: [u8; 2] = [0xFF, 0xFE];
 /// Byte order mark of UTF-16 with the high byte first.
 const UTF16_BE_MARK: [u8; 2] = [0xFE, 0xFF];
 
+/// Converts the error into an invalid data input and output error.
 fn invalid_text(error: impl std::error::Error + Send + Sync + 'static) -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::InvalidData, error)
 }
@@ -106,6 +107,7 @@ impl InstalledExt {
         file.map(|file| self.dir.join(file))
     }
 
+    /// Returns the files that the extension installs.
     fn files(&self) -> Vec<PathBuf> {
         let grammars = self.manifest.grammar.iter().flat_map(|grammar| {
             std::iter::once(&grammar.wasm)
@@ -359,6 +361,7 @@ impl ExtStore {
             .collect())
     }
 
+    /// Reads the installed extension from its directory.
     fn inspect_installed(&self, dir: &Path, name: &str) -> Result<InstalledExt> {
         let extension = self.inspect(dir)?;
         if extension.name() == name {
@@ -374,6 +377,7 @@ impl ExtStore {
         }
     }
 
+    /// Returns the names and directories of the installed extensions.
     fn directories(&self) -> Result<Vec<(String, PathBuf)>> {
         let root = self.locations.dir();
         let entries = match fs::read_dir(root) {
@@ -397,6 +401,7 @@ impl ExtStore {
     }
 }
 
+/// Creates the error of an extension that is not installed.
 fn not_installed(name: &str) -> nurt_contracts::error::Error {
     error(
         ErrorCode::NotFound,
@@ -404,6 +409,7 @@ fn not_installed(name: &str) -> nurt_contracts::error::Error {
     )
 }
 
+/// Removes the directory when it exists.
 fn remove_if_present(dir: &Path) -> Result<()> {
     match fs::remove_dir_all(dir) {
         Ok(()) => Ok(()),
@@ -412,6 +418,7 @@ fn remove_if_present(dir: &Path) -> Result<()> {
     }
 }
 
+/// Copies the directory tree from the source to the target.
 fn copy_tree(source: &Path, target: &Path) -> Result<()> {
     fs::create_dir(target).map_err(|problem| io_error("create", target, &problem))?;
     let entries = fs::read_dir(source).map_err(|problem| io_error("list", source, &problem))?;
@@ -439,6 +446,7 @@ fn copy_tree(source: &Path, target: &Path) -> Result<()> {
     Ok(())
 }
 
+/// Replaces the target with the staging directory and keeps the previous one for recovery.
 fn switch_in(staging: &Path, target: &Path, previous: &Path) -> Result<()> {
     let replacing = target.exists();
     if replacing {
@@ -470,12 +478,14 @@ mod tests {
     use crate::locations::ExtLocations;
     use crate::manifest::{ExtKind, MANIFEST_FILE};
 
+    /// Returns the manifest text of the extension for the tests.
     fn manifest(name: &str, version: &str) -> String {
         format!(
             "[ext]\nname = \"{name}\"\nversion = \"{version}\"\napi = \"nurt:ext@1.0\"\nkind = \"wasm\"\nwasm = \"ext.wasm\"\n\n[[stage]]\nname = \"lint\"\ninput = [\"entry\"]\n\n[[grammar]]\nlanguage = \"acme\"\nwasm = \"grammar/acme.wasm\"\n"
         )
     }
 
+    /// Creates the source directory of the extension for the tests.
     fn source(root: &Path, name: &str, version: &str) -> std::path::PathBuf {
         let dir = root.join(format!("src-{name}-{version}"));
         fs::create_dir_all(dir.join("grammar")).unwrap();
@@ -485,11 +495,13 @@ mod tests {
         dir
     }
 
+    /// Creates the store under the root for the tests.
     fn store(root: &Path) -> ExtStore {
         let core: BTreeSet<String> = ["git".to_owned()].into_iter().collect();
         ExtStore::new(ExtLocations::new(root.join("ext")), core)
     }
 
+    /// Covers the case: a source that holds the extension directory is refused.
     #[test]
     fn a_source_that_holds_the_extension_directory_is_refused() {
         let temp = tempfile::tempdir().unwrap();
@@ -503,6 +515,7 @@ mod tests {
         assert!(!root.join("ext/acme").exists());
     }
 
+    /// Covers the case: an installation leaves no staging directory.
     #[test]
     fn an_installation_leaves_no_staging_directory() {
         let temp = tempfile::tempdir().unwrap();
@@ -517,6 +530,7 @@ mod tests {
         assert_eq!(names, ["acme"]);
     }
 
+    /// Covers the case: installs lists and removes an extension.
     #[test]
     fn installs_lists_and_removes_an_extension() {
         let temp = tempfile::tempdir().unwrap();
@@ -550,6 +564,7 @@ mod tests {
         assert_eq!(store.get("acme").unwrap_err().code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: installed versions are replaced only on request.
     #[test]
     fn installed_versions_are_replaced_only_on_request() {
         let temp = tempfile::tempdir().unwrap();
@@ -574,6 +589,7 @@ mod tests {
         assert_eq!(names, ["acme"]);
     }
 
+    /// Covers the case: rejected extensions are not installed.
     #[test]
     fn rejected_extensions_are_not_installed() {
         let temp = tempfile::tempdir().unwrap();
@@ -610,6 +626,7 @@ mod tests {
         assert!(!temp.path().join("ext/acme").exists());
     }
 
+    /// Covers the case: symbolic links in an extension are refused.
     #[cfg(unix)]
     #[test]
     fn symbolic_links_in_an_extension_are_refused() {
@@ -625,6 +642,7 @@ mod tests {
         assert!(store.list().unwrap().is_empty());
     }
 
+    /// Covers the case: a failed replacement keeps the installed version.
     #[cfg(unix)]
     #[test]
     fn a_failed_replacement_keeps_the_installed_version() {
@@ -645,6 +663,7 @@ mod tests {
         assert_eq!(names, ["acme"]);
     }
 
+    /// Covers the case: a manifest file that is a link is not installed.
     #[cfg(unix)]
     #[test]
     fn a_manifest_file_that_is_a_link_is_not_installed() {
@@ -662,6 +681,7 @@ mod tests {
         assert!(!temp.path().join("ext/acme").exists());
     }
 
+    /// Covers the case: names outside the directory are refused everywhere.
     #[test]
     fn names_outside_the_directory_are_refused_everywhere() {
         let temp = tempfile::tempdir().unwrap();
@@ -688,6 +708,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a manifest written by a windows editor is read.
     #[test]
     fn a_manifest_written_by_a_windows_editor_is_read() {
         let temp = tempfile::tempdir().unwrap();
@@ -715,6 +736,7 @@ mod tests {
         assert_eq!(store.installed().unwrap().len(), 1);
     }
 
+    /// Covers the case: a missing directory has no extensions.
     #[test]
     fn a_missing_directory_has_no_extensions() {
         let temp = tempfile::tempdir().unwrap();
@@ -724,6 +746,7 @@ mod tests {
         assert_eq!(store.locations().dir(), temp.path().join("ext"));
     }
 
+    /// Covers the case: unusable directories are listed with their problem.
     #[test]
     fn unusable_directories_are_listed_with_their_problem() {
         let temp = tempfile::tempdir().unwrap();

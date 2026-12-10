@@ -6,7 +6,7 @@
 // Responsibility:   `sysctl.set`, `modules.load` and `modules.unload`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `sysctl.set`, `modules.load` and `modules.unload`.
@@ -18,7 +18,7 @@
 
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::FileOp;
+use nurt_contracts::log::FileOp;
 use nurt_contracts::stage::BoundArgs;
 
 use super::native::NativeOp;
@@ -33,6 +33,7 @@ pub(crate) const LOADED: &str = "loaded";
 /// State text of a module that is not loaded.
 pub(crate) const UNLOADED: &str = "unloaded";
 
+/// Plans the administration of the kernel.
 pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     match args.command() {
         "sysctl.set" => sysctl_set(sys, args),
@@ -41,6 +42,7 @@ pub(crate) fn plan(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     }
 }
 
+/// Plans the setting of a kernel parameter.
 fn sysctl_set(sys: &dyn Sys, args: &BoundArgs) -> Result<Plan> {
     let key = args::required(args, "key")?;
     let value = args::required(args, "value")?;
@@ -120,10 +122,12 @@ fn read_sysctl(sys: &dyn Sys, key: &str) -> Result<Option<String>> {
     Ok(output.ok().then(|| output.stdout.trim().to_owned()))
 }
 
+/// Reports whether two values are equal ignoring white space.
 fn same_value(a: &str, b: &str) -> bool {
     a.split_whitespace().eq(b.split_whitespace())
 }
 
+/// Checks that the key is a valid kernel parameter.
 fn check_key(key: &str) -> Result<()> {
     let good = !key.is_empty()
         && !key.starts_with(['-', '.', '/'])
@@ -168,6 +172,7 @@ pub(crate) fn sysctl_file_set(text: &str, key: &str, value: &str) -> Result<Stri
     Ok(format!("{}\n", out.join("\n")))
 }
 
+/// Returns the key of a line of a configuration file.
 fn conf_key(line: &str) -> Option<&str> {
     let line = line.trim();
     if line.is_empty() || line.starts_with('#') || line.starts_with(';') {
@@ -176,6 +181,7 @@ fn conf_key(line: &str) -> Option<&str> {
     line.split_once('=').map(|(key, _)| key.trim())
 }
 
+/// Plans the loading or unloading of a kernel module.
 fn module(sys: &dyn Sys, args: &BoundArgs, load: bool) -> Result<Plan> {
     if sys.os() != Os::Linux {
         return Err(Error::new(

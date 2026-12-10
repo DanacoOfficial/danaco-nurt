@@ -6,7 +6,7 @@
 // Responsibility:   Format registry and format detection.
 // Dependencies:     encoding, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Format registry and format detection.
@@ -117,6 +117,7 @@ impl DocOptions {
 }
 
 impl Default for DocOptions {
+    /// Returns the default options.
     fn default() -> Self {
         Self {
             max_bytes: DEFAULT_MAX_BYTES,
@@ -239,6 +240,7 @@ pub struct OpenDocument {
 }
 
 impl fmt::Debug for OpenDocument {
+    /// Writes the debug form of the options.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OpenDocument")
             .field("format", &self.handle.format())
@@ -263,6 +265,7 @@ pub struct Registry {
 }
 
 impl fmt::Debug for Registry {
+    /// Writes the debug form of the registry.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list()
             .entries(self.formats.iter().map(|format| format.id()))
@@ -377,6 +380,7 @@ impl Registry {
         best_sniffed(&all, content, Confidence::Medium)
     }
 
+    /// Returns the format that the file name selects.
     fn by_name(&self, path: &Path) -> Option<DocFormatId> {
         let components = components_of(path);
         let mut best: Option<(usize, DocFormatId)> = None;
@@ -619,27 +623,33 @@ mod tests {
     }
 
     impl DocFormat for Stub {
+        /// Returns the identifier of the format.
         fn id(&self) -> DocFormatId {
             DocFormatId::new(self.id).unwrap()
         }
 
+        /// Returns the file extensions of the format.
         fn extensions(&self) -> &[&'static str] {
             self.extensions
         }
 
+        /// Returns the file names of the format.
         fn file_names(&self) -> &[&'static str] {
             self.names
         }
 
+        /// Returns the confidence of the detection for the tests.
         fn sniff(&self, _content: &[u8]) -> Confidence {
             self.confidence
         }
 
+        /// Reports that the stub cannot open documents.
         fn open(&self, _content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
             Err(Error::new(ErrorCode::DocParse, "the stub opens nothing"))
         }
     }
 
+    /// Builds a stub format for the tests.
     fn stub(
         id: &'static str,
         extensions: &'static [&'static str],
@@ -654,10 +664,12 @@ mod tests {
         })
     }
 
+    /// Returns the identifier of the format with the name for the tests.
     fn id(name: &str) -> Option<DocFormatId> {
         Some(DocFormatId::new(name).unwrap())
     }
 
+    /// Covers the case: glob matches exact names and one wildcard.
     #[test]
     fn glob_matches_exact_names_and_one_wildcard() {
         assert!(glob("cargo.lock", "cargo.lock"));
@@ -670,6 +682,7 @@ mod tests {
         assert!(glob("a*a", "aa"));
     }
 
+    /// Covers the case: file name patterns win by the number of components.
     #[test]
     fn file_name_patterns_win_by_the_number_of_components() {
         let registry = Registry::with([
@@ -682,6 +695,7 @@ mod tests {
         assert_eq!(registry.detect(Some(other), b"{}"), id("json"));
     }
 
+    /// Covers the case: extension candidates are ranked by content.
     #[test]
     fn extension_candidates_are_ranked_by_content() {
         let registry = Registry::with([
@@ -695,6 +709,7 @@ mod tests {
         assert_eq!(alone.detect(Some(path), b""), id("one"));
     }
 
+    /// Covers the case: content alone needs at least medium confidence.
     #[test]
     fn content_alone_needs_at_least_medium_confidence() {
         let low = Registry::with([stub("low", &[], &[], Confidence::Low)]);
@@ -703,6 +718,7 @@ mod tests {
         assert_eq!(medium.detect(None, b"x"), id("medium"));
     }
 
+    /// Covers the case: resolving a format reports unknown and undetected.
     #[test]
     fn resolving_a_format_reports_unknown_and_undetected() {
         let registry = Registry::with([stub("one", &["cfg"], &[], Confidence::High)]);
@@ -715,6 +731,7 @@ mod tests {
         assert_eq!(Some(found), id("one"));
     }
 
+    /// Covers the case: registering an identifier again replaces the format.
     #[test]
     fn registering_an_identifier_again_replaces_the_format() {
         let mut registry = Registry::new();
@@ -725,6 +742,7 @@ mod tests {
         assert_eq!(infos[0].extensions, ["b"]);
     }
 
+    /// Covers the case: documents larger than the limit are refused before opening.
     #[test]
     fn documents_larger_than_the_limit_are_refused_before_opening() {
         let format = stub("one", &[], &[], Confidence::None);
@@ -738,6 +756,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::DocParse);
     }
 
+    /// Covers the case: invalid text is reported as an encoding error.
     #[test]
     fn invalid_text_is_reported_as_an_encoding_error() {
         let format = stub("one", &[], &[], Confidence::None);
@@ -745,6 +764,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Encoding);
     }
 
+    /// Covers the case: issue of reads the position from the details.
     #[test]
     fn issue_of_reads_the_position_from_the_details() {
         let error = Error::new(ErrorCode::DocParse, "bad")
@@ -758,6 +778,7 @@ mod tests {
         assert_eq!((plain.span.start.line, plain.span.start.column), (1, 1));
     }
 
+    /// Covers the case: external xml entities are never enabled.
     #[test]
     fn external_xml_entities_are_never_enabled() {
         assert!(!DocOptions::default().xml_external_entities());

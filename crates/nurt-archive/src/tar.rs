@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing tar archives, plain or inside a compressed stream.
 // Dependencies:     nurt_contracts, tar
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing tar archives, plain or inside a compressed stream.
@@ -48,6 +48,7 @@ pub(crate) fn visit<R: Read + Send>(
     }
 }
 
+/// Visits the members of the stream.
 fn visit_stream<S: Read>(
     stream: S,
     format: Format,
@@ -111,6 +112,7 @@ fn read_member<S: Read>(
     Ok(Some(member))
 }
 
+/// Returns the modification time from the extended header, if present.
 fn pax_mtime<S: Read>(entry: &mut Entry<'_, S>) -> io::Result<Option<Instant>> {
     let Some(extensions) = entry.pax_extensions()? else {
         return Ok(None);
@@ -162,6 +164,7 @@ fn parse_pax_time(text: &str) -> Option<Instant> {
 struct TarBody<'e, 'a, S: Read>(&'e mut Entry<'a, S>);
 
 impl<S: Read> Body for TarBody<'_, '_, S> {
+    /// Opens the content of the member.
     fn open(&mut self) -> Result<&mut dyn Read, ArchiveError> {
         Ok(self.0)
     }
@@ -174,6 +177,7 @@ enum TarOut<W: Write> {
 }
 
 impl<W: Write> Write for TarOut<W> {
+    /// Writes the bytes to the plain or compressed output.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         match self {
             Self::Plain(out) => out.write(buf),
@@ -181,6 +185,7 @@ impl<W: Write> Write for TarOut<W> {
         }
     }
 
+    /// Flushes the plain or compressed output.
     fn flush(&mut self) -> io::Result<()> {
         match self {
             Self::Plain(out) => out.flush(),
@@ -283,6 +288,7 @@ impl<W: Write> TarSink<W> {
 mod tests {
     use super::*;
 
+    /// Covers the case: parses pax times.
     #[test]
     fn parses_pax_times() {
         let cases = [
@@ -304,12 +310,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects level for plain tar.
     #[test]
     fn rejects_level_for_plain_tar() {
         let error = TarSink::new(Vec::new(), None, Some(3)).err().unwrap();
         assert!(matches!(error, ArchiveError::InvalidLevel { .. }));
     }
 
+    /// Covers the case: rejects level outside algorithm range.
     #[test]
     fn rejects_level_outside_algorithm_range() {
         let error = TarSink::new(Vec::new(), Some(Algorithm::Gzip), Some(10))

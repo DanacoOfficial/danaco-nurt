@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('cares_wrap') binding: dns.lookup, dns.lookupService and the resolver class with its record queries.
 // Dependencies:     nurt_js, crate::dns_client, crate::environment, crate::loop_api, crate::uv, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `cares_wrap` binding.
@@ -181,10 +181,12 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Returns the number of the named error.
 fn error_number(scope: &mut dyn Scope, name: &str) -> Value {
     scope.number(f64::from(uv::code_of_name(name).unwrap_or(uv::UV_UNKNOWN)))
 }
 
+/// Returns the channel of the value.
 fn channel_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ChannelState>> {
     scope
         .wrapped(value)?
@@ -349,6 +351,7 @@ fn name_text(name: &Name) -> String {
     name.to_ascii().trim_end_matches('.').to_owned()
 }
 
+/// Converts the bytes to text, replacing invalid sequences.
 fn lossy(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
 }
@@ -577,6 +580,7 @@ fn lookup(host: &str, family: u8, order: u8) -> Result<Vec<String>, i32> {
     Ok(out.into_iter().map(|ip| ip.to_string()).collect())
 }
 
+/// Resolves the host name to addresses.
 fn getaddrinfo(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let request = call.arg(scope, 0);
     let request = scope.persist(request, 1)?;
@@ -682,6 +686,7 @@ fn name_info(address: &str, port: u16) -> Result<(String, String), i32> {
     Ok((address.to_owned(), port.to_string()))
 }
 
+/// Resolves the address to a host name and a service.
 fn getnameinfo(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let request = call.arg(scope, 0);
     let request = scope.persist(request, 1)?;
@@ -727,6 +732,7 @@ fn getnameinfo(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(0.0))
 }
 
+/// Converts the IPv6 address.
 fn convert_ipv6(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let text = call.arg(scope, 0);
     let text = scope.to_rust_string(text)?;
@@ -740,6 +746,7 @@ fn convert_ipv6(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
 mod tests {
     use super::*;
 
+    /// Covers the case: literal addresses resolve to themselves.
     #[test]
     fn literal_addresses_resolve_to_themselves() {
         assert_eq!(lookup("127.0.0.1", 0, 0).unwrap(), ["127.0.0.1"]);
@@ -747,11 +754,13 @@ mod tests {
         assert!(lookup("127.0.0.1", 6, 0).is_err());
     }
 
+    /// Covers the case: localhost resolves.
     #[test]
     fn localhost_resolves() {
         assert!(!lookup("localhost", 0, 1).unwrap().is_empty());
     }
 
+    /// Covers the case: query kinds name their wire types.
     #[test]
     fn query_kinds_name_their_wire_types() {
         assert_eq!(Kind::Mx.query_type(), RecordType::MX);
@@ -760,6 +769,7 @@ mod tests {
         assert_eq!(Kind::Soa.wanted(), [RecordType::SOA]);
     }
 
+    /// Covers the case: name info of loopback has a name and a service.
     #[cfg(unix)]
     #[test]
     fn name_info_of_loopback_has_a_name_and_a_service() {

@@ -6,7 +6,7 @@
 // Responsibility:   Permission modes in octal and symbolic notation.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Permission modes in octal and symbolic notation.
@@ -92,6 +92,7 @@ struct Action {
 }
 
 impl Action {
+    /// Creates the clause with the operator.
     fn new(operator: Operator) -> Self {
         Self {
             operator,
@@ -145,6 +146,7 @@ impl ModeSpec {
     }
 }
 
+/// Parses a clause of the symbolic mode.
 fn parse_clause(text: &str) -> Option<Clause> {
     let mut classes = 0;
     let mut rest = text;
@@ -191,6 +193,7 @@ fn parse_clause(text: &str) -> Option<Clause> {
     })
 }
 
+/// Applies the action to the classes of the mode.
 fn apply_action(mode: u32, classes: u8, action: Action, directory: bool) -> u32 {
     let executable = directory || mode & ANY_EXECUTE != 0;
     let mut triple = 0;
@@ -232,6 +235,7 @@ fn apply_action(mode: u32, classes: u8, action: Action, directory: bool) -> u32 
     }
 }
 
+/// Builds the error of a mode that cannot be parsed.
 fn syntax_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -247,10 +251,12 @@ fn syntax_error(text: &str) -> Error {
 mod tests {
     use super::*;
 
+    /// Applies the specification to the current mode for the tests.
     fn apply(spec: &str, current: u32, directory: bool) -> u32 {
         ModeSpec::parse(spec).unwrap().apply(current, directory)
     }
 
+    /// Covers the case: octal modes replace the bits.
     #[test]
     fn octal_modes_replace_the_bits() {
         assert_eq!(ModeSpec::parse("0644").unwrap(), ModeSpec::Absolute(0o644));
@@ -259,6 +265,7 @@ mod tests {
         assert_eq!(apply("0", 0o777, true), 0);
     }
 
+    /// Covers the case: symbolic clauses change the current bits.
     #[test]
     fn symbolic_clauses_change_the_current_bits() {
         let cases = [
@@ -279,6 +286,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: conditional execute follows kind and bits.
     #[test]
     fn conditional_execute_follows_kind_and_bits() {
         assert_eq!(apply("a+X", 0o644, true), 0o755);
@@ -286,6 +294,7 @@ mod tests {
         assert_eq!(apply("a+X", 0o744, false), 0o755);
     }
 
+    /// Covers the case: malformed modes are rejected.
     #[test]
     fn malformed_modes_are_rejected() {
         for text in [

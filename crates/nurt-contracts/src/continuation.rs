@@ -6,7 +6,7 @@
 // Responsibility:   Continuation of shortened results.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Continuation of shortened results.
@@ -275,6 +275,7 @@ impl ContinuationSink {
             .take()
     }
 
+    /// Locks the list of requests.
     fn lock(&self) -> MutexGuard<'_, Vec<ContinuationRequest>> {
         self.requests.lock().unwrap_or_else(PoisonError::into_inner)
     }

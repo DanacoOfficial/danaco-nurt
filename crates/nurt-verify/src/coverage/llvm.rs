@@ -6,7 +6,7 @@
 // Responsibility:   Reports of `llvm-cov export`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reports of `llvm-cov export`.
@@ -73,6 +73,7 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
+/// Returns the file data of the source file.
 fn source_file(source: &SourceFile, dir: &Path) -> FileData {
     let mut file = FileData::new(normalize_path(&source.filename, dir));
     file.line_tally = Some(tally(&source.summary.lines));
@@ -95,6 +96,7 @@ fn source_file(source: &SourceFile, dir: &Path) -> FileData {
     file
 }
 
+/// Returns the tally of the item.
 fn tally(item: &Item) -> Tally {
     Tally {
         found: item.count,

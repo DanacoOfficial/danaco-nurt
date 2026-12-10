@@ -6,7 +6,7 @@
 // Responsibility:   The `run` command and tool runs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `run` command and tool runs.
@@ -16,7 +16,7 @@
 //! and shows the program, the arguments as the program receives them, the
 //! working directory and the names of the variables set. The apply step hands
 //! each request to the run host, which detects file changes, starts the
-//! program, keeps its output and records the changes in the journal. A
+//! program, keeps its output and records the changes in the log. A
 //! single run that outlives its `wait` continues in the background and
 //! yields a `job` record; a run over input records waits for every batch and
 //! yields one `exec` record with the batches.
@@ -38,7 +38,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
+use nurt_contracts::record::Job;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::services::EnvVar;
 use nurt_contracts::stage::{
@@ -51,8 +52,8 @@ use crate::api::{ToolKind, ToolOutcome, ToolResult, ToolRun};
 use crate::classify::EffectClassifier;
 use crate::continuation;
 use crate::iface::{
-    OutputView, Priority, ProcessLimits, RunHost, RunKind, RunRequest, RunResult, RunWait,
-    ShowMode, StdinSource, TerminalUse, TrackMode, TrackSpec,
+    OutputView, PreparedScan, Priority, ProcessLimits, RunHost, RunKind, RunRequest, RunResult,
+    RunWait, ShowMode, StdinSource, TerminalUse, TrackMode, TrackSpec,
 };
 use crate::jobs::{exec_record, external_effect};
 use crate::spawn::{self, ChildEnv, InheritEnv, Platform, batch};
@@ -83,6 +84,7 @@ impl RunStage {
         Self { host: Some(host) }
     }
 
+    /// Returns the run host of the stage or the default host of the context.
     fn host(&self, ctx: &ExecCtx) -> Arc<dyn RunHost> {
         self.host
             .clone()
@@ -123,6 +125,7 @@ struct RunPlan {
 }
 
 impl StageImpl for RunStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "run".to_owned(),
@@ -131,6 +134,7 @@ impl StageImpl for RunStage {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let expanded = line::expand(args)?;
         let args = expanded.as_ref().unwrap_or(args);
@@ -141,12 +145,14 @@ impl StageImpl for RunStage {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RunStage {
+    /// Plans the run of the program for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -313,6 +319,7 @@ impl EffectStage for RunStage {
         }))
     }
 
+    /// Applies the planned run and returns the results.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -354,7 +361,8 @@ impl EffectStage for RunStage {
 
 /// Entry of the plan for a program that removes or overwrites paths outside the
 /// watched directories that are too large or protected to be recorded: the
-/// call needs an approval, because `undo` cannot bring the change back.
+/// report marks the call irreversible, because `undo` cannot bring the change
+/// back.
 fn unrecorded_entry(paths: &[std::path::PathBuf]) -> IrreversibleEntry {
     let listed: Vec<String> = paths
         .iter()
@@ -450,6 +458,7 @@ fn env_defaults(ctx: &ExecCtx) -> impl Iterator<Item = (&str, &str)> {
     clippy::type_complexity,
     reason = "pairs of a command and its batch arguments are used only here"
 )]
+/// Returns the processes that the run starts for the input.
 fn processes(
     args: &BoundArgs,
     input: StageInput<'_>,
@@ -507,6 +516,7 @@ struct LaunchEnv {
 }
 
 impl LaunchEnv {
+    /// Creates the launch environment from the environment of the child.
     fn new(child: ChildEnv) -> Self {
         let shared = child.shared_vars();
         Self { child, shared }
@@ -531,6 +541,7 @@ fn names_an_editor(env: &[(OsString, OsString)]) -> bool {
     clippy::too_many_arguments,
     reason = "the plan of one process takes the whole context of the stage"
 )]
+/// Plans the launch of the program from the settings and the environment.
 fn plan_launch(
     ctx: &ExecCtx,
     settings: &Settings,
@@ -674,10 +685,12 @@ fn resolve_shell(ctx: &ExecCtx, settings: &Settings, given: &[String]) -> Result
     })
 }
 
+/// Builds a list value from the texts.
 fn texts(items: &[String]) -> Value {
     Value::List(items.iter().map(|item| Value::Text(item.clone())).collect())
 }
 
+/// Returns the name of the track mode.
 fn track_mode_name(mode: TrackMode) -> &'static str {
     match mode {
         TrackMode::Auto => "auto",
@@ -744,6 +757,7 @@ fn preview(launch: &PlannedLaunch, settings: &Settings, batched: bool) -> Record
     preview
 }
 
+/// Wraps the record as the single record outcome of the effect.
 fn one_record<'a>(record: Record) -> EffectOutcome<'a> {
     EffectOutcome::new(StageOutput::records(RecordStream::once(record)))
 }
@@ -771,39 +785,22 @@ fn run_single<'a>(
     let policy = &state.retry;
     let mut causes: Vec<String> = Vec::new();
     let mut changes = Vec::new();
-    let joined = ctx.foreground() && state.wait.is_none();
     let mut request = launch.request.clone();
     let mut scan = None;
     let mut run_ctx = ctx.clone();
-    if joined {
-        scan = Some(
-            crate::api::components()
-                .tracker
-                .prepare(ctx, &request.track, tx)?,
-        );
-        for entry in &irreversible {
-            tx.mark_irreversible(entry.clone());
-        }
-        request.track.mode = TrackMode::None;
-        request.track.exact = None;
-        run_ctx = ctx.without_journal();
+    if ctx.foreground() && state.wait.is_none() {
+        let (prepared, without_log) = join_transaction(ctx, tx, &mut request, &irreversible)?;
+        scan = Some(prepared);
+        run_ctx = without_log;
     }
     loop {
         match host.run(&run_ctx, request.clone(), state.wait)? {
             RunWait::Finished(mut result) => {
-                let again = causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
-                    && retry::cause(policy, &launch.request.command, &result).is_some();
-                if !again && let Some(prepared) = scan.take() {
-                    // A program that a limit ended may have changed files as
-                    // well: they are recorded, so that the rollback of the
-                    // entry that holds this run restores them. The end of the
-                    // program is reported below, so a scan that the end
-                    // itself cut short is not an error of its own.
-                    match prepared.finish(ctx, tx) {
-                        Ok(track) => result.track = track,
-                        Err(error) if result.end.killed_by.is_none() => return Err(error),
-                        Err(_) => {}
-                    }
+                let cause = retry_cause(policy, &launch.request.command, &causes, &result);
+                if cause.is_none()
+                    && let Some(prepared) = scan.take()
+                {
+                    record_changes(prepared, ctx, tx, &mut result)?;
                 }
                 let mut exec = exec_record(&launch.request, &result, launch.info.platform);
                 if let Some(error) = record::deadline_error(ctx, &result.end, &exec)
@@ -812,9 +809,7 @@ fn run_single<'a>(
                     return Err(error);
                 }
                 changes.extend(result.track.changes.iter().cloned());
-                if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX)
-                    && let Some(cause) = retry::cause(policy, &launch.request.command, &result)
-                {
+                if let Some(cause) = cause {
                     ctx.sleep(policy.pause(causes.len()))?;
                     causes.push(cause);
                     continue;
@@ -831,21 +826,93 @@ fn run_single<'a>(
                 return Ok(outcome);
             }
             RunWait::Background(job) => {
-                let mut job = *job;
-                if policy.retries > 0 {
-                    job.attempts = Some(attempts(&causes));
-                    job.retried = (!causes.is_empty()).then(|| causes.clone());
-                }
-                let mut outcome = one_record(Record::from(job));
-                outcome.detached = true;
-                outcome
-                    .notable
-                    .push(NotableEntry::new(Notable::PostStagesDeferred));
-                outcome.irreversible = irreversible;
-                return Ok(outcome);
+                return Ok(background_outcome(*job, policy, &causes, irreversible));
             }
         }
     }
+}
+
+/// The cause that makes the run repeat, when the policy has retries left after the attempts
+/// that `causes` lists and the `result` of the attempt calls for one.
+fn retry_cause(
+    policy: &retry::Policy,
+    command: &[String],
+    causes: &[String],
+    result: &RunResult,
+) -> Option<String> {
+    if causes.len() < usize::try_from(policy.retries).unwrap_or(usize::MAX) {
+        retry::cause(policy, command, result)
+    } else {
+        None
+    }
+}
+
+/// Joins the run to the transaction: the previous content of the files that it may change is
+/// kept before the start, the effect that it has outside the files is marked as irreversible,
+/// and the request is changed so that the run itself tracks and logs nothing. Returns the scan
+/// to finish after the run and the context to run in.
+///
+/// # Errors
+///
+/// Returns the error of keeping the previous content.
+fn join_transaction(
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    request: &mut RunRequest,
+    irreversible: &[IrreversibleEntry],
+) -> Result<(Box<dyn PreparedScan>, ExecCtx)> {
+    let scan = crate::api::components()
+        .tracker
+        .prepare(ctx, &request.track, tx)?;
+    for entry in irreversible {
+        tx.mark_irreversible(entry.clone());
+    }
+    request.track.mode = TrackMode::None;
+    request.track.exact = None;
+    Ok((scan, ctx.without_log()))
+}
+
+/// Compares the watched files with their state before the run and records the changes in the
+/// transaction. A program that a limit ended may have changed files as well: they are recorded,
+/// so that the rollback of the entry that holds this run restores them. The end of the program
+/// is reported by the caller, so a scan that the end itself cut short is not an error of its own.
+///
+/// # Errors
+///
+/// Returns the error of the scan when the program was not ended by a limit or a signal.
+fn record_changes(
+    prepared: Box<dyn PreparedScan>,
+    ctx: &ExecCtx,
+    tx: &mut dyn MutationTx,
+    result: &mut RunResult,
+) -> Result<()> {
+    match prepared.finish(ctx, tx) {
+        Ok(track) => result.track = track,
+        Err(error) if result.end.killed_by.is_none() => return Err(error),
+        Err(_) => {}
+    }
+    Ok(())
+}
+
+/// The outcome of a run that continues in the background as `job`: the attempts so far are
+/// noted when the policy retries, and the stages after it are deferred.
+fn background_outcome<'a>(
+    mut job: Job,
+    policy: &retry::Policy,
+    causes: &[String],
+    irreversible: Vec<IrreversibleEntry>,
+) -> EffectOutcome<'a> {
+    if policy.retries > 0 {
+        job.attempts = Some(attempts(causes));
+        job.retried = (!causes.is_empty()).then(|| causes.to_vec());
+    }
+    let mut outcome = one_record(Record::from(job));
+    outcome.detached = true;
+    outcome
+        .notable
+        .push(NotableEntry::new(Notable::PostStagesDeferred));
+    outcome.irreversible = irreversible;
+    outcome
 }
 
 /// Number of attempts after `causes.len()` repetitions.
@@ -867,6 +934,7 @@ fn finished(wait: RunWait) -> Result<Box<RunResult>> {
     }
 }
 
+/// Runs the batches of the plan with the host.
 fn run_batches<'a>(
     host: &dyn RunHost,
     ctx: &ExecCtx,

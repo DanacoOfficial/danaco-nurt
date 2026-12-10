@@ -6,7 +6,7 @@
 // Responsibility:   Execution of the cmd.exe command for in all its forms.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of the `cmd.exe` command `for`.
@@ -522,6 +522,7 @@ pub(crate) fn substitute_command(command: &Command, change: &dyn Fn(&str) -> Str
     }
 }
 
+/// Applies the change to the text of every redirection.
 fn substitute_redirections(
     redirections: &[Redirection],
     change: &dyn Fn(&str) -> String,
@@ -540,6 +541,7 @@ fn substitute_redirections(
         .collect()
 }
 
+/// Applies the change to the text of the condition.
 fn substitute_condition(condition: &Condition, change: &dyn Fn(&str) -> String) -> Condition {
     match condition {
         Condition::Compare {
@@ -563,6 +565,7 @@ fn substitute_condition(condition: &Condition, change: &dyn Fn(&str) -> String) 
 mod tests {
     use super::*;
 
+    /// Covers the case: a set splits at blanks commas semicolons and equals outside quotes.
     #[test]
     fn a_set_splits_at_blanks_commas_semicolons_and_equals_outside_quotes() {
         assert_eq!(
@@ -572,6 +575,7 @@ mod tests {
         assert!(split_set("  ").is_empty());
     }
 
+    /// Covers the case: numbers of for l read leading digits.
     #[test]
     fn numbers_of_for_l_read_leading_digits() {
         assert_eq!(loop_number("12abc"), 12);
@@ -585,6 +589,7 @@ mod tests {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Covers the case: the source of a for loop with the f option depends on the quotes and the usebackq option.
     fn the_source_of_for_f_depends_on_the_quotes_and_usebackq() {
         assert!(matches!(source_of("'dir /b'", false), Source::Command(c) if c == "dir /b"));
         assert!(matches!(source_of("\"a b\"", false), Source::Text(t) if t == "a b"));
@@ -596,6 +601,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lines end at crlf or lf.
     #[test]
     fn lines_end_at_crlf_or_lf() {
         assert_eq!(lines_of("a\r\nb\nc"), vec!["a", "b", "c"]);

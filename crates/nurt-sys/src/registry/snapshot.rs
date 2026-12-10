@@ -6,7 +6,7 @@
 // Responsibility:   Preserved state of registry keys and values.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Preserved state of registry keys and values.
@@ -201,6 +201,7 @@ enum Step {
 }
 
 impl Reader<'_> {
+    /// Reads the value of the key into the snapshot.
     fn read(&mut self, key: &KeyPath, name: &str) -> FsResult<Step> {
         let info = self
             .api
@@ -256,6 +257,7 @@ impl Reader<'_> {
         Ok(Step::Done(Some(tree)))
     }
 
+    /// Charges the bytes against the limit and reports whether they fit.
     fn charge(&mut self, bytes: u64) -> bool {
         self.bytes = self.bytes.saturating_add(bytes);
         self.budget.is_none_or(|budget| self.bytes <= budget)
@@ -289,14 +291,17 @@ pub fn rebuild(
     Ok(())
 }
 
+/// Returns the length of the text in bytes.
 fn text_len(text: &str) -> u64 {
     len(text.as_bytes())
 }
 
+/// Returns the length of the bytes as a 64-bit number.
 fn len(bytes: &[u8]) -> u64 {
     u64::try_from(bytes.len()).unwrap_or(u64::MAX)
 }
 
+/// Builds the error of a corrupt snapshot.
 fn corrupt() -> FsError {
     FsError::new(FsErrorKind::Io, "restore", None)
 }
@@ -309,6 +314,7 @@ mod tests {
 
     const VIEW: RegistryView = RegistryView::Bits64;
 
+    /// Builds a registry with a tree of keys for the tests.
     fn tree_fixture() -> (MemRegistry, KeyPath) {
         let registry = MemRegistry::new();
         let app = KeyPath::new(Hive::CurrentUser, vec!["App".to_owned()]);
@@ -326,6 +332,7 @@ mod tests {
         (registry, app)
     }
 
+    /// Covers the case: capture and rebuild reproduce subtree.
     #[test]
     fn capture_and_rebuild_reproduce_subtree() {
         let (registry, app) = tree_fixture();
@@ -344,6 +351,7 @@ mod tests {
         assert_eq!(again.tree.unwrap(), tree);
     }
 
+    /// Covers the case: capture stops at budget.
     #[test]
     fn capture_stops_at_budget() {
         let (registry, app) = tree_fixture();
@@ -364,6 +372,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: document round trips and checks format.
     #[test]
     fn document_round_trips_and_checks_format() {
         let document = SubtreeDocument {

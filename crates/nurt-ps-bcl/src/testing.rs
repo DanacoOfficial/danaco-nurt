@@ -6,7 +6,7 @@
 // Responsibility:   A stand-in for the runtime services used by the tests of the emulated types.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A minimal [`CallContext`] for tests.
@@ -35,10 +35,12 @@ pub(crate) struct BufferHost {
 }
 
 impl PsHost for BufferHost {
+    /// Returns the name of the test host.
     fn name(&self) -> &str {
         "TestHost"
     }
 
+    /// Writes the text to the stream of the test host.
     fn write(&mut self, stream: HostStream, text: &str) {
         match stream {
             HostStream::Error => self.errors.push_str(text),
@@ -46,6 +48,7 @@ impl PsHost for BufferHost {
         }
     }
 
+    /// Reads the next input line of the test host.
     fn read_line(&mut self, _prompt: Option<&str>) -> Option<String> {
         if self.input.is_empty() {
             None
@@ -54,18 +57,22 @@ impl PsHost for BufferHost {
         }
     }
 
+    /// Reads the next input line of the test host as a secure line.
     fn read_line_secure(&mut self, prompt: Option<&str>) -> Option<String> {
         self.read_line(prompt)
     }
 
+    /// Returns the width of the test host.
     fn width(&self) -> usize {
         120
     }
 
+    /// Returns false because the test host is not interactive.
     fn is_interactive(&self) -> bool {
         false
     }
 
+    /// Returns false because the test host does not support ANSI sequences.
     fn supports_ansi(&self) -> bool {
         false
     }
@@ -170,6 +177,7 @@ impl TestContext {
         t.construct(ctor, self)
     }
 
+    /// Returns the type of the value.
     fn type_for_value(&self, value: &Value) -> Result<TypeRef, RuntimeError> {
         let name = match value {
             Value::Array(_) => "System.Array".to_owned(),
@@ -227,6 +235,7 @@ impl TestContext {
         self.to_text(value)
     }
 
+    /// Returns the value as a floating point number when it is numeric.
     fn number(&self, value: &Value) -> Option<f64> {
         Some(match value {
             Value::SByte(n) => f64::from(*n),
@@ -246,6 +255,7 @@ impl TestContext {
         })
     }
 
+    /// Converts the value to the type with the name.
     fn convert_named(&mut self, value: &Value, name: &str) -> Result<Value, RuntimeError> {
         let bad = |from: &Value, to: &str| {
             RuntimeError::invalid_cast(
@@ -316,10 +326,12 @@ impl TestContext {
 }
 
 impl CallContext for TestContext {
+    /// Returns the type registry.
     fn types(&self) -> &TypeRegistry {
         &self.registry
     }
 
+    /// Converts the value to the type.
     fn convert(&mut self, value: &Value, target: &TypeRef) -> Result<Value, RuntimeError> {
         if target.is_instance(value) && !matches!(value, Value::String(_)) {
             return Ok(value.clone());
@@ -369,6 +381,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Converts the value to the type with the name.
     fn convert_to(&mut self, value: &Value, type_name: &str) -> Result<Value, RuntimeError> {
         let target = self.ty(type_name)?;
         let name = target.full_name().to_owned();
@@ -381,6 +394,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Returns the text of the value.
     fn to_text(&mut self, value: &Value) -> String {
         match value {
             Value::Null | Value::AutomationNull => String::new(),
@@ -417,6 +431,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Returns the boolean meaning of the value.
     fn to_bool(&mut self, value: &Value) -> bool {
         match value {
             Value::Null | Value::AutomationNull => false,
@@ -427,6 +442,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Compares the two values.
     fn compare(
         &mut self,
         left: &Value,
@@ -451,6 +467,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Returns whether the two values are equal, optionally ignoring the case.
     fn equals(&mut self, left: &Value, right: &Value, case_sensitive: bool) -> bool {
         if left.is_null() || right.is_null() {
             return left.is_null() && right.is_null();
@@ -474,6 +491,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Reports that the test context cannot invoke script blocks.
     fn invoke_script_block(
         &mut self,
         _block: &ScriptBlockRef,
@@ -486,22 +504,27 @@ impl CallContext for TestContext {
         ))
     }
 
+    /// Returns no variable because the test context has none.
     fn get_variable(&self, _name: &str) -> Option<Value> {
         None
     }
 
+    /// Returns the strict mode level, which is zero.
     fn strict_mode(&self) -> u32 {
         0
     }
 
+    /// Returns the current location of the test context.
     fn location(&self) -> PathBuf {
         self.dir.clone()
     }
 
+    /// Returns the process directory of the test context.
     fn process_directory(&self) -> PathBuf {
         self.dir.clone()
     }
 
+    /// Resolves the path against the directory of the test context.
     fn resolve_path(&self, path: &str) -> PathBuf {
         let p = std::path::Path::new(path);
         if p.is_absolute() {
@@ -511,6 +534,7 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Returns the value of the environment variable of the test context.
     fn env_var(&self, name: &str) -> Option<String> {
         self.env
             .iter()
@@ -518,6 +542,7 @@ impl CallContext for TestContext {
             .map(|(_, v)| v.clone())
     }
 
+    /// Sets or removes the environment variable of the test context.
     fn set_env_var(&mut self, name: &str, value: Option<String>) {
         self.env.retain(|(k, _)| k != name);
         if let Some(v) = value {
@@ -525,22 +550,27 @@ impl CallContext for TestContext {
         }
     }
 
+    /// Returns the environment of the test context.
     fn environment(&self) -> Vec<(String, String)> {
         self.env.clone()
     }
 
+    /// Returns the platform of the test context.
     fn platform(&self) -> Platform {
         Platform::current()
     }
 
+    /// Returns the system gateway of the test context.
     fn system(&self) -> Option<Arc<dyn SystemGateway>> {
         self.gateway.clone()
     }
 
+    /// Returns the host of the test context.
     fn host(&mut self) -> &mut dyn PsHost {
         &mut self.host
     }
 
+    /// Returns false because the test context is never stopping.
     fn stopping(&self) -> bool {
         false
     }

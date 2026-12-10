@@ -6,7 +6,7 @@
 // Responsibility:   Detection by scanning before and after.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection by scanning before and after.
@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime};
 
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{AbsPath, RACY_WINDOW};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Tracking;
 use nurt_contracts::report::{ChangeAction, Irreversible, Notable};
 

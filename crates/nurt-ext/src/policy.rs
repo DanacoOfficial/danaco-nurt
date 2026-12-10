@@ -6,7 +6,7 @@
 // Responsibility:   Paths an extension may reach through calls of the host.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths an extension may reach through calls of the host.
@@ -56,6 +56,7 @@ impl PlaceholderRoots {
         }
     }
 
+    /// Expands the placeholders of the permission entry into a path.
     fn expand(&self, entry: &str) -> Option<PathBuf> {
         let placeholders = [
             ("${project}", &self.project),
@@ -163,6 +164,7 @@ impl PathPolicy {
         self.check(path, fs, &granted, "write")
     }
 
+    /// Checks that the access to the path is granted.
     fn check(
         &self,
         path: &str,
@@ -187,6 +189,7 @@ impl PathPolicy {
         AbsPath::new(written).map_err(Error::from)
     }
 
+    /// Creates the error of an access that is not granted.
     fn denied(&self, path: &str, access: &str) -> Error {
         Error::new(
             ErrorCode::Permission,
@@ -200,17 +203,20 @@ impl PathPolicy {
     }
 }
 
+/// Reports whether the path has no parent or current directory components.
 fn is_plain(path: &Path) -> bool {
     !path
         .components()
         .any(|component| matches!(component, Component::ParentDir))
 }
 
+/// Reports whether the path lies within one of the roots.
 fn within<'a>(path: &Path, roots: impl Iterator<Item = &'a PathBuf>) -> bool {
     let mut roots = roots;
     roots.any(|root| path.starts_with(root))
 }
 
+/// Returns the resolved path after following links, if it exists.
 fn real(path: &Path, fs: &dyn Fs) -> Option<PathBuf> {
     let abs = AbsPath::new(path).ok()?;
     match fs.real_path(&abs) {
@@ -224,6 +230,7 @@ fn real(path: &Path, fs: &dyn Fs) -> Option<PathBuf> {
     }
 }
 
+/// Reports whether the resolved path lies within the granted roots.
 fn resolved_within(path: &Path, fs: &dyn Fs, granted: &[&PathBuf]) -> bool {
     let Some(resolved) = real(path, fs) else {
         return false;
@@ -246,6 +253,7 @@ mod tests {
     use super::{PathPolicy, PlaceholderRoots};
     use crate::manifest::Permissions;
 
+    /// Returns the policy used by the tests.
     fn policy() -> PathPolicy {
         let permissions = Permissions {
             read: vec!["${project}".to_owned(), "${home}/.acme".to_owned()],
@@ -262,6 +270,7 @@ mod tests {
         PathPolicy::new("acme", &permissions, &roots)
     }
 
+    /// Returns the virtual file system used by the tests.
     fn fs() -> VirtualFs {
         let fs = VirtualFs::new(Arc::new(VirtualClock::new()));
         fs.write_file(&test_path("/project/src/a.txt").unwrap(), b"a")
@@ -273,6 +282,7 @@ mod tests {
         fs
     }
 
+    /// Covers the case: grants follow the expanded permissions.
     #[test]
     fn grants_follow_the_expanded_permissions() {
         let policy = policy();
@@ -285,6 +295,7 @@ mod tests {
         assert!(!policy.grants_read(&nurt_testkit::paths::abs_path("/home/user/.acme")));
     }
 
+    /// Covers the case: checks paths against the file system.
     #[test]
     fn checks_paths_against_the_file_system() {
         let fs = fs();
@@ -314,6 +325,7 @@ mod tests {
         assert_eq!(relative.code(), ErrorCode::PathRelative);
     }
 
+    /// Covers the case: links cannot lead outside granted directories.
     #[test]
     fn links_cannot_lead_outside_granted_directories() {
         let fs = fs();
@@ -343,6 +355,7 @@ mod tests {
             .unwrap();
     }
 
+    /// Covers the case: placeholders without values grant nothing.
     #[test]
     fn placeholders_without_values_grant_nothing() {
         let permissions = Permissions {

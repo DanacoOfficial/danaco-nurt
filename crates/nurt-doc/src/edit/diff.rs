@@ -6,7 +6,7 @@
 // Responsibility:   Largest number of inserted and deleted lines for which the line alignment is computed; beyond it the changed region becomes one edit.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::ByteEdit;
@@ -41,6 +41,7 @@ type Run = (usize, usize, usize);
 /// assert_eq!(apply(old, &edits)?.bytes, new);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `diff`.
 #[must_use]
 pub fn diff(original: &[u8], new: &[u8]) -> Vec<ByteEdit> {
     if original == new {
@@ -79,10 +80,12 @@ pub fn diff(original: &[u8], new: &[u8]) -> Vec<ByteEdit> {
     edits
 }
 
+/// Returns the length of the common prefix of the two slices.
 fn common_prefix(left: &[u8], right: &[u8]) -> usize {
     left.iter().zip(right).take_while(|(a, b)| a == b).count()
 }
 
+/// Returns the length of the common suffix of the two slices.
 fn common_suffix(left: &[u8], right: &[u8]) -> usize {
     left.iter()
         .rev()
@@ -181,6 +184,7 @@ fn slot(k: isize, d: usize) -> usize {
     usize::try_from(k + isize::try_from(d).unwrap_or(isize::MAX)).unwrap_or(0)
 }
 
+/// Converts the value to a signed number, saturating at the maximum.
 fn signed(value: usize) -> isize {
     isize::try_from(value).unwrap_or(isize::MAX)
 }
@@ -233,6 +237,7 @@ fn align(old: &[&[u8]], new: &[&[u8]]) -> Option<Vec<Run>> {
     None
 }
 
+/// Walks back through the trace and returns the runs.
 fn backtrack(trace: &[Vec<usize>], n: usize, m: usize) -> Vec<Run> {
     let mut runs = Vec::new();
     let (mut x, mut y) = (n, m);
@@ -276,12 +281,14 @@ mod tests {
         found
     }
 
+    /// Covers the case: equal texts give no edits.
     #[test]
     fn equal_texts_give_no_edits() {
         assert!(edits("a\nb\n", "a\nb\n").is_empty());
         assert!(edits("", "").is_empty());
     }
 
+    /// Covers the case: deletes a whole line.
     #[test]
     fn deletes_a_whole_line() {
         assert_eq!(
@@ -290,6 +297,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: narrows a changed line to the differing bytes.
     #[test]
     fn narrows_a_changed_line_to_the_differing_bytes() {
         assert_eq!(
@@ -302,18 +310,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: separate changes give separate edits.
     #[test]
     fn separate_changes_give_separate_edits() {
         let found = edits("a = 1\nb = 2\nc = 3\n", "a = 10\nb = 2\nc = 30\n");
         assert_eq!(found.len(), 2);
     }
 
+    /// Covers the case: inserts into and deletes from an empty text.
     #[test]
     fn inserts_into_and_deletes_from_an_empty_text() {
         assert_eq!(edits("", "a\n"), vec![ByteEdit::insert(0, "a\n")]);
         assert_eq!(edits("a\n", ""), vec![ByteEdit::delete(Span::new(0, 2))]);
     }
 
+    /// Covers the case: keeps multi byte text and crlf line breaks.
     #[test]
     fn keeps_multi_byte_text_and_crlf_line_breaks() {
         assert!(!edits("é=1\r\nb=2\r\n", "è=1\r\nb=2\r\n").is_empty());
@@ -322,6 +333,7 @@ mod tests {
         assert!(!edits("日本語\n", "日本\n語\n").is_empty());
     }
 
+    /// Covers the case: changes without a final line break round trip.
     #[test]
     fn changes_without_a_final_line_break_round_trip() {
         assert!(!edits("a\nb", "a\nb\nc").is_empty());
@@ -329,6 +341,7 @@ mod tests {
         assert!(!edits("a", "b").is_empty());
     }
 
+    /// Covers the case: more changed lines than the alignment limit become one edit.
     #[test]
     fn more_changed_lines_than_the_alignment_limit_become_one_edit() {
         let old: String = (0..2_000).map(|i| format!("o{i}\n")).collect();

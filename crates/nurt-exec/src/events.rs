@@ -6,7 +6,7 @@
 // Responsibility:   Numbering of events for delivery.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Numbering of events for delivery.
@@ -83,6 +83,7 @@ impl SequencedEvents {
 }
 
 impl EventSink for SequencedEvents {
+    /// Stamps the event with the next sequence number and sends it to the sink.
     fn emit(&self, event: Event) {
         let mut seq = self.seq.lock().unwrap_or_else(PoisonError::into_inner);
         *seq = seq.saturating_add(1);
@@ -96,6 +97,7 @@ impl EventSink for SequencedEvents {
 }
 
 impl fmt::Debug for SequencedEvents {
+    /// Writes the debug description of the sequenced sink.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SequencedEvents")
             .field("last_seq", &self.last_seq())
@@ -116,6 +118,7 @@ mod tests {
     const THREADS: u64 = 4;
     const PER_THREAD: u64 = 50;
 
+    /// Covers the case: delivery order follows sequence numbers across threads.
     #[test]
     fn delivery_order_follows_sequence_numbers_across_threads() {
         let delivered = Arc::new(Mutex::new(Vec::new()));

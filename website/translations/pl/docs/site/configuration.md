@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Konfiguracja {#configuration}
 
@@ -44,7 +44,7 @@ Późniejsze poziomy nadpisują wcześniejsze:
 
 ## Pliki projektu {#project-files}
 
-`.nurt.toml` może ustawiać `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `journal.*` wyłącznie dla zaufanych projektów. Klucze `scope.trusted_projects`, `scope.trust*` i `service.*` w pliku projektu są ignorowane i zgłaszane jako `trust_config_ignored`.
+`.nurt.toml` może ustawiać `scope.base`, `scope.project_roots`, `report.*` i `run.*`, a `nurt-trash.*` i `nurt-log.*` wyłącznie dla zaufanych projektów. Klucze `scope.trusted_projects`, `scope.trust*` i `service.*` w pliku projektu są ignorowane i zgłaszane jako `trust_config_ignored`.
 
 ## Klucze używane w dokumentacji {#keys-used-in-the-documentation}
 
@@ -53,10 +53,10 @@ Późniejsze poziomy nadpisują wcześniejsze:
 | `syntax.variant` | `NURT_SYNTAX` | `a` | wariant składni tekstowej |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | akceptowanie składni pozostałych wariantów |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | korekty formy |
-| `journal.enabled` | `NURT_JOURNAL` | `true` | kosz zmian |
-| `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | liczba przechowywanych operacji |
-| `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | wiek przechowywanych operacji |
-| `journal.session_idle` | brak | `"4h"` | czas bez operacji, po którym sesja się zakończyła; powyższe limity nie dotyczą sesji, która się nie zakończyła |
+| `nurt-trash.enabled` | `NURT_TRASH` | `true` | kosz zmian |
+| `nurt-log.max_ops` | `NURT_LOG_MAX_OPS` | `30` | liczba przechowywanych operacji |
+| `nurt-trash.max_age` | `NURT_TRASH_MAX_AGE` | `"30m"` | wiek przechowywanych operacji |
+| `nurt-log.session_idle` | brak | `"4h"` | czas bez operacji, po którym sesja się zakończyła; powyższe limity nie dotyczą sesji, która się nie zakończyła |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | limit czasu `run`; `0s` oznacza brak limitu |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | język `help`, `describe`, komunikatów błędów i uwag w wyniku (`en` lub `pl`); kody i programy nigdy nie są tłumaczone |
 | `output.color` | `NURT_COLOR` | `"auto"` | kolory dla człowieka |

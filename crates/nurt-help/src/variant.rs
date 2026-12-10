@@ -6,7 +6,7 @@
 // Responsibility:   Programs of examples in the three syntax variants.
 // Dependencies:     nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs of examples in the three syntax variants.
@@ -44,6 +44,7 @@ const PREVIEW: &str = "preview";
 pub struct CatalogNames<'a>(pub &'a Catalog);
 
 impl PositionalNames for CatalogNames<'_> {
+    /// Returns the name of the positional parameter at the index of the command.
     fn name(&self, command: &str, index: usize) -> Option<String> {
         self.0
             .command(command)?
@@ -52,6 +53,7 @@ impl PositionalNames for CatalogNames<'_> {
             .map(|param| param.name.clone())
     }
 
+    /// Reports whether the word is a flag of the command.
     fn flag(&self, command: &str, word: &str) -> bool {
         let Some(spec) = self.0.command(command) else {
             return false;
@@ -83,6 +85,7 @@ fn collect_repeated(catalog: &Catalog, mut document: AstDocument) -> AstDocument
     document
 }
 
+/// Converts the stages of the pipeline to the variant.
 fn collect_in_pipeline(catalog: &Catalog, pipeline: &mut Pipeline) {
     if let Head::Stage(stage) = &mut pipeline.head {
         collect_in_stage(catalog, stage);
@@ -92,6 +95,7 @@ fn collect_in_pipeline(catalog: &Catalog, pipeline: &mut Pipeline) {
     }
 }
 
+/// Converts the stage to the variant.
 fn collect_in_stage(catalog: &Catalog, stage: &mut Stage) {
     let Some(spec) = catalog.command(&stage.name) else {
         return;
@@ -136,6 +140,7 @@ fn collect_in_stage(catalog: &Catalog, stage: &mut Stage) {
     );
 }
 
+/// Creates the error of a program that cannot be converted.
 fn conversion_error(program: &str, variant: Variant, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -165,6 +170,7 @@ fn conversion_error(program: &str, variant: Variant, reason: impl std::fmt::Disp
 ///     Ok(())
 /// }
 /// ```
+/// The example shows the use of `convert_program`.
 pub fn convert_program(
     catalog: &Catalog,
     program: &str,
@@ -240,6 +246,7 @@ mod tests {
     const SELECT: &str = "[[command]]\nname = \"select\"\ncategory = \"transform\"\nreversibility = \"read\"\neffect = \"read\"\nimplementation = \"builtin\"\ninput = [\"any\"]\noutput = [\"any\"]\nsummary = \"Select.\"\n\
 [[command.param]]\nname = \"fields\"\ntype = \"list<field | named_expression>\"\nposition = 1\nrequired = true\nrepeated = true\nsummary = \"Fields.\"\n";
 
+    /// Returns a catalog with a select command for the tests.
     fn catalog_with_select() -> Catalog {
         let index = INDEX
             .replace("total = 2", "total = 3")
@@ -252,6 +259,7 @@ mod tests {
 [[command.param]]\nname = \"pattern\"\ntype = \"text\"\nposition = 1\nrequired = true\nsummary = \"Pattern.\"\n\
 [[command.param]]\nname = \"path\"\ntype = \"list<path>\"\nposition = 2\nrequired = true\nrepeated = true\nsummary = \"Paths.\"\n";
 
+    /// Returns a catalog with a search command for the tests.
     fn catalog_with_search() -> Catalog {
         let index = INDEX
             .replace("total = 2", "total = 3")
@@ -260,28 +268,33 @@ mod tests {
         Catalog::from_sources(&index, &[("core.toml", &core)], Docs::empty()).unwrap()
     }
 
+    /// Returns the catalog used by the tests.
     fn catalog() -> Catalog {
         Catalog::from_sources(INDEX, &[("core.toml", CORE)], Docs::empty()).unwrap()
     }
 
+    /// Covers the case: variant a is returned unchanged.
     #[test]
     fn variant_a_is_returned_unchanged() {
         let text = "find   \"/srv\"";
         assert_eq!(convert_program(&catalog(), text, Variant::A).unwrap(), text);
     }
 
+    /// Covers the case: variant b uses call notation.
     #[test]
     fn variant_b_uses_call_notation() {
         let text = convert_program(&catalog(), "find \"/srv\" |> first 5", Variant::B).unwrap();
         assert_eq!(text, "find(\"/srv\")\n|> first(5)");
     }
 
+    /// Covers the case: variant c names positional arguments from the catalog.
     #[test]
     fn variant_c_names_positional_arguments_from_the_catalog() {
         let text = convert_program(&catalog(), "find \"/srv\" |> first 5", Variant::C).unwrap();
         assert_eq!(text, "find path=\"/srv\"\n|> first count=5");
     }
 
+    /// Covers the case: repeated parameter is written as one list in variant c.
     #[test]
     fn repeated_parameter_is_written_as_one_list_in_variant_c() {
         let catalog = catalog_with_select();
@@ -290,6 +303,7 @@ mod tests {
         assert_eq!(text, "find path=\"/srv\"\n|> select fields=[path, size]");
     }
 
+    /// Covers the case: repeated parameter stays after the positional parameters before it in variant c.
     #[test]
     fn repeated_parameter_stays_after_the_positional_parameters_before_it_in_variant_c() {
         let catalog = catalog_with_search();
@@ -300,6 +314,7 @@ mod tests {
         assert!(text.contains("\"/a\"") && text.contains("\"/b\""), "{text}");
     }
 
+    /// Covers the case: single item of a repeated parameter is still a list in variant c.
     #[test]
     fn single_item_of_a_repeated_parameter_is_still_a_list_in_variant_c() {
         let catalog = catalog_with_search();
@@ -307,12 +322,14 @@ mod tests {
         assert!(text.contains("path=[\"/a\"]"), "{text}");
     }
 
+    /// Covers the case: text that is not a program is an error.
     #[test]
     fn text_that_is_not_a_program_is_an_error() {
         let error = convert_program(&catalog(), "find |>", Variant::B).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Internal);
     }
 
+    /// Covers the case: unterminated block is kept as written.
     #[test]
     fn unterminated_block_is_kept_as_written() {
         let text = "Before.\n\n```nurt\nfind \"/srv\" |> first 5\nmore text";
@@ -320,6 +337,7 @@ mod tests {
         assert_eq!(converted, text);
     }
 
+    /// Covers the case: text without blocks is unchanged in every variant.
     #[test]
     fn text_without_blocks_is_unchanged_in_every_variant() {
         let text = "Only prose.\n\n    indented\n";
@@ -331,6 +349,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: fenced blocks are converted and prose is kept.
     #[test]
     fn fenced_blocks_are_converted_and_prose_is_kept() {
         let text = "Before.\n\n```nurt\nfind \"/srv\" |> first 5\n```\n\nAfter.\n\n```text\nfind \"/srv\"\n```";

@@ -6,7 +6,7 @@
 // Responsibility:   Substrings and substitutions of variable values: %x:~n,m% and %x:a=b%.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Substrings and substitutions of variable values: `%x:~n,m%`, `%x:a=b%`
@@ -31,6 +31,7 @@
 /// assert_eq!(substring("abcdef", "1,-1").as_deref(), Some("bcde"));
 /// assert_eq!(substring("abcdef", "x"), None);
 /// ```
+/// The example shows the use of `substring`.
 #[must_use]
 pub fn substring(value: &str, spec: &str) -> Option<String> {
     let (start_text, length_text) = match spec.split_once(',') {
@@ -93,6 +94,7 @@ fn parse_number(text: &str) -> Option<i64> {
 /// assert_eq!(substitute("ABC", "b=x").as_deref(), Some("AxC"));
 /// assert_eq!(substitute("abc", "b"), None);
 /// ```
+/// The example shows the use of `substitute`.
 #[must_use]
 pub fn substitute(value: &str, spec: &str) -> Option<String> {
     let (search, replacement) = spec.split_once('=')?;

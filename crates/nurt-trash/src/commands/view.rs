@@ -6,13 +6,13 @@
 // Responsibility:   Net changes of a session with their line counts and differences, shared by the stages of the session commands.
 // Dependencies:     nurt_contracts, globset, similar
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Net changes of a session with their line counts and differences, shared
 //! by the stages of the session commands.
 //!
-//! The journal gives, for every file the session changed, the content before
+//! The log gives, for every file the session changed, the content before
 //! the first operation and the current content. This module turns the pair
 //! into the number of lines added and removed and, on request, into one
 //! unified difference for the file; the difference is between the first
@@ -22,8 +22,8 @@
 use globset::{Glob, GlobBuilder, GlobMatcher};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    JournalStore, OpId, SessionChange, SessionChangeKind, SessionChangesQuery, SessionId,
+use nurt_contracts::log::{
+    LogStore, OpId, SessionChange, SessionChangeKind, SessionChangesQuery, SessionId,
 };
 use nurt_contracts::record::{Hunk, HunkStatus, NO_NEWLINE_MARKER};
 use nurt_contracts::value::{Bytes, Path};
@@ -51,7 +51,7 @@ pub(super) struct Selection {
 /// Net change of one file with the facts computed from its content.
 #[derive(Debug, Clone)]
 pub(super) struct FileView {
-    /// The change as the journal reports it.
+    /// The change as the log reports it.
     pub(super) change: SessionChange,
     /// Lines added and removed; `None` when the content is binary, too large
     /// or not kept.
@@ -235,9 +235,9 @@ pub(super) fn analyse(change: &SessionChange, with_hunks: bool) -> FileView {
 ///
 /// Fails with `E_NOT_FOUND` for a mark the session does not have, with
 /// `E_INVALID_VALUE` for a pattern that is not valid, and with the errors of
-/// [`JournalStore::session_changes`].
+/// [`LogStore::session_changes`].
 pub(super) fn load(
-    store: &dyn JournalStore,
+    store: &dyn LogStore,
     session: &SessionId,
     selection: &Selection,
 ) -> Result<SessionView> {
@@ -280,6 +280,7 @@ pub(super) fn load(
 mod tests {
     use super::*;
 
+    /// Covers the case: counts added and removed lines and builds one hunk.
     #[test]
     fn counts_added_and_removed_lines_and_builds_one_hunk() {
         let (added, removed, hunks) = compare(
@@ -298,6 +299,7 @@ mod tests {
         assert_eq!(hunks[0].id.as_deref(), Some("/home/user/a.txt#1"));
     }
 
+    /// Covers the case: marks a missing line feed and empty sides.
     #[test]
     fn marks_a_missing_line_feed_and_empty_sides() {
         let (added, removed, hunks) =
@@ -312,6 +314,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: binary content has no text.
     #[test]
     fn binary_content_has_no_text() {
         assert!(as_text(b"a\0b").is_none());
@@ -322,6 +325,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a pattern without a separator matches names at any depth.
     #[test]
     fn a_pattern_without_a_separator_matches_names_at_any_depth() {
         let rust = matcher("*.rs").unwrap();

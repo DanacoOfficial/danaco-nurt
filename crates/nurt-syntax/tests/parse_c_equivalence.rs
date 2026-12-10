@@ -6,7 +6,7 @@
 // Responsibility:   Equivalence of the variant A and variant C notations.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Equivalence of the variant A and variant C notations.
@@ -117,7 +117,7 @@ fn workspace_root() -> PathBuf {
 }
 
 fn variant_c_dir() -> PathBuf {
-    workspace_root().join("tests/d1/golden/ast/c")
+    workspace_root().join("tests/language/golden/ast/c")
 }
 
 fn word_notation_dir() -> PathBuf {
@@ -125,7 +125,7 @@ fn word_notation_dir() -> PathBuf {
 }
 
 fn bound_dir(variant: &str) -> PathBuf {
-    workspace_root().join("tests/d1/golden/bound").join(variant)
+    workspace_root().join("tests/language/golden/bound").join(variant)
 }
 
 fn blessing() -> bool {

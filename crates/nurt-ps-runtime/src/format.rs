@@ -6,7 +6,7 @@
 // Responsibility:   The formatting engine: tables, lists, wide lists and default views.
 // Dependencies:     unicode width tables of the standard library only
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine.
@@ -75,6 +75,7 @@ pub(crate) struct FormatOptions {
 }
 
 impl Default for FormatOptions {
+    /// Returns the default format options.
     fn default() -> Self {
         FormatOptions {
             kind: ViewKind::Default,
@@ -88,6 +89,7 @@ impl Default for FormatOptions {
     }
 }
 
+/// Returns the display width of the text.
 fn display_width(text: &str) -> usize {
     text.chars()
         .map(|c| {
@@ -113,6 +115,7 @@ fn display_width(text: &str) -> usize {
         .sum()
 }
 
+/// Truncates the text to the width.
 fn truncate_to(text: &str, width: usize) -> String {
     if display_width(text) <= width {
         return text.to_owned();
@@ -134,6 +137,7 @@ fn truncate_to(text: &str, width: usize) -> String {
     result
 }
 
+/// Pads the text to the width.
 fn pad(text: &str, width: usize, right: bool) -> String {
     let length = display_width(text);
     if length >= width {
@@ -187,6 +191,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns whether the value is printed as a scalar.
     fn is_scalar_for_output(&self, value: &Value) -> bool {
         match value {
             Value::Object(object) => match object.base_value() {
@@ -203,6 +208,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns the names of the properties of the value.
     fn property_names_of(&mut self, value: &Value) -> Vec<String> {
         match value {
             Value::Object(object) => {
@@ -244,6 +250,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns the key of the type of the value.
     fn type_key(&mut self, value: &Value) -> String {
         match value {
             Value::Object(object) if object.is_custom() => {
@@ -264,6 +271,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Reads the value of the column of the item.
     fn read_column(&mut self, item: &Value, column: &Column) -> Value {
         if let Some(Value::ScriptBlock(block)) = &column.expression {
             return match self.invoke_script_block_values(block, Some(item.clone()), Vec::new()) {
@@ -280,6 +288,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns the text of the column of the item.
     fn column_text(&mut self, item: &Value, column: &Column) -> String {
         let value = self.read_column(item, column);
         if let Some(format) = &column.format {
@@ -293,6 +302,7 @@ impl crate::interp::Interp {
         self.cell_text(&value)
     }
 
+    /// Returns whether the column holds numbers.
     fn column_is_numeric(&mut self, items: &[Value], column: &Column) -> bool {
         if let Some(right) = column.right {
             return right;
@@ -307,6 +317,7 @@ impl crate::interp::Interp {
         false
     }
 
+    /// Returns the default columns of the items.
     fn default_columns(&mut self, items: &[Value]) -> Vec<Column> {
         let Some(first) = items.first() else {
             return Vec::new();
@@ -325,6 +336,7 @@ impl crate::interp::Interp {
             .collect()
     }
 
+    /// Expands the wildcard columns of the request.
     fn wildcard_columns(&mut self, items: &[Value], requested: &[Column]) -> Vec<Column> {
         let mut result = Vec::new();
         let available = items
@@ -353,6 +365,7 @@ impl crate::interp::Interp {
         result
     }
 
+    /// Returns the known view of the items.
     fn known_view(&mut self, items: &[Value]) -> Option<(Vec<Column>, Option<String>)> {
         let first = items.first()?;
         let Value::Instance(instance) = first else {
@@ -409,6 +422,7 @@ impl crate::interp::Interp {
         None
     }
 
+    /// Returns the text of a special cell.
     fn special_cell(&mut self, item: &Value, column: &Column) -> String {
         let name = column.header.as_str();
         let Value::Instance(instance) = item else {
@@ -602,6 +616,7 @@ impl crate::interp::Interp {
         text
     }
 
+    /// Renders the items in the wide view.
     fn render_wide(
         &mut self,
         items: &[Value],
@@ -640,6 +655,7 @@ impl crate::interp::Interp {
         text
     }
 
+    /// Renders the view of the hashtables.
     fn hashtable_view(&mut self, items: &[PsHashtable]) -> String {
         let mut text = String::new();
         for table in items {
@@ -667,6 +683,7 @@ impl crate::interp::Interp {
         text
     }
 
+    /// Renders the view of the types.
     fn type_view(&mut self, types: &[crate::types::TypeRef]) -> String {
         let mut rows = Vec::new();
         for ty in types {
@@ -713,6 +730,7 @@ impl crate::interp::Interp {
         text
     }
 
+    /// Renders the time span in the list view.
     fn timespan_list(&mut self, span: crate::value::PsTimeSpan) -> String {
         let value = Value::TimeSpan(span);
         let object = crate::psobject::PsObject::custom();
@@ -741,6 +759,7 @@ impl crate::interp::Interp {
         self.render_list(std::slice::from_ref(&holder), &columns)
     }
 
+    /// Formats the groups of the items.
     fn format_groups(
         &mut self,
         groups: Vec<Group>,
@@ -835,6 +854,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns the text of the scalar value.
     fn scalar_text(&mut self, value: &Value) -> String {
         match value {
             Value::DateTime(date) => {
@@ -845,6 +865,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Formats the group of the items.
     fn format_group(&mut self, items: &[Value], options: &FormatOptions, width: usize) -> String {
         let Some(first) = items.first() else {
             return String::new();
@@ -996,6 +1017,7 @@ impl crate::interp::Interp {
         self.render_view(kind, items, &columns, options, special, width)
     }
 
+    /// Renders the items in the view kind.
     fn render_view(
         &mut self,
         kind: ViewKind,
@@ -1012,6 +1034,7 @@ impl crate::interp::Interp {
         }
     }
 
+    /// Returns the directory of the item.
     fn directory_of(&mut self, item: &Value) -> String {
         for name in ["PSParentPath", "DirectoryName", "Parent"] {
             if let Ok(Some(value)) = self.try_get_member(item, name)
@@ -1027,6 +1050,7 @@ impl crate::interp::Interp {
         String::new()
     }
 
+    /// Returns the text of the error record.
     fn error_record_text(&mut self, first: &Value, items: &[Value]) -> Option<String> {
         crate::errors::error_of_value(first)?;
         let mut text = String::new();
@@ -1090,6 +1114,7 @@ pub(crate) fn format_text_value(text: String) -> Value {
     }))
 }
 
+/// Returns the formatted text of the value.
 fn format_text_of(value: &Value) -> Option<String> {
     if let Value::Instance(instance) = value
         && let Some(formatted) = instance.as_any().downcast_ref::<FormatText>()
@@ -1100,14 +1125,17 @@ fn format_text_of(value: &Value) -> Option<String> {
 }
 
 impl crate::instance::NetInstance for FormatText {
+    /// Returns the type of the object.
     fn ps_type(&self) -> crate::types::TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object for downcasting.
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
 
+    /// Returns the value of the property.
     fn get_property(
         &self,
         _name: &str,
@@ -1116,6 +1144,7 @@ impl crate::instance::NetInstance for FormatText {
         Ok(None)
     }
 
+    /// Invokes the method of the object.
     fn invoke_method(
         &self,
         _name: &str,
@@ -1125,6 +1154,7 @@ impl crate::instance::NetInstance for FormatText {
         Ok(None)
     }
 
+    /// Returns the text of the object.
     fn to_text(&self, _cx: &mut dyn crate::context::CallContext) -> String {
         self.text.clone()
     }
@@ -1134,6 +1164,7 @@ impl crate::instance::NetInstance for FormatText {
 mod tests {
     use super::{display_width, pad, truncate_to};
 
+    /// Covers the case: padding and truncation.
     #[test]
     fn padding_and_truncation() {
         assert_eq!(pad("ab", 4, false), "ab  ");

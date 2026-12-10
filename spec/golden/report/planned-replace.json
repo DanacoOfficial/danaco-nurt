@@ -28,7 +28,7 @@
     {
       "code": "trash_oversize",
       "severity": "warning",
-      "detail": "operation of 25gib exceeds the journal limit of 20gib"
+      "detail": "operation of 25gib exceeds the trash limit of 20gib"
     },
     {
       "code": "trust_config_ignored",

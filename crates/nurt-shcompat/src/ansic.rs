@@ -6,11 +6,12 @@
 // Responsibility:   Decoding of the backslash escapes of `$'...'` strings.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding of the backslash escapes of `$'...'` strings.
 
+/// Reads the hexadecimal digits of the escape and returns their value.
 fn hex_value(chars: &[char], pos: &mut usize, max: usize) -> Option<u32> {
     let mut value = 0_u32;
     let mut count = 0;
@@ -40,6 +41,7 @@ pub(crate) fn decode(chars: &[char], start: usize, quoted: bool) -> Option<(Stri
     })
 }
 
+/// Decodes all escape sequences of the text from the start position.
 fn decode_all(chars: &[char], start: usize, quoted: bool) -> Option<(String, usize)> {
     let mut out = String::new();
     let mut pos = start;
@@ -117,16 +119,19 @@ fn decode_all(chars: &[char], start: usize, quoted: bool) -> Option<(String, usi
 mod tests {
     use super::decode;
 
+    /// Converts the text to the vector of characters.
     fn chars(text: &str) -> Vec<char> {
         text.chars().collect()
     }
 
+    /// Covers the case: decodes simple escapes.
     #[test]
     fn decodes_simple_escapes() {
         let input = chars("a\\tb\\n\\\\\\'c'rest");
         assert_eq!(decode(&input, 0, true), Some(("a\tb\n\\'c".to_owned(), 12)));
     }
 
+    /// Covers the case: decodes numeric escapes.
     #[test]
     fn decodes_numeric_escapes() {
         let input = chars("\\x41\\101\\u00e9\\cA\\e");
@@ -134,6 +139,7 @@ mod tests {
         assert_eq!(text, "AA\u{e9}\u{1}\u{1b}");
     }
 
+    /// Covers the case: keeps unknown escapes and reports missing quote.
     #[test]
     fn keeps_unknown_escapes_and_reports_missing_quote() {
         assert_eq!(

@@ -6,7 +6,7 @@
 // Responsibility:   SSH transport of the Git operations with the built-in client, host key verification and recording of accepted host keys.
 // Dependencies:     known_hosts, nurt_contracts, nurt_testkit, transport
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH transport.
@@ -21,7 +21,7 @@
 //! is refused unless `git.ssh.known_hosts` is `accept_new`, the SSH
 //! configuration sets `StrictHostKeyChecking accept-new` or `no`, or its
 //! fingerprint was accepted explicitly. Accepted keys are recorded only in
-//! the file of Nurt, through the journal, by [`record_host_key`].
+//! the file of Nurt, through the log, by [`record_host_key`].
 
 mod channel;
 mod config;
@@ -115,6 +115,7 @@ pub struct SshOptions {
 pub struct HostKeyLog(std::sync::Arc<std::sync::Mutex<Vec<HostKeyAddition>>>);
 
 impl HostKeyLog {
+    /// Adds the host keys to the collection.
     pub(crate) fn push_all(&self, additions: &[HostKeyAddition]) {
         let mut keys = self
             .0
@@ -179,6 +180,7 @@ impl SshOptions {
         options
     }
 
+    /// Builds the sources of the configuration for the host.
     fn for_host(
         home: PathBuf,
         local_user: String,
@@ -217,6 +219,7 @@ impl SshOptions {
         }
     }
 
+    /// Applies the Git configuration to the SSH options.
     fn apply_git_config(&mut self, git: &GitConfig) {
         self.known_hosts = git.ssh.known_hosts;
         self.identity_files = git
@@ -229,6 +232,7 @@ impl SshOptions {
     }
 }
 
+/// Expands the home directory in the file name.
 fn expand_home(file: &str, home: &Path) -> PathBuf {
     match file.strip_prefix("~/").or_else(|| file.strip_prefix("~\\")) {
         Some(rest) => home.join(rest),
@@ -236,6 +240,7 @@ fn expand_home(file: &str, home: &Path) -> PathBuf {
     }
 }
 
+/// Returns the system SSH directory of the operating system.
 fn system_dir(os: Os, program_data: Option<PathBuf>) -> PathBuf {
     match os {
         Os::Windows => program_data

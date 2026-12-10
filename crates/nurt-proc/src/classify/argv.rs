@@ -6,7 +6,7 @@
 // Responsibility:   Splitting of a command line into the programs it starts: the program itself and every program started through a wrapper (`sudo`, `env`, `npx`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Splitting of a command line into the programs it starts: the program
@@ -138,6 +138,7 @@ pub(super) struct Invocation<'a> {
 }
 
 impl<'a> Invocation<'a> {
+    /// Creates the parser of the argument vector for the program.
     fn new(program: String, args: &'a [String], value_options: &[String]) -> Self {
         let mut positionals = Vec::new();
         let mut options_end = false;
@@ -192,10 +193,12 @@ pub(super) fn invocations<'a>(
 mod tests {
     use super::*;
 
+    /// Converts the words to owned strings.
     fn strings(words: &[&str]) -> Vec<String> {
         words.iter().map(|word| (*word).to_owned()).collect()
     }
 
+    /// Builds a wrapper rule for the program.
     fn wrapper(program: &str) -> Wrapper {
         Wrapper {
             program: Words::parse(program).unwrap(),
@@ -216,6 +219,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: program names lose directories versions and extensions.
     #[test]
     fn program_names_lose_directories_versions_and_extensions() {
         assert_eq!(program_name("/usr/bin/Git"), "git");
@@ -234,6 +238,7 @@ mod tests {
         assert_eq!(program_name(""), "");
     }
 
+    /// Covers the case: program names with multi byte characters are cut at character boundaries.
     #[test]
     fn program_names_with_multi_byte_characters_are_cut_at_character_boundaries() {
         assert_eq!(program_name("Żółć@1.0"), "Żółć");
@@ -241,12 +246,14 @@ mod tests {
         assert_eq!(program_name("łódź.exe"), "łódź");
     }
 
+    /// Covers the case: a lone dash is an argument and two dashes are an option.
     #[test]
     fn a_lone_dash_is_an_argument_and_two_dashes_are_an_option() {
         assert!(!is_option("-") && !is_option("") && !is_option("x"));
         assert!(is_option("--") && is_option("-x") && is_option("--name"));
     }
 
+    /// Covers the case: assignments need a valid variable name.
     #[test]
     fn assignments_need_a_valid_variable_name() {
         for valid in ["A=1", "_a1=", "Path=x=y"] {
@@ -257,6 +264,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: positionals skip options and the values of value options.
     #[test]
     fn positionals_skip_options_and_the_values_of_value_options() {
         let args = strings(&["-a", "-n", "5", "x", "--", "-y"]);
@@ -269,6 +277,7 @@ mod tests {
         assert_eq!(last.positionals, [(0, "x")]);
     }
 
+    /// Covers the case: a program without a wrapper is the whole chain.
     #[test]
     fn a_program_without_a_wrapper_is_the_whole_chain() {
         let chain = chain(&["git", "push"], &[wrapper("sudo")]);
@@ -276,6 +285,7 @@ mod tests {
         assert!(super::invocations(&[], &[], &[]).is_empty());
     }
 
+    /// Covers the case: a wrapper starts the next program.
     #[test]
     fn a_wrapper_starts_the_next_program() {
         let mut sudo = wrapper("sudo");
@@ -290,6 +300,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: wrappers nest and skip assignments and positionals.
     #[test]
     fn wrappers_nest_and_skip_assignments_and_positionals() {
         let mut env = wrapper("env");
@@ -305,6 +316,7 @@ mod tests {
         assert_eq!(found[2].1, strings(&["test"]));
     }
 
+    /// Covers the case: a wrapper needs its subcommand and a program after it.
     #[test]
     fn a_wrapper_needs_its_subcommand_and_a_program_after_it() {
         let mut pnpm = wrapper("pnpm");
@@ -322,6 +334,7 @@ mod tests {
         assert_eq!(programs(&["pnpm"]), ["pnpm"]);
     }
 
+    /// Covers the case: a module wrapper applies only to the module option.
     #[test]
     fn a_module_wrapper_applies_only_to_the_module_option() {
         let mut python = wrapper("python|python3");
@@ -335,6 +348,7 @@ mod tests {
         assert_eq!(chain(&["python3", "-m"], &wrappers).len(), 1);
     }
 
+    /// Covers the case: the end of options lets a wrapper start a program named like an option.
     #[test]
     fn the_end_of_options_lets_a_wrapper_start_a_program_named_like_an_option() {
         let found = chain(&["sudo", "--", "-weird"], &[wrapper("sudo")]);

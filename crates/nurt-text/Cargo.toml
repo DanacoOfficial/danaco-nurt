@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-text/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -52,6 +52,10 @@ tempfile = { workspace = true }
 # headers of MSVC with clang-cl; the Rust implementation is used there.
 [target.'cfg(all(windows, target_arch = "aarch64"))'.dependencies]
 blake3 = { workspace = true, features = ["no_neon"] }
+
+# The crate md-5 is used as md5, the name of its library, which cargo-machete does not match to the dependency.
+[package.metadata.cargo-machete]
+ignored = ["md-5"]
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

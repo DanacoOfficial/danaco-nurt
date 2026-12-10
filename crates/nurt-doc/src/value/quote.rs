@@ -6,7 +6,7 @@
 // Responsibility:   Typing of YAML plain scalars and the quoting rules of YAML, INI and environment files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::config::YamlVersion;
@@ -45,6 +45,7 @@ pub enum PlainKind {
 /// assert_eq!(yaml_plain_kind("0o17", YamlVersion::V1_2), PlainKind::Int);
 /// assert_eq!(yaml_plain_kind("2026-11-22", YamlVersion::V1_1), PlainKind::Timestamp);
 /// ```
+/// The example shows the use of `yaml_plain_kind`.
 #[must_use]
 pub fn yaml_plain_kind(text: &str, version: YamlVersion) -> PlainKind {
     let yaml11 = version == YamlVersion::V1_1;
@@ -111,6 +112,7 @@ pub enum QuoteRules {
 /// assert!(needs_quotes("a b", QuoteRules::Env));
 /// assert!(needs_quotes("x ; y", QuoteRules::Ini));
 /// ```
+/// The example shows the use of `needs_quotes`.
 #[must_use]
 pub fn needs_quotes(text: &str, rules: QuoteRules) -> bool {
     if text
@@ -135,6 +137,7 @@ pub fn needs_quotes(text: &str, rules: QuoteRules) -> bool {
     }
 }
 
+/// Reports whether the YAML text needs quotes.
 fn yaml_needs_quotes(text: &str) -> bool {
     if yaml_plain_kind(text, YamlVersion::V1_1) != PlainKind::Str
         || yaml_plain_kind(text, YamlVersion::V1_2) != PlainKind::Str
@@ -167,14 +170,17 @@ pub(super) fn yaml_number_kind(text: &str, yaml11: bool) -> Option<PlainKind> {
     }
 }
 
+/// Reports whether all the characters are digits of the radix.
 fn digits(text: &str, radix: u32) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_digit(radix))
 }
 
+/// Reports whether all the characters are digits of the radix or underscores.
 fn digits_or_underscore(text: &str, radix: u32) -> bool {
     text.chars().all(|c| c == '_' || c.is_digit(radix))
 }
 
+/// Returns the kind of a number of YAML 1.2, if the text is one.
 fn yaml12_number(text: &str, unsigned: &str) -> Option<PlainKind> {
     let signless = text == unsigned;
     if signless
@@ -202,6 +208,7 @@ fn yaml12_number(text: &str, unsigned: &str) -> Option<PlainKind> {
         .then_some(PlainKind::Float)
 }
 
+/// Returns the kind of a number of YAML 1.1, if the text is one.
 fn yaml11_number(unsigned: &str) -> Option<PlainKind> {
     let starts_digit = unsigned.starts_with(|c: char| c.is_ascii_digit());
     if unsigned

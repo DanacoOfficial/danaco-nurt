@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents http.download. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # http.download
@@ -28,9 +28,7 @@ http.download <url> <to> [name: value]...
 `http.download` sends a `GET` request to `url` and writes the body of the
 response to the file `to`. The body is stored as received: the request asks
 for `Accept-Encoding: identity`, and redirects are followed. A connection to a
-local address (loopback, private, link-local or unique local), also one that a
-name resolves to or a redirect leads to, needs an approval (`E_APPROVAL_REQUIRED`,
-reason `local address`); see `http.request`.
+local address needs no approval; see `http.request`.
 
 The body is first written to the partial file `<to>.part` in the directory
 of the target. The file `<to>.part.meta` records the address and the

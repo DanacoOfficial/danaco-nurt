@@ -6,7 +6,7 @@
 // Responsibility:   Process group measurement on macOS.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process group measurement on macOS.
@@ -59,6 +59,7 @@ impl Timebase {
         deprecated,
         reason = "the libc binding is marked in favour of another crate; the system call itself is current"
     )]
+    /// Queries the conversion factor of the time base.
     fn query() -> Self {
         let mut info = libc::mach_timebase_info { numer: 1, denom: 1 };
         // SAFETY: `info` is a valid, writable `mach_timebase_info`.
@@ -72,6 +73,7 @@ impl Timebase {
         }
     }
 
+    /// Converts the time units to a duration.
     fn duration(self, units: u64) -> Duration {
         let nanos = u128::from(units) * u128::from(self.numer) / u128::from(self.denom);
         Duration::from_nanos(u64::try_from(nanos).unwrap_or(u64::MAX))
@@ -248,6 +250,7 @@ fn list(kind: u32, id: libc::pid_t) -> Result<Vec<libc::pid_t>> {
     }
 }
 
+/// Returns the resource usage of the process.
 fn rusage(pid: libc::pid_t) -> Option<libc::rusage_info_v2> {
     let mut info = std::mem::MaybeUninit::<libc::rusage_info_v2>::zeroed();
     // SAFETY: `info` is a writable `rusage_info_v2`, the structure of the

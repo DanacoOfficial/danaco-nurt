@@ -6,7 +6,7 @@
 // Responsibility:   Counts the numbers of the statistic cards up from zero when a card enters the view. Every integer in the text is counted, its grouping separator is kept, and the final text is always the value written by the page.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const duration = 1400;
@@ -17,10 +17,12 @@ interface CountedNumber {
   separator: string;
 }
 
+// Returns the eased progress of the animation.
 function easeOutCubic(progress: number): number {
   return 1 - Math.pow(1 - progress, 3);
 }
 
+// Renders the template with the numbers at the progress.
 function render(template: string, numbers: CountedNumber[], progress: number): string {
   let index = 0;
   return template.replace(numberPattern, () => {
@@ -31,6 +33,7 @@ function render(template: string, numbers: CountedNumber[], progress: number): s
   });
 }
 
+// Animates the numbers of the element.
 function animate(element: HTMLElement): void {
   const template = element.textContent ?? '';
   const matches = template.match(numberPattern);
@@ -43,6 +46,7 @@ function animate(element: HTMLElement): void {
   }));
   const start = performance.now();
 
+  // Renders one frame of the counter animation.
   const step = (now: number): void => {
     const progress = Math.min((now - start) / duration, 1);
     element.textContent = progress < 1 ? render(template, numbers, easeOutCubic(progress)) : template;
@@ -53,6 +57,7 @@ function animate(element: HTMLElement): void {
   requestAnimationFrame(step);
 }
 
+// Starts the animation of the counters.
 export function startCounters(): void {
   const values = Array.from(document.querySelectorAll<HTMLElement>('.stat__value'));
   if (values.length === 0 || !('IntersectionObserver' in window)) {

@@ -6,7 +6,7 @@
 // Responsibility:   Comparison of normalized states and the text form of differences.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparison of normalized states and the text form of differences.
@@ -74,6 +74,7 @@ impl Sides {
 /// assert_eq!(differences[0].key, "HEAD");
 /// # Ok::<(), String>(())
 /// ```
+/// The example shows the use of `compare`.
 #[must_use]
 pub fn compare(
     left: &RepoState,
@@ -119,6 +120,7 @@ pub struct DifferenceReport<'a> {
 }
 
 impl fmt::Display for DifferenceReport<'_> {
+    /// Writes the differences between the two sides.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         for difference in self.differences {
             writeln!(f, "  [{}] {}", difference.selector, difference.key)?;
@@ -129,6 +131,7 @@ impl fmt::Display for DifferenceReport<'_> {
     }
 }
 
+/// Writes the value of one side.
 fn write_value(f: &mut fmt::Formatter<'_>, side: &str, value: Option<&str>) -> fmt::Result {
     let Some(value) = value else {
         return writeln!(f, "    {side:>7}: (absent)");
@@ -151,6 +154,7 @@ fn write_value(f: &mut fmt::Formatter<'_>, side: &str, value: Option<&str>) -> f
 mod tests {
     use super::*;
 
+    /// Creates a repository state for the tests.
     fn state(selector: &StateSelector, pairs: &[(&str, &str)]) -> RepoState {
         let mut state = RepoState::default();
         state.insert(
@@ -163,6 +167,7 @@ mod tests {
         state
     }
 
+    /// Covers the case: reports changed added and removed keys.
     #[test]
     fn reports_changed_added_and_removed_keys() {
         let worktree: StateSelector = "worktree".parse().unwrap();
@@ -176,6 +181,7 @@ mod tests {
         assert_eq!(back[1].right, None);
     }
 
+    /// Covers the case: ignores keys matched by rules.
     #[test]
     fn ignores_keys_matched_by_rules() {
         let worktree: StateSelector = "worktree".parse().unwrap();
@@ -189,6 +195,7 @@ mod tests {
         assert!(compare(&left, &right, std::slice::from_ref(&worktree), &[whole]).is_empty());
     }
 
+    /// Covers the case: compares only selected sections.
     #[test]
     fn compares_only_selected_sections() {
         let refs: StateSelector = "refs".parse().unwrap();
@@ -198,6 +205,7 @@ mod tests {
         assert!(compare(&left, &right, &[config], &[]).is_empty());
     }
 
+    /// Covers the case: renders values of both sides with a line limit.
     #[test]
     fn renders_values_of_both_sides_with_a_line_limit() {
         let long = (0..20)

@@ -6,7 +6,7 @@
 // Responsibility:   Repository access for differences and status.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository access for differences and status: opening without external
@@ -67,6 +67,7 @@ pub fn open_repository(path: &StdPath, ctx: &ExecCtx) -> Result<Opened, Error> {
     Ok(Opened { repo, notes })
 }
 
+/// Removes the filter drivers from the configuration and records notes.
 fn strip_filter_drivers(
     repo: &mut gix::Repository,
     notes: &mut Vec<NotableEntry>,
@@ -253,6 +254,7 @@ pub(crate) fn resolve_tree(repo: &gix::Repository, rev: Option<&str>) -> Result<
     Ok(tree.id)
 }
 
+/// Builds the error that reports a problem with the revision.
 fn revision_error(rev: &str, problem: &str, what: &str) -> Error {
     Error::new(
         ErrorCode::GitRevision,
@@ -445,6 +447,7 @@ impl<'r> Reader<'r> {
         Ok(converted)
     }
 
+    /// Returns the mode of the file from its metadata and its index mode.
     fn file_mode(&self, metadata: &std::fs::Metadata, index_mode: Option<u32>) -> u32 {
         if !self.filemode {
             return match index_mode {
@@ -490,12 +493,14 @@ impl<'r> Reader<'r> {
     }
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(metadata: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
     metadata.permissions().mode() & 0o111 != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_metadata: &std::fs::Metadata) -> bool {
     false
@@ -514,6 +519,7 @@ mod tests {
     use super::*;
     use crate::diff::fixture::Fixture;
 
+    /// Covers the case: looks binary probes only the first bytes.
     #[test]
     fn looks_binary_probes_only_the_first_bytes() {
         assert!(!looks_binary(b""));
@@ -525,12 +531,14 @@ mod tests {
         assert!(looks_binary(&late));
     }
 
+    /// Covers the case: formats modes in six octal digits.
     #[test]
     fn formats_modes_in_six_octal_digits() {
         assert_eq!(mode_text(MODE_FILE), "100644");
         assert_eq!(mode_text(MODE_GITLINK), "160000");
     }
 
+    /// Covers the case: worktree rejects a file that is not regular.
     #[cfg(unix)]
     #[test]
     fn worktree_rejects_a_file_that_is_not_regular() {
@@ -545,6 +553,7 @@ mod tests {
         assert!(error.to_string().contains("not a regular file"), "{error}");
     }
 
+    /// Covers the case: worktree reports missing file and directory as absent.
     #[test]
     fn worktree_reports_missing_file_and_directory_as_absent() {
         let fixture = Fixture::new();

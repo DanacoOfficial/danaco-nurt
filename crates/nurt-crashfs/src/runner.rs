@@ -6,7 +6,7 @@
 // Responsibility:   Process-level crash runner.
 // Dependencies:     nurt_fs, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process-level crash runner.
@@ -113,6 +113,7 @@ impl ProcessRunner {
         self
     }
 
+    /// Spawns the process of the runner.
     fn spawn(&self) -> io::Result<Child> {
         let mut command = Command::new(&self.program);
         command
@@ -241,6 +242,7 @@ fn find_marker(stdout: &mut impl Read) -> io::Result<()> {
 mod tests {
     use super::*;
 
+    /// Covers the case: kill delays are deterministic and below the maximum.
     #[test]
     fn kill_delays_are_deterministic_and_below_the_maximum() {
         let max = Duration::from_millis(50);
@@ -252,12 +254,14 @@ mod tests {
         assert_eq!(kill_delay(1, Duration::ZERO), Duration::ZERO);
     }
 
+    /// Covers the case: the ready marker is distinct from ordinary output.
     #[test]
     fn the_ready_marker_is_distinct_from_ordinary_output() {
         assert!(READY_MARKER.starts_with(b"\x1e"));
         assert!(READY_MARKER.ends_with(b"\x1e"));
     }
 
+    /// Covers the case: a child that ends before the marker is an error.
     #[cfg(unix)]
     #[test]
     fn a_child_that_ends_before_the_marker_is_an_error() {
@@ -266,6 +270,7 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
     }
 
+    /// Covers the case: a silent child ends the wait at the timeout.
     #[cfg(unix)]
     #[test]
     fn a_silent_child_ends_the_wait_at_the_timeout() {
@@ -275,6 +280,7 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::TimedOut);
     }
 
+    /// Covers the case: a child that floods the output without the marker is refused.
     #[cfg(unix)]
     #[test]
     fn a_child_that_floods_the_output_without_the_marker_is_refused() {
@@ -289,10 +295,12 @@ mod tests {
         assert_eq!(error.kind(), io::ErrorKind::InvalidData);
     }
 
+    /// Covers the case: the marker is found across chunk borders.
     #[test]
     fn the_marker_is_found_across_chunk_borders() {
         struct Pieces(Vec<Vec<u8>>);
         impl Read for Pieces {
+            /// Reads bytes from the stream of the process.
             fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
                 if self.0.is_empty() {
                     return Ok(0);
@@ -312,6 +320,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a running child is killed after the marker.
     #[cfg(unix)]
     #[test]
     fn a_running_child_is_killed_after_the_marker() {
@@ -324,6 +333,7 @@ mod tests {
         assert_eq!(outcome.exit_code, None);
     }
 
+    /// Covers the case: a child is run to the end with its environment.
     #[cfg(unix)]
     #[test]
     fn a_child_is_run_to_the_end_with_its_environment() {

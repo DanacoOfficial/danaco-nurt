@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the Windows host.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the Windows host.
@@ -71,6 +71,7 @@ impl SystemRegistry {
 struct OpenKey(HKEY);
 
 impl Drop for OpenKey {
+    /// Closes the registry key when it is dropped.
     fn drop(&mut self) {
         // SAFETY: the handle was returned by a successful `RegOpenKeyExW` and
         // is closed exactly once, here.
@@ -87,14 +88,17 @@ struct KeyInfo {
     written: SystemTime,
 }
 
+/// Converts the text into a zero-terminated UTF-16 string.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
 
+/// Converts the length to a 32-bit number, saturating at the maximum.
 fn len_u32(len: usize) -> u32 {
     u32::try_from(len).unwrap_or(u32::MAX)
 }
 
+/// Returns the name of the registry hive.
 fn hive_name(hive: RegistryHive) -> &'static str {
     match hive {
         RegistryHive::LocalMachine => "HKLM",
@@ -102,6 +106,7 @@ fn hive_name(hive: RegistryHive) -> &'static str {
     }
 }
 
+/// Builds the error of a registry call that failed.
 fn failure(hive: RegistryHive, key: &str, status: WIN32_ERROR) -> SourceError {
     let kind = if status == ERROR_ACCESS_DENIED {
         SourceErrorKind::Permission
@@ -116,6 +121,7 @@ fn failure(hive: RegistryHive, key: &str, status: WIN32_ERROR) -> SourceError {
     .at(format!("{}\\{key}", hive_name(hive)))
 }
 
+/// Opens the registry key.
 fn open(hive: RegistryHive, view: RegistryView, key: &str) -> Result<Option<OpenKey>, SourceError> {
     let root = match hive {
         RegistryHive::LocalMachine => HKEY_LOCAL_MACHINE,
@@ -138,6 +144,7 @@ fn open(hive: RegistryHive, view: RegistryView, key: &str) -> Result<Option<Open
     }
 }
 
+/// Returns the information about the open key.
 fn info(open: &OpenKey, hive: RegistryHive, key: &str) -> Result<KeyInfo, SourceError> {
     let mut max_value_name = 0u32;
     let mut max_value_data = 0u32;
@@ -184,6 +191,7 @@ fn filetime(time: &FILETIME) -> SystemTime {
     }
 }
 
+/// Decodes the UTF-16 bytes into text.
 fn utf16_text(bytes: &[u8]) -> String {
     let units: Vec<u16> = bytes
         .as_chunks::<2>()
@@ -231,6 +239,7 @@ fn decode(kind: u32, bytes: &[u8]) -> RegistryValue {
 }
 
 impl RegistryReader for SystemRegistry {
+    /// Returns the subkeys of the key.
     fn subkeys(
         &self,
         hive: RegistryHive,
@@ -272,6 +281,7 @@ impl RegistryReader for SystemRegistry {
         Ok(Some(names))
     }
 
+    /// Returns the values of the key.
     fn values(
         &self,
         hive: RegistryHive,
@@ -329,6 +339,7 @@ impl RegistryReader for SystemRegistry {
         Ok(Some(values))
     }
 
+    /// Returns the time of the last write of the key.
     fn last_write(
         &self,
         hive: RegistryHive,
@@ -350,6 +361,7 @@ impl RegistryReader for SystemRegistry {
 mod tests {
     use super::*;
 
+    /// Covers the case: decodes registry value types.
     #[test]
     fn decodes_registry_value_types() {
         let text: Vec<u8> = "abc\0".encode_utf16().flat_map(u16::to_le_bytes).collect();
@@ -369,6 +381,7 @@ mod tests {
         assert_eq!(decode(REG_DWORD, &[1]), RegistryValue::Binary(vec![1]));
     }
 
+    /// Covers the case: converts filetime to unix time.
     #[test]
     fn converts_filetime_to_unix_time() {
         let ticks = FILETIME_UNIX_OFFSET_SECONDS * FILETIME_TICKS_PER_SECOND;
@@ -379,6 +392,7 @@ mod tests {
         assert_eq!(filetime(&time), UNIX_EPOCH);
     }
 
+    /// Covers the case: reads uninstall key of running system.
     #[test]
     #[ignore = "requires the registry of a Windows system"]
     fn reads_uninstall_key_of_running_system() {

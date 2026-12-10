@@ -6,7 +6,7 @@
 // Responsibility:   Rendered definitions against the schemas of the platforms.
 // Dependencies:     common, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendered definitions against the schemas of the platforms.
@@ -22,7 +22,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 // Each test crate uses a different part of the shared helpers.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file uses a different part of the shared helpers"
+)]
 mod common;
 
 use nurt_contracts::envelope::Language;

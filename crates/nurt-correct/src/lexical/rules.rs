@@ -6,7 +6,7 @@
 // Responsibility:   Registry of the lexical correction rules.
 // Dependencies:     CorrectionClass, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of the lexical correction rules.
@@ -168,6 +168,7 @@ pub fn number_corrections(corrections: &mut [Correction]) {
     }
 }
 
+/// Builds the description of a rule.
 const fn rule(
     id: &'static str,
     class: CorrectionClass,

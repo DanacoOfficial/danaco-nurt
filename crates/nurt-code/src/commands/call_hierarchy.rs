@@ -6,7 +6,7 @@
 // Responsibility:   The `code.call_hierarchy` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.call_hierarchy` stage.
@@ -75,6 +75,7 @@ impl CodeCallHierarchy {
         Self { semantic }
     }
 
+    /// Builds the records of the calls for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -97,6 +98,7 @@ impl CodeCallHierarchy {
     }
 }
 
+/// Returns the direction of the calls.
 fn direction(args: &BoundArgs) -> Result<CallDirection> {
     match shared::word_arg(args, "direction")?.as_deref() {
         None | Some("both") => Ok(CallDirection::Both),
@@ -109,6 +111,7 @@ fn direction(args: &BoundArgs) -> Result<CallDirection> {
     }
 }
 
+/// Converts the edge of the server to a call.
 fn served_call(edge: &CallEdge) -> Call {
     Call {
         incoming: edge.direction == CallDirection::Incoming,
@@ -121,6 +124,7 @@ fn served_call(edge: &CallEdge) -> Call {
     }
 }
 
+/// Builds the record of the call.
 fn call_record(files: &Files<'_>, call: Call, source: SymbolSource) -> Record {
     let arrow = if call.incoming { "<-" } else { "->" };
     let qualified = match &call.container {
@@ -150,6 +154,7 @@ fn call_record(files: &Files<'_>, call: Call, source: SymbolSource) -> Record {
     .into()
 }
 
+/// Returns whether the kind of the symbol can be called.
 fn callable(kind: SymbolKind) -> bool {
     matches!(
         kind,
@@ -157,6 +162,7 @@ fn callable(kind: SymbolKind) -> bool {
     )
 }
 
+/// Adds the call to the list unless it is already there.
 fn add_call(
     calls: &mut Vec<Call>,
     index: &mut HashMap<(bool, PathBuf, TextPosition), usize>,
@@ -184,6 +190,7 @@ fn add_call(
     });
 }
 
+/// Returns the calls found by the local analysis.
 fn local_calls(
     ctx: &ExecCtx,
     files: &Files<'_>,
@@ -204,6 +211,7 @@ fn local_calls(
     Ok(calls)
 }
 
+/// Returns the incoming calls found by the local analysis.
 fn local_incoming(
     ctx: &ExecCtx,
     files: &Files<'_>,
@@ -283,6 +291,7 @@ fn mask_non_code(body: &str, spans: &[nurt_contracts::services::ClassifiedSpan])
     String::from_utf8_lossy(&bytes).into_owned()
 }
 
+/// Returns the outgoing calls found by the local analysis.
 fn local_outgoing(
     ctx: &ExecCtx,
     files: &Files<'_>,
@@ -328,6 +337,7 @@ fn local_outgoing(
 }
 
 impl StageImpl for CodeCallHierarchy {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -336,12 +346,14 @@ impl StageImpl for CodeCallHierarchy {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeCallHierarchy {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

@@ -6,7 +6,7 @@
 // Responsibility:   System layer of the Windows back end.
 // Dependencies:     nurt_contracts, sha2, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System layer of the Windows back end.
@@ -56,7 +56,7 @@ use crate::windows::error::codes::{
 };
 use crate::windows::error::{from_io, is_sharing_conflict, is_unsupported_request, os_error};
 use crate::windows::meta::{
-    JOURNAL_DIRECTORY_ATTRIBUTES, attributes_for_mode, basic_info_attributes, classify_kind,
+    TRASH_DIRECTORY_ATTRIBUTES, attributes_for_mode, basic_info_attributes, classify_kind,
     unix_ns_to_filetime, unsettable_attributes,
 };
 use crate::windows::path::{stream_path, strip_verbatim, temp_file_name};
@@ -74,6 +74,7 @@ const HASH_BUFFER_LEN: usize = 64 * 1024;
 const BACKSLASH: u16 = b'\\' as u16;
 const SLASH: u16 = b'/' as u16;
 
+/// Returns the open flags for the follow mode.
 fn follow_flags(follow: Follow) -> u32 {
     match follow {
         Follow::Follow => FILE_FLAG_BACKUP_SEMANTICS,
@@ -81,6 +82,7 @@ fn follow_flags(follow: Follow) -> u32 {
     }
 }
 
+/// Builds the file system error for the failed operation.
 fn failure(kind: FsErrorKind, op: &str, path: &Path) -> FsError {
     FsError::new(kind, op, Some(path))
 }
@@ -145,12 +147,14 @@ impl WindowsFs {
         self.retry.budget()
     }
 
+    /// Runs the attempt with the sharing retry policy.
     fn retrying<T>(&self, attempt: impl FnMut() -> Result<T, u32>) -> Result<T, u32> {
         retry::run(&self.retry, thread::sleep, attempt, |code| {
             is_sharing_conflict(*code)
         })
     }
 
+    /// Returns the holders of the path and of the additional paths.
     fn holders_of(path: &AbsPath, also: &[&AbsPath]) -> Vec<Holder> {
         let wides: Vec<WidePath> = std::iter::once(path)
             .chain(also.iter().copied())
@@ -174,6 +178,7 @@ impl WindowsFs {
         error
     }
 
+    /// Opens the wide path with the requested access and flags.
     fn open_wide(
         &self,
         wide: &WidePath,
@@ -185,6 +190,7 @@ impl WindowsFs {
             .map_err(|code| Self::error(code, op, path, &[]))
     }
 
+    /// Opens the path with the requested access and flags.
     fn open(
         &self,
         path: &AbsPath,
@@ -196,6 +202,7 @@ impl WindowsFs {
         self.open_wide(&WidePath::of(path)?, path, op, (access, disposition, flags))
     }
 
+    /// Returns the metadata of the open file.
     fn file_meta(file: &File, op: &str, path: &AbsPath) -> FsResult<FileMeta> {
         raw_info(file)
             .map(|raw| raw.to_meta())
@@ -228,6 +235,7 @@ impl WindowsFs {
         }
     }
 
+    /// Creates the file at the path for writing.
     fn create_writable(
         &self,
         path: &AbsPath,
@@ -244,6 +252,7 @@ impl WindowsFs {
         Ok(Box::new(WinWrite::new(file, path.clone())))
     }
 
+    /// Deletes the file or the directory at the path.
     fn delete(&self, path: &AbsPath, op: &str) -> FsResult<()> {
         let wide = WidePath::of(path)?;
         self.retrying(|| ops::delete_entry(&wide))
@@ -263,6 +272,7 @@ impl WindowsFs {
         }
     }
 
+    /// Builds the wide path of the alternate stream of the file.
     fn stream_wide(path: &AbsPath, stream: &str, op: &str) -> FsResult<WidePath> {
         let file = WidePath::of(path)?;
         stream_path(file.units(), stream)
@@ -270,6 +280,7 @@ impl WindowsFs {
             .ok_or_else(|| failure(FsErrorKind::InvalidPath, op, path.as_path()))
     }
 
+    /// Copies the content of the source file into the target file.
     fn copy_content(&self, src: &AbsPath, dst: &AbsPath, target: &mut File) -> FsResult<u64> {
         let op = "copy_file";
         let mut source = self.open(
@@ -298,6 +309,7 @@ impl WindowsFs {
         Ok(bytes)
     }
 
+    /// Applies the basic metadata change to the path.
     fn set_basic(&self, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         let op = "set_meta";
         let file = self.open(
@@ -324,6 +336,7 @@ impl WindowsFs {
         set_basic_info(&file, &info).map_err(|code| Self::error(code, op, path, &[]))
     }
 
+    /// Returns the final path of the open file.
     fn final_path(file: &File, path: &AbsPath) -> FsResult<AbsPath> {
         let mut buffer = vec![0_u16; MAX_PATH as usize + 1];
         loop {
@@ -363,12 +376,14 @@ impl WindowsFs {
 }
 
 impl Default for WindowsFs {
+    /// Returns the default provider.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl Fs for WindowsFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         let file = self.open(
             path,
@@ -380,6 +395,7 @@ impl Fs for WindowsFs {
         Self::file_meta(&file, "metadata", path)
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         let op = "extended_metadata";
         let basic = self.metadata(path, follow)?;
@@ -412,6 +428,7 @@ impl Fs for WindowsFs {
         })
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         let file = self.open(
             path,
@@ -430,6 +447,7 @@ impl Fs for WindowsFs {
         Ok(Box::new(WinRead::new(file)))
     }
 
+    /// Opens the alternate stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         let op = "open_stream_read";
         let wide = Self::stream_wide(path, stream, op)?;
@@ -438,6 +456,7 @@ impl Fs for WindowsFs {
             .map_err(|error| self.stream_error(error, path))
     }
 
+    /// Returns the iterator over the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -462,6 +481,7 @@ impl Fs for WindowsFs {
         })))
     }
 
+    /// Returns the target of the link at the path.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         let data = ops::read_reparse(&WidePath::of(path)?)
             .map_err(|code| Self::error(code, "read_link", path, &[]))?;
@@ -470,6 +490,7 @@ impl Fs for WindowsFs {
         Ok(PathBuf::from(OsString::from_wide(&link.target)))
     }
 
+    /// Returns the canonical path of the path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         let file = self.open(
             path,
@@ -481,6 +502,7 @@ impl Fs for WindowsFs {
         Self::final_path(&file, path)
     }
 
+    /// Returns the content hash of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         let mut reader = self.open_read(path)?;
         let mut hasher = Sha256::new();
@@ -497,6 +519,7 @@ impl Fs for WindowsFs {
         Ok(ContentHash(hasher.finalize().into()))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         let op = "volume";
         let existing = path
@@ -534,6 +557,7 @@ impl Fs for WindowsFs {
         })
     }
 
+    /// Returns the space information of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         let known = self
             .roots
@@ -558,11 +582,13 @@ impl Fs for WindowsFs {
         Ok(crate::key::path_key(Os::Windows, false, path.as_path()))
     }
 
+    /// Returns the processes that hold the file open.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.metadata(path, Follow::NoFollow)?;
         Ok(Self::holders_of(path, &[]))
     }
 
+    /// Returns whether the account can write into the directory.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         if self.metadata(dir, Follow::Follow)?.kind != FileKind::Directory {
             return Err(failure(
@@ -585,6 +611,7 @@ impl Fs for WindowsFs {
 }
 
 impl FsWrite for WindowsFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -606,10 +633,12 @@ impl FsWrite for WindowsFs {
         ))
     }
 
+    /// Creates a new file at the path and fails when it exists.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         self.create_writable(path, "create_new", CREATE_NEW)
     }
 
+    /// Opens the existing file at the path for in-place writing.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let file = self.open(
             path,
@@ -643,6 +672,7 @@ impl FsWrite for WindowsFs {
         Ok(Box::new(WinWrite::new(file, path.clone())))
     }
 
+    /// Renames the path to the new path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -665,10 +695,12 @@ impl FsWrite for WindowsFs {
         result.map_err(|code| Self::error(code, "rename", from, &[to]))
     }
 
+    /// Reports that exchanging two paths is not supported.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, _b: &AbsPath) -> FsResult<()> {
         Err(failure(FsErrorKind::Unsupported, "exchange", a.as_path()))
     }
 
+    /// Replaces the target with the replacement and keeps a backup.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -696,6 +728,7 @@ impl FsWrite for WindowsFs {
         })
     }
 
+    /// Creates a hard link to the existing file.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         let (source, link) = (WidePath::of(existing)?, WidePath::of(new)?);
         self.retrying(|| ops::hard_link(&source, &link))
@@ -741,6 +774,7 @@ impl FsWrite for WindowsFs {
         result
     }
 
+    /// Removes the file at the path.
     fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.metadata(path, Follow::NoFollow)?.kind == FileKind::Directory {
             return Err(failure(
@@ -752,6 +786,7 @@ impl FsWrite for WindowsFs {
         self.delete(path, "remove_file")
     }
 
+    /// Removes the empty directory at the path.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.metadata(path, Follow::NoFollow)?.kind != FileKind::Directory {
             return Err(failure(
@@ -763,6 +798,7 @@ impl FsWrite for WindowsFs {
         self.delete(path, "remove_dir")
     }
 
+    /// Removes the tree at the path and returns the statistics.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -772,12 +808,14 @@ impl FsWrite for WindowsFs {
         self.remove_tree_at(path, parallelism)
     }
 
+    /// Creates the directory at the path.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, _mode: u32) -> FsResult<()> {
         let wide = WidePath::of(path)?;
         self.retrying(|| ops::create_directory(&wide))
             .map_err(|code| Self::error(code, "create_dir", path, &[]))
     }
 
+    /// Creates the link at the path that points to the target.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -808,6 +846,7 @@ impl FsWrite for WindowsFs {
             .map_err(|code| Self::error(code, op, link, &[]))
     }
 
+    /// Applies the metadata change to the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         let op = "set_meta";
         let unsupported = change.uid.is_some()
@@ -840,6 +879,7 @@ impl FsWrite for WindowsFs {
         Ok(())
     }
 
+    /// Restores the saved metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -849,6 +889,7 @@ impl FsWrite for WindowsFs {
         security::restore_metadata(path, meta)
     }
 
+    /// Sets the length of the file at the path.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         let file = self.open(
             path,
@@ -862,6 +903,7 @@ impl FsWrite for WindowsFs {
             .map_err(|error| from_io(&error, "truncate", Some(path.as_path())))
     }
 
+    /// Synchronizes the directory with the storage.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         let tolerated = |code: u32| code == ERROR_ACCESS_DENIED || is_unsupported_request(code);
         match create_file(
@@ -885,6 +927,7 @@ impl FsWrite for WindowsFs {
         }
     }
 
+    /// Acquires the exclusive lock of the file within the timeout.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         let op = "lock_exclusive";
         let file = self.open(
@@ -911,13 +954,18 @@ impl FsWrite for WindowsFs {
         }
     }
 
+    /// Gives the directory `path` the hidden and system attributes of a trash directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the path cannot be converted, when its attributes cannot be read or when they cannot be set.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let wide = WidePath::of(path)?;
         let current = attributes_of(&wide)
             .ok_or_else(|| Self::error(last_error(), "mark_hidden", path, &[]))?;
         ops::set_attributes(
             &wide,
-            basic_info_attributes(current | JOURNAL_DIRECTORY_ATTRIBUTES),
+            basic_info_attributes(current | TRASH_DIRECTORY_ATTRIBUTES),
         )
         .map_err(|code| Self::error(code, "mark_hidden", path, &[]))
     }
@@ -927,6 +975,7 @@ impl FsWrite for WindowsFs {
 mod tests {
     use super::*;
 
+    /// Covers the case: converts link targets to backslashes.
     #[test]
     fn converts_link_targets_to_backslashes() {
         let units = link_target_units(Path::new("../dir/file")).unwrap();
@@ -934,6 +983,7 @@ mod tests {
         assert_eq!(link_target_units(Path::new("a\0b")), None);
     }
 
+    /// Covers the case: reports the configured retry period.
     #[test]
     fn reports_the_configured_retry_period() {
         assert_eq!(WindowsFs::new().sharing_retry(), DEFAULT_SHARING_RETRY);

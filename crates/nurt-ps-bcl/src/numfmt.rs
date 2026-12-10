@@ -6,7 +6,7 @@
 // Responsibility:   Standard and custom .NET number formats and number parsing.
 // Dependencies:     rust_decimal
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Number formatting and parsing with the rules of .NET.
@@ -40,6 +40,7 @@ struct Exact {
     frac: Vec<u8>,
 }
 
+/// Returns the decimal digits of the text.
 fn digits_of(text: &str) -> Vec<u8> {
     text.bytes()
         .filter(u8::is_ascii_digit)
@@ -48,6 +49,7 @@ fn digits_of(text: &str) -> Vec<u8> {
 }
 
 impl Exact {
+    /// Parses the text into an exact decimal number with the sign.
     fn parse(neg: bool, text: &str) -> Exact {
         let (int, frac) = match text.split_once('.') {
             Some((i, f)) => (digits_of(i), digits_of(f)),
@@ -57,6 +59,7 @@ impl Exact {
         Exact { neg, int, frac }
     }
 
+    /// Builds the exact decimal number of the number with the precision.
     fn of(num: &Num, precision: usize) -> Exact {
         match num {
             Num::Int { value, .. } => Exact::parse(*value < 0, &value.unsigned_abs().to_string()),
@@ -68,10 +71,12 @@ impl Exact {
         }
     }
 
+    /// Returns whether the number is zero.
     fn is_zero(&self) -> bool {
         self.int.iter().all(|d| *d == 0) && self.frac.iter().all(|d| *d == 0)
     }
 
+    /// Rounds the fraction to the number of places.
     fn round_frac(mut self, places: usize) -> Exact {
         if self.frac.len() <= places {
             self.frac.resize(places, 0);
@@ -108,6 +113,7 @@ impl Exact {
         self
     }
 
+    /// Shifts the decimal point by the number of places.
     fn shift(&mut self, places: i32) {
         if places > 0 {
             for _ in 0..places {
@@ -129,6 +135,7 @@ impl Exact {
         }
     }
 
+    /// Returns the integer digits as text.
     fn int_text(&self) -> String {
         let text: String = self.int.iter().map(|d| char::from(b'0' + d)).collect();
         let trimmed = text.trim_start_matches('0');
@@ -139,10 +146,12 @@ impl Exact {
         }
     }
 
+    /// Returns the fraction digits as text.
     fn frac_text(&self) -> String {
         self.frac.iter().map(|d| char::from(b'0' + d)).collect()
     }
 
+    /// Returns the given number of significant digits and the exponent.
     fn significant(&self, count: usize) -> (Vec<u8>, i32) {
         let mut all: Vec<u8> = self.int.clone();
         all.extend(self.frac.iter());
@@ -193,6 +202,7 @@ pub(crate) fn group_digits(digits: &str, separator: &str) -> String {
     out
 }
 
+/// Returns the shortest digits that represent the value and the exponent.
 fn shortest(value: f64, single: bool) -> (Vec<u8>, i32) {
     let text = if single {
         format!("{:e}", num_traits::AsPrimitive::<f32>::as_(value.abs()))
@@ -207,6 +217,7 @@ fn shortest(value: f64, single: bool) -> (Vec<u8>, i32) {
     (digits, exponent.parse::<i32>().unwrap_or(0))
 }
 
+/// Formats the digits in scientific notation.
 fn scientific_text(
     digits: &[u8],
     exponent: i32,
@@ -236,6 +247,7 @@ fn scientific_text(
     out
 }
 
+/// Formats the digits in the general notation.
 fn general_text(
     digits: &[u8],
     exponent: i32,
@@ -273,10 +285,12 @@ fn general_text(
     out
 }
 
+/// Prepends the minus sign to the text when the number is negative.
 fn with_sign(neg: bool, text: String) -> String {
     if neg { format!("-{text}") } else { text }
 }
 
+/// Returns the default text of the number for the culture.
 fn default_text(num: &Num, c: &Culture) -> String {
     match num {
         Num::Int { value, .. } => value.to_string(),
@@ -327,6 +341,7 @@ pub(crate) fn format_num(num: &Num, fmt: &str, c: &Culture) -> Result<String, Ru
     Ok(format_custom(num, fmt, c))
 }
 
+/// Returns whether the format is a standard format specifier.
 fn is_standard(fmt: &str) -> bool {
     let mut chars = fmt.chars();
     match chars.next() {
@@ -340,6 +355,7 @@ fn is_standard(fmt: &str) -> bool {
     }
 }
 
+/// Formats the number with the standard format specifier.
 fn format_standard(num: &Num, fmt: &str, c: &Culture) -> Result<String, RuntimeError> {
     let spec = fmt.chars().next().unwrap_or('G');
     let digits_text = &fmt[1..];
@@ -468,6 +484,7 @@ enum Tok {
     },
 }
 
+/// Splits the section of a custom format into tokens.
 fn tokenize(section: &str) -> Vec<Tok> {
     let chars: Vec<char> = section.chars().collect();
     let mut toks: Vec<Tok> = Vec::new();
@@ -549,6 +566,7 @@ fn tokenize(section: &str) -> Vec<Tok> {
     toks
 }
 
+/// Splits the custom format into its sections.
 fn split_sections(fmt: &str) -> Vec<String> {
     let mut sections = Vec::new();
     let mut current = String::new();
@@ -584,6 +602,7 @@ fn split_sections(fmt: &str) -> Vec<String> {
     sections
 }
 
+/// Formats the number with the custom format.
 fn format_custom(num: &Num, fmt: &str, c: &Culture) -> String {
     let sections = split_sections(fmt);
     let exact_all = Exact::of(num, 80);

@@ -6,7 +6,7 @@
 // Responsibility:   Path forms passed to Windows system calls.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Path forms passed to Windows system calls.
@@ -37,6 +37,7 @@ pub const DATA_STREAM_SUFFIX: &str = ":$DATA";
 /// Longest part of a name hint kept in a temporary file name, in characters.
 pub const TEMP_HINT_MAX_CHARS: usize = 64;
 
+/// Encodes the text as a sequence of UTF-16 code units.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
@@ -59,10 +60,12 @@ pub fn until_nul(units: &[u16]) -> &[u16] {
     units.get(..end).unwrap_or(units)
 }
 
+/// Returns whether the code unit is an ASCII drive letter.
 fn is_drive_letter(unit: u16) -> bool {
     u8::try_from(unit).is_ok_and(|byte| byte.is_ascii_alphabetic())
 }
 
+/// Returns whether the code unit is a path separator.
 fn is_separator(unit: u16) -> bool {
     unit == BACKSLASH || unit == SLASH
 }
@@ -110,6 +113,7 @@ fn push_components(out: &mut Vec<u16>, rest: &[u16]) -> Option<()> {
 /// let verbatim = verbatim_wide(&input).unwrap();
 /// assert_eq!(String::from_utf16_lossy(&verbatim), r"\\?\UNC\server\share\dir");
 /// ```
+/// The example shows the use of `verbatim_wide`.
 #[must_use]
 pub fn verbatim_wide(path: &[u16]) -> Option<Vec<u16>> {
     if path.contains(&ZERO) {
@@ -198,6 +202,7 @@ pub fn is_valid_stream_name(name: &str) -> bool {
 ///     r"\\?\C:\data\report.txt:Summary:$DATA"
 /// );
 /// ```
+/// The example shows the use of `stream_path`.
 #[must_use]
 pub fn stream_path(file: &[u16], name: &str) -> Option<Vec<u16>> {
     if !is_valid_stream_name(name) {
@@ -251,6 +256,7 @@ pub fn decode_stream_name(raw: &[u16]) -> Result<Option<String>, FromUtf16Error>
 ///
 /// assert_eq!(temp_file_name("a:b", 7, 2, 0xff), ".a_b.7.2.ff.tmp");
 /// ```
+/// The example shows the use of `temp_file_name`.
 #[must_use]
 pub fn temp_file_name(hint: &str, pid: u32, sequence: u64, clock_part: u64) -> String {
     let hint: String = hint
@@ -321,6 +327,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps reserved names and trailing dots.
     #[test]
     fn keeps_reserved_names_and_trailing_dots() {
         assert_eq!(
@@ -334,6 +341,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps paths longer than max path.
     #[test]
     fn keeps_paths_longer_than_max_path() {
         let long = format!(r"C:\{}", ["segment"; 60].join(r"\"));
@@ -342,6 +350,7 @@ mod tests {
         assert_eq!(converted, format!(r"\\?\{long}"));
     }
 
+    /// Covers the case: returns prefixed paths unchanged.
     #[test]
     fn returns_prefixed_paths_unchanged() {
         assert_eq!(verbatim(r"\\?\C:\dir").as_deref(), Some(r"\\?\C:\dir"));
@@ -355,6 +364,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects relative and malformed paths.
     #[test]
     fn rejects_relative_and_malformed_paths() {
         for input in [
@@ -373,6 +383,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects non ascii drive letter.
     #[test]
     fn rejects_non_ascii_drive_letter() {
         let mut input = wide(r"C:\dir");
@@ -380,6 +391,7 @@ mod tests {
         assert_eq!(verbatim_wide(&input), None);
     }
 
+    /// Covers the case: keeps unpaired surrogates.
     #[test]
     fn keeps_unpaired_surrogates() {
         let mut input = wide(r"C:\x");
@@ -388,6 +400,7 @@ mod tests {
         assert_eq!(converted.last(), Some(&0xD800));
     }
 
+    /// Covers the case: strips verbatim prefix.
     #[test]
     fn strips_verbatim_prefix() {
         let strip = |text: &str| String::from_utf16_lossy(&strip_verbatim(&wide(text)));
@@ -397,6 +410,7 @@ mod tests {
         assert_eq!(strip(r"C:\dir"), r"C:\dir");
     }
 
+    /// Covers the case: builds stream paths.
     #[test]
     fn builds_stream_paths() {
         let file = wide(r"\\?\C:\f");
@@ -407,6 +421,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: decodes stream names.
     #[test]
     fn decodes_stream_names() {
         let decode = |text: &str| decode_stream_name(&nul_terminated(text)).unwrap();
@@ -416,6 +431,7 @@ mod tests {
         assert_eq!(decode("plain"), None);
     }
 
+    /// Covers the case: rejects stream names that are not utf16.
     #[test]
     fn rejects_stream_names_that_are_not_utf16() {
         let mut raw = wide(":a");
@@ -424,6 +440,7 @@ mod tests {
         assert!(decode_stream_name(&raw).is_err());
     }
 
+    /// Covers the case: keeps multi byte names and surrogate pairs.
     #[test]
     fn keeps_multi_byte_names_and_surrogate_pairs() {
         assert_eq!(
@@ -440,6 +457,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: terminates and trims wide strings.
     #[test]
     fn terminates_and_trims_wide_strings() {
         let units = nul_terminated("ab");

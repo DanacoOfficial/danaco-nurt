@@ -6,7 +6,7 @@
 // Responsibility:   Cookbook: recipes grouped in categories, one Markdown file per category.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cookbook: recipes grouped in categories, one Markdown file per category.
@@ -95,6 +95,7 @@ pub fn parse_category(id: &str, source: &str) -> Result<Category> {
     })
 }
 
+/// Adds the block to the recipe.
 fn absorb(recipe: &mut Recipe, block: Block) {
     match block {
         Block::Paragraph(content) if recipe.problem.is_empty() => {
@@ -176,6 +177,7 @@ pub fn check_cookbook(categories: &[Category], checker: &dyn ProgramChecker) -> 
     issues
 }
 
+/// Checks the programs of the recipe.
 fn check_recipe(recipe: &Recipe, checker: &dyn ProgramChecker, report: &mut dyn FnMut(String)) {
     if recipe.problem.is_empty() {
         report("the recipe has no problem statement".to_string());
@@ -209,6 +211,7 @@ mod tests {
 
     const FILE: &str = "---\ncategory: search\ntitle: Search\n---\n\n## Count Go files\n\nCount the Go files of a project.\n\n```nurt example\nfind \"/home/user/app\" glob: \"**/*.go\" |> count\n```\n\n```text expected\n3\n```\n\n```bash\nfind /home/user/app -name '*.go' | wc -l\n```\n\n## Second\n\nSecond problem.\n\n```nurt example\nfnid \"/a\"\n```\n";
 
+    /// Covers the case: parses recipes with blocks.
     #[test]
     fn parses_recipes_with_blocks() {
         let category = parse_category("search", FILE).expect("category parses");
@@ -222,11 +225,13 @@ mod tests {
         assert_eq!(first.powershell, None);
     }
 
+    /// Covers the case: category without title is an error.
     #[test]
     fn category_without_title_is_an_error() {
         assert!(parse_category("x", "---\ncategory: x\n---\n").is_err());
     }
 
+    /// Covers the case: check accepts valid recipe and reports invalid one.
     #[test]
     fn check_accepts_valid_recipe_and_reports_invalid_one() {
         let category = parse_category("search", FILE).expect("category parses");
@@ -238,6 +243,7 @@ mod tests {
         assert!(messages.iter().any(|m| m.contains("no expected result")));
     }
 
+    /// Covers the case: check reports duplicate titles.
     #[test]
     fn check_reports_duplicate_titles() {
         let category = parse_category("search", FILE).expect("category parses");
@@ -253,12 +259,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: counts recipes.
     #[test]
     fn counts_recipes() {
         let category = parse_category("search", FILE).expect("category parses");
         assert_eq!(recipe_count(&[category.clone(), category]), 4);
     }
 
+    /// Covers the case: a title may contain a colon and extra paragraphs are ignored.
     #[test]
     fn a_title_may_contain_a_colon_and_extra_paragraphs_are_ignored() {
         let source = "---\ncategory: x\ntitle: Search: advanced\n---\n\n## One\n\nProblem.\n\nMore text.\n\n```nurt example\ncount\n```\n";
@@ -268,11 +276,13 @@ mod tests {
         assert_eq!(category.recipes[0].programs, ["count"]);
     }
 
+    /// Covers the case: a category without front matter is an error.
     #[test]
     fn a_category_without_front_matter_is_an_error() {
         assert!(parse_category("x", "## One\n\nProblem.\n").is_err());
     }
 
+    /// Covers the case: blocks before the first recipe are ignored.
     #[test]
     fn blocks_before_the_first_recipe_are_ignored() {
         let source = "---\ncategory: x\ntitle: X\n---\n\nIntroduction.\n\n```bash\nls\n```\n";
@@ -280,6 +290,7 @@ mod tests {
         assert!(category.recipes.is_empty());
     }
 
+    /// Covers the case: a recipe needs exactly one program and a problem.
     #[test]
     fn a_recipe_needs_exactly_one_program_and_a_problem() {
         let source = "---\ncategory: x\ntitle: X\n---\n\n## Two programs\n\n```nurt example\ncount\n```\n\n```nurt example\ncount\n```\n\n```text expected\n1\n```\n";
@@ -295,6 +306,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: load cookbook reads categories in file order and skips the readme.
     #[test]
     fn load_cookbook_reads_categories_in_file_order_and_skips_the_readme() {
         let dir = tempfile::tempdir().expect("temporary directory");

@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of byte offsets of a document text to lines and columns.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::services::{TextPosition, TextSpan};
@@ -54,11 +54,13 @@ enum Encoding {
     Counted(Vec<usize>),
 }
 
+/// Reports whether the byte continues a UTF-8 sequence.
 const fn is_continuation(byte: u8) -> bool {
     byte & 0xC0 == 0x80
 }
 
 impl Encoding {
+    /// Builds the table of positions for the text.
     fn of(text: &[u8]) -> Self {
         match std::str::from_utf8(text) {
             Ok(valid) if valid.is_ascii() => Self::Ascii,
@@ -174,6 +176,7 @@ impl LineIndex {
     }
 }
 
+/// Converts the value to a 32-bit number, saturating at the maximum.
 fn to_u32(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

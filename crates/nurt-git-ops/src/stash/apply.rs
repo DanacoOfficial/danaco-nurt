@@ -6,7 +6,7 @@
 // Responsibility:   `git.stash action: apply|pop`: merging a stash entry into the working tree.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.stash action: apply|pop`: merging a stash entry into the working
@@ -35,7 +35,7 @@ use nurt_git::repo::index::index_to_tree;
 use super::entries::{self, StashParts, plan_drop};
 use super::{StashAction, StashOutcome, StashRequest};
 use crate::merge::{MergeLabels, MergeOptions, MergeOutcome, merge_trees};
-use crate::reset::execute::{Change, ref_tx, state_write, touched};
+use crate::reset::execute::{Change, created, ref_tx, state_write, touched};
 use crate::reset::ident::Identity;
 use crate::reset::index::{self, StatSources, entry_kind, merged_entry};
 use crate::reset::repo::{commit_tree, error, head, io_error, root_literal, worktree_path};
@@ -51,6 +51,7 @@ const BASE_LABEL: &str = "Stash base";
 /// State file with the tree of a merge that stopped with conflicts.
 const AUTO_MERGE: &str = "AUTO_MERGE";
 
+/// Merges the stash into the work tree.
 fn merge(
     repo: &GitRepo,
     base: ObjectId,
@@ -67,6 +68,7 @@ fn merge(
     merge_trees(repo.gix(), &base, &ours, &theirs, &options)
 }
 
+/// Returns the specification text of the stash entry.
 fn spec_text(position: Option<usize>, id: ObjectId) -> String {
     position.map_or_else(
         || id.to_hex().to_string(),
@@ -136,6 +138,7 @@ fn untracked_files(
     Err(err)
 }
 
+/// Builds the error for the unmerged paths.
 fn refuse_unmerged(repo: &GitRepo) -> nurt_contracts::error::Error {
     error(
         ErrorCode::GitInProgress,
@@ -145,6 +148,7 @@ fn refuse_unmerged(repo: &GitRepo) -> nurt_contracts::error::Error {
     .with_fix(format!("git.status {}", root_literal(repo)))
 }
 
+/// Builds the error for the specification that is not a stash entry.
 fn not_a_stash_entry(repo: &GitRepo, spec: &str) -> nurt_contracts::error::Error {
     error(
         ErrorCode::GitRef,
@@ -264,6 +268,7 @@ pub(crate) fn plan_apply(
             .collect(),
         notable: result.notes.clone(),
         written,
+        added: created(&change.plan),
         removed,
         ..StashOutcome::default()
     };
@@ -283,6 +288,7 @@ pub(crate) fn plan_apply(
 mod tests {
     use super::*;
 
+    /// Covers the case: entries of the list are named by position.
     #[test]
     fn entries_of_the_list_are_named_by_position() {
         let id = ObjectId::null(gix::hash::Kind::Sha1);
@@ -290,6 +296,7 @@ mod tests {
         assert_eq!(spec_text(None, id), id.to_hex().to_string());
     }
 
+    /// Covers the case: new paths of the result stay in the index.
     #[test]
     fn new_paths_of_the_result_stay_in_the_index() {
         let hash = gix::hash::Kind::Sha1;

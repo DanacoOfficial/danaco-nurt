@@ -6,7 +6,7 @@
 // Responsibility:   Property lists in XML, binary and ASCII form.
 // Dependencies:     handle, nurt_contracts, plan, value
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Property lists in XML, binary and ASCII form.
@@ -99,6 +99,7 @@ const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
 /// let ids: Vec<String> = plist::formats().iter().map(|format| format.id().to_string()).collect();
 /// assert_eq!(ids, ["plist"]);
 /// ```
+/// The example shows the use of `formats`.
 #[must_use]
 pub fn formats() -> Vec<Box<dyn DocFormat>> {
     vec![Box::new(PlistFormat)]
@@ -130,6 +131,7 @@ impl PlistKind {
     /// assert_eq!(PlistKind::of(b"<0fa1>"), PlistKind::Ascii);
     /// assert_eq!(PlistKind::of(b"{ a = b; }"), PlistKind::Ascii);
     /// ```
+    /// The example shows the use of `of`.
     #[must_use]
     pub fn of(bytes: &[u8]) -> Self {
         if bytes.starts_with(binary::SIGNATURE_PREFIX) {
@@ -163,6 +165,7 @@ impl PlistKind {
 /// assert_eq!(sniff(b"<?xml version=\"1.0\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"\">"), Some(PlistKind::Xml));
 /// assert_eq!(sniff(b"<project/>"), None);
 /// ```
+/// The example shows the use of `sniff`.
 #[must_use]
 pub fn sniff(content: &[u8]) -> Option<PlistKind> {
     if content.starts_with(binary::SIGNATURE_PREFIX) {
@@ -175,6 +178,7 @@ pub fn sniff(content: &[u8]) -> Option<PlistKind> {
     marked.then_some(PlistKind::Xml)
 }
 
+/// Reports whether the haystack contains the needle.
 fn contains(haystack: &[u8], needle: &[u8]) -> bool {
     haystack
         .windows(needle.len())
@@ -492,6 +496,7 @@ impl PlistDocument {
         }
     }
 
+    /// Applies the operation to the binary document.
     fn apply_binary(&self, root: &mut plist::Value, op: &Op) -> Result<()> {
         match op {
             Op::Replace { node, value } => {
@@ -509,6 +514,7 @@ impl PlistDocument {
         }
     }
 
+    /// Builds the change that turns the binary root into the changed value.
     fn binary_change(&self, root: &plist::Value, changed: &plist::Value) -> Result<PlistChange> {
         if changed == root {
             return Ok(PlistChange::default());
@@ -523,10 +529,12 @@ impl PlistDocument {
         })
     }
 
+    /// Returns the source as text.
     fn text(&self) -> Result<&str> {
         utf8(&self.source)
     }
 
+    /// Builds the item of the node at the key.
     fn item(&self, node: NodeId, key: KeyPath) -> DocItem {
         let doc_node = self.tree.node(node);
         let span = (self.kind != PlistKind::Binary)
@@ -575,6 +583,7 @@ fn with_repeated(tree: &DocTree, nodes: Vec<NodeId>) -> Vec<NodeId> {
     out
 }
 
+/// Builds the change of the text edits.
 fn text_change(edits: Vec<PlistEdit>) -> PlistChange {
     PlistChange {
         edits,
@@ -591,6 +600,7 @@ fn count(change: &PlistChange, operations: usize) -> u64 {
     }
 }
 
+/// Returns the key extended with the segment.
 fn child(path: &KeyPath, segment: KeySegment) -> Result<KeyPath> {
     let mut segments = path.segments().to_vec();
     segments.push(segment);
@@ -602,6 +612,7 @@ fn child(path: &KeyPath, segment: KeySegment) -> Result<KeyPath> {
     })
 }
 
+/// Converts the bytes into text.
 fn utf8(bytes: &[u8]) -> Result<&str> {
     std::str::from_utf8(bytes).map_err(|error| {
         Error::new(
@@ -620,10 +631,12 @@ mod tests {
 
     const XML: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n\t<key>Name</key>\n\t<string>App</string>\n\t<key>Scale</key>\n\t<real>1.5</real>\n\t<key>List</key>\n\t<array>\n\t\t<integer>1</integer>\n\t\t<integer>2</integer>\n\t</array>\n</dict>\n</plist>\n";
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Creates the binary sample for the tests.
     fn binary_sample() -> Vec<u8> {
         let mut dictionary = plist::Dictionary::new();
         dictionary.insert("name".into(), plist::Value::String("app".into()));
@@ -635,6 +648,7 @@ mod tests {
         binary::write(&plist::Value::Dictionary(dictionary)).unwrap()
     }
 
+    /// Covers the case: detects the form of each kind.
     #[test]
     fn detects_the_form_of_each_kind() {
         assert_eq!(PlistKind::of(b"\xEF\xBB\xBF<plist/>"), PlistKind::Xml);
@@ -644,6 +658,7 @@ mod tests {
         assert_eq!(sniff(b"<plist version=\"1.0\">"), Some(PlistKind::Xml));
     }
 
+    /// Covers the case: reads xml values with spans.
     #[test]
     fn reads_xml_values_with_spans() {
         let document = PlistDocument::parse(XML.as_bytes()).unwrap();
@@ -655,6 +670,7 @@ mod tests {
         assert_eq!(error.code().as_str(), "E_KEY_NOT_FOUND");
     }
 
+    /// Covers the case: plans record stored values and targets.
     #[test]
     fn plans_record_stored_values_and_targets() {
         let document = PlistDocument::parse(XML.as_bytes()).unwrap();
@@ -675,6 +691,7 @@ mod tests {
         assert_eq!(unchanged.replacements, 0);
     }
 
+    /// Covers the case: removal plans later nodes first.
     #[test]
     fn removal_plans_later_nodes_first() {
         let document = PlistDocument::parse(XML.as_bytes()).unwrap();
@@ -684,6 +701,7 @@ mod tests {
         assert!(text.contains("<array>\n\t</array>"), "{text}");
     }
 
+    /// Covers the case: removing a repeated key removes every entry.
     #[test]
     fn removing_a_repeated_key_removes_every_entry() {
         let text = b"<plist><dict><key>a</key><integer>1</integer><key>b</key><true/><key>a</key><integer>2</integer></dict></plist>";
@@ -695,6 +713,7 @@ mod tests {
         assert_eq!(changed.read(&key("b")).unwrap()[0].value, Value::Bool(true));
     }
 
+    /// Covers the case: binary changes rewrite the file with a flag.
     #[test]
     fn binary_changes_rewrite_the_file_with_a_flag() {
         let bytes = binary_sample();
@@ -743,6 +762,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ascii documents with a byte order mark keep offsets.
     #[test]
     fn ascii_documents_with_a_byte_order_mark_keep_offsets() {
         let text = b"\xEF\xBB\xBF{ a = 1; }";
@@ -760,6 +780,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects text that is not utf8.
     #[test]
     fn rejects_text_that_is_not_utf8() {
         let error = PlistDocument::parse(b"{ a = \xFF; }").unwrap_err();

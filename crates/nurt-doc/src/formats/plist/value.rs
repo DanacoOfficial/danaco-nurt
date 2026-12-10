@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between property list values and engine values.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between property list values and engine values.
@@ -77,6 +77,7 @@ pub(crate) fn to_value(value: &plist::Value) -> Value {
     }
 }
 
+/// Converts the integer into a value.
 fn integer_value(integer: Integer) -> Value {
     integer
         .as_signed()
@@ -161,6 +162,7 @@ fn integer_over(number: i64, hint: Hint) -> plist::Value {
     }
 }
 
+/// Builds a dictionary from the fields.
 fn dictionary<'a, K>(fields: impl Iterator<Item = (K, &'a Value)>) -> Result<Dictionary, Error>
 where
     K: AsRef<str>,
@@ -172,6 +174,7 @@ where
     Ok(dictionary)
 }
 
+/// Parses the text as a large integer.
 fn big_integer(text: &str) -> Result<Integer, Error> {
     text.parse::<u64>()
         .map(Integer::from)
@@ -186,6 +189,7 @@ fn big_integer(text: &str) -> Result<Integer, Error> {
         })
 }
 
+/// Parses the text as a decimal number.
 fn decimal(text: &str) -> Result<f64, Error> {
     let number = text.parse::<f64>().map_err(|_| {
         Error::new(
@@ -224,6 +228,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: integer over real and uid keeps the node type.
     #[test]
     fn integer_over_real_and_uid_keeps_the_node_type() {
         assert_eq!(
@@ -246,6 +251,7 @@ mod tests {
         assert_eq!(Hint::of(&plist::Value::Boolean(true)), Hint::Other);
     }
 
+    /// Covers the case: values round trip with their types.
     #[test]
     fn values_round_trip_with_their_types() {
         let mut dictionary = Dictionary::new();
@@ -275,6 +281,7 @@ mod tests {
         assert_eq!(from_value(&value, Hint::Other).unwrap(), original);
     }
 
+    /// Covers the case: uid values are integers.
     #[test]
     fn uid_values_are_integers() {
         assert_eq!(to_value(&plist::Value::Uid(Uid::new(9))), Value::Int(9));
@@ -284,6 +291,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects null bad dates and huge integers.
     #[test]
     fn rejects_null_bad_dates_and_huge_integers() {
         assert_eq!(
@@ -325,6 +333,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: named text values are strings.
     #[test]
     fn named_text_values_are_strings() {
         for value in [
@@ -340,6 +349,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: sizes durations and instants have property list types.
     #[test]
     fn sizes_durations_and_instants_have_property_list_types() {
         assert_eq!(
@@ -356,6 +366,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: records become dictionaries in field order.
     #[test]
     fn records_become_dictionaries_in_field_order() {
         let record = Record::new(RecordKind::ALL[0])
@@ -370,6 +381,7 @@ mod tests {
         assert_eq!(dictionary.get("a"), Some(&plist::Value::Boolean(true)));
     }
 
+    /// Covers the case: rejects decimals that are not numbers.
     #[test]
     fn rejects_decimals_that_are_not_numbers() {
         let error = from_value(&Value::Decimal("1,5".into()), Hint::Other).unwrap_err();

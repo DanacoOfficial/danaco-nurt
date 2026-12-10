@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `xml` and its document handle.
 // Dependencies:     nurt_contracts, quick_xml, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `xml` and its document handle.
@@ -83,15 +83,18 @@ const XML_SPACE: [char; 4] = [' ', '\t', '\r', '\n'];
 struct XmlSemantics;
 
 impl FormatSemantics for XmlSemantics {
+    /// Returns the repeated key policy of the format.
     fn repeated(&self) -> Repeated {
         MapSemantics::CONFLICT.repeated()
     }
 
+    /// Returns the canonical form of the value.
     fn canonical(&self, value: Value) -> Value {
         canonical_value(&value)
     }
 }
 
+/// Returns the canonical form of the value for comparison.
 fn canonical_value(value: &Value) -> Value {
     match value {
         Value::Map(fields) => {
@@ -134,6 +137,7 @@ fn canonical_value(value: &Value) -> Value {
     }
 }
 
+/// Returns the canonical form of a group of values, if the value is one.
 fn canonical_group(value: &Value) -> Option<Value> {
     match value {
         Value::List(items) => match items.as_slice() {
@@ -196,6 +200,7 @@ struct LabelCodec;
 const CODEC: LabelCodec = LabelCodec;
 
 impl LabelCodec {
+    /// Returns the encoding of the label.
     fn lookup(label: &str) -> Result<&'static encoding_rs::Encoding> {
         encoding_rs::Encoding::for_label(label.as_bytes()).ok_or_else(|| {
             Error::new(
@@ -216,6 +221,7 @@ impl LabelCodec {
 }
 
 impl TextCodecService for LabelCodec {
+    /// Detects the encoding of the bytes.
     fn detect(&self, bytes: &[u8]) -> TextDetection {
         let encoding = match bytes {
             [0xEF, 0xBB, 0xBF, ..] => labelled("utf-8", true),
@@ -230,6 +236,7 @@ impl TextCodecService for LabelCodec {
         }
     }
 
+    /// Decodes the bytes with the encoding.
     fn decode(&self, bytes: &[u8], encoding: &TextEncoding) -> Result<String> {
         Self::lookup(&encoding.label)?
             .decode_without_bom_handling_and_without_replacement(bytes)
@@ -245,6 +252,7 @@ impl TextCodecService for LabelCodec {
             })
     }
 
+    /// Encodes the text with the encoding.
     fn encode(&self, text: &str, encoding: &TextEncoding) -> Result<Vec<u8>> {
         if let Some(big_endian) = Self::utf16(&encoding.label) {
             return Ok(text
@@ -272,6 +280,7 @@ impl TextCodecService for LabelCodec {
     }
 }
 
+/// Builds the encoding of the label.
 fn labelled(label: &str, bom: bool) -> TextEncoding {
     TextEncoding {
         label: label.to_owned(),
@@ -317,6 +326,7 @@ struct ByteOffsets {
 }
 
 impl ByteOffsets {
+    /// Creates the table of the byte offsets of the text.
     fn new(encoding: &XmlEncoding, text: &str) -> Result<Self> {
         let bom = encoding.encode("", Some(&CODEC))?.len();
         if encoding.label() == "utf-8" {
@@ -341,6 +351,7 @@ impl ByteOffsets {
         })
     }
 
+    /// Returns the byte offset of the character offset.
     fn byte(&self, offset: usize) -> usize {
         match &self.table {
             None => self.bom + offset,
@@ -352,6 +363,7 @@ impl ByteOffsets {
         }
     }
 
+    /// Converts a range of character offsets to a span of bytes.
     fn span(&self, range: &Range<usize>) -> Span {
         Span::new(self.byte(range.start), self.byte(range.end))
     }
@@ -379,10 +391,12 @@ impl ByteOffsets {
 pub struct XmlFormat;
 
 impl DocFormat for XmlFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::XML
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
@@ -418,10 +432,12 @@ impl DocFormat for XmlFormat {
         }
     }
 
+    /// Returns the kind of input that the format reads.
     fn input(&self) -> InputKind {
         InputKind::Bytes
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         Ok(Box::new(XmlHandle::open(content)?))
     }
@@ -497,6 +513,7 @@ enum Slot {
 }
 
 impl Slot {
+    /// Returns the kind of the target.
     const fn of(target: Target) -> Self {
         match target {
             Target::Document => Self::Document,
@@ -584,6 +601,7 @@ impl XmlHandle {
         &self.encoding
     }
 
+    /// Returns the data that a reference parser reads from the document.
     fn reference(&self) -> XmlReference {
         XmlReference {
             entities: self.xml.resolver.0.clone(),
@@ -617,6 +635,7 @@ impl XmlHandle {
         })
     }
 
+    /// Sets the special node at the key.
     fn set_special(&self, key: &KeyPath, value: &Value, create: bool) -> Result<EditReport> {
         let found = self.model.resolve(key, &SEMANTICS)?;
         if found.is_empty() {
@@ -637,6 +656,7 @@ impl XmlHandle {
         Ok(EditReport::default())
     }
 
+    /// Builds the error of a node that the format keeps as written.
     fn special_error(&self, node: ModelId) -> Error {
         kept_as_written(matches!(self.slots.get(&node), Some(Slot::Directive(_))))
     }
@@ -724,6 +744,7 @@ impl XmlHandle {
         Ok((rebuilt.bytes == rewritten).then_some(edits))
     }
 
+    /// Returns the value expected after setting the key.
     fn expected_set(&self, resolution: &Resolution, key: &KeyPath, value: &Value) -> Result<Value> {
         let model = ValueModel { xml: &self.xml };
         let mut document = self.value.clone();
@@ -742,6 +763,7 @@ impl XmlHandle {
         Ok(document)
     }
 
+    /// Returns the value expected after removing the targets.
     fn expected_remove(&self, targets: &[Target]) -> Result<Value> {
         let model = ValueModel { xml: &self.xml };
         let mut document = self.value.clone();
@@ -761,22 +783,27 @@ impl XmlHandle {
 }
 
 impl DocHandle for XmlHandle {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::XML
     }
 
+    /// Returns the text of the document as bytes.
     fn text(&self) -> &[u8] {
         &self.bytes
     }
 
+    /// Returns the tree of the document.
     fn tree(&self) -> &DocTree {
         &self.model
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the report of the edit.
     fn set(&mut self, key: &KeyPath, value: &Value, options: &SetOptions) -> Result<EditReport> {
         let Some(xml_key) = xml_key(key) else {
             return self.set_special(key, value, options.create);
@@ -816,6 +843,7 @@ impl DocHandle for XmlHandle {
         self.commit(&change, targets, expected, report)
     }
 
+    /// Removes the value at the key and returns the report of the edit.
     fn remove(&mut self, key: &KeyPath) -> Result<EditReport> {
         let Some(xml_key) = xml_key(key) else {
             let found = self.model.resolve(key, &SEMANTICS)?;
@@ -858,6 +886,7 @@ impl DocHandle for XmlHandle {
             .collect())
     }
 
+    /// Returns the value of the node.
     fn to_value(&self) -> Result<Value> {
         Ok(self.value.clone())
     }
@@ -904,6 +933,7 @@ fn kept_as_written(directive: bool) -> Error {
     }
 }
 
+/// Builds the error of a value that does not match the structure.
 fn mismatch(message: &str) -> Error {
     constructs::unsupported(DOC_SEMANTIC_MISMATCH, message)
 }
@@ -949,6 +979,7 @@ struct ModelBuilder<'a> {
 }
 
 impl<'a> ModelBuilder<'a> {
+    /// Creates the builder of the tree of the document.
     fn new(xml: &'a XmlTree, offsets: &'a ByteOffsets, bytes: &'a [u8]) -> Self {
         Self {
             xml,
@@ -959,6 +990,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Builds the tree and the table of slots.
     fn build(mut self) -> Result<(DocTree, HashMap<ModelId, Slot>)> {
         let root = self.builder.node(
             None,
@@ -971,6 +1003,7 @@ impl<'a> ModelBuilder<'a> {
         Ok((self.builder.finish(), self.slots))
     }
 
+    /// Adds a member of the document node.
     fn document_member(&mut self, root: ModelId, id: NodeId) -> Result<()> {
         let xml = self.xml;
         let text = xml.text();
@@ -998,17 +1031,20 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Builds the specification of a scalar node.
     fn scalar(&self, range: &Range<usize>, text: &str) -> NodeSpec {
         NodeSpec::new(NodeKind::Scalar, self.offsets.span(range))
             .with_value(Value::Text(text.to_owned()))
     }
 
+    /// Adds the node to the parent and returns its identifier.
     fn add(&mut self, parent: ModelId, spec: NodeSpec, slot: Slot) -> ModelId {
         let id = self.builder.node(Some(parent), spec);
         self.slots.insert(id, slot);
         id
     }
 
+    /// Adds a processing instruction.
     fn instruction(&mut self, parent: ModelId, id: NodeId) {
         let xml = self.xml;
         if let Node::ProcessingInstruction(pi) = xml.node(id) {
@@ -1020,6 +1056,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Adds an element with its attributes and content.
     fn element(&mut self, parent: ModelId, element: NodeId) -> Result<()> {
         let xml = self.xml;
         let Some(el) = xml.element(element) else {
@@ -1078,6 +1115,7 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Adds the content of an element.
     fn content(&mut self, parent: ModelId, element: NodeId, chunks: &[NodeId]) -> Result<()> {
         match chunks {
             [] => Ok(()),
@@ -1095,6 +1133,7 @@ impl<'a> ModelBuilder<'a> {
         }
     }
 
+    /// Adds one chunk of the content of an element.
     fn chunk(
         &mut self,
         parent: ModelId,
@@ -1115,6 +1154,7 @@ impl<'a> ModelBuilder<'a> {
         Ok(())
     }
 
+    /// Adds the attributes of an element.
     fn attributes(&mut self, parent: ModelId, element: NodeId) -> Result<()> {
         let xml = self.xml;
         let Some(el) = xml.element(element) else {
@@ -1152,6 +1192,7 @@ enum Shape<'v> {
     List(&'v [Value]),
 }
 
+/// Classifies the value by its shape.
 fn classify(value: &Value) -> Shape<'_> {
     use serde_json::Value as Json;
     match value {
@@ -1287,6 +1328,7 @@ struct ValueModel<'a> {
 }
 
 impl ValueModel<'_> {
+    /// Sets the value of the target in the document.
     fn set(&self, document: &mut Value, target: Target, value: &Value) -> Result<()> {
         match target {
             Target::Document => Err(mismatch("the document as a whole cannot change")),
@@ -1300,6 +1342,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Removes the target from the document.
     fn remove(&self, document: &mut Value, target: Target) -> Result<()> {
         match target {
             Target::Document => Err(mismatch("the document cannot be removed")),
@@ -1311,6 +1354,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Sets an attribute of the element.
     fn set_attribute(
         &self,
         document: &mut Value,
@@ -1339,6 +1383,7 @@ impl ValueModel<'_> {
         Ok(())
     }
 
+    /// Sets a chunk of the content of the element.
     fn set_chunk(
         &self,
         document: &mut Value,
@@ -1359,6 +1404,7 @@ impl ValueModel<'_> {
         Ok(())
     }
 
+    /// Sets the content of the element from the value.
     fn set_element(&self, document: &mut Value, element: NodeId, value: &Value) -> Result<()> {
         let prefix = split_qname(self.xml.name(element)).0;
         let shape = classify(value);
@@ -1502,6 +1548,7 @@ impl ValueModel<'_> {
         }
     }
 
+    /// Writes a map of fields as the content of the element.
     fn written_map(&self, fields: &Fields, scope: NodeId, prefix: Option<&str>) -> Value {
         let mut content = None;
         let mut members = Fields::new();
@@ -1600,6 +1647,7 @@ struct XmlReference {
 }
 
 impl ReferenceParser for XmlReference {
+    /// Parses the text with a reference parser into values.
     fn parse(&self, text: &[u8]) -> Result<Vec<Value>> {
         let encoding = XmlEncoding::detect(text)?;
         let decoded = encoding.decode(text, Some(&CODEC))?;
@@ -1621,6 +1669,7 @@ struct Frame {
 }
 
 impl Frame {
+    /// Returns the value of the collected content.
     fn value(self) -> Value {
         let mut chunks = self.chunks;
         let content = match chunks.len() {
@@ -1652,11 +1701,13 @@ struct Run {
 }
 
 impl Run {
+    /// Appends literal text to the content.
     fn literal(&mut self, raw: &str) {
         self.substantive |= !trim_xml(raw).is_empty();
         self.text.push_str(&normalize_eol(raw));
     }
 
+    /// Appends the text of a reference to the content.
     fn reference(&mut self, text: &str) {
         self.substantive = true;
         self.text.push_str(text);
@@ -1673,6 +1724,7 @@ struct ReadState {
 }
 
 impl ReadState {
+    /// Adds the member to the current element.
     fn member(&mut self, name: String, value: Value) {
         match self.stack.last_mut() {
             Some(frame) => frame.members.push((name, value)),
@@ -1718,6 +1770,7 @@ fn push_spaced(out: &mut String, text: &str) {
     }));
 }
 
+/// Converts the position to an offset.
 fn to_offset(position: u64) -> usize {
     usize::try_from(position).unwrap_or(usize::MAX)
 }
@@ -1729,6 +1782,7 @@ struct EventReader<'a> {
 }
 
 impl EventReader<'_> {
+    /// Reads the document into a value.
     fn read(&self) -> Result<Value> {
         let source = self.source.strip_prefix('\u{FEFF}').unwrap_or(self.source);
         let base = self.source.len() - source.len();
@@ -1765,6 +1819,7 @@ impl EventReader<'_> {
         Ok(Value::Map(group(state.document)))
     }
 
+    /// Handles one event of the reader.
     fn event(&self, event: &Event<'_>, raw: &str, at: usize, state: &mut ReadState) -> Result<()> {
         match event {
             Event::Text(_) => state.run.literal(raw),
@@ -1836,6 +1891,7 @@ impl EventReader<'_> {
         }
     }
 
+    /// Closes the frame and adds its value to the parent.
     fn close(&self, state: &mut ReadState, frame: Frame, at: usize) -> Result<()> {
         if state.stack.is_empty() {
             if state.roots > 0 {
@@ -1848,6 +1904,7 @@ impl EventReader<'_> {
         Ok(())
     }
 
+    /// Opens a frame for the start tag.
     fn open(&self, tag: &BytesStart<'_>, at: usize) -> Result<Frame> {
         let name: String = tag.name().as_ref().to_owned();
         let mut attributes = Vec::new();
@@ -1930,306 +1987,14 @@ impl EventReader<'_> {
             .ok_or_else(|| self.error(at, &format!("the entity `{name}` is not declared")))
     }
 
+    /// Builds a parse error at the position.
     fn error(&self, at: usize, message: &str) -> Error {
         doc_parse(&DocFormatId::XML, self.source.as_bytes(), Some(at), message)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const CREATE: SetOptions = SetOptions { create: true };
-
-    fn open(text: &str) -> XmlHandle {
-        XmlHandle::open(text.as_bytes().to_vec()).unwrap()
-    }
-
-    fn key(text: &str) -> KeyPath {
-        KeyPath::parse(text).unwrap()
-    }
-
-    fn text(handle: &XmlHandle) -> &str {
-        std::str::from_utf8(handle.text()).unwrap()
-    }
-
-    #[test]
-    fn model_tree_values_match_the_value_of_the_document() {
-        let handle = open(
-            "<?xml version=\"1.0\"?>\n<?style a?>\n<r a=\"1\">\n  <!-- first -->\n  <b>x</b>\n  <b/>\n  <c>t<d/></c>\n  <?pi data?>\n</r>\n",
-        );
-        let tree = handle.tree();
-        let root = tree.roots()[0];
-        assert_eq!(
-            tree.value_of(root, &SEMANTICS, None),
-            handle.to_value().unwrap()
-        );
-        let found = handle.get(&key("r.b[0]")).unwrap();
-        let node = &tree[found[0].node];
-        assert_eq!(node.comment.as_deref(), Some("first"));
-        assert_eq!(node.start.line, 5);
-        assert_eq!(found[0].key, key("r.b[0]"));
-    }
-
-    #[test]
-    fn model_and_xml_keys_select_the_same_nodes() {
-        let handle = open("<a id=\"7\"><b>x<!-- c -->y</b></a>");
-        let model = handle.get(&key("a.+@id")).unwrap();
-        let xml = handle.get(&key("a.@id")).unwrap();
-        assert_eq!(model[0].node, xml[0].node);
-        let chunk = handle.get(&key("a.b.#text[1]")).unwrap();
-        assert_eq!(
-            handle.tree()[chunk[0].node].value,
-            Some(Value::Text("y".into()))
-        );
-        let again = handle.get(&chunk[0].key).unwrap();
-        assert_eq!(again[0].node, chunk[0].node);
-        assert_eq!(handle.tree()[chunk[0].node].name, None);
-    }
-
-    #[test]
-    fn sets_text_attributes_and_creates_elements() {
-        let mut handle = open("<p:a xmlns:p=\"urn:p\">\n  <p:b>1</p:b>\n</p:a>\n");
-        handle
-            .set(&key("p:a.p:b"), &Value::Int(2), &SetOptions::default())
-            .unwrap();
-        let report = handle
-            .set(&key("p:a.c"), &Value::Bool(true), &CREATE)
-            .unwrap();
-        assert_eq!(report.flags, vec![KEYS_CREATED_FLAG.to_owned()]);
-        assert_eq!(report.notable[0].code, Notable::KeysCreated);
-        handle
-            .set(&key("p:a.p:b.@n"), &Value::Text("x\"y".into()), &CREATE)
-            .unwrap();
-        assert_eq!(
-            text(&handle),
-            "<p:a xmlns:p=\"urn:p\">\n  <p:b n=\"x&quot;y\">2</p:b>\n  <p:c>true</p:c>\n</p:a>\n"
-        );
-    }
-
-    #[test]
-    fn removes_one_of_repeated_elements() {
-        let mut handle = open("<deps>\n  <dep>a</dep>\n  <dep>b</dep>\n</deps>\n");
-        let report = handle.remove(&key("deps.dep[0]")).unwrap();
-        assert_eq!(report.replacements, 1);
-        assert_eq!(text(&handle), "<deps>\n  <dep>b</dep>\n</deps>\n");
-        let error = handle.remove(&key("deps")).unwrap_err();
-        assert_eq!(error.found.as_deref(), Some(constructs::XML_DOCUMENT_ROOT));
-    }
-
-    #[test]
-    fn replaces_an_element_by_a_list_and_a_map() {
-        let mut handle = open("<a>\n  <b>1</b>\n  <c id=\"k\" xmlns:q=\"urn:q\">x</c>\n</a>\n");
-        let list = Value::List(vec![Value::Text("1".into()), Value::Text("2".into())]);
-        handle
-            .set(&key("a.b"), &list, &SetOptions::default())
-            .unwrap();
-        let mut fields = Fields::new();
-        fields.insert("@n".into(), Value::Int(1));
-        fields.insert("d".into(), Value::Null);
-        handle
-            .set(&key("a.c"), &Value::Map(fields), &SetOptions::default())
-            .unwrap();
-        assert_eq!(
-            text(&handle),
-            "<a>\n  <b>1</b>\n  <b>2</b>\n  <c xmlns:q=\"urn:q\" n=\"1\">\n    <d/>\n  </c>\n</a>\n"
-        );
-    }
-
-    #[test]
-    fn setting_the_current_value_changes_nothing() {
-        let source = "<?xml version=\"1.0\"?>\n<a x=\"1\"><?pi d?><b> t </b></a>\n";
-        let mut handle = open(source);
-        let whole = handle.to_value().unwrap();
-        assert!(
-            handle
-                .set(&key("a"), &whole, &SetOptions::default())
-                .is_err()
-        );
-        let report = handle
-            .set(&KeyPath::default(), &whole, &SetOptions::default())
-            .unwrap();
-        assert!(report.is_unchanged());
-        let report = handle
-            .set(
-                &key("a.+p_pi"),
-                &Value::Text("d".into()),
-                &SetOptions::default(),
-            )
-            .unwrap();
-        assert!(report.is_unchanged());
-        let report = handle
-            .set(
-                &key("a.b"),
-                &Value::Text("t".into()),
-                &SetOptions::default(),
-            )
-            .unwrap();
-        assert!(report.is_unchanged());
-        assert_eq!(text(&handle), source);
-    }
-
-    #[test]
-    fn instructions_and_declarations_are_kept_as_written() {
-        let mut handle = open("<?xml version=\"1.0\"?>\n<!DOCTYPE a>\n<a><?pi d?></a>");
-        let error = handle
-            .set(
-                &key("a.+p_pi"),
-                &Value::Text("e".into()),
-                &SetOptions::default(),
-            )
-            .unwrap_err();
-        assert_eq!(error.found.as_deref(), Some(XML_PROCESSING_INSTRUCTION));
-        let error = handle.remove(&key("+directive")).unwrap_err();
-        assert_eq!(error.found.as_deref(), Some(XML_DTD_INTERNAL_SUBSET));
-        let error = handle
-            .set(&key("a.+p_new"), &Value::Text("e".into()), &CREATE)
-            .unwrap_err();
-        assert_eq!(error.found.as_deref(), Some(XML_PROCESSING_INSTRUCTION));
-        assert_eq!(
-            handle.remove(&key("a.+p_x")).unwrap_err().code,
-            ErrorCode::KeyNotFound
-        );
-    }
-
-    #[test]
-    fn edits_documents_in_single_byte_and_utf16_encodings() {
-        let latin = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n<a>caf\xE9</a>\n".to_vec();
-        let mut handle = XmlHandle::open(latin).unwrap();
-        let node = handle.get(&key("a")).unwrap()[0].node;
-        let span = handle.tree()[node].span;
-        assert_eq!(&handle.text()[span.start..span.end], b"<a>caf\xE9</a>");
-        handle
-            .set(
-                &key("a"),
-                &Value::Text("th\u{E9} \u{20AC}".into()),
-                &SetOptions::default(),
-            )
-            .unwrap();
-        assert!(handle.text().ends_with(b"<a>th\xE9 &#x20AC;</a>\n"));
-
-        let source = "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a>x</a>";
-        let mut bytes = vec![0xFF, 0xFE];
-        bytes.extend(source.encode_utf16().flat_map(u16::to_le_bytes));
-        let mut handle = XmlHandle::open(bytes).unwrap();
-        handle
-            .set(&key("a"), &Value::Text("y".into()), &SetOptions::default())
-            .unwrap();
-        let decoded: Vec<u16> = handle.text()[2..]
-            .chunks(2)
-            .map(|pair| u16::from_le_bytes([pair[0], pair[1]]))
-            .collect();
-        assert_eq!(
-            String::from_utf16(&decoded).unwrap(),
-            "<?xml version=\"1.0\" encoding=\"UTF-16\"?><a>y</a>"
-        );
-        assert_eq!(handle.encoding().label(), "utf-16le");
-    }
-
-    #[test]
-    fn sniffs_xml_documents() {
-        assert_eq!(
-            XmlFormat.sniff(b"\xEF\xBB\xBF <?xml version='1.0'?>"),
-            Confidence::High
-        );
-        assert_eq!(XmlFormat.sniff(b"<!-- c --><a/>"), Confidence::Medium);
-        assert_eq!(XmlFormat.sniff(b"<svg/>"), Confidence::Medium);
-        assert_eq!(XmlFormat.sniff(b"\xFF\xFE<\x00a\x00"), Confidence::Medium);
-        assert_eq!(XmlFormat.sniff(b"<?xml-stylesheet x?>"), Confidence::Medium);
-        assert_eq!(XmlFormat.sniff(b"{\"a\": 1}"), Confidence::None);
-        assert_eq!(XmlFormat.sniff(b"< a"), Confidence::None);
-        assert_eq!(XmlFormat.input(), InputKind::Bytes);
-        assert!(XmlFormat.extensions().contains(&"csproj"));
-    }
-
-    #[test]
-    fn reference_reader_follows_the_value_model() {
-        let text = "<?xml version=\"1.0\"?><!DOCTYPE r [<!ENTITY e \"E\">]>\r\n<r a=\"x\ty &amp; &#10;\"><b>1</b><b><![CDATA[ 2 ]]></b>t&e;<!-- c -->u<?p q?></r>";
-        let handle = open(text);
-        let values = handle.reference().parse(text.as_bytes()).unwrap();
-        assert_eq!(values, vec![handle.to_value().unwrap()]);
-        let reference = XmlReference::default();
-        for invalid in [
-            "<a><b></a>",
-            "<a/><b/>",
-            "text<a/>",
-            "<a>&undeclared;</a>",
-            "<a>&#0;</a>",
-            "",
-        ] {
-            assert!(reference.parse(invalid.as_bytes()).is_err(), "{invalid}");
-        }
-    }
-
-    #[test]
-    fn rejects_changes_whose_meaning_differs() {
-        let mut handle = open("<a>x<b/>y</a>");
-        let error = handle.remove(&key("a.b")).unwrap_err();
-        assert_eq!(error.found.as_deref(), Some(DOC_SEMANTIC_MISMATCH));
-        assert_eq!(text(&handle), "<a>x<b/>y</a>");
-    }
-
-    fn error_byte(bytes: &[u8]) -> u64 {
-        let error = XmlHandle::open(bytes.to_vec()).unwrap_err();
-        error
-            .data()
-            .location
-            .as_ref()
-            .and_then(|location| location.byte)
-            .unwrap()
-    }
-
-    #[test]
-    fn syntax_issue_counts_bytes_of_the_file_after_a_byte_order_mark() {
-        let plain = b"<a><b></a>".to_vec();
-        let marked = [UTF8_BOM, plain.as_slice()].concat();
-        let issues = XmlFormat.check_syntax(&marked, &DocOptions::default());
-        let expected = error_byte(&plain) + 3;
-        assert_eq!(issues[0].span.bytes, ByteRange::new(expected, expected));
-        let issues = XmlFormat.check_syntax(&plain, &DocOptions::default());
-        let expected = error_byte(&plain);
-        assert_eq!(issues[0].span.bytes, ByteRange::new(expected, expected));
-    }
-
-    #[test]
-    fn syntax_issue_counts_bytes_of_the_file_in_a_single_byte_encoding() {
-        let bytes = b"<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a>\xE9<b></a>".to_vec();
-        let in_text = error_byte(&bytes);
-        let issues = XmlFormat.check_syntax(&bytes, &DocOptions::default());
-        assert_eq!(
-            issues[0].span.bytes,
-            ByteRange::new(in_text - 1, in_text - 1)
-        );
-    }
-
-    #[test]
-    fn syntax_issue_of_a_decoding_error_keeps_the_offset_of_the_file() {
-        let issues = XmlFormat.check_syntax(b"<a>\xFF</a>", &DocOptions::default());
-        assert_eq!(issues[0].span.bytes, ByteRange::new(3, 3));
-    }
-
-    #[test]
-    fn codec_detects_byte_order_marks_and_line_endings() {
-        let detection = CODEC.detect(b"\xFF\xFEa\x00");
-        assert_eq!(
-            detection.encoding.map(|e| e.label),
-            Some("utf-16le".to_owned())
-        );
-        assert_eq!(line_ending(b"a\r\nb\r\n"), LineEnding::CrLf);
-        assert_eq!(line_ending(b"a\nb\r"), LineEnding::Mixed);
-        assert_eq!(line_ending(b"a"), LineEnding::None);
-        assert!(
-            CODEC
-                .encode("\u{20AC}", &labelled("iso-8859-2", false))
-                .is_err()
-        );
-        assert!(
-            CODEC
-                .decode(b"a", &labelled("no-such-label", false))
-                .is_err()
-        );
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

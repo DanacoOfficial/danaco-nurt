@@ -6,7 +6,7 @@
 // Responsibility:   Errors raised while a PowerShell script runs.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors raised while a PowerShell script runs.
@@ -324,6 +324,7 @@ impl RuntimeError {
 }
 
 impl fmt::Display for RuntimeError {
+    /// Writes the message of the error and its cause to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)?;
         if let Some(code) = self.nurt_code {
@@ -339,6 +340,7 @@ impl std::error::Error for RuntimeError {}
 mod tests {
     use super::{E_DOTNET_UNAVAILABLE, ErrorCategory, RuntimeError};
 
+    /// Covers the case: identifier defaults to the short type name.
     #[test]
     fn identifier_defaults_to_the_short_type_name() {
         let error = RuntimeError::new("System.IO.FileNotFoundException", "missing");
@@ -346,6 +348,7 @@ mod tests {
         assert_eq!(error.category, ErrorCategory::NotSpecified);
     }
 
+    /// Covers the case: unavailable type names the type and the code.
     #[test]
     fn unavailable_type_names_the_type_and_the_code() {
         let error = RuntimeError::dotnet_unavailable("System.Windows.Forms.Form");

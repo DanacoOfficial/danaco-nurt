@@ -6,7 +6,7 @@
 # Responsibility:   Paths of the website that Git does not track: installed packages, build outputs, the downloads and the published repository files made by the build and the cache of the build.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 node_modules/

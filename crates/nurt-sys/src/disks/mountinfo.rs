@@ -6,7 +6,7 @@
 // Responsibility:   Parser of `/proc/<pid>/mountinfo` (`proc_pid_mountinfo(5)`).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser of `/proc/<pid>/mountinfo` (`proc_pid_mountinfo(5)`).
@@ -55,10 +55,12 @@ pub(crate) fn unescape(field: &str) -> String {
     String::from_utf8_lossy(&decoded).into_owned()
 }
 
+/// Returns the mount options of the field.
 fn options(field: &str) -> Vec<String> {
     field.split(',').map(unescape).collect()
 }
 
+/// Parses a line of the mount table.
 fn parse_line(line: &str) -> Option<Mount> {
     let fields: Vec<&str> = line.split(' ').collect();
     let separator = fields.iter().position(|field| *field == "-")?;

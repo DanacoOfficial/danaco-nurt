@@ -7,7 +7,7 @@
 // Responsibility:   Source file bindings/node/bin/nurt.js.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 "use strict";
@@ -20,6 +20,7 @@ const { locateExecutable } = require("../dist/locate.js");
 
 const TERMINATING_SIGNALS = ["SIGHUP", "SIGTERM"];
 
+// Starts the executable with the arguments of the command line.
 function main() {
   let executable;
   try {

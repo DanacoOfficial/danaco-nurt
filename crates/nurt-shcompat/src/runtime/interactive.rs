@@ -6,7 +6,7 @@
 // Responsibility:   The interactive shell: prompts, line editing, history, completion and job notices.
 // Dependencies:     builtins, completion, history, jobs, prompt, reedline, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive shell: prompts, line editing, history, completion and job
@@ -72,6 +72,7 @@ impl Completer for Suggestions {
         unsafe_code,
         reason = "the completion runs shell code while the editor holds the shell"
     )]
+    /// Completes the line at the position.
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
         let pointer = self.shell.load(Ordering::Acquire);
         if pointer.is_null() {
@@ -102,22 +103,27 @@ struct ShellPrompt {
 }
 
 impl Prompt for ShellPrompt {
+    /// Returns the left part of the prompt.
     fn render_prompt_left(&self) -> Cow<'_, str> {
         Cow::Borrowed(&self.text)
     }
 
+    /// Returns the right part of the prompt, which is empty.
     fn render_prompt_right(&self) -> Cow<'_, str> {
         Cow::Borrowed("")
     }
 
+    /// Returns the indicator of the prompt, which is empty.
     fn render_prompt_indicator(&self, _edit_mode: PromptEditMode) -> Cow<'_, str> {
         Cow::Borrowed("")
     }
 
+    /// Returns the multiline indicator of the prompt, which is empty.
     fn render_prompt_multiline_indicator(&self) -> Cow<'_, str> {
         Cow::Borrowed("")
     }
 
+    /// Returns the indicator of the history search of the prompt.
     fn render_prompt_history_search_indicator(
         &self,
         _history_search: PromptHistorySearch,
@@ -144,6 +150,7 @@ enum Reader {
     Plain,
 }
 
+/// Prepares the terminal and the signals of the interactive shell.
 fn setup_terminal(shell: &mut Shell) {
     for signal in IGNORED_SIGNALS {
         sys::set_signal(signal, Disposition::Ignore).ok();
@@ -166,6 +173,7 @@ fn setup_terminal(shell: &mut Shell) {
     shell.state.options.monitor = true;
 }
 
+/// Builds the line editor of the shell.
 fn build_editor(shell: &Shell, handle: ShellHandle) -> Reedline {
     let editor = Reedline::create()
         .with_completer(Box::new(Suggestions { shell: handle }))
@@ -259,6 +267,7 @@ fn run_bound_command(shell: &mut Shell, editor: &mut Reedline, host: &str) {
     }
 }
 
+/// Expands the prompt variable.
 fn expand_prompt(shell: &mut Shell, variable: &str, default: &str) -> String {
     let raw = shell
         .state
@@ -275,6 +284,7 @@ fn expand_prompt(shell: &mut Shell, variable: &str, default: &str) -> String {
     }
 }
 
+/// Returns whether the text forms a complete command.
 fn is_complete(shell: &Shell, text: &str) -> bool {
     let backslashes = text.chars().rev().take_while(|c| *c == '\\').count();
     if backslashes % 2 == 1 {
@@ -320,6 +330,7 @@ fn read_plain_line(prompt_text: &str, echo: bool) -> Option<String> {
     Some(String::from_utf8_lossy(&bytes).into_owned())
 }
 
+/// Reads one line of the input.
 fn read_one(reader: &mut Reader, shell: &mut Shell, prompt_text: &str) -> Input {
     match reader {
         Reader::Editor(handle) => {
@@ -399,6 +410,7 @@ fn prepare_line(shell: &mut Shell, line: &str, continuation: bool) -> Option<Str
     if print_only { None } else { Some(text) }
 }
 
+/// Reads the logical line that may span several physical lines.
 fn read_logical_line(shell: &mut Shell, reader: &mut Reader) -> Input {
     shell.state.history_number = shell.history.next_number();
     let first = expand_prompt(shell, "PS1", "");

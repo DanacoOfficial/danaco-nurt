@@ -6,7 +6,7 @@
 // Responsibility:   C callbacks of the engine: interruption, promise tracking and module loading.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::scope, crate::quickjs::state
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! C callbacks that connect the engine to the hooks of the facade.
@@ -28,6 +28,7 @@ use crate::{
     ErrorSpec, ImportAttributes, ModuleSource, PromiseEvent, RejectionEvent, Scope, Thrown,
 };
 
+/// Tells the engine whether execution must be interrupted.
 pub(crate) unsafe extern "C" fn interrupt_callback(
     _ctx: *mut JSContext,
     opaque: *mut c_void,
@@ -51,6 +52,7 @@ pub(crate) unsafe extern "C" fn interrupt_callback(
     c_int::from(stop)
 }
 
+/// Reports a promise rejection that nothing handled to the host.
 pub(crate) unsafe extern "C" fn rejection_callback(
     ctx: *mut JSContext,
     promise: JSValue,
@@ -77,6 +79,7 @@ pub(crate) unsafe extern "C" fn rejection_callback(
     }
 }
 
+/// Reports a promise lifecycle event to the host.
 pub(crate) unsafe extern "C" fn promise_hook_callback(
     ctx: *mut JSContext,
     kind: JSPromiseHookType,
@@ -158,6 +161,7 @@ unsafe extern "C" fn placeholder_init(_ctx: *mut JSContext, _module: *mut JSModu
     0
 }
 
+/// Raises an error because the host is not available.
 fn raise_missing_host(scope: &QjsScope, name: &str) {
     scope.raise(Thrown::Error(
         ErrorSpec::error(format!(
@@ -167,6 +171,7 @@ fn raise_missing_host(scope: &QjsScope, name: &str) {
     ));
 }
 
+/// Normalises the name of a module for the engine through the host.
 pub(crate) unsafe extern "C" fn normalize_callback(
     ctx: *mut JSContext,
     base: *const c_char,
@@ -222,6 +227,7 @@ pub(crate) unsafe extern "C" fn normalize_callback(
     }
 }
 
+/// Loads the module for the engine through the host.
 pub(crate) unsafe extern "C" fn loader_callback(
     ctx: *mut JSContext,
     name: *const c_char,

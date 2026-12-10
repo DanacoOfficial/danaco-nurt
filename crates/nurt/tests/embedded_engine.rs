@@ -6,7 +6,7 @@
 // Responsibility:   The embedded engine, opened over a state directory in a temporary directory.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The embedded engine, opened over a state directory in a temporary
@@ -84,7 +84,7 @@ fn configuration_overrides_reach_the_engine() {
     let engine = Embedded::builder()
         .isolated_configuration()
         .without_state_dir()
-        .config(json!({"journal": {"max_ops": 50}}))
+        .config(json!({"nurt-log": {"max_ops": 50}}))
         .open()
         .unwrap();
     assert!(engine.info().is_ok());
@@ -95,7 +95,7 @@ fn invalid_configuration_value_is_an_argument_error() {
     let error = Embedded::builder()
         .isolated_configuration()
         .without_state_dir()
-        .config(json!({"journal": {"max_ops": 0}}))
+        .config(json!({"nurt-log": {"max_ops": 0}}))
         .open()
         .unwrap_err();
     assert_eq!(error.kind(), ErrorKind::InvalidArgument);

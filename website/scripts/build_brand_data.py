@@ -7,7 +7,7 @@
 # Responsibility:   Writes the path data of the mark and the lockups into a TypeScript module that the site draws as inline SVG.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Write the path data of the mark and the lockups into a TypeScript module.
 
@@ -40,6 +40,7 @@ ROLE_BY_COLOUR = {"#DDE1E6": "silver", "#C9A15A": "gold", "#C9CED5": "company", 
 
 
 def read_paths(path: Path) -> tuple[str, dict[str, str]]:
+    """Reads the view box and the paths of the vector file."""
     text = path.read_text(encoding="utf-8")
     view_box = re.search(r'<svg[^>]*viewBox="([^"]+)"', text)
     if view_box is None:
@@ -51,6 +52,7 @@ def read_paths(path: Path) -> tuple[str, dict[str, str]]:
 
 
 def main(argv: list[str]) -> int:
+    """Builds the brand data from the files of the command line."""
     if len(argv) != 3:
         print(__doc__)
         return 2

@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.tag`.
 // Dependencies:     bstr, nurt_contracts, nurt_git_transport
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.tag`.
@@ -15,7 +15,7 @@ use std::sync::Arc;
 
 use bstr::ByteSlice;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::GitEffectState;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -59,10 +59,12 @@ enum Request {
     Delete(String),
 }
 
+/// Builds the error that reports conflicting arguments.
 fn conflict(message: &str) -> Error {
     Error::new(ErrorCode::Arg, message).with_problem("param_conflict")
 }
 
+/// Builds the error that reports a missing tag name for the action.
 fn missing_name(action: &str) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -134,6 +136,7 @@ struct Planned {
 }
 
 impl StageImpl for GitTagCommand {
+    /// Returns the descriptor of the tag stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -142,16 +145,19 @@ impl StageImpl for GitTagCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitTagCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -174,6 +180,7 @@ impl ReadStage for GitTagCommand {
 }
 
 impl EffectStage for GitTagCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -242,6 +249,7 @@ impl EffectStage for GitTagCommand {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

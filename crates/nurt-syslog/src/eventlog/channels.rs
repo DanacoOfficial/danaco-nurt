@@ -6,7 +6,7 @@
 // Responsibility:   Channels of the Windows event log.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Channels of the Windows event log.
@@ -37,6 +37,7 @@ pub const MAX_CANDIDATES: usize = 8;
 /// assert_eq!(nearest("Sytem", &available)[0], "System");
 /// assert_eq!(nearest("sysmon", &available)[0], "Microsoft-Windows-Sysmon/Operational");
 /// ```
+/// The example shows the use of `nearest`.
 #[must_use]
 pub fn nearest(name: &str, available: &[String]) -> Vec<String> {
     let wanted_text = name.to_lowercase();

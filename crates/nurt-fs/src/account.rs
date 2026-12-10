@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs::account
-// Responsibility:   File system of a process that runs with elevated rights and keeps the journal of an ordinary account (Unix systems).
+// Responsibility:   File system of a process that runs with elevated rights and keeps the log of an ordinary account (Unix systems).
 // Dependencies:     account_secure, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! File system of a process that runs with elevated rights and keeps the
-//! journal of an ordinary account (Unix systems).
+//! log of an ordinary account (Unix systems).
 //!
 //! The elevated process changes targets with the rights of the administrator
-//! and writes the journal of the account that asked for the change. The
-//! journal belongs to the account: every file and directory below it must be
+//! and writes the log of the account that asked for the change. The
+//! log belongs to the account: every file and directory below it must be
 //! created with the user and the group of the account, and the elevated
 //! process must not follow a link that the account placed there with more
 //! rights than the account has. Windows needs none of this: the backend `self`
@@ -23,7 +23,7 @@
 //! [`AccountFs`] works in one of two modes.
 //!
 //! - **File system identity** (Linux, the default there). A call that concerns
-//!   a path of the account (the directories of the journal `.nurt`,
+//!   a path of the account (the directories of the log `.nurt`,
 //!   `.nurt.trash`, `nurt.log` and `nurt.trash`, and the
 //!   state directory of the account) runs with the file system user and group
 //!   (`fsuid`, `fsgid`) of the calling thread set to the account, so the
@@ -41,14 +41,14 @@
 //!   (`openat` with `O_NOFOLLOW`), examined (`fstatat` with
 //!   `AT_SYMLINK_NOFOLLOW`), listed, renamed (`renameat`), linked (`linkat`) or
 //!   removed (`unlinkat`) relative to the descriptor of its checked directory,
-//!   so a directory of the journal that the account swaps for a link after the
+//!   so a directory of the log that the account swaps for a link after the
 //!   check cannot redirect the call. A call that has no form of this kind
 //!   (`replace_with_backup`, `clone_file` between two paths of the account,
 //!   the alternate streams, a change of the metadata of a link or a special
 //!   file) is refused with [`FsErrorKind::Unsupported`] on a path of the
-//!   account; the call never falls back to a path. The journal copes with
+//!   account; the call never falls back to a path. The log copes with
 //!   every refusal: it copies the bytes when a clone is refused, and no
-//!   volume of Unix reports `replace_with_backup`, so the journal never asks
+//!   volume of Unix reports `replace_with_backup`, so the log never asks
 //!   for it. `set_meta` and `restore_meta` of a file or a directory run on the
 //!   descriptor of the entry (`fchown`, `fchmod`, `futimens`, `fsetxattr`),
 //!   and `create_node` makes the node with `mknodat` relative to the
@@ -57,12 +57,12 @@
 //!   The extended metadata of an entry carries its extended attributes and the
 //!   target of a link; flags and ACL are not read.
 //!
-//! In both modes a copy from a target into the journal reads the target with
+//! In both modes a copy from a target into the log reads the target with
 //! the rights of the process and writes the copy as the account, block by
-//! block. Operations that would leave a file of the target in the journal under
+//! block. Operations that would leave a file of the target in the log under
 //! its old owner (hard link, clone) are not offered. A rename between a path
 //! of the account and any other path ends with the error of a rename across
-//! devices, as it would between two volumes, so that the journal copies the
+//! devices, as it would between two volumes, so that the log copies the
 //! content instead of moving it.
 
 use std::ffi::OsStr;
@@ -106,6 +106,7 @@ struct FsIdentity {
 
 #[cfg(target_os = "linux")]
 impl FsIdentity {
+    /// Switches the file system identity of the thread to the user and the group and returns the guard.
     fn enter(uid: u32, gid: u32) -> Self {
         // SAFETY: `setfsgid` and `setfsuid` take plain numbers, have no
         // memory effects and return the previous value.
@@ -123,6 +124,7 @@ impl FsIdentity {
 
 #[cfg(target_os = "linux")]
 impl Drop for FsIdentity {
+    /// Restores the previous file system identity when the guard is dropped.
     fn drop(&mut self) {
         if let Some((uid, gid)) = self.previous.take() {
             // SAFETY: plain numbers, no memory effects.
@@ -142,6 +144,7 @@ pub fn as_account<T>(identity: &AccountIdentity, f: impl FnOnce() -> T) -> T {
 }
 
 impl AccountIdentity {
+    /// Returns the owner that the account describes.
     fn owner(&self) -> Owner<'_> {
         Owner {
             uid: self.uid,
@@ -188,14 +191,14 @@ pub fn hand_over_state(identity: &AccountIdentity) -> std::io::Result<u64> {
     account_secure::hand_over_tree(&owner, &state)
 }
 
-/// Whether `path` lies in the state directory of the account or in a journal
+/// Whether `path` lies in the state directory of the account or in a log
 /// directory.
 fn is_account_path(identity: &AccountIdentity, path: &AbsPath) -> bool {
     path.starts_with(&identity.state_dir)
         || path
             .as_path()
             .components()
-            .any(|part| account_secure::is_journal_name(part.as_os_str()))
+            .any(|part| account_secure::is_trash_name(part.as_os_str()))
 }
 
 /// Whether `info` describes a directory that only the administrator can
@@ -206,18 +209,18 @@ fn kept_by_administrator(info: &std::fs::Metadata) -> bool {
     info.is_dir() && info.uid() == 0 && info.mode() & 0o022 == 0
 }
 
-/// Whether the elevated process may create the journal directory of the
+/// Whether the elevated process may create the log directory of the
 /// account in `dir`: the mount point of a volume, a directory of the
 /// administrator and not a link.
 ///
 /// The mount point of a system volume is such a directory. The account
-/// cannot create its journal there, so a change that the account asked the
+/// cannot create its log there, so a change that the account asked the
 /// administrator to make on that volume would otherwise leave no entry to
 /// undo. A directory that other users can write (`/tmp`) is not accepted,
 /// because its entries can be swapped by them, and a directory below the
-/// mount point (`/etc`) is not accepted, because a journal directory there
+/// mount point (`/etc`) is not accepted, because a log directory there
 /// would be a foreign entry of a system directory. A volume whose mount
-/// point holds the journal of another account keeps the content of its
+/// point holds the log of another account keeps the content of its
 /// targets through the cascade of preservation instead.
 fn administrator_dir(dir: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
@@ -241,7 +244,7 @@ enum Mode {
     Descriptors,
 }
 
-/// The file system of the elevated process with the journal of an account.
+/// The file system of the elevated process with the log of an account.
 pub struct AccountFs {
     inner: Arc<dyn FsWrite>,
     identity: AccountIdentity,
@@ -249,6 +252,7 @@ pub struct AccountFs {
 }
 
 impl std::fmt::Debug for AccountFs {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("AccountFs")
             .field("identity", &self.identity)
@@ -263,6 +267,7 @@ static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 /// Longest hint of a temporary name, in bytes.
 const TEMP_HINT_MAX: usize = 200;
 
+/// Builds the name of a temporary file from the hint.
 fn temp_name(hint: &str) -> String {
     let mut keep = hint.len().min(TEMP_HINT_MAX);
     while !hint.is_char_boundary(keep) {
@@ -303,6 +308,7 @@ impl AccountFs {
         self
     }
 
+    /// Returns whether the path belongs to the account.
     fn mine(&self, path: &AbsPath) -> bool {
         is_account_path(&self.identity, path)
     }
@@ -310,7 +316,7 @@ impl AccountFs {
     /// Whether `path` is handled through descriptors.
     /// Wraps the handle of a file of the account so that metadata applied to
     /// it never gives the file to another user. A copy of a file of the
-    /// administrator that lands in the journal keeps its permission bits, times
+    /// administrator that lands in the log keeps its permission bits, times
     /// and attributes, but belongs to the account: the account reads the copy
     /// when it undoes the change, and nobody else can.
     fn kept_by_account(
@@ -333,10 +339,12 @@ impl AccountFs {
         }
     }
 
+    /// Returns whether the path is accessed through descriptors.
     fn secure(&self, path: &AbsPath) -> bool {
         self.mode == Mode::Descriptors && self.mine(path)
     }
 
+    /// Returns the owner of the identity.
     fn owner(&self) -> Owner<'_> {
         Owner {
             uid: self.identity.uid,
@@ -357,27 +365,27 @@ impl AccountFs {
         Ok((self.secure_dir(op, parent)?, name.to_owned()))
     }
 
-    /// Whether `path` is the journal directory of the account directly below
+    /// Whether `path` is the log directory of the account directly below
     /// a directory of the administrator that is not a path of the account.
-    fn journal_below_administrator(&self, path: &AbsPath) -> bool {
+    fn log_below_administrator(&self, path: &AbsPath) -> bool {
         let Ok((parent, name)) = account_secure::split(path.as_path()) else {
             return false;
         };
-        account_secure::is_journal_name(name)
+        account_secure::is_trash_name(name)
             && !parent
                 .components()
-                .any(|part| account_secure::is_journal_name(part.as_os_str()))
+                .any(|part| account_secure::is_trash_name(part.as_os_str()))
             && !parent.starts_with(self.identity.state_dir.as_path())
             && administrator_dir(parent)
     }
 
-    /// Creates the journal directory `path` in a directory of the
+    /// Creates the log directory `path` in a directory of the
     /// administrator with the rights of the process and gives it to the
     /// account before anything is written in it.
     ///
     /// The directory of `path` is opened first and examined through its
     /// descriptor, so the check and the creation concern the same directory.
-    fn create_journal_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
+    fn create_trash_root(&self, path: &AbsPath, mode: u32) -> FsResult<()> {
         let failed = |error: std::io::Error| io_error(&error, "create_dir", path.as_path());
         let (parent, name) = account_secure::split(path.as_path()).map_err(failed)?;
         let dir = account_secure::open_dir(&self.owner(), parent).map_err(failed)?;
@@ -417,6 +425,7 @@ impl AccountFs {
         }))
     }
 
+    /// Builds the error that reports an unsupported operation on the path.
     fn unsupported(op: &str, path: &AbsPath) -> FsError {
         FsError::new(FsErrorKind::Unsupported, op, Some(path.as_path()))
     }
@@ -467,6 +476,7 @@ impl AccountFs {
         }
     }
 
+    /// Returns the extended metadata of the path through descriptors.
     fn secure_extended_metadata(&self, op: &str, path: &AbsPath) -> FsResult<ExtendedMeta> {
         let (dir, name) = self.parent_of(op, path)?;
         let basic = entry_meta(&dir, &name, op, path.as_path())?;
@@ -521,6 +531,7 @@ impl AccountFs {
             .map_err(|error| rename_error(&error, op, from, to))
     }
 
+    /// Locks the path through descriptors with the timeout.
     fn secure_lock(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         const OP: &str = "lock_exclusive";
         let (dir, name) = self.parent_of(OP, path)?;
@@ -573,6 +584,7 @@ impl AccountFs {
         Ok(total)
     }
 
+    /// Writes the content of the path to the handle as the account.
     fn write_as_account(
         &self,
         path: &AbsPath,
@@ -590,6 +602,7 @@ impl AccountFs {
         }
     }
 
+    /// Synchronizes the handle of the path as the account.
     #[cfg_attr(not(target_os = "linux"), allow(unused_variables))]
     fn sync_as_account(&self, path: &AbsPath, to: &mut dyn WriteHandle) -> FsResult<()> {
         match self.mode {
@@ -690,18 +703,21 @@ struct FdReader {
 }
 
 impl Read for FdReader {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         self.file.read(buf)
     }
 }
 
 impl Seek for FdReader {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl ReadHandle for FdReader {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         fd_meta(self.file.as_fd(), "meta", self.path.as_path())
     }
@@ -714,6 +730,7 @@ struct FdLock {
 }
 
 impl FileLock for FdLock {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
@@ -728,34 +745,41 @@ struct AccountHandle {
 }
 
 impl Write for AccountHandle {
+    /// Writes the buffer to the inner handle.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.inner.write(buf)
     }
 
+    /// Flushes the inner handle.
     fn flush(&mut self) -> std::io::Result<()> {
         self.inner.flush()
     }
 }
 
 impl Seek for AccountHandle {
+    /// Moves the position of the inner handle.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.inner.seek(pos)
     }
 }
 
 impl WriteHandle for AccountHandle {
+    /// Returns the path of the inner handle.
     fn path(&self) -> &AbsPath {
         self.inner.path()
     }
 
+    /// Synchronizes the inner handle with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         self.inner.sync(durability)
     }
 
+    /// Sets the length of the inner handle.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.inner.set_length(length)
     }
 
+    /// Applies the extended metadata to the inner handle.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let mut owned = meta.clone();
         owned.basic.uid = Some(self.uid);
@@ -771,26 +795,31 @@ struct FdWriter {
 }
 
 impl Write for FdWriter {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> std::io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for FdWriter {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> std::io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl WriteHandle for FdWriter {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the file with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         let result = match durability {
             Durability::Data => self.file.sync_data(),
@@ -799,6 +828,7 @@ impl WriteHandle for FdWriter {
         result.map_err(|error| io_error(&error, "sync", self.path.as_path()))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         self.file
             .set_len(length)
@@ -815,6 +845,7 @@ impl WriteHandle for FdWriter {
 }
 
 impl Fs for AccountFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         if self.secure(path) {
             return self.secure_metadata("metadata", path);
@@ -822,6 +853,7 @@ impl Fs for AccountFs {
         self.at("metadata", path, || self.inner.metadata(path, follow))
     }
 
+    /// Returns the special node at the path when it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         if self.secure(path) {
             return match self.secure_metadata("special_node", path)?.kind {
@@ -832,6 +864,7 @@ impl Fs for AccountFs {
         self.at("special_node", path, || self.inner.special_node(path))
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         if self.secure(path) {
             return self.secure_extended_metadata("extended_metadata", path);
@@ -841,6 +874,7 @@ impl Fs for AccountFs {
         })
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         if self.secure(path) {
             return self.secure_open_read("open_read", path);
@@ -848,12 +882,14 @@ impl Fs for AccountFs {
         self.at("open_read", path, || self.inner.open_read(path))
     }
 
+    /// Opens the stream of the file for reading.
     fn open_stream_read(&self, path: &AbsPath, stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         self.at("open_stream_read", path, || {
             self.inner.open_stream_read(path, stream)
         })
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -876,6 +912,7 @@ impl Fs for AccountFs {
         self.at("read_dir", path, || self.inner.read_dir(path))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("read_link", path)?;
@@ -890,6 +927,7 @@ impl Fs for AccountFs {
         self.at("read_link", path, || self.inner.read_link(path))
     }
 
+    /// Returns the real path of the path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         if self.secure(path) {
             return match self.secure_metadata("real_path", path)?.kind {
@@ -904,6 +942,7 @@ impl Fs for AccountFs {
         self.at("real_path", path, || self.inner.real_path(path))
     }
 
+    /// Returns the content hash of the file at the path.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         if self.secure(path) {
             let mut handle = self.secure_open_read("content_hash", path)?;
@@ -922,26 +961,30 @@ impl Fs for AccountFs {
         self.at("content_hash", path, || self.inner.content_hash(path))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         self.inner.volume(path)
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         self.inner.space(volume)
     }
 
+    /// Returns the key of the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         self.inner.path_key(path)
     }
 
+    /// Returns the holders of the path.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         self.inner.holders(path)
     }
 
-    /// The journal is created by the account, so the directory must be
+    /// The log is created by the account, so the directory must be
     /// writable for the account, not for the administrator. A directory of
     /// the administrator outside the paths of the account is also reported
-    /// as writable: the elevated process creates the journal directory there
+    /// as writable: the elevated process creates the log directory there
     /// and gives it to the account (see [`FsWrite::create_dir`] of this type).
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         match self.mode {
@@ -964,9 +1007,9 @@ impl Fs for AccountFs {
         }
     }
 
-    /// The journal and the state directory belong to the account, not to the
+    /// The log and the state directory belong to the account, not to the
     /// administrator that runs the process.
-    fn journal_owner(&self) -> Option<u32> {
+    fn log_owner(&self) -> Option<u32> {
         Some(self.identity.uid)
     }
 }
@@ -1001,10 +1044,11 @@ fn os_error(code: i32, op: &str, path: &Path) -> FsError {
     crate::linux::errno_error(code, crate::linux::ErrnoContext::Plain, op, Some(path))
 }
 
-/// Block size of a copy from a target into the journal.
+/// Block size of a copy from a target into the log.
 const COPY_BLOCK: usize = 256 * 1024;
 
 impl FsWrite for AccountFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         scope: &TxScope,
@@ -1029,6 +1073,7 @@ impl FsWrite for AccountFs {
         .map(|handle| self.kept_by_account(dir, handle))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         if self.secure(path) {
             return self.create_secure("create_new", path);
@@ -1037,6 +1082,7 @@ impl FsWrite for AccountFs {
             .map(|handle| self.kept_by_account(path, handle))
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("open_in_place", path)?;
@@ -1053,6 +1099,7 @@ impl FsWrite for AccountFs {
         .map(|handle| self.kept_by_account(path, handle))
     }
 
+    /// Opens the stream of the file for writing.
     fn open_stream_write(
         &self,
         scope: &TxScope,
@@ -1064,6 +1111,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         scope: &TxScope,
@@ -1091,6 +1139,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         if self.secure(a) && self.secure(b) {
             return self.secure_rename("exchange", a, b, RenameHow::Exchange);
@@ -1104,6 +1153,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         scope: &TxScope,
@@ -1130,6 +1180,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         if self.secure(existing) && self.secure(new) {
             let (from_dir, from_name) = self.parent_of("hard_link", existing)?;
@@ -1148,6 +1199,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Clones the file.
     fn clone_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         match (self.mine(src), self.mine(dst)) {
             (true, true) if self.mode == Mode::Descriptors => {
@@ -1161,6 +1213,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Copies the file and returns the number of copied bytes.
     fn copy_file(&self, scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         match (self.mine(src), self.mine(dst)) {
             (true, true) if self.mode != Mode::Descriptors => self.at("copy_file", src, || {
@@ -1171,6 +1224,7 @@ impl FsWrite for AccountFs {
         }
     }
 
+    /// Removes the file.
     fn remove_file(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("remove_file", path)?;
@@ -1180,6 +1234,7 @@ impl FsWrite for AccountFs {
         self.at("remove_file", path, || self.inner.remove_file(scope, path))
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("remove_dir", path)?;
@@ -1189,6 +1244,7 @@ impl FsWrite for AccountFs {
         self.at("remove_dir", path, || self.inner.remove_dir(scope, path))
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         scope: &TxScope,
@@ -1210,9 +1266,14 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the directory `path` with `mode`: the trash root below the administrator is created through its own path, a path in a secure account area through the identity of the account, and any other path through the wrapped file system.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the creation or of the resolution of the parent directory.
     fn create_dir(&self, scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
-        if self.journal_below_administrator(path) {
-            return self.create_journal_root(path, mode);
+        if self.log_below_administrator(path) {
+            return self.create_trash_root(path, mode);
         }
         if self.secure(path) {
             let (dir, name) = self.parent_of("create_dir", path)?;
@@ -1224,6 +1285,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the special node at the path.
     fn create_node(
         &self,
         scope: &TxScope,
@@ -1250,6 +1312,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Creates the link to the target.
     fn create_link(
         &self,
         scope: &TxScope,
@@ -1270,6 +1333,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         if self.secure(path) {
             let file = self.secure_meta_file("set_meta", path)?;
@@ -1280,6 +1344,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         scope: &TxScope,
@@ -1295,6 +1360,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         if self.secure(path) {
             let (dir, name) = self.parent_of("truncate", path)?;
@@ -1307,6 +1373,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Synchronizes the directory.
     fn sync_dir(&self, scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         if self.secure(dir) {
             let handle = File::from(self.secure_dir("sync_dir", dir.as_path())?);
@@ -1317,6 +1384,7 @@ impl FsWrite for AccountFs {
         self.at("sync_dir", dir, || self.inner.sync_dir(scope, dir))
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         if self.secure(path) {
             return self.secure_lock(path, timeout);
@@ -1326,6 +1394,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Locks the path exclusively when no other process holds it.
     fn lock_exclusive_without_holders(
         &self,
         path: &AbsPath,
@@ -1339,6 +1408,7 @@ impl FsWrite for AccountFs {
         })
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         if self.secure(path) {
             return self.secure_metadata("mark_hidden", path).map(drop);
@@ -1351,6 +1421,7 @@ impl FsWrite for AccountFs {
 mod tests {
     use super::*;
 
+    /// Builds the account identity used by the tests.
     fn identity() -> AccountIdentity {
         AccountIdentity {
             uid: 1000,
@@ -1366,40 +1437,48 @@ mod tests {
     }
 
     impl Write for Recording {
+        /// Accepts the buffer without storing it.
         fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
             Ok(buf.len())
         }
 
+        /// Flushes the handle, which has no effect.
         fn flush(&mut self) -> std::io::Result<()> {
             Ok(())
         }
     }
 
     impl Seek for Recording {
+        /// Accepts the position and returns zero.
         fn seek(&mut self, _pos: SeekFrom) -> std::io::Result<u64> {
             Ok(0)
         }
     }
 
     impl WriteHandle for Recording {
+        /// Returns the path of the handle.
         fn path(&self) -> &AbsPath {
             &self.path
         }
 
+        /// Accepts the synchronization, which has no effect.
         fn sync(&mut self, _durability: Durability) -> FsResult<()> {
             Ok(())
         }
 
+        /// Accepts the length, which has no effect.
         fn set_length(&mut self, _length: u64) -> FsResult<()> {
             Ok(())
         }
 
+        /// Records the applied extended metadata.
         fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
             self.applied.lock().unwrap().push(meta.clone());
             Ok(MetaTransferReport::default())
         }
     }
 
+    /// Covers the case: metadata applied to a file of the account keeps the account as owner.
     #[test]
     fn metadata_applied_to_a_file_of_the_account_keeps_the_account_as_owner() {
         let applied = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
@@ -1426,8 +1505,9 @@ mod tests {
         assert_eq!(seen[0].basic.mode, meta.basic.mode);
     }
 
+    /// Checks that only a mount point of the administrator takes the log of an account.
     #[test]
-    fn only_a_mount_point_of_the_administrator_takes_the_journal_of_an_account() {
+    fn only_a_mount_point_of_the_administrator_takes_the_log_of_an_account() {
         assert!(administrator_dir(Path::new("/")));
         assert!(!administrator_dir(Path::new("/etc")));
         assert!(!administrator_dir(&std::env::temp_dir()));
@@ -1436,8 +1516,9 @@ mod tests {
         assert!(!administrator_dir(&own.path().join("missing")));
     }
 
+    /// Checks that trash directories and the state directory belong to the account.
     #[test]
-    fn journal_directories_and_the_state_directory_belong_to_the_account() {
+    fn trash_directories_and_the_state_directory_belong_to_the_account() {
         let who = identity();
         let path = |text: &str| AbsPath::new(text).unwrap();
         assert!(is_account_path(&who, &path("/.nurt/ops/1/op.json")));
@@ -1452,20 +1533,23 @@ mod tests {
 
     use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
-    #[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
+    /// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
+    #[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
     fn scope() -> TxScope {
-        TxScope::new_for_journal(
-            nurt_contracts::journal::OpId(1),
+        TxScope::new_for_log(
+            nurt_contracts::log::OpId(1),
             nurt_contracts::fs::ScopePurpose::Maintenance,
         )
     }
 
+    /// Changes the owner of the path to the user and the group.
     fn chown(path: &Path, uid: u32, gid: u32) {
         let text = std::ffi::CString::new(path.to_str().unwrap()).unwrap();
         // SAFETY: `text` is a valid C string that lives through the call.
         assert_eq!(unsafe { libc::chown(text.as_ptr(), uid, gid) }, 0);
     }
 
+    /// Checks that the copy of a root only file is owned by the account and links are not followed.
     #[cfg(target_os = "linux")]
     #[test]
     #[ignore = "needs root"]
@@ -1485,16 +1569,16 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who);
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let copy = journal.join_name("blob").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let copy = log.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
         assert_eq!(fs.copy_file(&scope(), &source, &copy).unwrap(), 9);
         let meta = std::fs::metadata(copy.as_path()).unwrap();
         assert_eq!((meta.uid(), meta.gid()), (ACCOUNT, ACCOUNT));
-        assert_eq!(std::fs::metadata(journal.as_path()).unwrap().uid(), ACCOUNT);
+        assert_eq!(std::fs::metadata(log.as_path()).unwrap().uid(), ACCOUNT);
 
-        // A link that the account puts in its journal to a directory that only
+        // A link that the account puts in its log to a directory that only
         // the administrator may write is not followed with more rights.
         let outside = dir.path().join("outside");
         std::fs::create_dir(&outside).unwrap();
@@ -1516,35 +1600,38 @@ mod tests {
         }
     }
 
+    /// Builds the file system of the account that uses descriptors.
     fn descriptor_fs(state: &Path) -> AccountFs {
         AccountFs::new(crate::system_fs(), own_identity(state)).with_descriptors()
     }
 
+    /// Checks that descriptors create the log tree owned by the account.
     #[test]
-    fn descriptors_create_the_journal_tree_owned_by_the_account() {
+    fn descriptors_create_the_log_tree_owned_by_the_account() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
         let fs = descriptor_fs(&state);
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let file = journal.join_name("entry.json").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let file = log.join_name("entry.json").unwrap();
         let mut handle = fs.create_new(&scope(), &file).unwrap();
         handle.write_all(b"{}").unwrap();
         handle.sync(Durability::Full).unwrap();
-        let temp = fs.create_temp_in(&scope(), &journal, "part").unwrap();
-        assert!(temp.path().as_path().starts_with(journal.as_path()));
+        let temp = fs.create_temp_in(&scope(), &log, "part").unwrap();
+        assert!(temp.path().as_path().starts_with(log.as_path()));
         let meta = std::fs::metadata(file.as_path()).unwrap();
         let uid = own_identity(&state).uid;
         assert_eq!(meta.uid(), uid);
         assert_eq!(meta.permissions().mode() & 0o777, 0o600);
         assert_eq!(std::fs::read(file.as_path()).unwrap(), b"{}");
-        assert!(fs.can_write_dir(&journal).unwrap());
+        assert!(fs.can_write_dir(&log).unwrap());
         assert!(fs.create_new(&scope(), &file).is_err());
     }
 
+    /// Checks that descriptors copy a target into the log.
     #[test]
-    fn descriptors_copy_a_target_into_the_journal() {
+    fn descriptors_copy_a_target_into_the_log() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         std::fs::create_dir(&state).unwrap();
@@ -1563,8 +1650,9 @@ mod tests {
         assert!(fs.hard_link(&scope(), &from, &copy).is_err());
     }
 
+    /// Checks that descriptors refuse a link in the log chain.
     #[test]
-    fn descriptors_refuse_a_link_in_the_journal_chain() {
+    fn descriptors_refuse_a_link_in_the_log_chain() {
         let dir = tempfile::tempdir().unwrap();
         let state = dir.path().join("state");
         let outside = dir.path().join("outside");
@@ -1582,6 +1670,7 @@ mod tests {
         assert!(!outside.join("planted").exists());
     }
 
+    /// Covers the case: descriptors leave paths of targets to the inner file system.
     #[test]
     fn descriptors_leave_paths_of_targets_to_the_inner_file_system() {
         let dir = tempfile::tempdir().unwrap();
@@ -1596,6 +1685,7 @@ mod tests {
         assert!(made.as_path().is_dir());
     }
 
+    /// Checks that descriptors give a root made copy to another account and refuse its links.
     #[test]
     #[ignore = "needs root"]
     fn descriptors_give_a_root_made_copy_to_another_account_and_refuse_its_links() {
@@ -1614,15 +1704,15 @@ mod tests {
             state_dir: AbsPath::new(&state).unwrap(),
         };
         let fs = AccountFs::new(crate::system_fs(), who).with_descriptors();
-        let journal = AbsPath::new(state.join(".nurt")).unwrap();
-        fs.create_dir(&scope(), &journal, 0o700).unwrap();
-        let copy = journal.join_name("blob").unwrap();
+        let log = AbsPath::new(state.join(".nurt")).unwrap();
+        fs.create_dir(&scope(), &log, 0o700).unwrap();
+        let copy = log.join_name("blob").unwrap();
         let source = AbsPath::new(&secret).unwrap();
         assert_eq!(fs.copy_file(&scope(), &source, &copy).unwrap(), 9);
         let meta = std::fs::metadata(copy.as_path()).unwrap();
         assert_eq!((meta.uid(), meta.gid()), (ACCOUNT, ACCOUNT));
-        assert_eq!(std::fs::metadata(journal.as_path()).unwrap().uid(), ACCOUNT);
-        let temp = fs.create_temp_in(&scope(), &journal, "part").unwrap();
+        assert_eq!(std::fs::metadata(log.as_path()).unwrap().uid(), ACCOUNT);
+        let temp = fs.create_temp_in(&scope(), &log, "part").unwrap();
         assert_eq!(
             std::fs::metadata(temp.path().as_path()).unwrap().uid(),
             ACCOUNT
@@ -1637,6 +1727,7 @@ mod tests {
         assert!(!outside.join("planted").exists());
     }
 
+    /// Covers the case: the state areas are ensured and nothing is handed over in a tree of the account.
     #[test]
     fn the_state_areas_are_ensured_and_nothing_is_handed_over_in_a_tree_of_the_account() {
         let dir = tempfile::tempdir().unwrap();
@@ -1650,6 +1741,7 @@ mod tests {
         assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
+    /// Covers the case: what the administrator wrote below the state directory is given to the account.
     #[test]
     #[ignore = "needs root"]
     fn what_the_administrator_wrote_below_the_state_directory_is_given_to_the_account() {
@@ -1681,8 +1773,9 @@ mod tests {
         assert_eq!(hand_over_state(&who).unwrap(), 0);
     }
 
+    /// Checks that a rename between a target and the trash is reported as across devices.
     #[test]
-    fn a_rename_between_a_target_and_the_journal_is_reported_as_across_devices() {
+    fn a_rename_between_a_target_and_the_trash_is_reported_as_across_devices() {
         for descriptors in [false, true] {
             let dir = tempfile::tempdir().unwrap();
             let state = dir.path().join("state");
@@ -1691,9 +1784,9 @@ mod tests {
             if descriptors {
                 fs = fs.with_descriptors();
             }
-            let journal = AbsPath::new(state.join(".nurt")).unwrap();
-            fs.create_dir(&scope(), &journal, 0o700).unwrap();
-            let blob = journal.join_name("blob").unwrap();
+            let log = AbsPath::new(state.join(".nurt")).unwrap();
+            fs.create_dir(&scope(), &log, 0o700).unwrap();
+            let blob = log.join_name("blob").unwrap();
             let target = AbsPath::new(dir.path().join("target")).unwrap();
             std::fs::write(target.as_path(), b"previous").unwrap();
 
@@ -1722,7 +1815,7 @@ mod tests {
     /// State directory whose `.nurt/ops` is a link to a directory
     /// outside it, as the account can leave it between the check of a chain
     /// and a call: the file system, the planted path of a file, the directory
-    /// outside and the path of the journal directory.
+    /// outside and the path of the log directory.
     fn planted_link(root: &Path) -> (AccountFs, AbsPath, PathBuf, PathBuf) {
         let state = root.join("state");
         let outside = root.join("outside");
@@ -1738,6 +1831,7 @@ mod tests {
         (descriptor_fs(&state), file, outside, ops)
     }
 
+    /// Checks that the files outside the account are untouched.
     fn untouched(outside: &Path) {
         for name in ["file", "other", "tree/leaf"] {
             assert_eq!(std::fs::read(outside.join(name)).unwrap(), b"outside");
@@ -1745,8 +1839,9 @@ mod tests {
         assert_eq!(std::fs::read_dir(outside).unwrap().count(), 3);
     }
 
+    /// Checks that descriptors do not read through a link in the log chain.
     #[test]
-    fn descriptors_do_not_read_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_read_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let ops = AbsPath::new(ops).unwrap();
@@ -1762,8 +1857,9 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors do not change in place through a link in the trash chain.
     #[test]
-    fn descriptors_do_not_change_in_place_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_change_in_place_through_a_link_in_the_trash_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let ops = AbsPath::new(ops).unwrap();
@@ -1793,8 +1889,9 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors do not move or remove through a link in the log chain.
     #[test]
-    fn descriptors_do_not_move_or_remove_through_a_link_in_the_journal_chain() {
+    fn descriptors_do_not_move_or_remove_through_a_link_in_the_log_chain() {
         let root = tempfile::tempdir().unwrap();
         let (fs, file, outside, ops) = planted_link(root.path());
         let state = root.path().join("state");
@@ -1823,8 +1920,9 @@ mod tests {
         untouched(&outside);
     }
 
+    /// Checks that descriptors read move and remove inside the log.
     #[test]
-    fn descriptors_read_move_and_remove_inside_the_journal() {
+    fn descriptors_read_move_and_remove_inside_the_log() {
         let root = tempfile::tempdir().unwrap();
         let state = root.path().join("state");
         let ops = state.join(".nurt/ops");
@@ -1897,10 +1995,12 @@ mod tests {
 
     const ATTRIBUTE: &str = "user.nurt-account-test";
 
+    /// Returns the value of the test attribute of the path when it is set.
     fn attribute_of(path: &Path) -> Option<Vec<u8>> {
         xattr::get(path, ATTRIBUTE).ok().flatten()
     }
 
+    /// Covers the case: descriptors change metadata and restore it on the open entry.
     #[test]
     fn descriptors_change_metadata_and_restore_it_on_the_open_entry() {
         let root = tempfile::tempdir().unwrap();
@@ -1951,6 +2051,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: descriptors make a named pipe with the requested mode.
     #[test]
     fn descriptors_make_a_named_pipe_with_the_requested_mode() {
         let root = tempfile::tempdir().unwrap();

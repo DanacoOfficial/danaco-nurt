@@ -6,7 +6,7 @@
 # Responsibility:   Script test_async.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """``AsyncNurt`` on both backends."""
@@ -41,7 +41,7 @@ class AsyncContract:
         response = await self.nurt.run("list here")
         self.assertEqual(response.text, "list here")
         self.assertTrue((await self.nurt.parse("list")).ok)
-        self.assertEqual(await self.nurt.help("journal"), "help journal")
+        self.assertEqual(await self.nurt.help("log"), "help log")
         self.assertEqual((await self.nurt.info())["implementation"], "mock")
         self.assertEqual((await self.nurt.page("page-2")).text, "page 2")
         self.assertEqual((await self.nurt.check("list")).diagnostics, [])

@@ -6,7 +6,7 @@
 // Responsibility:   Corpus of test repositories, generated deterministically with the `git` program.
 // Dependencies:     extended
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Corpus of test repositories, generated deterministically with the `git`
@@ -83,6 +83,7 @@ pub struct CorpusRepo {
 }
 
 impl CorpusRepo {
+    /// Creates the corpus entry with its description and platforms.
     const fn new(
         name: &'static str,
         description: &'static str,
@@ -98,6 +99,7 @@ impl CorpusRepo {
         }
     }
 
+    /// Marks the corpus entry as heavy.
     const fn heavy(mut self) -> Self {
         self.heavy = true;
         self
@@ -494,6 +496,7 @@ impl Builder<'_> {
         Ok(())
     }
 
+    /// Removes the path from the repository.
     fn remove(&self, path: &str) -> Result<()> {
         fsutil::remove_entry(&self.repo_dir.join(path))
     }
@@ -517,10 +520,12 @@ fn write_below(dir: &Path, path: &str, bytes: &[u8]) -> Result<()> {
     std::fs::write(&full, bytes).map_err(io_error("write", &full))
 }
 
+/// Builds an empty repository.
 fn build_empty(_builder: &mut Builder<'_>) -> Result<()> {
     Ok(())
 }
 
+/// Builds a repository with a linear history.
 fn build_linear(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("README.md", b"# Sample\n\nA small linear history.\n")?;
     builder.write("src/lib.txt", b"one\ntwo\nthree\n")?;
@@ -540,6 +545,7 @@ fn build_linear(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("describe history")
 }
 
+/// Builds a repository with branches.
 fn build_branchy(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("a.txt", b"alpha\nbeta\ngamma\ndelta\n")?;
     builder.write("b.txt", b"one\ntwo\nthree\n")?;
@@ -562,6 +568,7 @@ fn build_branchy(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["tag", "-a", "v1.0", "-m", "release 1.0"])
 }
 
+/// Builds a repository with a criss-cross merge.
 fn build_criss_cross(builder: &mut Builder<'_>) -> Result<()> {
     let shared = b"first\n2\n3\n4\n5\n6\n7\nlast\n";
     builder.write("l.txt", b"left 0\n")?;
@@ -590,6 +597,7 @@ fn build_criss_cross(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["switch", "-q", "main"])
 }
 
+/// Builds a repository with renamed files.
 fn build_renames(builder: &mut Builder<'_>) -> Result<()> {
     let body: Vec<u8> = (1..=20)
         .flat_map(|n| format!("line {n}\n").into_bytes())
@@ -614,6 +622,7 @@ fn build_renames(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["switch", "-q", "main"])
 }
 
+/// Builds a repository with binary files.
 fn build_binary(builder: &mut Builder<'_>) -> Result<()> {
     let every_byte: Vec<u8> = (0..=255u8).collect();
     let image: &[u8] = b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x01\0\0\0\x01\x08\x06\0\0\0";
@@ -629,6 +638,7 @@ fn build_binary(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("change binary files")
 }
 
+/// Builds a repository with CRLF line endings.
 fn build_crlf(builder: &mut Builder<'_>) -> Result<()> {
     builder.write(
         ".gitattributes",
@@ -654,6 +664,7 @@ fn build_crlf(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["checkout", "--", "."])
 }
 
+/// Builds a repository with symbolic links.
 fn build_symlinks(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("target.txt", b"link target\n")?;
     builder.write("dir/inner.txt", b"inner\n")?;
@@ -667,6 +678,7 @@ fn build_symlinks(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("retarget link")
 }
 
+/// Builds a repository with executable bits.
 fn build_exec_bits(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("run.sh", b"#!/bin/sh\necho run\n")?;
     builder.write("tool.sh", b"#!/bin/sh\necho tool\n")?;
@@ -680,6 +692,7 @@ fn build_exec_bits(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("drop executable bit of tool")
 }
 
+/// Builds a repository with Unicode names.
 fn build_unicode(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["config", "core.quotePath", "false"])?;
     builder.write("caf\u{e9}.txt", b"composed\n")?;
@@ -694,6 +707,7 @@ fn build_unicode(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("change composed name")
 }
 
+/// Builds a repository with names that differ only in case.
 fn build_case_names(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("README", b"upper\n")?;
     builder.write("readme", b"lower\n")?;
@@ -704,6 +718,7 @@ fn build_case_names(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("add third spelling")
 }
 
+/// Builds a repository with packed references.
 fn build_packed_refs(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("file.txt", b"one\n")?;
     builder.commit("first")?;
@@ -718,6 +733,7 @@ fn build_packed_refs(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["branch", "loose-after-pack"])
 }
 
+/// Builds a repository with packed objects.
 fn build_packed_objects(builder: &mut Builder<'_>) -> Result<()> {
     for round in 1..=6 {
         builder.write("data.txt", "row\n".repeat(round * 10).as_bytes())?;
@@ -730,6 +746,7 @@ fn build_packed_objects(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["-c", "pack.threads=1", "gc", "-q", "--prune=now"])
 }
 
+/// Builds a repository with ignored files.
 fn build_ignored(builder: &mut Builder<'_>) -> Result<()> {
     builder.write(".gitignore", b"*.log\nbuild/\n!keep.log\n")?;
     builder.write("src/main.txt", b"main\n")?;
@@ -741,6 +758,7 @@ fn build_ignored(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("src/scratch.txt", b"untracked\n")
 }
 
+/// Builds a repository with a dirty working tree.
 fn build_dirty(builder: &mut Builder<'_>) -> Result<()> {
     for path in ["staged.txt", "modified.txt", "deleted.txt", "both.txt"] {
         builder.write(path, b"base\n")?;
@@ -756,6 +774,7 @@ fn build_dirty(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("untracked.txt", b"untracked\n")
 }
 
+/// Builds a repository with a stash.
 fn build_stash(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("work.txt", b"one\n")?;
     builder.commit("base")?;
@@ -766,6 +785,7 @@ fn build_stash(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit_with(&["stash", "push", "-q", "-u", "-m", "second"])
 }
 
+/// Builds a repository with a submodule.
 fn build_submodule(builder: &mut Builder<'_>) -> Result<()> {
     let library = builder.sibling("library");
     builder.git_in(&library, &["init", "-q", "-b", "main"])?;
@@ -785,6 +805,7 @@ fn build_submodule(builder: &mut Builder<'_>) -> Result<()> {
     builder.commit("add library as submodule")
 }
 
+/// Builds a shallow repository.
 fn build_shallow(builder: &mut Builder<'_>) -> Result<()> {
     let source = builder.sibling("source");
     builder.git_in(&source, &["init", "-q", "-b", "main"])?;
@@ -798,6 +819,7 @@ fn build_shallow(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["branch", "-q", "--set-upstream-to=origin/main", "main"])
 }
 
+/// Builds a repository with a sparse checkout.
 fn build_sparse(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("top.txt", b"top\n")?;
     builder.write("app/main.txt", b"app\n")?;
@@ -808,6 +830,7 @@ fn build_sparse(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["sparse-checkout", "set", "--cone", "app"])
 }
 
+/// Builds a repository with a merge in progress.
 fn build_merge_in_progress(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("shared.txt", b"line 1\nline 2\nline 3\n")?;
     builder.write("other.txt", b"other\n")?;
@@ -822,6 +845,7 @@ fn build_merge_in_progress(builder: &mut Builder<'_>) -> Result<()> {
     builder.git_expecting(&["merge", "--no-edit", "theirs"], MERGE_CONFLICT_EXIT)
 }
 
+/// Builds a repository with many branches.
 fn build_many_branches(builder: &mut Builder<'_>) -> Result<()> {
     builder.write("base.txt", b"base\n")?;
     builder.commit("base")?;
@@ -852,6 +876,7 @@ fn fast_import_committer(clock: ScenarioClock) -> String {
     )
 }
 
+/// Builds a repository with a long history.
 fn build_heavy_history(builder: &mut Builder<'_>) -> Result<()> {
     let mut stream = String::new();
     for number in 0..HEAVY_COMMITS {
@@ -869,6 +894,7 @@ fn build_heavy_history(builder: &mut Builder<'_>) -> Result<()> {
     builder.git(&["reset", "-q", "--hard", "main"])
 }
 
+/// Builds a repository with many files.
 fn build_heavy_files(builder: &mut Builder<'_>) -> Result<()> {
     let mut stream = String::from("commit refs/heads/main\n");
     stream.push_str(&fast_import_committer(builder.clock));
@@ -947,6 +973,7 @@ impl Corpus {
             })
     }
 
+    /// Builds the repository of the recipe and returns its directory.
     fn run_recipe(&self, recipe: &CorpusRepo) -> Result<PathBuf> {
         let case_dir = self.root.join(recipe.name);
         let repo_dir = case_dir.join(REPO_DIR);
@@ -980,6 +1007,7 @@ impl Corpus {
 mod tests {
     use super::*;
 
+    /// Covers the case: names are unique and found.
     #[test]
     fn names_are_unique_and_found() {
         let mut names: Vec<&str> = CORPUS.iter().map(|repo| repo.name).collect();
@@ -990,6 +1018,7 @@ mod tests {
         assert!(find("no-such-repository").is_none());
     }
 
+    /// Covers the case: every recipe has a description and platforms.
     #[test]
     fn every_recipe_has_a_description_and_platforms() {
         for repo in CORPUS {
@@ -1000,12 +1029,14 @@ mod tests {
         assert!(find("linear-small").is_some_and(|repo| !repo.heavy));
     }
 
+    /// Covers the case: the corpus has fifty repositories three of them heavy.
     #[test]
     fn the_corpus_has_fifty_repositories_three_of_them_heavy() {
         assert_eq!(CORPUS.len(), 50);
         assert_eq!(CORPUS.iter().filter(|repo| repo.heavy).count(), 3);
     }
 
+    /// Covers the case: the global configuration is written into the home directory.
     #[test]
     fn the_global_configuration_is_written_into_the_home_directory() {
         let root = tempfile::tempdir().unwrap();
@@ -1015,6 +1046,7 @@ mod tests {
         assert_eq!(written, GLOBAL_CONFIG);
     }
 
+    /// Covers the case: fast import commands carry lengths and raw dates.
     #[test]
     fn fast_import_commands_carry_lengths_and_raw_dates() {
         let mut stream = String::new();

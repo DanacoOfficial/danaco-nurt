@@ -6,7 +6,7 @@
 // Responsibility:   Exports of the addon to JavaScript.
 // Dependencies:     napi, napi_derive, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exports of the addon to JavaScript.
@@ -37,10 +37,12 @@ pub struct Delivery {
 /// response, so the response cannot overtake an event.
 type DeliveryCallback = ThreadsafeFunction<Delivery, (), Delivery, Status, false>;
 
+/// Converts the failure to a Node-API error.
 fn thrown(failure: &Failure) -> Error {
     Error::new(Status::GenericFailure, failure.to_string())
 }
 
+/// Converts the message to the delivery given to JavaScript.
 fn delivery(message: Message) -> Delivery {
     match message {
         Message::Event(text) => Delivery {
@@ -148,12 +150,14 @@ impl Task for CallTask {
     type Output = String;
     type JsValue = String;
 
+    /// Runs the operation on the native engine in the background task.
     fn compute(&mut self) -> napi::Result<String> {
         self.native
             .call(&self.operation, &self.input)
             .map_err(|failure| thrown(&failure))
     }
 
+    /// Returns the output as the result of the task.
     fn resolve(&mut self, _env: Env, output: String) -> napi::Result<String> {
         Ok(output)
     }

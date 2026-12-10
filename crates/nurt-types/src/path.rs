@@ -6,7 +6,7 @@
 // Responsibility:   Lexical operations on paths in canonical form.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexical operations on paths in canonical form.
@@ -74,6 +74,7 @@ pub(crate) fn join(base: &str, segment: &str) -> String {
     normalize(&joined)
 }
 
+/// Normalises the path by resolving the current and parent segments.
 fn normalize(path: &str) -> String {
     let root_end = root_length(path);
     let (root, rest) = path.split_at(root_end);
@@ -105,6 +106,7 @@ fn normalize(path: &str) -> String {
 mod tests {
     use super::{join, parent, root_length};
 
+    /// Covers the case: root length recognises every root form.
     #[test]
     fn root_length_recognises_every_root_form() {
         assert_eq!(root_length("/srv/app"), 1);
@@ -116,6 +118,7 @@ mod tests {
         assert_eq!(root_length(":/x"), 0);
     }
 
+    /// Covers the case: parent stops at the root.
     #[test]
     fn parent_stops_at_the_root() {
         assert_eq!(parent("/srv/app/src").as_deref(), Some("/srv/app"));
@@ -134,6 +137,7 @@ mod tests {
         assert_eq!(parent("a"), None);
     }
 
+    /// Covers the case: join resolves dot segments lexically.
     #[test]
     fn join_resolves_dot_segments_lexically() {
         assert_eq!(join("/srv/app", "src/main.rs"), "/srv/app/src/main.rs");

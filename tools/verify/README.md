@@ -6,7 +6,7 @@
 <!-- Responsibility:   Describes the local full verification: package lookup, levels, areas, configuration, exceptions and the commit status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Pełna weryfikacja lokalna
@@ -31,10 +31,10 @@ w którym leży skrypt, niezależnie od bieżącego katalogu i zmiennych `GIT_*`
 
 ```text
 python3 -I tools/verify/verify.py --level pre-commit   # hak pre-commit: zmiany w indeksie
-python3 -I tools/verify/verify.py --level pre-push     # hak pre-push: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą
+python3 -I tools/verify/verify.py --level pre-push     # kontrola pull requestu, raz: pliki zmienione względem gałęzi bazowej, commity, testy dotknięte zmianą (hak pre-push uruchamia tylko gitleaks)
 python3 -I tools/verify/verify.py --level full         # przed dodaniem do kolejki scalania: wszystkie obszary zakresu full
 python3 -I tools/verify/verify.py --level release      # pełna weryfikacja z audytem zależności i testami niestabilnymi
-python3 -I tools/verify/verify.py --level full --post-status   # informacyjny status commita danaco/verification dla HEAD
+python3 -I tools/verify/verify.py --level full --post-status   # informacyjny status commita danaco/git-test dla HEAD
 python3 -I tools/verify/verify.py --level full --only 5        # tylko wybrane obszary, etapy albo numery etapów
 python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy i zmienne konfiguracji bez uruchamiania
 ```
@@ -51,7 +51,7 @@ python3 -I tools/verify/verify.py --list-areas                 # obszary, etapy 
 | `--base` | gałąź bazowa porównań | `DANACO_CODE_MCP_VERIFY_BASE`, pole `base`, `origin/main` |
 | `--mutation-scope` | `changed` (pliki zmienione względem bazy) albo `all` (całe repozytorium) w zakresie `full` | `changed` |
 | `--json`, `--format json` | wynik maszynowy z polami `passed`, `level`, `result_mode`, `findings_total`, `by_rule`, `results` | tekst |
-| `--post-status`, `--target-url` | informacyjny status commita `danaco/verification` i adres raportu | brak |
+| `--post-status`, `--target-url` | informacyjny status commita `danaco/git-test` i adres raportu | brak |
 
 Kody wyjścia: 0 zaliczone albo tryb `report`, 1 niepowodzenie w trybie `block`, 2 błąd wywołania, konfiguracji, zgłoszenia statusu albo brak pakietu.
 Brak wymaganego programu daje krok `missing` (niesprawdzone): w trybie `block` zakresów `full` i `release` jest niepowodzeniem, w pozostałych przypadkach
@@ -86,7 +86,7 @@ poziomu; `--scope` bez poziomu uruchamia wszystkie obszary zakresu.
 | `rules-duplicates`, `rules-directories`, `rules-graph`, `rules-documentation` | full, release | powielony kod, układ katalogów, graf importów z cyklami, aktualność dokumentacji | brak |
 | `static-deep` | staged, full, release | typy ścisłe i wzorce błędów | ruff, mypy, tsc, oxlint, go, staticcheck, cargo, squawk, sqlfluff |
 | `tests` | full, release | niezaliczone testy z miejscem błędu w kodzie | pytest, vitest, go, cargo |
-| `race` | full, release | wyścigi danych Go | go |
+| `race` | full, release | wyścigi danych Go oraz ThreadSanitizer i Miri dla Rust; `tools/verify/verify.py` wyłącza ThreadSanitizer i Miri poza zakresem `release` (zmienne `DANACO_CODE_MCP_GIT_TEST_AREA_RACE_THREAD_SANITIZER` i `..._MIRI`), chyba że wywołanie wskazuje obszar `race` albo zmienne ustawił wywołujący | go, cargo, rustc |
 | `hollow` | staged, full, release | testy bez asercji, z tautologią, z samą migawką | brak |
 | `mutation` | full, release | przeżyłe mutanty (zakres `full`: pliki zmienione względem bazy; `release` i `--mutation-scope all`: całe repozytorium) | mutmut, go-mutesting, cargo-mutants, vitest |
 | `migrations` | full, release | migracje PostgreSQL w obie strony na tymczasowym klastrze | initdb, pg_ctl, psql |
@@ -120,7 +120,7 @@ Pozostałe nazwy etapów są nazwami obszarów.
 
 ## Status commita
 
-`--post-status` zgłasza status `danaco/verification` (stan `success` albo `failure`, opis do 140 znaków) dla commita HEAD programem `gh api`
+`--post-status` zgłasza status `danaco/git-test` (stan `success` albo `failure`, opis do 140 znaków) dla commita HEAD programem `gh api`
 w repozytorium GitHub z adresu zdalnego `origin`. Status wymaga poziomu `full` albo `release` bez `--only` i `--areas` oraz drzewa roboczego bez
 niezatwierdzonych zmian; każda przeszkoda daje kod 2. Status ma charakter informacyjny: zestaw reguł gałęzi `main` nie wymaga statusów
 commitów, a o dodaniu pull requestu do kolejki scalania decyduje kod 0 weryfikacji lokalnej.

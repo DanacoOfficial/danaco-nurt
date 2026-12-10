@@ -6,7 +6,7 @@
 // Responsibility:   Records and report entries of a finished run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Records and report entries of a finished run.
@@ -347,6 +347,7 @@ fn exec_details(exec: &Exec) -> Vec<(&'static str, serde_json::Value)> {
     details
 }
 
+/// Returns the text of the time limit.
 fn limit_text(limit: Option<Duration>) -> String {
     limit.map_or_else(String::new, |limit| {
         if limit.subsec_millis() == 0 {

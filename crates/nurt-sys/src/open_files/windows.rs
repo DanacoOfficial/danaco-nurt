@@ -6,7 +6,7 @@
 // Responsibility:   Holders of files on Windows, from the Restart Manager.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Holders of files on Windows, from the Restart Manager.
@@ -120,6 +120,7 @@ fn array_text(units: &[u16]) -> String {
     non_upper_case_globals,
     reason = "windows-sys names the application types as the Restart Manager header does"
 )]
+/// Returns the name of the kind of the application.
 fn app_kind(kind: RM_APP_TYPE) -> &'static str {
     match kind {
         RmMainWindow | RmOtherWindow => "application",
@@ -131,6 +132,7 @@ fn app_kind(kind: RM_APP_TYPE) -> &'static str {
     }
 }
 
+/// Builds the error of a failed call of the restart manager.
 fn rm_error(status: u32, action: &str) -> Error {
     if status == ERROR_ACCESS_DENIED {
         Error::new(
@@ -150,6 +152,7 @@ fn rm_error(status: u32, action: &str) -> Error {
 struct Session(u32);
 
 impl Session {
+    /// Starts a session of the restart manager.
     fn start() -> Result<Self> {
         let mut handle = 0_u32;
         let mut key = [0_u16; CCH_RM_SESSION_KEY as usize + 1];
@@ -162,6 +165,7 @@ impl Session {
         Ok(Self(handle))
     }
 
+    /// Registers the files with the session.
     fn register(&self, files: &[Vec<u16>]) -> Result<()> {
         let names: Vec<*const u16> = files.iter().map(|file| file.as_ptr()).collect();
         let count = u32::try_from(names.len()).unwrap_or(u32::MAX);
@@ -175,6 +179,7 @@ impl Session {
         Ok(())
     }
 
+    /// Lists the processes that use the registered files.
     fn list(&self) -> Result<Vec<RM_PROCESS_INFO>> {
         let mut infos: Vec<RM_PROCESS_INFO> = Vec::new();
         for _ in 0..LIST_ATTEMPTS {
@@ -209,6 +214,7 @@ impl Session {
 }
 
 impl Drop for Session {
+    /// Ends the session when the value is dropped.
     fn drop(&mut self) {
         // SAFETY: the session was started by `Session::start` and is ended
         // once.

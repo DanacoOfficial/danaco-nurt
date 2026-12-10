@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing of number lexemes in the syntax of each document format.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::value::Value;
@@ -40,6 +40,7 @@ const SEXAGESIMAL: i128 = 60;
 /// assert_eq!(parse_number("1.5", Syntax::Json), Some(Value::Number(1.5)));
 /// assert_eq!(parse_number("01", Syntax::Json), None);
 /// ```
+/// The example shows the use of `parse_number`.
 #[must_use]
 pub fn parse_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     match syntax {
@@ -65,6 +66,7 @@ pub fn parse_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
 /// assert_eq!(render_scalar(&Value::Number(1e300), Syntax::Yaml11).as_deref(), Some("1.0e+300"));
 /// assert_eq!(render_scalar(&Value::Null, Syntax::Toml), None);
 /// ```
+/// The example shows the use of `render_scalar`.
 #[must_use]
 pub fn render_scalar(value: &Value, syntax: Syntax) -> Option<String> {
     match value {
@@ -135,6 +137,7 @@ fn float(lexeme: &str, text: &str) -> Option<Value> {
     Some(Value::Decimal(lexeme.to_owned()))
 }
 
+/// Splits the sign from the digits of the text.
 fn split_sign(text: &str) -> (bool, &str) {
     match text.as_bytes().first() {
         Some(b'-') => (true, &text[1..]),
@@ -143,10 +146,12 @@ fn split_sign(text: &str) -> (bool, &str) {
     }
 }
 
+/// Returns whether the text consists of the digits of the radix.
 fn all_digits(text: &str, radix: u32) -> bool {
     !text.is_empty() && text.chars().all(|c| c.is_digit(radix))
 }
 
+/// Parses the JSON number.
 fn json_number(lexeme: &str) -> Option<Value> {
     let unsigned = lexeme.strip_prefix('-').unwrap_or(lexeme);
     let (integral, rest) = unsigned.split_at(
@@ -178,6 +183,7 @@ fn json_number(lexeme: &str) -> Option<Value> {
         .flatten()
 }
 
+/// Parses the TOML number.
 fn toml_number(lexeme: &str) -> Option<Value> {
     let (negative, unsigned) = split_sign(lexeme);
     if matches!(unsigned, "inf" | "nan") {
@@ -224,6 +230,7 @@ fn underscores_ok(text: &str, radix: u32) -> bool {
         && text.chars().all(|c| c == '_' || c.is_digit(radix))
 }
 
+/// Parses the YAML number.
 fn yaml_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     let kind = yaml_number_kind(lexeme, syntax == Syntax::Yaml11)?;
     let (negative, unsigned) = split_sign(lexeme);
@@ -244,6 +251,7 @@ fn yaml_number(lexeme: &str, syntax: Syntax) -> Option<Value> {
     }
 }
 
+/// Parses the YAML integer.
 fn yaml_integer(negative: bool, plain: &str, syntax: Syntax) -> Option<Value> {
     if let Some(digits) = plain.strip_prefix("0x") {
         return integer(negative, digits, HEX);
@@ -265,6 +273,7 @@ fn yaml_integer(negative: bool, plain: &str, syntax: Syntax) -> Option<Value> {
     integer(negative, plain, DECIMAL)
 }
 
+/// Parses the sexagesimal number.
 fn sexagesimal(negative: bool, plain: &str) -> Option<Value> {
     let mut total: i128 = 0;
     for part in plain.split(':') {
@@ -276,123 +285,7 @@ fn sexagesimal(negative: bool, plain: &str) -> Option<Value> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const HUGE: &str = "123456789012345678901234567890123456789012345";
-
-    #[test]
-    fn integers_beyond_128_bits_keep_their_digits() {
-        let negative = format!("-{HUGE}");
-        for syntax in [Syntax::Json, Syntax::Toml, Syntax::Yaml11, Syntax::Yaml12] {
-            assert_eq!(
-                parse_number(HUGE, syntax),
-                Some(Value::BigInt(HUGE.to_owned())),
-                "{syntax:?}"
-            );
-            assert_eq!(
-                parse_number(&negative, syntax),
-                Some(Value::BigInt(negative.clone())),
-                "{syntax:?}"
-            );
-        }
-    }
-
-    #[test]
-    fn integers_between_64_and_128_bits_become_big_integers() {
-        assert_eq!(
-            parse_number("18446744073709551616", Syntax::Json),
-            Some(Value::BigInt("18446744073709551616".to_owned()))
-        );
-        assert_eq!(
-            parse_number("-9223372036854775809", Syntax::Json),
-            Some(Value::BigInt("-9223372036854775809".to_owned()))
-        );
-        assert_eq!(
-            parse_number("9223372036854775807", Syntax::Json),
-            Some(Value::Int(i64::MAX))
-        );
-        assert_eq!(
-            parse_number("-9223372036854775808", Syntax::Json),
-            Some(Value::Int(i64::MIN))
-        );
-    }
-
-    #[test]
-    fn huge_hexadecimal_and_malformed_integers_are_not_numbers() {
-        assert_eq!(parse_number(&format!("0x{HUGE}{HUGE}"), Syntax::Toml), None);
-        assert_eq!(parse_number("12a", Syntax::Yaml12), None);
-        assert_eq!(parse_number("", Syntax::Json), None);
-        assert_eq!(parse_number("-", Syntax::Json), None);
-    }
-
-    #[test]
-    fn json_rejects_leading_zeros_and_bad_exponents() {
-        for lexeme in ["01", "1.", ".5", "1e", "1e+-5", "+1", "1.5.2", "0x10"] {
-            assert_eq!(parse_number(lexeme, Syntax::Json), None, "{lexeme}");
-        }
-        assert_eq!(
-            parse_number("1.5e3", Syntax::Json),
-            Some(Value::Decimal("1.5e3".to_owned()))
-        );
-        assert_eq!(
-            parse_number("1e400", Syntax::Json),
-            Some(Value::Decimal("1e400".to_owned()))
-        );
-    }
-
-    #[test]
-    fn yaml_versions_type_octal_and_sexagesimal_numbers() {
-        assert_eq!(parse_number("0755", Syntax::Yaml11), Some(Value::Int(493)));
-        assert_eq!(parse_number("0755", Syntax::Yaml12), Some(Value::Int(755)));
-        assert_eq!(parse_number("09", Syntax::Yaml11), None);
-        assert_eq!(parse_number("-1:30", Syntax::Yaml11), Some(Value::Int(-90)));
-        assert_eq!(parse_number("1:30", Syntax::Yaml12), None);
-        assert_eq!(
-            parse_number(".inf", Syntax::Yaml12),
-            Some(Value::Decimal(".inf".to_owned()))
-        );
-    }
-
-    #[test]
-    fn toml_numbers_follow_the_underscore_rules() {
-        assert_eq!(parse_number("1_000", Syntax::Toml), Some(Value::Int(1000)));
-        assert_eq!(parse_number("1__0", Syntax::Toml), None);
-        assert_eq!(parse_number("_1", Syntax::Toml), None);
-        assert_eq!(parse_number("-0x1F", Syntax::Toml), None);
-        assert_eq!(parse_number("0b101", Syntax::Toml), Some(Value::Int(5)));
-        assert_eq!(parse_number("007", Syntax::Toml), None);
-        assert_eq!(
-            parse_number("-inf", Syntax::Toml),
-            Some(Value::Decimal("-inf".to_owned()))
-        );
-    }
-
-    #[test]
-    fn rendering_keeps_a_fraction_or_exponent() {
-        assert_eq!(
-            render_scalar(&Value::Number(2.0), Syntax::Yaml11).as_deref(),
-            Some("2.0")
-        );
-        assert_eq!(
-            render_scalar(&Value::Number(1e16), Syntax::Yaml11).as_deref(),
-            Some("1.0e+16")
-        );
-        assert_eq!(
-            render_scalar(&Value::Number(1e-7), Syntax::Yaml11).as_deref(),
-            Some("1.0e-7")
-        );
-        assert_eq!(render_scalar(&Value::Number(f64::NAN), Syntax::Json), None);
-        assert_eq!(
-            render_scalar(&Value::Decimal("1.10".to_owned()), Syntax::Json).as_deref(),
-            Some("1.10")
-        );
-        assert_eq!(
-            render_scalar(&Value::Decimal("not a number".to_owned()), Syntax::Json),
-            None
-        );
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

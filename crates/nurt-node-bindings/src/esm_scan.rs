@@ -6,7 +6,7 @@
 // Responsibility:   Scanner of the static module requests and of top-level await in ES module source text.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scanner of ES module source text.
@@ -89,15 +89,18 @@ struct Scanner<'a> {
     out: Scan,
 }
 
+/// Returns whether the byte can be part of an identifier.
 fn is_word_byte(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'$' || byte >= 0x80
 }
 
 impl Scanner<'_> {
+    /// Returns the byte at the given offset from the current position when it exists.
     fn peek(&self, offset: usize) -> Option<u8> {
         self.bytes.get(self.pos + offset).copied()
     }
 
+    /// Scans the whole source.
     fn run(&mut self) {
         while let Some(byte) = self.peek(0) {
             match byte {
@@ -108,6 +111,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Handles the token that starts with the given byte.
     fn token(&mut self, byte: u8) {
         let was_arrow = std::mem::replace(&mut self.after_arrow, false);
         let was_dot = std::mem::replace(&mut self.after_dot, false);
@@ -177,6 +181,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Handles the slash that starts a comment, a regular expression or a division.
     fn slash(&mut self) {
         match self.peek(1) {
             Some(b'/') => {
@@ -208,6 +213,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Skips the regular expression literal at the current position.
     fn skip_regex(&mut self) {
         self.pos += 1;
         let mut class = false;
@@ -230,6 +236,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Skips the body of a template literal.
     fn template_body(&mut self) {
         while let Some(byte) = self.peek(0) {
             match byte {
@@ -270,6 +277,7 @@ impl Scanner<'_> {
         String::from_utf8_lossy(&raw).into_owned()
     }
 
+    /// Skips the white space at the current position.
     fn skip_space(&mut self) {
         loop {
             match self.peek(0) {
@@ -293,6 +301,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Reads the word at the current position and returns it.
     fn read_word(&mut self) -> &str {
         let start = self.pos;
         while self.peek(0).is_some_and(is_word_byte) {
@@ -301,6 +310,7 @@ impl Scanner<'_> {
         &self.text[start..self.pos]
     }
 
+    /// Handles the word at the current position, given whether it follows an arrow or a dot.
     fn word(&mut self, was_arrow: bool, was_dot: bool) {
         let start = self.pos;
         let word = self.read_word().to_owned();
@@ -329,6 +339,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Skips the braces and everything between them.
     fn skip_braces(&mut self) {
         let mut depth = 0usize;
         while let Some(byte) = self.peek(0) {
@@ -352,6 +363,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Scans an import declaration and records its module request.
     fn import_declaration(&mut self) {
         loop {
             self.skip_space();
@@ -378,6 +390,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Scans an export declaration with a source and records its module request.
     fn export_from(&mut self) {
         loop {
             self.skip_space();
@@ -402,6 +415,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Finishes the module request for the given specifier, reading its import attributes.
     fn finish_request(&mut self, specifier: String) {
         self.skip_space();
         let mut attributes = Vec::new();
@@ -434,6 +448,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Reads the import attributes into the given vector.
     fn read_attributes(&mut self, attributes: &mut Vec<(String, String)>) {
         loop {
             self.skip_space();
@@ -466,6 +481,7 @@ impl Scanner<'_> {
 mod tests {
     use super::scan;
 
+    /// Returns the module specifiers requested by the source.
     fn specifiers(source: &str) -> Vec<String> {
         scan(source)
             .requests
@@ -474,6 +490,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: finds import forms.
     #[test]
     fn finds_import_forms() {
         let found = specifiers(
@@ -482,6 +499,7 @@ mod tests {
         assert_eq!(found, ["./a.js", "./b.js", "e", "./side.js", "f"]);
     }
 
+    /// Covers the case: finds reexports.
     #[test]
     fn finds_reexports() {
         let found = specifiers(
@@ -490,12 +508,14 @@ mod tests {
         assert_eq!(found, ["./x.js", "./y.js", "./z.js"]);
     }
 
+    /// Covers the case: ignores dynamic import and meta.
     #[test]
     fn ignores_dynamic_import_and_meta() {
         let found = specifiers("const m = import('./a.js'); const u = import.meta.url;");
         assert!(found.is_empty());
     }
 
+    /// Covers the case: skips comments strings and templates.
     #[test]
     fn skips_comments_strings_and_templates() {
         let found = specifiers(
@@ -504,12 +524,14 @@ mod tests {
         assert_eq!(found, ["yes"]);
     }
 
+    /// Covers the case: deduplicates requests.
     #[test]
     fn deduplicates_requests() {
         let found = specifiers("import a from 'x'; export { b } from 'x';");
         assert_eq!(found, ["x"]);
     }
 
+    /// Covers the case: reads import attributes.
     #[test]
     fn reads_import_attributes() {
         let result = scan("import data from './d.json' with { type: 'json' };");
@@ -520,12 +542,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: ignores imports inside blocks.
     #[test]
     fn ignores_imports_inside_blocks() {
         let found = specifiers("function f() { return 'import a from \"no\"'; }\nimport 'yes';");
         assert_eq!(found, ["yes"]);
     }
 
+    /// Covers the case: detects top level await.
     #[test]
     fn detects_top_level_await() {
         assert!(scan("const x = await fetchIt();").top_level_await);
@@ -533,6 +557,7 @@ mod tests {
         assert!(scan("await 1;").top_level_await);
     }
 
+    /// Covers the case: nested await is not top level.
     #[test]
     fn nested_await_is_not_top_level() {
         assert!(!scan("async function f() { await 1; }").top_level_await);
@@ -541,6 +566,7 @@ mod tests {
         assert!(!scan("o.await = 1;").top_level_await);
     }
 
+    /// Covers the case: regular expressions do not hide requests.
     #[test]
     fn regular_expressions_do_not_hide_requests() {
         let found = specifiers("const r = /['\"]/g;\nimport 'after';");

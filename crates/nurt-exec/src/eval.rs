@@ -6,7 +6,7 @@
 // Responsibility:   Binding of bound arguments to the expression evaluator.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of bound arguments to the expression evaluator.
@@ -82,6 +82,7 @@ impl ExprBinding {
         Self::with_random(RandomSource::with_seed(seed))
     }
 
+    /// Creates the evaluator with the given source of random numbers.
     fn with_random(random: RandomSource) -> Self {
         Self {
             evaluator: Evaluator::new(),
@@ -112,6 +113,7 @@ impl ExprBinding {
         fork
     }
 
+    /// Returns the facts of the current run, if they are set.
     fn current_facts(&self) -> Option<Arc<dyn RunFacts>> {
         self.facts
             .read()
@@ -236,12 +238,14 @@ impl ExprBinding {
 }
 
 impl Default for ExprBinding {
+    /// Creates the default evaluator.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl fmt::Debug for ExprBinding {
+    /// Writes the debug description of the evaluator with its function names.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let names = self.names();
         f.debug_struct("ExprBinding")
@@ -251,6 +255,7 @@ impl fmt::Debug for ExprBinding {
 }
 
 impl ExprEvaluator for ExprBinding {
+    /// Evaluates the expression for the record and returns its value.
     fn eval(&self, expr: &BoundExpr, record: Option<&Record>, ctx: &ExecCtx) -> Result<Value> {
         if calls_exists(expr) {
             let resolved = self.resolve_exists(expr, record, ctx)?;
@@ -368,6 +373,7 @@ fn calls_exists(expr: &BoundExpr) -> bool {
 /// assert!(is_per_record(&BoundExpr::Field { name: "size".to_owned(), of: None }));
 /// assert!(!is_per_record(&BoundExpr::Int { v: 3 }));
 /// ```
+/// The example shows the use of `is_per_record`.
 #[must_use]
 pub fn is_per_record(expr: &BoundExpr) -> bool {
     match expr {

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.diagnostics` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.diagnostics` stage.
@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::record::{Diagnostic, DiagnosticSeverity, RelatedLocation};
+use nurt_contracts::report::{Notable, NotableEntry, Severity};
 use nurt_contracts::services::{GitQueryService, IssueSeverity, LanguageId, SyntaxIssue};
 use nurt_contracts::stage::{
     BoundArgs, ExecCtx, InputKinds, ReadStage, RecordStream, StageDescriptor, StageImpl,
@@ -86,6 +87,7 @@ impl CodeDiagnostics {
         Self { semantic, git }
     }
 
+    /// Builds the records of the diagnostics for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let root = match shared::path_arg(args, "root")? {
@@ -112,8 +114,8 @@ impl CodeDiagnostics {
                 );
             }
         }
-        for reason in reasons {
-            shared::note_fallback(ctx, &reason);
+        for (unanswered, reason) in reasons {
+            note_fallback(ctx, unanswered, &reason);
         }
         items.retain(|item| rank(item.severity) <= rank(request.minimum));
         items.sort_by(|left, right| {
@@ -164,6 +166,7 @@ impl CodeDiagnostics {
             .collect())
     }
 
+    /// Returns the files that changed.
     fn changed_files(
         &self,
         ctx: &ExecCtx,
@@ -206,13 +209,14 @@ impl CodeDiagnostics {
         Ok(paths)
     }
 
+    /// Returns the diagnostics of the file.
     fn file_diagnostics(
         &self,
         ctx: &ExecCtx,
         files: &Files<'_>,
         request: &Request,
         path: &Path,
-        reasons: &mut BTreeSet<String>,
+        reasons: &mut BTreeSet<(bool, String)>,
     ) -> Result<Vec<Diagnostic>> {
         let file = files.read(path)?;
         let language = request.requested.clone().or_else(|| {
@@ -251,14 +255,16 @@ impl CodeDiagnostics {
         )
     }
 
-    /// Diagnostics of the server, or the cause of a fallback.
+    /// Diagnostics of the server, or the cause of a fallback; the flag of the
+    /// cause is `true` when a server was asked and gave no answer (it failed
+    /// or did not answer within the time limit).
     fn served(
         &self,
         ctx: &ExecCtx,
         scope: &SemanticScope,
         path: &Path,
         source: Source,
-    ) -> Result<std::result::Result<Vec<SemanticDiagnostic>, String>> {
+    ) -> Result<std::result::Result<Vec<SemanticDiagnostic>, (bool, String)>> {
         let Some(provider) = self.semantic.as_deref() else {
             if source == Source::Lsp {
                 return Err(Error::new(
@@ -266,18 +272,39 @@ impl CodeDiagnostics {
                     "language servers are not available in this engine; use source: syntax",
                 ));
             }
-            return Ok(Err("language servers are not available".to_owned()));
+            return Ok(Err((false, "language servers are not available".to_owned())));
         };
         match provider.diagnostics(ctx, scope, path, None) {
             Ok(items) => Ok(Ok(items)),
             Err(error) if source == Source::Auto && error.kind != SemanticErrorKind::Cancelled => {
-                Ok(Err(error.to_string()))
+                let unanswered = matches!(
+                    error.kind,
+                    SemanticErrorKind::Failed | SemanticErrorKind::TimedOut
+                );
+                Ok(Err((unanswered, error.to_string())))
             }
             Err(error) => Err(error.to_error()),
         }
     }
 }
 
+/// Records the cause of a fallback to syntax analysis. A server that was asked
+/// and gave no answer leaves its files without semantic diagnostics, so the
+/// note is a warning that says so; the other causes are notices.
+fn note_fallback(ctx: &ExecCtx, unanswered: bool, reason: &str) {
+    if !unanswered {
+        shared::note_fallback(ctx, reason);
+        return;
+    }
+    let mut entry = NotableEntry::new(Notable::SemanticFallback);
+    entry.severity = Severity::Warning;
+    entry.detail = Some(format!(
+        "the language server gave no answer, so the result holds syntax diagnostics only and 0 results do not mean that the code is correct: {reason}"
+    ));
+    ctx.note(entry);
+}
+
+/// Returns the minimum severity of the diagnostics.
 fn minimum_severity(args: &BoundArgs) -> Result<DiagnosticSeverity> {
     match shared::word_arg(args, "severity")?.as_deref() {
         None | Some("hint") => Ok(DiagnosticSeverity::Hint),
@@ -291,6 +318,7 @@ fn minimum_severity(args: &BoundArgs) -> Result<DiagnosticSeverity> {
     }
 }
 
+/// Returns the rank of the severity.
 fn rank(severity: DiagnosticSeverity) -> u8 {
     match severity {
         DiagnosticSeverity::Error => 0,
@@ -310,6 +338,7 @@ fn checkable(ctx: &ExecCtx, path: &Path) -> bool {
         .is_some_and(|doc| doc.detect_format(Some(path), &[]).is_some())
 }
 
+/// Expands the given paths to the files.
 fn expand(ctx: &ExecCtx, files: &Files<'_>, given: &[PathBuf]) -> Result<Vec<PathBuf>> {
     let mut paths = Vec::new();
     for path in given {
@@ -324,6 +353,7 @@ fn expand(ctx: &ExecCtx, files: &Files<'_>, given: &[PathBuf]) -> Result<Vec<Pat
     Ok(paths)
 }
 
+/// Returns the syntax issues of the file.
 fn syntax_issues(
     ctx: &ExecCtx,
     path: &Path,
@@ -343,6 +373,7 @@ fn syntax_issues(
         .unwrap_or_default()
 }
 
+/// Builds the record of the diagnostic of the server.
 fn served_record(path: &Path, item: SemanticDiagnostic, language: Option<String>) -> Diagnostic {
     let related: Vec<RelatedLocation> = item
         .related
@@ -369,6 +400,7 @@ fn served_record(path: &Path, item: SemanticDiagnostic, language: Option<String>
     }
 }
 
+/// Builds the record of the syntax issue.
 fn syntax_record(path: &Path, issue: &SyntaxIssue, language: Option<String>) -> Diagnostic {
     Diagnostic {
         path: shared::record_path(path),
@@ -390,6 +422,7 @@ fn syntax_record(path: &Path, issue: &SyntaxIssue, language: Option<String>) -> 
 }
 
 impl StageImpl for CodeDiagnostics {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -398,12 +431,14 @@ impl StageImpl for CodeDiagnostics {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeDiagnostics {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/anthropic-typescript/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Agent loop with the Anthropic Messages API and the nurt tool.
@@ -25,10 +25,12 @@ interface Console { run(input: Arguments, options: Arguments): Promise<NurtRespo
 interface Block { type: string; id?: string; name?: string; input?: Arguments; text?: string }
 interface Messages { create(request: Record<string, unknown>): Promise<{ content: Block[] }> }
 
+// Returns the definition of the tool for the format.
 export function toolDefinition(format: string): Record<string, unknown> {
   return JSON.parse(execFileSync("nurt", ["schema", "tool", "--format", format], { encoding: "utf8" }));
 }
 
+// Calls the console with the arguments of the tool.
 export async function callNurt(nurt: Console, args: Arguments): Promise<[string, boolean]> {
   const input: Arguments = {};
   const options: Arguments = {};
@@ -39,6 +41,7 @@ export async function callNurt(nurt: Console, args: Arguments): Promise<[string,
   return [response.text ?? JSON.stringify(response.report), !response.ok];
 }
 
+// Runs the agent loop with the client and the console.
 export async function runAgent(client: { messages: Messages }, nurt: Console, tool: unknown, task: string): Promise<string> {
   const messages: Arguments[] = [{ role: "user", content: task }];
   for (let turn = 0; turn < MAX_TURNS; turn += 1) {
@@ -59,6 +62,7 @@ export async function runAgent(client: { messages: Messages }, nurt: Console, to
   throw new Error(`no answer after ${MAX_TURNS} turns`);
 }
 
+// Runs the example from the command line.
 async function main(): Promise<void> {
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
   const { Nurt } = await import("nurt");

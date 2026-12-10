@@ -6,7 +6,7 @@
 // Responsibility:   Git repository operations for Danaco Nurt.
 // Dependencies:     registry
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Git repository operations for Danaco Nurt.
@@ -46,6 +46,7 @@ pub mod tag;
 pub mod testutil;
 pub mod worktree;
 
+mod reftable;
 mod registry;
 
 pub use registry::register;

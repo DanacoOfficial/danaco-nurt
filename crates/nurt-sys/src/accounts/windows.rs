@@ -6,7 +6,7 @@
 // Responsibility:   Local accounts, groups and security identifiers on Windows.
 // Dependencies:     indexmap, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Local accounts, groups and security identifiers on Windows.
@@ -134,6 +134,7 @@ pub(crate) fn accounts(selection: Selection) -> Result<Vec<Account>> {
     Ok(accounts)
 }
 
+/// Returns the local users.
 fn users() -> Result<Vec<Account>> {
     let mut users = Vec::new();
     let mut resume = 0_u32;
@@ -165,6 +166,7 @@ fn users() -> Result<Vec<Account>> {
     }
 }
 
+/// Builds the account of a user from the system record.
 fn user_account(info: &USER_INFO_3) -> Account {
     let name = from_wide_ptr(info.usri3_name);
     let home = from_wide_ptr(info.usri3_home_dir);
@@ -188,6 +190,7 @@ fn user_account(info: &USER_INFO_3) -> Account {
     }
 }
 
+/// Returns the local groups.
 fn groups() -> Result<Vec<Account>> {
     let mut groups = Vec::new();
     let mut resume = 0_usize;
@@ -223,6 +226,7 @@ fn groups() -> Result<Vec<Account>> {
     }
 }
 
+/// Builds the account of a group from the system record.
 fn group_account(info: &LOCALGROUP_INFO_1) -> Account {
     let name = from_wide_ptr(info.lgrpi1_name);
     let comment = from_wide_ptr(info.lgrpi1_comment);
@@ -242,6 +246,7 @@ fn group_account(info: &LOCALGROUP_INFO_1) -> Account {
     }
 }
 
+/// Returns the names of the members of a local group.
 fn group_members(group: &str) -> Vec<String> {
     let name = wide(group);
     let mut members = Vec::new();
@@ -306,6 +311,7 @@ fn account_sid(name: &str) -> Option<String> {
     sid_text(sid.as_mut_ptr().cast())
 }
 
+/// Returns the text of the security identifier.
 fn sid_text(sid: PSID) -> Option<String> {
     let mut text = null_mut();
     // SAFETY: `sid` points to a valid security identifier and `text` is
@@ -320,6 +326,7 @@ fn sid_text(sid: PSID) -> Option<String> {
     Some(value)
 }
 
+/// Returns the name of the account of the security identifier.
 fn sid_name(sid: PSID) -> Option<String> {
     let mut name = [0_u16; NAME_CAPACITY as usize];
     let mut name_size = NAME_CAPACITY;
@@ -354,6 +361,7 @@ fn token_account(process: HANDLE) -> Option<(String, String)> {
     account
 }
 
+/// Returns the user of the token with its security identifier.
 fn token_user(token: HANDLE) -> Option<(String, String)> {
     let mut length = 0_u32;
     // SAFETY: a null buffer of length zero asks for the required size only.
@@ -385,6 +393,7 @@ fn token_user(token: HANDLE) -> Option<(String, String)> {
     Some((sid, name))
 }
 
+/// Builds the error of a failed network management call.
 fn net_error(status: u32, what: &str) -> Error {
     if status == ERROR_ACCESS_DENIED {
         Error::new(
@@ -419,6 +428,7 @@ impl NetBuffer {
 }
 
 impl Drop for NetBuffer {
+    /// Frees the buffer of the system when the value is dropped.
     fn drop(&mut self) {
         if !self.0.is_null() {
             // SAFETY: the buffer was allocated by a network management

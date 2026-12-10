@@ -6,7 +6,7 @@
 // Responsibility:   Execution of system operations through the Nurt engine.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of system operations through the Nurt engine.
@@ -15,7 +15,7 @@
 //! processes, services, the network) do not call the operating system
 //! themselves: they build a program of the Nurt command language and run it
 //! through a [`SystemGateway`]. The engine records every change in the
-//! operation journal, so `nurt undo` reverts the changes of a script, and
+//! operation log, so `nurt undo` reverts the changes of a script, and
 //! `-WhatIf` becomes `preview`.
 //!
 //! `nurt-ps-cmdlets` implements the gateway on `nurt_core::Engine`; the
@@ -46,8 +46,8 @@ pub struct GatewayResult {
     pub records: Vec<serde_json::Value>,
     /// Number of targets the program changed or would change.
     pub changed: u64,
-    /// Identifier of the journal entry of the change, for `nurt undo id:`.
-    pub journal_id: Option<String>,
+    /// Identifier of the log entry of the change, for `nurt undo id:`.
+    pub log_id: Option<String>,
     /// Exit code of a program started with `run`.
     pub exit_code: Option<i32>,
     /// Standard output of a program started with `run`.
@@ -107,6 +107,7 @@ pub fn nurt_string(text: &str) -> String {
 mod tests {
     use super::nurt_string;
 
+    /// Covers the case: quotes and escapes.
     #[test]
     fn quotes_and_escapes() {
         assert_eq!(nurt_string("C:\\a \"b\""), "\"C:\\\\a \\\"b\\\"\"");

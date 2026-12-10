@@ -6,7 +6,7 @@
 // Responsibility:   Exported functions of the C interface, in the order of `nurt.h`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exported functions of the C interface, in the order of `nurt.h`.
@@ -65,6 +65,7 @@ const VERSION: &CStr =
         Err(_) => c"",
     };
 
+/// Converts the variant code of the ABI to the syntax variant.
 fn variant(value: c_int) -> Result<SyntaxVariant, CallError> {
     match value {
         NURT_VARIANT_A => Ok(SyntaxVariant::A),
@@ -76,6 +77,7 @@ fn variant(value: c_int) -> Result<SyntaxVariant, CallError> {
     }
 }
 
+/// Parses the request from JSON text.
 fn request(text: &str) -> Result<Request, CallError> {
     serde_json::from_str(text).map_err(|error| {
         CallError::arg(format!(
@@ -84,6 +86,7 @@ fn request(text: &str) -> Result<Request, CallError> {
     })
 }
 
+/// Converts the request to a JSON value.
 fn request_value(request: &Request) -> Result<Value, CallError> {
     serde_json::to_value(request).map_err(|error| {
         CallError::internal(format!("cannot serialise the request envelope: {error}"))
@@ -727,7 +730,7 @@ pub unsafe extern "C" fn nurt_schema(which: *const c_char, out_json: *mut NurtBu
     })
 }
 
-/// Journal history as JSON; `query_json` is null or an object with the
+/// Log history as JSON; `query_json` is null or an object with the
 /// parameters of the command `history`.
 ///
 /// # Safety
@@ -753,7 +756,7 @@ pub unsafe extern "C" fn nurt_history(
     }
 }
 
-/// Free space and journal usage of a volume as JSON; `volume` is a path on
+/// Free space and log usage of a volume as JSON; `volume` is a path on
 /// the volume, or null for all volumes.
 ///
 /// # Safety

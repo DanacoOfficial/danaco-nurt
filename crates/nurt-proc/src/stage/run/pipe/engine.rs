@@ -6,7 +6,7 @@
 // Responsibility:   Execution of a byte pipe: the programs run at the same time and pass bytes through bounded channels.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a byte pipe: the programs run at the same time and pass bytes
@@ -29,7 +29,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Signal;
 use nurt_contracts::stage::{CancelToken, ExecCtx};
 
@@ -151,6 +151,7 @@ pub(super) fn run(
     })
 }
 
+/// Returns a unique name of the spool.
 fn spool_name() -> String {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)

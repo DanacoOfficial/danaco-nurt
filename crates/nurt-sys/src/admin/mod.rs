@@ -6,7 +6,7 @@
 // Responsibility:   Native administration commands: accounts, groups, mounts, kernel parameters and modules, power and disks.
 // Dependencies:     inverse, nurt_contracts, stage, tool
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Native administration commands: accounts, groups, mounts, kernel
@@ -43,7 +43,7 @@
 //! documents, so that [`inverse`] derives the program that undoes the change
 //! from the report alone. Files that a command edits (`/etc/fstab`,
 //! `/etc/sysctl.d/90-nurt.conf`, the home directory of a removed account) go
-//! through the journal like every other file.
+//! through the log like every other file.
 //!
 //! Rights are not handled here: the executor runs a call with
 //! `privilege: elevated` in the elevated process, and a program that fails for
@@ -95,7 +95,7 @@ pub fn stages() -> Vec<std::sync::Arc<dyn nurt_contracts::stage::StageImpl>> {
     stages
 }
 
-use nurt_contracts::journal::FileOp;
+use nurt_contracts::log::FileOp;
 
 /// Change of the state of one target that is not a file.
 #[derive(Debug, Clone, PartialEq, Eq)]

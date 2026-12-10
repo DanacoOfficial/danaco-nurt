@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the syntax variants A, B and C.
 // Dependencies:     nurt_contracts, repair
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the syntax variants A, B and C.
@@ -79,6 +79,7 @@ pub struct ParseOptions {
 }
 
 impl Default for ParseOptions {
+    /// Creates the default parse options.
     fn default() -> Self {
         Self {
             keep_comments: false,
@@ -113,6 +114,7 @@ impl Default for ParseOptions {
 /// assert_eq!(error.code, ErrorCode::Syntax);
 /// assert_eq!(error.fix, ["filter a < b and b < c"]);
 /// ```
+/// The example shows the use of `parse`.
 pub fn parse(
     text: &str,
     variant: Variant,
@@ -164,6 +166,7 @@ pub fn parse(
 /// assert_eq!(print(&document, Variant::A).trim_end(), r#"search r"\d+" "/srv""#);
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `parse_keeping_escapes`.
 pub fn parse_keeping_escapes(
     text: &str,
     variant: Variant,
@@ -172,6 +175,7 @@ pub fn parse_keeping_escapes(
     parse_with_escapes(text, variant, options, true)
 }
 
+/// Parses the text, keeping the escapes of the literals.
 pub(crate) fn parse_with_escapes(
     text: &str,
     variant: Variant,
@@ -225,6 +229,7 @@ pub fn parse_tolerant_keeping_escapes(
 /// assert!(parse_tolerant("count )", Variant::A, &ParseOptions::default(), &NoRepair).is_err());
 /// # Ok::<(), nurt_syntax::error::SyntaxError>(())
 /// ```
+/// The example shows the use of `parse_tolerant`.
 pub fn parse_tolerant(
     text: &str,
     variant: Variant,
@@ -234,6 +239,7 @@ pub fn parse_tolerant(
     repair::parse_with_repairs(text, variant, options, policy, false)
 }
 
+/// Parses the program in the variant of the parser.
 fn parse_variant(parser: &mut Parser<'_>) -> Result<Program, SyntaxError> {
     match parser.variant {
         Variant::A => a::parse_program(parser),
@@ -567,6 +573,7 @@ impl<'a> Parser<'a> {
         Ok(Program { statements })
     }
 
+    /// Skips the line breaks.
     fn skip_line_breaks(&mut self) -> Result<(), SyntaxError> {
         while self.at(&TokenKind::Nl) {
             self.bump(LexContext::Value)?;
@@ -607,6 +614,7 @@ impl<'a> Parser<'a> {
         Ok(Statement::Chain(Chain { items, ops, span }))
     }
 
+    /// Parses a single statement.
     fn parse_single(&mut self, syntax: &dyn StageSyntax) -> Result<Statement, SyntaxError> {
         if flow::starts_construct(self) {
             return flow::parse_construct(self, syntax);
@@ -626,6 +634,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a let statement.
     fn parse_let(&mut self, syntax: &dyn StageSyntax) -> Result<Let, SyntaxError> {
         let keyword = self.bump(LexContext::Value)?;
         if self.current.kind != TokenKind::Ident {
@@ -658,6 +667,7 @@ impl<'a> Parser<'a> {
             | TokenKind::Duration
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::True
             | TokenKind::False
@@ -935,6 +945,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Builds the document of the program.
     fn document(&self, program: Program, options: &ParseOptions) -> AstDocument {
         let meta = (options.keep_comments || options.keep_source).then(|| self.meta(options));
         AstDocument {
@@ -944,6 +955,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds the metadata of the document.
     fn meta(&self, options: &ParseOptions) -> Meta {
         let mut meta = Meta::new();
         meta.insert(
@@ -1014,6 +1026,7 @@ pub(crate) fn ends_operand(kind: &TokenKind) -> bool {
             | TokenKind::Null
             | TokenKind::Text
             | TokenKind::RawText
+            | TokenKind::BytesText
             | TokenKind::Regex
             | TokenKind::Int
             | TokenKind::Number

@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Undo operations from the log.
+summary: Undo operations from the log while the trash keeps their previous content (30 minutes by default, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `undo` command: undo operations from the log. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -28,6 +28,12 @@ undo [<id>] [name: value]...
 `undo` restores the state that preceded one or more operations recorded in
 the trash. It repairs a mistake; it does not replace checking the result of
 an operation before relying on it.
+
+An operation can be undone while the trash keeps it: by default for 30 minutes
+after the operation (`nurt-trash.max_age`, variable `NURT_TRASH_MAX_AGE`); the
+step limit, the size budget and the need for free space can end it earlier.
+`history` shows the earliest time in `expires` for every operation that is
+still available. After that `undo` fails with `E_TRASH_EXPIRED`.
 
 Exactly one form selects the operations:
 
@@ -91,7 +97,7 @@ items. A difference changes nothing and consumes no operation number;
 | `force` | undoes anyway; the current content of every item is kept in the new trash entry; differences are listed in `forced`; released items are skipped as with `partial`. A text file that changed after the operation gets only the changes of the operation undone: the lines the operation changed return to their previous text and every later change stays (three-way merge of the content before the operation, the content after it and the content now). When a later change touches a line the operation changed, or the file is binary or its content after the operation was not kept (files over 64 KiB and entries written before 0.1.5), the undo fails with `E_LOG_CONFLICT`, lists the lines in `overlaps` and changes nothing |
 | `restore` | as `force`, but restores the whole file to its state before the operation, so the later changes of the file are removed; the plan and the preview warn with `restores the whole file; removes later changes: N lines` |
 | `include_later` | also undoes, latest first, the later operations that changed the same items, and the later operations of those, until no later change remains; fails with `E_TRASH_EXPIRED` when one of them expired; with `to` it behaves as `report`, since a range is already undone latest first |
-| `partial` | undoes the remaining items of operations with items released for space and lists the released items in `unavailable`; differences are reported as with `report` |
+| `partial` | undoes the remaining items of operations with items released for space and lists the released items in `unavailable`; differences are not decided by `partial`: the undo fails with `E_LOG_CONFLICT` as with `report`, the message says that `partial` applies only to released items, and the preview lists the same in `warnings`; use `force`, `restore` or `include_later` for differences |
 | `abort` | fails with `E_LOG_CONFLICT` reporting only the number of differences, or with `E_LOG_PARTIAL` |
 
 An operation is in the state `partial` when some of its items were released
@@ -113,7 +119,7 @@ cancels it, and neither is undone; a `redo` of such an undo is undone.
 | `since` | `int \| instant \| text` | none | Operation, mark or time after which operations are undone: with file the changes of that file, otherwise the operations of the current session; a time applies only with file. |
 | `paths` | `list<path>` | none | Undo only the changes of these paths within the operation. |
 | `all_sessions` | `bool` | `false` | Include operations of other sessions; only with to. |
-| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Behaviour when later changes touch the same files: report fails with E_LOG_CONFLICT, or E_LOG_PARTIAL for items released for space, and lists every difference; abort fails the same way and reports only the number of differences; force undoes anyway, keeping later text changes unless they touch the lines of the operation; restore returns the whole file to its state before the operation and removes later changes; include_later also undoes the later operations of the same items, latest first; partial restores the remaining items of an operation with released items and does not decide differences. |
 
 ## Input and output
 
@@ -193,7 +199,7 @@ undo session: true preview: true
 | `E_INVALID_VALUE` | the arguments mix forms: more than one of `id`, `to`, `file` and `session`, `since` as a time without `file`, `paths` without `id`, an empty `paths`, or `all_sessions` without `to`; or the call of a session form has no session | use one form of the synopsis and set the request option `session` |
 | `E_NOT_FOUND` | `since` names a mark that the session does not have | list the marks with `session.mark` |
 | `E_TRASH_EXPIRED` | an operation of the selection expired; nothing changed; `expired` lists them | select later operations |
-| `E_LOG_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference. With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
+| `E_LOG_CONFLICT` | items changed after the operation; nothing changed; `conflicts` lists every difference with the `expected` hash and the `actual` hash of the file as it is now (`actual` is empty only when nothing exists at the path or it is not a file). With `on_conflict: force`, `overlaps` lists the files with later changes that touch the changes of the operation (the lines of the current file in `lines`) or that cannot be merged (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | use one of the programs in `fix`, or `on_conflict: force`, `restore` or `include_later` |
 | `E_LOG_PARTIAL` | items of the operation were released for space; nothing changed | `on_conflict: partial` |
 | `E_TRASH_CORRUPT` | an operation failed its integrity check; its data is kept for salvage | `nurt trash salvage` |
 | `E_UNSUPPORTED` | an item cannot be restored from the trash (its previous state was not kept, or it is a rename of a provider key); nothing changed | restore the item from the data listed by `history N details: true`, or undo the other items with `paths` |

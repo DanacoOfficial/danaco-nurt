@@ -6,7 +6,7 @@
 // Responsibility:   Streamable HTTP transport.
 // Dependencies:     axum, rmcp, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Streamable HTTP transport.
@@ -104,6 +104,7 @@ pub struct McpHttpOptions {
 }
 
 impl std::fmt::Debug for McpHttpOptions {
+    /// Writes the options for debugging.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("McpHttpOptions")
             .field("address", &self.address)
@@ -207,6 +208,7 @@ impl McpHttpOptions {
         Ok(self.with_bearer_token(token))
     }
 
+    /// Checks that the address is local unless remote access is allowed.
     fn validate(&self, address: SocketAddr) -> Result<(), McpError> {
         if !address.ip().is_loopback() && !self.allow_remote {
             return Err(McpError::InvalidOptions(format!(
@@ -243,6 +245,7 @@ impl McpHttpOptions {
     }
 }
 
+/// Returns the trimmed token, or `None` when it is empty.
 fn non_empty_token(text: &str) -> Option<String> {
     let token = text.trim();
     (!token.is_empty()).then(|| token.to_owned())
@@ -352,6 +355,7 @@ async fn check_request(State(guard): State<Arc<Guard>>, request: Request, next: 
     next.run(request).await
 }
 
+/// Builds the response of an unauthorized request.
 fn unauthorized() -> Response {
     let mut response = (
         StatusCode::UNAUTHORIZED,

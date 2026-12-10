@@ -6,7 +6,7 @@
 // Responsibility:   Package specifiers of the command line and of package.json.
 // Dependencies:     crate::semver
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package specifiers.
@@ -47,6 +47,7 @@ pub struct Spec {
     pub target: Target,
 }
 
+/// Reports whether the text is a path.
 fn is_path(text: &str) -> bool {
     text.starts_with("./")
         || text.starts_with("../")
@@ -61,6 +62,7 @@ fn is_path(text: &str) -> bool {
         || text == ".."
 }
 
+/// Reports whether the text is a Git address.
 fn is_git(text: &str) -> bool {
     text.starts_with("git+")
         || text.starts_with("git:")
@@ -196,6 +198,7 @@ pub fn valid_name(name: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: names ranges tags and aliases are read.
     #[test]
     fn names_ranges_tags_and_aliases_are_read() {
         assert_eq!(parse("left-pad").target, Target::Tag("latest".into()));
@@ -214,6 +217,7 @@ mod tests {
         assert!(matches!(parse("user/repo").target, Target::Git(_)));
     }
 
+    /// Covers the case: dependency values are read.
     #[test]
     fn dependency_values_are_read() {
         assert_eq!(target_of(""), Target::Range("*".into()));
@@ -221,6 +225,7 @@ mod tests {
         assert_eq!(from_dependency("a", "npm:b@1").registry_name, "b");
     }
 
+    /// Covers the case: names are validated.
     #[test]
     fn names_are_validated() {
         assert!(valid_name("@scope/pkg"));

@@ -6,7 +6,7 @@
 // Responsibility:   Messages of merge commits, of `MERGE_MSG` and of the reflog, formatted as by `git fmt-merge-msg` and `git merge`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Messages of merge commits, of `MERGE_MSG` and of the reflog, formatted
@@ -48,6 +48,7 @@ pub enum MergeSource {
 }
 
 impl MergeSource {
+    /// Returns the title of the merge message.
     fn title(&self) -> String {
         match self {
             Self::Branch(name) => format!("Merge branch '{name}'"),
@@ -126,6 +127,7 @@ pub fn merge_message<S: AsRef<str>>(
 ///     "Merge branch 'topic'\n\n# Conflicts:\n#\tf.txt\n"
 /// );
 /// ```
+/// The example shows the use of `with_conflicts_section`.
 #[must_use]
 pub fn with_conflicts_section<I, P>(message: &str, paths: I, comment: char) -> String
 where
@@ -171,6 +173,7 @@ pub enum Cleanup {
 /// let text = "Merge branch 'topic'\n\n# Conflicts:\n#\tf\n";
 /// assert_eq!(clean_message(text, Cleanup::Strip, '#'), "Merge branch 'topic'\n");
 /// ```
+/// The example shows the use of `clean_message`.
 #[must_use]
 pub fn clean_message(message: &str, cleanup: Cleanup, comment: char) -> String {
     let mut out = String::with_capacity(message.len());
@@ -253,6 +256,7 @@ mod tests {
 
     const NONE: &[&str] = &[];
 
+    /// Covers the case: names every kind of source like fmt merge msg.
     #[test]
     fn names_every_kind_of_source_like_fmt_merge_msg() {
         let cases = [
@@ -292,6 +296,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: appends annotated tag message.
     #[test]
     fn appends_annotated_tag_message() {
         let source = MergeSource::Tag {
@@ -304,6 +309,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names detached head as destination.
     #[test]
     fn names_detached_head_as_destination() {
         let source = MergeSource::Branch("dev".into());
@@ -313,6 +319,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: suppresses destinations matching globs.
     #[test]
     fn suppresses_destinations_matching_globs() {
         let source = MergeSource::Branch("dev".into());
@@ -330,6 +337,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: glob matching terminates on many wildcards.
     #[test]
     fn glob_matching_terminates_on_many_wildcards() {
         let text = "a".repeat(60);
@@ -342,6 +350,7 @@ mod tests {
         assert!(!glob_match("a?", "a"));
     }
 
+    /// Covers the case: writes conflicts section with comment character.
     #[test]
     fn writes_conflicts_section_with_comment_character() {
         assert_eq!(
@@ -350,6 +359,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: whitespace cleanup keeps comments and collapses blank lines.
     #[test]
     fn whitespace_cleanup_keeps_comments_and_collapses_blank_lines() {
         let text = "\n\nsubject  \n\n\n\nbody\n# kept\n\n";
@@ -360,6 +370,7 @@ mod tests {
         assert_eq!(clean_message("\n \n", Cleanup::Strip, '#'), "");
     }
 
+    /// Covers the case: formats reflog messages like git.
     #[test]
     fn formats_reflog_messages_like_git() {
         assert_eq!(reflog_fast_forward("merge dev"), "merge dev: Fast-forward");

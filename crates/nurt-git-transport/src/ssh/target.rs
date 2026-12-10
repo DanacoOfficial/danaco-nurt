@@ -6,7 +6,7 @@
 // Responsibility:   Remote address and remote command of an SSH repository URL.
 // Dependencies:     bstr, gix_transport, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Remote address and remote command of an SSH repository URL.
@@ -84,6 +84,7 @@ pub(crate) fn remote_command(service: Service, path: &BStr) -> BString {
     command
 }
 
+/// Builds the error for the invalid URL.
 fn invalid_url(message: &str) -> Error {
     Error::new(ErrorCode::Arg, message).with_problem("invalid_url")
 }
@@ -92,11 +93,13 @@ fn invalid_url(message: &str) -> Error {
 mod tests {
     use super::*;
 
+    /// Parses the URL into the SSH target.
     fn target(url: &str) -> Result<Target> {
         let url = gix_url::parse(BStr::new(url)).map_err(|err| invalid_url(&err.to_string()))?;
         Target::from_url(&url)
     }
 
+    /// Covers the case: reads url with user and port.
     #[test]
     fn reads_url_with_user_and_port() {
         let target = target("ssh://git@example.com:2222/srv/repo.git").unwrap();
@@ -106,6 +109,7 @@ mod tests {
         assert_eq!(target.path, "/srv/repo.git");
     }
 
+    /// Covers the case: reads scp form with relative path.
     #[test]
     fn reads_scp_form_with_relative_path() {
         let target = target("git@example.com:team/repo.git").unwrap();
@@ -115,6 +119,7 @@ mod tests {
         assert_eq!(target.path, "team/repo.git");
     }
 
+    /// Covers the case: keeps home prefix for the server.
     #[test]
     fn keeps_home_prefix_for_the_server() {
         assert_eq!(
@@ -127,18 +132,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects other schemes.
     #[test]
     fn rejects_other_schemes() {
         let error = target("https://example.com/repo.git").unwrap_err();
         assert_eq!(error.code(), ErrorCode::GitUnsupported);
     }
 
+    /// Covers the case: rejects host that looks like an option.
     #[test]
     fn rejects_host_that_looks_like_an_option() {
         let error = target("ssh://-oProxyCommand=x/repo").unwrap_err();
         assert_eq!(error.code(), ErrorCode::Arg);
     }
 
+    /// Covers the case: rejects account and path that look like options.
     #[test]
     fn rejects_account_and_path_that_look_like_options() {
         for url in ["-oProxyCommand=x@example.com:repo", "git@example.com:-x"] {
@@ -147,6 +155,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: quotes path like git.
     #[test]
     fn quotes_path_like_git() {
         let command = remote_command(Service::UploadPack, "/srv/it's here!.git".into());

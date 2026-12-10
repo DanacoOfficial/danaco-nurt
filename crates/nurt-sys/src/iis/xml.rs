@@ -6,7 +6,7 @@
 // Responsibility:   A scanner of XML text with positions and edits that keep the rest of the text as it is.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A scanner of XML text with positions and edits that keep the rest of the
@@ -81,6 +81,7 @@ fn line_of(text: &str, at: usize) -> usize {
     text[..at.min(text.len())].matches('\n').count() + 1
 }
 
+/// Builds the error of malformed text at the position.
 fn malformed(text: &str, at: usize, what: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -155,6 +156,7 @@ struct StartTag {
     self_closing: bool,
 }
 
+/// Returns the position after the blank bytes.
 fn skip_blank(bytes: &[u8], mut at: usize) -> usize {
     while bytes.get(at).is_some_and(u8::is_ascii_whitespace) {
         at += 1;
@@ -162,6 +164,7 @@ fn skip_blank(bytes: &[u8], mut at: usize) -> usize {
     at
 }
 
+/// Scans the start tag at the position.
 fn scan_start_tag(text: &str, start: usize) -> Result<StartTag> {
     let bytes = text.as_bytes();
     let mut at = start + 1;
@@ -331,6 +334,7 @@ impl Doc {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the text of the document.
     pub(crate) fn text(&self) -> &str {
         &self.text
     }
@@ -340,6 +344,7 @@ impl Doc {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the element with the index.
     pub(crate) fn element(&self, index: usize) -> &Element {
         self.node(index)
     }
@@ -399,6 +404,7 @@ impl Doc {
             .map(|attr| attr.value.as_str())
     }
 
+    /// Returns the line ending of the document.
     fn eol(&self) -> &'static str {
         if self.text.contains("\r\n") {
             "\r\n"
@@ -407,6 +413,7 @@ impl Doc {
         }
     }
 
+    /// Returns the start of the line that contains the position.
     fn line_start(&self, at: usize) -> usize {
         self.text[..at].rfind('\n').map_or(0, |found| found + 1)
     }
@@ -430,6 +437,7 @@ impl Doc {
         String::new()
     }
 
+    /// Returns the text with the range replaced.
     fn splice(&self, from: usize, to: usize, with: &str) -> String {
         let mut out = String::with_capacity(self.text.len() + with.len());
         out.push_str(&self.text[..from]);
@@ -438,6 +446,7 @@ impl Doc {
         out
     }
 
+    /// Joins the lines with the indent and the line ending of the document.
     fn joined(&self, lines: &[String], indent: &str) -> String {
         let eol = self.eol();
         lines
@@ -535,6 +544,7 @@ impl Doc {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the text with the attribute of the element set.
     pub(crate) fn set_attr(&self, index: usize, name: &str, value: &str) -> String {
         let element = self.node(index);
         let encoded = encode(value);
@@ -562,6 +572,7 @@ mod tests {
 
     const SAMPLE: &str = "<?xml version=\"1.0\"?>\n<!-- note -->\n<configuration>\n    <sites>\n        <site name=\"A &amp; B\" id=\"1\">\n            <bindings />\n        </site>\n        <siteDefaults />\n    </sites>\n</configuration>\n";
 
+    /// Covers the case: scans elements attributes and positions.
     #[test]
     fn scans_elements_attributes_and_positions() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -579,6 +590,7 @@ mod tests {
         assert!(SAMPLE[element.close_start..element.end].starts_with("</site>"));
     }
 
+    /// Covers the case: rejects text that is not well formed.
     #[test]
     fn rejects_text_that_is_not_well_formed() {
         for bad in ["<a><b></a>", "<a>", "<a b=c/>", "<a><!-- x</a>", "</a>"] {
@@ -590,12 +602,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: decodes and encodes entities.
     #[test]
     fn decodes_and_encodes_entities() {
         assert_eq!(decode("a&amp;b&lt;&#65;&#x42;&bogus;"), "a&b<AB&bogus;");
         assert_eq!(encode("a&b<\"c\">"), "a&amp;b&lt;&quot;c&quot;&gt;");
     }
 
+    /// Covers the case: appends a child at the level of the others.
     #[test]
     fn appends_a_child_at_the_level_of_the_others() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -605,6 +619,7 @@ mod tests {
         assert!(Doc::parse(&out).is_ok());
     }
 
+    /// Covers the case: appends a child to an empty element tag.
     #[test]
     fn appends_a_child_to_an_empty_element_tag() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -625,6 +640,7 @@ mod tests {
         assert!(Doc::parse(&out).is_ok());
     }
 
+    /// Covers the case: inserts before and after an element.
     #[test]
     fn inserts_before_and_after_an_element() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -638,6 +654,7 @@ mod tests {
         assert!(Doc::parse(&before).is_ok() && Doc::parse(&after).is_ok());
     }
 
+    /// Covers the case: removes an element with its line.
     #[test]
     fn removes_an_element_with_its_line() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -649,6 +666,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sets and adds attributes and keeps the rest.
     #[test]
     fn sets_and_adds_attributes_and_keeps_the_rest() {
         let doc = Doc::parse(SAMPLE).unwrap();
@@ -665,6 +683,7 @@ mod tests {
         assert!(Doc::parse(&added).is_ok() && Doc::parse(&extra).is_ok());
     }
 
+    /// Covers the case: keeps the line ends of the text.
     #[test]
     fn keeps_the_line_ends_of_the_text() {
         let text = SAMPLE.replace('\n', "\r\n");

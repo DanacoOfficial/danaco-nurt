@@ -6,7 +6,7 @@
 // Responsibility:   Delivery of hits to the sink of the caller, with `max_per_file` and the counters of a search.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Delivery of hits to the sink of the caller, with `max_per_file` and the
@@ -42,6 +42,7 @@ impl<F> Emitter<F>
 where
     F: FnMut(&Hit<'_>) -> ControlFlow<()>,
 {
+    /// Creates an emitter for `patterns` patterns that passes hits to `sink`, with the limits and modes of the options.
     pub(super) fn new(options: &SearchOptions, patterns: usize, sink: F) -> Self {
         Self {
             sink,
@@ -78,14 +79,17 @@ where
         })
     }
 
+    /// Records that the limit of hits per file was reached.
     pub(super) fn mark_limit_reached(&mut self) {
         self.summary.limit_reached = true;
     }
 
+    /// Whether the limit of hits per file was reached.
     pub(super) const fn limit_reached(&self) -> bool {
         self.summary.limit_reached
     }
 
+    /// Counts the hit, its matches and its truncated lines and passes it to the sink, returning the decision of the sink.
     pub(super) fn emit(&mut self, hit: &Hit<'_>) -> ControlFlow<()> {
         let summary = &mut self.summary;
         summary.hits += 1;
@@ -111,6 +115,7 @@ where
         (self.sink)(hit)
     }
 
+    /// Returns the summary with the number of hits that reached the backtracking limit.
     pub(super) fn finish(mut self, backtrack_limit_hits: u64) -> Summary {
         self.summary.backtrack_limit_hits = backtrack_limit_hits;
         self.summary

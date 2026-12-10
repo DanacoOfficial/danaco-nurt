@@ -6,7 +6,7 @@
 // Responsibility:   The QuickJS scope: frame, handle table access, exceptions and helpers.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::state, crate::quickjs::classes
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The QuickJS scope: one execution frame with access to the handle table.
@@ -33,14 +33,17 @@ pub(crate) struct Owned {
 }
 
 impl Owned {
+    /// Creates the guard that owns the value in the context.
     pub(crate) fn new(ctx: *mut JSContext, val: JSValue) -> Owned {
         Owned { ctx, val }
     }
 
+    /// Returns the raw value of the guard.
     pub(crate) fn raw(&self) -> JSValue {
         self.val
     }
 
+    /// Reports whether the value is an exception.
     pub(crate) fn is_exception(&self) -> bool {
         // SAFETY: pure tag inspection of a value.
         unsafe { JS_IsException(self.val) }
@@ -55,6 +58,7 @@ impl Owned {
 }
 
 impl Drop for Owned {
+    /// Releases the value held by the guard.
     fn drop(&mut self) {
         // SAFETY: the value is owned by this guard; the context is alive for
         // the whole frame that created the guard.
@@ -69,12 +73,14 @@ pub(crate) struct AtomGuard {
 }
 
 impl AtomGuard {
+    /// Creates the guard that owns the atom in the context.
     pub(crate) fn new(ctx: *mut JSContext, atom: JSAtom) -> AtomGuard {
         AtomGuard { ctx, atom }
     }
 }
 
 impl Drop for AtomGuard {
+    /// Releases the atom held by the guard.
     fn drop(&mut self) {
         // SAFETY: the guard owns one reference to the atom.
         unsafe { JS_FreeAtom(self.ctx, self.atom) }
@@ -89,15 +95,18 @@ pub(crate) struct QjsScope {
 }
 
 impl Drop for QjsScope {
+    /// Truncates the handle stack to the saved mark.
     fn drop(&mut self) {
         self.sh.truncate(self.mark);
     }
 }
 
+/// Converts the text into a C string or throws a type error.
 pub(crate) fn cstring(text: &str) -> Result<CString, Thrown> {
     CString::new(text).map_err(|_| Thrown::type_error("the string contains a NUL character"))
 }
 
+/// Converts the engine code into a typed array kind.
 pub(crate) fn typed_kind_from_enum(code: i32) -> Option<TypedArrayKind> {
     Some(match code {
         0 => TypedArrayKind::Uint8Clamped,
@@ -116,6 +125,7 @@ pub(crate) fn typed_kind_from_enum(code: i32) -> Option<TypedArrayKind> {
     })
 }
 
+/// Converts the typed array kind into the engine code.
 pub(crate) fn typed_kind_to_enum(kind: TypedArrayKind) -> JSTypedArrayEnum {
     match kind {
         TypedArrayKind::Uint8Clamped => 0,
@@ -140,30 +150,36 @@ impl QjsScope {
         QjsScope { sh, ctx, mark }
     }
 
+    /// Returns the globals of the runtime.
     pub(crate) fn globals(&self) -> &Globals {
         // SAFETY: the pointer is valid while `sh` is alive.
         unsafe { &*self.sh.globals }
     }
 
+    /// Pushes the value onto the handle stack.
     pub(crate) fn push(&self, val: JSValue) -> Value {
         self.sh.push_slot(val)
     }
 
+    /// Pushes a duplicate of the value onto the handle stack.
     pub(crate) fn push_dup(&self, val: JSValue) -> Value {
         // SAFETY: duplicating a value of this runtime.
         let dup = unsafe { JS_DupValue(self.ctx, val) };
         self.push(dup)
     }
 
+    /// Returns a duplicate reference of the value.
     pub(crate) fn dup(&self, val: JSValue) -> JSValue {
         // SAFETY: duplicating a value of this runtime.
         unsafe { JS_DupValue(self.ctx, val) }
     }
 
+    /// Wraps the value in an owning guard.
     pub(crate) fn owned(&self, val: JSValue) -> Owned {
         Owned::new(self.ctx, val)
     }
 
+    /// Returns the raw value of the handle or throws an error when it is invalid.
     pub(crate) fn raw(&self, handle: Value) -> JsResult<JSValue> {
         self.sh.lookup(handle).ok_or_else(|| {
             Thrown::error_with_code(
@@ -173,10 +189,12 @@ impl QjsScope {
         })
     }
 
+    /// Returns the raw value of the handle, or undefined when it is invalid.
     pub(crate) fn raw_or_undefined(&self, handle: Value) -> JSValue {
         self.sh.lookup(handle).unwrap_or(JS_UNDEFINED)
     }
 
+    /// Reports whether the value is an exception.
     pub(crate) fn is_exception(val: JSValue) -> bool {
         // SAFETY: pure tag inspection.
         unsafe { JS_IsException(val) }
@@ -192,6 +210,7 @@ impl QjsScope {
         }
     }
 
+    /// Clears the pending exception.
     pub(crate) fn clear_exception(&self) {
         // SAFETY: reads and releases the pending exception.
         unsafe {
@@ -217,6 +236,7 @@ impl QjsScope {
         }
     }
 
+    /// Checks the result code and takes the pending exception when it is negative.
     pub(crate) fn check(&self, code: c_int) -> JsResult<c_int> {
         if code < 0 {
             Err(self.take_exception())
@@ -225,6 +245,7 @@ impl QjsScope {
         }
     }
 
+    /// Creates a string value from the text.
     pub(crate) fn new_string_value(&self, text: &str) -> JSValue {
         // SAFETY: the pointer and the length describe the UTF-8 text.
         unsafe {
@@ -236,6 +257,7 @@ impl QjsScope {
         }
     }
 
+    /// Converts the plain value into an engine value.
     pub(crate) fn plain_to_js(&self, value: &PlainValue) -> JSValue {
         match value {
             PlainValue::Undefined => JS_UNDEFINED,
@@ -253,6 +275,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the text of the string value.
     pub(crate) fn string_of(&self, val: JSValue) -> Option<String> {
         // SAFETY: the value is checked to be a string; the returned buffer is
         // released after the copy.
@@ -276,6 +299,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the string property of the value by name.
     pub(crate) fn prop_string(&self, val: JSValue, name: &CStr) -> Option<String> {
         // SAFETY: reads a property of a value of this context.
         let prop = unsafe { self.owned(JS_GetPropertyStr(self.ctx, val, name.as_ptr())) };
@@ -286,6 +310,7 @@ impl QjsScope {
         self.string_of(prop.raw())
     }
 
+    /// Returns the number property of the value by name.
     pub(crate) fn prop_number(&self, val: JSValue, name: &CStr) -> Option<f64> {
         // SAFETY: reads a property of a value of this context.
         let prop = unsafe { self.owned(JS_GetPropertyStr(self.ctx, val, name.as_ptr())) };
@@ -296,6 +321,7 @@ impl QjsScope {
         self.number_of(prop.raw())
     }
 
+    /// Returns the number held by the value.
     pub(crate) fn number_of(&self, val: JSValue) -> Option<f64> {
         // SAFETY: pure tag inspection.
         unsafe {
@@ -310,6 +336,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the global object.
     pub(crate) fn global_object(&self) -> Owned {
         // SAFETY: returns a new reference to the global object.
         self.owned(unsafe { JS_GetGlobalObject(self.ctx) })
@@ -419,6 +446,7 @@ impl QjsScope {
         error
     }
 
+    /// Frees the half built error and returns an exception.
     fn fail_build(&self, error: JSValue) -> JSValue {
         // SAFETY: releases the half-built error.
         unsafe { JS_FreeValue(self.ctx, error) };
@@ -470,6 +498,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the host payload of the value, if it has one.
     pub(crate) fn host_payload(&self, val: JSValue) -> Option<*mut HostPayload> {
         // SAFETY: the class check returns null for objects of other classes.
         let ptr = unsafe { JS_GetOpaque(val, self.globals().host_class.get()) };
@@ -480,6 +509,7 @@ impl QjsScope {
         }
     }
 
+    /// Creates a host object that holds the payload.
     pub(crate) fn new_host_object(&self, payload: HostPayload) -> JsResult<JSValue> {
         // SAFETY: the new object owns the boxed payload until its finalizer.
         unsafe {
@@ -492,6 +522,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the hidden atoms, creating them on first use.
     pub(crate) fn hidden_atoms(&self) -> JsResult<HiddenAtoms> {
         if let Some(atoms) = self.sh.atoms.get() {
             return Ok(atoms);
@@ -642,6 +673,7 @@ impl QjsScope {
         }
     }
 
+    /// Describes the exception value.
     pub(crate) fn describe_value(&self, val: JSValue) -> JsException {
         // SAFETY: pure checks on a value of this context.
         let is_error = unsafe { JS_IsError(val) };
@@ -677,6 +709,7 @@ impl QjsScope {
         }
     }
 
+    /// Returns the class of the object, if known.
     pub(crate) fn object_class_of(&self, val: JSValue) -> Option<ObjectClass> {
         // SAFETY: pure checks and calls on a value of this context.
         unsafe {

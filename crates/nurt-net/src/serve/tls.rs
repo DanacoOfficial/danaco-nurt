@@ -6,7 +6,7 @@
 // Responsibility:   TLS of the server from the PEM files of a certificate chain and a private key, and the connection type that is plain or TLS.
 // Dependencies:     nurt_contracts, rustls
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TLS of the server from the PEM files of a certificate chain and a private
@@ -27,6 +27,7 @@ use rustls::pki_types::pem::PemObject;
 use rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use rustls::{ServerConfig, ServerConnection, StreamOwned};
 
+/// Builds the error for the invalid TLS file.
 fn invalid(what: &str, path: &Path, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Format,
@@ -97,6 +98,7 @@ impl Conn {
         }
     }
 
+    /// Returns the underlying socket of the stream.
     fn socket(&self) -> &TcpStream {
         match self {
             Self::Plain(stream) => stream,
@@ -124,6 +126,7 @@ impl Conn {
 }
 
 impl Read for Conn {
+    /// Reads from the plain or the encrypted stream.
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         match self {
             Self::Plain(stream) => stream.read(buf),
@@ -133,6 +136,7 @@ impl Read for Conn {
 }
 
 impl Write for Conn {
+    /// Writes to the plain or the encrypted stream.
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
         match self {
             Self::Plain(stream) => stream.write(buf),
@@ -140,6 +144,7 @@ impl Write for Conn {
         }
     }
 
+    /// Flushes the plain or the encrypted stream.
     fn flush(&mut self) -> std::io::Result<()> {
         match self {
             Self::Plain(stream) => stream.flush(),
@@ -152,6 +157,7 @@ impl Write for Conn {
 mod tests {
     use super::*;
 
+    /// Covers the case: missing and empty files are refused with the path.
     #[test]
     fn missing_and_empty_files_are_refused_with_the_path() {
         let dir = tempfile::tempdir().unwrap();
@@ -165,6 +171,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: a plain connection has no session.
     #[test]
     fn a_plain_connection_has_no_session() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

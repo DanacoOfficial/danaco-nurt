@@ -6,7 +6,7 @@
 // Responsibility:   Sync databases of pacman (`<DBPath>/sync/<repository>.db`).
 // Dependencies:     nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sync databases of pacman (`<DBPath>/sync/<repository>.db`).
@@ -26,6 +26,7 @@ const SYNC_DIR: &str = "sync";
 const DATABASE_EXTENSION: &str = "db";
 const DESCRIPTOR: &str = "desc";
 
+/// Reads the index of the pacman packages.
 pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport) {
     let sync = db_path(env).join(SYNC_DIR);
     for path in env.list_dir(&sync.to_string_lossy()) {
@@ -48,6 +49,7 @@ pub(super) fn read(env: &HostEnv, sink: EntrySink<'_>, report: &mut IndexReport)
     }
 }
 
+/// Reads the database of the repository.
 fn read_database(
     reader: Box<dyn Read + Send>,
     repository: &str,
@@ -77,6 +79,7 @@ fn read_database(
     Ok(())
 }
 
+/// Parses the descriptor of a package.
 fn parse_descriptor(text: &str, repository: &str) -> Option<IndexEntry> {
     let mut entry = IndexEntry {
         source: repository.to_owned(),

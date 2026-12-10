@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('stream_pipe') binding: the StreamPipe class that connects two stream handles without JavaScript in the data path.
 // Dependencies:     nurt_js, crate::bindings::js_stream, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stream_pipe` binding.

@@ -6,7 +6,7 @@
 // Responsibility:   Interpreter of `cut -d DELIMITER -f FIELDS`, a program that selects columns of lines.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interpreter of `cut -d DELIMITER -f FIELDS`, a program that selects
@@ -34,6 +34,7 @@ use super::table::CommandEntry;
 /// Largest column that a list may name; a larger one is not translated.
 const MAX_FIELD: u32 = 256;
 
+/// Translates the cut command to a pipeline.
 pub(crate) fn translate(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -176,6 +177,7 @@ fn number(text: &str) -> Option<u32> {
 mod tests {
     use super::parse_fields;
 
+    /// Covers the case: lists are numbers commas and closed ranges.
     #[test]
     fn lists_are_numbers_commas_and_closed_ranges() {
         assert_eq!(parse_fields("1"), Some(vec![1]));
@@ -184,6 +186,7 @@ mod tests {
         assert_eq!(parse_fields("1,2-3,3"), Some(vec![1, 2, 3]));
     }
 
+    /// Covers the case: open empty and oversized lists have no translation.
     #[test]
     fn open_empty_and_oversized_lists_have_no_translation() {
         for list in ["", "-3", "3-", "0", "4-2", "a", "1,", "1000"] {

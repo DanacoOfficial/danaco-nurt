@@ -6,7 +6,7 @@
 // Responsibility:   The stage of an administration command: plan, preview and apply.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stage of an administration command: plan, preview and apply.
@@ -14,7 +14,7 @@
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{FileOp, MutationTx, TargetPath};
+use nurt_contracts::log::{FileOp, MutationTx, TargetPath};
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -61,6 +61,7 @@ impl AdminCommand {
 }
 
 impl StageImpl for AdminCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -69,16 +70,19 @@ impl StageImpl for AdminCommand {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, _args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for AdminCommand {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -90,6 +94,7 @@ impl EffectStage for AdminCommand {
         Ok(effect_plan(self.command, &planned))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -155,7 +160,7 @@ pub(crate) fn effect_plan(command: &str, planned: &Plan) -> EffectPlan {
 ///
 /// # Errors
 ///
-/// The error of the journal or of a program; a program that fails after
+/// The error of the log or of a program; a program that fails after
 /// another has run says that part of the change is applied.
 pub(crate) fn apply_plan<'a>(
     command: &str,
@@ -172,7 +177,7 @@ pub(crate) fn apply_plan<'a>(
         outcome.irreversible.push(marker(reason));
     } else if let Some(first) = planned.changes.first() {
         // A change of state outside the file system leaves no file for the
-        // journal to keep, so without a marker the transaction would end
+        // log to keep, so without a marker the transaction would end
         // without an entry and `undo` would have nothing to name. The marker
         // opens the entry; the engine drops it when it keeps the inverse.
         let entry = opening_marker(command, &first.target);
@@ -201,12 +206,14 @@ pub(crate) fn apply_plan<'a>(
     Ok(outcome)
 }
 
+/// Builds the entry of an effect that cannot be undone.
 fn marker(reason: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.detail = Some(reason.to_owned());
     entry
 }
 
+/// Converts the state change to a change.
 fn state_change(state: &StateChange) -> Change {
     let mut change = Change::new(state.target.clone(), ChangeAction::State);
     change.before.clone_from(&state.before);
@@ -214,19 +221,21 @@ fn state_change(state: &StateChange) -> Change {
     change
 }
 
+/// Builds the change that stands for the file operation `op`: a create, a delete or otherwise a modification of its path.
 fn file_change(op: &FileOp) -> Change {
     let path = match &op.target.path {
         TargetPath::Fs(path) => path.to_language_string(),
         TargetPath::Provider(_) => String::new(),
     };
     let action = match op.target.action {
-        nurt_contracts::journal::TargetAction::Delete => ChangeAction::Delete,
-        nurt_contracts::journal::TargetAction::Create => ChangeAction::Create,
+        nurt_contracts::log::TargetAction::Delete => ChangeAction::Delete,
+        nurt_contracts::log::TargetAction::Create => ChangeAction::Create,
         _ => ChangeAction::Modify,
     };
     Change::new(path, action)
 }
 
+/// Builds the record of the effect of the command.
 fn effect_record(command: &str, state: &StateChange, status: EffectStatus) -> Effect {
     Effect {
         status,
@@ -246,6 +255,7 @@ mod tests {
     use crate::admin::testing::{FakeProcess, RecordingTx, ctx};
     use crate::admin::{StateChange, System};
 
+    /// Applies the plan and returns the recording transaction with the outcome for the tests.
     fn applied(planned: Plan) -> (RecordingTx, EffectOutcome<'static>) {
         let process = FakeProcess::new();
         let ctx = ctx(System::Linux, &process);
@@ -255,6 +265,7 @@ mod tests {
         (tx, outcome)
     }
 
+    /// Covers the case: a change of state opens the entry with a marker that the engine can drop.
     #[test]
     fn a_change_of_state_opens_the_entry_with_a_marker_that_the_engine_can_drop() {
         let planned = Plan {
@@ -275,6 +286,7 @@ mod tests {
         assert!(marker.detail.as_deref().unwrap().starts_with(MARKER_PREFIX));
     }
 
+    /// Covers the case: a change that cannot be undone keeps its own reason and opens no second marker.
     #[test]
     fn a_change_that_cannot_be_undone_keeps_its_own_reason_and_opens_no_second_marker() {
         let planned = Plan {
@@ -291,6 +303,7 @@ mod tests {
         assert!(!crate::admin::undo::is_marker(&tx.markers[0]));
     }
 
+    /// Covers the case: nothing to change marks nothing.
     #[test]
     fn nothing_to_change_marks_nothing() {
         let (tx, outcome) = applied(Plan::default());

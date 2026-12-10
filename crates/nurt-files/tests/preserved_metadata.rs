@@ -6,7 +6,7 @@
 // Responsibility:   `copy` with the default `preserve: true` and `move` keep the times and the permission bits of the files they place, also from one volume to another.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `copy` with the default `preserve: true` and `move` keep the times and the
@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInput};
 use nurt_contracts::value::Value;
 use nurt_testkit::ctx::TestContext;
@@ -69,7 +69,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<()> {
     let effect = stage.as_effect().expect("an effect stage");
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     let StageData::Records(stream) = outcome.output.data else {
         panic!("the stage returns the effect record");

@@ -6,7 +6,7 @@
 // Responsibility:   Mock model: scripted or recorded responses without a provider.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mock model: scripted or recorded responses without a provider.
@@ -96,6 +96,7 @@ pub struct MockModel {
     pub default: Vec<Step>,
 }
 
+/// Returns the default identifier of the mock model.
 fn default_id() -> String {
     "mock".to_owned()
 }
@@ -200,16 +201,19 @@ pub struct MockClient {
     calls: u64,
 }
 
+/// Estimates the number of tokens from the number of characters.
 fn estimate(chars: usize) -> u64 {
     u64::try_from(chars)
         .unwrap_or(u64::MAX)
         .div_ceil(CHARS_PER_TOKEN)
 }
 
+/// Counts the characters of the text.
 fn chars(text: &str) -> usize {
     text.chars().count()
 }
 
+/// Counts the characters of all parts of the request.
 fn request_chars(request: &ChatRequest<'_>) -> usize {
     let parts: usize = request
         .messages
@@ -225,6 +229,7 @@ fn request_chars(request: &ChatRequest<'_>) -> usize {
 }
 
 impl ModelClient for MockClient {
+    /// Returns the next scripted response of the mock model.
     fn complete(&mut self, request: &ChatRequest<'_>) -> Result<ChatResponse> {
         let step = self.steps.get(self.position).cloned().unwrap_or_default();
         self.position += 1;
@@ -261,6 +266,7 @@ impl ModelClient for MockClient {
         })
     }
 
+    /// Returns the estimated token count of the text.
     fn count_tokens(&mut self, text: &str) -> Result<Option<u64>> {
         Ok(Some(estimate(chars(text))))
     }
@@ -273,6 +279,7 @@ mod tests {
     use crate::condition::Condition;
     use serde_json::json;
 
+    /// Creates the run key used by the tests.
     fn key(task: &str, condition: Condition, seed: u64) -> RunKey {
         RunKey {
             task: task.into(),
@@ -281,6 +288,7 @@ mod tests {
         }
     }
 
+    /// Creates the mock model used by the tests.
     fn model() -> MockModel {
         serde_json::from_value(json!({
             "format": "nurt-bench-mock/1",
@@ -297,6 +305,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Sends a request with a tool to the client and returns the response.
     fn ask(client: &mut MockClient) -> ChatResponse {
         let tool = ToolSpec {
             name: "nurt".into(),
@@ -314,6 +323,7 @@ mod tests {
             .unwrap()
     }
 
+    /// Covers the case: plays the matching script in order.
     #[test]
     fn plays_the_matching_script_in_order() {
         let mut client = model().client(&key("edit-001", Condition::Nurt, 1));
@@ -335,6 +345,7 @@ mod tests {
         assert!(after.text.is_empty() && after.tool_calls.is_empty());
     }
 
+    /// Covers the case: selects scripts by condition and seed.
     #[test]
     fn selects_scripts_by_condition_and_seed() {
         let mut bash = model().client(&key("edit-001", Condition::Bash, 2));
@@ -345,6 +356,7 @@ mod tests {
         assert_eq!(other.count_tokens("12345").unwrap(), Some(2));
     }
 
+    /// Covers the case: token estimates count characters not bytes.
     #[test]
     fn token_estimates_count_characters_not_bytes() {
         let mut client = model().client(&key("git-001", Condition::Nurt, 1));
@@ -354,6 +366,7 @@ mod tests {
         assert_eq!(client.count_tokens("").unwrap(), Some(0));
     }
 
+    /// Covers the case: loads scripts and rejects other files.
     #[test]
     fn loads_scripts_and_rejects_other_files() {
         let dir = tempfile::tempdir().unwrap();

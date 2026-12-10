@@ -6,7 +6,7 @@
 // Responsibility:   The single entry of the runtime into the parser.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The runtime parses text only through this module, so that the parser
@@ -18,6 +18,7 @@ use nurt_ps_syntax::ParsedScript;
 
 use crate::error::{ErrorCategory, RuntimeError};
 
+/// Returns the exception of the first parse error.
 fn parse_exception(parsed: &ParsedScript) -> Option<RuntimeError> {
     let first = parsed.errors.first()?;
     let mut message = first.message.to_string();

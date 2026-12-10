@@ -6,7 +6,7 @@
 // Responsibility:   The builtins `set` and `shopt` and the options of the shell.
 // Dependencies:     declare, shell, state
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtins `set` and `shopt` and the options of the shell.
@@ -112,6 +112,7 @@ pub(crate) const SHOPT_NAMES: &[&str] = &[
     "xpg_echo",
 ];
 
+/// Reads the value of the shell option.
 fn read_option(options: &Options, name: &str) -> Option<bool> {
     Some(match name {
         "allexport" => options.allexport,
@@ -179,6 +180,7 @@ pub(crate) fn import_bashopts(options: &mut Options, text: &str) {
     }
 }
 
+/// Writes the value of the shell option.
 fn write_option(options: &mut Options, name: &str, on: bool) -> bool {
     match name {
         "allexport" => options.allexport = on,
@@ -215,6 +217,7 @@ pub(crate) fn option_enabled(shell: &Shell, name: &str) -> Option<bool> {
     read_option(&shell.state.options, name)
 }
 
+/// Returns the name of the option for the letter.
 fn option_for_letter(letter: char) -> Option<&'static str> {
     OPTIONS
         .iter()
@@ -265,6 +268,7 @@ fn print_dash_options(shell: &Shell, reusable: bool) {
     }
 }
 
+/// Prints the shell options.
 fn print_options(shell: &Shell, reusable: bool) {
     if shell.state.dialect == Dialect::Sh {
         print_dash_options(shell, reusable);
@@ -285,6 +289,7 @@ fn print_options(shell: &Shell, reusable: bool) {
     clippy::cognitive_complexity,
     reason = "the function handles the forms of `set` one after another"
 )]
+/// Runs the set builtin.
 pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     if args.is_empty() {
         let mut names = shell.state.vars.names();
@@ -394,6 +399,7 @@ pub(crate) fn set(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Runs the shopt builtin.
 pub(crate) fn shopt(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     let mut set_on = false;
     let mut set_off = false;
@@ -515,6 +521,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::state::Options;
 
+    /// Covers the case: maps letters to option names.
     #[test]
     fn maps_letters_to_option_names() {
         assert_eq!(option_for_letter('e'), Some("errexit"));
@@ -523,6 +530,7 @@ mod tests {
         assert_eq!(option_for_letter('z'), None);
     }
 
+    /// Covers the case: reads and writes options.
     #[test]
     fn reads_and_writes_options() {
         let mut options = Options::new(Dialect::Bash);
@@ -535,6 +543,7 @@ mod tests {
         assert_eq!(read_option(&options, "nonesuch"), None);
     }
 
+    /// Covers the case: every listed option is known.
     #[test]
     fn every_listed_option_is_known() {
         let options = Options::new(Dialect::Bash);

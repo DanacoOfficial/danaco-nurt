@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `toml`.
 // Dependencies:     nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `toml`.
@@ -51,14 +51,17 @@ static SEMANTICS: MapSemantics = MapSemantics::LAST_WINS;
 pub struct TomlFormat;
 
 impl DocFormat for TomlFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::TOML
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
 
+    /// Returns the file names of the format.
     fn file_names(&self) -> &[&'static str] {
         &FILE_NAMES
     }
@@ -78,6 +81,7 @@ impl DocFormat for TomlFormat {
         }
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let text = utf8_text(content, &DocFormatId::TOML)?;
         Ok(Box::new(KeyValueHandle::new(TomlDocument::parse(&text)?)))
@@ -85,22 +89,27 @@ impl DocFormat for TomlFormat {
 }
 
 impl Backend for TomlDocument {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::TOML
     }
 
+    /// Returns the text of the document as bytes.
     fn bytes(&self) -> Vec<u8> {
         self.text.as_bytes().to_vec()
     }
 
+    /// Builds the tree of the document for the bytes.
     fn tree(&self, bytes: &[u8]) -> DocTree {
         build_tree(bytes, &self.tree, &|node, path| self.describe(node, path))
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &'static dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the number of changes.
     fn set(
         &mut self,
         key: &nurt_contracts::keypath::KeyPath,
@@ -110,10 +119,12 @@ impl Backend for TomlDocument {
         Self::set(self, key, value, create)
     }
 
+    /// Removes the value at the key and returns the number of changes.
     fn remove(&mut self, key: &nurt_contracts::keypath::KeyPath) -> Result<usize> {
         Self::remove(self, key)
     }
 
+    /// Returns the values that a reference parser reads from the bytes.
     fn reference(&self, bytes: &[u8]) -> Result<Vec<Value>> {
         reference(bytes)
     }
@@ -153,6 +164,7 @@ impl TomlDocument {
         }
     }
 
+    /// Describes the value of the located item as a node specification.
     fn describe_value(
         &self,
         mut spec: NodeSpec,
@@ -220,6 +232,7 @@ fn reference(bytes: &[u8]) -> Result<Vec<Value>> {
     Ok(vec![Value::Map(table_value(&table))])
 }
 
+/// Converts the table into fields.
 fn table_value(table: &toml::Table) -> Fields {
     table
         .iter()
@@ -227,6 +240,7 @@ fn table_value(table: &toml::Table) -> Fields {
         .collect()
 }
 
+/// Converts the item into a value.
 fn item_value(item: &toml::Value) -> Value {
     match item {
         toml::Value::String(text) => Value::Text(text.clone()),
@@ -261,16 +275,19 @@ mod tests {
 
     const CREATE: SetOptions = SetOptions { create: true };
 
+    /// Opens the text as a document for the tests.
     fn open(text: &str) -> Box<dyn DocHandle> {
         TomlFormat
             .open(text.as_bytes().to_vec(), &DocOptions::default())
             .unwrap()
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: builds a tree with line spans comments and values.
     #[test]
     fn builds_a_tree_with_line_spans_comments_and_values() {
         let text =
@@ -295,6 +312,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sets and creates keys through the guards.
     #[test]
     fn sets_and_creates_keys_through_the_guards() {
         let mut handle = open("[a]\nx = 1\n\n[b]\ny = 2\n");
@@ -308,6 +326,7 @@ mod tests {
         assert_eq!(same.replacements, 0);
     }
 
+    /// Covers the case: removes tables and array elements.
     #[test]
     fn removes_tables_and_array_elements() {
         let mut handle = open("list = [1, 2, 3]\n\n# gone\n[gone]\nk = 1\n");
@@ -318,6 +337,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::KeyNotFound);
     }
 
+    /// Covers the case: dates are compared in canonical form.
     #[test]
     fn dates_are_compared_in_canonical_form() {
         let mut handle = open("when = 1979-05-27 07:32:00Z\nn = 1\n");
@@ -333,6 +353,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reference reader reads every type.
     #[test]
     fn reference_reader_reads_every_type() {
         let values = reference(b"a = [1, 2.5, true, 07:00:00]\n[t]\ns = 's'\n").unwrap();
@@ -344,6 +365,7 @@ mod tests {
         assert!(reference(&[0xFF]).is_err());
     }
 
+    /// Covers the case: detects documents by name extension and content.
     #[test]
     fn detects_documents_by_name_extension_and_content() {
         let registry = Registry::with([Box::new(TomlFormat) as Box<dyn DocFormat>]);

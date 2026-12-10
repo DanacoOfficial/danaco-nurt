@@ -6,14 +6,14 @@
 // Responsibility:   Detection of file changes made by programs and preservation of previous content.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of file changes made by programs and preservation of previous
 //! content.
 //!
 //! Before a run the watched directories are scanned and the previous content
-//! of their files is declared to the journal as `external_write` targets,
+//! of their files is declared to the log as `external_write` targets,
 //! within the time budget and limits of the `run.preimage*` keys. After the
 //! run a second scan, or the paths reported by file system events, reveals
 //! the changes; they are reported with `MutationTx::observe_external`.
@@ -48,9 +48,10 @@ fn racy_limit(copy_max: u64) -> u64 {
     }
 }
 
+mod attribution;
 mod diff;
 mod disposable;
-mod journal;
+mod log;
 mod preimage;
 mod prepared;
 mod scan;
@@ -68,7 +69,7 @@ use std::time::{Duration, Instant, SystemTime};
 use nurt_contracts::config::PreimageMode;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Fs};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 
 use self::preimage::{Candidate, Limits};
@@ -76,6 +77,7 @@ use self::prepared::{Detection, Prepared, State};
 use self::scan::{
     Bound, Kind, Racy, ScanLimits, Scope, Snapshot, Stop, has_name, racy_cutoff, scan,
 };
+use self::attribution::Watch;
 use self::watch_events::EventWatch;
 use crate::iface::{ChangeTracker, PreparedScan, TrackMode, TrackSpec};
 
@@ -104,6 +106,7 @@ struct Tracker {
 }
 
 impl Default for Tracker {
+    /// Returns the default scan limits.
     fn default() -> Self {
         Self {
             automatic: ScanLimits {
@@ -115,7 +118,60 @@ impl Default for Tracker {
     }
 }
 
+/// How the changes of a run are detected for a tracking mode: not at all when
+/// the mode is `none` and no exact path is named.
+fn detection_of(mode: TrackMode, has_exact: bool) -> Detection {
+    match mode {
+        TrackMode::None if !has_exact => Detection::None,
+        TrackMode::None | TrackMode::Scan => Detection::Scan,
+        TrackMode::Auto | TrackMode::Events => Detection::Events,
+    }
+}
+
+/// The result of a scan before the run that stopped: a cancelled run or an
+/// exhausted time limit is an error, and an exhausted budget or number of
+/// entries of the automatic detection skips the detection with a note.
+fn scan_stopped(
+    ctx: &ExecCtx,
+    stop: Stop,
+    reported: Vec<PathBuf>,
+    scan_limits: ScanLimits,
+) -> Result<Prepared> {
+    match stop {
+        Stop::Cancelled => Err(cancelled(ctx)),
+        Stop::TimeLimit => Err(timed_out("before the program started")),
+        Stop::Budget => Ok(skipped(
+            reported,
+            format!(
+                "automatic change detection skipped: scanning the watched directories \
+                 took longer than {} s; name the directories the program changes in \
+                 `watch` or use `track_changes: scan`",
+                scan_limits.budget.unwrap_or_default().as_secs()
+            ),
+        )),
+        Stop::Entries => Ok(skipped(
+            reported,
+            format!(
+                "automatic change detection skipped: the watched directories hold more \
+                 than {} entries; name the directories the program changes in `watch` \
+                 or use `track_changes: scan`",
+                scan_limits.max_entries
+            ),
+        )),
+    }
+}
+
+/// Fails when the listing of the files to keep was stopped.
+fn listing_finished(ctx: &ExecCtx, listing: &Bound) -> Result<()> {
+    match listing.stopped() {
+        Some(Stop::Cancelled) => Err(cancelled(ctx)),
+        Some(_) => Err(timed_out("while the files to keep were listed")),
+        None => Ok(()),
+    }
+}
+
 impl ChangeTracker for Tracker {
+    /// Prepares the tracking of the specification.
     fn prepare(
         &self,
         ctx: &ExecCtx,
@@ -144,15 +200,12 @@ impl Tracker {
             .iter()
             .map(|path| path.as_path().to_path_buf())
             .collect();
-        let detection = match spec.mode {
-            TrackMode::None if exact.is_none() => Detection::None,
-            TrackMode::None | TrackMode::Scan => Detection::Scan,
-            TrackMode::Auto | TrackMode::Events => Detection::Events,
-        };
+        let detection = detection_of(spec.mode, exact.is_some());
         if detection == Detection::None {
             return Ok(Prepared {
                 state: State::inactive(reported),
                 watch: None,
+                attribution: None,
             });
         }
         let fs = ctx.require_fs()?;
@@ -195,32 +248,8 @@ impl Tracker {
             bound: Some(&bound),
         };
         let scanned = scan(fs, scope);
-        match scanned.stop {
-            None => {}
-            Some(Stop::Cancelled) => return Err(cancelled(ctx)),
-            Some(Stop::TimeLimit) => return Err(timed_out("before the program started")),
-            Some(Stop::Budget) => {
-                return Ok(skipped(
-                    reported,
-                    format!(
-                        "automatic change detection skipped: scanning the watched directories \
-                         took longer than {} s; name the directories the program changes in \
-                         `watch` or use `track_changes: scan`",
-                        scan_limits.budget.unwrap_or_default().as_secs()
-                    ),
-                ));
-            }
-            Some(Stop::Entries) => {
-                return Ok(skipped(
-                    reported,
-                    format!(
-                        "automatic change detection skipped: the watched directories hold more \
-                         than {} entries; name the directories the program changes in `watch` \
-                         or use `track_changes: scan`",
-                        scan_limits.max_entries
-                    ),
-                ));
-            }
+        if let Some(stop) = scanned.stop {
+            return scan_stopped(ctx, stop, reported, scan_limits);
         }
         let preimage_enabled =
             spec.preimage && run.preimage == PreimageMode::Auto && exact.is_none();
@@ -228,11 +257,7 @@ impl Tracker {
         explicit_paths.extend(exact.iter().flatten().cloned());
         let listing = Bound::new(ScanLimits::UNLIMITED, deadline, ctx.cancel().clone());
         let explicit = files_under(fs, &explicit_paths, &ignore, &listing);
-        match listing.stopped() {
-            Some(Stop::Cancelled) => return Err(cancelled(ctx)),
-            Some(_) => return Err(timed_out("while the files to keep were listed")),
-            None => {}
-        }
+        listing_finished(ctx, &listing)?;
         let watched = if preimage_enabled {
             watched_files(&scanned.entries, scope, &run.preimage_exclude)
         } else {
@@ -249,6 +274,7 @@ impl Tracker {
         } else {
             None
         };
+        let attributed = roots.clone();
         let state = State {
             detection,
             watch: reported,
@@ -268,11 +294,17 @@ impl Tracker {
             deadline,
             foreign: scanned.foreign,
             skipped: None,
-            journal_mark: sessions::journal_mark(ctx),
+            log_mark: sessions::log_mark(ctx),
         };
         Ok(Prepared {
             state,
             watch: watcher,
+            attribution: Watch::start(
+                &attributed
+                    .iter()
+                    .map(|root| root.as_path().to_path_buf())
+                    .collect::<Vec<_>>(),
+            ),
         })
     }
 }
@@ -287,7 +319,11 @@ pub(crate) fn tracker() -> Arc<dyn ChangeTracker> {
 fn skipped(watch: Vec<PathBuf>, reason: String) -> Prepared {
     let mut state = State::inactive(watch);
     state.skipped = Some(reason);
-    Prepared { state, watch: None }
+    Prepared {
+        state,
+        watch: None,
+        attribution: None,
+    }
 }
 
 /// Error of a scan that stopped because the execution was cancelled.
@@ -311,6 +347,7 @@ fn timed_out(phase: &str) -> Error {
     .with_fix("raise `timeout`, name fewer directories in `watch` or use `track_changes: none`")
 }
 
+/// Converts the paths to absolute paths.
 fn absolute(paths: &[PathBuf]) -> Result<Vec<AbsPath>> {
     paths
         .iter()

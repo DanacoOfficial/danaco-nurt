@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-testkit/tests/doubles.rs
-// Responsibility:   Tests of the restoring journal, of names and special entries of the virtual file system and of the host styles.
+// Responsibility:   Tests of the restoring log, of names and special entries of the virtual file system and of the host styles.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Tests of the restoring journal, of names and special entries of the
+//! Tests of the restoring log, of names and special entries of the
 //! virtual file system and of the host styles.
 
 // Test code: a failed unwrap is the assertion.
@@ -20,12 +20,12 @@ use std::sync::Arc;
 use nurt_contracts::env::{Host, Os, PathStyle};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::fs::{FileKind, Follow, Fs};
-use nurt_contracts::journal::{
-    FileOp, JournalStore, PreserveMode, RollbackReason, TargetPath, apply_ops,
+use nurt_contracts::log::{
+    FileOp, LogStore, PreserveMode, RollbackReason, TargetPath, apply_ops,
 };
 use nurt_testkit::fixtures::begin_request;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::{RecordingJournal, TxState};
+use nurt_testkit::log::{RecordingLog, TxState};
 use nurt_testkit::snapshot::{CaptureOptions, CompareOptions, FsSnapshot, SnapshotEntry};
 use nurt_testkit::vfs::{VirtualFs, VolumeConfig, test_path};
 
@@ -72,8 +72,8 @@ fn ops() -> Vec<FileOp> {
 fn rollback_restores_the_tree_before_the_operation() {
     let fs = prepared();
     let before = tree(&fs);
-    let journal = RecordingJournal::keeping(fs.clone());
-    let mut tx = journal.begin(begin_request("write"));
+    let log = RecordingLog::keeping(fs.clone());
+    let mut tx = log.begin(begin_request("write"));
     let done = apply_ops(tx.as_mut(), ops()).unwrap();
     let modes: Vec<PreserveMode> = done.iter().map(|outcome| outcome.preserved.mode).collect();
     assert_eq!(
@@ -97,7 +97,7 @@ fn rollback_restores_the_tree_before_the_operation() {
         before.compare(&tree(&fs), CompareOptions::default()),
         Vec::new()
     );
-    let record = &journal.transactions()[0];
+    let record = &log.transactions()[0];
     assert_eq!(record.state, TxState::RolledBack);
     assert_eq!(record.reason, Some(RollbackReason::VerifyFailed));
     assert_eq!(record.preserved.len(), 4);
@@ -108,15 +108,15 @@ fn rollback_restores_the_tree_before_the_operation() {
 fn committed_operation_is_rolled_back_on_request() {
     let fs = prepared();
     let before = tree(&fs);
-    let journal = RecordingJournal::keeping(fs.clone());
-    let mut tx = journal.begin(begin_request("write"));
+    let log = RecordingLog::keeping(fs.clone());
+    let mut tx = log.begin(begin_request("write"));
     apply_ops(tx.as_mut(), ops()).unwrap();
     let handle = tx.commit().unwrap();
     let op = handle.op.unwrap();
     assert!(handle.irreversible.is_empty());
-    assert_eq!(journal.transactions()[0].state, TxState::Committed);
+    assert_eq!(log.transactions()[0].state, TxState::Committed);
 
-    let outcome = journal
+    let outcome = log
         .rollback_committed(op, RollbackReason::VerifyFailed)
         .unwrap();
     assert_eq!(outcome.sources, [op]);
@@ -126,8 +126,8 @@ fn committed_operation_is_rolled_back_on_request() {
             .compare(&tree(&fs), CompareOptions::default())
             .is_empty()
     );
-    assert_eq!(journal.transactions()[0].state, TxState::RolledBack);
-    let again = journal
+    assert_eq!(log.transactions()[0].state, TxState::RolledBack);
+    let again = log
         .rollback_committed(op, RollbackReason::VerifyFailed)
         .unwrap_err();
     assert_eq!(again.code(), ErrorCode::NotFound);
@@ -136,20 +136,20 @@ fn committed_operation_is_rolled_back_on_request() {
 #[test]
 fn injected_rollback_failure_reports_the_target() {
     let fs = prepared();
-    let journal = RecordingJournal::keeping(fs.clone());
+    let log = RecordingLog::keeping(fs.clone());
     let keep = test_path("/w/keep.txt").unwrap();
-    journal.fail_rollback_of(TargetPath::Fs(keep.clone()));
+    log.fail_rollback_of(TargetPath::Fs(keep.clone()));
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     apply_ops(tx.as_mut(), ops()).unwrap();
     let handle = tx.commit().unwrap();
-    let error = journal
+    let error = log
         .rollback_committed(handle.op.unwrap(), RollbackReason::VerifyFailed)
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::RollbackFailed);
     assert_eq!(fs.read_file(&keep).unwrap(), b"changed");
     assert!(fs.exists(&test_path("/w/dir/sub/b.txt").unwrap()));
-    let record = &journal.transactions()[0];
+    let record = &log.transactions()[0];
     assert_eq!(record.not_restored, [TargetPath::Fs(keep.clone())]);
     assert_eq!(record.restored.len(), 3);
 }
@@ -157,10 +157,10 @@ fn injected_rollback_failure_reports_the_target() {
 #[test]
 fn failed_call_rolls_back_and_escalates_when_incomplete() {
     let fs = prepared();
-    let journal = RecordingJournal::keeping(fs.clone());
+    let log = RecordingLog::keeping(fs.clone());
     let keep = test_path("/w/keep.txt").unwrap();
-    journal.fail_rollback_of(TargetPath::Fs(keep.clone()));
-    let mut tx = journal.begin(begin_request("write"));
+    log.fail_rollback_of(TargetPath::Fs(keep.clone()));
+    let mut tx = log.begin(begin_request("write"));
     let failing = vec![
         FileOp::write(keep.clone(), b"changed".to_vec()),
         FileOp::remove(test_path("/w/missing.txt").unwrap()),
@@ -169,7 +169,7 @@ fn failed_call_rolls_back_and_escalates_when_incomplete() {
     assert_eq!(error.code(), ErrorCode::NotFound);
     drop(tx);
 
-    let mut tx = journal.begin(begin_request("write"));
+    let mut tx = log.begin(begin_request("write"));
     let first = apply_ops(
         tx.as_mut(),
         vec![FileOp::write(keep.clone(), b"changed".to_vec())],
@@ -177,15 +177,15 @@ fn failed_call_rolls_back_and_escalates_when_incomplete() {
     assert!(first.is_ok());
     let error = tx
         .apply(
-            nurt_contracts::journal::TargetIndex(0),
-            nurt_contracts::journal::Mutation::Remove,
+            nurt_contracts::log::TargetIndex(0),
+            nurt_contracts::log::Mutation::Remove,
         )
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::RollbackFailed);
     assert_eq!(
         tx.apply(
-            nurt_contracts::journal::TargetIndex(0),
-            nurt_contracts::journal::Mutation::WriteBytes(Vec::new())
+            nurt_contracts::log::TargetIndex(0),
+            nurt_contracts::log::Mutation::WriteBytes(Vec::new())
         )
         .unwrap_err()
         .code(),
@@ -194,10 +194,10 @@ fn failed_call_rolls_back_and_escalates_when_incomplete() {
 }
 
 #[test]
-fn pass_through_journal_keeps_nothing() {
+fn pass_through_log_keeps_nothing() {
     let fs = prepared();
-    let journal = RecordingJournal::new(fs.clone());
-    let mut tx = journal.begin(begin_request("write"));
+    let log = RecordingLog::new(fs.clone());
+    let mut tx = log.begin(begin_request("write"));
     let done = apply_ops(tx.as_mut(), ops()).unwrap();
     assert!(
         done.iter()
@@ -220,8 +220,8 @@ fn special_files_are_not_kept() {
         fs.metadata(&fifo, Follow::NoFollow).unwrap().kind,
         FileKind::Special
     );
-    let journal = RecordingJournal::keeping(fs.clone());
-    let mut tx = journal.begin(begin_request("remove"));
+    let log = RecordingLog::keeping(fs.clone());
+    let mut tx = log.begin(begin_request("remove"));
     let done = apply_ops(tx.as_mut(), vec![FileOp::remove(fifo.clone())]).unwrap();
     assert_eq!(done[0].preserved.mode, PreserveMode::None);
     assert!(done[0].preserved.irreversible.is_some());
@@ -234,8 +234,8 @@ fn hard_links_share_content_and_count_links() {
     let original = test_path("/w/one.txt").unwrap();
     let second = test_path("/w/two.txt").unwrap();
     fs.write_file(&original, b"shared").unwrap();
-    let journal = RecordingJournal::new(fs.clone());
-    let mut tx = journal.begin(begin_request("link"));
+    let log = RecordingLog::new(fs.clone());
+    let mut tx = log.begin(begin_request("link"));
     apply_ops(
         tx.as_mut(),
         vec![FileOp::create_hard_link(second.clone(), original.clone())],

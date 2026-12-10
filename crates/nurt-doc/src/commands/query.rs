@@ -6,7 +6,7 @@
 // Responsibility:   The `query` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `query` stage.
@@ -89,6 +89,7 @@ impl QueryStage {
 }
 
 impl StageImpl for QueryStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -115,12 +116,14 @@ impl StageImpl for QueryStage {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for QueryStage {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -203,6 +206,7 @@ struct Outputs<'a> {
 impl Iterator for Outputs<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next item of the query results.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             if let Some(item) = self.pending.pop_front() {
@@ -231,6 +235,7 @@ impl Iterator for Outputs<'_> {
 }
 
 impl Outputs<'_> {
+    /// Runs the query on the subject.
     fn process(&mut self, subject: Subject) -> Result<()> {
         let record = match &subject {
             Subject::Record(record) => Some(record),
@@ -280,6 +285,7 @@ impl Outputs<'_> {
     }
 }
 
+/// Adds the location of the root to the error.
 fn locate(error: Error, root: &Root) -> Error {
     let error = error.with_location(Location {
         path: root.path.clone(),
@@ -295,6 +301,7 @@ fn locate(error: Error, root: &Root) -> Error {
     }
 }
 
+/// Builds the record of an item of the output.
 fn item_record(root: &Root, output: QueryOutput) -> Record {
     let key = output
         .path
@@ -328,10 +335,12 @@ fn concrete_key(base: &KeyPath, steps: &[PathStep]) -> Option<KeyPath> {
     Some(key)
 }
 
+/// Returns the text of the field of the record.
 fn text_field<'r>(record: &'r Record, name: &str) -> Option<&'r str> {
     record.get(name).and_then(Value::as_str)
 }
 
+/// Returns the roots of the documents named by the record.
 fn record_roots(ctx: &ExecCtx, registry: Option<&Registry>, record: &Record) -> Result<Vec<Root>> {
     match record.kind {
         RecordKind::Content => content_roots(ctx, registry, record),
@@ -362,6 +371,7 @@ fn record_roots(ctx: &ExecCtx, registry: Option<&Registry>, record: &Record) -> 
     }
 }
 
+/// Returns the root of the item record.
 fn item_root(record: &Record) -> Root {
     Root {
         path: text_field(record, PATH).unwrap_or_default().to_owned(),
@@ -372,6 +382,7 @@ fn item_root(record: &Record) -> Root {
     }
 }
 
+/// Returns the roots of the content record.
 fn content_roots(ctx: &ExecCtx, registry: Option<&Registry>, record: &Record) -> Result<Vec<Root>> {
     let path = text_field(record, PATH).unwrap_or_default();
     if record.get("binary") == Some(&Value::Bool(true)) {
@@ -386,6 +397,7 @@ fn content_roots(ctx: &ExecCtx, registry: Option<&Registry>, record: &Record) ->
     document_roots(ctx, registry, path, text.as_bytes(), None, etag)
 }
 
+/// Returns the roots of the response record.
 fn response_roots(
     ctx: &ExecCtx,
     registry: Option<&Registry>,
@@ -411,6 +423,7 @@ fn raw_record_path(record: &Record, path: &str) -> Option<AbsPath> {
     (abs.to_language_string() == path).then_some(abs)
 }
 
+/// Returns the roots read from the file.
 fn file_roots(
     ctx: &ExecCtx,
     registry: Option<&Registry>,
@@ -478,6 +491,7 @@ fn read_file_at(ctx: &ExecCtx, abs: &AbsPath, path: &str) -> Result<FileContent>
     })
 }
 
+/// Builds the error of a file larger than the limit.
 fn too_large(path: &str, size: u64, limit: u64) -> Error {
     Error::new(
         ErrorCode::Limit,
@@ -589,10 +603,12 @@ fn parse_json(path: &str, bytes: &[u8]) -> Result<Value> {
 mod tests {
     use super::*;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: result keys extend the base key.
     #[test]
     fn result_keys_extend_the_base_key() {
         let steps = [PathStep::Key("b.c".to_owned()), PathStep::Index(-1)];
@@ -607,6 +623,7 @@ mod tests {
         assert!(concrete_key(&key("a"), &[PathStep::Other(Value::Null)]).is_none());
     }
 
+    /// Covers the case: computed results get the dot key.
     #[test]
     fn computed_results_get_the_dot_key() {
         let root = Root {
@@ -629,6 +646,7 @@ mod tests {
         assert_eq!(item.value, Value::Int(2));
     }
 
+    /// Covers the case: item roots parse their key.
     #[test]
     fn item_roots_parse_their_key() {
         let record = Record::from(Item {

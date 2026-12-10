@@ -6,7 +6,7 @@
 // Responsibility:   Argon2d, Argon2i and Argon2id of RFC 9106 for associated data longer than the argon2 crate accepts.
 // Dependencies:     blake2, crate::bindings::crypto::argon2_job
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Argon2 with associated data of any length.

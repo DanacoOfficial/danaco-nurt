@@ -6,7 +6,7 @@
 // Responsibility:   DNS client of the cares_wrap binding: server list, query exchange over UDP and TCP, answer filtering and error codes.
 // Dependencies:     hickory_resolver (message types only), std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS client of the `cares_wrap` binding.
@@ -158,6 +158,7 @@ pub(crate) fn system_servers() -> Vec<SocketAddr> {
     }
 }
 
+/// Reads the name servers from the system resolver configuration.
 #[cfg(unix)]
 fn read_system_servers() -> Vec<SocketAddr> {
     std::fs::read_to_string("/etc/resolv.conf")
@@ -165,6 +166,7 @@ fn read_system_servers() -> Vec<SocketAddr> {
         .unwrap_or_default()
 }
 
+/// Reads the name servers from the system resolver configuration.
 #[cfg(windows)]
 fn read_system_servers() -> Vec<SocketAddr> {
     hickory_resolver::system_conf::read_system_conf()
@@ -361,6 +363,7 @@ pub(crate) fn answers(message: &Message, wanted: &[RecordType]) -> Result<Vec<Re
     }
 }
 
+/// Sends the query to the server and returns the response.
 fn exchange(
     settings: &Settings,
     server: SocketAddr,
@@ -377,6 +380,7 @@ fn exchange(
     Ok(answer)
 }
 
+/// Maps the input and output error to the failure kind.
 fn failure_of(error: &io::Error) -> Failure {
     match error.kind() {
         io::ErrorKind::ConnectionRefused
@@ -387,6 +391,7 @@ fn failure_of(error: &io::Error) -> Failure {
     }
 }
 
+/// Sends the query to the server over UDP and returns the response.
 fn udp_exchange(
     settings: &Settings,
     server: SocketAddr,
@@ -446,6 +451,7 @@ fn udp_exchange(
     }
 }
 
+/// Sends the query to the server over TCP and returns the response.
 fn tcp_exchange(
     server: SocketAddr,
     query: &[u8],
@@ -536,6 +542,7 @@ mod tests {
         address
     }
 
+    /// Returns the settings for a test that uses the given server.
     fn settings_for(server: SocketAddr) -> Settings {
         Settings {
             servers: vec![server],
@@ -547,10 +554,12 @@ mod tests {
         }
     }
 
+    /// Returns a cancellation token that is not cancelled.
     fn cancel_token() -> Cancel {
         Cancel::new(&Arc::new(AtomicU64::new(0)))
     }
 
+    /// Covers the case: resolv conf lists nameservers.
     #[test]
     fn resolv_conf_lists_nameservers() {
         let servers = parse_resolv_conf(
@@ -565,6 +574,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reverse names follow the arpa zones.
     #[test]
     fn reverse_names_follow_the_arpa_zones() {
         let v4 = reverse_name("8.8.4.4".parse().unwrap()).unwrap();
@@ -574,6 +584,7 @@ mod tests {
         assert!(v6.to_ascii().ends_with("8.b.d.0.1.0.0.2.ip6.arpa."));
     }
 
+    /// Covers the case: answer of a server is returned.
     #[test]
     fn answer_of_a_server_is_returned() {
         let server = serve(1, ResponseCode::NoError, true);
@@ -584,6 +595,7 @@ mod tests {
         assert_eq!(records[0].ttl, 42);
     }
 
+    /// Covers the case: missing records report nodata and nxdomain reports notfound.
     #[test]
     fn missing_records_report_nodata_and_nxdomain_reports_notfound() {
         let name = domain_name("example.test").unwrap();
@@ -601,6 +613,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: server failure and refusal are reported.
     #[test]
     fn server_failure_and_refusal_are_reported() {
         let name = domain_name("example.test").unwrap();
@@ -614,6 +627,7 @@ mod tests {
         assert_eq!(failure, Failure::Refused);
     }
 
+    /// Covers the case: closed port reports connrefused and silence reports timeout.
     #[test]
     fn closed_port_reports_connrefused_and_silence_reports_timeout() {
         let name = domain_name("example.test").unwrap();
@@ -638,6 +652,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: cancelled query stops.
     #[test]
     fn cancelled_query_stops() {
         let silent = UdpSocket::bind("127.0.0.1:0").unwrap();
@@ -652,6 +667,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: round limits double up to the bound.
     #[test]
     fn round_limits_double_up_to_the_bound() {
         let mut settings = settings_for("127.0.0.1:53".parse().unwrap());

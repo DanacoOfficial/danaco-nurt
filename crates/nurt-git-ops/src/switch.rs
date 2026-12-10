@@ -6,7 +6,7 @@
 // Responsibility:   The `git.switch` command.
 // Dependencies:     bstr, gix, nurt_contracts, nurt_git, stage
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.switch` command.
@@ -21,7 +21,7 @@
 use bstr::{BString, ByteSlice};
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_git::apply::{
     ApplyContext, ApplyPlan, ApplyReport, Notable, RefPlan, RefTarget, ReflogLine, ResetOptions,
     StateFilePlan, apply_plan, plan_reset, plan_two_way,
@@ -210,6 +210,7 @@ pub fn apply_switch(
     })
 }
 
+/// Builds the reflog line of the switch.
 fn line(request: &SwitchRequest, old: ObjectId, new: ObjectId, message: String) -> ReflogLine {
     ReflogLine {
         old,
@@ -219,10 +220,12 @@ fn line(request: &SwitchRequest, old: ObjectId, new: ObjectId, message: String) 
     }
 }
 
+/// Builds the input and output error with the description of the operation.
 fn io_error(err: impl std::fmt::Display, what: &str) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {err}"))
 }
 
+/// Refuses to switch when another operation is in progress.
 fn refuse_in_progress(repo: &gix::Repository) -> Result<()> {
     use gix::state::InProgress;
     let operation = match repo.state() {
@@ -240,10 +243,12 @@ fn refuse_in_progress(repo: &gix::Repository) -> Result<()> {
     .with_problem(operation))
 }
 
+/// Returns the short name of the branch.
 fn short_branch(name: &str) -> &str {
     name.strip_prefix(HEADS).unwrap_or(name)
 }
 
+/// Returns the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     let what = format!("read the tree of commit {commit}");
     repo.find_commit(commit)
@@ -253,6 +258,7 @@ fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
         .map_err(|err| io_error(err, &what))
 }
 
+/// Returns the commit of the specification.
 fn commit_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
     let id = repo
         .rev_parse_single(spec.as_bytes().as_bstr())
@@ -280,12 +286,14 @@ fn commit_of(repo: &gix::Repository, spec: &str) -> Result<ObjectId> {
         })
 }
 
+/// Returns whether the branch exists.
 fn branch_exists(repo: &gix::Repository, full: &str) -> Result<bool> {
     repo.try_find_reference(full)
         .map(|found| found.is_some())
         .map_err(|err| io_error(err, &format!("read {full}")))
 }
 
+/// Resolves the target of the switch.
 fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     let name = match request.branch.as_deref() {
         Some(PREVIOUS) => Some(previous_branch(repo)?),
@@ -346,6 +354,7 @@ fn resolve(repo: &gix::Repository, request: &SwitchRequest) -> Result<Target> {
     Err(not_a_branch(repo, &name))
 }
 
+/// Builds the target that creates the branch.
 fn create_target(
     repo: &gix::Repository,
     request: &SwitchRequest,
@@ -373,6 +382,7 @@ fn create_target(
     })
 }
 
+/// Builds the error for the name that is not a branch.
 fn not_a_branch(repo: &gix::Repository, name: &str) -> Error {
     if commit_of(repo, name).is_ok() {
         return Error::new(
@@ -440,6 +450,7 @@ fn previous_branch(repo: &gix::Repository) -> Result<String> {
         })
 }
 
+/// Writes the tracking configuration of the branch.
 fn tracking_config(
     repo: &gix::Repository,
     branch: &str,
@@ -484,6 +495,7 @@ fn config_value(text: &str) -> String {
     }
 }
 
+/// Adds the hints for the switch to the error.
 fn with_switch_fixes(error: Error, request: &SwitchRequest) -> Error {
     if error.code() != ErrorCode::GitDirty {
         return error;
@@ -500,8 +512,9 @@ fn with_switch_fixes(error: Error, request: &SwitchRequest) -> Error {
 mod tests {
     use super::*;
     use gix::object::tree::EntryKind;
-    use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+    use nurt_git::apply::testlog::{RecordingLog, tree_state};
 
+    /// Builds the signature for the tests.
     fn signature() -> gix::actor::Signature {
         gix::actor::Signature {
             name: "Test".into(),
@@ -510,6 +523,7 @@ mod tests {
         }
     }
 
+    /// Builds the switch request of the branch.
     fn request(branch: &str) -> SwitchRequest {
         SwitchRequest {
             branch: Some(branch.to_owned()),
@@ -525,11 +539,12 @@ mod tests {
     struct Fixture {
         _dir: tempfile::TempDir,
         repo: gix::Repository,
-        journal: RecordingJournal,
+        log: RecordingLog,
         main: ObjectId,
         side: ObjectId,
     }
 
+    /// Writes the commit with the files and the parents.
     fn commit(repo: &gix::Repository, files: &[(&str, &str)], parents: &[ObjectId]) -> ObjectId {
         let mut editor = repo.edit_tree(repo.empty_tree().id).expect("editor");
         for (path, content) in files {
@@ -548,12 +563,14 @@ mod tests {
         .id
     }
 
+    /// Writes the reference with the content.
     fn write_ref(repo: &gix::Repository, name: &str, content: &str) {
         let path = repo.git_dir().join(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("dirs");
         std::fs::write(path, content).expect("ref");
     }
 
+    /// Creates a temporary repository with the branches `main` and `side` on two commits, with `main` checked out through a recording log, and returns it with the log.
     fn fixture() -> Fixture {
         let dir = tempfile::tempdir().expect("temporary directory");
         let repo = gix::ThreadSafeRepository::init_opts(
@@ -573,17 +590,17 @@ mod tests {
         write_ref(&repo, "refs/heads/main", &format!("{main}\n"));
         write_ref(&repo, "refs/heads/side", &format!("{side}\n"));
         write_ref(&repo, "HEAD", "ref: refs/heads/main\n");
-        let journal = RecordingJournal::new();
+        let log = RecordingLog::new();
         let ctx = ApplyContext::open(&repo).expect("context");
         let plan = nurt_git::apply::plan_new_tree(&ctx, &tree_of(&repo, main).expect("tree"))
             .expect("plan");
-        let mut tx = journal.begin();
+        let mut tx = log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("apply");
         Box::new(tx).commit().expect("commit");
         Fixture {
             _dir: dir,
             repo,
-            journal,
+            log,
             main,
             side,
         }
@@ -592,16 +609,18 @@ mod tests {
     fn switch(fixture: &Fixture, request: &SwitchRequest) -> Result<SwitchOutcome> {
         let ctx = ApplyContext::open(&fixture.repo)?;
         let plan = plan_switch(&ctx, request)?;
-        let mut tx = fixture.journal.begin();
+        let mut tx = fixture.log.begin();
         let outcome = apply_switch(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(outcome)
     }
 
+    /// Reads the file of the Git directory of the fixture.
     fn git_file(fixture: &Fixture, name: &str) -> String {
         std::fs::read_to_string(fixture.repo.git_dir().join(name)).expect("read")
     }
 
+    /// Covers the case: switch moves head and writes reflog.
     #[test]
     fn switch_moves_head_and_writes_reflog() {
         let fixture = fixture();
@@ -620,6 +639,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: switch to current branch still logs the move.
     #[test]
     fn switch_to_current_branch_still_logs_the_move() {
         let fixture = fixture();
@@ -627,6 +647,7 @@ mod tests {
         assert!(git_file(&fixture, "logs/HEAD").ends_with("moving from main to main\n"));
     }
 
+    /// Covers the case: switch create records branch creation.
     #[test]
     fn switch_create_records_branch_creation() {
         let fixture = fixture();
@@ -644,6 +665,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRef);
     }
 
+    /// Covers the case: switch detach points head at commit.
     #[test]
     fn switch_detach_points_head_at_commit() {
         let fixture = fixture();
@@ -662,6 +684,7 @@ mod tests {
         assert_eq!(git_file(&fixture, "HEAD"), "ref: refs/heads/main\n");
     }
 
+    /// Covers the case: switch refuses commit without detach and unknown names.
     #[test]
     fn switch_refuses_commit_without_detach_and_unknown_names() {
         let fixture = fixture();
@@ -671,6 +694,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitRevision);
     }
 
+    /// Covers the case: switch refuses local change and discard changes overrides.
     #[test]
     fn switch_refuses_local_change_and_discard_changes_overrides() {
         let fixture = fixture();
@@ -688,6 +712,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: switch refuses during merge.
     #[test]
     fn switch_refuses_during_merge() {
         let fixture = fixture();
@@ -696,6 +721,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::GitInProgress);
     }
 
+    /// Covers the case: switch guess creates tracking branch.
     #[test]
     fn switch_guess_creates_tracking_branch() {
         let fixture = fixture();
@@ -719,6 +745,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tracking configuration quotes comment characters and quotes.
     #[test]
     fn tracking_configuration_quotes_comment_characters_and_quotes() {
         let fixture = fixture();
@@ -735,13 +762,14 @@ mod tests {
         assert_eq!(config_value("refs/heads/a"), "refs/heads/a");
     }
 
+    /// Checks that undo of switch restores previous state.
     #[test]
     fn undo_of_switch_restores_previous_state() {
         let fixture = fixture();
         let root = fixture.repo.workdir().expect("workdir").to_path_buf();
         let before = tree_state(&root);
         switch(&fixture, &request("side")).expect("switch");
-        fixture.journal.undo_last();
+        fixture.log.undo_last();
         assert_eq!(tree_state(&root), before);
     }
 }

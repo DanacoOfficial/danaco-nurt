@@ -6,7 +6,7 @@
 // Responsibility:   Replacement of the console process by a program, the equivalent of `exec`.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replacement of the console process by a program, the equivalent of `exec`.
@@ -14,7 +14,7 @@
 //! The command `exec` does not start the program itself. It resolves the
 //! program, checks the limits and hands a [`Replacement`] to the process that
 //! hosts the engine. The host takes it with [`take_replacement`] after the
-//! program ended, the journal entry was committed and the report was written,
+//! program ended, the log entry was committed and the report was written,
 //! and calls [`Replacement::run`]. Only a process that called
 //! [`allow_replacement`] can be replaced: the command line does, a server
 //! that answers many requests does not, and `exec` fails there.
@@ -25,7 +25,7 @@
 //! image, the program starts in a new process, the console waits for it and
 //! returns its exit code, so the console ends with the code of the program.
 //! In both cases the changes the program makes are not detected and not
-//! journaled: the entry of the program that contained `exec` is complete
+//! recorded: the entry of the program that contained `exec` is complete
 //! before the replacement.
 
 use std::ffi::OsString;
@@ -198,6 +198,7 @@ pub fn take_replacement() -> Option<Replacement> {
 mod tests {
     use super::*;
 
+    /// Builds a sample replacement for the tests.
     fn sample() -> Replacement {
         Replacement::new(
             PathBuf::from("/bin/true"),
@@ -217,6 +218,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a replacement is kept once and taken once.
     #[test]
     fn a_replacement_is_kept_once_and_taken_once() {
         _ = take_replacement();
@@ -228,6 +230,7 @@ mod tests {
         assert!(take_replacement().is_none());
     }
 
+    /// Covers the case: a process is replaceable only after it allowed it.
     #[test]
     fn a_process_is_replaceable_only_after_it_allowed_it() {
         allow_replacement();

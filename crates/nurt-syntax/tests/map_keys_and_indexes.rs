@@ -6,7 +6,7 @@
 // Responsibility:   Map keys with capitals and the index of a list in a reference.
 // Dependencies:     nurt_syntax, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The key of a map may be written with capitals, as the name of a variable

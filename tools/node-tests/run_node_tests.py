@@ -7,7 +7,7 @@
 # Responsibility:   Runs the selected tests of nodejs/node (target T2) with nurt node and writes tests/node/status.toml.
 # Dependencies:     python3 (standard library only)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Runs the upstream tests of Node.js with the ``node`` personality of Nurt.
@@ -112,6 +112,7 @@ def quote(text):
 
 
 def main():
+    """Runs the selected tests of nodejs/node with nurt node and writes the status file."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--node-src", required=True, type=pathlib.Path)
     parser.add_argument("--nurt", required=True)

@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `env`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `env`.
@@ -59,14 +59,17 @@ const SNIFF_LINES: usize = 64;
 pub struct EnvFormat;
 
 impl DocFormat for EnvFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::ENV
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &FORMAT_EXTENSIONS
     }
 
+    /// Returns the file names of the format.
     fn file_names(&self) -> &[&'static str] {
         &FORMAT_FILE_NAMES
     }
@@ -98,12 +101,14 @@ impl DocFormat for EnvFormat {
         }
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         let text = utf8_text(content, &DocFormatId::ENV)?;
         Ok(Box::new(KeyValueHandle::new(EnvDocument::parse(&text)?)))
     }
 }
 
+/// Reports whether the name is a valid variable name.
 fn is_variable_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars
@@ -113,30 +118,37 @@ fn is_variable_name(name: &str) -> bool {
 }
 
 impl Backend for EnvDocument {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::ENV
     }
 
+    /// Returns the text of the document as bytes.
     fn bytes(&self) -> Vec<u8> {
         self.text.as_bytes().to_vec()
     }
 
+    /// Builds the tree of the document for the bytes.
     fn tree(&self, bytes: &[u8]) -> DocTree {
         build_tree(bytes, &self.tree, &|node, path| self.describe(node, path))
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &'static dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the number of changes.
     fn set(&mut self, key: &KeyPath, value: &Value, create: bool) -> Result<usize> {
         Self::set(self, key, value, create)
     }
 
+    /// Removes the value at the key and returns the number of changes.
     fn remove(&mut self, key: &KeyPath) -> Result<usize> {
         Self::remove(self, key)
     }
 
+    /// Returns the values that a reference parser reads from the bytes.
     fn reference(&self, bytes: &[u8]) -> Result<Vec<Value>> {
         let text = std::str::from_utf8(bytes).map_err(|error| {
             doc_parse(
@@ -149,10 +161,12 @@ impl Backend for EnvDocument {
         reparsed(Self::parse(text))
     }
 
+    /// Reports that the values of the format are texts.
     fn text_values(&self) -> bool {
         true
     }
 
+    /// Returns the spans that removing the key deletes.
     fn removal_spans(&self, key: &KeyPath) -> Vec<Span> {
         let Some(name) = flat_key(key).ok().and_then(|flat| single_name(&flat)) else {
             return Vec::new();
@@ -213,16 +227,19 @@ mod tests {
 
     const CREATE: SetOptions = SetOptions { create: true };
 
+    /// Opens the text as a document for the tests.
     fn open(text: &str) -> Box<dyn DocHandle> {
         EnvFormat
             .open(text.as_bytes().to_vec(), &DocOptions::default())
             .unwrap()
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: quotes new values that need it.
     #[test]
     fn quotes_new_values_that_need_it() {
         let mut handle = open("A=1\nB='x' # note\n");
@@ -240,6 +257,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes variables with their comments.
     #[test]
     fn removes_variables_with_their_comments() {
         let mut handle = open("# a\nA=1\nB=2\nA=3\n");
@@ -249,6 +267,7 @@ mod tests {
         assert_eq!(node.value, Some(Value::Text("2".into())));
     }
 
+    /// Covers the case: detects environment files by name and content.
     #[test]
     fn detects_environment_files_by_name_and_content() {
         let registry = Registry::with([Box::new(EnvFormat) as Box<dyn DocFormat>]);

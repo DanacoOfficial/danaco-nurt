@@ -6,7 +6,7 @@
 // Responsibility:   Certificate verifiers of the TLS engine that record the outcome with OpenSSL error codes instead of aborting the handshake.
 // Dependencies:     rustls, x509-parser
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The certificate verifiers.
@@ -55,6 +55,7 @@ pub(crate) struct Outcome {
 /// The shared handle of an [`Outcome`].
 pub(crate) type SharedOutcome = Arc<Mutex<Outcome>>;
 
+/// Records the verification failure in the shared outcome.
 fn record(outcome: &SharedOutcome, failure: VerifyFailure) {
     let mut guard = outcome.lock().unwrap_or_else(PoisonError::into_inner);
     if guard.failure.is_none() {
@@ -134,6 +135,7 @@ fn within_validity(der: &[u8], now: UnixTime) -> Result<(), Error> {
     Ok(())
 }
 
+/// Returns the certificate chain made of the end entity and the intermediates.
 fn chain_of(
     end_entity: &CertificateDer<'_>,
     intermediates: &[CertificateDer<'_>],
@@ -176,6 +178,7 @@ impl NodeServerVerifier {
         }
     }
 
+    /// Checks the certificate chain and records the outcome.
     fn check(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -205,6 +208,7 @@ impl NodeServerVerifier {
 }
 
 impl ServerCertVerifier for NodeServerVerifier {
+    /// Verifies the certificate of the server.
     fn verify_server_cert(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -222,6 +226,7 @@ impl ServerCertVerifier for NodeServerVerifier {
         Ok(ServerCertVerified::assertion())
     }
 
+    /// Verifies the TLS 1.2 signature of the message.
     fn verify_tls12_signature(
         &self,
         message: &[u8],
@@ -231,6 +236,7 @@ impl ServerCertVerifier for NodeServerVerifier {
         rustls::crypto::verify_tls12_signature(message, cert, dss, &self.algorithms)
     }
 
+    /// Verifies the TLS 1.3 signature of the message.
     fn verify_tls13_signature(
         &self,
         message: &[u8],
@@ -240,6 +246,7 @@ impl ServerCertVerifier for NodeServerVerifier {
         rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algorithms)
     }
 
+    /// Returns the signature schemes supported by the verifier.
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.algorithms.supported_schemes()
     }
@@ -279,6 +286,7 @@ impl NodeClientVerifier {
         }
     }
 
+    /// Checks the certificate chain of the client and records the outcome.
     fn check(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -302,14 +310,17 @@ impl NodeClientVerifier {
 }
 
 impl ClientCertVerifier for NodeClientVerifier {
+    /// Returns true because the server requests the client certificate.
     fn offer_client_auth(&self) -> bool {
         true
     }
 
+    /// Returns false because the client certificate is not mandatory.
     fn client_auth_mandatory(&self) -> bool {
         false
     }
 
+    /// Returns the subjects of the root certificates that the server announces.
     fn root_hint_subjects(&self) -> &[DistinguishedName] {
         match &self.inner {
             Some(inner) => inner.root_hint_subjects(),
@@ -317,6 +328,7 @@ impl ClientCertVerifier for NodeClientVerifier {
         }
     }
 
+    /// Verifies the certificate of the client.
     fn verify_client_cert(
         &self,
         end_entity: &CertificateDer<'_>,
@@ -332,6 +344,7 @@ impl ClientCertVerifier for NodeClientVerifier {
         Ok(ClientCertVerified::assertion())
     }
 
+    /// Verifies the TLS 1.2 signature of the message.
     fn verify_tls12_signature(
         &self,
         message: &[u8],
@@ -341,6 +354,7 @@ impl ClientCertVerifier for NodeClientVerifier {
         rustls::crypto::verify_tls12_signature(message, cert, dss, &self.algorithms)
     }
 
+    /// Verifies the TLS 1.3 signature of the message.
     fn verify_tls13_signature(
         &self,
         message: &[u8],
@@ -350,6 +364,7 @@ impl ClientCertVerifier for NodeClientVerifier {
         rustls::crypto::verify_tls13_signature(message, cert, dss, &self.algorithms)
     }
 
+    /// Returns the signature schemes supported by the verifier.
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.algorithms.supported_schemes()
     }

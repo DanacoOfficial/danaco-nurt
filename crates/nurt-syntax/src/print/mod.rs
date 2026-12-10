@@ -6,7 +6,7 @@
 // Responsibility:   Canonical printer of surface trees.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Canonical printer of surface trees.
@@ -136,6 +136,7 @@ impl PrintError {
 }
 
 impl fmt::Display for PrintError {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::PositionalArgument { .. } => f.write_str(
@@ -178,6 +179,7 @@ impl std::error::Error for PrintError {}
 /// assert_eq!(print::print(&document, Variant::A), "find \"/srv/app\"\n|> count\n");
 /// assert_eq!(print::print(&document, Variant::B), "find(\"/srv/app\")\n|> count()\n");
 /// ```
+/// The example shows the use of `print`.
 #[must_use]
 pub fn print(document: &AstDocument, variant: Variant) -> String {
     render(document, variant).0
@@ -218,6 +220,7 @@ pub fn print(document: &AstDocument, variant: Variant) -> String {
 /// ));
 /// # Ok::<(), PrintError>(())
 /// ```
+/// The example shows the use of `try_print`.
 pub fn try_print(document: &AstDocument, variant: Variant) -> Result<String, PrintError> {
     match render(document, variant) {
         (text, None) => Ok(text),
@@ -277,6 +280,7 @@ pub fn print_keys_as_text(document: &AstDocument, variant: Variant) -> Result<St
 /// let size = Expr::Size { v: 1_500, span: None };
 /// assert_eq!(print::print_expr(&size, Variant::A), "1.5kb");
 /// ```
+/// The example shows the use of `print_expr`.
 #[must_use]
 pub fn print_expr(expr: &Expr, variant: Variant) -> String {
     let mut printer = Printer::new(variant);
@@ -296,6 +300,7 @@ pub(crate) fn layout(
     (statements, printer.finish())
 }
 
+/// Renders the document and returns the text with the first error.
 fn render(document: &AstDocument, variant: Variant) -> (String, Option<PrintError>) {
     let (statements, issue) = layout(document, variant);
     let mut text = String::new();

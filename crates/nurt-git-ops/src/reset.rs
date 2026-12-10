@@ -6,7 +6,7 @@
 // Responsibility:   The `git.reset` command.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.reset` command.
@@ -16,7 +16,7 @@
 //! index, `hard` also brings the working tree to the revision. The
 //! previous value of `HEAD` is written to `ORIG_HEAD`, reflog entries read
 //! `reset: moving to <revision>`, and the state files of a merge in progress
-//! are removed. Every change goes through one journal transaction.
+//! are removed. Every change goes through one log transaction.
 
 pub(crate) mod args;
 pub(crate) mod execute;
@@ -38,7 +38,7 @@ use gix::bstr::BString;
 use gix::hash::ObjectId;
 use gix::index::entry::Stat;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     Change, ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState,
 };
@@ -164,6 +164,7 @@ pub struct PlannedReset {
 }
 
 impl std::fmt::Debug for PlannedReset {
+    /// Writes the debug form of the planned reset to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PlannedReset")
             .field("targets", &self.change.target_count())
@@ -173,7 +174,7 @@ impl std::fmt::Debug for PlannedReset {
 }
 
 impl PlannedReset {
-    /// Number of journal targets the reset declares.
+    /// Number of log targets the reset declares.
     #[must_use]
     pub fn target_count(&self) -> usize {
         self.change.target_count()
@@ -189,7 +190,7 @@ impl PlannedReset {
     ///
     /// # Errors
     ///
-    /// Fails with the errors of the journal after the transaction was rolled
+    /// Fails with the errors of the log after the transaction was rolled
     /// back: `E_STALE` when a target changed after the plan, `E_GIT_LOCKED`
     /// when a lock file appeared and `E_IO`.
     pub fn apply(self, tx: &mut dyn MutationTx) -> Result<ResetOutcome> {
@@ -344,11 +345,13 @@ pub(crate) fn effect_record(
     .into()
 }
 
+/// Returns the hexadecimal form of the optional identifier.
 fn hex(id: Option<ObjectId>) -> Option<String> {
     id.map(|id| id.to_hex().to_string())
 }
 
 impl ResetOutcome {
+    /// Returns the notable entries of the reset.
     fn notable(&self) -> Vec<NotableEntry> {
         let mut notable = Vec::new();
         if self.history_rewritten {
@@ -360,6 +363,7 @@ impl ResetOutcome {
         notable
     }
 
+    /// Builds the effect of the reset on the repository.
     fn git_effect(&self) -> GitEffect {
         GitEffect {
             repo: value::Path::new(self.repo.to_string_lossy().into_owned()),
@@ -376,6 +380,7 @@ impl ResetOutcome {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ResetCommand;
 
+/// Builds the reset request from the arguments.
 fn request_of(args: &BoundArgs) -> Result<(PathBuf, ResetRequest)> {
     let repo = args::path(args, "repo")?;
     let revision = args::required_text(args, "revision")?;
@@ -387,6 +392,7 @@ fn request_of(args: &BoundArgs) -> Result<(PathBuf, ResetRequest)> {
 }
 
 impl StageImpl for ResetCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "git.reset".to_owned(),
@@ -395,12 +401,14 @@ impl StageImpl for ResetCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ResetCommand {
+    /// Plans the reset for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -417,6 +425,7 @@ impl EffectStage for ResetCommand {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned reset.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

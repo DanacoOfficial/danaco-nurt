@@ -6,9 +6,10 @@
 // Responsibility:   Adds a copy button to every code block of a page and copies the text of the block to the clipboard: through the clipboard interface of the browser and, where the browser refuses it, through a selection in a hidden field.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
+// Returns the label of the copy button for the state.
 function label(name: 'copy' | 'copied' | 'failed'): string {
   const root = document.documentElement;
   const map = { copy: root.dataset.labelCopy, copied: root.dataset.labelCopied, failed: root.dataset.labelCopyFailed };
@@ -45,6 +46,7 @@ function blockText(block: HTMLElement): string {
   return copy.textContent ?? '';
 }
 
+// Attaches the copy button to the code block.
 function attach(block: HTMLElement): void {
   if (block.querySelector('.copy-button')) {
     return;

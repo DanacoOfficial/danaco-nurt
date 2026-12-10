@@ -6,7 +6,7 @@
 // Responsibility:   Parents, committer times and trees of commits, read from the commit-graph file when the repository has one and from the commit objects otherwise.
 // Dependencies:     gix, smallvec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parents, committer times and trees of commits, read from the commit-graph
@@ -75,6 +75,7 @@ impl CommitCache {
         Ok(info)
     }
 
+    /// Reads the commit information from the commit graph when it is available.
     fn read_graph(&self, id: ObjectId) -> Option<CommitInfo> {
         let graph = self.graph.as_ref()?;
         let commit = graph.commit_by_id(id)?;
@@ -90,6 +91,7 @@ impl CommitCache {
     }
 }
 
+/// Reads the commit information from the commit object.
 fn from_object(repo: &gix::Repository, id: ObjectId) -> Result<CommitInfo, String> {
     let object = repo.find_object(id).map_err(|err| err.to_string())?;
     if object.kind != gix::object::Kind::Commit {
@@ -109,6 +111,7 @@ fn from_object(repo: &gix::Repository, id: ObjectId) -> Result<CommitInfo, Strin
 mod tests {
     use crate::revwalk::fixture::Fixture;
 
+    /// Covers the case: reads parents time and tree of commits.
     #[test]
     fn reads_parents_time_and_tree_of_commits() {
         let mut fixture = Fixture::new();
@@ -123,6 +126,7 @@ mod tests {
         assert_eq!(cached, info);
     }
 
+    /// Covers the case: commits of the shallow file have no parents.
     #[test]
     fn commits_of_the_shallow_file_have_no_parents() {
         let mut fixture = Fixture::new();
@@ -143,6 +147,7 @@ mod tests {
         assert_ne!(first, second);
     }
 
+    /// Covers the case: rejects objects that are not commits.
     #[test]
     fn rejects_objects_that_are_not_commits() {
         let mut fixture = Fixture::new();

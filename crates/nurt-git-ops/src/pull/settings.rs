@@ -6,7 +6,7 @@
 // Responsibility:   Remote, refspecs and integration strategy of a pull, resolved from the parameters and the repository configuration as `git pull` 2.53 does.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Remote, refspecs and integration strategy of a pull, resolved from the
@@ -114,6 +114,7 @@ fn parse_bool(value: &str) -> Option<bool> {
     }
 }
 
+/// Parses the rebase setting.
 fn parse_rebase(value: &str) -> Option<RebaseKind> {
     match value {
         "merges" | "m" => Some(RebaseKind::Merges),
@@ -128,6 +129,7 @@ fn parse_rebase(value: &str) -> Option<RebaseKind> {
     }
 }
 
+/// Parses the fast forward setting.
 fn parse_ff(value: &str) -> Option<FfPolicy> {
     if value == "only" {
         return Some(FfPolicy::Only);
@@ -135,6 +137,7 @@ fn parse_ff(value: &str) -> Option<FfPolicy> {
     parse_bool(value).map(|ff| if ff { FfPolicy::Allow } else { FfPolicy::Never })
 }
 
+/// Reads the configuration key and parses its value.
 fn read<T>(
     config: &dyn ConfigSource,
     key: &str,
@@ -183,6 +186,7 @@ fn read<T>(
 /// assert_eq!(strategy.rebase, RebaseKind::Plain);
 /// assert_eq!(strategy.ff, Some(FfPolicy::Allow));
 /// ```
+/// The example shows the use of `resolve_strategy`.
 pub fn resolve_strategy(
     mode: Option<PullMode>,
     config: &dyn ConfigSource,
@@ -215,6 +219,7 @@ pub fn resolve_strategy(
     })
 }
 
+/// Returns the rebase setting that is configured for the branch.
 fn configured_rebase(
     config: &dyn ConfigSource,
     branch: Option<&str>,
@@ -284,6 +289,7 @@ pub fn full_source_ref(source: &str) -> String {
 /// );
 /// assert_eq!(tracking_ref(&refspecs, "refs/tags/v1"), None);
 /// ```
+/// The example shows the use of `tracking_ref`.
 #[must_use]
 pub fn tracking_ref(refspecs: &[String], source: &str) -> Option<String> {
     refspecs.iter().find_map(|refspec| {
@@ -329,6 +335,7 @@ pub fn tracking_ref(refspecs: &[String], source: &str) -> Option<String> {
 /// };
 /// assert_eq!(reflog_action(&params, "origin"), "pull --rebase origin main");
 /// ```
+/// The example shows the use of `reflog_action`.
 #[must_use]
 pub fn reflog_action(params: &PullParams, remote: &str) -> String {
     let mut action = String::from("pull");
@@ -368,19 +375,23 @@ pub(crate) mod tests {
     }
 
     impl ConfigSource for MapConfig {
+        /// Returns the last value of the configuration key.
         fn get(&self, key: &str) -> Option<String> {
             self.0.get(key).and_then(|values| values.last().cloned())
         }
 
+        /// Returns all values of the configuration key.
         fn get_all(&self, key: &str) -> Vec<String> {
             self.0.get(key).cloned().unwrap_or_default()
         }
     }
 
+    /// Resolves the strategy of the pull for the tests.
     fn strategy(mode: Option<PullMode>, config: &MapConfig) -> Strategy {
         resolve_strategy(mode, config, Some("main")).unwrap()
     }
 
+    /// Builds the parameters of the pull for the tests.
     fn params(remote: Option<&str>, branch: Option<&str>, mode: Option<PullMode>) -> PullParams {
         PullParams {
             repo: PathBuf::from("/work/repo"),
@@ -392,6 +403,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: leaves the choice open without configuration.
     #[test]
     fn leaves_the_choice_open_without_configuration() {
         let resolved = strategy(None, &MapConfig::default());
@@ -401,6 +413,7 @@ pub(crate) mod tests {
         assert!(!resolved.autostash);
     }
 
+    /// Covers the case: reads rebase values like git.
     #[test]
     fn reads_rebase_values_like_git() {
         let cases = [
@@ -424,6 +437,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: rejects values git rejects.
     #[test]
     fn rejects_values_git_rejects() {
         for (key, value) in [
@@ -438,6 +452,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: prefers the branch setting over pull rebase.
     #[test]
     fn prefers_the_branch_setting_over_pull_rebase() {
         let config = MapConfig::default()
@@ -448,6 +463,7 @@ pub(crate) mod tests {
         assert_eq!(detached.rebase, RebaseKind::No);
     }
 
+    /// Covers the case: explicit merge or rebase overrides ff only.
     #[test]
     fn explicit_merge_or_rebase_overrides_ff_only() {
         let config = MapConfig::default().with("pull.ff", "only");
@@ -462,6 +478,7 @@ pub(crate) mod tests {
         assert_eq!(strategy(None, &config).ff, Some(FfPolicy::Only));
     }
 
+    /// Covers the case: explicit merge keeps pull ff false.
     #[test]
     fn explicit_merge_keeps_pull_ff_false() {
         let config = MapConfig::default().with("pull.ff", "false");
@@ -470,6 +487,7 @@ pub(crate) mod tests {
         assert_eq!(resolved.rebase, RebaseKind::No);
     }
 
+    /// Covers the case: fast forward only ignores pull ff but reads pull rebase.
     #[test]
     fn fast_forward_only_ignores_pull_ff_but_reads_pull_rebase() {
         let config = MapConfig::default()
@@ -482,6 +500,7 @@ pub(crate) mod tests {
         assert!(resolve_strategy(Some(PullMode::FastForwardOnly), &invalid, None).is_err());
     }
 
+    /// Covers the case: explicit mode does not need pull rebase.
     #[test]
     fn explicit_mode_does_not_need_pull_rebase() {
         let config = MapConfig::default().with("pull.rebase", "preserve");
@@ -491,6 +510,7 @@ pub(crate) mod tests {
         assert_eq!(rebase.rebase, RebaseKind::Plain);
     }
 
+    /// Covers the case: reads ff values and autostash.
     #[test]
     fn reads_ff_values_and_autostash() {
         let config = MapConfig::default()
@@ -504,6 +524,7 @@ pub(crate) mod tests {
         assert_eq!(FfPolicy::Only.as_str(), "only");
     }
 
+    /// Covers the case: takes the remote from the branch configuration.
     #[test]
     fn takes_the_remote_from_the_branch_configuration() {
         let config = MapConfig::default()
@@ -516,6 +537,7 @@ pub(crate) mod tests {
         assert!(target.refspecs.is_empty());
     }
 
+    /// Covers the case: defaults to origin.
     #[test]
     fn defaults_to_origin() {
         let target = resolve_target(
@@ -534,6 +556,7 @@ pub(crate) mod tests {
         assert_eq!(detached.refspecs, ["dev"]);
     }
 
+    /// Covers the case: marks another remote as not upstream.
     #[test]
     fn marks_another_remote_as_not_upstream() {
         let config = MapConfig::default()
@@ -544,6 +567,7 @@ pub(crate) mod tests {
         assert!(!target.upstream_remote);
     }
 
+    /// Covers the case: maps sources through fetch refspecs.
     #[test]
     fn maps_sources_through_fetch_refspecs() {
         let refspecs = vec![
@@ -568,6 +592,7 @@ pub(crate) mod tests {
         assert_eq!(full_source_ref("HEAD"), "HEAD");
     }
 
+    /// Covers the case: composes reflog actions like git pull.
     #[test]
     fn composes_reflog_actions_like_git_pull() {
         assert_eq!(reflog_action(&params(None, None, None), "origin"), "pull");

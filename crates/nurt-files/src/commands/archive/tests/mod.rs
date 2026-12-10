@@ -6,12 +6,12 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (tests).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_archive::codec::Algorithm;
 use nurt_archive::list::LimitKind;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::{ArgValue, StageInput};
 use nurt_testkit::ctx::TestContext;
@@ -122,7 +122,7 @@ fn carried_errors_replace_the_library_error() {
 #[test]
 fn effect_codes_are_listed_once_in_order_of_appearance() {
     let test = TestContext::new();
-    let tx = test.journal().begin(begin_request("archive.extract"));
+    let tx = test.log().begin(begin_request("archive.extract"));
     let notable = [
         NotableEntry::new(Notable::ArchivePathEscape),
         NotableEntry::new(Notable::SpecialFile),

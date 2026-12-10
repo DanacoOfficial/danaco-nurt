@@ -6,7 +6,7 @@
 // Responsibility:   Verdict of a result and its first line.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Verdict of a result and its first line.
@@ -178,6 +178,7 @@ pub(crate) fn failed_rows(page: &RecordsPage) -> Option<Vec<&Record>> {
     (produced == total).then(|| page.rows.iter().filter(|row| is_failure(row)).collect())
 }
 
+/// Reports whether the test record failed.
 fn test_failed(record: &Record) -> bool {
     matches!(
         field_str(record, "status"),
@@ -185,10 +186,12 @@ fn test_failed(record: &Record) -> bool {
     )
 }
 
+/// Reports whether the analysis record did not pass.
 fn analysis_failed(record: &Record) -> bool {
     matches!(record.get("passed"), Some(Value::Bool(false)))
 }
 
+/// Returns the member of the map or record item by name.
 fn member<'a>(item: &'a Value, name: &str) -> Option<&'a Value> {
     match item {
         Value::Map(fields) => fields.get(name),
@@ -341,6 +344,7 @@ fn result_parts(report: &Report, quiet: bool) -> Vec<String> {
             parts.push(format!("matched {}", format_count(matched)));
         }
         parts.push(format!("shown {}", format_count(shown_entries(page))));
+        parts.extend(crate::conclusion::of(page));
     } else {
         parts.extend(effect_parts(report));
     }
@@ -408,7 +412,7 @@ pub(crate) fn single_commit(report: &Report) -> Option<&Record> {
 /// its branch and how many files and lines it changed. The commit of a preview
 /// has no identifier yet and is named by its subject alone; the files it counts
 /// are the files that the commit records, never the files inside `.git` that
-/// the journal keeps to undo it.
+/// the log keeps to undo it.
 fn commit_parts(commit: &Record) -> Vec<String> {
     let mut parts = Vec::new();
     let id = field_str(commit, "short_id").unwrap_or_default();
@@ -491,6 +495,7 @@ fn exec_parts(exec: &Record, quiet: bool) -> Vec<String> {
     parts
 }
 
+/// Returns the length of the list field of the record.
 fn list_len(record: &Record, name: &str) -> u64 {
     match record.get(name) {
         Some(Value::List(items)) => items.len() as u64,
@@ -561,6 +566,7 @@ fn unfinished_checks(analysis: &Record) -> Vec<String> {
         .collect()
 }
 
+/// Returns the abbreviated identifier of the commit.
 fn short_commit(commit: &str) -> &str {
     commit.get(..COMMIT_DIGITS).unwrap_or(commit)
 }
@@ -728,15 +734,11 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
     let mut used = Vec::new();
     let mut parts = vec![error.code().to_string()];
     if let Some(at) = data.at {
-        let mut place = Vec::new();
-        if let Some(stage) = at.stage {
-            place.push(format!("stage {stage}"));
-        }
+        // The step of the execution (`at.stage`) is a fact of the JSON report;
+        // its number does not point at a place of the program of the caller,
+        // so the line gives the position of the program only.
         if let (Some(line), Some(column)) = (at.line, at.column) {
-            place.push(format!("at {line}:{column}"));
-        }
-        if !place.is_empty() {
-            parts.push(place.join(" "));
+            parts.push(format!("at {line}:{column}"));
         }
     }
     parts.push(data.message.clone());
@@ -766,12 +768,40 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
     (parts, used)
 }
 
+/// Returns the count stored under the name in the details of the error.
 fn detail_count(error: &Error, name: &str) -> Option<u64> {
     error
         .data()
         .details
         .get(name)
         .and_then(serde_json::Value::as_u64)
+}
+
+/// What the line says about an ambiguous request: the number of the candidates and the reference that accepts the first one that has it.
+fn ambiguous_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let mut parts = vec![plural(
+        data.candidates.len() as u64,
+        "candidate",
+        "candidates",
+    )];
+    let reference = data
+        .candidates
+        .iter()
+        .find_map(|candidate| candidate.reference.as_deref());
+    parts.extend(reference.map(|reference| format!("accept: {reference}")));
+    parts
+}
+
+/// What the line says about a conflict after its code: the number of the conflicts of the sample and the next step.
+fn conflict_parts(error: &Error) -> Vec<String> {
+    let data = error.data();
+    let mut parts = Vec::new();
+    let conflicts = data.sample.len() as u64;
+    parts.extend((conflicts > 0).then(|| plural(conflicts, "conflict", "conflicts")));
+    let step = data.fix.first().or_else(|| data.next_steps.first());
+    parts.extend(step.map(|step| format!("next: {step}")));
+    parts
 }
 
 /// What the line says about a request for a decision: the amount at stake
@@ -781,24 +811,11 @@ fn decision_parts(error: &Error) -> Vec<String> {
     let code = error.code().to_string();
     let mut parts = Vec::new();
     if code == "E_AMBIGUOUS" {
-        parts.push(plural(
-            data.candidates.len() as u64,
-            "candidate",
-            "candidates",
-        ));
-        let reference = data
-            .candidates
-            .iter()
-            .find_map(|candidate| candidate.reference.as_deref());
-        parts.extend(reference.map(|reference| format!("accept: {reference}")));
-        return parts;
+        return ambiguous_parts(error);
     }
     parts.push(code.clone());
     if code == CONFLICT_CODE {
-        let conflicts = data.sample.len() as u64;
-        parts.extend((conflicts > 0).then(|| plural(conflicts, "conflict", "conflicts")));
-        let step = data.fix.first().or_else(|| data.next_steps.first());
-        parts.extend(step.map(|step| format!("next: {step}")));
+        parts.extend(conflict_parts(error));
         return parts;
     }
     if code == "E_CONFIRM" {
@@ -932,16 +949,13 @@ fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     parts
 }
 
-/// The call that reads the rest of a shortened result (`more: next`), or the
-/// call option that reads the next page.
+/// The call that reads the rest of a shortened result (`more: next`). The
+/// line names only the continuation that `next` takes (`c3`); the cursor of a
+/// page (`c_…`) is a field of the JSON report, and a result without a
+/// continuation has no hint, because `next` does not take a cursor.
 fn next_part(report: &Report) -> Option<String> {
-    if let Some(continuation) = &report.continuation {
-        return continuation.has_more().then(|| continuation.more_text());
-    }
-    report
-        .next_cursor
-        .as_ref()
-        .map(|cursor| format!("next: cursor {cursor}"))
+    let continuation = report.continuation.as_ref()?;
+    continuation.has_more().then(|| continuation.more_text())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

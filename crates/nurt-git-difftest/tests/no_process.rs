@@ -6,7 +6,7 @@
 // Responsibility:   Checks of the product crates of the Git commands: no process is started outside the hook module, and no native Git, TLS or HTTP library is linked.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the product crates of the Git commands: no process is started
@@ -80,7 +80,7 @@ fn only_hook_and_test_modules_are_exempt_from_the_process_check() {
         "/crate/src/hooks.rs",
         "/crate/src/hooks/run.rs",
         "/crate/src/tests.rs",
-        "/crate/src/apply/testjournal.rs",
+        "/crate/src/apply/testlog.rs",
         "/crate/src/push/ssh_tests.rs",
         "/crate/src/push/ssh_test.rs",
         "/crate/src/send_pack/support_test.rs",

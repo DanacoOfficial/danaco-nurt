@@ -6,7 +6,7 @@
 // Responsibility:   Plan of the steps of a project check from the rule table and the commands of the call.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Plan of the steps of a project check.
@@ -102,6 +102,10 @@ pub(crate) struct Plan {
     pub(crate) steps: Vec<PlannedStep>,
 }
 
+/// A step of the call that is not a step of the table: its name and the
+/// program with its arguments.
+pub(crate) type CustomStep = (String, Vec<String>);
+
 /// What the plan is made from.
 pub(crate) struct PlanRequest<'a> {
     /// Project directory.
@@ -110,8 +114,12 @@ pub(crate) struct PlanRequest<'a> {
     pub(crate) steps: &'a [StepName],
     /// Commands that replace the steps of the table.
     pub(crate) commands: &'a BTreeMap<StepName, Vec<String>>,
+    /// Steps of the call: they run after the steps of the table, in the order
+    /// of the call, and read the output of their program as plain text.
+    pub(crate) custom: &'a [CustomStep],
 }
 
+/// Creates the error of a project without a plan.
 fn no_plan(dir: &Path) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -123,6 +131,7 @@ fn no_plan(dir: &Path) -> Error {
     .with_fix("project.check commands: {build: [\"<program>\", \"<argument>\"]}")
 }
 
+/// Reports whether the package file has the script.
 fn has_script(dir: &Path, script: &str) -> bool {
     std::fs::read_to_string(dir.join("package.json"))
         .ok()
@@ -135,6 +144,7 @@ fn has_script(dir: &Path, script: &str) -> bool {
         })
 }
 
+/// Creates the step of the rule.
 fn from_rule(dir: &Path, name: StepName, rule: &RuleStep) -> PlannedStep {
     let mut step = PlannedStep {
         name: name.as_str().to_owned(),
@@ -161,6 +171,7 @@ fn from_rule(dir: &Path, name: StepName, rule: &RuleStep) -> PlannedStep {
     step
 }
 
+/// Returns the name of the parser.
 fn parser_name(parser: Parser) -> &'static str {
     match parser {
         Parser::Rustc => "rustc",
@@ -170,6 +181,7 @@ fn parser_name(parser: Parser) -> &'static str {
     }
 }
 
+/// Creates the step of the command.
 fn from_command(name: StepName, argv: &[String], rule: Option<&RuleStep>) -> PlannedStep {
     let action = if name == StepName::Test {
         Action::Test {
@@ -196,7 +208,7 @@ fn from_command(name: StepName, argv: &[String], rule: Option<&RuleStep>) -> Pla
 /// directory holds no recognised project and no command is given.
 pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
     let kind = project_kinds(request.dir).first().copied();
-    if kind.is_none() && request.commands.is_empty() {
+    if kind.is_none() && request.commands.is_empty() && request.custom.is_empty() {
         return Err(no_plan(request.dir));
     }
     let project_rule = match kind {
@@ -217,7 +229,7 @@ pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
             .filter(|name| request.steps.contains(name))
             .collect()
     };
-    let steps = wanted
+    let mut steps: Vec<PlannedStep> = wanted
         .into_iter()
         .map(|name| {
             let rule = project_rule.and_then(|found| found.step(name));
@@ -232,6 +244,14 @@ pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
             }
         })
         .collect();
+    steps.extend(request.custom.iter().map(|(name, argv)| PlannedStep {
+        name: name.clone(),
+        action: Some(Action::Command {
+            argv: argv.clone(),
+            parser: parser_name(Parser::Generic).to_owned(),
+        }),
+        skip: None,
+    }));
     Ok(Plan {
         project: kind.map_or(CUSTOM_PROJECT, ProjectKind::name).to_owned(),
         steps,
@@ -242,6 +262,7 @@ pub(crate) fn build(request: &PlanRequest<'_>) -> Result<Plan> {
 mod tests {
     use super::*;
 
+    /// Creates a project with the files for the tests.
     fn project(files: &[(&str, &str)]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         for (name, content) in files {
@@ -250,6 +271,7 @@ mod tests {
         dir
     }
 
+    /// Builds the plan of `dir` for the steps and the commands of the table given.
     fn plan_of(dir: &Path, steps: &[StepName], commands: &[(StepName, &[&str])]) -> Result<Plan> {
         let commands: BTreeMap<StepName, Vec<String>> = commands
             .iter()
@@ -259,13 +281,16 @@ mod tests {
             dir,
             steps,
             commands: &commands,
+            custom: &[],
         })
     }
 
+    /// Returns the names of the steps of the plan for the tests.
     fn names(plan: &Plan) -> Vec<&str> {
         plan.steps.iter().map(|step| step.name.as_str()).collect()
     }
 
+    /// Covers the case: a cargo project gets the steps of the table.
     #[test]
     fn a_cargo_project_gets_the_steps_of_the_table() {
         let dir = project(&[("Cargo.toml", "[package]\nname = \"p\"\n")]);
@@ -286,6 +311,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the plan is the same for the same directory.
     #[test]
     fn the_plan_is_the_same_for_the_same_directory() {
         let dir = project(&[("go.mod", "module example.com/p\n")]);
@@ -295,6 +321,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the first kind of the detection order wins.
     #[test]
     fn the_first_kind_of_the_detection_order_wins() {
         let dir = project(&[
@@ -306,6 +333,7 @@ mod tests {
         assert_eq!(plan_of(both.path(), &[], &[]).unwrap().project, "node");
     }
 
+    /// Covers the case: steps asked for keep the order in which steps run.
     #[test]
     fn steps_asked_for_keep_the_order_in_which_steps_run() {
         let dir = project(&[("Cargo.toml", "")]);
@@ -313,6 +341,43 @@ mod tests {
         assert_eq!(names(&plan), ["build", "test"]);
     }
 
+    /// Steps of the call follow the steps of the table in the order of the call,
+    /// and a directory without a project is planned with them alone.
+    #[test]
+    fn custom_steps_follow_the_steps_of_the_table_in_the_order_of_the_call() {
+        let dir = project(&[("Cargo.toml", "")]);
+        let custom = vec![
+            (
+                "seed".to_owned(),
+                vec!["make".to_owned(), "seed".to_owned()],
+            ),
+            (
+                "audit".to_owned(),
+                vec!["make".to_owned(), "audit".to_owned()],
+            ),
+        ];
+        let plan = build(&PlanRequest {
+            dir: dir.path(),
+            steps: &[StepName::Build],
+            commands: &BTreeMap::new(),
+            custom: &custom,
+        })
+        .unwrap();
+        assert_eq!(names(&plan), ["build", "seed", "audit"]);
+        assert_eq!(plan.steps[2].command().unwrap(), ["make", "audit"]);
+        let only = project(&[]);
+        let alone = build(&PlanRequest {
+            dir: only.path(),
+            steps: &[],
+            commands: &BTreeMap::new(),
+            custom: &custom,
+        })
+        .unwrap();
+        assert_eq!(alone.project, "custom");
+        assert_eq!(names(&alone), ["seed", "audit"]);
+    }
+
+    /// Covers the case: a command replaces the step of the table.
     #[test]
     fn a_command_replaces_the_step_of_the_table() {
         let dir = project(&[("Cargo.toml", "")]);
@@ -335,6 +400,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: commands make a plan without a project.
     #[test]
     fn commands_make_a_plan_without_a_project() {
         let dir = project(&[]);
@@ -344,6 +410,7 @@ mod tests {
         assert_eq!(plan.steps[0].parser(), Parser::Generic);
     }
 
+    /// Covers the case: a step without a rule or a command is skipped when asked for.
     #[test]
     fn a_step_without_a_rule_or_a_command_is_skipped_when_asked_for() {
         let dir = project(&[("pyproject.toml", "")]);
@@ -357,6 +424,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a node build needs its script.
     #[test]
     fn a_node_build_needs_its_script() {
         let without = project(&[("package.json", "{\"scripts\":{\"test\":\"jest\"}}")]);
@@ -370,6 +438,7 @@ mod tests {
         assert_eq!(build.parser(), Parser::Tsc);
     }
 
+    /// Covers the case: no project and no commands is refused with a fix.
     #[test]
     fn no_project_and_no_commands_is_refused_with_a_fix() {
         let dir = project(&[]);

@@ -6,7 +6,7 @@
 // Responsibility:   Engine of Danaco Nurt running inside the calling process.
 // Dependencies:     nurt_contracts, nurt_core, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine of Danaco Nurt running inside the calling process.
@@ -22,7 +22,7 @@ use std::time::Duration;
 use nurt_contracts::envelope as contract;
 use nurt_contracts::error::AbiStatus;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::HistoryQuery;
+use nurt_contracts::log::HistoryQuery;
 use nurt_contracts::kinds::SyntaxVariant;
 use nurt_core::config::ConfigSources;
 use nurt_core::events::{DeliveredEvent, EventListener};
@@ -234,14 +234,14 @@ impl Embedded {
             .map_err(language_error)
     }
 
-    /// Journal history; `query` holds the parameters of the command
+    /// Log history; `query` holds the parameters of the command
     /// `history`.
     ///
     /// # Errors
     ///
     /// Returns [`ErrorKind::InvalidArgument`] when `query` is not valid and
     /// [`ErrorKind::Language`] with `E_UNSUPPORTED` when the engine has no
-    /// journal.
+    /// log.
     pub fn history(&self, query: Option<&Value>) -> Result<Value, Error> {
         let query = match query {
             None => HistoryQuery::default(),
@@ -256,14 +256,14 @@ impl Embedded {
         value_of(&records)
     }
 
-    /// Space used by the journal on the volume holding `volume`, or on every
+    /// Space used by the log on the volume holding `volume`, or on every
     /// volume.
     ///
     /// # Errors
     ///
     /// Returns [`ErrorKind::InvalidArgument`] when `volume` is not an
     /// absolute path and [`ErrorKind::Language`] with `E_UNSUPPORTED` when
-    /// the engine has no journal.
+    /// the engine has no log.
     pub fn space(&self, volume: Option<&str>) -> Result<Value, Error> {
         let volume = volume
             .map(|volume| {
@@ -291,6 +291,7 @@ impl Embedded {
 }
 
 impl fmt::Debug for Embedded {
+    /// Writes the name of the embedded client for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Embedded").finish_non_exhaustive()
     }
@@ -306,7 +307,7 @@ impl fmt::Debug for Embedded {
 ///
 /// let embedded = Embedded::builder()
 ///     .isolated_configuration()
-///     .config(json!({"journal": {"max_ops": 50}}))
+///     .config(json!({"nurt-log": {"max_ops": 50}}))
 ///     .session("review-42")
 ///     .without_state_dir()
 ///     .open()?;
@@ -477,6 +478,7 @@ impl EmbeddedExecution {
 }
 
 impl Drop for EmbeddedExecution {
+    /// Cancels the request when it has not finished.
     fn drop(&mut self) {
         if !self.handle.is_finished() {
             self.handle.cancel();
@@ -485,6 +487,7 @@ impl Drop for EmbeddedExecution {
 }
 
 impl fmt::Debug for EmbeddedExecution {
+    /// Writes the embedded execution for debugging.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("EmbeddedExecution")
             .field("request_id", &self.handle.request_id())
@@ -498,6 +501,7 @@ struct ChannelListener {
 }
 
 impl EventListener for ChannelListener {
+    /// Forwards the delivered event to the receiver as JSON.
     fn deliver(&self, event: DeliveredEvent) {
         if let Ok(value) = serde_json::to_value(&event) {
             // The receiver is gone when the execution was dropped; the event
@@ -507,6 +511,7 @@ impl EventListener for ChannelListener {
     }
 }
 
+/// Converts the request to the envelope of the contract.
 fn envelope_of(request: &Request) -> Result<contract::Request, Error> {
     serde_json::from_value(request.to_value()).map_err(|error| {
         Error::new(
@@ -516,10 +521,12 @@ fn envelope_of(request: &Request) -> Result<contract::Request, Error> {
     })
 }
 
+/// Converts the response of the contract to the response of the client.
 fn response_of(response: &contract::Response) -> Result<Response, Error> {
     Response::from_value(value_of(response)?)
 }
 
+/// Serializes the value, reporting an error of the client on failure.
 fn value_of<T: Serialize>(value: &T) -> Result<Value, Error> {
     serde_json::to_value(value).map_err(|error| {
         Error::new(
@@ -529,10 +536,12 @@ fn value_of<T: Serialize>(value: &T) -> Result<Value, Error> {
     })
 }
 
+/// Converts the error of the language to the error of the client.
 fn language_error(error: nurt_contracts::error::Error) -> Error {
     Error::language(error.code.as_str(), error.message.clone())
 }
 
+/// Converts the error of the engine to the error of the client with the kind of its status.
 fn engine_error(error: EngineError) -> Error {
     let kind = match error.status() {
         AbiStatus::Arg => ErrorKind::InvalidArgument,
@@ -542,6 +551,7 @@ fn engine_error(error: EngineError) -> Error {
     Error::new(kind, error.message())
 }
 
+/// Converts the syntax variant of the client to the one of the contract.
 fn variant_of(variant: Variant) -> SyntaxVariant {
     match variant {
         Variant::B => SyntaxVariant::B,
@@ -550,6 +560,7 @@ fn variant_of(variant: Variant) -> SyntaxVariant {
     }
 }
 
+/// Converts the language of the client to the one of the contract.
 fn language_of(language: Language) -> contract::Language {
     match language {
         Language::Pl => contract::Language::Pl,
@@ -557,6 +568,7 @@ fn language_of(language: Language) -> contract::Language {
     }
 }
 
+/// Returns the name of the kind of the JSON value.
 fn kind_of(value: &Value) -> &'static str {
     match value {
         Value::Null => "null",
@@ -572,16 +584,19 @@ fn kind_of(value: &Value) -> &'static str {
 mod tests {
     use super::*;
 
+    /// Reports that the type is `Send` and `Sync`, which is checked at compile time.
     fn assert_send_sync<T: Send + Sync>() -> bool {
         let _witness: std::marker::PhantomData<T> = std::marker::PhantomData;
         true
     }
 
+    /// Covers the case: engine is shared between threads.
     #[test]
     fn engine_is_shared_between_threads() {
         assert!(assert_send_sync::<Embedded>());
     }
 
+    /// Covers the case: variants map to the notations of the language.
     #[test]
     fn variants_map_to_the_notations_of_the_language() {
         assert_eq!(variant_of(Variant::A), SyntaxVariant::A);
@@ -589,12 +604,14 @@ mod tests {
         assert_eq!(variant_of(Variant::C), SyntaxVariant::C);
     }
 
+    /// Covers the case: languages map to the languages of the envelope.
     #[test]
     fn languages_map_to_the_languages_of_the_envelope() {
         assert_eq!(language_of(Language::En), contract::Language::En);
         assert_eq!(language_of(Language::Pl), contract::Language::Pl);
     }
 
+    /// Covers the case: configuration that is not an object is rejected.
     #[test]
     fn configuration_that_is_not_an_object_is_rejected() {
         let error = Embedded::builder()
@@ -607,6 +624,7 @@ mod tests {
         assert!(error.message().contains("an array"));
     }
 
+    /// Covers the case: engine errors keep their status.
     #[test]
     fn engine_errors_keep_their_status() {
         let argument = engine_error(EngineError::argument("bad"));

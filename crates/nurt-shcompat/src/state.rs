@@ -6,7 +6,7 @@
 // Responsibility:   State of a shell: variables, options, parameters and special variables.
 // Dependencies:     dialect, vars
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State of a shell: variables, options, parameters and special variables.
@@ -169,6 +169,7 @@ impl Options {
         dead_code,
         reason = "kept for the platform backends and the next stages of this module"
     )]
+    /// Returns the names of the enabled shell options.
     pub(crate) fn enabled_shopts(&self) -> Vec<String> {
         self.shopts.iter().cloned().collect()
     }
@@ -336,10 +337,12 @@ impl State {
         state
     }
 
+    /// Sets the plain variable without any attribute.
     fn set_plain(&mut self, name: &str, value: &str) {
         self.vars.insert_raw(name, Variable::scalar(value, false));
     }
 
+    /// Initializes the variables of the shell.
     fn initialize_variables(&mut self) {
         let bash = self.dialect == Dialect::Bash;
         self.set_plain("IFS", DEFAULT_IFS);
@@ -569,6 +572,7 @@ impl State {
         self.random = seed | 1;
     }
 
+    /// Returns the next 64-bit pseudo-random number.
     fn next_random_wide(&mut self) -> u64 {
         let mut x = self.random;
         x ^= x << 13;
@@ -578,21 +582,25 @@ impl State {
         x.wrapping_mul(0x2545_f491_4f6c_dd1d) >> 32
     }
 
+    /// Returns the next value of the RANDOM variable.
     fn next_random(&mut self) -> u64 {
         self.next_random_wide() % RANDOM_LIMIT
     }
 }
 
+/// Returns the time since the epoch.
 fn epoch() -> std::time::Duration {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
 }
 
+/// Returns the nanoseconds of the current second.
 fn now_nanos() -> u64 {
     u64::from(epoch().subsec_nanos())
 }
 
+/// Returns whether the two paths denote the same directory.
 fn same_directory(candidate: &str, actual: &str) -> bool {
     if candidate.is_empty() || !candidate.starts_with('/') {
         return false;
@@ -623,6 +631,7 @@ fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
         .unwrap_or_default()
 }
 
+/// Returns the type of the operating system.
 fn os_type() -> &'static str {
     match std::env::consts::OS {
         "macos" => "darwin23",
@@ -632,6 +641,7 @@ fn os_type() -> &'static str {
     }
 }
 
+/// Returns the type of the machine.
 fn machine_type() -> String {
     let arch = std::env::consts::ARCH;
     match std::env::consts::OS {
@@ -641,6 +651,7 @@ fn machine_type() -> String {
     }
 }
 
+/// Returns the name of the host.
 fn host_name() -> String {
     std::fs::read_to_string("/proc/sys/kernel/hostname")
         .map(|text| text.trim().to_owned())
@@ -650,11 +661,13 @@ fn host_name() -> String {
         .unwrap_or_else(|| "localhost".to_owned())
 }
 
+/// Returns the identifier of the parent process.
 #[cfg(unix)]
 fn parent_pid() -> u32 {
     u32::try_from(nix::unistd::getppid().as_raw()).unwrap_or(0)
 }
 
+/// Returns zero as the identifier of the parent process on this platform.
 #[cfg(not(unix))]
 fn parent_pid() -> u32 {
     0
@@ -665,6 +678,7 @@ pub(crate) fn effective_uid() -> u32 {
     user_id(true)
 }
 
+/// Returns the real or the effective identifier of the user.
 #[cfg(unix)]
 fn user_id(effective: bool) -> u32 {
     if effective {
@@ -674,6 +688,7 @@ fn user_id(effective: bool) -> u32 {
     }
 }
 
+/// Returns zero as the identifier of the user on this platform.
 #[cfg(not(unix))]
 fn user_id(_effective: bool) -> u32 {
     0
@@ -684,6 +699,7 @@ mod tests {
     use super::{DEFAULT_IFS, Options, State};
     use crate::dialect::Dialect;
 
+    /// Covers the case: creates bash variables only for bash.
     #[test]
     fn creates_bash_variables_only_for_bash() {
         let bash = State::new(Dialect::Bash, "bash");
@@ -694,6 +710,7 @@ mod tests {
         assert!(sh.options.posix);
     }
 
+    /// Covers the case: defines the standard variables.
     #[test]
     fn defines_the_standard_variables() {
         let state = State::new(Dialect::Sh, "sh");
@@ -709,6 +726,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: computes dynamic variables.
     #[test]
     fn computes_dynamic_variables() {
         let mut state = State::new(Dialect::Bash, "bash");
@@ -721,6 +739,7 @@ mod tests {
         assert!((100..103).contains(&seconds));
     }
 
+    /// Covers the case: formats option flags.
     #[test]
     fn formats_option_flags() {
         let mut options = Options::new(Dialect::Bash);
@@ -731,6 +750,7 @@ mod tests {
         assert_eq!(Options::new(Dialect::Sh).flags(Dialect::Sh), "");
     }
 
+    /// Covers the case: formats errors with the script name and line.
     #[test]
     fn formats_errors_with_the_script_name_and_line() {
         let mut state = State::new(Dialect::Bash, "./run.sh");
@@ -743,6 +763,7 @@ mod tests {
         assert_eq!(state.format_error("oops"), "./run.sh: oops\n");
     }
 
+    /// Covers the case: joins star parameters with the first character of ifs.
     #[test]
     fn joins_star_parameters_with_the_first_character_of_ifs() {
         let mut state = State::new(Dialect::Sh, "sh");

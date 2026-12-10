@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the NetTCPIP, NetAdapter and DnsClient modules on the network.* and ports commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `NetTCPIP`, `NetAdapter` and `DnsClient` modules.
@@ -236,6 +236,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Implements the Get-NetAdapter cmdlet.
 fn get_net_adapter(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let patterns = list(cx, "Name");
     query_cim(
@@ -276,6 +277,7 @@ fn split_address(value: &serde_json::Value) -> Option<(String, Option<i64>)> {
     }
 }
 
+/// Implements the Get-NetIPAddress cmdlet.
 fn get_net_ip_address(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let addresses = list(cx, "IPAddress");
     let aliases = list(cx, "InterfaceAlias");
@@ -336,6 +338,7 @@ fn get_net_ip_address(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit_matching(cx, &addresses, "IPAddress", "MSFT_NetIPAddress", items)
 }
 
+/// Implements the Get-NetRoute cmdlet.
 fn get_net_route(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let destinations = list(cx, "DestinationPrefix");
     let aliases = list(cx, "InterfaceAlias");
@@ -367,6 +370,7 @@ fn destination_word(prefix: &str) -> String {
     }
 }
 
+/// Builds the program of the route command from the parameters.
 fn route_program(cx: &mut dyn CmdletContext, command: &str) -> Result<String, RuntimeError> {
     let destination = text(cx, "DestinationPrefix")
         .ok_or_else(|| invalid_parameters("-DestinationPrefix is required."))?;
@@ -383,6 +387,7 @@ fn route_program(cx: &mut dyn CmdletContext, command: &str) -> Result<String, Ru
     Ok(program.build())
 }
 
+/// Implements the New-NetRoute cmdlet.
 fn new_net_route(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let program = route_program(cx, "network.route_add")?;
     let target = text(cx, "DestinationPrefix").unwrap_or_default();
@@ -390,6 +395,7 @@ fn new_net_route(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Remove-NetRoute cmdlet.
 fn remove_net_route(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let program = route_program(cx, "network.route_remove")?;
     let target = text(cx, "DestinationPrefix").unwrap_or_default();
@@ -403,6 +409,7 @@ fn remove_net_route(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Returns whether the ports of the record match the filter.
 fn filter_ports(cx: &mut dyn CmdletContext, record: &serde_json::Value) -> bool {
     let local_ports = list(cx, "LocalPort");
     let remote_ports = list(cx, "RemotePort");
@@ -417,6 +424,7 @@ fn filter_ports(cx: &mut dyn CmdletContext, record: &serde_json::Value) -> bool 
         && matches_list(&owners, "pid")
 }
 
+/// Implements the Get-NetTCPConnection cmdlet.
 fn get_net_tcp_connection(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let state = text(cx, "State");
     let selector = if state
@@ -457,6 +465,7 @@ fn get_net_tcp_connection(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError
     emit(cx, out)
 }
 
+/// Implements the Get-NetUDPEndpoint cmdlet.
 fn get_net_udp_endpoint(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let program = Prog::new("ports")
         .word("state", "all")
@@ -477,6 +486,7 @@ fn get_net_udp_endpoint(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> 
     emit(cx, out)
 }
 
+/// Implements the Get-DnsClientServerAddress cmdlet.
 fn get_dns_client_server_address(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let patterns = list(cx, "InterfaceAlias");
     query_cim(
@@ -492,6 +502,7 @@ fn get_dns_client_server_address(cx: &mut dyn CmdletContext) -> Result<(), Runti
     )
 }
 
+/// Implements the Set-DnsClientServerAddress cmdlet.
 fn set_dns_client_server_address(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let alias = text(cx, "InterfaceAlias");
     let servers = list(cx, "ServerAddresses");
@@ -523,6 +534,7 @@ fn set_dns_client_server_address(cx: &mut dyn CmdletContext) -> Result<(), Runti
     Ok(())
 }
 
+/// Implements the Resolve-DnsName cmdlet.
 fn resolve_dns_name(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let names = list(cx, "Name");
     let kind = text(cx, "Type").map(|value| value.to_ascii_lowercase());
@@ -554,6 +566,7 @@ fn resolve_dns_name(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Implements the Test-Connection cmdlet.
 fn test_connection(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let targets = list(cx, "TargetName");
     let count = int(cx, "Count");

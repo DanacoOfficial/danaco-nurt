@@ -6,7 +6,7 @@
 # Responsibility:   Script gen_types.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Write ``src/nurt/types.py`` from the JSON schemas in ``spec/schemas``.
@@ -76,6 +76,7 @@ class Generator:
     """Emits Python definitions for the schemas in dependency order."""
 
     def __init__(self) -> None:
+        """Creates the empty generator of the types."""
         self.blocks: List[str] = []
         self.emitted: Dict[Tuple[str, str], str] = {}
         self.in_progress: Set[Tuple[str, str]] = set()
@@ -94,6 +95,7 @@ class Generator:
     def definition(
         self, file_name: str, title: str, name: str, definitions: Mapping[str, Any]
     ) -> str:
+        """Renders the definition of the schema."""
         key = (file_name, name)
         python_name = NAMES.get(key, camel(name))
         if key in self.emitted:
@@ -115,6 +117,7 @@ class Generator:
         return python_name
 
     def alias(self, name: str, expression: str, schema: Mapping[str, Any]) -> str:
+        """Renders the alias of the expression."""
         lines = [f"{name} = {expression}"]
         if len(lines[0]) > LINE_LIMIT and expression.startswith("Literal["):
             members = expression[len("Literal[") : -1].split(", ")
@@ -133,6 +136,7 @@ class Generator:
         context: str,
         definitions: Mapping[str, Any],
     ) -> str:
+        """Returns the type expression of the schema."""
         override = TYPES.get((file_name, pointer))
         if override is not None:
             return override
@@ -189,6 +193,7 @@ class Generator:
         name: str,
         definitions: Mapping[str, Any],
     ) -> None:
+        """Emits the typed dictionary of the object schema."""
         properties: Mapping[str, Any] = schema.get("properties", {})
         required = [p for p in schema.get("required", []) if p in properties]
         fields: Dict[str, str] = {}
@@ -219,6 +224,7 @@ def literal(values: Sequence[Any]) -> str:
 
 
 def typed_dict(name: str, fields: Mapping[str, str], total: bool) -> List[str]:
+    """Renders the typed dictionary with the fields."""
     lines = [f"{name} = TypedDict(", f'{INDENT}"{name}",', f"{INDENT}{{"]
     for key, value in fields.items():
         lines.append(f'{INDENT * 2}"{key}": {value},')
@@ -230,6 +236,7 @@ def typed_dict(name: str, fields: Mapping[str, str], total: bool) -> List[str]:
 
 
 def docstring(text: str, indent: str) -> str:
+    """Renders the text as the docstring."""
     text = " ".join(text.split()).replace("\\", "\\\\").replace('"""', '\\"\\"\\"')
     width = LINE_LIMIT - len(indent) - 6
     wrapped = textwrap.wrap(text, width=width) or [""]
@@ -291,6 +298,7 @@ def strip_footer(text: str) -> Tuple[str, str]:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Generates the types of the schemas of the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--spec", type=Path, default=DEFAULT_SPEC, help="directory of the JSON schemas")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="module to write")

@@ -6,7 +6,7 @@
 // Responsibility:   Limits and defaults of schedules (`schedule.*` configuration keys).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Limits and defaults of schedules (`schedule.*` configuration keys).
@@ -71,6 +71,7 @@ pub struct ScheduleSettings {
 }
 
 impl Default for ScheduleSettings {
+    /// Returns the default settings.
     fn default() -> Self {
         Self {
             min_interval: Duration::from_secs(MIN_INTERVAL_SECS),

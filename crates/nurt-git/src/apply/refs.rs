@@ -6,7 +6,7 @@
 // Responsibility:   Loose reference files and reference logs written by a plan.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loose reference files and reference logs written by a plan.
@@ -23,6 +23,7 @@ use crate::refs_tx::LogAllRefUpdates;
 /// repository directory.
 const PER_WORKTREE_PREFIXES: [&str; 3] = ["refs/bisect/", "refs/worktree/", "refs/rewritten/"];
 
+/// Returns whether the reference name is stored separately for each working tree.
 fn is_per_worktree(name: &str) -> bool {
     !name.starts_with("refs/")
         || PER_WORKTREE_PREFIXES
@@ -30,6 +31,7 @@ fn is_per_worktree(name: &str) -> bool {
             .any(|prefix| name.starts_with(prefix))
 }
 
+/// Returns the directory that holds the reference with the given name.
 fn base_dir<'a>(repo: &'a gix::Repository, name: &str) -> &'a Path {
     if is_per_worktree(name) {
         repo.git_dir()
@@ -38,6 +40,7 @@ fn base_dir<'a>(repo: &'a gix::Repository, name: &str) -> &'a Path {
     }
 }
 
+/// Returns the name when it is a valid full reference name.
 fn checked_name(name: &str) -> Result<&str> {
     if gix::refs::FullName::try_from(name).is_ok() {
         Ok(name)
@@ -71,6 +74,7 @@ pub fn log_path(repo: &gix::Repository, name: &str) -> Result<PathBuf> {
     Ok(base_dir(repo, name).join("logs").join(native_name(name)))
 }
 
+/// Converts the reference name into a native path.
 fn native_name(name: &str) -> PathBuf {
     name.split('/').collect()
 }

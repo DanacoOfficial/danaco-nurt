@@ -6,7 +6,7 @@
 // Responsibility:   A bare word in a place of type text.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -57,6 +57,21 @@ fn a_bare_word_in_a_changing_program_is_offered_not_run() {
         error.candidates[0].program.ends_with("\"hello\""),
         "{}",
         error.candidates[0].program
+    );
+}
+
+#[test]
+fn an_integer_in_a_place_of_text_is_offered_as_a_text() {
+    let error = corrected("write \"/home/user/a.txt\" 42").unwrap_err();
+    let offered: Vec<&str> = error
+        .fix
+        .iter()
+        .map(String::as_str)
+        .chain(error.candidates.iter().map(|c| c.program.as_str()))
+        .collect();
+    assert!(
+        offered.iter().any(|program| program.ends_with("\"42\"")),
+        "{error:?}"
     );
 }
 

@@ -6,7 +6,7 @@
 // Responsibility:   Repository with three commits on `main`, a branch `topic` one commit behind, a branch `gone` and an annotated tag `v1` on the first commit.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;
@@ -17,7 +17,7 @@ use nurt_contracts::error::ErrorCode;
 use nurt_contracts::record::GitRefStatus;
 
 use super::*;
-use crate::testutil::{Fixture, RecordingJournal, RepoBuilder, TreeEntry, snapshot, test_ctx};
+use crate::testutil::{Fixture, RecordingLog, RepoBuilder, TreeEntry, snapshot, test_ctx};
 
 /// Repository with three commits on `main`, a branch `topic` one commit
 /// behind, a branch `gone` and an annotated tag `v1` on the first commit.
@@ -55,13 +55,13 @@ fn id_of(fixture: &Fixture, name: &str) -> Option<ObjectId> {
         .and_then(|reference| reference.target().try_id().map(ToOwned::to_owned))
 }
 
-fn run(fixture: &Fixture, request: &FetchRequest) -> (RecordingJournal, FetchPlan) {
+fn run(fixture: &Fixture, request: &FetchRequest) -> (RecordingLog, FetchPlan) {
     let repo = open(fixture);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let plan = fetch(&repo, request, &mut *tx).expect("fetch succeeds");
     tx.commit().expect("transaction commits");
-    (journal, plan)
+    (log, plan)
 }
 
 fn set_ref(fixture: &Fixture, name: &str, id: Option<ObjectId>) {
@@ -138,9 +138,9 @@ fn undo_restores_references_reflogs_and_fetch_head() {
     let up = upstream();
     let down = downstream(&up);
     let before = state(down.path());
-    let (journal, _) = run(&down, &FetchRequest::new("origin"));
+    let (log, _) = run(&down, &FetchRequest::new("origin"));
     assert_ne!(state(down.path()), before);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(state(down.path()), before);
 }
 
@@ -157,7 +157,7 @@ fn updates_are_fast_forward_forced_and_pruned() {
     let mut request = FetchRequest::new("origin");
     request.prune = Some(true);
     let before = state(down.path());
-    let (journal, plan) = run(&down, &request);
+    let (log, plan) = run(&down, &request);
     assert_eq!(
         status_of(&plan, "refs/remotes/origin/topic"),
         Some(GitRefStatus::Updated)
@@ -172,19 +172,19 @@ fn updates_are_fast_forward_forced_and_pruned() {
     );
     assert_eq!(id_of(&down, "refs/remotes/origin/gone"), None);
     assert_eq!(id_of(&down, "refs/remotes/origin/main"), topic);
-    let log =
+    let reflog =
         std::fs::read_to_string(down.git_dir().join("logs/refs/remotes/origin/main")).unwrap();
     assert!(
-        log.ends_with("\tfetch --prune origin: forced-update\n"),
-        "{log}"
+        reflog.ends_with("\tfetch --prune origin: forced-update\n"),
+        "{reflog}"
     );
-    let log =
+    let reflog =
         std::fs::read_to_string(down.git_dir().join("logs/refs/remotes/origin/topic")).unwrap();
     assert!(
-        log.ends_with("\tfetch --prune origin: fast-forward\n"),
-        "{log}"
+        reflog.ends_with("\tfetch --prune origin: fast-forward\n"),
+        "{reflog}"
     );
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(state(down.path()), before);
 }
 
@@ -292,8 +292,8 @@ fn address_fetches_head_into_fetch_head() {
 fn unknown_remote_is_rejected() {
     let up = upstream();
     let down = downstream(&up);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let error = fetch(&open(&down), &FetchRequest::new("nowhere"), &mut *tx).unwrap_err();
     assert_eq!(error.code, ErrorCode::GitRef);
     assert_eq!(error.problem.as_deref(), Some("unknown_remote"));
@@ -303,8 +303,8 @@ fn unknown_remote_is_rejected() {
 fn missing_exact_refspec_is_rejected() {
     let up = upstream();
     let down = downstream(&up);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let mut request = FetchRequest::new("origin");
     request.refspecs = vec!["refs/heads/missing".to_owned()];
     let error = fetch(&open(&down), &request, &mut *tx).unwrap_err();
@@ -319,8 +319,8 @@ fn checked_out_branch_is_never_updated() {
         .commit("local")
         .config("remote.origin.url", &up.path().to_string_lossy())
         .build();
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let mut request = FetchRequest::new("origin");
     request.refspecs = vec!["+refs/heads/main:refs/heads/main".to_owned()];
     let error = fetch(&open(&down), &request, &mut *tx).unwrap_err();
@@ -333,11 +333,11 @@ fn depth_writes_the_shallow_file_and_undo_removes_it() {
     let down = downstream(&up);
     let mut request = FetchRequest::new("origin");
     request.depth = Some(1);
-    let (journal, plan) = run(&down, &request);
+    let (log, plan) = run(&down, &request);
     let shallow = std::fs::read_to_string(down.git_dir().join(SHALLOW)).unwrap();
     assert!(shallow.contains(&id_of(&up, "refs/heads/main").unwrap().to_string()));
     assert!(plan.shallow.is_some());
-    journal.undo_last();
+    log.undo_last();
     assert!(!down.git_dir().join(SHALLOW).exists());
 }
 
@@ -345,8 +345,8 @@ fn depth_writes_the_shallow_file_and_undo_removes_it() {
 fn zero_depth_is_invalid() {
     let up = upstream();
     let down = downstream(&up);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let mut request = FetchRequest::new("origin");
     request.depth = Some(0);
     let error = fetch(&open(&down), &request, &mut *tx).unwrap_err();
@@ -358,12 +358,12 @@ fn plan_writes_only_the_object_store() {
     let up = upstream();
     let down = downstream(&up);
     let repo = open(&down);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let plan = plan_fetch(&repo, &FetchRequest::new("origin"), &mut *tx).unwrap();
     tx.commit().unwrap();
-    assert!(journal.last_targets().is_empty());
-    assert!(!journal.exempt().is_empty());
+    assert!(log.last_targets().is_empty());
+    assert!(!log.exempt().is_empty());
     assert_eq!(id_of(&down, "refs/remotes/origin/main"), None);
     let committer = crate::checkpoint::support::committer(repo.gix(), repo.ctx());
     let plans = plan.ref_plans(repo.gix(), &committer).unwrap();

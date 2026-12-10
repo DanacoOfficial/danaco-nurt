@@ -6,7 +6,7 @@
 // Responsibility:   Errors of engine calls.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of engine calls.
@@ -108,9 +108,9 @@ impl EngineError {
         }
     }
 
-    /// The journal of the process cannot be assembled.
+    /// The log of the process cannot be assembled.
     #[must_use]
-    pub fn journal(error: &Error) -> Self {
+    pub fn log(error: &Error) -> Self {
         Self {
             status: AbiStatus::Internal,
             code: error.code,
@@ -157,12 +157,14 @@ impl EngineError {
 }
 
 impl fmt::Display for EngineError {
+    /// Writes the message of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.message)
     }
 }
 
 impl std::error::Error for EngineError {
+    /// Returns the configuration error that caused this error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.config
             .as_ref()
@@ -229,23 +231,25 @@ mod tests {
 
     use super::*;
 
+    /// Checks that config error keeps key level and origin.
     #[test]
     fn config_error_keeps_key_level_and_origin() {
         let error = EngineError::config(ConfigError {
-            key: Some("journal.max_ops".to_owned()),
+            key: Some("nurt-log.max_ops".to_owned()),
             level: Some(ConfigLevel::User),
             origin: Some("/home/user/.config/nurt/nurt.toml".to_owned()),
             message: "step limit 0 is out of range".to_owned(),
         });
         assert_eq!(error.status(), AbiStatus::Arg);
-        assert!(error.message().contains("journal.max_ops"));
+        assert!(error.message().contains("nurt-log.max_ops"));
         let language = error.to_error();
         assert_eq!(language.code, ErrorCode::Config);
-        assert_eq!(language.details["key"], json!("journal.max_ops"));
+        assert_eq!(language.details["key"], json!("nurt-log.max_ops"));
         assert_eq!(language.details["level"], json!("user"));
         assert!(std::error::Error::source(&error).is_some());
     }
 
+    /// Covers the case: io error names the path.
     #[test]
     fn io_error_names_the_path() {
         let error = EngineError::io(
@@ -259,12 +263,14 @@ mod tests {
         assert!(error.config_error().is_none());
     }
 
+    /// Covers the case: relative path is path relative.
     #[test]
     fn relative_path_is_path_relative() {
         let error = EngineError::relative_path("state directory", Path::new("state"));
         assert_eq!(error.to_error().code, ErrorCode::PathRelative);
     }
 
+    /// Covers the case: conflicting inputs offer the program as fix.
     #[test]
     fn conflicting_inputs_offer_the_program_as_fix() {
         let mut request = Request::program("find \"/srv/app\"");
@@ -278,6 +284,7 @@ mod tests {
         assert_eq!(error.details["fields"], json!(["program", "cursor"]));
     }
 
+    /// Covers the case: relative option is path relative.
     #[test]
     fn relative_option_is_path_relative() {
         let request = Request::program("find").with_options(RequestOptions {
@@ -293,6 +300,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Covers the case: unexpanded variable in save to names a path in the temp directory.
     #[test]
     fn unexpanded_variable_in_save_to_names_a_path_in_the_temp_directory() {
         let request = Request::program("find").with_options(RequestOptions {
@@ -311,6 +319,7 @@ mod tests {
         assert_eq!(error.fix, vec![expected]);
     }
 
+    /// Covers the case: registry failure is internal and keeps the code.
     #[test]
     fn registry_failure_is_internal_and_keeps_the_code() {
         let error = EngineError::registry(&Error::new(ErrorCode::Catalog, "duplicate command"));
@@ -319,6 +328,7 @@ mod tests {
         assert!(error.message().ends_with("duplicate command"));
     }
 
+    /// Covers the case: unavailable component is unsupported.
     #[test]
     fn unavailable_component_is_unsupported() {
         assert_eq!(unavailable("planner").code, ErrorCode::Unsupported);

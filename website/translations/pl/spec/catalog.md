@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Command catalog `nurt-catalog/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Katalog poleceń `nurt-catalog/1` {#command-catalog-nurt-catalog1}
@@ -421,7 +421,7 @@ total = 148
 [[file]]
 name = "core"
 file = "core.toml"
-summary = "Core commands for files, text, records, programs, the journal and help."
+summary = "Core commands for files, text, records, programs, the log and help."
 commands = 33
 ```
 

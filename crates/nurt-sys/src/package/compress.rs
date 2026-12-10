@@ -6,7 +6,7 @@
 // Responsibility:   Transparent decompression of repository indexes.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transparent decompression of repository indexes.
@@ -61,28 +61,33 @@ pub(crate) fn decode<R: BufRead + Send + 'static>(
 pub(crate) mod testing {
     use std::io::Write;
 
+    /// Compresses the data with gzip.
     pub(crate) fn gzip(data: &[u8]) -> Vec<u8> {
         let mut encoder = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
         encoder.write_all(data).expect("gzip write");
         encoder.finish().expect("gzip finish")
     }
 
+    /// Compresses the data with Zstandard.
     pub(crate) fn zstd(data: &[u8]) -> Vec<u8> {
         zstd::encode_all(data, 1).expect("zstd encode")
     }
 
+    /// Compresses the data with xz.
     pub(crate) fn xz(data: &[u8]) -> Vec<u8> {
         let mut encoder = liblzma::write::XzEncoder::new(Vec::new(), 1);
         encoder.write_all(data).expect("xz write");
         encoder.finish().expect("xz finish")
     }
 
+    /// Compresses the data with bzip2.
     pub(crate) fn bzip2(data: &[u8]) -> Vec<u8> {
         let mut encoder = bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::fast());
         encoder.write_all(data).expect("bzip2 write");
         encoder.finish().expect("bzip2 finish")
     }
 
+    /// Compresses the data with LZ4.
     pub(crate) fn lz4(data: &[u8]) -> Vec<u8> {
         let mut encoder = lz4_flex::frame::FrameEncoder::new(Vec::new());
         encoder.write_all(data).expect("lz4 write");
@@ -95,6 +100,7 @@ mod tests {
     use super::*;
     use std::io::Cursor;
 
+    /// Decodes the bytes and returns the text.
     fn read_all(bytes: Vec<u8>) -> String {
         let mut text = String::new();
         decode(Cursor::new(bytes))
@@ -104,6 +110,7 @@ mod tests {
         text
     }
 
+    /// Covers the case: decodes every supported signature.
     #[test]
     fn decodes_every_supported_signature() {
         let data = b"Package: tool\n";

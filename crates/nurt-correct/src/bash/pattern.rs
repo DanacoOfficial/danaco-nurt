@@ -6,7 +6,7 @@
 // Responsibility:   Search patterns of `grep` and `sed`, and the translation of `grep`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Search patterns of `grep` and `sed`, and the translation of `grep`.
@@ -58,6 +58,7 @@ const EXTENDED_ONLY: &[char] = &['(', ')', '{', '}', '|', '+', '?'];
 /// Characters special in both dialects.
 const SHARED_SPECIAL: &[char] = &['.', '[', '*', '^', '$'];
 
+/// Returns the readings of the pattern in the dialect.
 pub(crate) fn readings(pattern: &str, dialect: Dialect) -> Result<Readings, String> {
     let regex = |v: String| Expr::Regex {
         v,
@@ -81,6 +82,7 @@ pub(crate) fn readings(pattern: &str, dialect: Dialect) -> Result<Readings, Stri
     }
 }
 
+/// Builds the readings of a pattern with one certain reading.
 fn certain(expr: Expr, why: &'static str) -> Readings {
     Readings {
         items: vec![Reading { expr, why }],
@@ -88,6 +90,7 @@ fn certain(expr: Expr, why: &'static str) -> Readings {
     }
 }
 
+/// Returns the readings of a basic pattern.
 fn basic(pattern: &str) -> Result<Readings, String> {
     let (shared, extended_only) = scan(pattern);
     let converted = basic_to_extended(pattern);
@@ -153,6 +156,7 @@ fn scan(pattern: &str) -> (bool, bool) {
     (shared, extended_only)
 }
 
+/// Validates the pattern as a regular expression.
 fn validate(pattern: &str) -> Result<(), String> {
     regex::Regex::new(pattern)
         .map(|_| ())
@@ -207,6 +211,7 @@ pub(crate) fn basic_to_extended(pattern: &str) -> String {
     out
 }
 
+/// Reports whether the index is at the end of the characters.
 fn at_end(chars: &[char], index: usize) -> bool {
     match chars.get(index) {
         None => true,
@@ -360,6 +365,7 @@ pub(crate) fn grep(
     Ok(Variants(pieces))
 }
 
+/// Returns the pattern word of the command.
 fn pattern_word(
     session: &Session<'_>,
     entry: &CommandEntry,
@@ -390,6 +396,7 @@ fn pattern_word(
     }
 }
 
+/// Returns the dialect of the options.
 fn dialect(entry: &CommandEntry, parsed: &Parsed) -> Dialect {
     if parsed.has(entry, "F") {
         Dialect::Fixed
@@ -402,6 +409,7 @@ fn dialect(entry: &CommandEntry, parsed: &Parsed) -> Dialect {
     }
 }
 
+/// Sets the span of the expression.
 pub(crate) fn set_span(expr: &mut Expr, value: nurt_contracts::ast::Span) {
     if let Expr::Text { span, .. } | Expr::Regex { span, .. } = expr {
         *span = Some(value);
@@ -412,6 +420,7 @@ pub(crate) fn set_span(expr: &mut Expr, value: nurt_contracts::ast::Span) {
 mod tests {
     use super::*;
 
+    /// Returns the texts of the readings.
     fn texts(readings: &Readings) -> Vec<String> {
         readings
             .items
@@ -424,6 +433,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: basic expressions translate to extended.
     #[test]
     fn basic_expressions_translate_to_extended() {
         assert_eq!(basic_to_extended(r"\(a\|b\)\{2\}"), "(a|b){2}");
@@ -440,6 +450,7 @@ mod tests {
         assert_eq!(basic_to_extended(r"a$\.b"), r"a\$\.b");
     }
 
+    /// Covers the case: plain text is certain.
     #[test]
     fn plain_text_is_certain() {
         let found = readings("oldName", Dialect::Basic).unwrap();
@@ -447,6 +458,7 @@ mod tests {
         assert_eq!(texts(&found), vec!["regex oldName"]);
     }
 
+    /// Covers the case: literal parenthesis is probable with literal reading first.
     #[test]
     fn literal_parenthesis_is_probable_with_literal_reading_first() {
         let found = readings("oldName(", Dialect::Basic).unwrap();
@@ -454,12 +466,14 @@ mod tests {
         assert_eq!(texts(&found), vec!["text oldName(", r"regex oldName\("]);
     }
 
+    /// Covers the case: valid extended reading is offered.
     #[test]
     fn valid_extended_reading_is_offered() {
         let found = readings("a|b", Dialect::Basic).unwrap();
         assert_eq!(texts(&found), vec!["text a|b", r"regex a\|b", "regex a|b"]);
     }
 
+    /// Covers the case: shared specials only are certain.
     #[test]
     fn shared_specials_only_are_certain() {
         let found = readings("^foo.*bar$", Dialect::Basic).unwrap();
@@ -467,6 +481,7 @@ mod tests {
         assert_eq!(texts(&found), vec!["regex ^foo.*bar$"]);
     }
 
+    /// Covers the case: mixed specials have no literal reading.
     #[test]
     fn mixed_specials_have_no_literal_reading() {
         let found = readings("a.(b", Dialect::Basic).unwrap();
@@ -474,6 +489,7 @@ mod tests {
         assert!(found.probable);
     }
 
+    /// Covers the case: other dialects.
     #[test]
     fn other_dialects() {
         assert_eq!(
@@ -492,6 +508,7 @@ mod tests {
         assert!(readings(r"\(a\)\1", Dialect::Basic).is_err());
     }
 
+    /// Covers the case: multibyte and empty patterns.
     #[test]
     fn multibyte_and_empty_patterns() {
         assert_eq!(basic_to_extended(""), "");
@@ -503,6 +520,7 @@ mod tests {
         assert!(readings("[a", Dialect::Basic).is_err());
     }
 
+    /// Covers the case: scan tells the dialects apart.
     #[test]
     fn scan_tells_the_dialects_apart() {
         assert_eq!(scan("abc"), (false, false));
@@ -512,6 +530,7 @@ mod tests {
         assert_eq!(scan("a\\"), (true, false));
     }
 
+    /// Covers the case: spans are set on text and regex only.
     #[test]
     fn spans_are_set_on_text_and_regex_only() {
         let span = nurt_contracts::ast::Span {
@@ -531,6 +550,7 @@ mod tests {
         assert_eq!(int, Expr::Int { v: 1, span: None });
     }
 
+    /// Covers the case: regex form escapes text.
     #[test]
     fn regex_form_escapes_text() {
         let text = Expr::Text {

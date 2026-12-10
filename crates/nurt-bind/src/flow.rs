@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the control constructs: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the control constructs: conditions, loops, `steps`, functions
@@ -69,6 +69,7 @@ struct LoopOptions {
     until: Option<BoundExpr>,
 }
 
+/// Returns the span of the statement.
 fn statement_span(statement: &Statement) -> Option<Span> {
     match statement {
         Statement::Pipeline(pipeline) => pipeline.span,
@@ -502,6 +503,7 @@ impl Binder<'_> {
         Some(self.script_block(statements, head))
     }
 
+    /// Binds the statements of a script block.
     fn script_block(
         &mut self,
         statements: &[Statement],
@@ -719,6 +721,7 @@ impl Binder<'_> {
         })
     }
 
+    /// Reports whether the pipeline changes state.
     fn pipeline_changes(&self, pipeline: &nurt_contracts::bound::BoundPipeline) -> bool {
         let called = match &pipeline.head {
             nurt_contracts::bound::BoundHead::Call(call) => self
@@ -1004,12 +1007,14 @@ impl Binder<'_> {
         }
     }
 
+    /// Injects the working directory and the environment into the block.
     fn inject_block(&self, body: &mut [Statement], cwd: Option<&Expr>, env: Option<&Expr>) {
         for statement in body {
             self.inject_context(statement, cwd, env);
         }
     }
 
+    /// Injects the working directory and the environment into the pipeline.
     fn inject_pipeline(&self, pipeline: &mut Pipeline, cwd: Option<&Expr>, env: Option<&Expr>) {
         if let Head::Stage(stage) = &mut pipeline.head {
             self.inject_stage(stage, cwd, env);
@@ -1183,6 +1188,7 @@ impl Binder<'_> {
         Some(self.bind_call(&function, stage))
     }
 
+    /// Binds a call of the function.
     fn bind_call(&mut self, function: &Function, stage: &Stage) -> Result<BoundCall, BindError> {
         let params = &function.params;
         let mut slots: Vec<Option<BoundExpr>> = vec![None; params.len()];
@@ -1329,6 +1335,7 @@ impl Binder<'_> {
         })
     }
 
+    /// Binds a pipeline that produces a value.
     fn value_pipeline_of(
         &mut self,
         pipeline: &Pipeline,
@@ -1408,6 +1415,7 @@ trait HeadPhase {
 }
 
 impl HeadPhase for nurt_contracts::bound::BoundPipeline {
+    /// Returns the phase of the head of the pipeline.
     fn head_phase(&self) -> Option<Phase> {
         match &self.head {
             nurt_contracts::bound::BoundHead::Stage(stage) => Some(stage.phase),
@@ -1416,6 +1424,7 @@ impl HeadPhase for nurt_contracts::bound::BoundPipeline {
     }
 }
 
+/// Returns the names of the scalar types.
 fn type_names() -> Vec<String> {
     ScalarType::ALL
         .iter()
@@ -1490,6 +1499,7 @@ fn argument_slots<'e>(
     Ok(slots)
 }
 
+/// Creates the error of an unknown parameter.
 fn unknown_parameter(function: &Function, name: &str, span: Option<Span>) -> BindError {
     let index = NameIndex::new(
         function
@@ -1506,12 +1516,14 @@ fn unknown_parameter(function: &Function, name: &str, span: Option<Span>) -> Bin
     .expected(&expected(name, &index, NameKind::Param, EXPECTED_LIMIT))
 }
 
+/// Creates the error of an option that has the wrong form.
 fn option_error(name: &str, wanted: &str, option: &Arg) -> BindError {
     BindError::new(ErrorCode::Type, format!("the option `{name}` is {wanted}"))
         .at(option.span)
         .expected(&[wanted.to_owned()])
 }
 
+/// Reads the integer option.
 fn integer_option(expr: &Expr, name: &str) -> Result<i64, BindError> {
     match expr {
         Expr::Int { v, .. } => Ok(*v),
@@ -1605,6 +1617,7 @@ pub(crate) fn rewrite_pipeline(pipeline: &mut Pipeline, vars: &[String]) {
     }
 }
 
+/// Rewrites the references of the stage to the variables.
 fn rewrite_stage(stage: &mut Stage, vars: &[String]) {
     for arg in &mut stage.args {
         rewrite_expr(&mut arg.value, vars);

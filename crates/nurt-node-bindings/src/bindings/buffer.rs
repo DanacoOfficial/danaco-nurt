@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('buffer') binding: encodings, comparison, search, fill and copy of Buffer bytes.
 // Dependencies:     nurt_js, crate::environment, crate::errors, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `buffer` binding.
@@ -166,6 +166,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Builds the error of an index out of range.
 fn index_out_of_range() -> Thrown {
     errors::node_error(
         ErrorKind::RangeError,
@@ -174,6 +175,7 @@ fn index_out_of_range() -> Thrown {
     )
 }
 
+/// Builds the error of an access out of the bounds of the buffer.
 fn buffer_out_of_bounds(name: &str) -> Thrown {
     errors::node_error(
         ErrorKind::RangeError,
@@ -182,6 +184,7 @@ fn buffer_out_of_bounds(name: &str) -> Thrown {
     )
 }
 
+/// Builds the error of a value that is not a view of a buffer.
 fn not_a_view(scope: &mut dyn Scope, name: &str, value: Value) -> Thrown {
     errors::invalid_arg_type(scope, name, &["Buffer", "TypedArray", "DataView"], value)
 }
@@ -325,6 +328,7 @@ pub(crate) fn decode_bytes(
     }
 }
 
+/// Sets the prototype of buffers.
 fn set_buffer_prototype(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let prototype = call.arg(scope, 0);
     let kept = scope.persist(prototype, 1)?;
@@ -332,12 +336,14 @@ fn set_buffer_prototype(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<
     Ok(scope.undefined())
 }
 
+/// Returns the length of the string in UTF-8 bytes.
 fn byte_length_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let units = units_of(scope, value)?;
     Ok(scope.number(utf8_length(&units) as f64))
 }
 
+/// Returns the length in characters of the UTF-8 bytes.
 fn string_length_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let value = call.arg(scope, 0);
     let bytes = bytes_of(scope, value, "input")?;
@@ -345,6 +351,7 @@ fn string_length_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Va
     Ok(scope.number(count as f64))
 }
 
+/// Converts the ordering to a number.
 fn ordering_number(scope: &mut dyn Scope, ordering: std::cmp::Ordering) -> Value {
     scope.number(match ordering {
         std::cmp::Ordering::Less => -1.0,
@@ -353,6 +360,7 @@ fn ordering_number(scope: &mut dyn Scope, ordering: std::cmp::Ordering) -> Value
     })
 }
 
+/// Compares two buffers.
 fn compare(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let first = call.arg(scope, 0);
     let second = call.arg(scope, 1);
@@ -361,6 +369,7 @@ fn compare(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(ordering_number(scope, first.cmp(&second)))
 }
 
+/// Compares ranges of two buffers.
 fn compare_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let target = call.arg(scope, 1);
@@ -413,6 +422,7 @@ fn compare_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value>
     Ok(ordering_number(scope, source_part.cmp(target_part)))
 }
 
+/// Copies bytes between buffers.
 fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let target = call.arg(scope, 1);
@@ -446,6 +456,7 @@ fn copy(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.number(copied as f64))
 }
 
+/// Copies bytes from an array buffer.
 fn copy_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let destination = call.arg(scope, 0);
     let destination_offset =
@@ -473,6 +484,7 @@ fn copy_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Fills the buffer with a value.
 fn fill(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let value = call.arg(scope, 1);
@@ -611,6 +623,7 @@ fn search(haystack: &[u8], needle: &[u8], offset: i64, forward: bool, step: usiz
     }
 }
 
+/// Returns the bytes in which the search runs.
 fn haystack(scope: &mut dyn Scope, call: &CallInfo<'_>, end_index: usize) -> JsResult<Vec<u8>> {
     let buffer = call.arg(scope, 0);
     let mut bytes = bytes_of(scope, buffer, "buffer")?;
@@ -625,6 +638,7 @@ fn haystack(scope: &mut dyn Scope, call: &CallInfo<'_>, end_index: usize) -> JsR
     Ok(bytes)
 }
 
+/// Returns the index of a buffer in the buffer.
 fn index_of_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let bytes = haystack(scope, call, 5)?;
     let needle = call.arg(scope, 1);
@@ -641,6 +655,7 @@ fn index_of_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.number(search(&bytes, &needle, offset, forward, step) as f64))
 }
 
+/// Returns the index of a string in the buffer.
 fn index_of_string(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let bytes = haystack(scope, call, 5)?;
     let needle = call.arg(scope, 1);
@@ -658,6 +673,7 @@ fn index_of_string(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.number(search(&bytes, &needle, offset, forward, step) as f64))
 }
 
+/// Returns the index of a number in the buffer.
 fn index_of_number(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let bytes = haystack(scope, call, 4)?;
     let number = call.arg(scope, 1);
@@ -670,6 +686,7 @@ fn index_of_number(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     Ok(scope.number(search(&bytes, &[needle], offset, forward, 1) as f64))
 }
 
+/// Swaps the bytes of the elements of the size.
 fn swap(scope: &mut dyn Scope, call: &CallInfo<'_>, size: usize) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let found = edit_bytes(scope, buffer, &mut |bytes: &mut [u8]| {
@@ -683,6 +700,7 @@ fn swap(scope: &mut dyn Scope, call: &CallInfo<'_>, size: usize) -> JsResult<Val
     Ok(scope.undefined())
 }
 
+/// Applies the mask to the bytes.
 fn mask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let output = call.arg(scope, 1);
@@ -709,12 +727,14 @@ fn mask(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(wrote))
 }
 
+/// Reports whether the bytes are ASCII.
 fn is_ascii(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let bytes = bytes_of(scope, input, "input")?;
     Ok(scope.boolean(bytes.is_ascii()))
 }
 
+/// Reports whether the bytes are valid UTF-8.
 fn is_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     if let Some(info) = scope.view_info(input)
@@ -728,6 +748,7 @@ fn is_utf8(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(std::str::from_utf8(&bytes).is_ok()))
 }
 
+/// Reports whether the bytes are Latin-1.
 fn is_latin1(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units_of(scope, input)?;
@@ -795,6 +816,7 @@ pub(crate) fn forgiving_base64(units: &[u16]) -> Result<Vec<u8>, i32> {
     Ok(out)
 }
 
+/// Decodes the base64 text.
 fn atob(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units_of(scope, input)?;
@@ -804,6 +826,7 @@ fn atob(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Encodes the text as base64.
 fn btoa(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let units = units_of(scope, input)?;
@@ -817,6 +840,7 @@ fn btoa(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.string(&codec::base64_encode(&bytes, false))
 }
 
+/// Creates an array buffer that is not initialized.
 fn create_unsafe_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let size = integer_arg(scope, call, 0, 0)?;
     if size < 0 || size as f64 > MAX_LENGTH {
@@ -829,6 +853,7 @@ fn create_unsafe_array_buffer(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
     scope.new_array_buffer(num_traits::AsPrimitive::<usize>::as_(size))
 }
 
+/// Returns the aligned offset of the array buffer.
 fn array_buffer_aligned_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let alignment = num_traits::AsPrimitive::<usize>::as_(integer_arg(scope, call, 1, 1)?.max(1));
@@ -837,6 +862,7 @@ fn array_buffer_aligned_offset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> Js
     Ok(scope.number(offset as f64))
 }
 
+/// Returns the text of a slice of the buffer in the encoding.
 fn slice(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let bytes = bytes_of(scope, buffer, "buffer")?;
@@ -873,6 +899,7 @@ fn utf8_prefix(units: &[u16], room: usize) -> Vec<u8> {
     out
 }
 
+/// Writes the text to the buffer in the encoding.
 fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> JsResult<Value> {
     let buffer = call.arg(scope, 0);
     let Some(length) = length_of(scope, buffer) else {
@@ -927,6 +954,7 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, encoding: EncodingId) -> Js
 mod tests {
     use super::*;
 
+    /// Covers the case: search offsets follow node.
     #[test]
     fn search_offsets_follow_node() {
         assert_eq!(search_offset(10, -3, 1, true), Some(7));
@@ -937,6 +965,7 @@ mod tests {
         assert_eq!(search_offset(10, 12, 1, true), None);
     }
 
+    /// Covers the case: searches go both ways.
     #[test]
     fn searches_go_both_ways() {
         let text = b"abcabc";
@@ -953,6 +982,7 @@ mod tests {
         assert_eq!(search(&[0, b'a', b'a', 0], &[b'a', 0], 0, true, 2), 2);
     }
 
+    /// Covers the case: utf8 lengths and prefixes keep characters whole.
     #[test]
     fn utf8_lengths_and_prefixes_keep_characters_whole() {
         let units: Vec<u16> = "aé€\u{1F600}".encode_utf16().collect();
@@ -962,6 +992,7 @@ mod tests {
         assert_eq!(utf8_of_units(&[0xd800]), "\u{fffd}".as_bytes());
     }
 
+    /// Covers the case: forgiving base64 reports the codes of node.
     #[test]
     fn forgiving_base64_reports_the_codes_of_node() {
         let units = |text: &str| text.encode_utf16().collect::<Vec<u16>>();
@@ -971,6 +1002,7 @@ mod tests {
         assert_eq!(forgiving_base64(&units("a*==")), Err(-2));
     }
 
+    /// Covers the case: hex stops at the first invalid pair.
     #[test]
     fn hex_stops_at_the_first_invalid_pair() {
         assert_eq!(hex_decode_prefix("41zz42"), b"A");

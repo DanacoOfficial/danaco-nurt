@@ -6,7 +6,7 @@
 // Responsibility:   Selectors of `read`: line ranges, the last lines, the lines around the matches of a pattern, Markdown sections, code symbols, document keys and notebook cells.
 // Dependencies:     nurt_contracts, nurt_notebook, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selectors of `read`: line ranges, the last lines, the lines around the
@@ -171,6 +171,7 @@ impl Selector {
     }
 }
 
+/// Builds the selector from the given arguments.
 fn from_given(command: &str, given: &[(&str, Parse, &Value)]) -> Result<Selector> {
     match given {
         [] => Ok(Selector::Whole),
@@ -184,6 +185,7 @@ fn from_given(command: &str, given: &[(&str, Parse, &Value)]) -> Result<Selector
     }
 }
 
+/// Parses the lines selector.
 fn parse_lines(_command: &str, _name: &str, value: &Value) -> Result<Selector> {
     let ranges = match value {
         Value::List(items) if items.is_empty() => {
@@ -228,6 +230,7 @@ fn line_range(value: &Value) -> Result<Range> {
     Ok(range)
 }
 
+/// Parses the range from the text.
 fn parse_range_text(text: &str) -> Result<Range> {
     let written = text.trim();
     let invalid = || {
@@ -254,6 +257,7 @@ fn parse_range_text(text: &str) -> Result<Range> {
     }
 }
 
+/// Parses the selector of the last lines.
 fn parse_last(command: &str, name: &str, value: &Value) -> Result<Selector> {
     match value {
         Value::Int(count) if *count >= 1 => Ok(Selector::Last(count.unsigned_abs())),
@@ -265,6 +269,7 @@ fn parse_last(command: &str, name: &str, value: &Value) -> Result<Selector> {
     }
 }
 
+/// Parses the selector of the lines around a line.
 fn parse_around(command: &str, name: &str, value: &Value) -> Result<Selector> {
     let pattern = match value {
         Value::Text(text) if text.is_empty() => {
@@ -282,14 +287,17 @@ fn parse_around(command: &str, name: &str, value: &Value) -> Result<Selector> {
     Ok(Selector::Around(Arc::new(searcher)))
 }
 
+/// Parses the symbol selector.
 fn parse_symbol(command: &str, name: &str, value: &Value) -> Result<Selector> {
     required_text(command, name, value).map(Selector::Symbol)
 }
 
+/// Parses the section selector.
 fn parse_section(command: &str, name: &str, value: &Value) -> Result<Selector> {
     required_text(command, name, value).map(Selector::Section)
 }
 
+/// Parses the key selector.
 fn parse_key(command: &str, name: &str, value: &Value) -> Result<Selector> {
     match value {
         Value::Key(text) | Value::Text(text) => {
@@ -299,6 +307,7 @@ fn parse_key(command: &str, name: &str, value: &Value) -> Result<Selector> {
     }
 }
 
+/// Parses the cell selector.
 fn parse_cell(command: &str, name: &str, value: &Value) -> Result<Selector> {
     match value {
         Value::Int(index) if *index >= 0 => Ok(Selector::Cell(CellRef::Index(*index))),
@@ -311,6 +320,7 @@ fn parse_cell(command: &str, name: &str, value: &Value) -> Result<Selector> {
     }
 }
 
+/// Returns the text of the argument, or an error when it is not text.
 fn required_text(command: &str, name: &str, value: &Value) -> Result<String> {
     match value {
         Value::Text(text) if !text.trim().is_empty() => Ok(text.clone()),
@@ -322,6 +332,7 @@ fn required_text(command: &str, name: &str, value: &Value) -> Result<String> {
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(command: &str, name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -356,16 +367,19 @@ impl LineSpan {
             .unwrap_or_else(|_| Range::single(bound(self.first)))
     }
 
+    /// Reports whether the span overlaps the other span.
     const fn overlaps(self, other: Self) -> bool {
         self.first <= other.last && other.first <= self.last
     }
 
+    /// Returns the span that covers both spans.
     fn union(self, other: Self) -> Self {
         Self::new(self.first.min(other.first), self.last.max(other.last))
     }
 }
 
 impl fmt::Display for LineSpan {
+    /// Writes the span as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}..{}", self.first, self.last)
     }
@@ -419,6 +433,7 @@ impl<'t> Lines<'t> {
         u64::try_from(self.bounds.len()).unwrap_or(u64::MAX)
     }
 
+    /// Returns the bounds of the line.
     fn bounds(&self, line: u64) -> Option<Bounds> {
         let index = usize::try_from(line.checked_sub(1)?).ok()?;
         self.bounds.get(index).copied()
@@ -482,6 +497,7 @@ pub(crate) fn range_spans(lines: &Lines<'_>, ranges: &[Range]) -> Result<Vec<Lin
     Ok(merge_overlapping(clipped))
 }
 
+/// Merges the overlapping spans.
 fn merge_overlapping(spans: impl IntoIterator<Item = LineSpan>) -> Vec<LineSpan> {
     let mut merged: Vec<LineSpan> = Vec::new();
     for mut span in spans {
@@ -588,6 +604,7 @@ pub(crate) fn section_span(lines: &Lines<'_>, path: &str, file: &str) -> Result<
     Ok(scope)
 }
 
+/// Builds the error of a section that is missing.
 fn section_missing(file: &str, part: &str, candidates: &[&Heading]) -> Error {
     let titles: Vec<&str> = candidates
         .iter()
@@ -602,6 +619,7 @@ fn section_missing(file: &str, part: &str, candidates: &[&Heading]) -> Error {
     .with_expected(serde_json::json!(titles))
 }
 
+/// Returns the span of the section of the heading.
 fn section_of(heading: &Heading, headings: &[Heading], total: u64) -> LineSpan {
     let end = headings
         .iter()
@@ -620,6 +638,7 @@ fn front_matter_end(lines: &Lines<'_>) -> Option<u64> {
     (2..=lines.total()).find(|line| matches!(lines.content(*line).trim_end(), "---" | "..."))
 }
 
+/// Returns the headings of the lines.
 fn headings(lines: &Lines<'_>) -> Vec<Heading> {
     let mut found = Vec::new();
     let mut fence: Option<(char, usize)> = None;
@@ -659,11 +678,13 @@ fn headings(lines: &Lines<'_>) -> Vec<Heading> {
     found
 }
 
+/// Returns the text of the line outside a block quote.
 fn block_text(line: &str) -> Option<&str> {
     let rest = line.trim_start_matches(' ');
     (line.len() - rest.len() <= MAX_BLOCK_INDENT).then_some(rest)
 }
 
+/// Returns the marker and the length when the line opens a fence.
 fn opens_fence(line: &str) -> Option<(char, usize)> {
     let rest = block_text(line)?;
     let marker = rest.chars().next().filter(|c| *c == '`' || *c == '~')?;
@@ -671,6 +692,7 @@ fn opens_fence(line: &str) -> Option<(char, usize)> {
     (length >= MIN_FENCE).then_some((marker, length))
 }
 
+/// Reports whether the line closes the fence.
 fn closes_fence(line: &str, (marker, length): (char, usize)) -> bool {
     block_text(line).is_some_and(|rest| {
         let run = rest.chars().take_while(|c| *c == marker).count();
@@ -678,6 +700,7 @@ fn closes_fence(line: &str, (marker, length): (char, usize)) -> bool {
     })
 }
 
+/// Parses the heading with number signs.
 fn atx_heading(line: &str) -> Option<(usize, String)> {
     let rest = block_text(line)?;
     let level = rest.bytes().take_while(|byte| *byte == b'#').count();
@@ -696,6 +719,7 @@ fn atx_heading(line: &str) -> Option<(usize, String)> {
     Some((level, plain_heading(title)))
 }
 
+/// Returns the level of an underline heading.
 fn setext_level(line: &str) -> Option<usize> {
     let rest = block_text(line)?.trim_end();
     if !rest.is_empty() && rest.bytes().all(|byte| byte == b'=') {
@@ -737,24 +761,29 @@ mod tests {
 
     use super::*;
 
+    /// Builds the arguments of the read command for the tests.
     fn args(name: &str, value: Value) -> BoundArgs {
         BoundArgs::new("read").with(name, ArgValue::Value(value), false)
     }
 
+    /// Creates the range for the tests.
     fn range(start: i64, end: i64) -> Range {
         Range::new(Some(start), Some(end)).unwrap()
     }
 
+    /// Creates the spans from the pairs for the tests.
     fn spans(list: &[(u64, u64)]) -> Vec<LineSpan> {
         list.iter()
             .map(|&(first, last)| LineSpan::new(first, last))
             .collect()
     }
 
+    /// Returns the text with the numbered lines for the tests.
     fn numbered(count: u64) -> String {
         (1..=count).map(|line| format!("line {line}\n")).collect()
     }
 
+    /// Returns the spans around the line for the tests.
     fn around(lines: &Lines<'_>, value: Value, context: u64) -> Vec<LineSpan> {
         match Selector::from_args(&args(AROUND, value)).unwrap() {
             Selector::Around(searcher) => around_spans(lines, &searcher, context),
@@ -762,6 +791,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: lines split at line feeds and keep endings.
     #[test]
     fn lines_split_at_line_feeds_and_keep_endings() {
         let lines = Lines::new("a\r\nb\n\nc");
@@ -775,6 +805,7 @@ mod tests {
         assert_eq!(lines.content(9), "");
     }
 
+    /// Covers the case: empty text has no lines.
     #[test]
     fn empty_text_has_no_lines() {
         let lines = Lines::new("");
@@ -785,6 +816,7 @@ mod tests {
         assert!(last_spans(&lines, 3).is_empty());
     }
 
+    /// Covers the case: final line without line feed counts.
     #[test]
     fn final_line_without_line_feed_counts() {
         assert_eq!(Lines::new("a\nb").total(), 2);
@@ -792,6 +824,7 @@ mod tests {
         assert_eq!(Lines::new("\n").total(), 1);
     }
 
+    /// Covers the case: ranges are clipped to the text.
     #[test]
     fn ranges_are_clipped_to_the_text() {
         let text = numbered(10);
@@ -803,6 +836,7 @@ mod tests {
         assert_eq!(spans_of(&[Range::full()]), spans(&[(1, 10)]));
     }
 
+    /// Covers the case: ranges after the last line are out of range.
     #[test]
     fn ranges_after_the_last_line_are_out_of_range() {
         let text = numbered(10);
@@ -815,6 +849,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: overlapping ranges merge in the order given.
     #[test]
     fn overlapping_ranges_merge_in_the_order_given() {
         let text = numbered(30);
@@ -827,6 +862,7 @@ mod tests {
         assert_eq!(touching, spans(&[(1, 3), (4, 5)]));
     }
 
+    /// Covers the case: last lines cover the whole text when it is shorter.
     #[test]
     fn last_lines_cover_the_whole_text_when_it_is_shorter() {
         let text = numbered(5);
@@ -835,6 +871,7 @@ mod tests {
         assert_eq!(last_spans(&lines, 50), spans(&[(1, 5)]));
     }
 
+    /// Covers the case: matches get context and close spans merge.
     #[test]
     fn matches_get_context_and_close_spans_merge() {
         let text = "a\nhit\nb\nc\nd\ne\nf\ng\nh\nhit\ni\nhit\nj\n";
@@ -847,6 +884,7 @@ mod tests {
         assert_eq!(wide, spans(&[(1, 5), (7, 13)]));
     }
 
+    /// Covers the case: regular expressions select matches.
     #[test]
     fn regular_expressions_select_matches() {
         let text = "fn a() {}\nlet x = 1;\nfn b() {}\n";
@@ -856,6 +894,7 @@ mod tests {
         assert!(around(&lines, Value::Text("absent".to_owned()), 2).is_empty());
     }
 
+    /// Covers the case: invalid regular expressions are rejected.
     #[test]
     fn invalid_regular_expressions_are_rejected() {
         let regex = Value::Regex(Regex::new("a(b", "").unwrap());
@@ -863,6 +902,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Regex);
     }
 
+    /// Covers the case: line values accept ranges numbers and texts.
     #[test]
     fn line_values_accept_ranges_numbers_and_texts() {
         let read = |value: Value| match Selector::from_args(&args(LINES, value)).unwrap() {
@@ -883,6 +923,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: invalid line values are rejected.
     #[test]
     fn invalid_line_values_are_rejected() {
         let error = |value: Value| Selector::from_args(&args(LINES, value)).unwrap_err().code();
@@ -896,6 +937,7 @@ mod tests {
         assert_eq!(error(Value::Bool(true)), ErrorCode::Type);
     }
 
+    /// Covers the case: other selector values are checked.
     #[test]
     fn other_selector_values_are_checked() {
         let error =
@@ -925,6 +967,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: two selectors conflict.
     #[test]
     fn two_selectors_conflict() {
         let given = args(LINES, Value::Int(1)).with(LAST, ArgValue::Value(Value::Int(2)), false);
@@ -933,6 +976,7 @@ mod tests {
         assert!(error.message.contains("`lines` and `last`"));
     }
 
+    /// Covers the case: targets need a path and known keys.
     #[test]
     fn targets_need_a_path_and_known_keys() {
         let mut fields = Fields::new();
@@ -969,10 +1013,12 @@ more
 end
 ";
 
+    /// Returns the span of the section for the tests.
     fn section(path: &str) -> Result<LineSpan> {
         section_span(&Lines::new(GUIDE), path, "guide.md")
     }
 
+    /// Covers the case: sections end before a heading of the same level.
     #[test]
     fn sections_end_before_a_heading_of_the_same_level() {
         assert_eq!(section("Install").unwrap(), LineSpan::new(3, 6));
@@ -981,12 +1027,14 @@ end
         assert_eq!(section("Appendix").unwrap(), LineSpan::new(15, 16));
     }
 
+    /// Covers the case: setext headings and fenced code are recognised.
     #[test]
     fn setext_headings_and_fenced_code_are_recognised() {
         assert_eq!(section("Notes").unwrap(), LineSpan::new(9, 14));
         assert!(section("not a heading").is_err());
     }
 
+    /// Covers the case: front matter is not a setext heading.
     #[test]
     fn front_matter_is_not_a_setext_heading() {
         let text = "---\ntitle: Guide\n---\n# Intro\ntext\n";
@@ -1009,6 +1057,7 @@ end
         );
     }
 
+    /// Covers the case: nested sections are found by path.
     #[test]
     fn nested_sections_are_found_by_path() {
         assert_eq!(section("Install > Linux").unwrap(), LineSpan::new(5, 6));
@@ -1020,6 +1069,7 @@ end
         );
     }
 
+    /// Covers the case: missing sections list the headings.
     #[test]
     fn missing_sections_list_the_headings() {
         let error = section("Uninstall").unwrap_err();
@@ -1029,6 +1079,7 @@ end
         assert!(expected.as_array().unwrap().iter().any(|t| t == "Notes"));
     }
 
+    /// Covers the case: heading markers are ignored when matching.
     #[test]
     fn heading_markers_are_ignored_when_matching() {
         let text = "## The **`read`** [command](https://example.com) ##\nbody\n";
@@ -1044,6 +1095,7 @@ end
         assert_eq!(atx_heading("# C# ##"), Some((1, "C#".to_owned())));
     }
 
+    /// Covers the case: spans convert to ranges.
     #[test]
     fn spans_convert_to_ranges() {
         assert_eq!(LineSpan::new(4, 9).range(), range(4, 9));

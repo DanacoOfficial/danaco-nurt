@@ -6,7 +6,7 @@
 // Responsibility:   Type entries, the member dispatch trait and the emulated object wrapper.
 // Dependencies:     nurt-ps-runtime, parking_lot
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Core of the emulated base class library.
@@ -262,6 +262,7 @@ pub(crate) struct BclType {
 }
 
 impl fmt::Debug for BclType {
+    /// Formats the type for debug output.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "BclType({})", self.name)
     }
@@ -278,6 +279,7 @@ pub(crate) fn lookup_entry(name: &str) -> Option<&'static Entry> {
     INDEX.get(&fold_case(name)).copied()
 }
 
+/// Returns the number of the generic parameters of the type name.
 fn arity_of(name: &str) -> usize {
     match name.rsplit_once('`') {
         Some((_, digits)) => digits.parse::<usize>().unwrap_or(0),
@@ -285,6 +287,7 @@ fn arity_of(name: &str) -> usize {
     }
 }
 
+/// Returns the display name of the entry with the generic arguments.
 fn display_name(entry: &Entry, args: &[TypeRef]) -> String {
     if args.is_empty() {
         return entry.name.to_owned();
@@ -347,6 +350,7 @@ pub(crate) fn default_is_instance(ty: &dyn PsType, value: &Value) -> bool {
     false
 }
 
+/// Returns the hash code of the value.
 fn value_hash(value: &Value) -> i32 {
     let mut hasher = std::collections::hash_map::DefaultHasher::new();
     HashKey::from_value(value, true).hash(&mut hasher);
@@ -354,14 +358,17 @@ fn value_hash(value: &Value) -> i32 {
 }
 
 impl PsType for BclType {
+    /// Returns the full name of the type.
     fn full_name(&self) -> &str {
         &self.name
     }
 
+    /// Returns the kind of the type.
     fn kind(&self) -> TypeKind {
         self.entry.kind
     }
 
+    /// Returns the base type when the type has one.
     fn base_type(&self) -> Option<TypeRef> {
         if self.entry.base.is_empty() {
             None
@@ -370,6 +377,7 @@ impl PsType for BclType {
         }
     }
 
+    /// Returns the names of the interfaces of the type.
     fn interfaces(&self) -> Vec<String> {
         self.entry
             .interfaces
@@ -378,10 +386,12 @@ impl PsType for BclType {
             .collect()
     }
 
+    /// Returns the generic arguments of the type.
     fn generic_arguments(&self) -> Vec<TypeRef> {
         self.args.clone()
     }
 
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, value: &Value) -> bool {
         match self.entry.module.is_instance(self, value) {
             Some(answer) => answer,
@@ -389,6 +399,7 @@ impl PsType for BclType {
         }
     }
 
+    /// Converts the value to the type.
     fn convert_from(
         &self,
         value: &Value,
@@ -397,10 +408,12 @@ impl PsType for BclType {
         self.entry.module.convert_from(self, value, cx)
     }
 
+    /// Constructs a value of the type from the arguments.
     fn construct(&self, args: &[Value], cx: &mut dyn CallContext) -> Result<Value, RuntimeError> {
         self.entry.module.construct(self, args, cx)
     }
 
+    /// Returns the value of the static member with the name.
     fn get_static(
         &self,
         name: &str,
@@ -409,6 +422,7 @@ impl PsType for BclType {
         self.entry.module.static_get(self, &name.to_lowercase(), cx)
     }
 
+    /// Sets the static member with the name to the value.
     fn set_static(
         &self,
         name: &str,
@@ -420,6 +434,7 @@ impl PsType for BclType {
             .static_set(self, &name.to_lowercase(), value, cx)
     }
 
+    /// Invokes the static method with the name.
     fn invoke_static(
         &self,
         name: &str,
@@ -437,6 +452,7 @@ impl PsType for BclType {
         }
     }
 
+    /// Returns the value of the instance property of the target.
     fn get_instance_property(
         &self,
         target: &Value,
@@ -448,6 +464,7 @@ impl PsType for BclType {
             .prop(self, target, &name.to_lowercase(), cx)
     }
 
+    /// Invokes the instance method of the target.
     fn invoke_instance_method(
         &self,
         target: &Value,
@@ -475,18 +492,22 @@ impl PsType for BclType {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         self.entry.module.static_members()
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         self.entry.module.instance_members()
     }
 
+    /// Returns the names and the values of the enumeration.
     fn enum_values(&self) -> Option<Vec<(String, i128)>> {
         self.entry.module.enum_values()
     }
 
+    /// Returns whether the enumeration is a set of flags.
     fn is_flags(&self) -> bool {
         self.entry.module.is_flags()
     }
@@ -502,6 +523,7 @@ pub(crate) struct BclObject {
 }
 
 impl fmt::Debug for BclObject {
+    /// Formats the object for debug output.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "BclObject({})", self.ty.name)
     }
@@ -563,14 +585,17 @@ pub(crate) fn state_of<T: 'static>(value: &Value) -> Option<&T> {
 }
 
 impl NetInstance for BclObject {
+    /// Returns the type of the object.
     fn ps_type(&self) -> TypeRef {
         self.ty.clone()
     }
 
+    /// Returns the object as a dynamic value.
     fn as_any(&self) -> &dyn Any {
         self
     }
 
+    /// Returns the value of the property with the name.
     fn get_property(
         &self,
         name: &str,
@@ -579,6 +604,7 @@ impl NetInstance for BclObject {
         self.ty.entry.module.obj_get(self, &name.to_lowercase(), cx)
     }
 
+    /// Sets the property with the name to the value.
     fn set_property(
         &self,
         name: &str,
@@ -591,6 +617,7 @@ impl NetInstance for BclObject {
             .obj_set(self, &name.to_lowercase(), value, cx)
     }
 
+    /// Invokes the method with the name.
     fn invoke_method(
         &self,
         name: &str,
@@ -629,18 +656,22 @@ impl NetInstance for BclObject {
         }
     }
 
+    /// Returns the descriptions of the members of the object.
     fn members(&self) -> Vec<MemberInfo> {
         self.ty.entry.module.instance_members()
     }
 
+    /// Returns the items that the object enumerates.
     fn enumerate(&self, cx: &mut dyn CallContext) -> Option<Vec<Value>> {
         self.ty.entry.module.obj_enumerate(self, cx)
     }
 
+    /// Returns the entries of the object as a dictionary.
     fn dictionary_entries(&self) -> Option<Vec<(Value, Value)>> {
         self.ty.entry.module.obj_entries(self)
     }
 
+    /// Returns the item at the index.
     fn index_get(
         &self,
         index: &Value,
@@ -649,6 +680,7 @@ impl NetInstance for BclObject {
         self.ty.entry.module.obj_index_get(self, index, cx)
     }
 
+    /// Sets the item at the index to the value.
     fn index_set(
         &self,
         index: &Value,
@@ -658,22 +690,27 @@ impl NetInstance for BclObject {
         self.ty.entry.module.obj_index_set(self, index, value, cx)
     }
 
+    /// Returns the text of the object.
     fn to_text(&self, cx: &mut dyn CallContext) -> String {
         self.ty.entry.module.obj_text(self, cx)
     }
 
+    /// Returns whether the object equals the other value.
     fn equals(&self, other: &Value, cx: &mut dyn CallContext) -> bool {
         self.ty.entry.module.obj_equals(self, other, cx)
     }
 
+    /// Compares the object with the other value.
     fn compare(&self, other: &Value, cx: &mut dyn CallContext) -> Option<Ordering> {
         self.ty.entry.module.obj_compare(self, other, cx)
     }
 
+    /// Returns the key under which the object is hashed.
     fn hash_key(&self) -> Option<String> {
         self.ty.entry.module.obj_hash_key(self)
     }
 
+    /// Disposes the object.
     fn dispose(&self) {
         self.ty.entry.module.obj_dispose(self);
     }

@@ -6,7 +6,7 @@
 // Responsibility:   `git.review`: checks changes before a commit and reports `finding` records.
 // Dependencies:     builtin, collect, nurt_contracts, rules, subject
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `git.review`: checks changes before a commit and reports `finding`
@@ -189,6 +189,7 @@ impl Check {
     /// assert_eq!(Check::named("style").map(|checks| checks.len()), Some(4));
     /// assert_eq!(Check::named("lint"), None);
     /// ```
+    /// The example shows the use of `named`.
     #[must_use]
     pub fn named(name: &str) -> Option<Vec<Self>> {
         match name {
@@ -340,6 +341,7 @@ impl ReviewRequest {
     }
 }
 
+/// Builds the error that reports an invalid maximum subject length.
 fn subject_max_error(value: i64) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -371,6 +373,7 @@ impl ReviewOutput {
     ///
     /// assert_eq!(ReviewOutput::default().verdict(), "review passed: no findings");
     /// ```
+    /// The example shows the use of `verdict`.
     #[must_use]
     pub fn verdict(&self) -> String {
         let count = |severity: FindingSeverity| {
@@ -467,6 +470,7 @@ pub fn run_review(request: &ReviewRequest, ctx: &ExecCtx) -> Result<ReviewOutput
     })
 }
 
+/// Returns the rank of the severity for ordering.
 fn severity_rank(severity: FindingSeverity) -> u8 {
     match severity {
         FindingSeverity::Error => 0,
@@ -480,6 +484,7 @@ fn severity_rank(severity: FindingSeverity) -> u8 {
 pub struct GitReview;
 
 impl StageImpl for GitReview {
+    /// Returns the descriptor of the review stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -488,17 +493,20 @@ impl StageImpl for GitReview {
         }
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         ReviewRequest::from_args(args)?.validate()?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitReview {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

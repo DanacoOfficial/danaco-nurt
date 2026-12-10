@@ -6,7 +6,7 @@
 <!-- Responsibility:   Describes the Model Context Protocol server of Danaco Nurt, started by `nurt mcp`, which lets an MCP client run Nurt programs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt-mcp
@@ -61,7 +61,7 @@ Calls run concurrently up to the limit `max_inflight` of the engine. A call beyo
 
 ## Notifications about jobs
 
-With the engine setting `mcp.notify_jobs = true` (default `false`) the server sends `job.started` and `job.finished` of a program that outlives the call that started it as `notifications/message` with the logger `nurt.job` and the level `notice`, also after the call has returned. The text is one line without the output of the program, for example `j3 failed · exit 101 · cargo 3 errors, 1 warnings`. A connection (one stdio stream or one HTTP session) receives only its own jobs; on HTTP the notifications use the stream opened by `GET /mcp`. A client that set a level above `notice` with `logging/setLevel` does not receive them. Whether a notification reaches the model depends on the MCP client. The format and the limits are described in `docs/integrators/remote-and-events.md`.
+With the engine setting `mcp.notify_jobs` (default `true`) the server sends `job.started` and `job.finished` of a program that outlives the call that started it as `notifications/message` with the logger `nurt.job` and the level `notice`, also after the call has returned. The `data` of `job.started` and of `job.finished` is an object of one shape with the fields `text` (for example `j3 started`, or `j3 failed · exit 101 · cargo 3 errors, 1 warnings`), `job`, `state`, `program`, `label` and `started`; the end adds the result of the job: `elapsed_ms`, `exit_code`, `signal`, `stdout_tail` and `stderr_tail` (the last 20 lines of each stream), `changes`, `op` (the number that `undo` takes) and `output_file`. A connection (one stdio stream or one HTTP session) receives only its own jobs; on HTTP the notifications use the stream opened by `GET /mcp`. A client that set a level above `notice` with `logging/setLevel` does not receive them. Whether a notification reaches the model depends on the MCP client. The format and the limits are described in `docs/integrators/remote-and-events.md`.
 
 ## Client configuration
 

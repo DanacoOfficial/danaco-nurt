@@ -6,7 +6,7 @@
 // Responsibility:   Examples of the page of `insert` and the behaviour of `insert` on the virtual file system: every form, line endings, entity tags and the transaction protocol.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of the page of `insert` and the behaviour of `insert` on the
@@ -23,13 +23,13 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, RollbackReason, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, RollbackReason, TargetIndex, TargetPath};
 use nurt_contracts::record::{self, Change};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageImpl, StageInput};
 use nurt_contracts::value::{self, Record, RecordKind, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "insert";
@@ -71,7 +71,7 @@ fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Ve
     let ctx = test.ctx();
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             let changes = outcome.changes;
@@ -100,10 +100,10 @@ fn with_file(path: &str, body: &str) -> (TestContext, AbsPath) {
 fn assert_every_change_declared(test: &TestContext, changed: &[&AbsPath]) {
     let mut declared = Vec::new();
     let mut applied = Vec::new();
-    for call in test.journal().calls() {
+    for call in test.log().calls() {
         match call {
-            JournalCall::Preserve { targets, .. } => declared.extend(targets),
-            JournalCall::Apply {
+            LogCall::Preserve { targets, .. } => declared.extend(targets),
+            LogCall::Apply {
                 index, ok: true, ..
             } => applied.push(index),
             _ => {}

@@ -6,7 +6,7 @@
 // Responsibility:   Binding of the fields that the `program` commands add to their records, in `select`, `filter` and `sort`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding of the fields that the `program` commands add to their records:

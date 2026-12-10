@@ -6,7 +6,7 @@
 // Responsibility:   Schedules for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Schedules for Danaco Nurt.
@@ -17,7 +17,7 @@
 //! schedule module hosted by the background service.
 //!
 //! Definitions live in `<state>/schedules/definitions/<id>.json` and change
-//! only through the operation journal; the run state in
+//! only through the operation log; the run state in
 //! `<state>/schedules/state.json` is written only by the schedule module.
 
 #![deny(missing_docs)]
@@ -55,6 +55,8 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "schedule.create");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+///
+/// The registered stages are the seven commands of the schedule group.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages::stages()
         .into_iter()
@@ -91,6 +93,7 @@ mod tests {
         names
     }
 
+    /// Covers the case: registers one stage per catalog command.
     #[test]
     fn registers_one_stage_per_catalog_command() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();

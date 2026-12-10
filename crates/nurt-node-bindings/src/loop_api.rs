@@ -6,7 +6,7 @@
 // Responsibility:   Interface of the event loop: handles, requests, phases, callbacks and the remote handle.
 // Dependencies:     std, mio, nurt_js
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of the event loop.
@@ -282,6 +282,7 @@ impl LoopRemote {
 }
 
 impl std::fmt::Debug for LoopRemote {
+    /// Formats the value for debug output.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter.write_str("LoopRemote")
     }
@@ -296,6 +297,7 @@ pub struct LoopConfig {
 }
 
 impl Default for LoopConfig {
+    /// Returns the default loop configuration.
     fn default() -> LoopConfig {
         LoopConfig {
             threadpool_size: DEFAULT_THREADPOOL_SIZE,

@@ -6,7 +6,7 @@
 // Responsibility:   Process and service cmdlets: Get-Process, Stop-Process, Wait-Process, Start-Process and the service cmdlets.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process and service cmdlets.
@@ -289,6 +289,7 @@ fn register_new_service(registry: &mut CommandRegistry, platform: Platform) {
         });
 }
 
+/// Returns the parameters of the cmdlets that change services.
 fn service_change_params() -> Vec<nurt_ps_runtime::ParameterSpec> {
     vec![
         p("Name", "string[]")
@@ -308,6 +309,7 @@ fn service_change_params() -> Vec<nurt_ps_runtime::ParameterSpec> {
 
 // ---------------------------------------------------------------- processes
 
+/// Builds the error for the process that was not found.
 fn not_found_process(text: &str, is_id: bool) -> RuntimeError {
     let message = if is_id {
         format!("Cannot find a process with the process identifier {text}.")
@@ -387,6 +389,7 @@ fn query_processes(
     Ok(found)
 }
 
+/// Returns the identifiers of the processes selected by the arguments.
 fn process_ids(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<i64>, RuntimeError> {
     let mut ids: Vec<i64> = args.items("Id").iter().filter_map(num_i64).collect();
     for item in args.items("InputObject") {
@@ -399,6 +402,7 @@ fn process_ids(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<i64>, Runt
     Ok(ids)
 }
 
+/// Implements the Get-Process cmdlet.
 fn get_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     let ids = process_ids(cx, args)?;
@@ -408,6 +412,7 @@ fn get_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Implements the Stop-Process cmdlet.
 fn stop_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     let ids = process_ids(cx, args)?;
@@ -426,6 +431,7 @@ fn stop_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Implements the Wait-Process cmdlet.
 fn wait_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let names = args.texts(cx, "Name");
     let ids = process_ids(cx, args)?;
@@ -488,6 +494,7 @@ pub(crate) fn split_arguments(text: &str) -> Vec<String> {
     words
 }
 
+/// Implements the Start-Process cmdlet.
 fn start_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let file = args.text(cx, "FilePath").unwrap_or_default();
     let mut command: Vec<String> = vec![file.clone()];
@@ -588,6 +595,7 @@ fn start_process_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
 
 // ---------------------------------------------------------------- services
 
+/// Builds the error for the service that was not found.
 fn service_not_found(name: &str, display: bool) -> RuntimeError {
     let message = if display {
         format!("Cannot find any service with display name '{name}'.")
@@ -603,6 +611,7 @@ fn service_not_found(name: &str, display: bool) -> RuntimeError {
     .with_target(Value::from(name))
 }
 
+/// Returns the records of the services selected by the arguments.
 fn query_services(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -695,6 +704,7 @@ fn query_services(
     Ok(found)
 }
 
+/// Implements the Get-Service cmdlet.
 fn get_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     for record in query_services(cx, args)? {
         cx.write_object(service_object(&record))?;
@@ -702,6 +712,7 @@ fn get_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Changes the state of the selected services.
 fn change_services(cx: &mut dyn CmdletContext, args: &Args, stages: &[&str], action: &str) -> Run {
     for record in query_services(cx, args)? {
         let name = jstr(&record, "name").unwrap_or_default();
@@ -722,42 +733,50 @@ fn change_services(cx: &mut dyn CmdletContext, args: &Args, stages: &[&str], act
     Ok(())
 }
 
+/// Implements the Start-Service cmdlet.
 fn start_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     change_services(cx, args, &["start"], "Start-Service")
 }
 
+/// Implements the Stop-Service cmdlet.
 fn stop_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     change_services(cx, args, &["stop"], "Stop-Service")
 }
 
+/// Implements the Restart-Service cmdlet.
 fn restart_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     change_services(cx, args, &["restart"], "Restart-Service")
 }
 
+/// Implements the Suspend-Service cmdlet.
 fn suspend_service_step(_state: &mut (), _cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     Err(unsupported(
         "Suspending a service (the engine has no command for it)",
     ))
 }
 
+/// Implements the Resume-Service cmdlet.
 fn resume_service_step(_state: &mut (), _cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     Err(unsupported(
         "Resuming a service (the engine has no command for it)",
     ))
 }
 
+/// Implements the New-Service cmdlet.
 fn new_service_step(_state: &mut (), _cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     Err(unsupported(
         "Creating a service (the engine has no command for it)",
     ))
 }
 
+/// Implements the Remove-Service cmdlet.
 fn remove_service_step(_state: &mut (), _cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     Err(unsupported(
         "Removing a service (the engine has no command for it)",
     ))
 }
 
+/// Implements the Set-Service cmdlet.
 fn set_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("DisplayName") || args.has("Description") {
         return Err(unsupported(
@@ -811,6 +830,7 @@ fn set_service_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
 mod tests {
     use super::split_arguments;
 
+    /// Covers the case: argument strings split on blanks and quotes.
     #[test]
     fn argument_strings_split_on_blanks_and_quotes() {
         assert_eq!(split_arguments("a b  c"), vec!["a", "b", "c"]);

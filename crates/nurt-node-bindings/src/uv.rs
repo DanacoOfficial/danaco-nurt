@@ -6,7 +6,7 @@
 // Responsibility:   libuv error codes, names and messages, and the mapping from operating system errors.
 // Dependencies:     std, libc, nurt_js
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Error codes of libuv as Node.js reports them.
@@ -479,6 +479,7 @@ fn resolve(row: &Row) -> i32 {
     platform_errno(row.name).map_or(row.fixed, |errno| -errno)
 }
 
+/// Returns the platform error number of the error with the given name.
 #[cfg(unix)]
 fn platform_errno(name: &str) -> Option<i32> {
     let errno = match name {
@@ -551,6 +552,7 @@ fn platform_errno(name: &str) -> Option<i32> {
     Some(errno)
 }
 
+/// Returns the error number of the error that exists only on Linux.
 #[cfg(any(target_os = "linux", target_os = "android"))]
 fn linux_only_errno(name: &str) -> Option<i32> {
     match name {
@@ -561,11 +563,13 @@ fn linux_only_errno(name: &str) -> Option<i32> {
     }
 }
 
+/// Returns no error number because the error exists only on Linux.
 #[cfg(all(unix, not(any(target_os = "linux", target_os = "android"))))]
 fn linux_only_errno(_name: &str) -> Option<i32> {
     None
 }
 
+/// Returns no error number because the platform has no named errors.
 #[cfg(not(unix))]
 fn platform_errno(_name: &str) -> Option<i32> {
     None
@@ -617,6 +621,7 @@ pub fn message(code: i32) -> String {
     }
 }
 
+/// Returns the code of the error with the given name, or the unknown code.
 fn named(name: &str) -> i32 {
     code_of_name(name).unwrap_or(UV_UNKNOWN)
 }
@@ -696,11 +701,13 @@ pub fn from_io_error(error: &io::Error) -> i32 {
     named(target)
 }
 
+/// Converts the raw operating system error number into the error code.
 #[cfg(unix)]
 fn from_raw_os_error(raw: i32) -> i32 {
     -raw
 }
 
+/// Converts the raw Windows error number into the error code.
 #[cfg(not(unix))]
 fn from_raw_os_error(raw: i32) -> i32 {
     from_windows_error(u32::try_from(raw).unwrap_or(u32::MAX))
@@ -803,6 +810,7 @@ impl UvException {
 }
 
 impl From<UvException> for Thrown {
+    /// Converts the exception into a thrown value.
     fn from(exception: UvException) -> Thrown {
         exception.into_thrown()
     }

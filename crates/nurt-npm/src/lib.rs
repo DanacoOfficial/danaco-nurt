@@ -6,7 +6,7 @@
 // Responsibility:   The npm and npx personalities of Nurt: entry point and dispatch of the commands.
 // Dependencies:     nurt-interp-host, crate::cli, crate::commands
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The npm and npx of Nurt.
@@ -85,11 +85,11 @@ publish and node-gyp are not supported.\n";
 pub const PROJECT_CHANGING_COMMANDS: &[&str] = &["install", "ci", "uninstall", "update", "prune"];
 
 /// The project folder of an npm invocation whose command changes the files of
-/// the project, so that the host can record the changes in a journal; `None`
+/// the project, so that the host can record the changes in a log; `None`
 /// for npx, for a command that reads only, for `--global`, `--dry-run`,
 /// `--help` and `--version`.
 #[must_use]
-pub fn journaled_project(invocation: &Invocation) -> Option<std::path::PathBuf> {
+pub fn logged_project(invocation: &Invocation) -> Option<std::path::PathBuf> {
     if invocation.personality != Personality::Npm {
         return None;
     }

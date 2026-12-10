@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-doc::formats::json::corpus_tests
-// Responsibility:   Conformance and edit runs over the JSON and JSONC corpus in `tests/d5/corpus` and the JSON Test Suite in `tests/d5/third_party/json/jsontestsuite`.
+// Responsibility:   Conformance and edit runs over the JSON and JSONC corpus in `tests/documents/corpus` and the JSON Test Suite in `tests/documents/third_party/json/jsontestsuite`.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance and edit runs over the JSON and JSONC corpus in
-//! `tests/d5/corpus` and the JSON Test Suite in
-//! `tests/d5/third_party/json/jsontestsuite`.
+//! `tests/documents/corpus` and the JSON Test Suite in
+//! `tests/documents/third_party/json/jsontestsuite`.
 //!
 //! Every accepted document is edited at up to [`MAX_NODES`] values chosen
 //! with a fixed stride. Each edit must stay inside the span of its target,
@@ -28,6 +28,11 @@ use nurt_contracts::value::Value;
 use super::editor::apply;
 use super::syntax::{NodeId, Span};
 use super::{Dialect, JsonDocument, Outcome, Target, reference};
+
+#[path = "corpus_model_test.rs"]
+mod model;
+
+use model::{add_below, collect_paths, remove_at, replacement_of_other_kind, set_at};
 
 /// Path that adds a value (a new member name or `[+]`) and path that reads
 /// it back (the member name or the new index).
@@ -49,13 +54,15 @@ fn data_root() -> PathBuf {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d5")
+    .join("../../tests/documents")
 }
 
+/// Returns the directory of the JSON test suite.
 fn json_test_suite() -> PathBuf {
     data_root().join("third_party/json/jsontestsuite")
 }
 
+/// Returns the files of the directory.
 fn files(dir: &Path) -> Vec<PathBuf> {
     let mut found = Vec::new();
     let mut pending = vec![dir.to_path_buf()];
@@ -86,6 +93,7 @@ fn decode(bytes: &[u8]) -> Option<&str> {
     .ok()
 }
 
+/// Builds the report of the failures.
 fn report(failures: &[String], total: usize) -> String {
     let mut message = format!("{} of {total} checks failed:\n", failures.len());
     for failure in failures.iter().take(MAX_REPORTED) {
@@ -94,6 +102,7 @@ fn report(failures: &[String], total: usize) -> String {
     message
 }
 
+/// Covers the case: reads every valid and rejects every invalid json test suite case.
 #[test]
 fn reads_every_valid_and_rejects_every_invalid_json_test_suite_case() {
     let suite = files(&json_test_suite());
@@ -118,6 +127,7 @@ fn reads_every_valid_and_rejects_every_invalid_json_test_suite_case() {
     assert!(failures.is_empty(), "{}", report(&failures, suite.len()));
 }
 
+/// Covers the case: edits every corpus document inside the target span.
 #[test]
 fn edits_every_corpus_document_inside_the_target_span() {
     let root = data_root();
@@ -181,6 +191,7 @@ enum Operation {
 }
 
 impl Run<'_> {
+    /// Runs the checks over the whole document.
     fn all(&mut self) {
         let model = self.document.to_value();
         match reference::read(self.document.text(), self.document.dialect()) {
@@ -208,6 +219,7 @@ impl Run<'_> {
         }
     }
 
+    /// Checks that the value at the key did not change.
     fn check_unchanged(&mut self, key: &KeyPath, current: &Value) {
         *self.operations += 1;
         match self.document.plan_set(key, current, false) {
@@ -219,6 +231,7 @@ impl Run<'_> {
         }
     }
 
+    /// Checks the edit of the value at the segments.
     fn check(
         &mut self,
         model: &Value,
@@ -293,6 +306,7 @@ impl Run<'_> {
         tree.nodes[chosen].span
     }
 
+    /// Verifies the outcome against the expected value and the bounds.
     fn verify(&self, outcome: &Outcome, expected: &Value, bounds: Span) -> Result<(), String> {
         let document = self.document;
         for change in &outcome.changes {
@@ -322,114 +336,6 @@ impl Run<'_> {
         }
         Ok(())
     }
-}
-
-/// Paths of all values in pre-order with their current values.
-fn collect_paths(
-    value: &Value,
-    prefix: &mut Vec<KeySegment>,
-    out: &mut Vec<(Vec<KeySegment>, Value)>,
-) {
-    out.push((prefix.clone(), value.clone()));
-    match value {
-        Value::Map(fields) => {
-            for (name, item) in fields {
-                prefix.push(KeySegment::Key(name.clone()));
-                collect_paths(item, prefix, out);
-                prefix.pop();
-            }
-        }
-        Value::List(items) => {
-            for (index, item) in items.iter().enumerate() {
-                prefix.push(KeySegment::Index(i64::try_from(index).unwrap()));
-                collect_paths(item, prefix, out);
-                prefix.pop();
-            }
-        }
-        _ => {}
-    }
-}
-
-fn replacement_of_other_kind(current: &Value) -> Value {
-    match current {
-        Value::Map(_) | Value::List(_) => Value::Int(-12),
-        _ => Value::Map(IndexMap::from([
-            ("kind".to_owned(), Value::Text("changed".to_owned())),
-            (
-                "values".to_owned(),
-                Value::List(vec![Value::Bool(true), Value::Null]),
-            ),
-        ])),
-    }
-}
-
-fn child_mut<'v>(value: &'v mut Value, segment: &KeySegment) -> &'v mut Value {
-    match (value, segment) {
-        (Value::Map(fields), KeySegment::Key(name)) => fields.get_mut(name).unwrap(),
-        (Value::List(items), KeySegment::Index(index)) => {
-            &mut items[usize::try_from(*index).unwrap()]
-        }
-        _ => unreachable!("collected paths follow the value"),
-    }
-}
-
-fn set_at(model: &Value, segments: &[KeySegment], value: Value) -> Value {
-    let mut result = model.clone();
-    let mut slot = &mut result;
-    for segment in segments {
-        slot = child_mut(slot, segment);
-    }
-    *slot = value;
-    result
-}
-
-fn remove_at(model: &Value, segments: &[KeySegment]) -> Value {
-    let mut result = model.clone();
-    let (last, parents) = segments.split_last().unwrap();
-    let mut slot = &mut result;
-    for segment in parents {
-        slot = child_mut(slot, segment);
-    }
-    match (slot, last) {
-        (Value::Map(fields), KeySegment::Key(name)) => {
-            fields.shift_remove(name);
-        }
-        (Value::List(items), KeySegment::Index(index)) => {
-            items.remove(usize::try_from(*index).unwrap());
-        }
-        _ => unreachable!("collected paths follow the value"),
-    }
-    result
-}
-
-/// Path of a new member or element inside the container at `segments`,
-/// and the model after adding `value` there; `None` for scalars.
-fn add_below(model: &Value, segments: &[KeySegment], value: &Value) -> (Option<AddedPaths>, Value) {
-    let mut result = model.clone();
-    let mut slot = &mut result;
-    for segment in segments {
-        slot = child_mut(slot, segment);
-    }
-    let mut added = segments.to_vec();
-    let mut reread = segments.to_vec();
-    match slot {
-        Value::Map(fields) => {
-            let name = (0..)
-                .map(|n| format!("nurt_added_{n}"))
-                .find(|name| !fields.contains_key(name))
-                .unwrap();
-            fields.insert(name.clone(), value.clone());
-            added.push(KeySegment::Key(name.clone()));
-            reread.push(KeySegment::Key(name));
-        }
-        Value::List(items) => {
-            reread.push(KeySegment::Index(i64::try_from(items.len()).unwrap()));
-            items.push(value.clone());
-            added.push(KeySegment::Append);
-        }
-        _ => return (None, result),
-    }
-    (Some((added, reread)), result)
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

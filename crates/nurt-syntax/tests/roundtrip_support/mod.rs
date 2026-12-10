@@ -6,7 +6,7 @@
 // Responsibility:   Generator of surface trees inside the image of the parser.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generator of surface trees inside the image of the parser.
@@ -25,7 +25,10 @@
 // A failed unwrap, expectation or panic is how a test reports a failure.
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 // Every test crate that includes the generator uses a different part of it.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use nurt_contracts::ast::{
     Arg, AstDocument, BinOp, Expr, Head, Let, MapEntry, Pipeline, Program, Ref, Stage, Statement,

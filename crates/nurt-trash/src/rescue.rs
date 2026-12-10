@@ -6,29 +6,29 @@
 // Responsibility:   Cascade of preservation paths and the alert of content that could not be kept.
 // Dependencies:     nurt_contracts, nurt_fs, hex, uuid
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cascade of preservation paths and the alert of content that could not be
 //! kept.
 //!
-//! The journal of the volume of a target keeps the previous content by clone,
+//! The log of the volume of a target keeps the previous content by clone,
 //! copy, move or, for small files of large operations, in the manifest. When
-//! that fails for a lack of space or because the journal cannot be used, the
+//! that fails for a lack of space or because the log cannot be used, the
 //! operation is still carried out; before it changes the target the previous
 //! content is kept at the first of these places that accepts it:
 //!
 //! 1. another place on the volume of the target (`.nurt-rescue` next to the
-//!    journal directory of the volume; never next to the target, which lies
+//!    trash directory of the volume; never next to the target, which lies
 //!    in a place of the user);
 //! 2. the state directory of the account (`<state>/.nurt-rescue`);
 //! 3. another volume that is available to the account;
 //! 4. the result of the operation, as content carried in the notable effect
 //!    (small files);
 //! 5. a file next to the result, in the directory set with
-//!    [`JournalBuilder::rescue_result_dir`](crate::JournalBuilder::rescue_result_dir);
+//!    [`LogBuilder::rescue_result_dir`](crate::LogBuilder::rescue_result_dir);
 //! 6. the memory of the process, read back with
-//!    [`Journal::rescued_in_memory`](crate::Journal::rescued_in_memory).
+//!    [`Log::rescued_in_memory`](crate::Log::rescued_in_memory).
 //!
 //! A place on the volume of the target is skipped when the cause is a lack of
 //! space on that volume: a copy there would only consume the reserve of the
@@ -50,12 +50,12 @@ use nurt_contracts::fs::{
     AbsPath, FileKind, Follow, FsErrorKind, FsResult, FsWrite, RenameMode, ScopePurpose, TxScope,
     VolumeId, VolumeInfo,
 };
-use nurt_contracts::journal::{OpId, RescueSite, TargetIndex};
+use nurt_contracts::log::{OpId, RescueSite, TargetIndex};
 use nurt_contracts::report::Irreversible;
 
 use crate::blob;
 use crate::manifest;
-use crate::store::{self, JournalCtx, JournalLocation};
+use crate::store::{self, LogCtx, TrashLocation};
 
 /// Name of the directory that holds rescued content.
 pub const RESCUE_DIR: &str = ".nurt-rescue";
@@ -163,7 +163,7 @@ pub(crate) struct Subject<'a> {
     pub(crate) space_short: bool,
 }
 
-/// State of the cascade of one journal.
+/// State of the cascade of one log.
 pub(crate) struct Rescue {
     memory: Mutex<Memory>,
     /// Directory of the files next to the result.
@@ -177,6 +177,7 @@ pub(crate) struct Rescue {
 }
 
 impl Default for Rescue {
+    /// Returns the default rescue limits.
     fn default() -> Self {
         Self::with_limits(RESULT_INLINE_MAX, MEMORY_ITEM_MAX, MEMORY_TOTAL_MAX)
     }
@@ -216,10 +217,12 @@ impl Rescue {
         }
     }
 
+    /// Returns the guard of the memory store.
     fn memory(&self) -> MutexGuard<'_, Memory> {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Holds the bytes of the path in memory and returns their size when they fit.
     fn hold(&self, op: OpId, path: String, bytes: Vec<u8>) -> Option<u64> {
         let size = bytes.len() as u64;
         let mut memory = self.memory();
@@ -260,6 +263,7 @@ struct Place {
     volume: Option<VolumeId>,
 }
 
+/// Adds the place of the site below the base path.
 fn push_place(places: &mut Vec<Place>, fs: &dyn FsWrite, site: RescueSite, base: &AbsPath) {
     let Ok(dir) = base.join_name(RESCUE_DIR) else {
         return;
@@ -272,25 +276,25 @@ fn push_place(places: &mut Vec<Place>, fs: &dyn FsWrite, site: RescueSite, base:
 }
 
 /// Directories of the cascade in the order in which they are tried.
-fn places(ctx: &JournalCtx, subject: &Subject<'_>) -> Vec<Place> {
+fn places(ctx: &LogCtx, subject: &Subject<'_>) -> Vec<Place> {
     let fs = ctx.fs.as_ref();
     let mut places = Vec::new();
-    // Only the directory that holds the journal of the volume is a place on
+    // Only the directory that holds the log of the volume is a place on
     // the volume of the target: it is known to be writable and it belongs to
     // the product. The directory of the target is not used, because the
     // target lies in a place of the user (a repository, a watched tree) and
     // a rescue directory there would be found by scans, by `git status` and
     // by the next run.
     if let Some(volume) = subject.volume
-        && let JournalLocation::Active(dir) = ctx.journals.locate(volume)
+        && let TrashLocation::Active(dir) = ctx.logs.locate(volume)
         && let Some(anchor) = dir.parent()
         && fs.volume(&anchor).is_ok_and(|found| found.id == volume.id)
     {
         push_place(&mut places, fs, RescueSite::SameVolume, &anchor);
     }
     push_place(&mut places, fs, RescueSite::StateDir, ctx.state.root());
-    for journal in ctx.journals.active() {
-        let Some(base) = journal.parent() else {
+    for log in ctx.logs.active() {
+        let Some(base) = log.parent() else {
             continue;
         };
         if fs
@@ -316,7 +320,7 @@ fn stem(subject: &Subject<'_>) -> String {
 
 /// Keeps the entry of `subject` as the file `<dir>/<stem>.blob`.
 fn store_file(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     subject: &Subject<'_>,
     dir: &AbsPath,
     stem: &str,
@@ -355,7 +359,7 @@ fn store_file(
 /// Writes the description next to the content, so that content that no entry
 /// names can still be traced to its target. A failure is ignored: the content
 /// itself is already kept.
-fn describe(ctx: &JournalCtx, subject: &Subject<'_>, dir: &AbsPath, stem: &str, target: &AbsPath) {
+fn describe(ctx: &LogCtx, subject: &Subject<'_>, dir: &AbsPath, stem: &str, target: &AbsPath) {
     let fs = ctx.fs.as_ref();
     let scope = store::scope(subject.op, ScopePurpose::Maintenance);
     let (Ok(description), Ok(tmp)) = (
@@ -398,6 +402,7 @@ fn read_limited(fs: &dyn FsWrite, path: &AbsPath, limit: u64) -> Option<Vec<u8>>
     (bytes.len() as u64 <= limit).then_some(bytes)
 }
 
+/// Returns the cause that explains why the item does not fit.
 fn unfit(file: bool) -> Cause {
     if file {
         Cause::TooLarge
@@ -409,7 +414,7 @@ fn unfit(file: bool) -> Cause {
 /// Keeps the current content of the entry of `subject` at the first path of
 /// the cascade that accepts it. On failure returns every path that was tried
 /// with its cause.
-pub(crate) fn keep(ctx: &JournalCtx, subject: &Subject<'_>) -> Result<Kept, Vec<Attempt>> {
+pub(crate) fn keep(ctx: &LogCtx, subject: &Subject<'_>) -> Result<Kept, Vec<Attempt>> {
     let fs = ctx.fs.as_ref();
     let mut attempts = Vec::new();
     let meta = match fs.metadata(subject.path, Follow::NoFollow) {
@@ -430,6 +435,52 @@ pub(crate) fn keep(ctx: &JournalCtx, subject: &Subject<'_>) -> Result<Kept, Vec<
         return Err(attempts);
     }
     let stem = stem(subject);
+    let stored = Stored {
+        stem: &stem,
+        kind: meta.kind,
+        size: meta.size,
+    };
+    if let Some(kept) = keep_in_places(ctx, subject, &stored, &mut attempts) {
+        return Ok(kept);
+    }
+    let file = meta.kind == FileKind::File;
+    if let Some(kept) = keep_inline(ctx, subject, file, &mut attempts) {
+        return Ok(kept);
+    }
+    if let Some(kept) = keep_in_result_dir(ctx, subject, &stored, &mut attempts) {
+        return Ok(kept);
+    }
+    keep_in_memory(ctx, subject, file, attempts)
+}
+
+/// What the cascade stores for a subject: the stem of the name of the copy, and the kind and the
+/// size of the entry.
+struct Stored<'a> {
+    stem: &'a str,
+    kind: FileKind,
+    size: u64,
+}
+
+/// The kept content that a copy in the file `file` of the site `site` gives.
+fn kept_file(site: RescueSite, file: AbsPath, size: u64) -> Kept {
+    Kept {
+        site,
+        file: Some(file),
+        memory: None,
+        content_hex: None,
+        size,
+    }
+}
+
+/// Tries the places of the cascade on the volume of the subject and on the volume of the state
+/// in order and stores a copy at the first that accepts it; every place that does not is noted in
+/// `attempts`.
+fn keep_in_places(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    stored: &Stored<'_>,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
     for place in places(ctx, subject) {
         let same_disk = subject
             .volume
@@ -441,56 +492,63 @@ pub(crate) fn keep(ctx: &JournalCtx, subject: &Subject<'_>) -> Result<Kept, Vec<
             });
             continue;
         }
-        match store_file(ctx, subject, &place.dir, &stem, meta.kind) {
-            Ok(file) => {
-                return Ok(Kept {
-                    site: place.site,
-                    file: Some(file),
-                    memory: None,
-                    content_hex: None,
-                    size: meta.size,
-                });
-            }
+        match store_file(ctx, subject, &place.dir, stored.stem, stored.kind) {
+            Ok(file) => return Some(kept_file(place.site, file, stored.size)),
             Err(error) => attempts.push(Attempt {
                 site: place.site,
                 cause: Cause::Fs(error.kind),
             }),
         }
     }
-    let file = meta.kind == FileKind::File;
+    None
+}
+
+/// Carries the content of a small file in the result; `attempts` gets the site when the entry is
+/// no file or does not fit.
+fn keep_inline(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    file: bool,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
+    let fs = ctx.fs.as_ref();
     match file
         .then(|| read_limited(fs, subject.path, ctx.rescue.inline_max))
         .flatten()
     {
-        Some(bytes) => {
-            return Ok(Kept {
-                site: RescueSite::ResultInline,
-                file: None,
-                memory: None,
-                size: bytes.len() as u64,
-                content_hex: Some(hex::encode(bytes)),
-            });
-        }
-        None => attempts.push(Attempt {
+        Some(bytes) => Some(Kept {
             site: RescueSite::ResultInline,
-            cause: unfit(file),
+            file: None,
+            memory: None,
+            size: bytes.len() as u64,
+            content_hex: Some(hex::encode(bytes)),
         }),
+        None => {
+            attempts.push(Attempt {
+                site: RescueSite::ResultInline,
+                cause: unfit(file),
+            });
+            None
+        }
     }
+}
+
+/// Stores a copy next to the result when the configuration names a directory for it; `attempts`
+/// gets the site when the copy fails or no directory is configured.
+fn keep_in_result_dir(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    stored: &Stored<'_>,
+    attempts: &mut Vec<Attempt>,
+) -> Option<Kept> {
+    let fs = ctx.fs.as_ref();
     let mut result_places = Vec::new();
     if let Some(base) = &ctx.rescue.result_dir {
         push_place(&mut result_places, fs, RescueSite::ResultFile, base);
     }
     match result_places.first() {
-        Some(place) => match store_file(ctx, subject, &place.dir, &stem, meta.kind) {
-            Ok(file) => {
-                return Ok(Kept {
-                    site: RescueSite::ResultFile,
-                    file: Some(file),
-                    memory: None,
-                    content_hex: None,
-                    size: meta.size,
-                });
-            }
+        Some(place) => match store_file(ctx, subject, &place.dir, stored.stem, stored.kind) {
+            Ok(file) => return Some(kept_file(RescueSite::ResultFile, file, stored.size)),
             Err(error) => attempts.push(Attempt {
                 site: RescueSite::ResultFile,
                 cause: Cause::Fs(error.kind),
@@ -501,6 +559,18 @@ pub(crate) fn keep(ctx: &JournalCtx, subject: &Subject<'_>) -> Result<Kept, Vec<
             cause: Cause::Unavailable,
         }),
     }
+    None
+}
+
+/// Holds the content of a file in memory, the last path of the cascade; fails with every attempt
+/// when the entry is no file or the memory has no room.
+fn keep_in_memory(
+    ctx: &LogCtx,
+    subject: &Subject<'_>,
+    file: bool,
+    mut attempts: Vec<Attempt>,
+) -> Result<Kept, Vec<Attempt>> {
+    let fs = ctx.fs.as_ref();
     let held = file
         .then(|| read_limited(fs, subject.path, ctx.rescue.item_max))
         .flatten()
@@ -532,7 +602,7 @@ pub(crate) fn keep(ctx: &JournalCtx, subject: &Subject<'_>) -> Result<Kept, Vec<
 /// a provider), at the first path of the cascade that accepts it: the state
 /// directory of the account, the result, a file next to the result, memory.
 pub(crate) fn keep_bytes(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     op: OpId,
     index: TargetIndex,
     label: &str,
@@ -675,6 +745,7 @@ fn cause_text(cause: Cause) -> &'static str {
     }
 }
 
+/// Returns the text that describes the rescue site.
 fn site_text(site: RescueSite) -> &'static str {
     match site {
         RescueSite::SameVolume => "another place on the volume",
@@ -706,9 +777,9 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         }
         Irreversible::NoSpaceForCopy => "there was no space for a copy of the previous content",
         Irreversible::TrashInactive => "the trash is disabled or its space service is not running",
-        Irreversible::NetworkVolume => "the target lies on a network volume without a journal",
-        Irreversible::RemovableVolume => "the target lies on a removable volume without a journal",
-        Irreversible::Purged => "journal entries were purged",
+        Irreversible::NetworkVolume => "the target lies on a network volume without a log",
+        Irreversible::RemovableVolume => "the target lies on a removable volume without a log",
+        Irreversible::Purged => "log entries were purged",
         Irreversible::SpecialFile => {
             "the target is a special file (device, pipe, socket or pseudo file system)"
         }
@@ -721,14 +792,14 @@ pub(crate) fn reason_text(reason: Irreversible) -> &'static str {
         Irreversible::JobOutputRemoved => "the kept output of a background job was removed",
         Irreversible::ProcessStateChanged => "the state of a running process was changed",
         Irreversible::TrashEntriesExpired => {
-            "journal entries of earlier operations expired because of this operation"
+            "log entries of earlier operations expired because of this operation"
         }
         Irreversible::TrashError => "the trash failed while recording the operation",
         _ => "the trash could not keep the previous content",
     }
 }
 
-/// Whether a failure with `reason` is a failure of the journal that the
+/// Whether a failure with `reason` is a failure of the log that the
 /// cascade of preservation paths may overcome, as opposed to a decision of
 /// the configuration, of the class of the volume or of the size limits.
 pub(crate) fn cascades(reason: Irreversible) -> bool {
@@ -779,7 +850,15 @@ pub(crate) fn alert_erased(path: &str) -> String {
     )
 }
 
-/// Complete message for content that was kept but that no journal entry names,
+/// Complete message of the removal of a reproducible directory (`node_modules`,
+/// the output of a build) that the trash did not keep. Never shortened.
+pub(crate) fn alert_reproducible(path: &str) -> String {
+    format!(
+        "The operation removed {path} without a copy in the trash: the directory can be recreated by the build, so its content was deliberately not kept and `undo` cannot bring it back."
+    )
+}
+
+/// Complete message for content that was kept but that no log entry names,
 /// so that `undo` cannot bring it back. Never shortened.
 pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> String {
     let place = match kept.site {
@@ -803,6 +882,7 @@ pub(crate) fn alert_kept(path: &str, reason: Irreversible, kept: &Kept) -> Strin
 mod tests {
     use super::*;
 
+    /// Covers the case: external names round trip only inside rescue directories.
     #[test]
     fn external_names_round_trip_only_inside_rescue_directories() {
         let inside = AbsPath::for_test("/vol/.nurt-rescue/0000000000000001-00000000-abc.blob");
@@ -818,6 +898,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: every reason of the irreversible marker has its own text.
     #[test]
     fn every_reason_of_the_irreversible_marker_has_its_own_text() {
         let generic = reason_text(Irreversible::TrashError);
@@ -834,6 +915,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the alert names every path that was tried.
     #[test]
     fn the_alert_names_every_path_that_was_tried() {
         let attempts = [
@@ -858,8 +940,9 @@ mod tests {
         assert!(message.contains("memory (the content is too large)"));
     }
 
+    /// Checks that only failures of the log cascade.
     #[test]
-    fn only_failures_of_the_journal_cascade() {
+    fn only_failures_of_the_log_cascade() {
         for reason in Irreversible::ALL {
             let expected = matches!(
                 reason,
@@ -869,6 +952,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: memory holds content and gives it back once.
     #[test]
     fn memory_holds_content_and_gives_it_back_once() {
         let rescue = Rescue::default();

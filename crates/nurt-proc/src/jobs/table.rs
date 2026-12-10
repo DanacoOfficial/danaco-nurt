@@ -6,7 +6,7 @@
 // Responsibility:   Job table in the state directory.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Job table in the state directory.
@@ -252,6 +252,7 @@ impl JobTable {
         Err(self.unknown(id))
     }
 
+    /// Builds the error for the unknown job identifier.
     fn unknown(&self, id: &str) -> Error {
         let mut error = Error::new(
             ErrorCode::UnknownJob,
@@ -379,14 +380,17 @@ impl JobTable {
         Ok(expired)
     }
 
+    /// Returns the path of the record file of the job.
     fn record_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.json"))
     }
 
+    /// Returns the path of the input file of the job.
     fn input_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.input.json"))
     }
 
+    /// Returns the path of the lock file of the job.
     fn lock_path(&self, id: &str) -> PathBuf {
         self.dir.join(format!("{id}.lock"))
     }
@@ -483,6 +487,7 @@ pub(crate) fn io_error(what: &str, error: &io::Error) -> Error {
         .with_detail("os_error", serde_json::json!(error.to_string()))
 }
 
+/// Writes the bytes to the file atomically.
 fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     let name = path
         .file_name()
@@ -497,6 +502,7 @@ fn write_atomic(path: &Path, bytes: &[u8], private: bool) -> Result<()> {
     })
 }
 
+/// Creates the file with the bytes and fails when it exists.
 fn write_new(path: &Path, bytes: &[u8], private: bool) -> io::Result<()> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
@@ -511,6 +517,7 @@ fn write_new(path: &Path, bytes: &[u8], private: bool) -> io::Result<()> {
     file.sync_all()
 }
 
+/// Opens the lock file and creates it when it is missing.
 fn open_lock(path: &Path) -> Result<File> {
     OpenOptions::new()
         .read(true)

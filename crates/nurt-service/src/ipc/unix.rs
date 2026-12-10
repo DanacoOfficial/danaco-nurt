@@ -6,7 +6,7 @@
 // Responsibility:   Unix socket transport of the control channel.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unix socket transport of the control channel.
@@ -76,6 +76,7 @@ impl SocketListener {
     }
 }
 
+/// Removes a stale socket file.
 fn remove_stale(path: &Path) -> io::Result<()> {
     match fs::symlink_metadata(path) {
         Ok(metadata) if metadata.file_type().is_socket() => fs::remove_file(path),
@@ -89,12 +90,14 @@ fn remove_stale(path: &Path) -> io::Result<()> {
 }
 
 impl TimedRead for UnixStream {
+    /// Sets the idle timeout of the connection.
     fn set_idle(&mut self, limit: Option<Duration>) -> io::Result<()> {
         self.set_read_timeout(limit)
     }
 }
 
 impl Listener for SocketListener {
+    /// Accepts a connection.
     fn accept(&self) -> io::Result<Accepted> {
         let (stream, _) = self.listener.accept()?;
         // macOS refuses the option with EINVAL when the peer has already
@@ -115,10 +118,12 @@ impl Listener for SocketListener {
         })
     }
 
+    /// Wakes the accepting thread with a connection.
     fn wake(&self) {
         UnixStream::connect(&self.path).ok();
     }
 
+    /// Removes the socket file.
     fn remove(&self) {
         fs::remove_file(&self.path).ok();
     }
@@ -143,6 +148,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: bound socket has owner only permissions and leaves no staging directory.
     #[test]
     fn bound_socket_has_owner_only_permissions_and_leaves_no_staging_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -156,6 +162,7 @@ mod tests {
         assert!(!path.exists());
     }
 
+    /// Covers the case: a connection closed before accept is accepted and does not hide the next.
     #[test]
     fn a_connection_closed_before_accept_is_accepted_and_does_not_hide_the_next() {
         let dir = tempfile::tempdir().unwrap();
@@ -173,6 +180,7 @@ mod tests {
         drop(live);
     }
 
+    /// Covers the case: leftover staging directory and stale socket are replaced.
     #[test]
     fn leftover_staging_directory_and_stale_socket_are_replaced() {
         let dir = tempfile::tempdir().unwrap();
@@ -186,6 +194,7 @@ mod tests {
         assert!(!staging.exists());
     }
 
+    /// Covers the case: a planted link in place of the staging directory is not followed.
     #[test]
     fn a_planted_link_in_place_of_the_staging_directory_is_not_followed() {
         let dir = tempfile::tempdir().unwrap();

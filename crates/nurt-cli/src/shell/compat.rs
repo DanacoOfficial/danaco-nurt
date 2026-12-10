@@ -6,7 +6,7 @@
 // Responsibility:   The one place where a line of POSIX shell text without a translation is handed to the compatibility interpreter.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The one place where a line of POSIX shell text without a translation is
@@ -86,6 +86,7 @@ pub fn run_script(path: &str) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the dialect follows the name of the program.
     #[test]
     fn the_dialect_follows_the_name_of_the_program() {
         assert_eq!(Dialect::of_program("/bin/sh"), Dialect::Posix);
@@ -97,6 +98,7 @@ mod tests {
         assert_eq!(Dialect::of_program("shell"), Dialect::Nurt);
     }
 
+    /// Covers the case: a line without a translation names the pending interpreter.
     #[test]
     fn a_line_without_a_translation_names_the_pending_interpreter() {
         let Err(CliError::Failure(message)) = run_unhandled("a | b") else {

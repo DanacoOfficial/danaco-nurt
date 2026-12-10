@@ -6,7 +6,7 @@
 // Responsibility:   Lexical correction corpus: the format of every case and the result of the character normalization and token rules on the cases they decide alone.
 // Dependencies:     nurt_contracts, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lexical correction corpus: the format of every case and the result of the
@@ -182,7 +182,7 @@ fn corpus_files(directory: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn load_cases() -> Vec<Case> {
-    let root = repository_root().join("tests/d1/correction/lexical");
+    let root = repository_root().join("tests/language/correction/lexical");
     let mut files = Vec::new();
     corpus_files(&root, &mut files);
     files.sort();

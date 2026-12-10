@@ -6,7 +6,7 @@
 // Responsibility:   Readers of the local indexes of package repositories.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Readers of the local indexes of package repositories.
@@ -55,6 +55,7 @@ pub struct IndexWarning {
 }
 
 impl IndexWarning {
+    /// Creates a warning of the report with the code and the detail.
     pub(crate) fn new(code: &'static str, detail: impl Into<String>) -> Self {
         Self {
             code,
@@ -75,6 +76,7 @@ pub struct IndexReport {
 }
 
 impl IndexReport {
+    /// Adds a warning to the report.
     pub(crate) fn warn(&mut self, code: &'static str, detail: impl Into<String>) {
         self.warnings.push(IndexWarning::new(code, detail));
     }

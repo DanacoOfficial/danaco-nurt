@@ -6,7 +6,7 @@
 // Responsibility:   Byte order mark of UTF-16 little endian.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
@@ -63,6 +63,7 @@ impl TextEncoding {
     /// assert_eq!(encoding.encode(&text), b"\xFF\xFEa\x00");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `decode`.
     pub fn decode(bytes: &[u8]) -> Result<(Self, Vec<u8>)> {
         if let Some(body) = bytes.strip_prefix(UTF8_BOM) {
             return utf8(body, UTF8_BOM.len()).map(|text| (Self::Utf8Bom, text));
@@ -89,6 +90,7 @@ impl TextEncoding {
     }
 }
 
+/// Builds the error of invalid bytes of the encoding.
 fn invalid(offset: usize, encoding: &str) -> Error {
     Error::new(
         ErrorCode::Encoding,
@@ -99,6 +101,7 @@ fn invalid(offset: usize, encoding: &str) -> Error {
     .with_detail("byte", offset.into())
 }
 
+/// Decodes the body as UTF-8.
 fn utf8(body: &[u8], base: usize) -> Result<Vec<u8>> {
     match std::str::from_utf8(body) {
         Ok(_) => Ok(body.to_vec()),
@@ -106,6 +109,7 @@ fn utf8(body: &[u8], base: usize) -> Result<Vec<u8>> {
     }
 }
 
+/// Decodes the body as UTF-16 with the byte order of the unit function.
 fn utf16(body: &[u8], unit: fn([u8; 2]) -> u16) -> Result<Vec<u8>> {
     let base = UTF16LE_BOM.len();
     if !body.len().is_multiple_of(2) {

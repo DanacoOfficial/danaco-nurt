@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents write.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # write
@@ -29,7 +29,10 @@ write [<path>] [<text>] (path: <path> | files: <list<map<any>>>) [name: value]..
 transakcji: zapisane są wszystkie pliki albo żaden. Zawartością jest `text`,
 zawartość wskazana przez `from`, bajty `data` lub rekordy wejściowe. `size`
 obcina lub rozszerza plik bez zawartości; `data` z `offset` zapisuje bajty w
-miejscu.
+miejscu. `data` przyjmuje literał bajtów, `b"MZ\x90\x00"`: drukowalne znaki
+ASCII oraz sekwencje `\\`, `\"`, `\n`, `\r`, `\t`, `\0` i `\xNN` (dwie cyfry
+szesnastkowe), po jednym bajcie. Tekst podany dla `data` kończy się błędem
+`E_TYPE`, a jego `fix` to ten sam tekst zapisany jako `b"…"`.
 
 `mode` ma wartość `auto`, gdy nie został podany: brakujący plik jest tworzony,
 a istniejący zastępowany, a wynik zawiera ostrzeżenie `overwrote_existing` z
@@ -101,6 +104,10 @@ write "/etc/hosts" "127.0.0.1 localhost\n" mode: append privilege: elevated
 
 Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `elevated`, gdy cel kończy się błędem `E_PERMISSION` lub `E_PRIVILEGE`.
 
+Zapis na tekst istniejącego pliku pokazuje różnicę w rekordzie `change` tak jak
+`edit`: `diff` zawiera fragmenty, najwyżej `report.diff_max_hunks`, a `added` i
+`removed` liczą wiersze całej różnicy.
+
 ## Parametry {#parameters}
 
 | Parametr | Typ | Wartość domyślna | Opis |
@@ -117,7 +124,7 @@ Przy `privilege: auto` etap działa z kontem i jest powtarzany jednokrotnie z `e
 | `format` | `enum(auto\|json\|yaml\|toml\|csv\|tsv\|text)` | `auto` | Serializacja zapisywanych rekordów; auto podąża za rozszerzeniem pliku. |
 | `files` | `list<map<any>>` | jeden z `target` | Partia plików zapisywanych w jednej transakcji, każdy ze ścieżką, tekstem i opcjonalnym trybem. |
 | `value_type` | `enum(string\|dword\|qword\|multi_string\|expand_string\|binary)` | brak | Typ wartości rejestru; tylko dla ścieżek registry:. |
-| `file_mode` | `text` | brak | Uprawnienia nowego pliku, takie jak "0644". |
+| `file_mode` | `text` | brak | Uprawnienia nowego pliku, takie jak "0644"; tryb tylko do odczytu, taki jak "0444", jest nadawany po zapisaniu treści, więc plik powstaje z tym trybem. |
 | `size` | `size` | brak | Obcina lub rozszerza plik do tego rozmiaru. |
 | `data` | `bytes` | brak | Bajty do zapisu. |
 | `offset` | `int` | brak | Przesunięcie w bajtach, od którego zapisywane są dane. |
@@ -178,6 +185,16 @@ write "/home/user/app/settings.json" r#"{"debug": false}"#
 + /home/user/app/settings.json
 ```
 
+Zapis bajtów, a nie tekstu, za pomocą literału bajtów; `\x90` i `\x00` to pojedyncze bajty:
+
+```nurt example
+write "/home/user/app/header.bin" data: b"MZ\x90\x00" mode: create
+```
+
+```text expected
++ /home/user/app/header.bin
+```
+
 Zapis dwóch plików w jednej transakcji; brakujący katalog `docs` jest tworzony:
 
 ```nurt example
@@ -191,6 +208,7 @@ write files: [{path: "/home/user/app/a.txt", text: "a\n"}, {path: "/home/user/ap
 | `E_MISSING_PARAM` | brak zarówno `path`, jak i `files` | podaj plik do zapisu |
 | `E_EXISTS` | `mode: create`, a plik istnieje | użyj `mode: overwrite` lub `mode: append` albo pomiń `mode` |
 | `E_PARAM_CONFLICT` | dwa źródła zawartości, `path` z `files` albo `offset` bez `data` | podaj jedno źródło zawartości |
+| `E_TYPE` | tekst podany dla `data` | zapisz tekst jako literał bajtów, `b"…"` |
 | `E_ENCODING` | znak, którego kodowanie pliku nie może przedstawić | najpierw przekonwertuj plik do UTF-8 za pomocą `convert` albo podaj `encoding` |
 | `E_STALE` | plik zmienił się po odczytaniu jego etagu lub po planie, także gdy jest nadpisywany z `mode: overwrite` | odczytaj plik ponownie i użyj nowego etagu albo nadpisz celowo za pomocą `NURT_CONFLICT=force` |
 | `E_NOT_FOUND` | brakuje katalogu nadrzędnego, a `parents` ma wartość `false`, albo dowiązanie wskazuje brakujący wpis | ustaw `parents: true` lub utwórz cel |

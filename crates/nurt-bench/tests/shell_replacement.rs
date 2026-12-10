@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the measures M1 to M3 with a stand-in for the nurt executable.
 // Dependencies:     nurt_bench
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the measures M1 to M3 with a stand-in for the `nurt` executable.
@@ -126,21 +126,19 @@ fn measured(jobs: usize) -> Result<Report, Box<dyn std::error::Error>> {
 fn m1_classifies_commands_and_ranks_gaps() -> TestResult {
     let report = measured(2)?;
     let total = &report.m1.total;
-    assert_eq!(total.unique.native, 1);
+    assert_eq!(total.unique.native, 2);
     assert_eq!(total.unique.run, 1);
     assert_eq!(total.unique.requires_shell, 2);
-    assert_eq!(total.unique.rejected, 1);
-    assert_eq!(total.weighted.native, 3);
+    assert_eq!(total.unique.rejected, 0);
+    assert_eq!(total.weighted.native, 4);
     assert_eq!(total.weighted.run, 2);
     assert_eq!(total.weighted.requires_shell, 5);
-    assert_eq!(total.weighted.rejected, 1);
+    assert_eq!(total.weighted.rejected, 0);
     let keys: Vec<&str> = report.m1.gaps.iter().map(|gap| gap.key.as_str()).collect();
-    assert_eq!(
-        keys,
-        ["shell-invocation: bash", "cmd: no translator", "loop"]
-    );
+    assert_eq!(keys, ["shell-invocation: bash", "loop"]);
     assert_eq!(report.m1.gaps[0].occurrences, 4);
-    assert_eq!(report.m1.by_source["other"].unique.rejected, 1);
+    // The command of `cmd` is translated by `nurt migrate --language cmd`.
+    assert_eq!(report.m1.by_source["other"].unique.native, 1);
     assert_eq!(report.m1.by_source["test"].weighted.native, 3);
     Ok(())
 }

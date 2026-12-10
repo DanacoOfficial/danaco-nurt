@@ -6,7 +6,7 @@
 // Responsibility:   The symmetric ciphers of the crypto binding: AES in the modes ECB, CBC, CFB, CFB8, OFB, CTR and GCM, ChaCha20 and ChaCha20-Poly1305, AES-KW and the CipherBase class.
 // Dependencies:     nurt_js, aes, chacha20, ghash, poly1305, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Symmetric ciphers.
@@ -74,6 +74,7 @@ impl CipherInfo {
         }
     }
 
+    /// Returns the name of the mode.
     fn mode_name(&self) -> &'static str {
         match self.mode {
             Mode::Ecb => "ecb",
@@ -86,11 +87,13 @@ impl CipherInfo {
         }
     }
 
+    /// Reports whether the cipher is authenticated.
     fn is_aead(&self) -> bool {
         matches!(self.mode, Mode::Gcm | Mode::ChaCha20Poly1305)
     }
 }
 
+/// Builds the description of a cipher.
 const fn info(name: &'static str, nid: u32, mode: Mode, key_length: usize) -> CipherInfo {
     CipherInfo { name, nid, mode, key_length }
 }
@@ -170,6 +173,7 @@ pub(crate) fn find_cipher(name: &str) -> Option<CipherInfo> {
     CIPHERS.iter().find(|cipher| cipher.name == canonical).copied()
 }
 
+/// Returns the cipher with the numeric identifier.
 fn find_nid(nid: u32) -> Option<CipherInfo> {
     CIPHERS.iter().find(|cipher| cipher.nid == nid).copied()
 }
@@ -195,6 +199,7 @@ impl Aes {
         })
     }
 
+    /// Encrypts the block.
     pub(crate) fn encrypt(&self, block: &mut [u8; 16]) {
         let mut data = aes::Block::from(*block);
         match self {
@@ -205,6 +210,7 @@ impl Aes {
         block.copy_from_slice(&data);
     }
 
+    /// Decrypts the block.
     pub(crate) fn decrypt(&self, block: &mut [u8; 16]) {
         let mut data = aes::Block::from(*block);
         match self {
@@ -228,6 +234,7 @@ fn join_blocks(left: [u8; 8], right: [u8; 8]) -> [u8; 16] {
     block
 }
 
+/// XORs the other bytes into the target.
 fn xor_into(target: &mut [u8], other: &[u8]) {
     for (byte, mask) in target.iter_mut().zip(other) {
         *byte ^= mask;
@@ -283,6 +290,7 @@ pub(crate) fn aes_cbc_decrypt(key: &[u8], iv: &[u8], data: &[u8]) -> Option<Vec<
     Some(out)
 }
 
+/// Removes the padding from the output.
 fn strip_padding(out: &mut Vec<u8>) -> Option<()> {
     let pad = usize::from(*out.last()?);
     if pad == 0 || pad > 16 || pad > out.len() {
@@ -384,15 +392,18 @@ struct Ghash {
 }
 
 impl Ghash {
+    /// Creates the GHASH state with the subkey.
     fn new(subkey: &[u8; 16]) -> Ghash {
         let key = ghash::Key::from(*subkey);
         Ghash { hash: <ghash::GHash as KeyInit>::new(&key), partial: Vec::new() }
     }
 
+    /// Updates the hash with the data padded to a block.
     fn padded(&mut self, data: &[u8]) {
         self.hash.update_padded(data);
     }
 
+    /// Updates the hash with a stream of data.
     fn stream(&mut self, data: &[u8]) {
         self.partial.extend_from_slice(data);
         let full = self.partial.len() / 16 * 16;
@@ -428,6 +439,7 @@ struct Gcm {
 }
 
 impl Gcm {
+    /// Creates the GCM state with the cipher and the initialization vector.
     fn new(aes: Aes, iv: &[u8]) -> Gcm {
         let mut subkey = [0_u8; 16];
         aes.encrypt(&mut subkey);
@@ -458,11 +470,13 @@ impl Gcm {
         }
     }
 
+    /// Adds additional authenticated data.
     fn aad(&mut self, data: &[u8]) {
         self.ghash.padded(data);
         self.aad_length += data.len() as u64;
     }
 
+    /// Applies the key stream to the data.
     fn keystream(&mut self, data: &mut [u8]) {
         for byte in data.iter_mut() {
             if self.used == 16 {
@@ -476,12 +490,14 @@ impl Gcm {
         }
     }
 
+    /// Encrypts the data.
     fn encrypt(&mut self, data: &mut [u8]) {
         self.keystream(data);
         self.ghash.stream(data);
         self.text_length += data.len() as u64;
     }
 
+    /// Decrypts the data.
     fn decrypt(&mut self, data: &mut [u8]) {
         self.ghash.stream(data);
         self.text_length += data.len() as u64;
@@ -528,6 +544,7 @@ pub(crate) fn gcm_open(key: &[u8], iv: &[u8], aad: &[u8], data: &[u8], tag_lengt
     constant_time_equal(tag.get(..tag_length).unwrap_or_default(), expected).then_some(out)
 }
 
+/// Compares two byte strings in constant time.
 pub(crate) fn constant_time_equal(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0_u8, |acc, (x, y)| acc | (x ^ y)) == 0
 }
@@ -546,6 +563,7 @@ struct ChaChaPoly {
 }
 
 impl ChaChaPoly {
+    /// Creates the ChaCha20-Poly1305 state with the key and the nonce.
     fn new(key: &[u8], nonce: &[u8]) -> Option<ChaChaPoly> {
         let mut stream = chacha20::ChaCha20::new_from_slices(key, nonce).ok()?;
         let mut mac_key = [0_u8; 64];
@@ -563,11 +581,13 @@ impl ChaChaPoly {
         })
     }
 
+    /// Adds additional authenticated data.
     fn add_aad(&mut self, data: &[u8]) {
         self.aad.extend_from_slice(data);
         self.aad_length += data.len() as u64;
     }
 
+    /// Closes the additional authenticated data.
     fn close_aad(&mut self) {
         if !self.aad_done {
             let aad = std::mem::take(&mut self.aad);
@@ -576,6 +596,7 @@ impl ChaChaPoly {
         }
     }
 
+    /// Feeds the data to the state after closing the additional data.
     fn feed(&mut self, data: &[u8]) {
         self.close_aad();
         self.partial.extend_from_slice(data);
@@ -587,11 +608,13 @@ impl ChaChaPoly {
         self.text_length += data.len() as u64;
     }
 
+    /// Encrypts the data.
     fn encrypt(&mut self, data: &mut [u8]) {
         self.stream.apply_keystream(data);
         self.feed(data);
     }
 
+    /// Decrypts the data.
     fn decrypt(&mut self, data: &mut [u8]) {
         self.feed(data);
         self.stream.apply_keystream(data);
@@ -664,14 +687,17 @@ fn invalid_state(message: &str) -> Thrown {
     errors::node_error(ErrorKind::Error, "ERR_CRYPTO_INVALID_STATE", message)
 }
 
+/// Builds the error of an invalid key length.
 fn invalid_key_length() -> Thrown {
     errors::node_error(ErrorKind::RangeError, "ERR_CRYPTO_INVALID_KEYLEN", "Invalid key length")
 }
 
+/// Builds the error of an invalid initialization vector.
 fn invalid_iv() -> Thrown {
     errors::node_error(ErrorKind::TypeError, "ERR_CRYPTO_INVALID_IV", "Invalid initialization vector")
 }
 
+/// Builds the error of an invalid length of the tag.
 fn invalid_tag_length(length: usize) -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -680,14 +706,17 @@ fn invalid_tag_length(length: usize) -> Thrown {
     )
 }
 
+/// Builds the error of a failed authentication.
 fn authentication_failed() -> Thrown {
     Thrown::Error(nurt_js::ErrorSpec::new(ErrorKind::Error, "Unsupported state or unable to authenticate data"))
 }
 
+/// Builds an error of the cryptography library with the code.
 fn openssl(code: &str, message: &str) -> Thrown {
     super::keys::ossl_error(code, message)
 }
 
+/// Reports whether the length of the tag is valid for the mode.
 fn valid_tag_length(mode: Mode, length: usize) -> bool {
     match mode {
         Mode::Gcm => matches!(length, 4 | 8 | 12..=16),
@@ -766,6 +795,7 @@ impl Cipher {
         })
     }
 
+    /// Processes the data in blocks and returns the output.
     fn block_step(&mut self, data: &[u8]) -> Vec<u8> {
         let encrypt = self.encrypt;
         let mode = self.info.mode;
@@ -930,6 +960,7 @@ impl Cipher {
         }
     }
 
+    /// Finishes the authenticated mode with the tag.
     fn finish_aead(&mut self, tag: [u8; 16]) -> JsResult<Vec<u8>> {
         if self.encrypt {
             self.tag = Some(tag.get(..self.tag_length).unwrap_or_default().to_vec());
@@ -995,10 +1026,12 @@ pub(crate) struct CipherHandle {
     cipher: RefCell<Cipher>,
 }
 
+/// Returns the cipher of the call.
 fn this_cipher(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<CipherHandle>> {
     wrapped::<CipherHandle>(scope, call.this)?.ok_or_else(|| errors::invalid_this("CipherBase"))
 }
 
+/// Builds the error of an unknown cipher.
 fn unknown_cipher() -> Thrown {
     errors::node_error(ErrorKind::Error, "ERR_CRYPTO_UNKNOWN_CIPHER", "Unknown cipher")
 }
@@ -1139,10 +1172,12 @@ pub(crate) fn get_cipher_info(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsR
 mod tests {
     use super::*;
 
+    /// Decodes the hexadecimal text for the tests.
     fn hex(text: &str) -> Vec<u8> {
         (0..text.len()).step_by(2).map(|index| u8::from_str_radix(&text[index..index + 2], 16).unwrap()).collect()
     }
 
+    /// Covers the case: gcm matches the test case 4 of the gcm specification.
     #[test]
     fn gcm_matches_the_test_case_4_of_the_gcm_specification() {
         let key = hex("feffe9928665731c6d6a8f9467308308");
@@ -1161,6 +1196,7 @@ mod tests {
         assert_eq!(gcm_open(&key, &iv, &aad, &sealed, 16).unwrap(), plain);
     }
 
+    /// Covers the case: chacha20 poly1305 matches rfc 8439.
     #[test]
     fn chacha20_poly1305_matches_rfc_8439() {
         let key = hex("808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f");
@@ -1172,6 +1208,7 @@ mod tests {
         assert_eq!(chacha_open(&key, &nonce, &aad, &sealed).unwrap(), plain);
     }
 
+    /// Covers the case: aes kw matches rfc 3394.
     #[test]
     fn aes_kw_matches_rfc_3394() {
         let key = hex("000102030405060708090a0b0c0d0e0f");
@@ -1181,6 +1218,7 @@ mod tests {
         assert_eq!(aes_kw_unwrap(&key, &wrapped).unwrap(), data);
     }
 
+    /// Covers the case: cbc round trips and streams.
     #[test]
     fn cbc_round_trips_and_streams() {
         let key = [7_u8; 32];

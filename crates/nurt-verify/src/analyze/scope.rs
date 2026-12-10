@@ -6,7 +6,7 @@
 // Responsibility:   Files covered by an analysis or a formatting run.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files covered by an analysis or a formatting run.
@@ -120,6 +120,7 @@ pub(crate) fn ensure_inside(dir: &Path, paths: &[String]) -> Result<()> {
     }
 }
 
+/// Restricts the scope to the files that changed.
 fn restrict_to_changed(ctx: &ExecCtx, dir: &Path, scope: &mut Scope) -> Result<()> {
     let git = ctx.services().git_query().ok_or_else(|| {
         Error::new(
@@ -167,6 +168,7 @@ enum Target {
     Elsewhere,
 }
 
+/// Returns the target of the path.
 fn target(dir: &Path, path: &str) -> Target {
     if let Some(inside) = relative(dir, path) {
         return Target::Inside(inside);
@@ -197,6 +199,7 @@ fn relative(dir: &Path, path: &str) -> Option<String> {
     (!text.is_empty() && text != ".").then(|| text.to_owned())
 }
 
+/// Lists the files of the directory.
 fn list_files(ctx: &ExecCtx, dir: &Path) -> Vec<String> {
     let mut files: Vec<String> = match ctx.files() {
         Some(service) => service
@@ -218,6 +221,7 @@ fn list_files(ctx: &ExecCtx, dir: &Path) -> Vec<String> {
     files
 }
 
+/// Walks the directory and collects the files.
 fn walk_directory(root: &Path, current: &Path, found: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(current) else {
         return;
@@ -242,6 +246,7 @@ fn walk_directory(root: &Path, current: &Path, found: &mut Vec<String>) {
 mod tests {
     use super::*;
 
+    /// Covers the case: a path inside the directory or relative is accepted.
     #[test]
     fn a_path_inside_the_directory_or_relative_is_accepted() {
         let dir = Path::new("/srv/app");
@@ -250,6 +255,7 @@ mod tests {
         assert!(ensure_inside(dir, &[]).is_ok());
     }
 
+    /// Covers the case: an absolute path outside the directory is an error that names both.
     #[test]
     fn an_absolute_path_outside_the_directory_is_an_error_that_names_both() {
         let dir = Path::new("/srv/app");

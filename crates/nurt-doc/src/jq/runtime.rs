@@ -6,7 +6,7 @@
 // Responsibility:   Execution environment of `jq` filters.
 // Dependencies:     jaq_core, jaq_json, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution environment of `jq` filters.
@@ -452,6 +452,7 @@ fn decode_base64(input: &Val) -> Result<Val, jaq_core::Error<Val>> {
     Ok(Val::from(String::from_utf8_lossy(&bytes).into_owned()))
 }
 
+/// Passes the value on, unless the context is cancelled.
 fn pass<'a>(runtime: &&'a Runtime<'a>, value: Val) -> ValXs<'a, Val> {
     match runtime.step() {
         Ok(()) => box_once(Ok(value)),
@@ -459,6 +460,7 @@ fn pass<'a>(runtime: &&'a Runtime<'a>, value: Val) -> ValXs<'a, Val> {
     }
 }
 
+/// Passes the value on, checking the guards of the context.
 fn pass_guarded<'a>(runtime: &&'a Runtime<'a>, value: Val) -> ValXs<'a, Val> {
     match runtime.guard() {
         Ok(()) => box_once(Ok(value)),

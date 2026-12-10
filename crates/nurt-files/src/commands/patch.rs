@@ -6,7 +6,7 @@
 // Responsibility:   `patch`: application of a unified or git diff to the files under a root directory, in one transaction.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `patch`: application of a unified or git diff to the files under a root
@@ -45,7 +45,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, Follow, Fs, MetaChange};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::record::{Change, Effect, EffectStatus, HunkStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -129,6 +129,7 @@ const ZONE_DIGITS: usize = 4;
 pub(crate) struct ApplyPatch;
 
 impl StageImpl for ApplyPatch {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -137,12 +138,14 @@ impl StageImpl for ApplyPatch {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for ApplyPatch {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -181,6 +184,7 @@ impl EffectStage for ApplyPatch {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -200,7 +204,7 @@ impl EffectStage for ApplyPatch {
             .map(|step| (step.op, step.change))
             .unzip();
         // The new text is known before the first byte is written, so a rejected
-        // patch leaves the files as they are even without the journal.
+        // patch leaves the files as they are even without the log.
         for check in &state.checks {
             check_change(
                 ctx,
@@ -256,6 +260,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Reads the settings of the patch from the arguments.
     fn from_args(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         let root = path_arg_for_change(args, ROOT, ctx)?.ok_or_else(|| {
             Error::new(
@@ -426,6 +431,7 @@ fn read_originals(
     Ok(originals)
 }
 
+/// Builds the error of a path that is not a file.
 fn not_a_file_error(path: &AbsPath, kind: FileKind) -> Error {
     let message = match kind {
         FileKind::Directory => {
@@ -460,6 +466,7 @@ struct Outcomes {
 }
 
 impl Outcomes {
+    /// Collects the planned changes by file.
     fn collect(changes: Vec<PlannedChange>) -> Self {
         let mut files: BTreeMap<String, Outcome> = BTreeMap::new();
         let mut renames = Vec::new();
@@ -515,6 +522,7 @@ impl Outcomes {
     }
 }
 
+/// Returns the flags that describe the hunks.
 fn hunk_flags(hunks: &[HunkOutcome]) -> BTreeSet<&'static str> {
     let mut flags = BTreeSet::new();
     if hunks.iter().any(|hunk| hunk.offset != 0) {
@@ -637,6 +645,72 @@ struct Built {
     notable: Vec<NotableEntry>,
 }
 
+/// Keeps the text of a created or changed file for the check that `validate` asks for; nothing when the check is off.
+fn push_check(
+    checks: &mut Vec<TextCheck>,
+    settings: &Settings,
+    path: &AbsPath,
+    before: &str,
+    after: &str,
+) {
+    if settings.validate != Validate::Off {
+        checks.push(TextCheck {
+            path: path.clone(),
+            before: before.to_owned(),
+            after: after.to_owned(),
+        });
+    }
+}
+
+/// Plans the renames that change no content, pushes their steps and returns the paths that they handled, so that the files are not planned a second time.
+///
+/// # Errors
+///
+/// Returns an error when a rename cannot be planned.
+fn pure_renames<'a>(
+    fs: &dyn Fs,
+    settings: &Settings,
+    originals: &BTreeMap<String, Original>,
+    outcomes: &'a Outcomes,
+    dirs: &mut BTreeSet<AbsPath>,
+    steps: &mut Vec<Step>,
+) -> Result<BTreeSet<&'a str>> {
+    let mut handled = BTreeSet::new();
+    for (from, to) in &outcomes.renames {
+        if let Some(step) = pure_rename(fs, settings, originals, outcomes, from, to, dirs)? {
+            handled.insert(from.as_str());
+            handled.insert(to.as_str());
+            steps.push(step);
+        }
+    }
+    Ok(handled)
+}
+
+/// Puts the creation of the missing directories before the other steps of the plan.
+fn assemble(
+    dirs: BTreeSet<AbsPath>,
+    steps: Vec<Step>,
+    checks: Vec<TextCheck>,
+    notable: Vec<NotableEntry>,
+) -> Built {
+    let mut all: Vec<Step> = dirs
+        .into_iter()
+        .map(|dir| {
+            let op = FileOp::create_dir(dir, NEW_DIR_MODE);
+            Step {
+                change: planned_change(&op.target),
+                op,
+            }
+        })
+        .collect();
+    all.extend(steps);
+    Built {
+        steps: all,
+        checks,
+        notable,
+    }
+}
+
 /// Turns the final states into file operations: created directories first,
 /// then renames, then the other files in path order.
 fn build(
@@ -650,22 +724,9 @@ fn build(
     let mut notable = Vec::new();
     let mut checks = Vec::new();
     let mut check = |path: &AbsPath, before: &str, after: &str| {
-        if settings.validate != Validate::Off {
-            checks.push(TextCheck {
-                path: path.clone(),
-                before: before.to_owned(),
-                after: after.to_owned(),
-            });
-        }
+        push_check(&mut checks, settings, path, before, after);
     };
-    let mut handled = BTreeSet::new();
-    for (from, to) in &outcomes.renames {
-        if let Some(step) = pure_rename(fs, settings, originals, outcomes, from, to, &mut dirs)? {
-            handled.insert(from.as_str());
-            handled.insert(to.as_str());
-            steps.push(step);
-        }
-    }
+    let handled = pure_renames(fs, settings, originals, outcomes, &mut dirs, &mut steps)?;
     for (relative, outcome) in &outcomes.files {
         if handled.contains(relative.as_str()) {
             continue;
@@ -712,22 +773,7 @@ fn build(
             }
         }
     }
-    let mut all: Vec<Step> = dirs
-        .into_iter()
-        .map(|dir| {
-            let op = FileOp::create_dir(dir, NEW_DIR_MODE);
-            Step {
-                change: planned_change(&op.target),
-                op,
-            }
-        })
-        .collect();
-    all.extend(steps);
-    Ok(Built {
-        steps: all,
-        checks,
-        notable,
-    })
+    Ok(assemble(dirs, steps, checks, notable))
 }
 
 /// Text of the existing file that the patch renames to `relative`.
@@ -746,6 +792,7 @@ fn rename_source<'o>(
         .map(|file| file.text.as_str())
 }
 
+/// Checks the original file against the patch.
 fn check_original(settings: &Settings, original: Option<&Original>) -> Result<()> {
     original.map_or(Ok(()), |original| settings.check(original))
 }
@@ -817,6 +864,7 @@ fn changed_mode(file: &TextFile, mode: Option<u32>) -> Option<u32> {
         .filter(|mode| *mode != file.meta.mode & MODE_BITS)
 }
 
+/// Builds the step that creates the file.
 fn create_step(path: &AbsPath, text: &str, outcome: &Outcome) -> Step {
     let op = FileOp::create(path.clone(), text.as_bytes().to_vec());
     let mut flags = outcome.flags.clone();
@@ -837,6 +885,7 @@ fn create_step(path: &AbsPath, text: &str, outcome: &Outcome) -> Step {
     Step { op, change }
 }
 
+/// Builds the step that deletes the file.
 fn delete_step(file: &TextFile, outcome: &Outcome) -> Step {
     let op = FileOp::remove(file.path.clone())
         .expecting(Expect::Etag(file.etag()))
@@ -852,6 +901,7 @@ fn delete_step(file: &TextFile, outcome: &Outcome) -> Step {
     Step { op, change }
 }
 
+/// Builds the step that changes the mode of the file.
 fn mode_step(file: &TextFile, mode: u32, outcome: &Outcome) -> Step {
     let change = MetaChange {
         mode: Some(mode),
@@ -916,10 +966,12 @@ fn with_diff(
     }
 }
 
+/// Returns the flags as a list, or nothing when there are none.
 fn flag_list(flags: &BTreeSet<&str>) -> Option<Vec<String>> {
     (!flags.is_empty()).then(|| flags.iter().map(|flag| (*flag).to_owned()).collect())
 }
 
+/// Converts the count to an unsigned number, saturating at the maximum.
 fn byte_count(count: usize) -> u64 {
     u64::try_from(count).unwrap_or(u64::MAX)
 }
@@ -939,13 +991,13 @@ fn merged_change(applied: Change, planned: &Change) -> Change {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+    use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
     use nurt_contracts::record::ChangeAction;
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::{RecordKind, Value};
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::test_path;
 
     use super::*;
@@ -954,10 +1006,12 @@ mod tests {
     /// Windows-1250 text with Polish letters and CRLF line endings.
     const CP1250_CRLF: &[u8] = b"Zielona \xb3\xb9ka i \xbf\xf3\xb3ty \x9cwierszcz\r\nkoniec\r\n";
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         test.fs().create_dir_all(&abs("/work")).unwrap();
@@ -972,6 +1026,7 @@ mod tests {
         lines.iter().map(|line| format!("{line}\n")).collect()
     }
 
+    /// Builds the arguments of the patch command for the tests.
     fn args(diff: &str, params: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         args.insert(DIFF, ArgValue::Value(Value::Text(diff.to_owned())), false);
@@ -986,6 +1041,7 @@ mod tests {
         args
     }
 
+    /// Covers the case: a root with dot dot after a link is refused.
     #[test]
     fn a_root_with_dot_dot_after_a_link_is_refused() {
         let test = with_files(&[("/work/a.txt", b"x\n")]);
@@ -1003,6 +1059,7 @@ mod tests {
         );
     }
 
+    /// Returns the strip argument that removes one path component for the tests.
     fn strip_one() -> (&'static str, Value) {
         (STRIP, Value::Int(1))
     }
@@ -1015,12 +1072,13 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the patch in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
         let ctx = test.ctx();
         let plan = ApplyPatch.plan(args, StageInput::none(), &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ApplyPatch.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(stream) = outcome.output.data else {
             panic!("expected an effect record");
@@ -1035,28 +1093,31 @@ mod tests {
         })
     }
 
+    /// Reads the bytes of the file for the tests.
     fn read(test: &TestContext, path: &str) -> Vec<u8> {
         test.fs().read_file(&abs(path)).unwrap()
     }
 
+    /// Returns the targets that the transaction declared when it preserved the files.
     fn declared(test: &TestContext) -> Vec<TargetPath> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect()
     }
 
+    /// Returns the indexes of the targets whose change the transaction applied successfully.
     fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-        test.journal()
+        test.log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Apply {
+                LogCall::Apply {
                     index, ok: true, ..
                 } => Some(index),
                 _ => None,
@@ -1064,14 +1125,17 @@ mod tests {
             .collect()
     }
 
+    /// Returns the codes of the notable entries for the tests.
     fn codes(entries: &[NotableEntry]) -> Vec<Notable> {
         entries.iter().map(|entry| entry.code).collect()
     }
 
+    /// Returns the actions of the changes for the tests.
     fn actions(changes: &[Change]) -> Vec<ChangeAction> {
         changes.iter().map(|change| change.action).collect()
     }
 
+    /// Returns the patch that modifies the second file for the tests.
     fn modify_b() -> String {
         diff_text(&[
             "--- a/notes.txt",
@@ -1084,6 +1148,7 @@ mod tests {
         ])
     }
 
+    /// Covers the case: descriptor registers a source effect stage.
     #[test]
     fn descriptor_registers_a_source_effect_stage() {
         let descriptor = ApplyPatch.descriptor();
@@ -1095,6 +1160,7 @@ mod tests {
         assert_eq!(stages().len(), 1);
     }
 
+    /// Covers the case: unified diff changes a file under the root.
     #[test]
     fn unified_diff_changes_a_file_under_the_root() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1112,6 +1178,7 @@ mod tests {
         assert_eq!(run.effect.targets, Some(1));
     }
 
+    /// Covers the case: strip zero keeps the prefixes.
     #[test]
     fn strip_zero_keeps_the_prefixes() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1121,6 +1188,7 @@ mod tests {
         assert!(!created);
     }
 
+    /// Covers the case: lf diff keeps crlf encoding and byte order mark.
     #[test]
     fn lf_diff_keeps_crlf_encoding_and_byte_order_mark() {
         let test = with_files(&[
@@ -1153,6 +1221,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: git diff creates deletes and renames in one transaction.
     #[test]
     fn git_diff_creates_deletes_and_renames_in_one_transaction() {
         let test = with_files(&[
@@ -1221,6 +1290,7 @@ mod tests {
         assert!(run.planned.len() == targets.len());
     }
 
+    /// Checks that every mutation goes through the transaction.
     #[test]
     fn every_mutation_goes_through_the_transaction() {
         let test = with_files(&[("/work/a.txt", b"a\n"), ("/work/b.txt", b"b\n")]);
@@ -1240,8 +1310,8 @@ mod tests {
         let given = args(&diff, &[]);
         let plan = ApplyPatch.plan(&given, StageInput::none(), &ctx).unwrap();
         assert!(plan.bulk);
-        assert!(test.journal().calls().is_empty());
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        assert!(test.log().calls().is_empty());
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = ApplyPatch.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
         tx.commit().unwrap();
         let targets = declared(&test);
@@ -1256,6 +1326,7 @@ mod tests {
         assert_eq!(outcome.changes.len(), targets.len());
     }
 
+    /// Covers the case: mode change without content change sets the mode.
     #[test]
     fn mode_change_without_content_change_sets_the_mode() {
         let test = with_files(&[("/work/run.sh", b"echo ok\n")]);
@@ -1275,6 +1346,7 @@ mod tests {
         assert_eq!(read(&test, "/work/run.sh"), b"echo ok\n");
     }
 
+    /// Covers the case: new executable files report the mode not applied.
     #[test]
     fn new_executable_files_report_the_mode_not_applied() {
         let test = with_files(&[]);
@@ -1294,6 +1366,7 @@ mod tests {
         assert_eq!(read(&test, "/work/run.sh"), b"echo ok\n");
     }
 
+    /// Covers the case: reverse undoes the diff.
     #[test]
     fn reverse_undoes_the_diff() {
         let test = with_files(&[("/work/notes.txt", b"a\nB\nc\n")]);
@@ -1305,6 +1378,7 @@ mod tests {
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
     }
 
+    /// Covers the case: fuzz and offsets place hunks and are flagged.
     #[test]
     fn fuzz_and_offsets_place_hunks_and_are_flagged() {
         let test = with_files(&[
@@ -1344,6 +1418,7 @@ mod tests {
         );
     }
 
+    /// Checks that rejected hunk changes nothing.
     #[test]
     fn rejected_hunk_changes_nothing() {
         let test = with_files(&[("/work/ok.txt", b"1\n"), ("/work/notes.txt", b"p\nq\nr\n")]);
@@ -1360,10 +1435,11 @@ mod tests {
         assert_eq!(location.line, Some(1));
         assert_eq!(error.expected, Some(json!(["a", "b", "c"])));
         assert_eq!(error.actual, Some(json!(["p", "q", "r"])));
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(read(&test, "/work/ok.txt"), b"1\n");
     }
 
+    /// Covers the case: emptied file with an epoch time stamp is deleted.
     #[test]
     fn emptied_file_with_an_epoch_time_stamp_is_deleted() {
         let test = with_files(&[
@@ -1391,6 +1467,7 @@ mod tests {
         assert_eq!(codes(&run.notable), [Notable::FileEmptied]);
     }
 
+    /// Covers the case: epoch time stamps are recognised in any zone.
     #[test]
     fn epoch_time_stamps_are_recognised_in_any_zone() {
         assert!(epoch_label("+++ b/a\t1970-01-01 00:00:00.000000000 +0000"));
@@ -1408,6 +1485,7 @@ mod tests {
         assert_eq!(zone_offset("+01"), None);
     }
 
+    /// Checks that if match guards the patched file.
     #[test]
     fn if_match_guards_the_patched_file() {
         let test = with_files(&[
@@ -1421,7 +1499,7 @@ mod tests {
         let wrong = (IF_MATCH_NAME, Value::Text(etag_text(&other)));
         let error = run(&test, &args(&modify_b(), &[strip_one(), wrong])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
 
         let current = observe(test.fs().as_ref(), &abs("/work/notes.txt"))
@@ -1435,6 +1513,7 @@ mod tests {
 
     const IF_MATCH_NAME: &str = crate::common::params::IF_MATCH;
 
+    /// Checks that a file changed after the plan fails with stale.
     #[test]
     fn a_file_changed_after_the_plan_fails_with_stale() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1444,7 +1523,7 @@ mod tests {
         test.fs()
             .write_file(&abs("/work/notes.txt"), b"changed\n")
             .unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = ApplyPatch
             .apply(&given, plan, tx.as_mut(), &ctx)
             .unwrap_err();
@@ -1453,6 +1532,7 @@ mod tests {
         assert!(applied_ok(&test).is_empty());
     }
 
+    /// Covers the case: validate is read with the shared parameter.
     #[test]
     fn validate_is_read_with_the_shared_parameter() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1477,6 +1557,7 @@ mod tests {
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nB\nc\n");
     }
 
+    /// Covers the case: created and changed text is kept for validation.
     #[test]
     fn created_and_changed_text_is_kept_for_validation() {
         let test = with_files(&[
@@ -1558,6 +1639,7 @@ mod tests {
 
     const VALIDATE: &str = crate::commands::validate::VALIDATE;
 
+    /// Covers the case: diff is read from a file.
     #[test]
     fn diff_is_read_from_a_file() {
         let test = with_files(&[
@@ -1586,6 +1668,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::ParamConflict);
     }
 
+    /// Covers the case: invalid parameters are rejected.
     #[test]
     fn invalid_parameters_are_rejected() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1627,6 +1710,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
     }
 
+    /// Covers the case: unsafe paths and existing files are rejected.
     #[test]
     fn unsafe_paths_and_existing_files_are_rejected() {
         let test = with_files(&[("/work/new.txt", b"here\n")]);
@@ -1652,6 +1736,7 @@ mod tests {
         assert_eq!(read(&test, "/work/new.txt"), b"here\n");
     }
 
+    /// Covers the case: mode equal to the file is unchanged.
     #[test]
     fn mode_equal_to_the_file_is_unchanged() {
         let test = with_files(&[("/work/run.sh", b"echo ok\n")]);
@@ -1667,6 +1752,7 @@ mod tests {
         assert!(declared(&test).is_empty());
     }
 
+    /// Checks that strip larger than the path fails with format before any change.
     #[test]
     fn strip_larger_than_the_path_fails_with_format_before_any_change() {
         let test = with_files(&[("/work/notes.txt", b"a\nb\nc\n")]);
@@ -1674,14 +1760,15 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Format);
         assert_eq!(error.problem.as_deref(), Some("strip_too_large"));
         assert_eq!(read(&test, "/work/notes.txt"), b"a\nb\nc\n");
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 
+    /// Checks that apply without the state of the plan fails.
     #[test]
     fn apply_without_the_state_of_the_plan_fails() {
         let test = with_files(&[]);
         let given = args(&modify_b(), &[]);
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = ApplyPatch
             .apply(&given, EffectPlan::new(), tx.as_mut(), &test.ctx())
             .unwrap_err();

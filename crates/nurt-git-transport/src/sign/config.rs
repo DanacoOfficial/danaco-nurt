@@ -6,7 +6,7 @@
 // Responsibility:   Signing and verification settings from the Git configuration, the Nurt configuration and the environment.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signing and verification settings from the Git configuration, the Nurt
@@ -58,6 +58,7 @@ impl SigningConfig {
     /// assert_eq!(config.openpgp_sources, [OpenPgpSource::Agent, OpenPgpSource::KeyFile]);
     /// assert!(config.signing_key.is_none());
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(format: SignatureFormat, created: i64) -> Self {
         Self {
@@ -253,6 +254,7 @@ fn openpgp_program(git: &gix::config::File) -> Option<String> {
     })
 }
 
+/// Returns the OpenPGP sources for the configured source.
 fn openpgp_sources(configured: Option<ConfiguredSource>) -> Vec<OpenPgpSource> {
     match configured {
         Some(ConfiguredSource::GpgAgent) => vec![OpenPgpSource::Agent],
@@ -261,6 +263,7 @@ fn openpgp_sources(configured: Option<ConfiguredSource>) -> Vec<OpenPgpSource> {
     }
 }
 
+/// Returns the signature format of the configuration.
 fn format_of(git: &gix::config::File) -> Result<SignatureFormat> {
     let Some(value) = git.string("gpg.format") else {
         return Ok(SignatureFormat::Openpgp);
@@ -279,10 +282,12 @@ fn format_of(git: &gix::config::File) -> Result<SignatureFormat> {
     }
 }
 
+/// Returns the current time in seconds.
 fn now_seconds(ctx: &ExecCtx) -> i64 {
     i64::try_from(ctx.clock().now().0 / NANOS_PER_SECOND).unwrap_or(i64::MAX)
 }
 
+/// Returns the offset of the time zone from UTC at the time.
 fn utc_offset(timezone: &str, at: i64) -> i32 {
     let Ok(zone) = jiff::tz::TimeZone::get(timezone) else {
         return 0;
@@ -307,6 +312,7 @@ struct Env<'a> {
 }
 
 impl<'a> Env<'a> {
+    /// Creates the environment reader of the execution context.
     fn new(ctx: &'a ExecCtx) -> Self {
         Self {
             ctx,
@@ -314,6 +320,7 @@ impl<'a> Env<'a> {
         }
     }
 
+    /// Returns the value of the environment variable.
     fn var(&self, name: &str) -> Option<String> {
         self.ctx
             .host()
@@ -322,6 +329,7 @@ impl<'a> Env<'a> {
             .filter(|value| !value.is_empty())
     }
 
+    /// Returns the path of the environment variable with the home directory expanded.
     fn path(&self, name: &str) -> Option<PathBuf> {
         self.var(name).map(|value| expand_home(&value, &self.home))
     }
@@ -333,6 +341,7 @@ impl<'a> Env<'a> {
         self.path(ENV_GNUPGHOME)
     }
 
+    /// Returns the path of the socket of the SSH agent.
     fn ssh_auth_sock(&self) -> Option<PathBuf> {
         self.path(ENV_SSH_AUTH_SOCK).or_else(|| {
             (self.ctx.host().info().os == Os::Windows)

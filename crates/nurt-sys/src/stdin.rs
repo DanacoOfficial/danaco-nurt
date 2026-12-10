@@ -6,7 +6,7 @@
 // Responsibility:   The command stdin: the standard input of the process as records.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command `stdin`: the standard input of the process as records.
@@ -18,7 +18,7 @@
 //! `timeout`; a terminal is refused unless the call asks for it, because a
 //! program that waits for a keyboard it did not announce would hang.
 //!
-//! The command only reads and opens no journal operation. The standard input
+//! The command only reads and opens no log operation. The standard input
 //! is consumed: a second call finds the end of the input.
 
 use std::io::{IsTerminal, Read};
@@ -80,6 +80,7 @@ struct Spec {
     terminal: bool,
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -87,6 +88,7 @@ fn invalid(name: &str, reason: impl std::fmt::Display) -> Error {
     )
 }
 
+/// Builds the error of an argument of a wrong type.
 fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -98,6 +100,7 @@ fn wrong_type(name: &str, expected: &str, found: &Value) -> Error {
 }
 
 impl Spec {
+    /// Builds the request from the arguments.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let form = match args.value(PARAM_AS) {
             None | Some(Value::Null) => Form::Lines,
@@ -165,10 +168,12 @@ fn read_limited<R: Read>(reader: R, max: u64) -> Result<Vec<u8>> {
     Ok(data)
 }
 
+/// Builds an integer value of the number.
 fn int(number: usize) -> Value {
     Value::Int(i64::try_from(number).unwrap_or(i64::MAX))
 }
 
+/// Decodes the bytes as UTF-8 text.
 fn utf8(data: Vec<u8>, form: &str) -> Result<String> {
     String::from_utf8(data).map_err(|error| {
         Error::new(
@@ -178,6 +183,7 @@ fn utf8(data: Vec<u8>, form: &str) -> Result<String> {
     })
 }
 
+/// Splits the text into line records.
 fn lines(text: &str) -> Vec<Record> {
     text.split_inclusive('\n')
         .enumerate()
@@ -191,6 +197,7 @@ fn lines(text: &str) -> Vec<Record> {
         .collect()
 }
 
+/// Parses the text as JSON records.
 fn json_records(text: &str) -> Result<Vec<Record>> {
     let document: Json = serde_json::from_str(text).map_err(|error| {
         Error::new(
@@ -301,6 +308,7 @@ impl Stdin {
 }
 
 impl StageImpl for Stdin {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -309,6 +317,7 @@ impl StageImpl for Stdin {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let spec = Spec::from_args(args)?;
         let mut info = StaticInfo {
@@ -322,12 +331,14 @@ impl StageImpl for Stdin {
         Ok(info)
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Stdin {
+    /// Runs the command and returns the records of the input.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,

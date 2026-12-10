@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation through the engine: the choice of the backend, the
@@ -43,7 +43,7 @@ use nurt_core::frontend::{Compiled, Corrected, Frontend};
 use nurt_core::{Engine, EngineConfig};
 use nurt_testkit::clock::VirtualClock;
 use nurt_testkit::host::TestHost;
-use nurt_testkit::journal::RecordingJournal;
+use nurt_testkit::log::RecordingLog;
 use nurt_testkit::vfs::{VirtualFs, test_path};
 use serde_json::json;
 use support::{FILES, Find, Programs, Remove, find_stage, program, remove_stage};
@@ -217,18 +217,18 @@ fn setup(
     search_path: Option<&Path>,
     overrides: &str,
 ) -> Setup {
-    setup_with(host, administrator, search_path, overrides, |journal| {
-        journal
+    setup_with(host, administrator, search_path, overrides, |log| {
+        log
     })
 }
 
-/// Like [`setup`], with the journal of the account passed through `wrap`.
+/// Like [`setup`], with the log of the account passed through `wrap`.
 fn setup_with(
     host: TestHost,
     administrator: bool,
     search_path: Option<&Path>,
     overrides: &str,
-    wrap: impl FnOnce(Arc<RecordingJournal>) -> Arc<dyn nurt_contracts::journal::JournalStore>,
+    wrap: impl FnOnce(Arc<RecordingLog>) -> Arc<dyn nurt_contracts::log::LogStore>,
 ) -> Setup {
     let temp = tempfile::tempdir().unwrap();
     let state = temp.path().join("state");
@@ -239,14 +239,14 @@ fn setup_with(
         let content = vec![b'x'; usize::try_from(size).unwrap()];
         vfs.write_file(&test_path(path).unwrap(), &content).unwrap();
     }
-    let journal = Arc::new(RecordingJournal::keeping(vfs.clone()));
+    let log = Arc::new(RecordingLog::keeping(vfs.clone()));
     let mut config = EngineConfig::new(clock, Arc::new(host))
         .with_sources(
             ConfigSources::isolated().with_overrides(toml_table(overrides, "test").unwrap()),
         )
         .with_state_dir(&state)
         .with_fs(vfs)
-        .with_journal(wrap(journal))
+        .with_log(wrap(log))
         .with_frontend(Arc::new(Elevating(programs())))
         .with_stage(Arc::new(DeniedFind))
         .with_stage(Arc::new(Remove))
@@ -488,7 +488,7 @@ fn account_engine(state: &Path) -> Engine {
         .with_frontend(Arc::new(Elevating(programs())))
         .with_stage(Arc::new(DeniedFind))
         .with_administrator(true)
-        .with_account_journal(nurt_core::AccountJournal {
+        .with_account_log(nurt_core::AccountLog {
             uid: meta.uid(),
             gid: meta.gid(),
             state_dir: state.to_path_buf(),
@@ -530,7 +530,7 @@ fn an_account_state_directory_that_another_user_owns_is_refused() {
     let state = temp.path().join("state");
     std::fs::create_dir(&state).unwrap();
     let meta = std::fs::metadata(&state).unwrap();
-    let account = nurt_core::AccountJournal {
+    let account = nurt_core::AccountLog {
         uid: meta.uid().wrapping_add(1),
         gid: meta.gid(),
         state_dir: state,
@@ -725,7 +725,7 @@ mod fake_programs {
         assert_eq!(request["options"]["privilege"], json!("elevated"));
         assert_eq!(envelope["nurt_elevated"], json!("nurt-elevated/1"));
         // The account has a state directory, so the elevated process is told
-        // whose journal to write and which backend started it.
+        // whose log to write and which backend started it.
         let owner = &envelope["owner"];
         assert_eq!(owner["backend"], json!("sudo"));
         assert!(owner["state_dir"].as_str().unwrap().ends_with("state"));
@@ -746,7 +746,7 @@ mod fake_programs {
         assert_eq!(envelope["request"]["options"]["as_user"], json!("deploy"));
         assert!(
             envelope.get("owner").is_none(),
-            "an account that is switched to keeps its own journal"
+            "an account that is switched to keeps its own log"
         );
     }
 

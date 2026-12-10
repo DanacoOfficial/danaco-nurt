@@ -4,27 +4,27 @@
 //
 // Module:           crates/nurt-doc/tests/perf.rs
 // Responsibility:   Wall-clock limits of reading: a rejected entity expansion attack must fail within [`ATTACK_DEADLINE`].
-// Dependencies:     nurt_contracts, u08_support
+// Dependencies:     nurt_contracts, xml_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wall-clock limits of reading: a rejected entity expansion attack must fail
 //! within [`ATTACK_DEADLINE`]. The binary is named `perf` so that the filter
 //! `not binary(perf)` of `cargo nextest` skips it on loaded machines. The error
-//! codes of the same attacks are checked by `u08_xml_entities`.
+//! codes of the same attacks are checked by `xml_entities`.
 // Helper functions of this test target are not `#[test]` functions, which
 // `allow-unwrap-in-tests` covers.
 #![allow(clippy::unwrap_used)]
 
-mod u08_support;
+mod xml_support;
 
 use std::time::{Duration, Instant};
 
 use nurt_contracts::error::ErrorCode;
 use nurt_doc::formats::xml::encoding::parse_document;
 use nurt_doc::formats::xml::entity::{MAX_ENTITY_DEPTH, MAX_EXPANSION_BYTES};
-use u08_support::Codec;
+use xml_support::Codec;
 
 /// Time within which a rejected expansion attack must fail.
 const ATTACK_DEADLINE: Duration = Duration::from_secs(5);

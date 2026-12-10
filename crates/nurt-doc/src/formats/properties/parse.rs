@@ -6,7 +6,7 @@
 // Responsibility:   Lossless parser of property files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless parser of property files.
@@ -184,6 +184,7 @@ fn logical_chars(
     }
 }
 
+/// Reads the logical line that starts at the physical line.
 fn logical_line(text: &str, lines: &[Line], first: usize, start: usize) -> Result<Entry, Error> {
     let (chars, last_line) = logical_chars(text, lines, first, start);
     let mut i = 0;
@@ -242,6 +243,7 @@ fn logical_line(text: &str, lines: &[Line], first: usize, start: usize) -> Resul
 mod tests {
     use super::*;
 
+    /// Returns the pairs of keys and values of the text for the tests.
     fn pairs(text: &str) -> Vec<(String, String)> {
         parse(text)
             .unwrap()
@@ -251,6 +253,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: reads the separators of java properties.
     #[test]
     fn reads_the_separators_of_java_properties() {
         let text = "a=1\nb : 2\nc 3\n  d\t=\t4\ne\nf=\n";
@@ -269,6 +272,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: joins continuation lines and skips their indentation.
     #[test]
     fn joins_continuation_lines_and_skips_their_indentation() {
         let text = "list = a,\\\n       b,\\\r\n   c\nnext=\\\\\n";
@@ -282,6 +286,7 @@ mod tests {
         assert_eq!(parsed.entries[1].value, "\\");
     }
 
+    /// Covers the case: keeps comments and escaped keys.
     #[test]
     fn keeps_comments_and_escaped_keys() {
         let text = "# first\n! second\nkey\\ with\\:colon = v\\u00e9\r";
@@ -294,12 +299,14 @@ mod tests {
         assert_eq!(parsed.lines.len(), 3);
     }
 
+    /// Covers the case: comment lines do not continue.
     #[test]
     fn comment_lines_do_not_continue() {
         let found = pairs("# note \\\nkey=v\n");
         assert_eq!(found, [("key".to_owned(), "v".to_owned())]);
     }
 
+    /// Covers the case: reports malformed escapes with their line.
     #[test]
     fn reports_malformed_escapes_with_their_line() {
         let error = parse("ok=1\nbad=\\u12\n").unwrap_err();

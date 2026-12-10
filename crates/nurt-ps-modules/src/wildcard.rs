@@ -6,7 +6,7 @@
 // Responsibility:   PowerShell wildcard matching for module and command names.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! PowerShell wildcard matching for module and command names.
@@ -29,6 +29,7 @@ pub fn wildcard_match(pattern: &str, text: &str) -> bool {
     match_chars(&pattern, &text)
 }
 
+/// Folds the character to lower case for the comparison.
 fn fold(character: char) -> char {
     let mut lower = character.to_lowercase();
     match (lower.next(), lower.next()) {
@@ -47,6 +48,7 @@ enum Step {
     Fail,
 }
 
+/// Matches one character of the text against the pattern at the position and returns the next step.
 fn step(pattern: &[char], position: usize, character: char) -> Step {
     let Some(&current) = pattern.get(position) else {
         return Step::Fail;
@@ -65,6 +67,7 @@ fn step(pattern: &[char], position: usize, character: char) -> Step {
     }
 }
 
+/// Matches the text against the wildcard pattern.
 fn match_chars(pattern: &[char], text: &[char]) -> bool {
     let mut pattern_at = 0usize;
     let mut text_at = 0usize;

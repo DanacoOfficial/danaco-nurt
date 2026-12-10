@@ -6,7 +6,7 @@
 // Responsibility:   Statements, blocks and script blocks of the PowerShell parser.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements: control flow, loops, `switch`, `try`, functions, `data`, and
@@ -44,6 +44,7 @@ pub(crate) fn split_traps(
     (kept, traps)
 }
 
+/// Returns the kind of block of the token kind.
 fn block_kind(kind: TokenKind) -> Option<BlockKind> {
     match kind {
         TokenKind::Dynamicparam => Some(BlockKind::DynamicParam),
@@ -64,6 +65,7 @@ pub(crate) fn token_text(token: &Token) -> String {
     }
 }
 
+/// Reports whether the token kind ends a statement.
 fn is_statement_end(kind: TokenKind) -> bool {
     matches!(
         kind,
@@ -76,6 +78,7 @@ fn is_statement_end(kind: TokenKind) -> bool {
 }
 
 impl<'a> Parser<'a> {
+    /// Creates the error statement at the position.
     fn error_statement(&self, at: Position) -> StatementAst {
         StatementAst::Pipeline(PipelineBaseAst::Error(ErrorStatementAst {
             span: Span::empty(at),
@@ -83,6 +86,7 @@ impl<'a> Parser<'a> {
         }))
     }
 
+    /// Creates the error pipeline at the position.
     fn error_pipeline(&self, at: Position) -> PipelineBaseAst {
         PipelineBaseAst::Error(ErrorStatementAst {
             span: Span::empty(at),
@@ -124,6 +128,7 @@ impl<'a> Parser<'a> {
         statements
     }
 
+    /// Consumes the end of a statement.
     pub(crate) fn end_of_statement(&mut self) {
         let token = self.peek(Mode::Expression);
         if is_statement_end(token.kind) {
@@ -200,6 +205,7 @@ impl<'a> Parser<'a> {
         result
     }
 
+    /// Parses a statement.
     fn parse_statement_inner(&mut self) -> Option<StatementAst> {
         let token = self.peek(Mode::Statement);
         let statement = match token.kind {
@@ -240,27 +246,11 @@ impl<'a> Parser<'a> {
                 let (span, label) = self.parse_jump_label();
                 StatementAst::Continue(ContinueStatementAst { span, label })
             }
-            TokenKind::Workflow
-            | TokenKind::Configuration
-            | TokenKind::Parallel
-            | TokenKind::Sequence
-            | TokenKind::InlineScript => {
-                let keyword = self.bump(Mode::Statement);
-                let id = match keyword.kind {
-                    TokenKind::Configuration => "ConfigurationNotSupportedInPowerShellCore",
-                    _ => "WorkflowNotSupportedInPowerShellCore",
-                };
-                self.report_token(
-                    id,
-                    &format!(
-                        "The '{}' keyword is not supported in PowerShell Core.",
-                        keyword.text
-                    ),
-                    &keyword,
-                );
-                self.recover_statement();
-                self.error_statement(keyword.span.start)
+            TokenKind::Workflow => self.parse_function(),
+            TokenKind::Parallel | TokenKind::Sequence | TokenKind::InlineScript => {
+                self.parse_block_statement()
             }
+            TokenKind::Configuration => self.parse_configuration(),
             TokenKind::Param => {
                 let keyword = self.peek(Mode::Statement);
                 self.report_token(
@@ -277,6 +267,7 @@ impl<'a> Parser<'a> {
         Some(statement)
     }
 
+    /// Parses a labeled statement.
     fn parse_labeled(&mut self) -> StatementAst {
         let label_token = self.bump(Mode::Statement);
         let label = match &label_token.value {
@@ -346,6 +337,7 @@ impl<'a> Parser<'a> {
         condition
     }
 
+    /// Parses an if statement.
     fn parse_if(&mut self) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let mut clauses = Vec::new();
@@ -382,6 +374,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a while statement.
     fn parse_while(&mut self, label: Option<String>) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let condition = self.parse_paren_condition("While");
@@ -394,6 +387,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a do statement.
     fn parse_do(&mut self, label: Option<String>) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let body = self.parse_block();
@@ -439,6 +433,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a part of the header of a for statement.
     fn parse_for_part(&mut self) -> Option<PipelineBaseAst> {
         self.skip_newlines();
         let next = self.peek(Mode::Statement);
@@ -449,6 +444,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a for statement.
     fn parse_for(&mut self, label: Option<String>) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         self.skip_newlines();
@@ -494,6 +490,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a foreach statement.
     fn parse_foreach(&mut self, label: Option<String>) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let mut parallel = false;
@@ -569,6 +566,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Wraps the expression in a pipeline.
     fn wrap_expression(&self, expression: ExpressionAst) -> PipelineBaseAst {
         let span = expression.span();
         PipelineBaseAst::Pipeline(PipelineAst {
@@ -582,6 +580,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a switch statement.
     fn parse_switch(&mut self, label: Option<String>) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let mut flags = SwitchFlags::default();
@@ -694,6 +693,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the types of a catch clause.
     fn parse_catch_types(&mut self) -> Vec<TypeConstraintAst> {
         let mut types = Vec::new();
         while self.peek_kind(Mode::Expression) == TokenKind::LBracket {
@@ -719,6 +719,7 @@ impl<'a> Parser<'a> {
         types
     }
 
+    /// Parses a try statement.
     fn parse_try(&mut self) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let body = self.parse_block();
@@ -765,6 +766,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a trap statement.
     fn parse_trap(&mut self) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         self.skip_newlines();
@@ -782,6 +784,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the operand of a flow statement.
     fn parse_flow_operand(&mut self) -> (Span, Option<Box<PipelineBaseAst>>) {
         let keyword = self.bump(Mode::Statement);
         let next = self.peek(Mode::Statement);
@@ -793,6 +796,7 @@ impl<'a> Parser<'a> {
         (self.span_from(keyword.span.start), pipeline)
     }
 
+    /// Parses the label of a jump statement.
     fn parse_jump_label(&mut self) -> (Span, Option<ExpressionAst>) {
         let keyword = self.bump(Mode::Statement);
         let next = self.peek(Mode::Command);
@@ -815,6 +819,7 @@ impl<'a> Parser<'a> {
         (self.span_from(keyword.span.start), label)
     }
 
+    /// Parses a function definition.
     fn parse_function(&mut self) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let is_filter = keyword.kind == TokenKind::Filter;
@@ -874,7 +879,7 @@ impl<'a> Parser<'a> {
             span: self.span_from(keyword.span.start),
             name,
             is_filter,
-            is_workflow: false,
+            is_workflow: keyword.kind == TokenKind::Workflow,
             parameters,
             body: Arc::new(body),
         })
@@ -896,6 +901,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a data section.
     fn parse_data(&mut self) -> StatementAst {
         let keyword = self.bump(Mode::Statement);
         let mut variable = None;
@@ -921,6 +927,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses a param block, if one starts here.
     fn try_parse_param_block(&mut self) -> Option<ParamBlockAst> {
         let first = self.peek(Mode::Statement);
         let saved = self.save();
@@ -1006,6 +1013,7 @@ impl<'a> Parser<'a> {
         block
     }
 
+    /// Parses the named blocks of the script block until the closer.
     fn parse_named_blocks(&mut self, block: &mut ScriptBlockAst, closer: TokenKind) {
         loop {
             self.skip_separators();

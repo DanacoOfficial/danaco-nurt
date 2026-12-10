@@ -6,7 +6,7 @@
 // Responsibility:   `nurt schema tool` with options: the definition of the `nurt` tool in the format of an AI platform.
 // Dependencies:     nurt_contracts, nurt_core, nurt_tooldef, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `nurt schema tool` with options: the definition of the `nurt` tool in the
@@ -87,12 +87,14 @@ impl ToolOptions {
     }
 }
 
+/// Parses the tool format.
 fn parse_format(value: &str) -> Result<ToolFormat, CliError> {
     value
         .parse()
         .map_err(|_| unknown_value("format", value, ToolFormat::ALL.iter().map(|f| f.name())))
 }
 
+/// Parses the language.
 fn parse_language(value: &str) -> Result<Language, CliError> {
     Language::ALL
         .iter()
@@ -107,12 +109,14 @@ fn parse_language(value: &str) -> Result<Language, CliError> {
         })
 }
 
+/// Parses the selection of the groups.
 fn parse_groups(value: &str) -> Result<GroupSelection, CliError> {
     value.parse().map_err(|error: ToolDefError| {
         CliError::from(Error::new(ErrorCode::UnknownValue, error.to_string()).with_found(value))
     })
 }
 
+/// Builds the error for the unknown value.
 fn unknown_value<'a>(what: &str, found: &str, known: impl Iterator<Item = &'a str>) -> CliError {
     let known: Vec<&str> = known.collect();
     Error::new(
@@ -195,10 +199,12 @@ fn description(engine: &Engine, group: &str, language: Language) -> Result<Strin
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: options default to the documented values.
     #[test]
     fn options_default_to_the_documented_values() {
         let options = ToolOptions::parse(&[]).unwrap();
@@ -207,6 +213,7 @@ mod tests {
         assert_eq!(options.groups, GroupSelection::Core);
     }
 
+    /// Covers the case: options take a separate or an inline value.
     #[test]
     fn options_take_a_separate_or_an_inline_value() {
         let options = ToolOptions::parse(&words(
@@ -222,6 +229,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: wrong options are usage errors and wrong values are unknown values.
     #[test]
     fn wrong_options_are_usage_errors_and_wrong_values_are_unknown_values() {
         for text in ["--verbose", "ast", "--format"] {

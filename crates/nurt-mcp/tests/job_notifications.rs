@@ -6,7 +6,7 @@
 // Responsibility:   Notifications about jobs that outlive the call, over a byte stream.
 // Dependencies:     common, serde_json, tokio
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notifications about jobs that outlive the call, over a byte stream.
@@ -39,12 +39,22 @@ fn is_job_notice(message: &Value) -> bool {
     message["method"] == "notifications/message" && message["params"]["logger"] == "nurt.job"
 }
 
+/// Text of the notification: the data itself for a start, the field `text`
+/// of the object for an end.
+fn text_of(message: &Value) -> String {
+    let data = &message["params"]["data"];
+    data.as_str()
+        .or_else(|| data["text"].as_str())
+        .unwrap()
+        .to_owned()
+}
+
 /// Texts of the notifications about jobs among the messages.
 fn texts(messages: &[Value]) -> Vec<String> {
     messages
         .iter()
         .filter(|message| is_job_notice(message))
-        .map(|message| message["params"]["data"].as_str().unwrap().to_owned())
+        .map(text_of)
         .collect()
 }
 
@@ -105,11 +115,75 @@ async fn a_job_that_outlives_the_call_is_announced_when_it_starts_and_when_it_fi
     };
     assert_eq!(message["params"]["level"], "notice");
     assert_eq!(message["params"]["logger"], "nurt.job");
-    let text = message["params"]["data"].as_str().unwrap();
+    let text = text_of(&message);
     assert_eq!(text, VERDICT);
     assert!(!text.contains('\n'));
     assert!(!text.contains("SECRET"), "{text}");
     assert!(quiet_notices(&mut client, 2).await.is_empty());
+}
+
+/// The next notification about a job among the messages already read and the
+/// ones that follow.
+async fn next_notice(client: &mut Client, seen: &[Value]) -> Value {
+    if let Some(message) = seen.iter().find(|message| is_job_notice(message)) {
+        return message.clone();
+    }
+    loop {
+        let message = client.recv().await;
+        if is_job_notice(&message) {
+            return message;
+        }
+    }
+}
+
+#[tokio::test]
+async fn the_start_and_the_end_notifications_are_objects_of_one_shape() {
+    let backend = MockBackend::notifying_jobs();
+    let mut client = started(&backend).await;
+    let (_, messages) = client.tool(1, "nurt", json!({"program": "job:j1"})).await;
+    let start = next_notice(&mut client, &messages).await;
+    let begun = &start["params"]["data"];
+    assert_eq!(begun["job"], "j1");
+    assert_eq!(begun["state"], "running");
+    assert_eq!(begun["program"], "cargo");
+    assert!(begun["started"].is_string());
+
+    backend.release_jobs();
+    let end = next_notice(&mut client, &[]).await;
+    let ended = &end["params"]["data"];
+    for field in ["job", "program", "label", "started"] {
+        assert_eq!(begun[field], ended[field], "{field}");
+    }
+    assert_eq!(ended["state"], "failed");
+    assert_eq!(ended["exit_code"], 101);
+    assert_eq!(ended["elapsed_ms"], 1500);
+}
+
+#[tokio::test]
+async fn the_notification_of_the_end_carries_the_result_of_the_job() {
+    let backend = MockBackend::notifying_jobs();
+    let mut client = started(&backend).await;
+    let (_, messages) = client.tool(1, "nurt", json!({"program": "job:j1"})).await;
+    assert_eq!(notices(&mut client, &messages, 1).await, ["j1 started"]);
+
+    backend.release_jobs();
+    let message = loop {
+        let message = client.recv().await;
+        if is_job_notice(&message) {
+            break message;
+        }
+    };
+    let data = &message["params"]["data"];
+    assert_eq!(data["job"], "j1");
+    assert_eq!(data["state"], "failed");
+    assert_eq!(data["exit_code"], 101);
+    assert_eq!(data["stdout_tail"], json!(["build finished"]));
+    assert_eq!(
+        data["stderr_tail"],
+        json!(["error[E0432]: unresolved import"])
+    );
+    assert_eq!(data["changes"], 2);
+    assert_eq!(data["op"], 7);
 }
 
 #[tokio::test]

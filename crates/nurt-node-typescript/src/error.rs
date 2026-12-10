@@ -6,7 +6,7 @@
 // Responsibility:   Errors of TypeScript support with the codes and messages of Node.js 26.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of TypeScript support.
@@ -65,6 +65,7 @@ impl TypeScriptErrorCode {
 }
 
 impl fmt::Display for TypeScriptErrorCode {
+    /// Writes the name of the error code.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -200,6 +201,7 @@ impl TypeScriptError {
 }
 
 impl fmt::Display for TypeScriptError {
+    /// Writes the error as the JavaScript class, the code and the message.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,

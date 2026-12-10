@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-exec/tests/environment.rs
-// Responsibility:   Environments of an execution: without a journal and with extensions of the stage contexts.
+// Responsibility:   Environments of an execution: without a log and with extensions of the stage contexts.
 // Dependencies:     common, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Environments of an execution: without a journal and with extensions of
+//! Environments of an execution: without a log and with extensions of
 //! the stage contexts.
 
 #![allow(
@@ -53,7 +53,7 @@ fn read_only(world: &World, mocks: &[&str], stages: Vec<Arc<dyn StageImpl>>) -> 
 }
 
 #[test]
-fn runs_a_program_that_only_reads_without_a_journal() {
+fn runs_a_program_that_only_reads_without_a_log() {
     let world = World::new();
     let source = Source::new(LIST, vec![entry("/data/a", 1), entry("/data/b", 2)]);
     let env = read_only(&world, &[LIST], vec![Arc::new(source)]);
@@ -69,7 +69,7 @@ fn runs_a_program_that_only_reads_without_a_journal() {
 }
 
 #[test]
-fn refuses_an_effect_without_a_journal() {
+fn refuses_an_effect_without_a_log() {
     let world = World::new();
     let file = world.file("a.txt");
     let stages: Vec<Arc<dyn StageImpl>> = vec![
@@ -94,7 +94,7 @@ fn refuses_an_effect_without_a_journal() {
 }
 
 #[test]
-fn previews_an_effect_without_a_journal() {
+fn previews_an_effect_without_a_log() {
     let world = World::new();
     let file = world.file("a.txt");
     let stages: Vec<Arc<dyn StageImpl>> = vec![

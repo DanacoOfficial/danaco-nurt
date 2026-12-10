@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics, quick fixes and formatting of a document.
 // Dependencies:     ScalarType, lsp_types, nurt_bind, nurt_contracts, nurt_correct, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics, quick fixes and formatting of a document.
@@ -110,6 +110,7 @@ impl Engine<'_> {
         analysis
     }
 
+    /// Reads the text into the analysis with its diagnostics.
     fn read(&self, text: &str) -> Result<Reading, Error> {
         let Some(tables) = self.tables else {
             return parse(text, self.variant, &ParseOptions::default())
@@ -145,6 +146,7 @@ impl Engine<'_> {
 }
 
 impl Analysis {
+    /// Adds the diagnostics with the suggested corrections for the text.
     fn add_corrections(
         &mut self,
         text: &str,
@@ -191,6 +193,7 @@ impl Analysis {
         }
     }
 
+    /// Adds the diagnostic of the error for the text.
     fn add_error(
         &mut self,
         text: &str,
@@ -357,6 +360,7 @@ fn error_message(error: &Error) -> String {
     message
 }
 
+/// Returns the value as text for a message.
 fn shown(value: &Value) -> String {
     match value {
         Value::String(text) => text.clone(),
@@ -402,6 +406,7 @@ fn fix_edit(
     }
 }
 
+/// Reports whether the text parses in the variant.
 fn parses(text: &str, variant: Variant) -> bool {
     parse(text, variant, &ParseOptions::default()).is_ok()
 }
@@ -440,6 +445,7 @@ fn error_bytes(lines: &Lines<'_>, at: Option<At>) -> Option<Bytes<usize>> {
     Some(span(lines, line, column, at.length))
 }
 
+/// Reports whether the problem is the empty program.
 fn is_empty_program(problem: Option<&str>) -> bool {
     problem == Some(EMPTY_PROGRAM)
 }
@@ -470,6 +476,7 @@ pub(crate) fn formatting(
     Ok(vec![TextEdit::new(range, formatted)])
 }
 
+/// Formats the syntax error with its position.
 fn format_failure(error: &SyntaxError) -> String {
     match error.at.and_then(|at| at.line.zip(at.column)) {
         Some((line, column)) => {
@@ -489,6 +496,7 @@ struct View<'a> {
 }
 
 impl<'a> View<'a> {
+    /// Creates the view of the commands with their names.
     fn new(commands: &'a Commands) -> Self {
         Self {
             commands,
@@ -498,18 +506,22 @@ impl<'a> View<'a> {
 }
 
 impl CatalogView for View<'_> {
+    /// Reports whether the name is a command.
     fn is_command(&self, name: &str) -> bool {
         self.commands.get(name).is_some()
     }
 
+    /// Returns the names of the commands.
     fn command_names(&self) -> &[&str] {
         &self.names
     }
 
+    /// Reports whether the command changes something.
     fn is_mutating(&self, name: &str) -> bool {
         self.commands.get(name).is_some_and(is_effecting)
     }
 
+    /// Reports whether the command accepts an argument of the shape at the position.
     fn can_take_argument(&self, command: &str, position: usize, shape: ArgumentShape) -> bool {
         self.commands.get(command).is_some_and(|spec| {
             let positional = spec.positional();
@@ -534,6 +546,7 @@ fn accepts(ty: &ParamType, shape: ArgumentShape) -> bool {
     }
 }
 
+/// Reports whether the scalar type accepts an argument of the shape.
 fn scalar_accepts(scalar: ScalarType, shape: ArgumentShape) -> bool {
     use ScalarType as S;
     if matches!(scalar, S::Any | S::Expression) {
@@ -583,6 +596,7 @@ mod tests {
     }
 
     impl Setup {
+        /// Creates the fixture with the default configuration and the embedded tables.
         fn new() -> Self {
             Self {
                 config: Config::default(),
@@ -592,6 +606,7 @@ mod tests {
             }
         }
 
+        /// Builds the analysis engine for the encoding.
         fn engine(&self, encoding: Encoding) -> Engine<'_> {
             Engine {
                 variant: Variant::A,
@@ -605,10 +620,12 @@ mod tests {
         }
     }
 
+    /// Returns the address of the test document.
     fn uri() -> Uri {
         "file:///work/a.nurt".parse().unwrap()
     }
 
+    /// Returns the range that covers the whole test document.
     fn whole() -> Range {
         Range::new(Position::new(0, 0), Position::new(99, 0))
     }
@@ -632,6 +649,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: reports no diagnostics for valid and empty programs.
     #[test]
     fn reports_no_diagnostics_for_valid_and_empty_programs() {
         let setup = Setup::new();
@@ -641,6 +659,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reports corrections with rule class and replaced text.
     #[test]
     fn reports_corrections_with_rule_class_and_replaced_text() {
         let setup = Setup::new();
@@ -679,6 +698,7 @@ mod tests {
         assert!(analysis.actions(&uri(), elsewhere).is_empty());
     }
 
+    /// Covers the case: reports errors of reading with their fix.
     #[test]
     fn reports_errors_of_reading_with_their_fix() {
         let setup = Setup::new();
@@ -702,6 +722,7 @@ mod tests {
         assert!(program.ends_with("a < b and b < c\n"), "{program}");
     }
 
+    /// Covers the case: reads strictly when correction is disabled.
     #[test]
     fn reads_strictly_when_correction_is_disabled() {
         let mut setup = Setup::new();
@@ -716,6 +737,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports only errors of the parser without tables.
     #[test]
     fn reports_only_errors_of_the_parser_without_tables() {
         let setup = Setup::new();
@@ -740,6 +762,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports ambiguity as a warning with candidates.
     #[test]
     fn reports_ambiguity_as_a_warning_with_candidates() {
         let text = "remove \"/srv/a\"\n";
@@ -781,6 +804,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: applies lexical fixes to the fragment at the error.
     #[test]
     fn applies_lexical_fixes_to_the_fragment_at_the_error() {
         let text = "find '/srv'\n";
@@ -820,6 +844,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: corrections after wide characters are placed in the units of the encoding.
     #[test]
     fn corrections_after_wide_characters_are_placed_in_the_units_of_the_encoding() {
         let setup = Setup::new();
@@ -838,6 +863,7 @@ mod tests {
         assert_eq!(fixes[0].1, "count");
     }
 
+    /// Covers the case: a program replaces the text with the line ending of the text.
     #[test]
     fn a_program_replaces_the_text_with_the_line_ending_of_the_text() {
         assert_eq!(program_text("count\n", "count"), "count\n");
@@ -847,6 +873,7 @@ mod tests {
         assert_eq!(program_text("\n", ""), "\n");
     }
 
+    /// Covers the case: the first line of a program is shown with a mark for more.
     #[test]
     fn the_first_line_of_a_program_is_shown_with_a_mark_for_more() {
         assert_eq!(first_line("count"), "count");
@@ -858,6 +885,7 @@ mod tests {
         assert_eq!(first_line(""), "");
     }
 
+    /// Covers the case: positions of an error need a line and a column.
     #[test]
     fn positions_of_an_error_need_a_line_and_a_column() {
         let lines = Lines::new("find \"\u{142}\" |> x\n");
@@ -874,6 +902,7 @@ mod tests {
         assert_eq!(&"find \"\u{142}\" |> x\n"[found], "x");
     }
 
+    /// Covers the case: a span without a length is empty and a long one ends with the text.
     #[test]
     fn a_span_without_a_length_is_empty_and_a_long_one_ends_with_the_text() {
         let lines = Lines::new("ab\ncd");
@@ -882,6 +911,7 @@ mod tests {
         assert_eq!(span(&lines, 9, 9, Some(1)), 5..5);
     }
 
+    /// Covers the case: a fix without a position replaces the whole text.
     #[test]
     fn a_fix_without_a_position_replaces_the_whole_text() {
         let text = "count )\n";
@@ -903,6 +933,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a lexical fix replaces only the fragment at the error.
     #[test]
     fn a_lexical_fix_replaces_only_the_fragment_at_the_error() {
         let text = "find '/srv'\n";
@@ -924,6 +955,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: only the empty program problem is not an error.
     #[test]
     fn only_the_empty_program_problem_is_not_an_error() {
         assert!(is_empty_program(Some("empty_program")));
@@ -931,6 +963,7 @@ mod tests {
         assert!(!is_empty_program(None));
     }
 
+    /// Covers the case: matches argument shapes to types.
     #[test]
     fn matches_argument_shapes_to_types() {
         let path: ParamType = "path".parse().unwrap();
@@ -955,6 +988,7 @@ mod tests {
         assert!(!view.can_take_argument("remove", 0, ArgumentShape::Word));
     }
 
+    /// Covers the case: formats into one edit of the whole document.
     #[test]
     fn formats_into_one_edit_of_the_whole_document() {
         let text = "find \"/srv/app\"   glob: \"*.go\" |> first 0x14\n";
@@ -983,6 +1017,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: refuses to format invalid programs.
     #[test]
     fn refuses_to_format_invalid_programs() {
         let failure = formatting("count )", Variant::A, Encoding::Utf16).unwrap_err();

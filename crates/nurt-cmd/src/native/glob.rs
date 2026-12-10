@@ -6,7 +6,7 @@
 // Responsibility:   Windows wildcard matching and expansion of file specifications.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Windows wildcard matching and expansion of file specifications.
@@ -33,10 +33,12 @@ pub(crate) fn has_wildcard(text: &str) -> bool {
     text.contains(['*', '?'])
 }
 
+/// Returns the characters of the text in lower case.
 fn lowered(text: &str) -> Vec<char> {
     text.chars().flat_map(char::to_lowercase).collect()
 }
 
+/// Reports whether the name matches the pattern.
 fn match_chars(pattern: &[char], name: &[char]) -> bool {
     let mut pattern_index = 0;
     let mut name_index = 0;
@@ -108,6 +110,7 @@ pub(crate) fn list_dirs(dir: &Path) -> Vec<String> {
     list_entries(dir, true)
 }
 
+/// Lists the names of the entries of the directory.
 fn list_entries(dir: &Path, directories: bool) -> Vec<String> {
     let mut names = Vec::new();
     if let Ok(entries) = std::fs::read_dir(dir) {
@@ -128,6 +131,7 @@ fn list_entries(dir: &Path, directories: bool) -> Vec<String> {
     names
 }
 
+/// Collects the names that match the pattern into the list.
 fn collect(dir: &Path, prefix: &str, pattern: &str, recursive: bool, found: &mut Vec<Expanded>) {
     for name in list_files(dir) {
         if wildcard_match(pattern, &name) {
@@ -187,6 +191,7 @@ pub(crate) fn expand(cwd: &Path, spec: &str, recursive: bool, root: Option<&str>
 mod tests {
     use super::*;
 
+    /// Creates the directory tree used by the tests.
     fn tree() -> tempfile::TempDir {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(dir.path().join("a.txt"), "a").unwrap();
@@ -197,6 +202,7 @@ mod tests {
         dir
     }
 
+    /// Covers the case: star matches any run.
     #[test]
     fn star_matches_any_run() {
         assert!(wildcard_match("*.txt", "file.txt"));
@@ -204,18 +210,21 @@ mod tests {
         assert!(!wildcard_match("*.txt", "file.doc"));
     }
 
+    /// Covers the case: question mark matches one character.
     #[test]
     fn question_mark_matches_one_character() {
         assert!(wildcard_match("fil?.txt", "file.txt"));
         assert!(!wildcard_match("fil?.txt", "fil.txt"));
     }
 
+    /// Covers the case: match ignores case.
     #[test]
     fn match_ignores_case() {
         assert!(wildcard_match("FILE.TXT", "file.txt"));
         assert!(wildcard_match("*.TXT", "x.txt"));
     }
 
+    /// Covers the case: star dot star matches a name without dot.
     #[test]
     fn star_dot_star_matches_a_name_without_dot() {
         assert!(wildcard_match("*.*", "noext"));
@@ -223,18 +232,21 @@ mod tests {
         assert!(!wildcard_match("*.txt", "noext"));
     }
 
+    /// Covers the case: star alone matches everything.
     #[test]
     fn star_alone_matches_everything() {
         assert!(wildcard_match("*", ""));
         assert!(wildcard_match("*", "anything"));
     }
 
+    /// Covers the case: literal pattern needs equal names.
     #[test]
     fn literal_pattern_needs_equal_names() {
         assert!(wildcard_match("abc", "ABC"));
         assert!(!wildcard_match("abc", "abcd"));
     }
 
+    /// Covers the case: wildcard detection.
     #[test]
     fn wildcard_detection() {
         assert!(has_wildcard("a*"));
@@ -242,6 +254,7 @@ mod tests {
         assert!(!has_wildcard("abc"));
     }
 
+    /// Covers the case: split path keeps the separator in the directory part.
     #[test]
     fn split_path_keeps_the_separator_in_the_directory_part() {
         assert_eq!(split_path("dir/file.txt"), ("dir/", "file.txt"));
@@ -249,6 +262,7 @@ mod tests {
         assert_eq!(split_path("file"), ("", "file"));
     }
 
+    /// Covers the case: resolve joins relative and keeps absolute.
     #[test]
     fn resolve_joins_relative_and_keeps_absolute() {
         let base = Path::new("base");
@@ -257,6 +271,7 @@ mod tests {
         assert_eq!(resolve(base, absolute.to_str().unwrap()), absolute);
     }
 
+    /// Covers the case: lists are sorted without regard to case.
     #[test]
     fn lists_are_sorted_without_regard_to_case() {
         let dir = tree();
@@ -264,6 +279,7 @@ mod tests {
         assert_eq!(list_dirs(dir.path()), ["sub"]);
     }
 
+    /// Covers the case: expand wildcard lists matching files.
     #[test]
     fn expand_wildcard_lists_matching_files() {
         let dir = tree();
@@ -272,6 +288,7 @@ mod tests {
         assert_eq!(names, ["a.txt", "B.TXT"]);
     }
 
+    /// Covers the case: expand exact name keeps the typed text.
     #[test]
     fn expand_exact_name_keeps_the_typed_text() {
         let dir = tree();
@@ -281,6 +298,7 @@ mod tests {
         assert!(expand(dir.path(), "missing.txt", false, None).is_empty());
     }
 
+    /// Covers the case: expand recursive descends into subdirectories.
     #[test]
     fn expand_recursive_descends_into_subdirectories() {
         let dir = tree();
@@ -290,6 +308,7 @@ mod tests {
         assert_eq!(names, ["a.txt".to_owned(), "B.TXT".to_owned(), nested]);
     }
 
+    /// Covers the case: expand with directory part prefixes the display.
     #[test]
     fn expand_with_directory_part_prefixes_the_display() {
         let dir = tree();
@@ -298,6 +317,7 @@ mod tests {
         assert_eq!(found[0].display, "sub/c.txt");
     }
 
+    /// Covers the case: expand with root resolves against the root.
     #[test]
     fn expand_with_root_resolves_against_the_root() {
         let dir = tree();

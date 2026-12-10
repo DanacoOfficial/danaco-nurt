@@ -6,7 +6,7 @@
 // Responsibility:   Reading and editing of TOML documents by replacing byte ranges of the original text.
 // Dependencies:     format, nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! TOML documents.
@@ -238,6 +238,7 @@ impl TomlDocument {
         self.accept(text)
     }
 
+    /// Accepts the changed text and returns the number of changes.
     fn accept(&mut self, (text, count): (Option<String>, usize)) -> Result<usize, Error> {
         if let Some(text) = text {
             *self = Self::parse(&text)?;
@@ -245,10 +246,12 @@ impl TomlDocument {
         Ok(count)
     }
 
+    /// Returns the root table of the document.
     pub(crate) fn root(&self) -> Option<&Table> {
         self.doc.as_item().as_table()
     }
 
+    /// Returns the tree of the document.
     pub(crate) fn tree(&self) -> &Node {
         &self.tree
     }
@@ -268,6 +271,7 @@ impl TomlDocument {
         self.comment_lines.get(index).copied().unwrap_or(false)
     }
 
+    /// Returns the value of the node.
     pub(crate) fn node_value(&self, node: &Node) -> Value {
         match node {
             Node::Leaf(id) => self.leaves.get(*id).cloned().unwrap_or(Value::Null),
@@ -376,6 +380,7 @@ impl TomlDocument {
         }
     }
 
+    /// Returns the span that covers the blocks the closure collects.
     fn span_of_blocks(&self, collect: impl FnOnce(&mut Vec<Range<usize>>)) -> Range<usize> {
         let mut blocks = Vec::new();
         collect(&mut blocks);
@@ -416,6 +421,7 @@ impl TomlDocument {
     }
 }
 
+/// Returns the root table of the document, or an error.
 fn root_table(doc: &Document<String>) -> Result<&Table, Error> {
     doc.as_item().as_table().ok_or_else(|| {
         Error::new(
@@ -462,6 +468,7 @@ fn string_spans(table: &Table, out: &mut Vec<Range<usize>>) {
     }
 }
 
+/// Collects the spans of the strings of the value.
 fn value_string_spans(value: &toml_edit::Value, out: &mut Vec<Range<usize>>) {
     match value {
         toml_edit::Value::String(_) => out.extend(value.span()),
@@ -479,6 +486,7 @@ fn value_string_spans(value: &toml_edit::Value, out: &mut Vec<Range<usize>>) {
     }
 }
 
+/// Collects the offsets of the headers of the table.
 fn collect_headers(table: &Table, out: &mut Vec<usize>) {
     for (_, item) in table.iter() {
         match item {
@@ -497,6 +505,7 @@ fn collect_headers(table: &Table, out: &mut Vec<usize>) {
     }
 }
 
+/// Returns the found value of the item.
 fn found_of(item: &Item) -> Option<Found<'_>> {
     match item {
         Item::Value(value) => Some(Found::Value(value)),
@@ -506,6 +515,7 @@ fn found_of(item: &Item) -> Option<Found<'_>> {
     }
 }
 
+/// Steps from the found value along the segment.
 fn step<'a>(found: Found<'a>, segment: &KeySegment) -> Option<Located<'a>> {
     match (found, segment) {
         (Found::Table(table), KeySegment::Key(name)) => {
@@ -548,6 +558,7 @@ fn step<'a>(found: Found<'a>, segment: &KeySegment) -> Option<Located<'a>> {
     }
 }
 
+/// Builds the node of the table.
 fn table_node(table: &Table, text: &str, leaves: &mut Vec<Value>) -> Node {
     let mut map = Map::new(false);
     for (name, item) in table.iter() {
@@ -567,6 +578,7 @@ fn table_node(table: &Table, text: &str, leaves: &mut Vec<Value>) -> Node {
     Node::Map(map)
 }
 
+/// Builds the node of the value.
 fn value_node(value: &toml_edit::Value, text: &str, leaves: &mut Vec<Value>) -> Node {
     match value {
         toml_edit::Value::Array(array) => {
@@ -586,6 +598,7 @@ fn value_node(value: &toml_edit::Value, text: &str, leaves: &mut Vec<Value>) -> 
     }
 }
 
+/// Returns the value of the scalar.
 fn scalar_value(value: &toml_edit::Value, text: &str) -> Value {
     match value {
         toml_edit::Value::String(s) => Value::Text(s.value().clone()),
@@ -614,6 +627,7 @@ fn scalar_value(value: &toml_edit::Value, text: &str) -> Value {
 mod tests {
     use super::*;
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
@@ -643,6 +657,7 @@ red = 1
 name = \"banana\"
 ";
 
+    /// Covers the case: reads scalars with their kinds.
     #[test]
     fn reads_scalars_with_their_kinds() {
         let doc = TomlDocument::parse(SAMPLE).unwrap();
@@ -667,6 +682,7 @@ name = \"banana\"
         assert_eq!(value.get("inf"), Some(&Value::Number(f64::NEG_INFINITY)));
     }
 
+    /// Covers the case: addresses tables arrays of tables and inline tables.
     #[test]
     fn addresses_tables_arrays_of_tables_and_inline_tables() {
         let doc = TomlDocument::parse(SAMPLE).unwrap();
@@ -679,6 +695,7 @@ name = \"banana\"
         assert_eq!(get("list[-1]")[0].value, Value::Int(3));
     }
 
+    /// Covers the case: reports positions and comments.
     #[test]
     fn reports_positions_and_comments() {
         let doc = TomlDocument::parse(SAMPLE).unwrap();
@@ -691,6 +708,7 @@ name = \"banana\"
         assert_eq!(server.span.unwrap().start.line, 12);
     }
 
+    /// Covers the case: rejects invalid documents with their position.
     #[test]
     fn rejects_invalid_documents_with_their_position() {
         let error = TomlDocument::parse("a = 1\nb = \n").unwrap_err();
@@ -699,6 +717,7 @@ name = \"banana\"
         assert!(TomlDocument::parse("a = 1\na = 2\n").is_err());
     }
 
+    /// Covers the case: lines inside multi line strings are not comments.
     #[test]
     fn lines_inside_multi_line_strings_are_not_comments() {
         let text = "a = 1\n# real\ns = \"\"\"\nx\n# not a comment\n  # nor this\n\"\"\"\nb = '''\n# lit\n'''\nc = [\n  # inside array\n  1,\n]\n";
@@ -713,6 +732,7 @@ name = \"banana\"
         );
     }
 
+    /// Covers the case: removing a key keeps the text of the string above.
     #[test]
     fn removing_a_key_keeps_the_text_of_the_string_above() {
         let mut doc = TomlDocument::parse("s = \"\"\"\nline\n# kept\"\"\"\nk = 1\n").unwrap();
@@ -722,6 +742,7 @@ name = \"banana\"
         assert_eq!(value.get("s"), Some(&Value::Text("line\n# kept".into())));
     }
 
+    /// Covers the case: header blocks end at the comment block of the next header.
     #[test]
     fn header_blocks_end_at_the_comment_block_of_the_next_header() {
         let text = "[a]\nx = 1\n\n# about b\n[b]\ny = 2";

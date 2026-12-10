@@ -6,7 +6,7 @@
 // Responsibility:   Spool files, decoding and response views of program output.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Spool files, decoding and response views of program output.
@@ -23,6 +23,8 @@ mod progress;
 mod select;
 mod spool;
 mod window;
+
+pub use formats::cause_key;
 
 #[cfg(test)]
 mod tests;

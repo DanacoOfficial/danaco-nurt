@@ -6,7 +6,7 @@
 // Responsibility:   Ordering of processes as a tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Ordering of processes as a tree.
@@ -69,6 +69,7 @@ struct Table {
 }
 
 impl Table {
+    /// Builds the table of the processes with the selection.
     fn new(processes: Vec<ProcessInfo>, selected: impl Fn(&ProcessInfo) -> bool) -> Self {
         let mut children: BTreeMap<u64, Vec<u64>> = BTreeMap::new();
         let mut chosen = Vec::new();
@@ -94,6 +95,7 @@ impl Table {
         }
     }
 
+    /// Returns the parent of the process.
     fn parent(&self, pid: u64) -> Option<u64> {
         let parent = self.processes.get(&pid)?.parent_pid;
         (parent != pid && self.processes.contains_key(&parent)).then_some(parent)
@@ -109,6 +111,7 @@ impl Table {
             .collect()
     }
 
+    /// Reports whether an ancestor of the process is selected.
     fn has_selected_ancestor(&self, pid: u64, selected: &HashSet<u64>) -> bool {
         let mut seen = HashSet::from([pid]);
         let mut current = self.parent(pid);
@@ -124,6 +127,7 @@ impl Table {
         false
     }
 
+    /// Returns the children of the process.
     fn children(&self, pid: u64) -> &[u64] {
         self.children.get(&pid).map_or(&[], Vec::as_slice)
     }
@@ -137,6 +141,7 @@ struct Walk {
 }
 
 impl Walk {
+    /// Visits the tree from the root.
     fn visit(&mut self, table: &Table, root: u64) {
         let mut stack = vec![(root, 0_u64)];
         while let Some((pid, depth)) = stack.pop() {

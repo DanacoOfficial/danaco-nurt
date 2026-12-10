@@ -6,7 +6,7 @@
 // Responsibility:   Executor implementation of `git.branch`, and the parts shared with the implementations of `git.tag` and `git.stage`.
 // Dependencies:     bstr, gix_hash, gix_ref, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Executor implementation of `git.branch`, and the parts shared with the
@@ -17,7 +17,7 @@ use gix_hash::ObjectId;
 use gix_ref::FullName;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Expect, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::{ChangeAction, GitEffect, GitEffectState};
 use nurt_contracts::report::{Change, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -91,6 +91,7 @@ struct Planned {
 }
 
 impl StageImpl for GitBranchCommand {
+    /// Returns the descriptor of the branch stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -99,16 +100,19 @@ impl StageImpl for GitBranchCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for GitBranchCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -136,6 +140,7 @@ impl ReadStage for GitBranchCommand {
 }
 
 impl EffectStage for GitBranchCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -223,6 +228,7 @@ impl EffectStage for GitBranchCommand {
         }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -477,7 +483,7 @@ pub(crate) fn effect_record(
     })
 }
 
-/// Planned changes of reference files among journal targets: written
+/// Planned changes of reference files among log targets: written
 /// references and `packed-refs`, and deleted references. Reflogs and the
 /// directories that hold them are not listed.
 pub(crate) fn target_changes(targets: &[TargetSpec]) -> Vec<Change> {
@@ -533,6 +539,7 @@ pub(crate) fn state_token(repo: &gix::Repository) -> Result<String> {
     Ok(hex::encode(hasher.finalize()))
 }
 
+/// Checks that the state of the repository equals the expected token.
 fn check_state(repo: &gix::Repository, expected: &str) -> Result<()> {
     if state_token(repo)? == expected {
         return Ok(());
@@ -597,9 +604,10 @@ mod tests {
 
     use super::super::test_repo::TestRepo;
     use super::*;
-    use crate::apply::testjournal::RecordingJournal;
+    use crate::apply::testlog::RecordingLog;
     use crate::testutil::test_ctx;
 
+    /// Builds the bound arguments for the repository from the given pairs.
     fn args(repo: &TestRepo, pairs: &[(&str, Value)]) -> BoundArgs {
         let root = repo
             .git_dir()
@@ -615,6 +623,7 @@ mod tests {
         args
     }
 
+    /// Returns the records of the stage output.
     fn records(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             StageData::Records(stream) => stream.map(|record| record.unwrap()).collect(),
@@ -622,10 +631,12 @@ mod tests {
         }
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Covers the case: list is a read and changes are effects.
     #[test]
     fn list_is_a_read_and_changes_are_effects() {
         let repo = TestRepo::new();
@@ -656,6 +667,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: trash listing returns trash entries.
     #[test]
     fn trash_listing_returns_trash_entries() {
         let repo = TestRepo::new();
@@ -674,6 +686,7 @@ mod tests {
         assert_eq!(entry.reference, "refs/nurt/trash/old-100");
     }
 
+    /// Checks that create with switch moves head and reports the branch.
     #[test]
     fn create_with_switch_moves_head_and_reports_the_branch() {
         let repo = TestRepo::new();
@@ -684,8 +697,8 @@ mod tests {
             &[("create", text("topic")), ("switch", Value::Bool(true))],
         );
         let head_file = repo.read("HEAD");
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let effect = GitBranchCommand
             .plan(&bound, StageInput::none(), &ctx)
             .unwrap();
@@ -715,7 +728,7 @@ mod tests {
             repo.read("logs/refs/heads/topic")
                 .ends_with("\tbranch: Created from HEAD\n")
         );
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(repo.read("HEAD"), head_file);
         assert!(!repo.path("refs/heads/topic").exists());
         let existing = args(
@@ -729,6 +742,7 @@ mod tests {
         assert_eq!(error.fix.len(), 2);
     }
 
+    /// Covers the case: default start point names the current branch in the reflog.
     #[test]
     fn default_start_point_names_the_current_branch_in_the_reflog() {
         let repo = TestRepo::new();
@@ -761,6 +775,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: conflicting parameters are rejected.
     #[test]
     fn conflicting_parameters_are_rejected() {
         let repo = TestRepo::new();
@@ -786,6 +801,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::MissingParam);
     }
 
+    /// Covers the case: stale state token stops the change.
     #[test]
     fn stale_state_token_stops_the_change() {
         let repo = TestRepo::new();
@@ -808,6 +824,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::Stale);
     }
 
+    /// Covers the case: references naming a deleted branch are reported.
     #[test]
     fn references_naming_a_deleted_branch_are_reported() {
         let repo = TestRepo::new();
@@ -825,6 +842,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changing requests are read from the arguments.
     #[test]
     fn changing_requests_are_read_from_the_arguments() {
         let repo = TestRepo::new();
@@ -861,10 +879,12 @@ mod tests {
         assert!(request(&listing).is_err());
     }
 
+    /// Returns the argument pair that selects the action with the given name.
     fn action(name: &str) -> (&'static str, Value) {
         ("action", Value::Enum(name.to_owned()))
     }
 
+    /// Covers the case: action and name select every changing request.
     #[test]
     fn action_and_name_select_every_changing_request() {
         let repo = TestRepo::new();
@@ -926,6 +946,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: default action lists and explicit list reads.
     #[test]
     fn default_action_lists_and_explicit_list_reads() {
         let repo = TestRepo::new();
@@ -949,6 +970,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
 
+    /// Covers the case: new form plans the same change as the previous form.
     #[test]
     fn new_form_plans_the_same_change_as_the_previous_form() {
         let repo = TestRepo::new();
@@ -981,6 +1003,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::StageFailed);
     }
 
+    /// Covers the case: mixing the new and the previous form is a conflict only when they differ.
     #[test]
     fn mixing_the_new_and_the_previous_form_is_a_conflict_only_when_they_differ() {
         let repo = TestRepo::new();
@@ -1032,8 +1055,9 @@ mod tests {
         assert_eq!(many.code, ErrorCode::InvalidValue);
     }
 
+    /// Checks that target changes map log actions.
     #[test]
-    fn target_changes_map_journal_actions() {
+    fn target_changes_map_log_actions() {
         let path = AbsPath::new(std::env::temp_dir().join("x")).unwrap();
         let spec = |action, expect| TargetSpec {
             path: TargetPath::Fs(path.clone()),

@@ -6,7 +6,7 @@
 // Responsibility:   Types of an execution plan.
 // Dependencies:     nurt_contracts, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Types of an execution plan.
@@ -83,6 +83,7 @@ impl PlanOptions {
         self
     }
 
+    /// Returns the set of the fields, if the demand is limited to fields.
     pub(crate) fn field_set(&self) -> Option<BTreeSet<String>> {
         self.fields
             .as_ref()
@@ -195,6 +196,7 @@ impl PlanStatement {
         }
     }
 
+    /// Collects the stages of the statement.
     fn collect_stages<'a>(&'a self, stages: &mut Vec<&'a PlannedStage>) {
         match self {
             Self::Let(binding) => binding.pipeline.collect_stages(stages),
@@ -293,6 +295,7 @@ impl PipelinePlan {
         stages
     }
 
+    /// Collects the stages of the pipeline.
     fn collect_stages<'a>(&'a self, stages: &mut Vec<&'a PlannedStage>) {
         for stage in &self.stages {
             stages.push(stage);
@@ -377,6 +380,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a planned stage with the step for the tests.
     fn stage(name: &str, step: ExecStep) -> PlannedStage {
         PlannedStage {
             index: 0,
@@ -395,6 +399,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: effect stage runs in plan and apply.
     #[test]
     fn effect_stage_runs_in_plan_and_apply() {
         let planned = stage("remove", ExecStep::Plan);
@@ -409,6 +414,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: frame carries index command step and demand.
     #[test]
     fn frame_carries_index_command_step_and_demand() {
         let mut planned = stage("first", ExecStep::Read);
@@ -421,6 +427,7 @@ mod tests {
         assert_eq!(frame.demand.limit, Some(10));
     }
 
+    /// Covers the case: all stages lists verify pipeline after verify.
     #[test]
     fn all_stages_lists_verify_pipeline_after_verify() {
         let check = PipelinePlan {
@@ -455,6 +462,7 @@ mod tests {
         assert_eq!(pipeline.stages_in(ExecStep::Verify).count(), 1);
     }
 
+    /// Covers the case: options collect requested fields.
     #[test]
     fn options_collect_requested_fields() {
         let options = PlanOptions::new().with_fields(["size", "path", "size"]);
@@ -644,7 +652,7 @@ pub struct ConstructPlan {
 }
 
 impl ConstructPlan {
-    /// Name of the construct as the journal records it: `when`, `each`,
+    /// Name of the construct as the log records it: `when`, `each`,
     /// `repeat`, `while`, `steps`, `define`, `params`, `break`, `continue`.
     #[must_use]
     pub fn name(&self) -> &'static str {

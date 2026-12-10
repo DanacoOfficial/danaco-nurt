@@ -6,7 +6,7 @@
 // Responsibility:   The C types, status codes and constants of js_native_api_types.h and node_api_types.h.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The C types of Node-API.

@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of output capture, decoding and filters.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of output capture, decoding and filters.
@@ -49,10 +49,12 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     Some(done.map_or(ExitCode::from(BAD_ARGUMENTS), |()| ExitCode::SUCCESS))
 }
 
+/// Parses the count from the first argument.
 fn count(args: &[String]) -> Option<usize> {
     args.first()?.parse().ok()
 }
 
+/// Writes the content of the file to the standard output.
 fn emit_file(args: &[String]) -> Option<()> {
     let content = std::fs::read(args.first()?).ok()?;
     let chunk: usize = args.get(1)?.parse().ok().filter(|chunk| *chunk > 0)?;
@@ -66,6 +68,7 @@ fn emit_file(args: &[String]) -> Option<()> {
     Some(())
 }
 
+/// Writes a line encoded with the named encoding to the standard output.
 fn emit_encoding(name: &str) -> Option<()> {
     let line = format!("{SAMPLE}\n");
     let bytes: Vec<u8> = match name {
@@ -81,6 +84,7 @@ fn emit_encoding(name: &str) -> Option<()> {
     stdout.flush().ok()
 }
 
+/// Writes binary data of the given length to the standard output.
 fn emit_binary(length: usize) -> Option<()> {
     let (multiplier, increment) = BINARY_STEP;
     let bytes: Vec<u8> = (0..length)
@@ -91,6 +95,7 @@ fn emit_binary(length: usize) -> Option<()> {
     stdout.flush().ok()
 }
 
+/// Alternates lines between the standard output and the standard error.
 fn interleave(count: usize) -> Option<()> {
     let mut stdout = std::io::stdout();
     let mut stderr = std::io::stderr();

@@ -6,7 +6,7 @@
 // Responsibility:   One process of a Unix system, named by identifier and start time.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One process of a Unix system, named by identifier and start time.
@@ -131,6 +131,7 @@ impl Target {
         clippy::useless_conversion,
         reason = "the result of the system call is 32 bits wide on 32-bit Linux"
     )]
+    /// Sends the signal to the target process.
     fn send(&self, number: c_int) -> Result<()> {
         let pid = u64::try_from(self.pid).unwrap_or_default();
         #[cfg(target_os = "linux")]
@@ -196,6 +197,7 @@ pub(crate) fn start_time(pid: u64) -> Option<WallTime> {
         .map(|identity| identity.started)
 }
 
+/// Returns the identity of the process.
 #[cfg(target_os = "linux")]
 fn identity(pid: pid_t) -> Option<Identity> {
     let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).ok()?;
@@ -243,6 +245,7 @@ fn since_boot(boot: u64, ticks: u64) -> Option<WallTime> {
     Some(WallTime::from_unix_nanos(nanos))
 }
 
+/// Returns the identity of the process.
 #[cfg(target_os = "macos")]
 fn identity(pid: pid_t) -> Option<Identity> {
     let mut info = MaybeUninit::<libc::proc_bsdinfo>::zeroed();
@@ -284,6 +287,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: the start time is counted after the command name.
     #[test]
     fn the_start_time_is_counted_after_the_command_name() {
         assert_eq!(parse_start_ticks(&stat("S")), Some(4096));
@@ -291,6 +295,7 @@ mod tests {
         assert_eq!(parse_start_ticks("no parenthesis"), None);
     }
 
+    /// Covers the case: zombies and dead processes have ended.
     #[test]
     fn zombies_and_dead_processes_have_ended() {
         assert_eq!(stat_ended(&stat("S")), Some(false));
@@ -300,6 +305,7 @@ mod tests {
         assert_eq!(stat_ended("no parenthesis"), None);
     }
 
+    /// Covers the case: ticks are added to the boot time.
     #[test]
     fn ticks_are_added_to_the_boot_time() {
         let boot = 1_700_000_000;
@@ -310,6 +316,7 @@ mod tests {
         assert!(one_tick.unix_nanos() - none.unix_nanos() <= NANOS_PER_SECOND);
     }
 
+    /// Covers the case: the own process runs and has a start time.
     #[test]
     fn the_own_process_runs_and_has_a_start_time() {
         let started = start_time(u64::from(std::process::id())).unwrap();
@@ -317,6 +324,7 @@ mod tests {
         assert!(!target.has_ended());
     }
 
+    /// Covers the case: identifiers that cannot name a process are not found.
     #[test]
     fn identifiers_that_cannot_name_a_process_are_not_found() {
         assert_eq!(start_time(0), None);
@@ -328,6 +336,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a process with another start time is refused.
     #[test]
     fn a_process_with_another_start_time_is_refused() {
         let own = u64::from(std::process::id());

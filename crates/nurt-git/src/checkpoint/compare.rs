@@ -6,7 +6,7 @@
 // Responsibility:   Comparing a checkpoint with another checkpoint, a revision or the working tree.
 // Dependencies:     gix, gix_imara_diff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comparing a checkpoint with another checkpoint, a revision or the
@@ -121,6 +121,7 @@ pub fn compare(repo_path: &Path, request: &CompareRequest) -> Result<Comparison>
     Ok(Comparison::Hunks(out))
 }
 
+/// Returns the identifier of the tree of the revision.
 fn revision_tree(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     let not_found = |err: gix::Error| {
         problem(
@@ -135,6 +136,7 @@ fn revision_tree(repo: &gix::Repository, revision: &str) -> Result<ObjectId> {
     Ok(tree.id)
 }
 
+/// Returns the paths that differ between the old and the new tree.
 fn changed_paths(
     old: &BTreeMap<BString, TreeEntry>,
     new: &BTreeMap<BString, TreeEntry>,
@@ -155,6 +157,7 @@ struct Sides {
     new_mode: Option<String>,
 }
 
+/// Loads the contents of the old and the new side of the entry.
 fn load_sides(
     repo: &gix::Repository,
     old: Option<&TreeEntry>,
@@ -189,6 +192,7 @@ fn load_sides(
     })
 }
 
+/// Returns whether the content is binary.
 fn is_binary(content: &[u8]) -> bool {
     content
         .get(..content.len().min(BINARY_PROBE))
@@ -196,6 +200,7 @@ fn is_binary(content: &[u8]) -> bool {
         .contains(&0)
 }
 
+/// Returns the statistics of the change of the path.
 fn stat_of(
     repo: &gix::Repository,
     path: &BString,
@@ -229,12 +234,14 @@ fn stat_of(
     })
 }
 
+/// Computes the line difference of the input.
 fn line_diff(input: &InternedInput<&[u8]>) -> Diff {
     let mut diff = Diff::compute(Algorithm::Myers, input);
     diff.postprocess_lines(input);
     diff
 }
 
+/// Returns the hunks of the change of the path.
 fn hunks_of(
     repo: &gix::Repository,
     path: &BString,
@@ -319,6 +326,7 @@ struct GroupLines {
     text: Vec<String>,
 }
 
+/// Renders the group of changes as the lines of a hunk.
 fn render_group(
     group: &Range<usize>,
     changes: &[(Range<u32>, Range<u32>)],
@@ -383,6 +391,7 @@ fn render_group(
     }
 }
 
+/// Appends the line with the prefix to the output.
 fn push_line(out: &mut Vec<String>, prefix: char, line: &[u8]) {
     let content = line.strip_suffix(b"\n").unwrap_or(line);
     let content = content.strip_suffix(b"\r").map_or(content, |trimmed| {
@@ -406,17 +415,19 @@ fn push_line(out: &mut Vec<String>, prefix: char, line: &[u8]) {
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_journal::{Fixture, RecordingJournal, test_ctx};
+    use super::super::test_log::{Fixture, RecordingLog, test_ctx};
     use super::super::{CreateRequest, apply_create, plan_create};
     use super::*;
 
-    fn checkpoint(fixture: &Fixture, journal: &RecordingJournal) {
+    /// Creates a checkpoint of the fixture with the default request, in a transaction of `log`.
+    fn checkpoint(fixture: &Fixture, log: &RecordingLog) {
         let plan = plan_create(&fixture.root, &CreateRequest::default(), &test_ctx()).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_create(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
     }
 
+    /// Builds the compare request from the given values.
     fn request(against: Option<&str>, stat: bool, paths: &[&str]) -> CompareRequest {
         CompareRequest {
             checkpoint: "cp-1".into(),
@@ -427,6 +438,7 @@ mod tests {
         }
     }
 
+    /// Returns the numbered lines, replacing the changed lines with the given text.
     fn numbered(count: usize, changed: &[(usize, &str)]) -> String {
         (1..=count)
             .map(|line| {
@@ -438,11 +450,12 @@ mod tests {
             .collect()
     }
 
+    /// Checks that compare with working tree produces unified hunks.
     #[test]
     fn compare_with_working_tree_produces_unified_hunks() {
         let fixture = Fixture::new(&[("src/a.ts", "export const a = 2;\nexport const b = 1;\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("src/a.ts", "export const a = 3;\nexport const b = 1;\n");
         let Comparison::Hunks(hunks) = compare(&fixture.root, &request(None, false, &[])).unwrap()
         else {
@@ -466,12 +479,13 @@ mod tests {
         assert_eq!(hunk.status, Some(HunkStatus::Modified));
     }
 
+    /// Checks that distant changes form separate hunks with context.
     #[test]
     fn distant_changes_form_separate_hunks_with_context() {
         let original = numbered(30, &[]);
         let fixture = Fixture::new(&[("long.txt", original.as_str())]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write(
             "long.txt",
             &numbered(30, &[(2, "two"), (29, "twenty-nine")]),
@@ -490,6 +504,7 @@ mod tests {
         assert_eq!(hunks[1].lines[3], "-line 29");
     }
 
+    /// Checks that stat lists created deleted and modified files within paths.
     #[test]
     fn stat_lists_created_deleted_and_modified_files_within_paths() {
         let fixture = Fixture::new(&[
@@ -497,8 +512,8 @@ mod tests {
             ("src/b.txt", "gone\n"),
             ("c.txt", "c\n"),
         ]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("src/a.txt", "one\ntwo\n");
         fixture.remove("src/b.txt");
         fixture.write("src/new.txt", "new\n");
@@ -544,13 +559,14 @@ mod tests {
         );
     }
 
+    /// Checks that compare against checkpoint and revision.
     #[test]
     fn compare_against_checkpoint_and_revision() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("a.txt", "two\n");
-        checkpoint(&fixture, &journal);
+        checkpoint(&fixture, &log);
         let Comparison::Changes(changes) =
             compare(&fixture.root, &request(Some("cp-2"), true, &[])).unwrap()
         else {
@@ -569,11 +585,12 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitRef);
     }
 
+    /// Checks that missing final newline and binary content are marked.
     #[test]
     fn missing_final_newline_and_binary_content_are_marked() {
         let fixture = Fixture::new(&[("t.txt", "a\nb"), ("bin.dat", "x")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log);
         fixture.write("t.txt", "a\nc");
         fixture.write_bytes("bin.dat", b"\0\x01");
         let Comparison::Hunks(hunks) = compare(&fixture.root, &request(None, false, &[])).unwrap()
@@ -597,6 +614,7 @@ mod tests {
         clippy::single_range_in_vec_init,
         reason = "the expected groups are a list of one range"
     )]
+    /// Covers the case: grouping with the largest context does not overflow.
     fn grouping_with_the_largest_context_does_not_overflow() {
         let changes = [(0..1, 0..1), (10..11, 10..11)];
         assert_eq!(group_changes(&changes, u32::MAX), vec![0..2]);
@@ -604,6 +622,7 @@ mod tests {
         assert_eq!(group_changes(&changes, 5), vec![0..2]);
     }
 
+    /// Covers the case: header start of empty range is the line before.
     #[test]
     fn header_start_of_empty_range_is_the_line_before() {
         assert_eq!(header_start(0, 0), 0);

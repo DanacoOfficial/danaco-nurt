@@ -6,7 +6,7 @@
 // Responsibility:   The `code.definition` stage.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.definition` stage.
@@ -56,6 +56,7 @@ impl CodeDefinition {
         Self { semantic }
     }
 
+    /// Builds the records of the definitions for the arguments.
     fn records(&self, args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
         let files = Files::new(ctx);
         let source = Source::from_args(args)?;
@@ -83,6 +84,7 @@ impl CodeDefinition {
 }
 
 impl StageImpl for CodeDefinition {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -91,12 +93,14 @@ impl StageImpl for CodeDefinition {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeDefinition {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -179,6 +183,7 @@ pub(crate) mod shared {
     }
 
     impl Source {
+        /// Reads the target from the arguments.
         pub(crate) fn from_args(args: &BoundArgs) -> Result<Self> {
             match word_arg(args, "source")?.as_deref() {
                 None | Some("auto") => Ok(Self::Auto),
@@ -284,6 +289,7 @@ pub(crate) mod shared {
     }
 
     impl FileText {
+        /// Returns the text of the line.
         pub(crate) fn line(&self, line: u32) -> Option<&str> {
             line_text(&self.text, line)
         }
@@ -296,6 +302,7 @@ pub(crate) mod shared {
     }
 
     impl<'a> Files<'a> {
+        /// Creates the file cache of the context.
         pub(crate) fn new(ctx: &'a ExecCtx) -> Self {
             Self {
                 ctx,
@@ -373,6 +380,7 @@ pub(crate) mod shared {
             Ok(found)
         }
 
+        /// Walks the files below the root up to the limit.
         fn walk_limited(
             &self,
             root: &Path,
@@ -424,6 +432,7 @@ pub(crate) mod shared {
         }
     }
 
+    /// Reads the text of the file.
     fn read_file(ctx: &ExecCtx, path: &Path) -> Result<FileText> {
         let fs = ctx.require_fs()?;
         let absolute = AbsPath::new(path).map_err(Error::from)?;
@@ -476,6 +485,7 @@ pub(crate) mod shared {
             .map(|line| line.strip_suffix('\r').unwrap_or(line))
     }
 
+    /// Returns whether the character can be a part of an identifier.
     fn is_ident(character: char) -> bool {
         character.is_alphanumeric() || character == '_' || character == '$'
     }
@@ -628,6 +638,48 @@ pub(crate) mod shared {
             )
         }
 
+        /// Target of a command whose `path` is a directory: the file below the
+        /// directory that defines `symbol`, with the directory as the project
+        /// root unless `root` is given. `Ok(None)` when `path` is not a
+        /// directory, so that the command resolves a file as before.
+        ///
+        /// # Errors
+        ///
+        /// Fails with `E_MISSING_PARAM` without `symbol`, and with the errors of
+        /// [`defining_file`].
+        pub(crate) fn in_directory(
+            args: &BoundArgs,
+            ctx: &ExecCtx,
+            files: &Files<'_>,
+            command: &str,
+        ) -> Result<Option<Self>> {
+            let Some(text) = path_arg(args, "path")? else {
+                return Ok(None);
+            };
+            let directory = resolve_path(ctx, &text)?;
+            if !files.is_dir(&directory) {
+                return Ok(None);
+            }
+            let Some(symbol) = word_arg(args, "symbol")? else {
+                return Err(Error::new(
+                    ErrorCode::MissingParam,
+                    format!(
+                        "`{command}` with the directory {} in `path` needs `symbol`; give the name of the symbol or the path of the file that defines it",
+                        directory.display()
+                    ),
+                ));
+            };
+            let requested = requested_language(args)?;
+            let root = if path_arg(args, "root")?.is_some() {
+                root_arg(args, ctx, files, &directory)?
+            } else {
+                directory.clone()
+            };
+            let file = defining_file(ctx, files, &directory, requested.as_ref(), &symbol)?;
+            let position = (None, None, Some(symbol.as_str()));
+            Self::at_position(ctx, files, file, requested, root, position, command).map(Some)
+        }
+
         /// Target of a symbol record of the input.
         pub(crate) fn from_parts(
             ctx: &ExecCtx,
@@ -642,6 +694,7 @@ pub(crate) mod shared {
             Self::at_position(ctx, files, path, requested, root, position, command)
         }
 
+        /// Returns the symbol at the position of the file.
         fn at_position(
             ctx: &ExecCtx,
             files: &Files<'_>,
@@ -692,6 +745,7 @@ pub(crate) mod shared {
             })
         }
 
+        /// Returns the semantic scope of the target.
         pub(crate) fn scope(&self) -> SemanticScope {
             SemanticScope {
                 root: self.root.clone(),
@@ -700,6 +754,7 @@ pub(crate) mod shared {
             }
         }
 
+        /// Returns the position of the document.
         pub(crate) fn at(&self) -> DocumentPosition {
             DocumentPosition {
                 path: self.path.clone(),
@@ -755,6 +810,7 @@ pub(crate) mod shared {
         Ok(root)
     }
 
+    /// Returns the code analysis of the file.
     fn require_code<'c>(
         ctx: &'c ExecCtx,
         language: Option<&LanguageId>,
@@ -774,6 +830,71 @@ pub(crate) mod shared {
         Ok((code, language))
     }
 
+    /// The file below `directory`, in the given language, that defines
+    /// `symbol`.
+    ///
+    /// # Errors
+    ///
+    /// Fails with `E_UNSUPPORTED_LANGUAGE` without a language (a directory has
+    /// none to detect), with `E_SYMBOL_NOT_FOUND` when no file defines the
+    /// symbol, with `E_SYMBOL_AMBIGUOUS` when several do (the paths are listed
+    /// as samples), and when the execution is cancelled.
+    fn defining_file(
+        ctx: &ExecCtx,
+        files: &Files<'_>,
+        directory: &Path,
+        language: Option<&LanguageId>,
+        symbol: &str,
+    ) -> Result<PathBuf> {
+        let (code, language) = require_code(ctx, language, directory)?;
+        let accept = |path: &Path| code.language_of(Some(path), &[]).as_ref() == Some(&language);
+        let (paths, _) = files.walk(directory, &accept)?;
+        let name = symbol
+            .rsplit(|character: char| !(character.is_alphanumeric() || character == '_'))
+            .next()
+            .unwrap_or(symbol);
+        let mut defining = Vec::new();
+        for path in paths {
+            ctx.checkpoint()?;
+            let Some(file) = files.get(&path) else {
+                continue;
+            };
+            if file.text.contains(name)
+                && !code
+                    .find_symbol(file.text.as_bytes(), &language, symbol)
+                    .unwrap_or_default()
+                    .is_empty()
+            {
+                defining.push(path);
+            }
+        }
+        match defining.as_slice() {
+            [] => Err(Error::new(
+                ErrorCode::SymbolNotFound,
+                format!(
+                    "no definition of `{symbol}` in {}; check the name with code.symbols or give the path of the file",
+                    directory.display()
+                ),
+            )),
+            [only] => Ok(only.clone()),
+            several => {
+                let mut error = Error::new(
+                    ErrorCode::SymbolAmbiguous,
+                    format!(
+                        "`{symbol}` is defined in {} files of {}; give the path of the file",
+                        several.len(),
+                        directory.display()
+                    ),
+                );
+                for path in several.iter().take(AMBIGUITY_SAMPLES) {
+                    error = error.with_sample(path.display().to_string());
+                }
+                Err(error)
+            }
+        }
+    }
+
+    /// Returns the position of the symbol in the file.
     fn symbol_position(
         ctx: &ExecCtx,
         path: &Path,
@@ -809,6 +930,7 @@ pub(crate) mod shared {
         }
     }
 
+    /// Returns the description of the symbol.
     fn describe(info: &SymbolInfo) -> String {
         let name = match &info.container {
             Some(container) => format!("{container}.{}", info.name),
@@ -821,6 +943,7 @@ pub(crate) mod shared {
         )
     }
 
+    /// Returns the name of the kind of the symbol.
     fn kind_name(kind: SymbolKind) -> &'static str {
         record_kind(kind).as_str()
     }

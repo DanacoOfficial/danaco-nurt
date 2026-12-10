@@ -6,7 +6,7 @@
 // Responsibility:   Versions and version ranges with the rules of node-semver.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Versions and ranges with the rules of `node-semver`, which npm uses.
@@ -39,6 +39,7 @@ enum Identifier {
 }
 
 impl Ord for Identifier {
+    /// Orders the identifiers of a pre-release.
     fn cmp(&self, other: &Self) -> Ordering {
         match (self, other) {
             (Self::Number(a), Self::Number(b)) => a.cmp(b),
@@ -50,6 +51,7 @@ impl Ord for Identifier {
 }
 
 impl PartialOrd for Identifier {
+    /// Orders the identifiers by `cmp`.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
@@ -112,10 +114,12 @@ impl Version {
         !self.prerelease.is_empty()
     }
 
+    /// Reports whether the major, minor and patch numbers are equal.
     fn same_core(&self, other: &Version) -> bool {
         self.major == other.major && self.minor == other.minor && self.patch == other.patch
     }
 
+    /// Creates the version from the three numbers.
     const fn new(major: u64, minor: u64, patch: u64) -> Version {
         Version {
             major,
@@ -127,6 +131,7 @@ impl Version {
 }
 
 impl Ord for Version {
+    /// Orders the versions by the major, minor and patch numbers.
     fn cmp(&self, other: &Self) -> Ordering {
         (self.major, self.minor, self.patch)
             .cmp(&(other.major, other.minor, other.patch))
@@ -142,12 +147,14 @@ impl Ord for Version {
 }
 
 impl PartialOrd for Version {
+    /// Orders the versions by `cmp`.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl fmt::Display for Version {
+    /// Writes the version as `major.minor.patch` with its optional parts.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}.{}.{}", self.major, self.minor, self.patch)?;
         if !self.prerelease.is_empty() {
@@ -183,6 +190,7 @@ struct Comparator {
 }
 
 impl Comparator {
+    /// Reports whether the version satisfies the comparator.
     fn matches(&self, version: &Version) -> bool {
         let ordering = version.cmp(&self.version);
         match self.op {
@@ -233,6 +241,7 @@ fn partial(text: &str) -> Option<(Partial, Option<Version>)> {
     ))
 }
 
+/// Builds the comparator of the operator and the version.
 fn cmp(op: Op, version: Version) -> Comparator {
     Comparator { op, version }
 }
@@ -461,12 +470,14 @@ fn tokens(text: &str) -> Vec<String> {
 mod tests {
     use super::*;
 
+    /// Reports whether the version satisfies the range.
     fn ok(range: &str, version: &str) -> bool {
         Range::parse(range)
             .unwrap()
             .matches(&Version::parse(version).unwrap())
     }
 
+    /// Covers the case: caret tilde and x ranges.
     #[test]
     fn caret_tilde_and_x_ranges() {
         assert!(ok("^1.2.3", "1.9.0"));
@@ -481,6 +492,7 @@ mod tests {
         assert!(ok("", "0.0.1"));
     }
 
+    /// Covers the case: comparisons hyphens and alternatives.
     #[test]
     fn comparisons_hyphens_and_alternatives() {
         assert!(ok(">=1.2.0 <2.0.0", "1.5.0"));
@@ -491,6 +503,7 @@ mod tests {
         assert!(!ok("<1.0.0", "1.0.0"));
     }
 
+    /// Covers the case: prereleases need a prerelease on the same version.
     #[test]
     fn prereleases_need_a_prerelease_on_the_same_version() {
         assert!(!ok("^1.0.0", "1.1.0-beta.1"));
@@ -501,6 +514,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the highest satisfying version is chosen.
     #[test]
     fn the_highest_satisfying_version_is_chosen() {
         let range = Range::parse("^1.2.0").unwrap();

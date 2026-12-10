@@ -6,7 +6,7 @@
 // Responsibility:   LDAP search filters: building from escaped values, parsing and checking the text of a filter.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! LDAP search filters: building from escaped values, parsing and checking
@@ -44,6 +44,7 @@ pub const IN_CHAIN: &str = "1.2.840.113556.1.4.1941";
 ///
 /// assert_eq!(equals("cn", "a*b"), "(cn=a\\2ab)");
 /// ```
+/// The example shows the use of `equals`.
 #[must_use]
 pub fn equals(attribute: &str, value: &str) -> String {
     format!("({attribute}={})", escape_filter_value(value))
@@ -56,6 +57,7 @@ pub fn equals(attribute: &str, value: &str) -> String {
 ///
 /// assert_eq!(matches("cn", "sales-*"), "(cn=sales-*)");
 /// ```
+/// The example shows the use of `matches`.
 #[must_use]
 pub fn matches(attribute: &str, pattern: &str) -> String {
     format!("({attribute}={})", escape_filter_pattern(pattern))
@@ -71,6 +73,7 @@ pub fn matches(attribute: &str, pattern: &str) -> String {
 ///     "(userAccountControl:1.2.840.113556.1.4.803:=2)"
 /// );
 /// ```
+/// The example shows the use of `extensible`.
 #[must_use]
 pub fn extensible(attribute: &str, rule: &str, value: &str) -> String {
     format!("({attribute}:{rule}:={})", escape_filter_value(value))
@@ -85,6 +88,7 @@ pub fn extensible(attribute: &str, rule: &str, value: &str) -> String {
 /// assert_eq!(and(&["(a=1)".to_owned(), "(b=2)".to_owned()]), "(&(a=1)(b=2))");
 /// assert_eq!(and(&[]), "(objectClass=*)");
 /// ```
+/// The example shows the use of `and`.
 #[must_use]
 pub fn and(parts: &[String]) -> String {
     match parts {
@@ -101,6 +105,7 @@ pub fn and(parts: &[String]) -> String {
 ///
 /// assert_eq!(or(&["(a=1)".to_owned(), "(b=2)".to_owned()]), "(|(a=1)(b=2))");
 /// ```
+/// The example shows the use of `or`.
 #[must_use]
 pub fn or(parts: &[String]) -> String {
     match parts {
@@ -117,6 +122,7 @@ pub fn or(parts: &[String]) -> String {
 ///
 /// assert_eq!(not("(a=1)"), "(!(a=1))");
 /// ```
+/// The example shows the use of `not`.
 #[must_use]
 pub fn not(part: &str) -> String {
     format!("(!{part})")
@@ -157,6 +163,7 @@ pub enum Node {
     },
 }
 
+/// Creates the error of a filter problem at the position.
 fn problem(filter: &str, at: usize, text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -184,6 +191,7 @@ fn problem(filter: &str, at: usize, text: &str) -> Error {
 /// assert!(validate("(cn=a)(sn=b)").is_err());
 /// assert!(validate("(cn=(a))").is_err());
 /// ```
+/// The example shows the use of `validate`.
 pub fn validate(filter: &str) -> Result<()> {
     parse(filter).map(|_| ())
 }
@@ -201,6 +209,7 @@ pub fn validate(filter: &str) -> Result<()> {
 /// assert!(matches!(node, Node::And(parts) if parts.len() == 2));
 /// assert_eq!(parse("(cn=*)").unwrap(), Node::Present("cn".to_owned()));
 /// ```
+/// The example shows the use of `parse`.
 pub fn parse(filter: &str) -> Result<Node> {
     if filter.len() > MAX_LENGTH {
         return Err(problem(filter, MAX_LENGTH, "the filter is too long"));
@@ -226,14 +235,17 @@ struct Parser<'a> {
 }
 
 impl Parser<'_> {
+    /// Creates the error at the current position of the parser.
     fn fail(&self, text: &str) -> Error {
         problem(self.text, self.at, text)
     }
 
+    /// Returns the current byte without consuming it.
     fn peek(&self) -> Option<u8> {
         self.bytes.get(self.at).copied()
     }
 
+    /// Consumes the expected byte or fails with an error at the position.
     fn expect_byte(&mut self, byte: u8) -> Result<()> {
         if self.peek() == Some(byte) {
             self.at += 1;
@@ -243,6 +255,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses a parenthesised filter.
     fn filter(&mut self) -> Result<Node> {
         self.expect_byte(b'(')?;
         self.depth += 1;
@@ -277,6 +290,7 @@ impl Parser<'_> {
         Ok(node)
     }
 
+    /// Parses a single comparison of the filter.
     fn item(&mut self) -> Result<Node> {
         let start = self.at;
         while let Some(byte) = self.peek() {
@@ -314,6 +328,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Checks the attribute name of the filter.
     fn check_attribute(
         &self,
         start: usize,
@@ -334,6 +349,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses an extensible match of the filter.
     fn extensible(&self, start: usize, description: &str, value: Vec<u8>) -> Result<Node> {
         let mut attribute = None;
         let mut rule = None;
@@ -411,6 +427,7 @@ impl Parser<'_> {
 mod tests {
     use super::*;
 
+    /// Covers the case: builders escape values.
     #[test]
     fn builders_escape_values() {
         assert_eq!(
@@ -423,6 +440,7 @@ mod tests {
         assert_eq!(not("(a=1)"), "(!(a=1))");
     }
 
+    /// Covers the case: valid filters pass.
     #[test]
     fn valid_filters_pass() {
         for filter in [
@@ -440,6 +458,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: invalid filters report a position.
     #[test]
     fn invalid_filters_report_a_position() {
         for filter in [
@@ -463,6 +482,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: nesting is limited.
     #[test]
     fn nesting_is_limited() {
         let deep = format!(
@@ -479,6 +499,7 @@ mod tests {
         assert!(validate(&fine).is_ok());
     }
 
+    /// Covers the case: the tree keeps the structure of the filter.
     #[test]
     fn the_tree_keeps_the_structure_of_the_filter() {
         assert_eq!(

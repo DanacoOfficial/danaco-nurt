@@ -6,7 +6,7 @@
 // Responsibility:   Decoding and encoding of program input and output by console code page.
 // Dependencies:     encoding_rs, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding and encoding of program input and output by console code page.
@@ -44,6 +44,7 @@ pub(crate) fn crlf(text: &str) -> String {
     text.replace('\n', "\r\n")
 }
 
+/// Returns the encoding of the bytes when they start with a UTF-16 mark.
 fn utf16_encoding(bytes: &[u8]) -> Option<&'static Encoding> {
     if bytes.starts_with(&[0xFF, 0xFE]) {
         Some(UTF_16LE)
@@ -54,6 +55,7 @@ fn utf16_encoding(bytes: &[u8]) -> Option<&'static Encoding> {
     }
 }
 
+/// Returns the encoding of the code page.
 fn encoding_for(codepage: u32) -> Option<&'static Encoding> {
     match codepage {
         874 => Some(WINDOWS_874),
@@ -78,6 +80,7 @@ fn encoding_for(codepage: u32) -> Option<&'static Encoding> {
     }
 }
 
+/// Decodes the bytes of the code page into text.
 fn decode_codepage(bytes: &[u8], codepage: u32) -> String {
     match codepage {
         UTF8_CODEPAGE => String::from_utf8_lossy(bytes).into_owned(),
@@ -109,6 +112,7 @@ pub(crate) fn decode_input(bytes: &[u8], codepage: u32) -> String {
     decode_codepage(body, codepage)
 }
 
+/// Encodes the text with the lookup of the single bytes.
 fn encode_with(text: &str, lookup: impl Fn(char) -> Option<u8>) -> Vec<u8> {
     text.chars()
         .map(|character| {
@@ -121,6 +125,7 @@ fn encode_with(text: &str, lookup: impl Fn(char) -> Option<u8>) -> Vec<u8> {
         .collect()
 }
 
+/// Encodes the text with a single-byte encoding.
 fn encode_single(encoding: &'static Encoding, text: &str) -> Vec<u8> {
     let mut output = Vec::with_capacity(text.len());
     let mut buffer = [0u8; 4];
@@ -158,10 +163,12 @@ pub(crate) fn encode_output(text: &str, codepage: u32) -> Vec<u8> {
     }
 }
 
+/// Removes a trailing carriage return from the piece.
 fn trim_carriage_return(piece: &[u8]) -> &[u8] {
     piece.strip_suffix(b"\r").unwrap_or(piece)
 }
 
+/// Splits the UTF-16 body into lines.
 fn utf16_lines(body: &[u8], encoding: &'static Encoding) -> Vec<Line> {
     let decoded = encoding.decode_without_bom_handling(body).0;
     let pieces: Vec<&str> = decoded.split('\n').collect();
@@ -222,61 +229,72 @@ pub(crate) fn lines_of(bytes: &[u8], codepage: u32) -> Vec<Line> {
 mod tests {
     use super::*;
 
+    /// Covers the case: utf8 input decodes and drops the byte order mark.
     #[test]
     fn utf8_input_decodes_and_drops_the_byte_order_mark() {
         let bytes = [0xEF, 0xBB, 0xBF, b'a', 0xC5, 0x82];
         assert_eq!(decode_input(&bytes, 65001), "a\u{142}");
     }
 
+    /// Covers the case: utf16 little endian input is detected by mark.
     #[test]
     fn utf16_little_endian_input_is_detected_by_mark() {
         let bytes = [0xFF, 0xFE, b'h', 0x00, b'i', 0x00];
         assert_eq!(decode_input(&bytes, 437), "hi");
     }
 
+    /// Covers the case: utf16 big endian input is detected by mark.
     #[test]
     fn utf16_big_endian_input_is_detected_by_mark() {
         let bytes = [0xFE, 0xFF, 0x00, b'o', 0x00, b'k'];
         assert_eq!(decode_input(&bytes, 852), "ok");
     }
 
+    /// Covers the case: code page 852 decodes central european letters.
     #[test]
     fn code_page_852_decodes_central_european_letters() {
         assert_eq!(decode_input(&[0x88, 0xA4], 852), "\u{142}\u{104}");
     }
 
+    /// Covers the case: code page 437 decodes box characters.
     #[test]
     fn code_page_437_decodes_box_characters() {
         assert_eq!(decode_input(&[0xC4], 437), "\u{2500}");
     }
 
+    /// Covers the case: windows 1250 decodes through encoding rs.
     #[test]
     fn windows_1250_decodes_through_encoding_rs() {
         assert_eq!(decode_input(&[0xB3], 1250), "\u{142}");
     }
 
+    /// Covers the case: unknown code page decodes as windows 1252.
     #[test]
     fn unknown_code_page_decodes_as_windows_1252() {
         assert_eq!(decode_input(&[0xE9], 99999), "\u{e9}");
     }
 
+    /// Covers the case: output encoding round trips code page 852.
     #[test]
     fn output_encoding_round_trips_code_page_852() {
         let bytes = encode_output("\u{142}\u{104}", 852);
         assert_eq!(bytes, [0x88, 0xA4]);
     }
 
+    /// Covers the case: unmappable output character becomes question mark.
     #[test]
     fn unmappable_output_character_becomes_question_mark() {
         assert_eq!(encode_output("a\u{4e2d}", 852), b"a?");
         assert_eq!(encode_output("a\u{4e2d}", 1250), b"a?");
     }
 
+    /// Covers the case: utf8 output is unchanged.
     #[test]
     fn utf8_output_is_unchanged() {
         assert_eq!(encode_output("a\u{142}", 65001), "a\u{142}".as_bytes());
     }
 
+    /// Covers the case: lines strip carriage returns and track offsets.
     #[test]
     fn lines_strip_carriage_returns_and_track_offsets() {
         let lines = lines_of(b"ab\r\ncd\nef", 65001);
@@ -287,6 +305,7 @@ mod tests {
         assert_eq!(view, [(0, "ab"), (4, "cd"), (7, "ef")]);
     }
 
+    /// Covers the case: final line terminator does not add an empty line.
     #[test]
     fn final_line_terminator_does_not_add_an_empty_line() {
         assert_eq!(lines_of(b"a\nb\n", 65001).len(), 2);
@@ -294,6 +313,7 @@ mod tests {
         assert!(lines_of(b"", 65001).is_empty());
     }
 
+    /// Covers the case: utf16 lines are split after the mark.
     #[test]
     fn utf16_lines_are_split_after_the_mark() {
         let mut bytes = vec![0xFF, 0xFE];
@@ -307,6 +327,7 @@ mod tests {
         assert_eq!(lines[1].offset, 2 + 6);
     }
 
+    /// Covers the case: crlf converts line feeds.
     #[test]
     fn crlf_converts_line_feeds() {
         assert_eq!(crlf("a\nb\n"), "a\r\nb\r\n");

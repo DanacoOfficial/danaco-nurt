@@ -6,7 +6,7 @@
 // Responsibility:   Process, console and shell calls of the Windows API behind safe functions.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process creation in a console of its own, the Ctrl+C handler, the code
@@ -178,6 +178,7 @@ impl OwnedProcess {
 }
 
 impl Drop for OwnedProcess {
+    /// Closes the handle when the guard is dropped.
     fn drop(&mut self) {
         // SAFETY: `handle` was returned by `CreateProcessW`, is owned by this
         // value and is closed exactly once.

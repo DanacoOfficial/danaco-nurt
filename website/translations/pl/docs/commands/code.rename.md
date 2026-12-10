@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.rename.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.rename
@@ -34,6 +34,11 @@ symbolu każdego wejściowego rekordu `symbol` w `path` i `line` rekordu, z tym
 samym wyborem serwera języka co postać źródła. Rekordy wskazujące ten sam
 symbol więcej niż raz, jak powtórzony rekord, są zmieniane raz: rekord, którego
 nazwa leży w edycji zaplanowanej dla wcześniejszego rekordu, jest pomijany.
+
+Nowa nazwa jest pierwszym argumentem pozycyjnym, tak jak w `rename`, a ścieżka
+jest nazwana: `code.rename "newName" path: "/src" symbol: "oldName"`. Ścieżka
+podana jako pierwsza (`code.rename "/src" "newName"`) jest odrzucana z `E_ARITY`,
+a `fix` zawiera program w tej kolejności.
 
 Edycje pochodzą z serwera języka (`source: lsp`) albo z analizy składniowej
 (`source: syntax`), która zastępuje cały identyfikator w kodzie plików tej samej

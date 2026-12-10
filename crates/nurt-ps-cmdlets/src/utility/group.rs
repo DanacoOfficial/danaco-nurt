@@ -6,7 +6,7 @@
 // Responsibility:   Group-Object and Measure-Object.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Group-Object` and `Measure-Object`.
@@ -73,6 +73,7 @@ struct Group {
     items: Vec<Value>,
 }
 
+/// Finishes the Group-Object cmdlet.
 fn group_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let keys = parse_keys(cx, &args.items("Property"))?;
     let case_sensitive = args.flag("CaseSensitive");
@@ -131,6 +132,7 @@ fn group_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -
     Ok(())
 }
 
+/// Builds the error for the value that is not numeric.
 fn not_numeric(cx: &mut dyn CmdletContext, value: &Value) -> RuntimeError {
     let shown = cx.to_text(value);
     RuntimeError::new(
@@ -148,6 +150,7 @@ struct Totals {
     minimum: Option<f64>,
 }
 
+/// Returns the counts of lines, words and characters of the text.
 fn text_stats(text: &str, ignore_whitespace: bool) -> (i32, i32, i32) {
     let lines = num_traits::AsPrimitive::<i32>::as_(text.lines().count());
     let words = num_traits::AsPrimitive::<i32>::as_(text.split_whitespace().count());
@@ -159,6 +162,7 @@ fn text_stats(text: &str, ignore_whitespace: bool) -> (i32, i32, i32) {
     (lines, words, characters)
 }
 
+/// Finishes the Measure-Object cmdlet.
 fn measure_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let all = args.flag("AllStats");
     let want_sum = all || args.flag("Sum");

@@ -6,7 +6,7 @@
 // Responsibility:   Refusals of binding that name the way forward.
 // Dependencies:     bind_support, nurt_bind, nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -59,7 +59,11 @@ fn a_missing_action_offers_the_value_that_only_reads() {
     let others = expected_values(&error);
     assert!(others.contains(&"push".to_owned()), "{others:?}");
     assert!(others.contains(&"drop".to_owned()), "{others:?}");
-    assert!(!others.contains(&"list".to_owned()), "{others:?}");
+    assert_eq!(
+        others.first().map(String::as_str),
+        Some("list"),
+        "the value of the fix comes first: {others:?}"
+    );
 }
 
 #[test]

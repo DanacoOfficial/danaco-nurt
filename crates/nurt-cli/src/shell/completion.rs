@@ -6,7 +6,7 @@
 // Responsibility:   Completion of the arguments of other programs: declared rules, sources of words and the flags read from `--help`.
 // Dependencies:     prompt
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion of the arguments of other programs.
@@ -210,6 +210,7 @@ pub struct ProcessHelp {
 }
 
 impl HelpSource for ProcessHelp {
+    /// Returns the help text of the program.
     fn help(&self, program: &str) -> Option<String> {
         if program.is_empty() || program.contains(['/', '\\']) {
             return None;
@@ -253,6 +254,7 @@ impl HelpSource for ProcessHelp {
     }
 }
 
+/// Reads the source within the size limit.
 fn read_limited(mut source: impl Read) -> String {
     let mut buffer = Vec::new();
     source
@@ -272,6 +274,7 @@ pub struct Specs {
 }
 
 impl Default for Specs {
+    /// Creates the empty set of completion rules.
     fn default() -> Self {
         Self {
             rules: Vec::new(),
@@ -399,6 +402,7 @@ impl Specs {
         }
     }
 
+    /// Returns whether the completions of the program should be learned.
     fn should_learn(&self, program: &str) -> bool {
         self.learning && !self.has_program(program) && !self.learned.contains(program)
     }
@@ -469,6 +473,7 @@ pub fn program_name(word: &str) -> &str {
     name.strip_suffix(".exe").unwrap_or(name)
 }
 
+/// Filters the candidates by the current text and sorts them.
 fn finish(mut found: Vec<Candidate>, current: &str) -> Vec<Candidate> {
     found.retain(|candidate| candidate.value.starts_with(current));
     found.sort_by(|left, right| left.value.cmp(&right.value));
@@ -476,6 +481,7 @@ fn finish(mut found: Vec<Candidate>, current: &str) -> Vec<Candidate> {
     found
 }
 
+/// Builds plain candidates from the values.
 fn plain(values: impl IntoIterator<Item = String>) -> Vec<Candidate> {
     values
         .into_iter()
@@ -672,6 +678,7 @@ fn commands(path: &[PathBuf]) -> Vec<String> {
     names.into_iter().collect()
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -680,6 +687,7 @@ fn is_executable(path: &Path) -> bool {
         .is_ok_and(|metadata| metadata.is_file() && metadata.permissions().mode() & 0o111 != 0)
 }
 
+/// Returns whether the path is a file.
 #[cfg(not(unix))]
 fn is_executable(path: &Path) -> bool {
     path.is_file()
@@ -726,6 +734,7 @@ fn git_refs(around: &Surroundings, prefix: &str) -> Vec<String> {
     names.into_iter().take(SOURCE_LIMIT * 4).collect()
 }
 
+/// Collects the names of the references below the directory.
 fn walk_refs(directory: &Path, prefix: &str, depth: usize, names: &mut BTreeSet<String>) {
     if depth > REF_DEPTH {
         return;
@@ -841,6 +850,7 @@ pub fn flags_from_help(text: &str) -> Vec<(String, Option<String>)> {
     flags
 }
 
+/// Returns whether the text is a flag.
 fn is_flag(text: &str) -> bool {
     let body = text.strip_prefix("--").or_else(|| {
         text.strip_prefix('-')
@@ -862,10 +872,12 @@ mod tests {
 
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Returns the values of the candidates.
     fn values(found: &[Candidate]) -> Vec<&str> {
         found
             .iter()
@@ -873,6 +885,7 @@ mod tests {
             .collect()
     }
 
+    /// Builds the rule of the program.
     fn rule(program: &str, subcommand: Option<&str>, first_only: bool, kind: Kind) -> Rule {
         Rule {
             program: program.to_owned(),
@@ -883,6 +896,7 @@ mod tests {
         }
     }
 
+    /// Builds the rule that offers the listed words.
     fn words_rule(program: &str, subcommand: Option<&str>, first_only: bool, list: &str) -> Rule {
         rule(
             program,
@@ -892,6 +906,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: subcommand words apply only in the first place.
     #[test]
     fn subcommand_words_apply_only_in_the_first_place() {
         let mut specs = Specs::new();
@@ -903,6 +918,7 @@ mod tests {
         assert!(!values(&later).contains(&"status"));
     }
 
+    /// Covers the case: a scoped rule applies after its subcommand.
     #[test]
     fn a_scoped_rule_applies_after_its_subcommand() {
         let mut specs = Specs::new();
@@ -923,6 +939,7 @@ mod tests {
         assert_eq!(values(&other), ["--version"]);
     }
 
+    /// Covers the case: descriptions come with the candidates.
     #[test]
     fn descriptions_come_with_the_candidates() {
         let mut specs = Specs::new();
@@ -939,6 +956,7 @@ mod tests {
         assert_eq!(found[0].description.as_deref(), Some("Everything"));
     }
 
+    /// Covers the case: files are offered when a program has no source.
     #[test]
     fn files_are_offered_when_a_program_has_no_source() {
         let work = tempfile::tempdir().unwrap();
@@ -960,6 +978,7 @@ mod tests {
         assert_eq!(values(&only_directories), ["docs/"]);
     }
 
+    /// Covers the case: the home directory and variables are read.
     #[test]
     fn the_home_directory_and_variables_are_read() {
         let home = tempfile::tempdir().unwrap();
@@ -976,6 +995,7 @@ mod tests {
         assert_eq!(values(&variables), ["$PATH"]);
     }
 
+    /// Covers the case: git branches tags and remotes come from the repository.
     #[test]
     fn git_branches_tags_and_remotes_come_from_the_repository() {
         let work = tempfile::tempdir().unwrap();
@@ -1017,6 +1037,7 @@ mod tests {
         assert!(from_source(&Source::GitBranches, "", &Surroundings::default()).is_empty());
     }
 
+    /// Covers the case: ssh hosts come from the config and the known hosts.
     #[test]
     fn ssh_hosts_come_from_the_config_and_the_known_hosts() {
         let home = tempfile::tempdir().unwrap();
@@ -1042,6 +1063,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: flags are read from help text.
     #[test]
     fn flags_are_read_from_help_text() {
         let text = "Usage: tool [OPTIONS]\n\nOptions:\n  -a, --all            Show everything\n  -n, --lines=NUM      Number of lines\n      --color[=WHEN]   Colour\n  -V\n  --no-heading  Hide it\n  not an option\n  -long\n";
@@ -1069,12 +1091,14 @@ mod tests {
     }
 
     impl HelpSource for Fixed {
+        /// Counts the request for help and returns none.
         fn help(&self, _program: &str) -> Option<String> {
             self.asked.set(self.asked.get() + 1);
             self.text.clone()
         }
     }
 
+    /// Covers the case: a program without rules learns its flags once.
     #[test]
     fn a_program_without_rules_learns_its_flags_once() {
         let help = Fixed {
@@ -1097,6 +1121,7 @@ mod tests {
         assert_eq!(silent.asked.get(), 1);
     }
 
+    /// Covers the case: learning can be forbidden and a word is not a flag.
     #[test]
     fn learning_can_be_forbidden_and_a_word_is_not_a_flag() {
         let help = Fixed {
@@ -1112,6 +1137,7 @@ mod tests {
         assert_eq!(help.asked.get(), 0);
     }
 
+    /// Covers the case: rules are listed as declarations and removed.
     #[test]
     fn rules_are_listed_as_declarations_and_removed() {
         let mut specs = Specs::new();
@@ -1137,6 +1163,7 @@ mod tests {
         assert!(!specs.has_program("git"));
     }
 
+    /// Covers the case: source names round trip.
     #[test]
     fn source_names_round_trip() {
         for name in [
@@ -1157,6 +1184,7 @@ mod tests {
         assert_eq!(Source::parse("nothing"), None);
     }
 
+    /// Covers the case: the name of a program has no directory.
     #[test]
     fn the_name_of_a_program_has_no_directory() {
         assert_eq!(program_name("/usr/bin/git"), "git");
@@ -1164,6 +1192,7 @@ mod tests {
         assert_eq!(program_name("git"), "git");
     }
 
+    /// Covers the case: help is read from a program of the search path only.
     #[cfg(unix)]
     #[test]
     fn help_is_read_from_a_program_of_the_search_path_only() {

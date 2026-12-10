@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.pin.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.pin
@@ -32,7 +32,7 @@ które by go wygasiły. Przypięcie nigdy nie chroni wpisu przed odzyskaniem
 miejsca, gdy wolumin potrzebuje miejsca dla użytkownika: wolne miejsce dla
 użytkownika zawsze ma priorytet.
 
-Bez `until` przypięcie trwa `journal.pin_max_age` (domyślnie 24 godziny).
+Bez `until` przypięcie trwa `nurt-trash.pin_max_age` (domyślnie 24 godziny).
 Ponowne przypięcie przypiętego wpisu zastępuje jego przypięcie. `release: true`
 usuwa przypięcia; zwolnione wpisy, które w tej chwili przekraczają limit,
 wygasają od razu i są wymienione w `expired`.

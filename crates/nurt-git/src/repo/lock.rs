@@ -6,14 +6,14 @@
 // Responsibility:   Writes of repository files that respect the lock files of `git`.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Writes of repository files that respect the lock files of `git`.
 //!
 //! A file such as `.git/index` or `.git/ORIG_HEAD` is replaced by one
 //! target of the transaction: `modify`, expecting the content read when the
-//! target is declared, or the absence of the file. The journal keeps the
+//! target is declared, or the absence of the file. The log keeps the
 //! previous content, and a change of the file by another program between
 //! the declaration and the write fails the operation with `E_STALE`.
 //!
@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::{Error, ErrorCode};
 use nurt_contracts::fs::{AbsPath, ContentHash};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath,
     TargetSpec,
 };
@@ -49,7 +49,7 @@ pub fn lock_path(file: &Path) -> PathBuf {
     PathBuf::from(name)
 }
 
-/// Hash of `bytes` in the form the journal compares.
+/// Hash of `bytes` in the form the log compares.
 #[must_use]
 pub fn content_hash(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
@@ -140,6 +140,7 @@ impl LockedWrite {
     }
 }
 
+/// Converts the path into an absolute path.
 fn abs(path: &Path) -> Result<AbsPath, Error> {
     AbsPath::new(path).map_err(|_| {
         Error::new(
@@ -233,6 +234,7 @@ impl LockedWrites {
         self.apply(tx, first)
     }
 
+    /// Checks that none of the writes is still locked.
     fn ensure_unlocked(&self) -> Result<(), Error> {
         self.writes
             .iter()
@@ -250,27 +252,30 @@ pub fn record_object_writes(tx: &mut dyn MutationTx, repo: &GitRepo) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder};
+    use crate::testutil::{RecordingLog, RepoBuilder};
 
+    /// Creates the locked writes with one file and its bytes.
     fn single(file: &Path, bytes: &[u8]) -> LockedWrites {
         LockedWrites::new(vec![LockedWrite::new(file, bytes.to_vec())])
     }
 
+    /// Checks that locked write replaces the file and undo restores it.
     #[test]
     fn locked_write_replaces_the_file_and_undo_restores_it() {
         let fixture = RepoBuilder::new().build();
         let before = fixture.snapshot();
         let file = fixture.git_dir().join("description");
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         single(&file, b"new\n").run(tx.as_mut()).unwrap();
         tx.commit().unwrap();
         assert_eq!(std::fs::read(&file).unwrap(), b"new\n");
         assert!(!lock_path(&file).exists());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that locked write creates a missing file and undo removes it.
     #[test]
     fn locked_write_creates_a_missing_file_and_undo_removes_it() {
         let fixture = RepoBuilder::new().build();
@@ -278,54 +283,58 @@ mod tests {
         let file = fixture.git_dir().join("ORIG_HEAD");
         let writes = single(&file, b"x\n");
         assert_eq!(writes.targets().unwrap()[0].expect, Expect::Absent);
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         writes.run(tx.as_mut()).unwrap();
         tx.commit().unwrap();
         assert!(file.exists());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that existing lock fails with git locked before any change.
     #[test]
     fn existing_lock_fails_with_git_locked_before_any_change() {
         let fixture = RepoBuilder::new().build();
         let file = fixture.git_dir().join("description");
         std::fs::write(lock_path(&file), b"").unwrap();
         let before = fixture.snapshot();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let failure = single(&file, b"new\n").run(tx.as_mut()).unwrap_err();
         assert_eq!(failure.code, ErrorCode::GitLocked);
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that lock taken after the declaration fails the write.
     #[test]
     fn lock_taken_after_the_declaration_fails_the_write() {
         let fixture = RepoBuilder::new().build();
         let file = fixture.git_dir().join("description");
         let writes = single(&file, b"new\n");
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let first = writes.declare(tx.as_mut()).unwrap();
         std::fs::write(lock_path(&file), b"").unwrap();
         let failure = writes.apply(tx.as_mut(), first).unwrap_err();
         assert_eq!(failure.code, ErrorCode::GitLocked);
     }
 
+    /// Checks that change after the declaration is stale.
     #[test]
     fn change_after_the_declaration_is_stale() {
         let fixture = RepoBuilder::new().build();
         let file = fixture.git_dir().join("description");
         let writes = single(&file, b"new\n");
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let first = writes.declare(tx.as_mut()).unwrap();
         std::fs::write(&file, b"changed by another program\n").unwrap();
         let failure = writes.apply(tx.as_mut(), first).unwrap_err();
         assert_eq!(failure.code, ErrorCode::Stale);
     }
 
+    /// Checks that content replaced after the read is stale when a read state is given.
     #[test]
     fn content_replaced_after_the_read_is_stale_when_a_read_state_is_given() {
         let fixture = RepoBuilder::new().build();
@@ -335,13 +344,14 @@ mod tests {
         let writes = LockedWrites::new(vec![
             LockedWrite::new(&file, b"new\n".to_vec()).expecting(read),
         ]);
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let failure = writes.run(tx.as_mut()).unwrap_err();
         assert_eq!(failure.code, ErrorCode::Stale);
         assert_eq!(std::fs::read(&file).unwrap(), b"replaced after the read\n");
     }
 
+    /// Checks that several writes use consecutive targets.
     #[test]
     fn several_writes_use_consecutive_targets() {
         let fixture = RepoBuilder::new().build();
@@ -352,14 +362,15 @@ mod tests {
             LockedWrite::new(&second, b"2".to_vec()),
         ]);
         assert_eq!(writes.targets().unwrap().len(), 2);
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         writes.run(tx.as_mut()).unwrap();
         tx.commit().unwrap();
         assert_eq!(std::fs::read(&second).unwrap(), b"2");
-        assert_eq!(journal.last_targets(), vec![first, second]);
+        assert_eq!(log.last_targets(), vec![first, second]);
     }
 
+    /// Covers the case: lock path appends the suffix.
     #[test]
     fn lock_path_appends_the_suffix() {
         assert_eq!(
@@ -368,6 +379,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: content hash is sha256.
     #[test]
     fn content_hash_is_sha256() {
         assert_eq!(

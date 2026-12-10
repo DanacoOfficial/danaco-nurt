@@ -6,7 +6,7 @@
 // Responsibility:   Stages of the `code` command group.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stages of the `code` command group.
@@ -57,13 +57,14 @@ use crate::semantic::SemanticProvider;
 /// assert!(stages.iter().all(|s| s.descriptor().command.starts_with("code.")));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     register_with(registrar, None)
 }
 
 /// Registers the stage of `session.summary`.
 ///
-/// The command belongs to the group `journal` of the catalog, so [`register`]
+/// The command belongs to the group `log` of the catalog, so [`register`]
 /// does not add it; it is here because it compares the symbols of the files
 /// of a session with the grammars of this crate.
 ///
@@ -83,6 +84,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 /// assert_eq!(stages[0].descriptor().command, "session.summary");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register_session_summary`.
 pub fn register_session_summary(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(session_summary::SessionSummary::new()))
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Program text of bound pipelines, used for the calls proposed in `next_steps`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Program text of bound pipelines, used for the calls proposed in
@@ -44,6 +44,7 @@ pub(crate) fn stages_text(head: Option<&BoundRef>, stages: &[&BoundStage]) -> Op
     Some(parts.join(PIPE))
 }
 
+/// Returns the text of the stage, or `None` when an argument has no text form.
 fn stage_text(stage: &BoundStage) -> Option<String> {
     let mut text = stage.name.clone();
     for arg in &stage.args {
@@ -58,6 +59,7 @@ fn stage_text(stage: &BoundStage) -> Option<String> {
     Some(text)
 }
 
+/// Returns the text of the reference.
 fn reference_text(reference: &BoundRef) -> String {
     let mut text = format!("@{}", reference.name);
     for field in &reference.fields {
@@ -67,15 +69,18 @@ fn reference_text(reference: &BoundRef) -> String {
     text
 }
 
+/// Returns the text as a quoted string.
 fn quoted(text: &str) -> Option<String> {
     serde_json::to_string(text).ok()
 }
 
+/// Returns the texts of the expressions joined, or `None` when one has no text.
 fn joined(items: &[BoundExpr]) -> Option<String> {
     let parts: Option<Vec<String>> = items.iter().map(expr).collect();
     Some(parts?.join(", "))
 }
 
+/// Returns the texts of the entries joined, or `None` when one has no text.
 fn map_text(entries: &[BoundMapEntry]) -> Option<String> {
     let parts: Option<Vec<String>> = entries
         .iter()
@@ -84,6 +89,7 @@ fn map_text(entries: &[BoundMapEntry]) -> Option<String> {
     Some(format!("{{{}}}", parts?.join(", ")))
 }
 
+/// Returns the text of the range.
 fn range_text(lo: Option<i64>, hi: Option<i64>) -> String {
     match (lo, hi) {
         (Some(lo), Some(hi)) if lo == hi => lo.to_string(),
@@ -102,6 +108,7 @@ fn operand(value: &BoundExpr) -> Option<String> {
     }
 }
 
+/// Returns the text of the expression, or `None` when it has no text form.
 fn expr(value: &BoundExpr) -> Option<String> {
     match value {
         BoundExpr::Null => Some("null".to_owned()),
@@ -158,6 +165,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds a stage for the tests.
     fn stage(name: &str, args: Vec<BoundArg>) -> BoundStage {
         BoundStage {
             name: name.to_owned(),
@@ -169,6 +177,7 @@ mod tests {
         }
     }
 
+    /// Builds the field expression for the tests.
     fn field(name: &str) -> BoundExpr {
         BoundExpr::Field {
             name: name.to_owned(),
@@ -176,6 +185,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: writes given arguments and skips defaults.
     #[test]
     fn writes_given_arguments_and_skips_defaults() {
         let find = stage(
@@ -206,6 +216,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes expressions with parentheses.
     #[test]
     fn writes_expressions_with_parentheses() {
         let condition = BoundExpr::Bin {
@@ -228,6 +239,7 @@ mod tests {
         assert_eq!(expr(&negative).unwrap(), "-3");
     }
 
+    /// Covers the case: writes literals of every kind.
     #[test]
     fn writes_literals_of_every_kind() {
         let cases = [
@@ -329,6 +341,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: writes sub pipelines and named heads.
     #[test]
     fn writes_sub_pipelines_and_named_heads() {
         let count = stage("count", Vec::new());

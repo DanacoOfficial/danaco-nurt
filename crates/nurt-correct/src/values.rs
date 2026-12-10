@@ -6,7 +6,7 @@
 // Responsibility:   Correction of names in typed places.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction of names in typed places: commands, parameters, enumeration
@@ -184,6 +184,7 @@ pub fn index(
 /// };
 /// assert_eq!((found.to.as_str(), found.rule.to_string()), ("directory", "V01".to_owned()));
 /// ```
+/// The example shows the use of `resolve`.
 #[must_use]
 pub fn resolve(
     written: &str,
@@ -320,6 +321,7 @@ pub fn let_name(written: &str, lets: &[&str], options: &Options) -> Match {
     }
 }
 
+/// Returns the rule of a fuzzy match of the kind of name.
 fn fuzzy_rule(kind: NameKind) -> RuleId {
     match kind {
         NameKind::Command | NameKind::Group => RuleId::L01,
@@ -331,6 +333,7 @@ fn fuzzy_rule(kind: NameKind) -> RuleId {
     }
 }
 
+/// Returns the kind of the correction of the kind of name.
 fn correction_kind(kind: NameKind) -> CorrectionKind {
     match kind {
         NameKind::Command | NameKind::Group => CorrectionKind::Command,

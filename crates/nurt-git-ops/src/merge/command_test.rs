@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::merge::tests_command
-// Responsibility:   Tests of the `git.merge` actions against repositories in temporary directories, with a recording journal that can undo each action.
+// Responsibility:   Tests of the `git.merge` actions against repositories in temporary directories, with a recording log that can undo each action.
 // Dependencies:     bstr, gix_hash, gix_index, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.merge` actions against repositories in temporary
-//! directories, with a recording journal that can undo each action.
+//! directories, with a recording log that can undo each action.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,11 +19,11 @@ use bstr::ByteSlice;
 use gix_hash::ObjectId;
 use gix_index::entry::Stage;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{GitEffectState, GitInProgress};
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::StageImpl;
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
 use nurt_git::repo::GitRepo;
 use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
@@ -36,6 +36,7 @@ const GONE: &str = "\0gone";
 
 const BASE: &[(&str, &str)] = &[("a.txt", "a\n"), ("f.txt", "1\n2\n3\n"), ("u.txt", "u\n")];
 
+/// Builds the signature for the tests.
 fn signature() -> gix::actor::Signature {
     gix::actor::Signature {
         name: "Merger".into(),
@@ -67,7 +68,7 @@ fn files_over(
 
 struct Repo {
     fixture: Fixture,
-    journal: RecordingJournal,
+    log: RecordingLog,
     base: ObjectId,
     main: ObjectId,
     topic: ObjectId,
@@ -104,7 +105,7 @@ impl Repo {
         let topic = side(topic, "topic");
         let repo = Self {
             fixture,
-            journal: RecordingJournal::new(),
+            log: RecordingLog::new(),
             base,
             main,
             topic,
@@ -116,53 +117,64 @@ impl Repo {
         repo
     }
 
+    /// Returns the repository of the fixture.
     fn gix(&self) -> &gix::Repository {
         &self.fixture.repo
     }
 
+    /// Returns the root of the work tree.
     fn root(&self) -> &Path {
         self.fixture.workdir()
     }
 
+    /// Returns the label of the repository.
     fn label(&self) -> String {
         self.root().display().to_string()
     }
 
+    /// Returns the path of the file in the Git directory.
     fn git_path(&self, name: &str) -> PathBuf {
         self.gix().git_dir().join(name)
     }
 
+    /// Writes the file in the Git directory.
     fn write_git(&self, name: &str, content: &str) {
         let path = self.git_path(name);
         std::fs::create_dir_all(path.parent().expect("parent")).expect("directories");
         std::fs::write(path, content).expect("git file");
     }
 
+    /// Reads the file of the Git directory.
     fn read_git(&self, name: &str) -> String {
         std::fs::read_to_string(self.git_path(name)).expect("git file")
     }
 
+    /// Returns whether the file exists in the Git directory.
     fn has_git(&self, name: &str) -> bool {
         self.git_path(name).exists()
     }
 
+    /// Reads the file of the work tree.
     fn read(&self, path: &str) -> String {
         std::fs::read_to_string(self.root().join(path)).expect("working tree file")
     }
 
+    /// Writes the file of the work tree.
     fn write(&self, path: &str, content: &str) {
         std::fs::write(self.root().join(path), content).expect("working tree file");
     }
 
+    /// Replaces the working tree and the index with the tree of `commit` in a log transaction.
     fn checkout(&self, commit: ObjectId) {
         let tree = self.tree_of(commit);
         let ctx = ApplyContext::open(self.gix()).expect("context");
         let plan = plan_new_tree(&ctx, &tree).expect("checkout plan");
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("checkout");
         Box::new(tx).commit().expect("commit");
     }
 
+    /// Returns the tree of the commit.
     fn tree_of(&self, commit: ObjectId) -> ObjectId {
         self.gix()
             .find_commit(commit)
@@ -184,6 +196,7 @@ impl Repo {
         std::fs::write(path, bytes).expect("index");
     }
 
+    /// Returns the index of the repository.
     fn index(&self) -> gix_index::State {
         ApplyContext::open(self.gix())
             .expect("context")
@@ -191,6 +204,7 @@ impl Repo {
             .clone()
     }
 
+    /// Returns the stages of the path in the index.
     fn stages(&self, path: &str) -> Vec<Stage> {
         let index = self.index();
         index
@@ -201,10 +215,12 @@ impl Repo {
             .collect()
     }
 
+    /// Returns the commit of the main branch.
     fn branch(&self) -> ObjectId {
         ObjectId::from_hex(self.read_git("refs/heads/main").trim().as_bytes()).expect("branch")
     }
 
+    /// Returns the parents, the message and the tree of the commit.
     fn commit_info(&self, id: ObjectId) -> (Vec<ObjectId>, String, ObjectId) {
         let commit = self.gix().find_object(id).expect("commit").into_commit();
         let decoded = commit.decode().expect("decoded commit");
@@ -216,7 +232,7 @@ impl Repo {
     }
 
     /// Working tree and Git directory without the object database, whose
-    /// additions are exempt from the journal.
+    /// additions are exempt from the log.
     fn state(&self) -> BTreeMap<PathBuf, Snapshot> {
         tree_state(self.root())
             .into_iter()
@@ -224,41 +240,53 @@ impl Repo {
             .collect()
     }
 
+    /// Builds the request that starts the merge of the revision.
     fn start(&self, revision: &str) -> MergeRequest {
         let target = MergeTarget::resolve(self.gix(), revision).expect("target");
         MergeRequest::start(self.label(), target, signature())
     }
 
+    /// Builds the request of the merge action.
     fn action(&self, action: MergeAction) -> MergeRequest {
         MergeRequest::new(self.label(), action, signature())
     }
 
+    /// Runs the merge `request`, planned and applied in a log transaction, and returns the result.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the context, of the planning or of the application of the merge.
     fn run(&self, request: &MergeRequest) -> Result<MergeResult> {
         let ctx = ApplyContext::open(self.gix())?;
         let plan = plan_merge(&ctx, request)?;
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         let result = apply_merge(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(result)
     }
 
+    /// Returns whether the log ends with the message.
     fn log_ends_with(&self, name: &str, message: &str) -> bool {
         self.read_git(name).ends_with(&format!("\t{message}\n"))
     }
 }
 
+/// Returns the line with the hexadecimal identifier.
 fn hex_line(id: ObjectId) -> String {
     format!("{id}\n")
 }
 
+/// Builds the repository whose branches conflict.
 fn conflicting() -> Repo {
     Repo::new(&[("f.txt", "1\nmain\n3\n")], &[("f.txt", "1\ntopic\n3\n")])
 }
 
+/// Builds the repository whose branches diverged.
 fn diverged() -> Repo {
     Repo::new(&[("a.txt", "a main\n")], &[("b.txt", "b\n")])
 }
 
+/// Covers the case: fast forward moves branch working tree and logs.
 #[test]
 fn fast_forward_moves_branch_working_tree_and_logs() {
     let repo = Repo::new(&[], &[("b.txt", "b\n")]);
@@ -279,6 +307,7 @@ fn fast_forward_moves_branch_working_tree_and_logs() {
     assert!(!repo.has_git("MERGE_HEAD"));
 }
 
+/// Covers the case: fast forward only refuses diverged history without writing.
 #[test]
 fn fast_forward_only_refuses_diverged_history_without_writing() {
     let repo = diverged();
@@ -291,6 +320,7 @@ fn fast_forward_only_refuses_diverged_history_without_writing() {
     assert_eq!(repo.state(), before);
 }
 
+/// Covers the case: merging an ancestor is up to date.
 #[test]
 fn merging_an_ancestor_is_up_to_date() {
     let repo = Repo::new(&[("a.txt", "a main\n")], &[]);
@@ -301,6 +331,7 @@ fn merging_an_ancestor_is_up_to_date() {
     assert!(result.commit.is_none());
 }
 
+/// Covers the case: clean merge creates commit with both parents.
 #[test]
 fn clean_merge_creates_commit_with_both_parents() {
     let repo = diverged();
@@ -328,6 +359,7 @@ fn clean_merge_creates_commit_with_both_parents() {
     assert!(result.conflict_error(&repo.label()).is_none());
 }
 
+/// Covers the case: never fast forward creates commit with given message.
 #[test]
 fn never_fast_forward_creates_commit_with_given_message() {
     let repo = Repo::new(&[], &[("b.txt", "b\n")]);
@@ -340,6 +372,7 @@ fn never_fast_forward_creates_commit_with_given_message() {
     assert_eq!(message, "Combine topic\n");
 }
 
+/// Covers the case: detached head merge names head as destination.
 #[test]
 fn detached_head_merge_names_head_as_destination() {
     let repo = diverged();
@@ -353,6 +386,7 @@ fn detached_head_merge_names_head_as_destination() {
     assert_eq!(result.effect(repo.root()).detached, Some(true));
 }
 
+/// Covers the case: conflict leaves markers stages and state files.
 #[test]
 fn conflict_leaves_markers_stages_and_state_files() {
     let repo = conflicting();
@@ -381,6 +415,7 @@ fn conflict_leaves_markers_stages_and_state_files() {
     assert_eq!(effect.conflicts.map(|list| list.len()), Some(1));
 }
 
+/// Covers the case: conflict error lists the files with their hunks and no json detail.
 #[test]
 fn conflict_error_lists_the_files_with_their_hunks_and_no_json_detail() {
     let repo = conflicting();
@@ -398,6 +433,7 @@ fn conflict_error_lists_the_files_with_their_hunks_and_no_json_detail() {
     assert!(located.data().effect_applied);
 }
 
+/// Covers the case: favored side resolves conflicting hunks.
 #[test]
 fn favored_side_resolves_conflicting_hunks() {
     let repo = conflicting();
@@ -408,6 +444,7 @@ fn favored_side_resolves_conflicting_hunks() {
     assert_eq!(repo.read("f.txt"), "1\ntopic\n3\n");
 }
 
+/// Covers the case: no commit stops clean merge before the commit.
 #[test]
 fn no_commit_stops_clean_merge_before_the_commit() {
     let repo = diverged();
@@ -423,6 +460,7 @@ fn no_commit_stops_clean_merge_before_the_commit() {
     assert!(repo.has_git("AUTO_MERGE"));
 }
 
+/// Covers the case: continue concludes stopped merge.
 #[test]
 fn continue_concludes_stopped_merge() {
     let repo = diverged();
@@ -443,6 +481,7 @@ fn continue_concludes_stopped_merge() {
     }
 }
 
+/// Covers the case: continue after resolution commits the index.
 #[test]
 fn continue_after_resolution_commits_the_index() {
     let repo = conflicting();
@@ -458,6 +497,7 @@ fn continue_after_resolution_commits_the_index() {
     assert_eq!(message, "Merge branch 'topic'\n");
 }
 
+/// Covers the case: continue refuses unresolved conflicts.
 #[test]
 fn continue_refuses_unresolved_conflicts() {
     let repo = conflicting();
@@ -469,6 +509,7 @@ fn continue_refuses_unresolved_conflicts() {
     assert_eq!(error.data().problem.as_deref(), Some("unmerged_paths"));
 }
 
+/// Covers the case: abort restores the state before the merge.
 #[test]
 fn abort_restores_the_state_before_the_merge() {
     let repo = conflicting();
@@ -485,6 +526,7 @@ fn abort_restores_the_state_before_the_merge() {
     assert_eq!(repo.branch(), repo.main);
 }
 
+/// Covers the case: abort keeps local change of path the merge did not touch.
 #[test]
 fn abort_keeps_local_change_of_path_the_merge_did_not_touch() {
     let repo = conflicting();
@@ -495,6 +537,7 @@ fn abort_keeps_local_change_of_path_the_merge_did_not_touch() {
     assert_eq!(repo.read("f.txt"), "1\nmain\n3\n");
 }
 
+/// Covers the case: abort refuses edit of path changed by the merge.
 #[test]
 fn abort_refuses_edit_of_path_changed_by_the_merge() {
     let repo = diverged();
@@ -510,6 +553,7 @@ fn abort_refuses_edit_of_path_changed_by_the_merge() {
     assert_eq!(repo.read("b.txt"), "edited\n");
 }
 
+/// Covers the case: start refuses while a merge is in progress.
 #[test]
 fn start_refuses_while_a_merge_is_in_progress() {
     let repo = conflicting();
@@ -519,6 +563,7 @@ fn start_refuses_while_a_merge_is_in_progress() {
     assert_eq!(error.data().problem.as_deref(), Some("merge"));
 }
 
+/// Covers the case: continue and abort require a stopped merge.
 #[test]
 fn continue_and_abort_require_a_stopped_merge() {
     let repo = diverged();
@@ -536,6 +581,7 @@ fn continue_and_abort_require_a_stopped_merge() {
     assert_eq!(error.code(), ErrorCode::MissingParam);
 }
 
+/// Covers the case: local change of merged path blocks the merge before any write.
 #[test]
 fn local_change_of_merged_path_blocks_the_merge_before_any_write() {
     let repo = Repo::new(&[("a.txt", "a main\n")], &[("f.txt", "1\ntopic\n3\n")]);
@@ -553,6 +599,7 @@ fn local_change_of_merged_path_blocks_the_merge_before_any_write() {
     assert_eq!(repo.state(), before);
 }
 
+/// Covers the case: staged change blocks three way merge.
 #[test]
 fn staged_change_blocks_three_way_merge() {
     let repo = diverged();
@@ -566,6 +613,7 @@ fn staged_change_blocks_three_way_merge() {
     assert_eq!(error.data().sample, vec!["s.txt".to_owned()]);
 }
 
+/// Covers the case: unrelated histories are merged only when allowed.
 #[test]
 fn unrelated_histories_are_merged_only_when_allowed() {
     let repo = diverged();
@@ -582,6 +630,7 @@ fn unrelated_histories_are_merged_only_when_allowed() {
     assert_eq!(repo.read("o.txt"), "o\n");
 }
 
+/// Checks that undo restores every action byte for byte.
 #[test]
 fn undo_restores_every_action_byte_for_byte() {
     let cases: [(fn() -> Repo, bool); 3] = [
@@ -597,14 +646,15 @@ fn undo_restores_every_action_byte_for_byte() {
         assert_ne!(after, before);
         if stops {
             repo.run(&repo.action(MergeAction::Abort)).expect("abort");
-            repo.journal.undo_last();
+            repo.log.undo_last();
             assert_eq!(repo.state(), after);
         }
-        repo.journal.undo_last();
+        repo.log.undo_last();
         assert_eq!(repo.state(), before);
     }
 }
 
+/// Checks that undo restores concluded merge.
 #[test]
 fn undo_restores_concluded_merge() {
     let repo = diverged();
@@ -614,10 +664,11 @@ fn undo_restores_concluded_merge() {
     let stopped = repo.state();
     repo.run(&repo.action(MergeAction::Continue))
         .expect("continue");
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), stopped);
 }
 
+/// Builds the bound arguments of the stage for the repository.
 fn stage_args(repo: &Repo, extra: &[(&str, &str)]) -> nurt_contracts::stage::BoundArgs {
     use nurt_contracts::stage::{ArgValue, BoundArgs};
     use nurt_contracts::value::Value;
@@ -633,6 +684,11 @@ fn stage_args(repo: &Repo, extra: &[(&str, &str)]) -> nurt_contracts::stage::Bou
     args
 }
 
+/// Runs the merge command as a stage with the arguments of `repo` and `extra`, committing the transaction when the effect was applied, and returns the records of its output.
+///
+/// # Errors
+///
+/// Returns the error of the stage, or an error when the stage produced no records.
 fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<nurt_contracts::value::Record>> {
     use nurt_contracts::stage::{StageData, StageInput};
     let ctx = nurt_git::testutil::test_ctx();
@@ -640,7 +696,7 @@ fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<nurt_contracts::
     let stage = MergeCommand;
     let effect = stage.as_effect().expect("effect stage");
     let plan = effect.plan(&args, StageInput::none(), &ctx)?;
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     let outcome = match effect.apply(&args, plan, &mut tx, &ctx) {
         Ok(outcome) => outcome,
         Err(error) => {
@@ -660,6 +716,7 @@ fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<nurt_contracts::
     }
 }
 
+/// Covers the case: stage merges and reports the effect.
 #[test]
 fn stage_merges_and_reports_the_effect() {
     let repo = diverged();
@@ -670,6 +727,7 @@ fn stage_merges_and_reports_the_effect() {
     assert_eq!(repo.read("b.txt"), "b\n");
 }
 
+/// Covers the case: stage reports conflicts as applied error.
 #[test]
 fn stage_reports_conflicts_as_applied_error() {
     let repo = conflicting();
@@ -683,6 +741,7 @@ fn stage_reports_conflicts_as_applied_error() {
     assert!(!repo.has_git("MERGE_HEAD"));
 }
 
+/// Covers the case: stage rejects unknown parameter values.
 #[test]
 fn stage_rejects_unknown_parameter_values() {
     let repo = diverged();
@@ -692,6 +751,7 @@ fn stage_rejects_unknown_parameter_values() {
     }
 }
 
+/// Covers the case: parses action and fast forward values.
 #[test]
 fn parses_action_and_fast_forward_values() {
     for action in [
@@ -726,7 +786,7 @@ fn two_hunks() -> Repo {
     )
 }
 
-/// Settles `f.txt` of the stopped merge through `git.resolve`, in one journal
+/// Settles `f.txt` of the stopped merge through `git.resolve`, in one log
 /// operation.
 fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
     let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
@@ -739,11 +799,12 @@ fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
             .collect(),
     };
     let plan = resolve::plan(&git, &request).expect("plan");
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     plan.apply(&git, &mut tx).expect("apply");
     Box::new(tx).commit().expect("commit");
 }
 
+/// Covers the case: resolved hunks of a stopped merge are committed by continue.
 #[test]
 fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
     let repo = two_hunks();
@@ -773,6 +834,7 @@ fn resolved_hunks_of_a_stopped_merge_are_committed_by_continue() {
     assert!(!repo.has_git("MERGE_HEAD"));
 }
 
+/// Checks that undo of a resolution restores the markers and the conflict stages.
 #[test]
 fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     let repo = two_hunks();
@@ -781,7 +843,7 @@ fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     let stages = repo.stages("f.txt");
     resolve_f(&repo, Some(Side::Theirs), &[]);
     assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
     assert_eq!(repo.stages("f.txt"), stages);
     assert_eq!(
@@ -790,6 +852,7 @@ fn undo_of_a_resolution_restores_the_markers_and_the_conflict_stages() {
     );
 }
 
+/// Covers the case: a partly resolved file stays unmerged and blocks continue.
 #[test]
 fn a_partly_resolved_file_stays_unmerged_and_blocks_continue() {
     let repo = two_hunks();

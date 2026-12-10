@@ -6,7 +6,7 @@
 // Responsibility:   Read positions in spool files, output cursors and reading of complete lines from a position.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Read positions in spool files, output cursors and reading of complete
@@ -221,6 +221,7 @@ impl LineReader {
         }
     }
 
+    /// Advances the position by the number of bytes.
     fn advance(&mut self, bytes: u64) {
         self.position.offset += bytes;
         self.position.line += 1;
@@ -248,6 +249,7 @@ impl LineReader {
     }
 }
 
+/// Returns the width of a character in the unit.
 fn unit_width(unit: LineUnit) -> usize {
     match unit {
         LineUnit::Byte => 1,
@@ -283,6 +285,7 @@ fn find_line_end(window: &[u8], unit: LineUnit) -> Option<usize> {
     }
 }
 
+/// Appends the bytes to the line within the line limit.
 fn append(line: &mut RawLine, bytes: &[u8]) {
     let room = MAX_LINE_BYTES.saturating_sub(line.bytes.len());
     if bytes.len() > room {

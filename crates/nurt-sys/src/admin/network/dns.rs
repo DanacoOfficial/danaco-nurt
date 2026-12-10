@@ -6,13 +6,13 @@
 // Responsibility:   DNS servers and search domains: `network.dns_set`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! DNS servers and search domains: `network.dns_set`.
 //!
 //! systemd-resolved (`resolvectl`) is used when it runs; otherwise the file
-//! `/etc/resolv.conf` is rewritten through the journal, so the journal
+//! `/etc/resolv.conf` is rewritten through the log, so the log
 //! restores it. macOS uses `networksetup`; Windows uses `netsh` for the servers
 //! and the registry value `SearchList` for the search domains.
 //! An empty list of `servers` returns the interface to automatic servers.
@@ -22,7 +22,7 @@ use std::net::IpAddr;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{FileOp, MutationTx, apply_ops};
+use nurt_contracts::log::{FileOp, MutationTx, apply_ops};
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::{Change, ChangeAction, EffectStatus};
 use nurt_contracts::stage::{
@@ -111,6 +111,7 @@ pub fn parse_resolvconf(text: &str) -> DnsState {
     state
 }
 
+/// Returns the text of the resolver configuration with the wanted settings.
 fn resolvconf_text(old: &str, wanted: &DnsState) -> String {
     let mut text: String = old
         .lines()
@@ -155,6 +156,7 @@ impl DnsBackendKind {
     }
 }
 
+/// Detects the backend of the name resolution.
 fn detect(tool: &Tool<'_>) -> DnsBackendKind {
     match tool.os() {
         System::Macos => DnsBackendKind::Networksetup,
@@ -174,6 +176,7 @@ fn detect(tool: &Tool<'_>) -> DnsBackendKind {
     }
 }
 
+/// Returns the default interface.
 fn default_interface(tool: &Tool<'_>) -> Result<String> {
     super::route::read_routes(tool, false)?
         .into_iter()
@@ -187,6 +190,7 @@ fn default_interface(tool: &Tool<'_>) -> Result<String> {
         })
 }
 
+/// Returns the items after the colon of each line.
 fn after_colon(text: &str) -> Vec<String> {
     text.lines()
         .filter_map(|line| line.split_once(':').map(|(_, rest)| rest))
@@ -233,6 +237,7 @@ fn family(address: &str) -> &'static str {
     }
 }
 
+/// Reads the state of the name resolution of the interface.
 fn read_state(tool: &Tool<'_>, kind: DnsBackendKind, interface: &str) -> Result<DnsState> {
     match kind {
         DnsBackendKind::Resolved => {
@@ -429,6 +434,7 @@ pub(crate) fn set_calls(
     calls
 }
 
+/// Returns the list of texts of the argument, if it is given.
 fn texts_of(args: &BoundArgs, name: &str) -> Result<Option<Vec<String>>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -451,6 +457,7 @@ fn texts_of(args: &BoundArgs, name: &str) -> Result<Option<Vec<String>>> {
     }
 }
 
+/// Reports whether the text is a valid domain name.
 fn valid_domain(text: &str) -> bool {
     !text.is_empty()
         && text.len() <= 253
@@ -466,6 +473,7 @@ struct Request {
     interface: Option<String>,
 }
 
+/// Builds the request from the arguments.
 fn request(args: &BoundArgs) -> Result<Request> {
     let servers = texts_of(args, "servers")?.ok_or_else(|| {
         Error::new(
@@ -523,6 +531,7 @@ struct State {
 }
 
 impl StageImpl for DnsSet {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "network.dns_set".to_owned(),
@@ -531,6 +540,7 @@ impl StageImpl for DnsSet {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         request(args)?;
         let mut info = StaticInfo::default();
@@ -546,12 +556,14 @@ impl StageImpl for DnsSet {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for DnsSet {
+    /// Plans the change of the name resolution.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -639,6 +651,7 @@ impl EffectStage for DnsSet {
         }))
     }
 
+    /// Applies the planned change of the name resolution.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -717,6 +730,7 @@ mod tests {
     use super::*;
     use crate::admin::testing::{FakeProcess, RecordingTx, args, ctx, input, records, text, texts};
 
+    /// Covers the case: state text round trips.
     #[test]
     fn state_text_round_trips() {
         let state = DnsState {
@@ -735,6 +749,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolvconf is read and rewritten keeping other lines.
     #[test]
     fn resolvconf_is_read_and_rewritten_keeping_other_lines() {
         let old = "# managed\noptions edns0\nsearch a.org\nnameserver 198.51.100.1\nnameserver 198.51.100.2\n";
@@ -751,6 +766,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: calls per backend.
     #[test]
     fn calls_per_backend() {
         let servers = vec!["1.1.1.1".to_owned(), "8.8.8.8".to_owned()];
@@ -811,6 +827,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reads the addresses and the search list of windows.
     #[test]
     fn reads_the_addresses_and_the_search_list_of_windows() {
         let netsh = "Configuration for interface \"Ethernet\"\n    Statically Configured DNS Servers:    1.1.1.1\n                                          8.8.8.8\n    Register with which suffix:           Primary only\n";
@@ -821,6 +838,7 @@ mod tests {
         assert!(search_list_in("").is_empty());
     }
 
+    /// Builds a fake process of the resolver for the tests.
     fn resolved() -> std::sync::Arc<FakeProcess> {
         let process = FakeProcess::new();
         process.reply(
@@ -831,6 +849,7 @@ mod tests {
         process
     }
 
+    /// Covers the case: resolved change records the previous state.
     #[test]
     fn resolved_change_records_the_previous_state() {
         let process = resolved();
@@ -862,6 +881,7 @@ mod tests {
         assert_eq!(records(outcome.output).len(), 1);
     }
 
+    /// Covers the case: same servers change nothing.
     #[test]
     fn same_servers_change_nothing() {
         let process = resolved();
@@ -878,6 +898,7 @@ mod tests {
         assert_eq!(plan.notable.len(), 1);
     }
 
+    /// Covers the case: a failing second call restores the first.
     #[test]
     fn a_failing_second_call_restores_the_first() {
         let process = resolved();
@@ -898,6 +919,7 @@ mod tests {
         assert_eq!(lines.last().unwrap(), "resolvectl domain eth0 corp.example");
     }
 
+    /// Covers the case: rejects values that are not addresses or domains.
     #[test]
     fn rejects_values_that_are_not_addresses_or_domains() {
         let process = FakeProcess::new();

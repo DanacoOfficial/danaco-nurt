@@ -6,7 +6,7 @@
 // Responsibility:   Structure of shell commands: lists, and-or chains, pipelines and simple commands with redirections.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structure of shell commands: lists, and-or chains, pipelines and simple
@@ -102,6 +102,7 @@ const COMPOUND_KEYWORDS: &[&str] = &[
     "for", "while", "until", "if", "case", "select", "function", "{", "[[",
 ];
 
+/// Parses the tokens into a script.
 pub(crate) fn parse(tokens: &[PosixToken]) -> Result<Script, SyntaxError> {
     Parser { tokens, pos: 0 }.script()
 }
@@ -112,6 +113,7 @@ struct Parser<'t> {
 }
 
 impl Parser<'_> {
+    /// Parses the items of the script.
     fn script(mut self) -> Result<Script, SyntaxError> {
         let mut items = Vec::new();
         loop {
@@ -124,6 +126,7 @@ impl Parser<'_> {
         Ok(Script { items })
     }
 
+    /// Skips the blank tokens.
     fn skip_blank(&mut self) {
         while let Some(token) = self.tokens.get(self.pos) {
             if matches!(
@@ -137,10 +140,12 @@ impl Parser<'_> {
         }
     }
 
+    /// Returns the current token without consuming it.
     fn peek(&self) -> Option<&PosixToken> {
         self.tokens.get(self.pos)
     }
 
+    /// Parses one item of the script.
     fn item(&mut self) -> Result<Item, SyntaxError> {
         let first = self.pipe()?;
         let mut rest = Vec::new();
@@ -162,6 +167,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses the separator that follows an item.
     fn separator(&mut self) -> Result<Option<Separator>, SyntaxError> {
         if matches!(
             self.peek().map(|token| &token.kind),
@@ -182,6 +188,7 @@ impl Parser<'_> {
         Ok(Some(separator))
     }
 
+    /// Parses a pipe.
     fn pipe(&mut self) -> Result<Pipe, SyntaxError> {
         let negated = self.bang();
         let first = self.command()?;
@@ -210,6 +217,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Consumes a negation and reports whether there was one.
     fn bang(&mut self) -> bool {
         let is_bang = matches!(
             self.peek().map(|token| &token.kind),
@@ -221,6 +229,7 @@ impl Parser<'_> {
         is_bang
     }
 
+    /// Parses a command.
     fn command(&mut self) -> Result<Command, SyntaxError> {
         let Some(token) = self.peek() else {
             let span = self.tokens.last().map_or(EMPTY_SPAN, |token| token.span);
@@ -257,6 +266,7 @@ impl Parser<'_> {
             )
     }
 
+    /// Returns the kind of the token at the offset.
     fn next_kind(&self, offset: usize) -> Option<&PosixTokenKind> {
         self.tokens.get(self.pos + offset).map(|token| &token.kind)
     }
@@ -272,6 +282,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Parses a simple command.
     fn simple(&mut self) -> Result<Command, SyntaxError> {
         let start = self.span_at_cursor();
         let mut span = start;
@@ -308,6 +319,7 @@ impl Parser<'_> {
         }))
     }
 
+    /// Parses a redirection.
     fn redirection(&mut self, redirect: Redirect, span: Span) -> Result<Redirection, SyntaxError> {
         self.pos += 1;
         if redirect.here_doc.is_some() {
@@ -349,11 +361,13 @@ const EMPTY_SPAN: Span = Span {
     end_column: 1,
 };
 
+/// Reports whether the word starts a compound command.
 fn is_compound_start(word: &str, next: Option<&PosixTokenKind>) -> bool {
     COMPOUND_KEYWORDS.contains(&word)
         || matches!(next, Some(PosixTokenKind::Operator(Operator::OpenParen)))
 }
 
+/// Parses the word as an assignment.
 fn assignment(word: &Located<Word>) -> Option<Assignment> {
     let raw = &word.value.raw;
     let (name, _) = raw.split_once('=')?;
@@ -385,6 +399,7 @@ fn assignment(word: &Located<Word>) -> Option<Assignment> {
     })
 }
 
+/// Builds the error of an unexpected token.
 fn unexpected(token: &PosixToken) -> SyntaxError {
     SyntaxError {
         message: "unexpected token",
@@ -392,6 +407,7 @@ fn unexpected(token: &PosixToken) -> SyntaxError {
     }
 }
 
+/// Returns the span of the command.
 pub(crate) fn command_span(command: &Command) -> Span {
     match command {
         Command::Simple(simple) => simple.span,
@@ -416,10 +432,12 @@ mod tests {
     use super::super::lex::lex;
     use super::*;
 
+    /// Parses the input into a script for the tests.
     fn script(input: &str) -> Script {
         parse(&lex(input).unwrap()).unwrap()
     }
 
+    /// Returns the simple command for the tests.
     fn simple(command: &Command) -> &Simple {
         match command {
             Command::Simple(simple) => simple,
@@ -427,6 +445,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: and or chain with pipes.
     #[test]
     fn and_or_chain_with_pipes() {
         let parsed = script("cd /a && ls -l | grep x || echo no; rm f &");
@@ -440,6 +459,7 @@ mod tests {
         assert_eq!(parsed.items[1].separator, Some(Separator::Background));
     }
 
+    /// Covers the case: assignments precede words.
     #[test]
     fn assignments_precede_words() {
         let parsed = script("FOO=1 BAR='a b' make X=2");
@@ -453,6 +473,7 @@ mod tests {
         assert_eq!(command.words[1].value.raw, "X=2");
     }
 
+    /// Covers the case: redirections take targets.
     #[test]
     fn redirections_take_targets() {
         let parsed = script("echo x > /a/f 2>&1");
@@ -466,6 +487,7 @@ mod tests {
         assert_eq!(command.words.len(), 2);
     }
 
+    /// Covers the case: compound commands are reported.
     #[test]
     fn compound_commands_are_reported() {
         let parsed = script("for f in *.txt; do rm $f; done");
@@ -484,18 +506,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: negated pipeline.
     #[test]
     fn negated_pipeline() {
         let parsed = script("! grep x /a");
         assert!(parsed.items[0].first.negated);
     }
 
+    /// Covers the case: missing redirection target is an error.
     #[test]
     fn missing_redirection_target_is_an_error() {
         let error = parse(&lex("echo x >").unwrap()).unwrap_err();
         assert_eq!(error.message, "redirection without a target");
     }
 
+    /// Covers the case: dangling operator is an error.
     #[test]
     fn dangling_operator_is_an_error() {
         assert!(parse(&lex("ls &&").unwrap()).is_err());
@@ -503,12 +528,14 @@ mod tests {
         assert!(parse(&lex("| ls").unwrap()).is_err());
     }
 
+    /// Covers the case: comments end items.
     #[test]
     fn comments_end_items() {
         let parsed = script("ls /a # note\nls /b");
         assert_eq!(parsed.items.len(), 2);
     }
 
+    /// Covers the case: join covers both spans.
     #[test]
     fn join_covers_both_spans() {
         let a = Span {

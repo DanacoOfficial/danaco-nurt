@@ -6,7 +6,7 @@
 // Responsibility:   Test program for the process tests of `nurt-proc`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test program for the process tests of `nurt-proc`.
@@ -38,6 +38,7 @@ const AREAS: [AreaHandler; 6] = [
     pipe::run,
 ];
 
+/// Runs the fixture command selected by the arguments.
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let Some(mode) = args.next() else {

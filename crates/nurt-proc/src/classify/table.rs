@@ -6,7 +6,7 @@
 // Responsibility:   Rule tables in the format `nurt-argv-rules/1`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rule tables in the format `nurt-argv-rules/1`.
@@ -127,6 +127,7 @@ impl Rule {
         })
     }
 
+    /// Builds the rule from the table entry.
     fn from_entry(entry: RuleEntry) -> Result<Self, String> {
         let script = match (&entry.script_option, entry.script_rest) {
             (None, false) => None,
@@ -230,6 +231,7 @@ impl Tables {
         Ok(tables)
     }
 
+    /// Adds the rules of the document text to the table.
     fn add(&mut self, text: &str, classes: bool) -> Result<(), String> {
         let document: Document = toml::from_str(text).map_err(|error| error.to_string())?;
         if document.format != FORMAT {
@@ -266,6 +268,7 @@ impl Tables {
     }
 }
 
+/// Builds the wrapper from the table entry.
 fn wrapper(entry: WrapperEntry) -> Result<Wrapper, String> {
     Ok(Wrapper {
         program: Words::parse(&entry.program)?,

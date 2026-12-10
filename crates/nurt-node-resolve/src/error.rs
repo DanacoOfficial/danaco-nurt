@@ -6,7 +6,7 @@
 // Responsibility:   Errors of module resolution with the codes and messages of Node.js.
 // Dependencies:     std, url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors of module resolution.
@@ -127,6 +127,7 @@ impl ErrorCode {
 }
 
 impl fmt::Display for ErrorCode {
+    /// Writes the name of the error code.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(self.as_str())
     }
@@ -187,16 +188,19 @@ impl ResolveError {
         )
     }
 
+    /// Sets the path of the error.
     pub(crate) fn with_path(mut self, path: &str) -> ResolveError {
         self.path = Some(path.to_string());
         self
     }
 
+    /// Sets the URL of the error.
     pub(crate) fn with_url(mut self, url: &str) -> ResolveError {
         self.url = Some(url.to_string());
         self
     }
 
+    /// Sets the input of the error.
     pub(crate) fn with_input(mut self, input: &str) -> ResolveError {
         self.input = Some(input.to_string());
         self
@@ -271,6 +275,7 @@ impl ResolveError {
         }
     }
 
+    /// Builds the error for an invalid module specifier with the reason and the importing module.
     pub(crate) fn invalid_module_specifier(
         request: &str,
         reason: &str,
@@ -315,6 +320,7 @@ impl ResolveError {
         ResolveError::new(ErrorCode::InvalidPackageTarget, message)
     }
 
+    /// Builds the error for a subpath that the package does not export.
     pub(crate) fn package_path_not_exported(
         package_path: &str,
         subpath: &str,
@@ -333,6 +339,7 @@ impl ResolveError {
         ResolveError::new(ErrorCode::PackagePathNotExported, message)
     }
 
+    /// Builds the error for an import specifier that the package does not define.
     pub(crate) fn package_import_not_defined(
         specifier: &str,
         package_path: Option<&str>,
@@ -349,6 +356,7 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for the import of a directory in an ES module.
     pub(crate) fn unsupported_dir_import(path: &str, base: &str, url: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::UnsupportedDirImport,
@@ -357,6 +365,7 @@ impl ResolveError {
         .with_url(url)
     }
 
+    /// Builds the error for a URL scheme that ES modules do not support.
     pub(crate) fn unsupported_esm_url_scheme(
         url: &Url,
         supported: &[&str],
@@ -374,6 +383,7 @@ impl ResolveError {
         ResolveError::new(ErrorCode::UnsupportedEsmUrlScheme, message)
     }
 
+    /// Builds the error for a file with an unknown extension.
     pub(crate) fn unknown_file_extension(extension: &str, path: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::UnknownFileExtension,
@@ -381,6 +391,7 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for a built-in module that does not exist.
     pub(crate) fn unknown_builtin_module(name: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::UnknownBuiltinModule,
@@ -388,6 +399,7 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for an invalid path of a file URL.
     pub(crate) fn invalid_file_url_path(reason: &str, input: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::InvalidFileUrlPath,
@@ -396,6 +408,7 @@ impl ResolveError {
         .with_input(input)
     }
 
+    /// Builds the error for a file URL with a host other than empty or `localhost`.
     pub(crate) fn invalid_file_url_host(platform: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::InvalidFileUrlHost,
@@ -403,6 +416,7 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for a URL of the wrong scheme.
     pub(crate) fn invalid_url_scheme(expected: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::InvalidUrlScheme,
@@ -410,10 +424,12 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for a URL that cannot be parsed.
     pub(crate) fn invalid_url(input: &str) -> ResolveError {
         ResolveError::new(ErrorCode::InvalidUrl, "Invalid URL").with_input(input)
     }
 
+    /// Builds the error for a specifier that is not a valid relative or absolute URL against the base.
     pub(crate) fn unsupported_resolve_request(specifier: &str, base: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::UnsupportedResolveRequest,
@@ -423,6 +439,7 @@ impl ResolveError {
         )
     }
 
+    /// Builds the error for an argument with an invalid value.
     pub(crate) fn invalid_arg_value(name: &str, value: &str, reason: &str) -> ResolveError {
         ResolveError::new(
             ErrorCode::InvalidArgValue,
@@ -432,6 +449,7 @@ impl ResolveError {
 }
 
 impl fmt::Display for ResolveError {
+    /// Writes the message of the error.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.message)
     }

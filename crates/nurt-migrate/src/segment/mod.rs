@@ -6,10 +6,11 @@
 // Responsibility:   Division of a script into comments and statements with tree-sitter.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Division of a script into comments and statements with tree-sitter.
+//! Division of a script into comments and statements with tree-sitter
+//! (bash and PowerShell) or with the batch-file parser of `nurt-cmd` (`cmd`).
 //!
 //! A statement is a top-level command, pipeline, assignment or list. Lists
 //! joined with `&&` or `||`, and statements joined with `;` on one line, form
@@ -18,6 +19,7 @@
 //! dynamic evaluation are recognized by structure and never translated.
 
 mod bash;
+mod cmd;
 mod powershell;
 
 use std::ops::Range;
@@ -125,6 +127,8 @@ pub(crate) fn segment(source: &str, language: ScriptLanguage) -> Result<Vec<Segm
     let grammar = match language {
         ScriptLanguage::Bash => tree_sitter_bash::LANGUAGE,
         ScriptLanguage::PowerShell => tree_sitter_powershell::LANGUAGE,
+        // A batch file is read by the parser of `nurt-cmd`, not by tree-sitter.
+        ScriptLanguage::Cmd => return Ok(cmd::segment(source)),
     };
     parser.set_language(&grammar.into()).map_err(|error| {
         Error::new(
@@ -142,6 +146,7 @@ pub(crate) fn segment(source: &str, language: ScriptLanguage) -> Result<Vec<Segm
     match language {
         ScriptLanguage::Bash => bash::segment(&mut builder, tree.root_node()),
         ScriptLanguage::PowerShell => powershell::segment(&mut builder, tree.root_node()),
+        ScriptLanguage::Cmd => {}
     }
     Ok(builder.segments)
 }

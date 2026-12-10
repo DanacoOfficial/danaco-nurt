@@ -6,13 +6,13 @@
 // Responsibility:   Golden trees and negative cases against the published schemas and the decoders of the crate.
 // Dependencies:     hash_support, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden trees and negative cases against the published schemas and the
 //! decoders of the crate.
 //!
-//! `tests/d1/golden/invalid/expected.tsv` lists every negative case with the
+//! `tests/language/golden/invalid/expected.tsv` lists every negative case with the
 //! expected error code and the layer that rejects it: `schema` (the
 //! published schema), `validate` (an invariant beyond the schema) or
 //! `accepted` (a document that the published contract admits).
@@ -28,7 +28,7 @@ mod hash_support;
 use std::fs;
 
 use hash_support::{
-    Format, all_trees, d1_golden, decode_json, read_text, spec_schemas, spec_trees,
+    Format, all_trees, decode_json, language_golden, read_text, spec_schemas, spec_trees,
 };
 use nurt_contracts::ast::{AST_FORMAT, AST_VERSION};
 use nurt_contracts::bound::BOUND_FORMAT;
@@ -36,7 +36,7 @@ use nurt_contracts::error::{Error, ErrorCode};
 use nurt_syntax::schema::{AST_SCHEMA, AST_SCHEMA_NAME, BOUND_SCHEMA, BOUND_SCHEMA_NAME, by_name};
 use serde_json::{Value, json};
 
-/// Number of negative cases of `tests/d1/golden/invalid/`.
+/// Number of negative cases of `tests/language/golden/invalid/`.
 const INVALID_CASES: usize = 16;
 
 fn validator(schema: &str) -> jsonschema::Validator {
@@ -105,7 +105,7 @@ struct Case {
 }
 
 fn cases() -> Vec<Case> {
-    let index = read_text(&d1_golden().join("invalid/expected.tsv"));
+    let index = read_text(&language_golden().join("invalid/expected.tsv"));
     index
         .lines()
         .skip(1)
@@ -135,7 +135,7 @@ fn cases() -> Vec<Case> {
 #[test]
 fn expected_index_lists_every_negative_case() {
     let listed: Vec<String> = cases().into_iter().map(|case| case.file).collect();
-    let mut present: Vec<String> = fs::read_dir(d1_golden().join("invalid"))
+    let mut present: Vec<String> = fs::read_dir(language_golden().join("invalid"))
         .unwrap()
         .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
         .filter(|name| name.ends_with(".json"))
@@ -151,7 +151,7 @@ fn expected_index_lists_every_negative_case() {
 #[test]
 fn negative_cases_are_rejected_by_the_expected_layer_with_the_expected_code() {
     for case in cases() {
-        let path = d1_golden().join(&case.file);
+        let path = language_golden().join(&case.file);
         let text = read_text(&path);
         let instance: Value = serde_json::from_str(&text).unwrap();
         let schema_valid = validator_for(case.format).is_valid(&instance);

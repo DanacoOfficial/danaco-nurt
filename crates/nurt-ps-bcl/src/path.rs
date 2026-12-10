@@ -6,7 +6,7 @@
 // Responsibility:   System.IO.Path with the separators of the platform.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.IO.Path`.
@@ -37,14 +37,17 @@ impl Rules {
         }
     }
 
+    /// Returns whether the character is a path separator.
     pub(crate) fn is_sep(self, c: char) -> bool {
         c == '/' || (self.windows && c == '\\')
     }
 
+    /// Returns the main path separator.
     pub(crate) fn sep(self) -> char {
         if self.windows { '\\' } else { '/' }
     }
 
+    /// Returns the length of the root of the path.
     fn root_len(self, path: &str) -> usize {
         let chars: Vec<char> = path.chars().collect();
         if self.windows {
@@ -76,10 +79,12 @@ impl Rules {
         usize::from(chars.first().is_some_and(|c| self.is_sep(*c)))
     }
 
+    /// Returns whether the path has a root.
     pub(crate) fn is_rooted(self, path: &str) -> bool {
         self.root_len(path) > 0
     }
 
+    /// Returns whether the path is fully qualified.
     pub(crate) fn is_fully_qualified(self, path: &str) -> bool {
         if self.windows {
             let chars: Vec<char> = path.chars().collect();
@@ -209,6 +214,7 @@ pub(crate) fn full_path(rules: Rules, path: &str, base: &str) -> String {
     normalize(rules, &combine2(rules, base, path))
 }
 
+/// Returns the path of the target relative to the source.
 fn relative(rules: Rules, from: &str, to: &str) -> String {
     let split = |p: &str| -> Vec<String> {
         p.split(|c| rules.is_sep(c))
@@ -242,6 +248,7 @@ fn relative(rules: Rules, from: &str, to: &str) -> String {
     }
 }
 
+/// Returns the characters that are invalid in a path or a file name.
 fn invalid_chars(windows: bool, file: bool) -> Vec<u16> {
     let mut chars: Vec<u16> = vec![0];
     if file {
@@ -261,6 +268,7 @@ fn invalid_chars(windows: bool, file: bool) -> Vec<u16> {
     chars
 }
 
+/// Returns a random file name.
 fn random_name() -> String {
     let mut bytes = [0u8; 11];
     random_fill(&mut bytes);
@@ -294,6 +302,7 @@ pub(crate) fn temp_path(cx: &dyn CallContext) -> String {
     }
 }
 
+/// Returns the text of the path argument for the parameter.
 fn path_arg(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<String, RuntimeError> {
     if value.is_null() {
         return Err(arg_null(param));
@@ -309,6 +318,7 @@ fn path_arg(cx: &mut dyn CallContext, value: &Value, param: &str) -> Result<Stri
 pub(crate) struct PathModule;
 
 impl Module for PathModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let rules = Rules::of(cx);
         Ok(Some(match name {
@@ -322,6 +332,7 @@ impl Module for PathModule {
         }))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -506,6 +517,7 @@ impl Module for PathModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

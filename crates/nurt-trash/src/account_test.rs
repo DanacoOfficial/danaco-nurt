@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::account_tests
-// Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account journal.
+// Responsibility:   Write, undo and redo of an entry through the descriptor mode of the file system of an account log.
 // Dependencies:     nurt_contracts, nurt_fs, store, tx, undo
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Write, undo and redo of an entry through the descriptor mode of the file
-//! system of an account journal (`AccountFs::with_descriptors`).
+//! system of an account log (`AccountFs::with_descriptors`).
 //!
-//! The elevated process keeps the journal of an ordinary account through
-//! this file system. The tests run the whole cycle of a real journal over it:
+//! The elevated process keeps the log of an ordinary account through
+//! this file system. The tests run the whole cycle of a real log over it:
 //! a write of a file with permissions and an extended attribute, `undo` and
 //! `redo`. The account is the user that runs the tests, so the cycle needs no
 //! administrator and runs the same calls as for another account; only the
@@ -24,13 +24,13 @@ use std::sync::Arc;
 
 use nurt_contracts::bound::{BoundDocument, BoundProgram};
 use nurt_contracts::fs::{AbsPath, Follow, FsWrite, MetaChange, Xattr};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     BeginRequest, Mutation, OnConflict, OpId, OpKind, RedoRequest, TargetAction, TargetIndex,
     TargetPath, TargetSpec, UndoRequest, UndoSelector,
 };
 use nurt_fs::account::{AccountFs, AccountIdentity};
 
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 use crate::store::test_support::Fixture;
 use crate::tx::begin;
 use crate::undo::{redo, undo};
@@ -38,6 +38,7 @@ use crate::undo::{redo, undo};
 /// Name of the extended attribute of the tests.
 const ATTRIBUTE: &str = "user.nurt-account-test";
 
+/// Builds the bound document of the test program.
 fn program() -> BoundDocument {
     BoundDocument::new(
         "cat-1",
@@ -48,6 +49,7 @@ fn program() -> BoundDocument {
     )
 }
 
+/// Builds the begin request for the command.
 fn request(command: &str) -> BeginRequest {
     BeginRequest {
         kind: OpKind::command(command),
@@ -60,18 +62,19 @@ fn request(command: &str) -> BeginRequest {
     }
 }
 
+/// Declares the target `path` with the action `action` and no expectation.
 fn spec(path: &AbsPath, action: TargetAction) -> TargetSpec {
     TargetSpec {
         path: TargetPath::Fs(path.clone()),
         action,
-        expect: nurt_contracts::journal::Expect::Unchecked,
+        expect: nurt_contracts::log::Expect::Unchecked,
         size_hint: None,
     }
 }
 
 /// Context whose file system is the descriptor mode of the account that owns
 /// the state directory of the fixture.
-fn account_ctx(fixture: &Fixture) -> JournalCtx {
+fn account_ctx(fixture: &Fixture) -> LogCtx {
     let owner = std::fs::metadata(fixture.state_dir.as_path()).unwrap();
     let identity = AccountIdentity {
         uid: std::os::unix::fs::MetadataExt::uid(&owner),
@@ -84,6 +87,7 @@ fn account_ctx(fixture: &Fixture) -> JournalCtx {
     ctx
 }
 
+/// Returns the permission mode of the file at the path.
 fn mode_of(path: &AbsPath) -> u32 {
     std::fs::metadata(path.as_path())
         .unwrap()
@@ -92,6 +96,7 @@ fn mode_of(path: &AbsPath) -> u32 {
         & 0o777
 }
 
+/// Returns the extended attribute of the path when it is set.
 fn attribute_of(path: &AbsPath) -> Option<Vec<u8>> {
     nurt_fs::system_fs()
         .extended_metadata(path, Follow::NoFollow)
@@ -114,14 +119,15 @@ fn mark(path: &AbsPath, mode: u32, value: &[u8]) -> bool {
         ..MetaChange::default()
     };
     nurt_fs::system_fs()
-        .set_meta(&journal_scope(), path, &change)
+        .set_meta(&log_scope(), path, &change)
         .is_ok()
 }
 
-#[allow(clippy::disallowed_methods, reason = "tests stand in for the journal")]
-fn journal_scope() -> nurt_contracts::fs::TxScope {
-    nurt_contracts::fs::TxScope::new_for_journal(
-        nurt_contracts::journal::OpId(1),
+/// Returns the transaction scope of operation 1 with the maintenance purpose, which the tests of this module use.
+#[allow(clippy::disallowed_methods, reason = "tests stand in for the log")]
+fn log_scope() -> nurt_contracts::fs::TxScope {
+    nurt_contracts::fs::TxScope::new_for_log(
+        nurt_contracts::log::OpId(1),
         nurt_contracts::fs::ScopePurpose::Maintenance,
     )
 }
@@ -134,7 +140,8 @@ fn expect_attribute(path: &AbsPath, value: &[u8], kept: bool) {
     }
 }
 
-fn undo_entry(ctx: &JournalCtx, op: OpId) -> OpId {
+/// Undoes the operation `op` and returns the entry of the undo; a conflict is reported.
+fn undo_entry(ctx: &LogCtx, op: OpId) -> OpId {
     undo(
         ctx,
         &UndoRequest {
@@ -148,7 +155,8 @@ fn undo_entry(ctx: &JournalCtx, op: OpId) -> OpId {
     .entry
 }
 
-fn redo_entry(ctx: &JournalCtx, undone: OpId) {
+/// Redoes the undo entry `undone`.
+fn redo_entry(ctx: &LogCtx, undone: OpId) {
     redo(
         ctx,
         &RedoRequest {
@@ -164,7 +172,7 @@ fn redo_entry(ctx: &JournalCtx, undone: OpId) {
 /// metadata alone with its undo and redo, checking the content, the mode and
 /// the attribute after each step. The attribute is checked when `attributes`
 /// holds: the file system under the targets outside the account is the test
-/// double of the journal tests, which keeps none.
+/// double of the log tests, which keeps none.
 fn cycle(relative: &str, attributes: bool) -> bool {
     let fixture = Fixture::new();
     let ctx = account_ctx(&fixture);
@@ -228,11 +236,13 @@ fn cycle(relative: &str, attributes: bool) -> bool {
     assert_eq!(fixture.read(&path), b"new content");
     true
 }
+/// Covers the case: an elevated write of a target below the state directory undoes and redoes.
 #[test]
 fn an_elevated_write_of_a_target_below_the_state_directory_undoes_and_redoes() {
     assert!(cycle("vol-a/state/data/file.txt", true));
 }
 
+/// Covers the case: an elevated write of a target outside the account undoes and redoes.
 #[test]
 fn an_elevated_write_of_a_target_outside_the_account_undoes_and_redoes() {
     assert!(cycle("vol-a/outside/file.txt", false));

@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::purge
-// Responsibility:   Stage of the `trash.purge` command: releases journal entries and the space they hold at once.
+// Responsibility:   Stage of the `trash.purge` command: releases log entries and the space they hold at once.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `trash.purge` command: releases journal entries and the
+//! Stage of the `trash.purge` command: releases log entries and the
 //! space they hold at once.
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
-    JournalScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
+use nurt_contracts::log::{
+    LogScope, MutationTx, OpId, PurgeCandidate, PurgeRequest, PurgeSelector, SessionId,
 };
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
@@ -38,44 +38,57 @@ pub(super) struct PurgeArgs {
     volume: Option<String>,
     selector: PurgeSelector,
     /// Whose entries the purge reaches.
-    scope: JournalScope,
+    scope: LogScope,
 }
 
-/// Reads the arguments of `trash.purge`.
+/// Reads the arguments of `trash.purge`. The volume, the scope and the
+/// selector are read in this order, so the first fault in that order is the
+/// one that is reported.
 pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
     let params = Params::new(args);
-    let volume = match params.value("volume")? {
-        None => None,
-        Some(Value::Enum(word) | Value::Text(word)) if word == ALL_VOLUMES => None,
-        Some(Value::Path(path) | Value::Text(path)) => Some(path.clone()),
-        Some(_) => return Err(params.type_error("volume", "path or `all`")),
-    };
-    let scope = match params.value("scope")? {
-        None => JournalScope::default(),
-        Some(Value::Enum(word) | Value::Text(word)) => JournalScope::from_word(word)
-            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`"))?,
-        Some(_) => return Err(params.type_error("scope", "session, account or all_accounts")),
-    };
-    let up_to = params.op("up_to")?;
-    let ids = params.ops("id")?;
-    let selector = match (up_to, ids) {
-        (Some(_), Some(_)) => {
-            return Err(params.invalid("give either `up_to` or `id`, not both"));
-        }
-        (Some(op), None) => PurgeSelector::UpTo(op),
-        (None, Some(ids)) if ids.is_empty() => {
-            return Err(
-                params.invalid("`id` lists no entry; give at least one number or remove `id`")
-            );
-        }
-        (None, Some(ids)) => PurgeSelector::Ids(ids),
-        (None, None) => PurgeSelector::All,
-    };
+    let volume = volume_of(&params)?;
+    let scope = scope_of(&params)?;
+    let selector = selector_of(&params)?;
     Ok(PurgeArgs {
         volume,
         selector,
         scope,
     })
+}
+
+/// The volume that `volume` names; `None` for `all` and for no value.
+fn volume_of(params: &Params<'_>) -> Result<Option<String>> {
+    match params.value("volume")? {
+        None => Ok(None),
+        Some(Value::Enum(word) | Value::Text(word)) if word == ALL_VOLUMES => Ok(None),
+        Some(Value::Path(path) | Value::Text(path)) => Ok(Some(path.clone())),
+        Some(_) => Err(params.type_error("volume", "path or `all`")),
+    }
+}
+
+/// Whose entries `scope` reaches; the default scope for no value.
+fn scope_of(params: &Params<'_>) -> Result<LogScope> {
+    match params.value("scope")? {
+        None => Ok(LogScope::default()),
+        Some(Value::Enum(word) | Value::Text(word)) => LogScope::from_word(word)
+            .ok_or_else(|| params.invalid("`scope` is `session`, `account` or `all_accounts`")),
+        Some(_) => Err(params.type_error("scope", "session, account or all_accounts")),
+    }
+}
+
+/// The entries that `up_to` and `id` select; every entry for neither.
+fn selector_of(params: &Params<'_>) -> Result<PurgeSelector> {
+    let up_to = params.op("up_to")?;
+    let ids = params.ops("id")?;
+    match (up_to, ids) {
+        (Some(_), Some(_)) => Err(params.invalid("give either `up_to` or `id`, not both")),
+        (Some(op), None) => Ok(PurgeSelector::UpTo(op)),
+        (None, Some(ids)) if ids.is_empty() => {
+            Err(params.invalid("`id` lists no entry; give at least one number or remove `id`"))
+        }
+        (None, Some(ids)) => Ok(PurgeSelector::Ids(ids)),
+        (None, None) => Ok(PurgeSelector::All),
+    }
 }
 
 /// The request of a purge for the call: the scope of the entries and the
@@ -84,10 +97,10 @@ pub(super) fn parse(args: &BoundArgs) -> Result<PurgeArgs> {
 /// privilege `elevated`, in the preview as much as in the release: a call
 /// without it learns nothing about the entries of others.
 fn request(parsed: &PurgeArgs, ctx: &ExecCtx) -> Result<PurgeRequest> {
-    if parsed.scope == JournalScope::AllAccounts && !super::is_elevated(ctx) {
+    if parsed.scope == LogScope::AllAccounts && !super::is_elevated(ctx) {
         return Err(Error::new(
             ErrorCode::Privilege,
-            "`scope: all_accounts` reaches the journal entries of other accounts and needs the \
+            "`scope: all_accounts` reaches the log entries of other accounts and needs the \
              privilege `elevated`; give `privilege: elevated` in the call, or use `scope: account` \
              for the entries of your account",
         )
@@ -116,13 +129,14 @@ enum Owner {
     OwnSession,
     /// Made by the same account in another session, or in no recorded one.
     OtherSessions,
-    /// Made by another account that shares the journal of the volume.
+    /// Made by another account that shares the log of the volume.
     OtherAccounts,
 }
 
 impl Owner {
     const ALL: [Self; 3] = [Self::OwnSession, Self::OtherSessions, Self::OtherAccounts];
 
+    /// Returns the group of the purge candidate relative to the current session.
     fn of(entry: &PurgeCandidate, current: Option<&SessionId>) -> Self {
         if !entry.own {
             Self::OtherAccounts
@@ -133,6 +147,7 @@ impl Owner {
         }
     }
 
+    /// Returns the key of the group.
     fn key(self) -> &'static str {
         match self {
             Self::OwnSession => "own_session",
@@ -152,6 +167,7 @@ struct Described {
     detail: String,
 }
 
+/// Returns the tally of the candidates as a value.
 fn tally(entries: &[&PurgeCandidate]) -> Value {
     let mut fields = Fields::new();
     fields.insert(
@@ -165,6 +181,7 @@ fn tally(entries: &[&PurgeCandidate]) -> Value {
     Value::Map(fields)
 }
 
+/// Returns the sample of the candidate as a value.
 fn sample(entry: &PurgeCandidate, current: Option<&SessionId>) -> Value {
     let mut fields = Fields::new();
     fields.insert("op".to_owned(), records::number(entry.op.0));
@@ -309,6 +326,7 @@ fn describe(entries: &[PurgeCandidate], current: Option<&SessionId>) -> Describe
     }
 }
 
+/// Returns the irreversible entry that describes the purge.
 fn purged(described: &Described) -> Option<IrreversibleEntry> {
     let mut entry = records::marker(Irreversible::Purged, &described.ops)?;
     entry.detail = Some(described.detail.clone());
@@ -319,16 +337,19 @@ fn purged(described: &Described) -> Option<IrreversibleEntry> {
 pub(super) struct Purge;
 
 impl StageImpl for Purge {
+    /// Returns the descriptor of the purge stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         Ok(super::static_info(
             parse(args)?.volume.into_iter().collect(),
         ))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -357,6 +378,7 @@ impl EffectStage for Purge {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -400,12 +422,13 @@ impl EffectStage for Purge {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
     use nurt_contracts::value::Value;
 
     use super::super::testing::{Env, apply, call, plan};
     use super::*;
 
+    /// Covers the case: releases the selected entries.
     #[test]
     fn releases_the_selected_entries() {
         let env = Env::new();
@@ -426,6 +449,7 @@ mod tests {
         assert_eq!(env.available(), 2);
     }
 
+    /// Covers the case: the scope all accounts needs the privilege elevated in the preview too.
     #[test]
     fn the_scope_all_accounts_needs_the_privilege_elevated_in_the_preview_too() {
         let env = Env::new();
@@ -441,6 +465,7 @@ mod tests {
         assert_eq!(env.available(), 3, "nothing was released");
     }
 
+    /// Covers the case: an unknown scope is an invalid value.
     #[test]
     fn an_unknown_scope_is_an_invalid_value() {
         let env = Env::new();
@@ -451,6 +476,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Returns the integer held by the value, or zero.
     fn int(value: Option<&Value>) -> i64 {
         match value {
             Some(Value::Int(number)) => *number,
@@ -466,6 +492,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the preview lists what would be released and releases nothing.
     #[test]
     fn the_preview_lists_what_would_be_released_and_releases_nothing() {
         let env = Env::new();
@@ -487,6 +514,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the preview groups the entries by owner and session.
     #[test]
     fn the_preview_groups_the_entries_by_owner_and_session() {
         let env = Env::new();
@@ -505,6 +533,7 @@ mod tests {
         assert_eq!(int(sessions.get("s2").unwrap().get("entries")), 1);
     }
 
+    /// Covers the case: the preview names the oldest entries and what cannot be undone.
     #[test]
     fn the_preview_names_the_oldest_entries_and_what_cannot_be_undone() {
         let env = Env::new();
@@ -527,6 +556,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the preview marks the release as irreversible and names what is lost.
     #[test]
     fn the_preview_marks_the_release_as_irreversible_and_names_what_is_lost() {
         let env = Env::new();
@@ -545,6 +575,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the result carries the counters of the preview.
     #[test]
     fn the_result_carries_the_counters_of_the_preview() {
         let env = Env::new();
@@ -583,6 +614,7 @@ mod tests {
         assert_eq!(env.available(), 1);
     }
 
+    /// Covers the case: a selection without entries gives an empty plan and no irreversible marker.
     #[test]
     fn a_selection_without_entries_gives_an_empty_plan_and_no_irreversible_marker() {
         let env = Env::new();
@@ -594,6 +626,7 @@ mod tests {
         assert!(planned.irreversible.is_empty());
     }
 
+    /// Covers the case: entries of other accounts are a group of their own.
     #[test]
     fn entries_of_other_accounts_are_a_group_of_their_own() {
         use nurt_contracts::env::WallTime;
@@ -636,6 +669,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: an unknown volume is not found.
     #[test]
     fn an_unknown_volume_is_not_found() {
         let env = Env::new();
@@ -650,6 +684,7 @@ mod tests {
         assert_eq!(env.available(), 3);
     }
 
+    /// Covers the case: the word all selects every volume whether given as word or text.
     #[test]
     fn the_word_all_selects_every_volume_whether_given_as_word_or_text() {
         for value in [Value::Enum("all".to_owned()), Value::Text("all".to_owned())] {
@@ -663,6 +698,7 @@ mod tests {
         assert_eq!(other.volume.as_deref(), Some("ALL"));
     }
 
+    /// Covers the case: rejects volumes of a wrong type and empty or invalid entry lists.
     #[test]
     fn rejects_volumes_of_a_wrong_type_and_empty_or_invalid_entry_lists() {
         let wrong = parse(&call(NAME, &[("volume", Value::Int(1))])).unwrap_err();
@@ -688,6 +724,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: selects one form of release.
     #[test]
     fn selects_one_form_of_release() {
         let all = parse(&call(NAME, &[])).unwrap();

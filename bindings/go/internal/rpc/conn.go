@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/internal/rpc/conn.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package rpc
@@ -42,6 +42,7 @@ type Error struct {
 	Data    json.RawMessage `json:"data,omitempty"`
 }
 
+// Error returns the text of the JSON-RPC error.
 func (e *Error) Error() string {
 	return fmt.Sprintf("json-rpc error %d: %s", e.Code, e.Message)
 }
@@ -50,6 +51,7 @@ type closedError struct {
 	cause error
 }
 
+// Error returns the text of the error of the closed connection.
 func (e *closedError) Error() string {
 	if e.cause == nil || errors.Is(e.cause, io.EOF) {
 		return ErrClosed.Error()
@@ -57,6 +59,7 @@ func (e *closedError) Error() string {
 	return ErrClosed.Error() + ": " + e.cause.Error()
 }
 
+// Unwrap returns the errors wrapped by the closed connection error.
 func (e *closedError) Unwrap() []error {
 	if e.cause == nil {
 		return []error{ErrClosed}
@@ -221,6 +224,7 @@ func (c *Conn) Abandon(call *Call) {
 // call. It does not close the underlying streams.
 func (c *Conn) Close() { c.fail(nil) }
 
+// write sends the message of the request or of the notification.
 func (c *Conn) write(id *int64, method string, params any) error {
 	msg, err := json.Marshal(outgoing{JSONRPC: Version, ID: id, Method: method, Params: params})
 	if err != nil {
@@ -241,6 +245,7 @@ func (c *Conn) write(id *int64, method string, params any) error {
 	return nil
 }
 
+// readLoop reads the messages until the connection fails.
 func (c *Conn) readLoop() {
 	for {
 		msg, err := c.reader.Read()
@@ -261,6 +266,7 @@ func (c *Conn) readLoop() {
 	}
 }
 
+// dispatch routes the incoming message to its handler.
 func (c *Conn) dispatch(in *incoming) {
 	hasID := len(in.ID) > 0 && string(in.ID) != "null"
 	switch {
@@ -294,6 +300,7 @@ func (c *Conn) dispatch(in *incoming) {
 	}
 }
 
+// complete delivers the result of the call to its waiting caller.
 func (c *Conn) complete(id int64, result json.RawMessage, err error) {
 	c.mu.Lock()
 	call, ok := c.pending[id]
@@ -306,6 +313,7 @@ func (c *Conn) complete(id int64, result json.RawMessage, err error) {
 	close(call.done)
 }
 
+// fail marks the connection as failed and releases the pending calls.
 func (c *Conn) fail(cause error) {
 	c.mu.Lock()
 	if c.err != nil {

@@ -6,7 +6,7 @@
 # Responsibility:   Script paths.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Path patterns of task files.
@@ -28,19 +28,20 @@ CACHE_SIZE = 4096
 def compile_pattern(pattern: str) -> re.Pattern[str]:
     """Translates a path pattern to a regular expression."""
     parts = pattern.split("/")
-    regex = ""
+    pieces: list[str] = []
     for position, part in enumerate(parts):
         last = position == len(parts) - 1
         if part == "**":
             if last:
-                regex = regex[:-1] + "(?:/.*)?" if regex else ".*"
+                joined = "".join(pieces)
+                pieces = [joined[:-1] + "(?:/.*)?" if joined else ".*"]
             else:
-                regex += "(?:[^/]+/)*"
+                pieces.append("(?:[^/]+/)*")
             continue
-        regex += translate_segment(part)
+        pieces.append(translate_segment(part))
         if not last:
-            regex += "/"
-    return re.compile(regex + r"\Z")
+            pieces.append("/")
+    return re.compile("".join(pieces) + r"\Z")
 
 
 def translate_segment(segment: str) -> str:

@@ -1,7 +1,7 @@
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
-# Project file .nurt.toml using only keys allowed in a project. The journal
+# Project file .nurt.toml using only keys allowed in a project. The log
 # section is applied only when the project is listed in
 # scope.trusted_projects of the system or user configuration.
 
@@ -22,6 +22,8 @@ mass_threshold = 500
 [report.notable]
 targets_high = 1000
 
-[journal]
-max_ops = 50
+[nurt-trash]
 max_age = "1h"
+
+[nurt-log]
+max_ops = 50

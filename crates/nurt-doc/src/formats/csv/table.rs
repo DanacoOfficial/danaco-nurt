@@ -6,7 +6,7 @@
 // Responsibility:   Table model of a delimited file: header, data rows and the layout facts that new content follows.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Table model of a delimited file: header, data rows and the layout facts
@@ -239,10 +239,12 @@ fn dominant_terminator(bytes: &[u8], records: &[Record]) -> String {
 mod tests {
     use super::*;
 
+    /// Parses the text into a table for the tests.
     fn table(text: &str, header: bool) -> Table {
         Table::parse(text.as_bytes(), header, None, b',').unwrap()
     }
 
+    /// Covers the case: header names columns and is not a row.
     #[test]
     fn header_names_columns_and_is_not_a_row() {
         let table = table("id,name\n1,ann\n2,bob\n", true);
@@ -251,6 +253,7 @@ mod tests {
         assert_eq!(table.label_column("name"), Some(1));
     }
 
+    /// Covers the case: repeated and empty column names are labelled by index.
     #[test]
     fn repeated_and_empty_column_names_are_labelled_by_index() {
         let table = table("a,a,,b\n1,2,3,4\n", true);
@@ -262,6 +265,7 @@ mod tests {
         assert_eq!(table.label_column("c"), None);
     }
 
+    /// Covers the case: index labels never collide with header names.
     #[test]
     fn index_labels_never_collide_with_header_names() {
         let narrow = table("a,,1\nx,y,z\n", true);
@@ -280,6 +284,7 @@ mod tests {
         assert_eq!(wide.label_column("3"), Some(3));
     }
 
+    /// Covers the case: numeric labels past the header stop at the column limit.
     #[test]
     fn numeric_labels_past_the_header_stop_at_the_column_limit() {
         let table = table("a,b\n1,2\n", true);
@@ -289,6 +294,7 @@ mod tests {
         assert_eq!(table.label_column("99999999999"), None);
     }
 
+    /// Covers the case: rows without header are lists.
     #[test]
     fn rows_without_header_are_lists() {
         let table = table("1,ann\n", false);
@@ -301,6 +307,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: short and long rows fill and extend columns.
     #[test]
     fn short_and_long_rows_fill_and_extend_columns() {
         let table = table("a,b\n1\n1,2,3\n", true);
@@ -310,18 +317,21 @@ mod tests {
         assert_eq!(long.get("2"), Some(&Value::Text("3".to_owned())));
     }
 
+    /// Covers the case: dominant terminator follows the file.
     #[test]
     fn dominant_terminator_follows_the_file() {
         assert_eq!(table("a\r\nb\r\nc\n", false).terminator, "\r\n");
         assert_eq!(table("a", false).terminator, "\n");
     }
 
+    /// Covers the case: rejects text that is not utf8.
     #[test]
     fn rejects_text_that_is_not_utf8() {
         let error = Table::parse(b"a,\xFF\n", true, None, b',').unwrap_err();
         assert_eq!(error.code().as_str(), "E_ENCODING");
     }
 
+    /// Covers the case: quote all is detected.
     #[test]
     fn quote_all_is_detected() {
         assert!(table("\"a\",\"b\"\n\"1\",\"2\"\n", true).quote_all);

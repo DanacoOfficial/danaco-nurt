@@ -6,7 +6,7 @@
 // Responsibility:   Versions of macOS programs: application bundles and the embedded `Info.plist` of Mach-O files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Versions of macOS programs: application bundles and the embedded
@@ -62,6 +62,7 @@ pub(crate) fn embedded_version(data: &[u8]) -> Option<String> {
     plist_version(&document)
 }
 
+/// Returns the image of a thin binary.
 fn thin_image(data: &[u8]) -> Option<&[u8]> {
     let big = Bytes::big(data);
     if big.u32(0)? != FAT_MAGIC {
@@ -76,6 +77,7 @@ fn thin_image(data: &[u8]) -> Option<&[u8]> {
     big.slice(offset, size)
 }
 
+/// Returns the embedded information list of the image.
 fn info_plist(image: &[u8]) -> Option<&[u8]> {
     let bytes = Bytes::little(image);
     let (header, wide) = match bytes.u32(0)? {
@@ -104,6 +106,7 @@ fn info_plist(image: &[u8]) -> Option<&[u8]> {
     None
 }
 
+/// Returns the section of the segment command.
 fn segment_section(bytes: Bytes<'_>, command: usize, wide: bool) -> Option<&[u8]> {
     if !name_is(bytes.slice(command + 8, 16)?, TEXT_SEGMENT) {
         return None;
@@ -174,6 +177,7 @@ mod tests {
         file
     }
 
+    /// Covers the case: host versions macho embedded info plist.
     #[test]
     fn host_versions_macho_embedded_info_plist() {
         let file = macho_with_plist(PLIST.as_bytes());
@@ -181,6 +185,7 @@ mod tests {
         assert_eq!(embedded_version(&file[..40]), None);
     }
 
+    /// Covers the case: host versions app bundle info plist.
     #[test]
     fn host_versions_app_bundle_info_plist() {
         let dir = tempfile::tempdir().unwrap();

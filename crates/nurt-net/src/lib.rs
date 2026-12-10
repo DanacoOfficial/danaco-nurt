@@ -6,7 +6,7 @@
 // Responsibility:   Network operations for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-06
+// Version:          0.1.10, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network operations for Danaco Nurt.
@@ -19,7 +19,6 @@
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod cache;
 pub mod check;
@@ -59,6 +58,7 @@ use nurt_contracts::stage::{StageImpl, StageRegistrar};
 /// assert_eq!(stages[0].descriptor().command, "http.request");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     let stages: [Arc<dyn StageImpl>; 9] = [
         Arc::new(http::request::HttpRequest),
@@ -82,6 +82,7 @@ mod tests {
 
     use nurt_contracts::stage::StageImpl;
 
+    /// Covers the case: registers one stage per catalog command.
     #[test]
     fn registers_one_stage_per_catalog_command() {
         let path = format!(

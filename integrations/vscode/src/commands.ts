@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/vscode/src/commands.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { execFile } from "child_process";
@@ -76,6 +76,7 @@ async function runFile(resource?: vscode.Uri): Promise<void> {
   await vscode.tasks.executeTask(task);
 }
 
+/** Runs the formatter on the file and resolves with its output. */
 function runFormatter(executable: string, file: string): Promise<string> {
   return new Promise((resolve, reject) => {
     execFile(

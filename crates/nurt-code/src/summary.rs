@@ -6,14 +6,14 @@
 // Responsibility:   Deterministic summary of the changes of a session: files grouped by directory, line counts, changed symbols and the stated reasons.
 // Dependencies:     nurt_contracts, similar
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic summary of the changes of a session: files grouped by
 //! directory, line counts, changed symbols and the stated reasons.
 //!
 //! The summary is composed from data only; nothing in it is inferred. The data
-//! are the net changes of the files that the journal reports, the symbols of
+//! are the net changes of the files that the log reports, the symbols of
 //! the files in the languages that have a built-in grammar (compared before the
 //! first operation and now), the marks of the session that name tasks, and the
 //! reasons that the recorded programs state: the `label` and `description` of
@@ -24,7 +24,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::Path;
 
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     OpId, SessionChange, SessionChangeKind, SessionMark, SessionReason, SessionReasonKind,
 };
 use nurt_contracts::services::{LanguageId, SymbolInfo};
@@ -80,7 +80,7 @@ pub struct FileSummary {
     pub binary: bool,
     /// The file is a directory.
     pub directory: bool,
-    /// The file was changed outside the journal after the session.
+    /// The file was changed outside the log after the session.
     pub external: bool,
     /// Symbols of the file; `None` for a language without a built-in grammar
     /// and for content that is not available.
@@ -269,7 +269,7 @@ pub fn file_summary(
     }
 }
 
-/// What the journal tells about a session, as given to [`summarize`].
+/// What the log tells about a session, as given to [`summarize`].
 #[derive(Debug, Clone, Copy)]
 pub struct SessionFacts<'a> {
     /// Session.
@@ -288,7 +288,7 @@ pub struct SessionFacts<'a> {
     pub marks: &'a [SessionMark],
 }
 
-/// Summary of a session from the data of the journal.
+/// Summary of a session from the data of the log.
 #[must_use]
 pub fn summarize(registry: &Registry, facts: &SessionFacts<'_>) -> SessionSummary {
     SessionSummary {
@@ -363,6 +363,7 @@ fn by_directory<'a>(
     groups
 }
 
+/// Returns the count with the singular or the plural form.
 fn plural(count: u64, one: &str, many: &str) -> String {
     format!("{count} {}", if count == 1 { one } else { many })
 }
@@ -533,10 +534,12 @@ pub fn render_markdown_in(summary: &SessionSummary, base: Option<&str>) -> Strin
     out
 }
 
+/// Builds the numeric value.
 fn number(value: u64) -> Value {
     Value::Int(i64::try_from(value).unwrap_or(i64::MAX))
 }
 
+/// Builds the list value of the symbols.
 fn symbol_values(symbols: &[SymbolRef]) -> Value {
     Value::List(
         symbols
@@ -551,6 +554,7 @@ fn symbol_values(symbols: &[SymbolRef]) -> Value {
     )
 }
 
+/// Builds the value of the reason.
 fn reason_value(reason: &SessionReason) -> Value {
     let kind = match reason.kind {
         SessionReasonKind::Label => "label",
@@ -636,17 +640,19 @@ pub fn commit_values(summary: &SessionSummary) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::SessionChange;
+    use nurt_contracts::log::SessionChange;
 
     use super::*;
 
     /// Prefix of an absolute path of the tests: the drive `C:` on Windows.
     const ROOT: &str = if cfg!(windows) { "C:" } else { "" };
 
+    /// Builds the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         AbsPath::for_test(text)
     }
 
+    /// Builds the change of the path for the tests.
     fn change(
         path: &str,
         kind: SessionChangeKind,
@@ -671,6 +677,7 @@ mod tests {
         }
     }
 
+    /// Builds the mark of the operation for the tests.
     fn mark(name: &str, op: u64) -> SessionMark {
         SessionMark {
             name: name.to_owned(),
@@ -679,6 +686,7 @@ mod tests {
         }
     }
 
+    /// Builds the reason of the operation for the tests.
     fn reason(op: u64, kind: SessionReasonKind, text: &str) -> SessionReason {
         SessionReason {
             op: OpId(op),
@@ -687,6 +695,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: counts the lines added and removed.
     #[test]
     fn counts_the_lines_added_and_removed() {
         assert_eq!(line_counts("a\nb\nc\n", "a\nB\nc\nd\n"), (2, 1));
@@ -695,6 +704,7 @@ mod tests {
         assert_eq!(line_counts("same\n", "same\n"), (0, 0));
     }
 
+    /// Covers the case: symbols added removed and changed between two contents.
     #[test]
     fn symbols_added_removed_and_changed_between_two_contents() {
         let before = b"fn keep() {}\nfn change() { 1 }\nfn gone() {}\n";
@@ -715,6 +725,7 @@ mod tests {
         assert!(!delta.is_empty());
     }
 
+    /// Covers the case: a language without a grammar has no symbols.
     #[test]
     fn a_language_without_a_grammar_has_no_symbols() {
         let delta = symbol_delta(
@@ -726,6 +737,7 @@ mod tests {
         assert!(delta.is_none());
     }
 
+    /// Covers the case: a created file has its symbols added and a deleted one removed.
     #[test]
     fn a_created_file_has_its_symbols_added_and_a_deleted_one_removed() {
         let registry = Registry::builtin();
@@ -753,6 +765,7 @@ mod tests {
         assert_eq!(summary.symbols.unwrap().removed.len(), 1);
     }
 
+    /// Covers the case: binary or unavailable content has neither counts nor symbols.
     #[test]
     fn binary_or_unavailable_content_has_neither_counts_nor_symbols() {
         let registry = Registry::builtin();
@@ -780,6 +793,7 @@ mod tests {
         assert_eq!((summary.counts, summary.symbols), (None, None));
     }
 
+    /// Covers the case: the task is the newest mark before the first operation of the file.
     #[test]
     fn the_task_is_the_newest_mark_before_the_first_operation_of_the_file() {
         let registry = Registry::builtin();
@@ -803,6 +817,7 @@ mod tests {
         assert_eq!(file_summary(registry, &early, &marks, &[]).task, None);
     }
 
+    /// Covers the case: reasons come from the operations of the file and commits stay apart.
     #[test]
     fn reasons_come_from_the_operations_of_the_file_and_commits_stay_apart() {
         let registry = Registry::builtin();
@@ -840,6 +855,7 @@ mod tests {
         assert_eq!(all.commits, [(4, "feat(core): add a\n\nbody".to_owned())]);
     }
 
+    /// Covers the case: the text groups files by directory and leaves out what has no data.
     #[test]
     fn the_text_groups_files_by_directory_and_leaves_out_what_has_no_data() {
         let registry = Registry::builtin();
@@ -903,6 +919,7 @@ mod tests {
         assert!(!notes.contains("Symbols"), "{text}");
     }
 
+    /// Covers the case: the directories are relative to the base when it is known.
     #[test]
     fn the_directories_are_relative_to_the_base_when_it_is_known() {
         assert_eq!(
@@ -965,6 +982,7 @@ mod tests {
         assert_eq!(structured[0].0, base, "the records keep absolute paths");
     }
 
+    /// Covers the case: an empty session and expired operations are stated.
     #[test]
     fn an_empty_session_and_expired_operations_are_stated() {
         let registry = Registry::builtin();
@@ -985,6 +1003,7 @@ mod tests {
         assert!(text.contains("1 operation of the range expired"));
     }
 
+    /// Covers the case: the structured form carries the same data.
     #[test]
     fn the_structured_form_carries_the_same_data() {
         let registry = Registry::builtin();

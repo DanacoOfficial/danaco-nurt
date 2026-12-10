@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module of `nurt-sched` as a module of the service host.
 // Dependencies:     nurt_contracts, nurt_sched, sched, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module of `nurt-sched` as a module of the service host.
@@ -52,16 +52,19 @@ impl ScheduleService {
 }
 
 impl From<sched::ScheduleModule> for ScheduleService {
+    /// Wraps the schedule module.
     fn from(inner: sched::ScheduleModule) -> Self {
         Self { inner }
     }
 }
 
 impl ServiceModule for ScheduleService {
+    /// Returns the name of the module.
     fn name(&self) -> &str {
         self.inner.name()
     }
 
+    /// Starts the module with the context.
     fn start(&self, ctx: ServiceCtx) -> Result<()> {
         self.inner.start(sched::ServiceCtx {
             clock: ctx.clock,
@@ -73,18 +76,22 @@ impl ServiceModule for ScheduleService {
         })
     }
 
+    /// Stops the module.
     fn stop(&self) {
         self.inner.stop();
     }
 
+    /// Returns the health of the module.
     fn health(&self) -> ModuleHealth {
         health(self.inner.health())
     }
 
+    /// Reloads the module with the configuration.
     fn reload(&self, config: &Config) -> Result<()> {
         self.inner.reload(config)
     }
 
+    /// Passes the request to the module.
     fn request(&self, request: ModuleRequest) -> Result<Value> {
         self.inner.request(sched::ModuleRequest {
             op: request.op,
@@ -93,11 +100,13 @@ impl ServiceModule for ScheduleService {
         })
     }
 
+    /// Informs the module that the client has closed.
     fn client_closed(&self, client: &str) {
         self.inner.client_closed(client);
     }
 }
 
+/// Converts the health of the schedule module.
 fn health(health: sched::ModuleHealth) -> ModuleHealth {
     match health {
         sched::ModuleHealth::Starting => ModuleHealth::Starting,
@@ -112,6 +121,7 @@ fn health(health: sched::ModuleHealth) -> ModuleHealth {
 struct EventBridge(Arc<dyn ModuleEvents>);
 
 impl sched::ModuleEvents for EventBridge {
+    /// Publishes the event of the schedule module.
     fn publish(&self, event: sched::ModuleEvent) {
         let target = match event.target {
             sched::EventTarget::All => EventTarget::All,
@@ -136,11 +146,13 @@ mod tests {
     struct Collected(Mutex<Vec<ModuleEvent>>);
 
     impl ModuleEvents for Collected {
+        /// Records the event for the tests.
         fn publish(&self, event: ModuleEvent) {
             self.0.lock().unwrap().push(event);
         }
     }
 
+    /// Covers the case: health values and event targets are translated.
     #[test]
     fn health_values_and_event_targets_are_translated() {
         assert_eq!(
@@ -183,6 +195,7 @@ mod tests {
         assert_eq!(events[1].target, EventTarget::All);
     }
 
+    /// Covers the case: unknown operation reaches the schedule module.
     #[test]
     fn unknown_operation_reaches_the_schedule_module() {
         let module = ScheduleService::from(sched::ScheduleModule::new());

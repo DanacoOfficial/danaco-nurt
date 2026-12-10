@@ -6,7 +6,7 @@
 // Responsibility:   System.Net: IPAddress, Dns, WebUtility, HttpUtility, TcpClient, Ping, ServicePointManager.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Net` types other than HTTP (see `http.rs`).
@@ -57,6 +57,7 @@ pub(crate) fn run_gateway(
     }
 }
 
+/// Builds the socket error with the message.
 fn socket_error(message: &str) -> RuntimeError {
     RuntimeError::new("System.Net.Sockets.SocketException", message)
 }
@@ -93,6 +94,7 @@ pub(crate) fn accept_any_certificate() -> bool {
 pub(crate) struct ServicePointModule;
 
 impl Module for ServicePointModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let state = SERVICE_POINT.lock();
         Ok(match name {
@@ -108,6 +110,7 @@ impl Module for ServicePointModule {
         })
     }
 
+    /// Sets the static member with the name to the value.
     fn static_set(
         &self,
         _ty: &BclType,
@@ -146,6 +149,7 @@ impl Module for ServicePointModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -179,14 +183,17 @@ impl Module for ServicePointModule {
 /// State of an `IPAddress`.
 pub(crate) struct IpData(pub(crate) IpAddr);
 
+/// Builds the IP address value.
 pub(crate) fn ip_value(address: IpAddr) -> ValueResult {
     make(&format!("{NET}.IPAddress"), IpData(address))
 }
 
+/// Returns the IP address held by the value.
 fn ip_of(value: &Value) -> Option<IpAddr> {
     state_of::<IpData>(value).map(|d| d.0)
 }
 
+/// Parses the text into an IP address.
 fn parse_address(text: &str) -> Option<IpAddr> {
     let trimmed = text.trim();
     let unbracketed = trimmed
@@ -197,10 +204,12 @@ fn parse_address(text: &str) -> Option<IpAddr> {
     without_scope.parse::<IpAddr>().ok()
 }
 
+/// Builds the error that reports an invalid IP address.
 fn invalid_address() -> RuntimeError {
     format_error("An invalid IP address was specified.")
 }
 
+/// Builds the IP address from the bytes.
 fn address_from_bytes(bytes: &[u8]) -> Result<IpAddr, RuntimeError> {
     if let Ok(octets) = <[u8; 4]>::try_from(bytes) {
         return Ok(IpAddr::V4(Ipv4Addr::from(octets)));
@@ -213,6 +222,7 @@ fn address_from_bytes(bytes: &[u8]) -> Result<IpAddr, RuntimeError> {
     ))
 }
 
+/// Returns whether the address is a loopback address.
 fn is_loopback(address: IpAddr) -> bool {
     match address {
         IpAddr::V4(v4) => v4.is_loopback(),
@@ -229,6 +239,7 @@ fn is_loopback(address: IpAddr) -> bool {
 pub(crate) struct IpModule;
 
 impl Module for IpModule {
+    /// Constructs the IP address from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         match args {
             [array @ Value::Array(_)] => ip_value(address_from_bytes(&to_bytes(cx, array)?)?),
@@ -241,6 +252,7 @@ impl Module for IpModule {
         }
     }
 
+    /// Converts the value to an IP address.
     fn convert_from(
         &self,
         _ty: &BclType,
@@ -256,6 +268,7 @@ impl Module for IpModule {
         }
     }
 
+    /// Returns the value of the static member with the name.
     fn static_get(&self, _ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let address = match name {
             "any" => IpAddr::V4(Ipv4Addr::UNSPECIFIED),
@@ -270,6 +283,7 @@ impl Module for IpModule {
         Ok(Some(ip_value(address)?))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -312,6 +326,7 @@ impl Module for IpModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<IpData>() else {
             return Ok(None);
@@ -345,6 +360,7 @@ impl Module for IpModule {
         })
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -374,12 +390,14 @@ impl Module for IpModule {
         }
     }
 
+    /// Returns the text of the object.
     fn obj_text(&self, obj: &BclObject, _cx: &mut dyn CallContext) -> String {
         obj.data::<IpData>()
             .map(|d| d.0.to_string())
             .unwrap_or_default()
     }
 
+    /// Returns whether the object equals the other value.
     fn obj_equals(&self, obj: &BclObject, other: &Value, _cx: &mut dyn CallContext) -> bool {
         match (obj.data::<IpData>(), ip_of(other)) {
             (Some(left), Some(right)) => left.0 == right,
@@ -387,10 +405,12 @@ impl Module for IpModule {
         }
     }
 
+    /// Returns the key under which the object is hashed.
     fn obj_hash_key(&self, obj: &BclObject) -> Option<String> {
         obj.data::<IpData>().map(|d| format!("ip:{}", d.0))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -415,6 +435,7 @@ impl Module for IpModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -439,6 +460,7 @@ impl Module for IpModule {
 // WebUtility and HttpUtility
 // ---------------------------------------------------------------------------
 
+/// Returns whether the byte is an unreserved character of a URL.
 fn is_unreserved(byte: u8) -> bool {
     byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.' | b'!' | b'*' | b'(' | b')')
 }
@@ -461,6 +483,7 @@ pub(crate) fn url_encode(text: &str, upper: bool) -> String {
     out
 }
 
+/// Returns the value of the hexadecimal digit when the byte is one.
 fn hex_digit(byte: u8) -> Option<u8> {
     char::from(byte)
         .to_digit(16)
@@ -607,6 +630,7 @@ pub(crate) struct UtilityModule {
 }
 
 impl Module for UtilityModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -634,6 +658,7 @@ impl Module for UtilityModule {
         })
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -651,6 +676,7 @@ impl Module for UtilityModule {
 // Dns
 // ---------------------------------------------------------------------------
 
+/// Returns the addresses listed in the result of the gateway.
 fn record_addresses(result: &GatewayResult) -> Vec<IpAddr> {
     result
         .records
@@ -703,6 +729,7 @@ struct EntryData {
     addresses: Vec<IpAddr>,
 }
 
+/// Builds the array of the addresses.
 fn addresses_array(cx: &mut dyn CallContext, addresses: &[IpAddr]) -> ValueResult {
     let mut items = Vec::with_capacity(addresses.len());
     for address in addresses {
@@ -711,6 +738,7 @@ fn addresses_array(cx: &mut dyn CallContext, addresses: &[IpAddr]) -> ValueResul
     Ok(typed_array(cx, &format!("{NET}.IPAddress"), items))
 }
 
+/// Builds the host entry value for the host.
 fn host_entry(cx: &mut dyn CallContext, host: &str) -> ValueResult {
     let addresses = resolve_host(cx, host)?;
     make(
@@ -726,6 +754,7 @@ fn host_entry(cx: &mut dyn CallContext, host: &str) -> ValueResult {
 pub(crate) struct DnsModule;
 
 impl Module for DnsModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -761,6 +790,7 @@ impl Module for DnsModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -791,6 +821,7 @@ impl Module for DnsModule {
 pub(crate) struct HostEntryModule;
 
 impl Module for HostEntryModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<EntryData>() else {
             return Ok(None);
@@ -803,6 +834,7 @@ impl Module for HostEntryModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -828,6 +860,7 @@ struct ReplyData {
     address: Option<IpAddr>,
 }
 
+/// Builds the ping reply value for the host and the timeout.
 fn reply_value(cx: &mut dyn CallContext, host: &str, timeout_ms: i64) -> ValueResult {
     let seconds = ((timeout_ms.max(1) + 999) / 1000).max(1);
     let program = format!(
@@ -866,6 +899,7 @@ fn reply_value(cx: &mut dyn CallContext, host: &str, timeout_ms: i64) -> ValueRe
 pub(crate) struct PingModule;
 
 impl Module for PingModule {
+    /// Constructs the ping object from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             make(&ty.name, ())
@@ -874,6 +908,7 @@ impl Module for PingModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         _obj: &BclObject,
@@ -902,6 +937,7 @@ impl Module for PingModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -924,6 +960,7 @@ impl Module for PingModule {
 pub(crate) struct ReplyModule;
 
 impl Module for ReplyModule {
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(data) = obj.data::<ReplyData>() else {
             return Ok(None);
@@ -942,6 +979,7 @@ impl Module for ReplyModule {
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -973,6 +1011,7 @@ struct StreamHandle(Mutex<TcpStream>);
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);
 
+/// Builds the error that reports a failed connection to the host and the port.
 fn connect_error(error: &std::io::Error, host: &str, port: u16) -> RuntimeError {
     use std::io::ErrorKind;
     let reason = match error.kind() {
@@ -983,6 +1022,7 @@ fn connect_error(error: &std::io::Error, host: &str, port: u16) -> RuntimeError 
     socket_error(&format!("{reason} ({host}:{port})"))
 }
 
+/// Connects the client to the host and the port.
 fn tcp_connect(
     cx: &mut dyn CallContext,
     state: &TcpData,
@@ -1010,6 +1050,7 @@ fn tcp_connect(
     }
 }
 
+/// Returns the timeout given by the value, when it is set.
 fn timeout_of(cx: &mut dyn CallContext, value: &Value) -> Result<Option<Duration>, RuntimeError> {
     let millis = to_i32(cx, value)?;
     Ok(u64::try_from(millis)
@@ -1022,6 +1063,7 @@ fn timeout_of(cx: &mut dyn CallContext, value: &Value) -> Result<Option<Duration
 pub(crate) struct TcpModule;
 
 impl Module for TcpModule {
+    /// Constructs the TCP client from the arguments.
     fn construct(&self, ty: &BclType, args: &[Value], cx: &mut dyn CallContext) -> ValueResult {
         let data = TcpData(Mutex::new(TcpState {
             stream: None,
@@ -1040,6 +1082,7 @@ impl Module for TcpModule {
         }
     }
 
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1085,6 +1128,7 @@ impl Module for TcpModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let Some(state) = obj.data::<TcpData>() else {
             return Ok(None);
@@ -1102,6 +1146,7 @@ impl Module for TcpModule {
         })
     }
 
+    /// Sets the property with the name to the value.
     fn obj_set(
         &self,
         obj: &BclObject,
@@ -1131,12 +1176,14 @@ impl Module for TcpModule {
         Ok(true)
     }
 
+    /// Disposes the client and closes its connection.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(state) = obj.data::<TcpData>() {
             state.0.lock().stream = None;
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -1161,6 +1208,7 @@ impl Module for TcpModule {
 pub(crate) struct NetworkStreamModule;
 
 impl Module for NetworkStreamModule {
+    /// Calls the method with the name on the object.
     fn obj_call(
         &self,
         obj: &BclObject,
@@ -1228,6 +1276,7 @@ impl Module for NetworkStreamModule {
         }
     }
 
+    /// Returns the value of the property with the name.
     fn obj_get(&self, _obj: &BclObject, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         Ok(match name {
             "canread" | "canwrite" => Some(Value::Bool(true)),
@@ -1236,12 +1285,14 @@ impl Module for NetworkStreamModule {
         })
     }
 
+    /// Disposes the stream handle.
     fn obj_dispose(&self, obj: &BclObject) {
         if let Some(handle) = obj.data::<StreamHandle>() {
             handle.0.lock().shutdown(std::net::Shutdown::Both).ok();
         }
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

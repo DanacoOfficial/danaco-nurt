@@ -6,7 +6,7 @@
 // Responsibility:   Test runs and code analysis for Danaco Nurt.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test runs and code analysis for Danaco Nurt.
@@ -72,6 +72,7 @@ pub fn stages() -> Vec<Arc<dyn StageImpl>> {
 /// assert!(registered.iter().any(|stage| stage.descriptor().command == "analyze.check"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     stages()
         .into_iter()
@@ -108,6 +109,7 @@ pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
 /// let registered = extensions.get::<JobFinishers>();
 /// assert!(registered.is_some_and(|set| set.get(ToolKind::Test).is_some()));
 /// ```
+/// The example shows the use of `job_finishers`.
 pub fn job_finishers() -> JobFinishers {
     let mut finishers = JobFinishers::new();
     finishers.insert(
@@ -134,6 +136,7 @@ mod tests {
     }
 
     impl StageRegistrar for Limited {
+        /// Registers the stage while there is capacity.
         fn register(&mut self, stage: Arc<dyn StageImpl>) -> Result<()> {
             if self.accepted.len() == self.capacity {
                 return Err(Error::new(ErrorCode::UnknownCommand, "unknown command"));
@@ -143,6 +146,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: register adds every stage of the crate.
     #[test]
     fn register_adds_every_stage_of_the_crate() {
         let mut registered: Vec<Arc<dyn StageImpl>> = Vec::new();
@@ -171,6 +175,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: register stops at the first rejected stage.
     #[test]
     fn register_stops_at_the_first_rejected_stage() {
         let mut registrar = Limited {
@@ -182,6 +187,7 @@ mod tests {
         assert_eq!(registrar.accepted.len(), 2);
     }
 
+    /// Covers the case: job finishers cover test runs and analyses.
     #[test]
     fn job_finishers_cover_test_runs_and_analyses() {
         let finishers = job_finishers();

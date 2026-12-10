@@ -6,7 +6,7 @@
 // Responsibility:   Case format `nurt-conformance-case/1` and loading of a suite.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Case format `nurt-conformance-case/1` and loading of a suite.
@@ -74,8 +74,8 @@ pub enum Kind {
     Error,
     /// Execution on a file system state.
     Exec,
-    /// Journal, undo and redo.
-    Journal,
+    /// Log, undo and redo.
+    Log,
     /// Correction of program text.
     Correction,
     /// Results equal to those of established tools.
@@ -91,7 +91,7 @@ impl Kind {
         Self::Bind,
         Self::Error,
         Self::Exec,
-        Self::Journal,
+        Self::Log,
         Self::Correction,
         Self::Parity,
         Self::Binding,
@@ -105,7 +105,7 @@ impl Kind {
             Self::Bind => "bind",
             Self::Error => "error",
             Self::Exec => "exec",
-            Self::Journal => "journal",
+            Self::Log => "log",
             Self::Correction => "correction",
             Self::Parity => "parity",
             Self::Binding => "binding",
@@ -459,6 +459,7 @@ impl Suite {
         Self::load_selected(root, schemas, Some(id))
     }
 
+    /// Loads the selected cases of the suite.
     fn load_selected(root: &Path, schemas: &SchemaSet, only: Option<&str>) -> Result<Self, Error> {
         let version_path = root.join(VERSION_FILE);
         let version = fs::read_to_string(&version_path)
@@ -537,6 +538,7 @@ impl Suite {
     }
 }
 
+/// Reports whether the text is a semantic version.
 fn is_semver(version: &str) -> bool {
     let parts: Vec<&str> = version.split('.').collect();
     parts.len() == 3
@@ -566,6 +568,7 @@ pub fn matches_filter(filter: &str, id: &str) -> bool {
     remaining.ends_with(last)
 }
 
+/// Collects the files of the directory.
 fn collect_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), Error> {
     for entry in fs::read_dir(dir).map_err(|e| Error::io(dir, e))? {
         let entry = entry.map_err(|e| Error::io(dir, e))?;
@@ -631,6 +634,7 @@ struct RawStep {
 }
 
 impl RawStep {
+    /// Reports whether the selection is empty.
     fn is_empty(&self) -> bool {
         self.method.is_none()
             && self.program.is_none()
@@ -673,6 +677,7 @@ struct Loader<'a> {
 }
 
 impl Loader<'_> {
+    /// Loads the file into the suite.
     fn load_file(&mut self, path: &Path, content: &[u8]) -> Result<(), Error> {
         let text = std::str::from_utf8(content).map_err(|e| Error::format(path, e.to_string()))?;
         if self.only.is_some_and(|id| !may_define(text, id)) {
@@ -699,11 +704,13 @@ impl Loader<'_> {
         Ok(())
     }
 
+    /// Reports whether the document is selected.
     fn selects(&self, document: &Value) -> bool {
         self.only
             .is_none_or(|id| document.get("id").and_then(Value::as_str) == Some(id))
     }
 
+    /// Validates the document against its schema.
     fn validate(&self, path: &Path, document: &Value) -> Result<(), Error> {
         self.schemas
             .validate(CASE_SCHEMA, document)
@@ -746,14 +753,17 @@ fn data(source: &Path, dir: &Path, value: &Value) -> Result<Value, Error> {
     }
 }
 
+/// Returns the source path of the case.
 fn source_path(path: &Path) -> PathBuf {
     path.to_path_buf()
 }
 
+/// Reads the file as text.
 fn read_text(path: &Path) -> Result<String, Error> {
     fs::read_to_string(path).map_err(|e| Error::io(path, e))
 }
 
+/// Reads the file as text when it exists.
 fn optional_text(path: &Path) -> Result<Option<String>, Error> {
     if path.is_file() {
         read_text(path).map(Some)
@@ -762,6 +772,7 @@ fn optional_text(path: &Path) -> Result<Option<String>, Error> {
     }
 }
 
+/// Reads the file as a JSON document when it exists.
 fn optional_json(path: &Path) -> Result<Option<Value>, Error> {
     if path.is_file() {
         read_document(path).map(Some)
@@ -770,10 +781,12 @@ fn optional_json(path: &Path) -> Result<Option<Value>, Error> {
     }
 }
 
+/// Creates a snapshot from the value.
 fn snapshot(source: &Path, value: &Value) -> Result<Snapshot, Error> {
     Snapshot::from_json(value).map_err(|e| Error::format(source, e.to_string()))
 }
 
+/// Builds the case from the document.
 fn build_case(source: &Path, dir: &Path, document: Value, directory: bool) -> Result<Case, Error> {
     let raw: RawCase =
         serde_json::from_value(document).map_err(|e| Error::format(source, e.to_string()))?;
@@ -874,6 +887,11 @@ fn with_expectation(source: &Path, id: &str, steps: Vec<Step>) -> Result<Plan, E
     Ok(Plan::Steps(steps))
 }
 
+/// Builds the plan of a case from its `step` list, from its inline step or, for a case that is a directory, from the golden files or the step files of its kind.
+///
+/// # Errors
+///
+/// Returns an error when a step cannot be built, when the case has no calls or when its last step states no expectation.
 fn build_plan(
     source: &Path,
     dir: &Path,
@@ -905,7 +923,7 @@ fn build_plan(
     match kind {
         Kind::Golden => golden(dir).map(|g| Plan::Golden(Box::new(g))),
         Kind::Bind => bind_step(source, dir, variant).map(|s| Plan::Steps(vec![s])),
-        Kind::Error | Kind::Exec | Kind::Journal => {
+        Kind::Error | Kind::Exec | Kind::Log => {
             run_step(source, dir, variant).map(|s| Plan::Steps(vec![s]))
         }
         Kind::Correction | Kind::Parity | Kind::Binding => Err(Error::format(
@@ -918,6 +936,7 @@ fn build_plan(
     }
 }
 
+/// Builds the step from its raw form.
 fn build_step(source: &Path, dir: &Path, raw: &RawStep, case_variant: &str) -> Result<Step, Error> {
     let method_name = raw.method.clone().unwrap_or_else(|| method::RUN.to_owned());
     let variant = raw.variant.as_deref().unwrap_or(case_variant);
@@ -999,6 +1018,7 @@ fn build_step(source: &Path, dir: &Path, raw: &RawStep, case_variant: &str) -> R
     })
 }
 
+/// Loads the golden texts of the directory.
 fn golden(dir: &Path) -> Result<Golden, Error> {
     let mut texts = Vec::new();
     for variant in protocol::VARIANTS {
@@ -1022,6 +1042,7 @@ fn golden(dir: &Path) -> Result<Golden, Error> {
     })
 }
 
+/// Builds the step that binds a program.
 fn bind_step(source: &Path, dir: &Path, variant: &str) -> Result<Step, Error> {
     let program = read_text(&dir.join(file::PROGRAM))?;
     let mut expectations = Vec::new();
@@ -1059,6 +1080,7 @@ fn bind_step(source: &Path, dir: &Path, variant: &str) -> Result<Step, Error> {
     })
 }
 
+/// Builds the step that runs a program.
 fn run_step(source: &Path, dir: &Path, variant: &str) -> Result<Step, Error> {
     let params = match optional_json(&dir.join(file::REQUEST))? {
         Some(request) => request,
@@ -1107,22 +1129,26 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Writes the file into the directory for the tests.
     fn write(dir: &Path, name: &str, content: &str) {
         let path = dir.join(name);
         fs::create_dir_all(path.parent().unwrap()).unwrap();
         fs::write(path, content).unwrap();
     }
 
+    /// Loads the suite from the root for the tests.
     fn load(root: &Path) -> Result<Suite, Error> {
         Suite::load(root, &SchemaSet::new().unwrap())
     }
 
+    /// Creates the root of a suite for the tests.
     fn suite_root() -> tempfile::TempDir {
         let root = tempfile::tempdir().unwrap();
         write(root.path(), "VERSION", "1.2.3\n");
         root
     }
 
+    /// Covers the case: kinds classes and conditions have names.
     #[test]
     fn kinds_classes_and_conditions_have_names() {
         for kind in Kind::ALL {
@@ -1138,6 +1164,7 @@ mod tests {
         assert_eq!(Class::Mandatory.name(), "mandatory");
     }
 
+    /// Covers the case: conditions hold by system and features.
     #[test]
     fn conditions_hold_by_system_and_features() {
         let features: BTreeSet<String> = ["events".to_owned()].into();
@@ -1175,6 +1202,7 @@ mod tests {
         assert_eq!(Condition::parse("feature:x").unwrap().name(), "feature:x");
     }
 
+    /// Covers the case: fixture conditions hold when the runner provides the fixture.
     #[test]
     fn fixture_conditions_hold_when_the_runner_provides_the_fixture() {
         let http = Condition::parse("fixture:http").unwrap();
@@ -1188,6 +1216,7 @@ mod tests {
         assert!(volume.holds(&none, &Fixture::ALL));
     }
 
+    /// Creates a suite with steps for the tests.
     fn steps_suite() -> (tempfile::TempDir, Suite) {
         let root = suite_root();
         let r = root.path();
@@ -1358,6 +1387,7 @@ absent = ["/report/irreversible"]
         (root, suite)
     }
 
+    /// Covers the case: suites have a version a digest and sorted cases.
     #[test]
     fn suites_have_a_version_a_digest_and_sorted_cases() {
         let (_root, suite) = convention_suite();
@@ -1370,6 +1400,7 @@ absent = ["/report/irreversible"]
         assert_eq!(suite.select(&[], &[]).len(), 3);
     }
 
+    /// Covers the case: one case is loaded from the files that name it.
     #[test]
     fn one_case_is_loaded_from_the_files_that_name_it() {
         let (root, full) = convention_suite();
@@ -1419,6 +1450,7 @@ expect = {}
         assert!(error.to_string().contains("also defined"), "{error}");
     }
 
+    /// Covers the case: bind cases check without effect.
     #[test]
     fn bind_cases_check_without_effect() {
         let (_root, suite) = convention_suite();
@@ -1439,6 +1471,7 @@ expect = {}
         assert_eq!(suite.cases[0].expected_values().len(), 2);
     }
 
+    /// Covers the case: error and golden cases read their files.
     #[test]
     fn error_and_golden_cases_read_their_files() {
         let (_root, suite) = convention_suite();
@@ -1461,6 +1494,7 @@ expect = {}
         assert_eq!(suite.cases[2].language_major(), "1");
     }
 
+    /// Covers the case: collections and explicit steps are loaded.
     #[test]
     fn collections_and_explicit_steps_are_loaded() {
         let root = suite_root();
@@ -1490,7 +1524,7 @@ volatile = ["/report/x"]
 
 [[case]]
 id = "exec/two"
-kind = "journal"
+kind = "log"
 summary = "s"
 language = "2.0"
 

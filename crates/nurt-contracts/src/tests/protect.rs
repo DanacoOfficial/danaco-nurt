@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (protect).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -176,7 +176,7 @@ fn the_home_directory_and_its_parents_are_protected_but_not_what_is_in_it() {
 }
 
 #[test]
-fn the_journal_is_protected_wherever_it_lies() {
+fn the_log_is_protected_wherever_it_lies() {
     for path in [
         "/data/state/nurt",
         "/data/state",
@@ -186,7 +186,7 @@ fn the_journal_is_protected_wherever_it_lies() {
     ] {
         assert_eq!(
             problem(Some(Os::Linux), None, path),
-            Some("journal"),
+            Some("trash"),
             "{path}"
         );
     }

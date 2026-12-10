@@ -6,7 +6,7 @@
 // Responsibility:   Functions that read facts of the running program: process identifiers, host name, elapsed time and environment variables.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Functions that read facts of the running program: process identifiers,
@@ -58,6 +58,7 @@ fn fact(
     read(facts_of(function, ctx)?)
 }
 
+/// Returns the facts of the process, or an unsupported error when the environment has none.
 fn facts_of<'c>(function: &str, ctx: &'c CallCtx<'_>) -> Result<&'c dyn RunFacts> {
     ctx.env.facts().ok_or_else(|| {
         Error::new(

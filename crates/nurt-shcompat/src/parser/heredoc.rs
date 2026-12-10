@@ -6,7 +6,7 @@
 // Responsibility:   Reading of here-document bodies.
 // Dependencies:     ast, parser
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of here-document bodies.
@@ -89,6 +89,7 @@ mod tests {
     use crate::dialect::Dialect;
     use crate::parser::parse;
 
+    /// Covers the case: reads quoted and unquoted bodies.
     #[test]
     fn reads_quoted_and_unquoted_bodies() {
         let program = parse("cat <<'EOF'\n$x\nEOF\ncat <<EOF\n$x\nEOF\n", Dialect::Sh).unwrap();
@@ -107,6 +108,7 @@ mod tests {
         assert!(matches!(body(1).parts[0], WordPart::Param(_)));
     }
 
+    /// Covers the case: strips leading tabs with dash.
     #[test]
     fn strips_leading_tabs_with_dash() {
         let program = parse("cat <<-EOF\n\tone\n\tEOF\n", Dialect::Sh).unwrap();

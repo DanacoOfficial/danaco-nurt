@@ -6,7 +6,7 @@
 // Responsibility:   Holds the Response class, apart from the conversion, so that errors.ts imports it without a cycle.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { Report, ReportError, ResponseEnvelope } from "./types.js";
@@ -16,6 +16,7 @@ export class Response {
   /** Response envelope `nurt-response/1` as received. */
   readonly raw: ResponseEnvelope;
 
+  // Creates the model of the response from the raw envelope.
   constructor(raw: ResponseEnvelope) {
     this.raw = raw;
   }

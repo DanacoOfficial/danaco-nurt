@@ -6,7 +6,7 @@
 // Responsibility:   Index of program cards merged from all providers, with its cache.
 // Dependencies:     nurt_contracts, rayon, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Index of program cards merged from all providers, with its cache.
@@ -231,6 +231,7 @@ pub struct ProgramIndex {
 }
 
 impl fmt::Debug for ProgramIndex {
+    /// Writes the debug description of the index.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ProgramIndex")
             .field("cards", &self.cards.len())
@@ -251,6 +252,7 @@ pub struct IndexOptions {
 }
 
 impl Default for IndexOptions {
+    /// Creates the default options of the index.
     fn default() -> Self {
         Self {
             cache_dir: None,
@@ -377,6 +379,7 @@ pub fn cache_path(dir: &Path, id: &SourceId) -> PathBuf {
     dir.join(format!("{name}.{CACHE_SUFFIX}"))
 }
 
+/// Reads the cached data of the source when the fingerprint matches.
 fn read_cache(file: &Path, fingerprint: &Fingerprint) -> Option<SourceData> {
     let bytes = std::fs::read(file).ok()?;
     let cache: CacheFile = ciborium::from_reader(bytes.as_slice()).ok()?;
@@ -421,6 +424,7 @@ fn temporary_path(file: &Path) -> PathBuf {
     ))
 }
 
+/// Writes the file with owner-only access.
 #[cfg(unix)]
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
@@ -435,6 +439,7 @@ fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     file.write_all(bytes)
 }
 
+/// Writes the file.
 #[cfg(not(unix))]
 fn write_private(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::write(path, bytes)
@@ -636,6 +641,7 @@ struct Builder<'a> {
 }
 
 impl<'a> Builder<'a> {
+    /// Creates the builder of the index for the environment.
     fn new(env: &'a HostEnv) -> Self {
         let categories = Taxonomy::builtin()
             .categories()
@@ -668,6 +674,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Adds the data of the source to the index.
     fn add(&mut self, source: &dyn ProgramSource, data: &SourceData, rank: usize) {
         let id = source.id().clone();
         self.warnings.extend(data.warnings.iter().cloned());
@@ -699,6 +706,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Adds the categories of the source.
     fn add_categories(&mut self, id: &SourceId, categories: &[RawCategory]) {
         for raw in categories {
             let target = raw.same_as.clone().unwrap_or_else(|| raw.id.clone());
@@ -747,6 +755,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Adds the program of the source.
     fn add_program(&mut self, kind: SourceKind, id: &SourceId, raw: &RawProgram, rank: usize) {
         if let Some(guide) = &raw.guide {
             self.linked_guides.insert(guide.name.clone());
@@ -796,10 +805,12 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Reports whether the program is found in the search path.
     fn in_path(&self, raw: &RawProgram) -> bool {
         self.find(&raw.name).is_some()
     }
 
+    /// Finds the card of the name.
     fn find(&self, name: &str) -> Option<usize> {
         let key = self.env.name_key(name);
         self.by_key
@@ -808,6 +819,7 @@ impl<'a> Builder<'a> {
             .or_else(|| self.aliases.get(&key).map(|(index, _)| *index))
     }
 
+    /// Creates a card of the kind and returns its position.
     fn new_card(&mut self, name: &str, kind: EntryKind, rank: usize) -> usize {
         let index = self.cards.len();
         self.cards.push(Card {
@@ -820,6 +832,7 @@ impl<'a> Builder<'a> {
         index
     }
 
+    /// Creates the card of an application and returns its position.
     fn new_app_card(&mut self, raw: &RawProgram, rank: usize) -> usize {
         let display = raw
             .app_name
@@ -837,6 +850,7 @@ impl<'a> Builder<'a> {
         index
     }
 
+    /// Finishes the index from the collected cards and the sources.
     fn finish(mut self, sources: Vec<Arc<dyn ProgramSource>>) -> ProgramIndex {
         self.resolve_aliases();
         self.attach_packages();
@@ -864,6 +878,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Resolves the aliases that were waiting for their programs.
     fn resolve_aliases(&mut self) {
         for pending in std::mem::take(&mut self.pending_aliases) {
             let name = pending.raw.name.clone();
@@ -890,6 +905,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Attaches the packages to the executables they own.
     fn attach_packages(&mut self) {
         let mut executables: HashMap<PackageRef, usize> = HashMap::new();
         for reference in self.files.values() {
@@ -911,6 +927,7 @@ impl<'a> Builder<'a> {
         }
     }
 
+    /// Returns the package of the card.
     fn package_of(&self, index: usize) -> Option<PackageRef> {
         let card = self.cards.get(index)?;
         if let Some(package) = &card.package {
@@ -940,6 +957,7 @@ impl<'a> Builder<'a> {
     }
 }
 
+/// Applies the data of the package to the card.
 fn apply_package(card: &mut Card, reference: &PackageRef, package: &RawPackage, summary: bool) {
     card.package.get_or_insert_with(|| reference.clone());
     if !card.sources.contains(&reference.manager) {
@@ -980,6 +998,7 @@ fn apply_package(card: &mut Card, reference: &PackageRef, package: &RawPackage, 
     );
 }
 
+/// Merges the data of the source into the card.
 fn merge(
     card: &mut Card,
     kind: SourceKind,
@@ -1024,6 +1043,7 @@ fn merge(
     }
 }
 
+/// Merges the location of the program into the card.
 fn merge_location(card: &mut Card, kind: SourceKind, raw: &RawProgram) {
     match kind {
         SourceKind::Catalog => {
@@ -1048,6 +1068,7 @@ fn merge_location(card: &mut Card, kind: SourceKind, raw: &RawProgram) {
     }
 }
 
+/// Merges the texts of the program into the card.
 fn merge_texts(card: &mut Card, kind: SourceKind, raw: &RawProgram) {
     let Some(summary) = raw.summary.clone().filter(|text| !text.is_empty()) else {
         return;
@@ -1061,6 +1082,7 @@ fn merge_texts(card: &mut Card, kind: SourceKind, raw: &RawProgram) {
     card.summaries.push((rank, summary));
 }
 
+/// Merges the data of the catalog into the card.
 fn merge_catalog(card: &mut Card, id: &SourceId, raw: &RawProgram) {
     if card.version.is_none() && raw.version.is_some() {
         card.version.clone_from(&raw.version);
@@ -1093,6 +1115,7 @@ fn merge_catalog(card: &mut Card, id: &SourceId, raw: &RawProgram) {
     }
 }
 
+/// Finalizes the card with the taxonomy and the titles.
 fn finalize(card: &mut Card, taxonomy: &Taxonomy, titles: &HashMap<String, String>) {
     card.summaries.sort_by_key(|(rank, _)| *rank);
     card.summary = card
@@ -1163,12 +1186,14 @@ pub fn fold_all(text: &LocalizedText) -> String {
     text.variants().map(fold).collect::<Vec<_>>().join("\n")
 }
 
+/// Fills the target from the value when the target is empty.
 fn fill<T: Clone>(target: &mut Option<T>, value: &Option<T>) {
     if target.is_none() {
         target.clone_from(value);
     }
 }
 
+/// Appends the values that the target does not hold yet.
 fn extend_unique(target: &mut Vec<String>, values: &[String]) {
     for value in values {
         if !target.contains(value) {
@@ -1185,6 +1210,7 @@ pub struct IndexCache {
 }
 
 impl fmt::Debug for IndexCache {
+    /// Writes the debug description of the cache.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("IndexCache").finish_non_exhaustive()
     }
@@ -1236,6 +1262,7 @@ impl IndexCache {
     }
 }
 
+/// Returns the key of the state of the sources and the options.
 fn state_key(registry: &SourceRegistry, env: &HostEnv, options: &IndexOptions) -> String {
     let mut key = format!("{env:?}|{options:?}");
     for source in registry.sources() {
@@ -1255,6 +1282,7 @@ fn state_key(registry: &SourceRegistry, env: &HostEnv, options: &IndexOptions) -
 mod tests {
     use super::*;
 
+    /// Covers the case: temporary cache files are unique per writer.
     #[test]
     fn temporary_cache_files_are_unique_per_writer() {
         let file = Path::new("/c/dpkg.cbor");
@@ -1270,6 +1298,7 @@ mod tests {
         );
     }
 
+    /// Creates a category with the identifier and the order for the tests.
     fn category(id: &str, order: Option<i64>) -> RawCategory {
         RawCategory {
             id: id.to_owned(),
@@ -1279,6 +1308,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: cache directory follows the conventions of each system.
     #[test]
     fn cache_directory_follows_the_conventions_of_each_system() {
         let linux = HostEnv::new(Os::Linux).with_home("/home/user");
@@ -1302,6 +1332,7 @@ mod tests {
         assert_eq!(default_cache_dir(&HostEnv::new(Os::Linux)), None);
     }
 
+    /// Covers the case: negative category order sorts first not last.
     #[test]
     fn negative_category_order_sorts_first_not_last() {
         let env = HostEnv::new(Os::Linux);

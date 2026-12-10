@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of `report-status` and `report-status-v2` responses.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of `report-status` and `report-status-v2` responses.
@@ -99,6 +99,7 @@ impl RejectReason {
     /// assert_eq!(RejectReason::classify("pre-receive hook declined"), RejectReason::HookDeclined);
     /// assert_eq!(RejectReason::classify("non-fast-forward").code(), "non_fast_forward");
     /// ```
+    /// The example shows the use of `classify`.
     #[must_use]
     pub fn classify(text: &str) -> Self {
         const RULES: &[(&str, RejectReason)] = &[
@@ -178,6 +179,7 @@ pub fn parse_lines<'a>(lines: impl IntoIterator<Item = &'a [u8]>) -> Result<Push
     Ok(report)
 }
 
+/// Parses the line of the push report.
 fn parse_line(line: &[u8], report: &mut PushReport) -> Result<()> {
     if let Some(name) = line.strip_prefix(b"ok ") {
         report.refs.push(new_report(name, RefStatus::Ok));
@@ -198,6 +200,7 @@ fn parse_line(line: &[u8], report: &mut PushReport) -> Result<()> {
     Err(malformed(line))
 }
 
+/// Builds the report of the reference with the status.
 fn new_report(name: &[u8], status: RefStatus) -> RefReport {
     RefReport {
         name: name.into(),
@@ -209,6 +212,7 @@ fn new_report(name: &[u8], status: RefStatus) -> RefReport {
     }
 }
 
+/// Applies the option of the report line to the report.
 fn apply_option(report: &mut RefReport, option: &[u8]) -> Option<()> {
     if option == b"forced-update" {
         report.forced = true;
@@ -224,6 +228,7 @@ fn apply_option(report: &mut RefReport, option: &[u8]) -> Option<()> {
     Some(())
 }
 
+/// Builds the error for the malformed report line.
 fn malformed(line: &[u8]) -> nurt_contracts::error::Error {
     protocol_error(
         "malformed_report",
@@ -239,6 +244,7 @@ mod tests {
     use super::*;
     use nurt_contracts::error::ErrorCode;
 
+    /// Encodes the lines as packet lines.
     fn encode(lines: &[&str]) -> Vec<u8> {
         let mut out = Vec::new();
         for line in lines {
@@ -248,6 +254,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: parses v1 report.
     #[test]
     fn parses_v1_report() {
         let report = parse_report(&encode(&[
@@ -269,6 +276,7 @@ mod tests {
         assert!(report.get(b"refs/heads/none").is_none());
     }
 
+    /// Covers the case: parses v2 options.
     #[test]
     fn parses_v2_options() {
         let old = "1111111111111111111111111111111111111111";
@@ -293,6 +301,7 @@ mod tests {
         assert!(first.forced);
     }
 
+    /// Covers the case: reports unpack errors and rejects malformed reports.
     #[test]
     fn reports_unpack_errors_and_rejects_malformed_reports() {
         let report = parse_report(&encode(&[
@@ -316,6 +325,7 @@ mod tests {
         assert!(parse_report(b"00").is_err());
     }
 
+    /// Covers the case: classifies reasons of git.
     #[test]
     fn classifies_reasons_of_git() {
         let cases = [

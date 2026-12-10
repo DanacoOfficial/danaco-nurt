@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/rename.md`, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/rename.md`, run on the virtual file system.
@@ -20,14 +20,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Regex, Value};
 use nurt_files::common::etag::etag_text;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::{VolumeConfig, test_path};
 
 fn stage(command: &str) -> Arc<dyn StageImpl> {
@@ -80,7 +80,7 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
     });
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -95,18 +95,18 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
 }
 
 /// Every declared target was changed through the transaction.
-fn assert_journaled(test: &TestContext) {
-    let calls = test.journal().calls();
+fn assert_logged(test: &TestContext) {
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count();
     assert!(declared > 0);
     assert_eq!(applied, declared);
@@ -114,13 +114,13 @@ fn assert_journaled(test: &TestContext) {
 
 /// Nothing was declared or changed.
 fn assert_untouched(test: &TestContext) {
-    let changed = test.journal().calls().iter().any(|call| {
+    let changed = test.log().calls().iter().any(|call| {
         matches!(
             call,
-            JournalCall::Preserve { .. } | JournalCall::Apply { ok: true, .. }
+            LogCall::Preserve { .. } | LogCall::Apply { ok: true, .. }
         )
     });
-    assert!(!changed, "the journal recorded a change");
+    assert!(!changed, "the log recorded a change");
 }
 
 fn counter(effect: &Effect, name: &str) -> Option<u64> {
@@ -155,7 +155,7 @@ fn example_1_renames_an_entry_to_a_new_name() {
         Some(draft.to_language_string())
     );
     assert_eq!(counter(&effect, "renamed"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `list "/home/user/photos" glob: "*.jpeg" |> rename ".jpeg" ".jpg"`
@@ -174,7 +174,7 @@ fn example_2_replaces_an_extension_in_every_input_name() {
     );
     assert_eq!(effect.targets, Some(2));
     assert_eq!(counter(&effect, "renamed"), Some(2));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `list "/home/user/logs" |> rename /(\d{4})-(\d{2})-(\d{2})/ "$3.$2.$1"`
@@ -194,7 +194,7 @@ fn example_3_rewrites_dates_with_a_regex_template() {
     );
     assert_eq!(counter(&effect, "renamed"), Some(1));
     assert_eq!(counter(&effect, "unchanged"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `rename path: "/Volumes/data/readme.md" to: "README.md"`
@@ -214,7 +214,7 @@ fn example_4_changes_only_the_letter_case_on_a_case_insensitive_volume() {
         .with("to", text("README.md"), false);
     execute(&test, &args, None).unwrap();
     assert_eq!(names(&test, "/Volumes/data"), ["README.md"]);
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]

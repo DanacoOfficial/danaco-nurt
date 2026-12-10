@@ -6,7 +6,7 @@
 // Responsibility:   Numeric limits and fixed messages of the cmd interpreter.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Numeric limits and fixed messages of the cmd interpreter.
@@ -44,6 +44,7 @@ pub const OUT_OF_MEMORY: &str = "Out of memory";
 /// assert_eq!(nurt_cmd::limits::utf16_length("abc"), 3);
 /// assert_eq!(nurt_cmd::limits::utf16_length("\u{1F600}"), 2);
 /// ```
+/// The example shows the use of `utf16_length`.
 #[must_use]
 pub fn utf16_length(text: &str) -> usize {
     text.encode_utf16().count()

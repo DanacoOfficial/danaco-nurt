@@ -6,7 +6,7 @@
 // Responsibility:   Built-in taxonomy of program categories, mappings of system classifications and the table of synonyms.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Built-in taxonomy of program categories, mappings of system
@@ -150,11 +150,13 @@ impl Taxonomy {
         Self::loaded().as_ref().map_err(String::as_str)
     }
 
+    /// Returns the built-in taxonomy, loading it on first use.
     fn loaded() -> &'static Result<Taxonomy, String> {
         static TAXONOMY: OnceLock<Result<Taxonomy, String>> = OnceLock::new();
         TAXONOMY.get_or_init(|| Self::parse(TAXONOMY_DATA, MAPS_DATA))
     }
 
+    /// Parses the taxonomy and the maps.
     fn parse(taxonomy: &str, maps: &str) -> Result<Self, String> {
         let taxonomy: TaxonomyFile =
             toml::from_str(taxonomy).map_err(|error| format!("taxonomy.toml: {error}"))?;
@@ -293,6 +295,7 @@ impl Taxonomy {
         found(OTHER, CategorySource::Inferred)
     }
 
+    /// Returns the category that the desktop hints select.
     fn desktop_category<'a>(&'a self, hints: &'a [CategoryHint]) -> Option<&'a str> {
         let desktop = hints.iter().filter(|hint| {
             matches!(
@@ -318,6 +321,7 @@ impl Taxonomy {
         main
     }
 
+    /// Returns the category and the subcategory that the package hints select.
     fn package_category<'a>(
         &'a self,
         hints: &'a [CategoryHint],
@@ -413,11 +417,13 @@ impl Synonyms {
         Self::loaded().as_ref().map_err(String::as_str)
     }
 
+    /// Returns the built-in synonyms, loading them on first use.
     fn loaded() -> &'static Result<Synonyms, String> {
         static SYNONYMS: OnceLock<Result<Synonyms, String>> = OnceLock::new();
         SYNONYMS.get_or_init(|| Self::parse(SYNONYMS_DATA))
     }
 
+    /// Parses the synonyms file.
     fn parse(data: &str) -> Result<Self, String> {
         let file: SynonymsFile =
             toml::from_str(data).map_err(|error| format!("synonyms.toml: {error}"))?;
@@ -478,10 +484,12 @@ impl Synonyms {
 mod tests {
     use super::*;
 
+    /// Creates a category hint for the tests.
     fn hint(scheme: CategoryScheme, value: &str) -> CategoryHint {
         CategoryHint::new(scheme, value)
     }
 
+    /// Covers the case: builtin data parses.
     #[test]
     fn builtin_data_parses() {
         let taxonomy = Taxonomy::builtin();
@@ -494,6 +502,7 @@ mod tests {
         assert!(Synonyms::builtin().len() > 100);
     }
 
+    /// Covers the case: embedded data files parse without error.
     #[test]
     fn embedded_data_files_parse_without_error() {
         if let Err(error) = Taxonomy::try_builtin() {
@@ -504,6 +513,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: damaged data is reported with the name of the file.
     #[test]
     fn damaged_data_is_reported_with_the_name_of_the_file() {
         let error = Taxonomy::parse("[[category]\nid = 1", MAPS_DATA).unwrap_err();
@@ -515,6 +525,7 @@ mod tests {
         assert!(Synonyms::parse("").unwrap().is_empty());
     }
 
+    /// Covers the case: every mapping targets a taxonomy id.
     #[test]
     fn every_mapping_targets_a_taxonomy_id() {
         let taxonomy = Taxonomy::builtin();
@@ -531,6 +542,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: mapping table cases.
     #[test]
     fn mapping_table_cases() {
         let taxonomy = Taxonomy::builtin();
@@ -569,6 +581,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classify prefers specific desktop category.
     #[test]
     fn classify_prefers_specific_desktop_category() {
         let taxonomy = Taxonomy::builtin();
@@ -584,6 +597,7 @@ mod tests {
         assert_eq!(taxonomy.classify("x", &main_only).id, "code");
     }
 
+    /// Covers the case: classify weak section yields to keywords.
     #[test]
     fn classify_weak_section_yields_to_keywords() {
         let taxonomy = Taxonomy::builtin();
@@ -604,6 +618,7 @@ mod tests {
         assert_eq!(strong.id, "code");
     }
 
+    /// Covers the case: classify catalog man and fallback.
     #[test]
     fn classify_catalog_man_and_fallback() {
         let taxonomy = Taxonomy::builtin();
@@ -632,6 +647,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: synonyms link polish and english.
     #[test]
     fn synonyms_link_polish_and_english() {
         let synonyms = Synonyms::builtin();

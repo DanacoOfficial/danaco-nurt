@@ -6,7 +6,7 @@
 // Responsibility:   Repository state read before planning.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository state read before planning.
@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 
 use super::error::{locked, repo_error};
 use super::guard::DirGuards;

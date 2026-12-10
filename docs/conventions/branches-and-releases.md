@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents the branches, the order of a release and the state of main. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-07 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Branches and releases
@@ -96,8 +96,9 @@ are allowed on it without checks, for as long as its pull request into
    pull request passes the checks of
    [CONTRIBUTING.md](../../CONTRIBUTING.md#checks-before-a-pull-request) and
    the local verification of `danaco-git-test`
-   (`danaco-git-test --level pre-push`), which the git hooks in
-   `.githooks` also run on the commit and on the push.
+   (`danaco-git-test --level pre-push`), run once for the pull request; the
+   hook `pre-commit` in `.githooks` runs the static checks of the changed
+   files on the commit, and the hook `pre-push` runs only gitleaks.
 3. When the work is complete, the release commit is merged into
    `release-X.Y.Z` by a pull request: the version in `Cargo.toml` and the other version fields,
    the file headers of the changed files, and the section `[X.Y.Z]` of
@@ -134,14 +135,15 @@ The checks have two levels.
 
 The local verification is done by the Danaco program `danaco-git-test`
 (engine `danaco_git_test`), which checks pull requests, commits, branches and
-merges on the machine of the contributor. The git hooks `pre-commit` and
-`pre-push` in `.githooks` start it (`core.hooksPath=.githooks`), the script
+merges on the machine of the contributor. The git hook `pre-commit` in
+`.githooks` starts it for the staged files (`core.hooksPath=.githooks`), the
+hook `pre-push` runs only gitleaks and refuses a push to `main`, the script
 `tools/verify/verify.py` is its entry point, the configuration is
 `.github/verify.json` (mode `report`) and the accepted exceptions are in
 `.github/verify-exceptions.tsv`. The agent runs it by hand with
 `danaco-git-test --level pre-push` (or with the MCP tool GitTest),
 and after the level `full` or `release` it posts the commit status
-`danaco/verification` (`--post-status`). On GitHub remain the workflow
+`danaco/git-test` (`--post-status`). On GitHub remain the workflow
 `branch-policy.yml`, the workflows that publish packages
 (`release: published`) and the full run below.
 
@@ -182,17 +184,19 @@ there as well.
 
 The rule: **a release is merged into `main` only after the full check has
 passed on the head of `release-X.Y.Z`.** The full check is the script
-`tools/release/full-check.sh`, run on a clean tree of that head:
+`tools/release/full-check.sh`, run on a clean tree of that head. It calls the
+program `danaco-git-test` with the scope `release`, and the program runs the
+steps that belong to Nurt with `tests/run-all.sh`:
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-X.Y.Z
+tools/release/full-check.sh
 ```
 
-It runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
+The script `tests/run-all.sh` runs the steps `head`, `fmt`, `patterns` (the refresh of the contract,
 golden, corpus, hash and tool definition patterns, which must change nothing),
 `clippy`, `build`, `test`, `doctest`, `differential`, `doc`,
 `docgen-repository`, `deny`, `advisories`, `hygiene-content`, `hygiene-style`,
-`hygiene-headers`, `commits` (`origin/main..HEAD`), `shell-scripts`,
+`hygiene-headers`, `shell-scripts`,
 `actionlint`, `release-tests`, then the checks that the binding workflows run
 (`bindings-python-types`, `bindings-python-test`,
 `bindings-python-mypy`, `bindings-python-ruff`, `bindings-node`, `bindings-go`,
@@ -206,8 +210,8 @@ not installed, and the summary names the tool; the person who merges accepts
 every `SKIP` or installs the tool and runs the step again.
 
 A new workflow of the full run of a release, a new generated file with a `--check`
-option and a new bindings workflow are added to the script in the same pull
-request; `packaging/tests/test_full_check.py` fails otherwise.
+option and a new bindings workflow are added to tests/run-all.sh in the same pull
+request; `packaging/tests/test_run_all.py` fails otherwise.
 
 ## Fix of a published release
 

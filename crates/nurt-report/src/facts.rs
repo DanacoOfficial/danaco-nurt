@@ -6,7 +6,7 @@
 // Responsibility:   Statements about a report that the text, Markdown and compact renderers have in common.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements about a report that the text, Markdown and compact renderers
@@ -188,6 +188,7 @@ pub(crate) fn targets_parts(targets: &Targets, summary: Option<&Summary>) -> Vec
     parts
 }
 
+/// Returns the parts that describe the summary.
 fn summary_parts(summary: &Summary) -> Vec<String> {
     let mut parts = Vec::new();
     if let Some(replacements) = summary.replacements {
@@ -286,6 +287,7 @@ pub(crate) fn change_cells(change: &Change) -> ChangeCells {
     }
 }
 
+/// Returns the text of the sizes of the change before and after it.
 fn change_sizes(change: &Change) -> String {
     match (change.size_before, change.size_after) {
         (Some(before), Some(after)) => {
@@ -301,6 +303,7 @@ fn change_sizes(change: &Change) -> String {
     }
 }
 
+/// Returns the text of the hashes of the change before and after it.
 fn change_hashes(change: &Change) -> String {
     match (&change.hash_before, &change.hash_after) {
         (Some(before), Some(after)) => {
@@ -467,6 +470,7 @@ pub(crate) fn bulk_sample(bulk: &Bulk, total: u64) -> Option<(usize, usize, Stri
     ))
 }
 
+/// Joins the items and marks the list as cut when needed.
 fn join_cut(mut items: Vec<String>, cut: bool) -> String {
     if cut {
         items.push(ELLIPSIS.to_owned());
@@ -915,6 +919,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: writes typed values in notation.
     #[test]
     fn writes_typed_values_in_notation() {
         assert_eq!(value_text(&Value::Size(Size::from_bytes(1127))), "1.1kib");
@@ -927,12 +932,14 @@ mod tests {
         assert_eq!(value_text(&list), "[1, a]");
     }
 
+    /// Covers the case: shortens hashes to eight digits.
     #[test]
     fn shortens_hashes_to_eight_digits() {
         assert_eq!(short_hash("sha256:1a2b3c4d5e6f"), "1a2b3c4d");
         assert_eq!(short_hash("ab12"), "ab12");
     }
 
+    /// Covers the case: describes a replacement change.
     #[test]
     fn describes_a_replacement_change() {
         let mut change = Change::new("/a.go", ChangeAction::Modify);
@@ -947,6 +954,7 @@ mod tests {
         assert_eq!(cells.hashes, "1a2b3c4d \u{2192} 9f8e7d6c");
     }
 
+    /// Covers the case: describes creation and deletion sizes.
     #[test]
     fn describes_creation_and_deletion_sizes() {
         let mut created = Change::new("/a", ChangeAction::Create);
@@ -959,6 +967,7 @@ mod tests {
         assert_eq!(cells.sizes, "12b");
     }
 
+    /// Covers the case: a state with one side names the other side absent.
     #[test]
     fn a_state_with_one_side_names_the_other_side_absent() {
         let mut created = Change::new("clock:time", ChangeAction::State);
@@ -975,6 +984,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a help topic written as a call is shown once.
     #[test]
     fn a_help_topic_written_as_a_call_is_shown_once() {
         let error = Error::new(ErrorCode::Unsupported, "no").with_help("help directory.find");
@@ -987,6 +997,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: writes error head with stage and place.
     #[test]
     fn writes_error_head_with_stage_and_place() {
         let error = Error::new(ErrorCode::Assert, "assert failed")
@@ -997,6 +1008,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: lists error facts in display order.
     #[test]
     fn lists_error_facts_in_display_order() {
         let error = Error::new(ErrorCode::Assert, "m")
@@ -1015,6 +1027,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the signature of a call error follows the help topic.
     #[test]
     fn the_signature_of_a_call_error_follows_the_help_topic() {
         let error = Error::new(ErrorCode::UnknownParam, "m")

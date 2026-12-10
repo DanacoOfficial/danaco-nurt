@@ -6,7 +6,7 @@
 // Responsibility:   The stages of the Hyper-V commands: the static check, the preview and the execution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages of the Hyper-V commands: the static check, the preview and the
@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
@@ -71,6 +71,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     all
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -84,6 +85,7 @@ fn text_arg(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Returns the text of the required argument.
 fn required(args: &BoundArgs, name: &str) -> Result<String> {
     args.require(name)?;
     text_arg(args, name)?.ok_or_else(|| {
@@ -94,6 +96,7 @@ fn required(args: &BoundArgs, name: &str) -> Result<String> {
     })
 }
 
+/// Returns the number argument, if it is given.
 fn number_arg(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     args.int(name)?
         .map(|value| u64::try_from(value).map_err(|_| invalid(format!("`{name}` is not negative"))))
@@ -124,6 +127,7 @@ fn mebibytes(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     }
 }
 
+/// Returns the duration to wait.
 fn wait_arg(args: &BoundArgs) -> Result<Duration> {
     match args.value("wait") {
         None | Some(Value::Null) => Ok(DEFAULT_WAIT),
@@ -141,6 +145,7 @@ fn wait_arg(args: &BoundArgs) -> Result<Duration> {
     }
 }
 
+/// Builds the list request from the arguments.
 fn list_request(args: &BoundArgs) -> Result<ListRequest> {
     let kind = match text_arg(args, "kind")? {
         Some(word) => ListKind::parse(&word).ok_or_else(|| {
@@ -182,6 +187,7 @@ fn list_request(args: &BoundArgs) -> Result<ListRequest> {
     })
 }
 
+/// Builds the power request from the arguments.
 fn power_request(args: &BoundArgs) -> Result<PowerRequest> {
     let word = required(args, "action")?;
     let action = PowerAction::parse(&word).ok_or_else(|| {
@@ -195,6 +201,7 @@ fn power_request(args: &BoundArgs) -> Result<PowerRequest> {
     })
 }
 
+/// Builds the checkpoint request from the arguments.
 fn checkpoint_request(args: &BoundArgs) -> Result<CheckpointRequest> {
     let action = match text_arg(args, "action")? {
         Some(word) => CheckpointAction::parse(&word).ok_or_else(|| {
@@ -216,6 +223,7 @@ enum Creation {
     Disk(CreateDiskRequest),
 }
 
+/// Builds the creation request from the arguments.
 fn creation(args: &BoundArgs) -> Result<Creation> {
     args.require("kind")?;
     match text_arg(args, "kind")?.as_deref() {
@@ -253,6 +261,7 @@ fn creation(args: &BoundArgs) -> Result<Creation> {
     }
 }
 
+/// Builds the modification request from the arguments.
 fn modify_request(args: &BoundArgs) -> Result<ModifyRequest> {
     let request = ModifyRequest {
         name: required(args, "name")?,
@@ -332,6 +341,7 @@ fn open(_ctx: &ExecCtx) -> Result<Box<dyn Wmi + '_>> {
 pub(crate) struct VmList;
 
 impl StageImpl for VmList {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: LIST.to_owned(),
@@ -340,17 +350,20 @@ impl StageImpl for VmList {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         list_request(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for VmList {
+    /// Runs the command and returns the objects.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -384,12 +397,14 @@ struct Prepared {
     plan: Plan,
 }
 
+/// Builds the entry of the reason of an irreversible effect.
 fn reason_entry(reason: &str) -> IrreversibleEntry {
     let mut entry = IrreversibleEntry::new(Irreversible::ExternalEffect);
     entry.detail = Some(reason.to_owned());
     entry
 }
 
+/// Builds the effect plan of the prepared change.
 fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
     let mut effect = EffectPlan::new();
     if let Some(reason) = &prepared.plan.unchanged {
@@ -438,6 +453,7 @@ fn effect_plan(command: &str, prepared: Prepared) -> EffectPlan {
 }
 
 impl StageImpl for VmChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -446,17 +462,20 @@ impl StageImpl for VmChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         check_command(self.command, args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for VmChange {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -468,6 +487,7 @@ impl EffectStage for VmChange {
         Ok(effect_plan(self.command, Prepared { plan: planned }))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -529,6 +549,7 @@ mod tests {
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Size;
 
+    /// Builds the arguments of the command for the tests.
     fn args(command: &str, values: &[(&str, Value)]) -> BoundArgs {
         values
             .iter()
@@ -537,10 +558,12 @@ mod tests {
             })
     }
 
+    /// Builds a text value for the tests.
     fn word(text: &str) -> Value {
         Value::Text(text.to_owned())
     }
 
+    /// Covers the case: power reads the action the force and the wait.
     #[test]
     fn power_reads_the_action_the_force_and_the_wait() {
         let given = args(
@@ -566,6 +589,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: create reads a machine and a disk.
     #[test]
     fn create_reads_a_machine_and_a_disk() {
         let machine = args(
@@ -606,6 +630,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: memory is a whole number of mebibytes.
     #[test]
     fn memory_is_a_whole_number_of_mebibytes() {
         let odd = args(
@@ -626,6 +651,7 @@ mod tests {
         assert!(modify_request(&zero).is_err());
     }
 
+    /// Covers the case: list defaults to machines and checks the kind.
     #[test]
     fn list_defaults_to_machines_and_checks_the_kind() {
         let request = list_request(&args(LIST, &[])).unwrap();
@@ -634,6 +660,7 @@ mod tests {
         assert!(list_request(&bad).is_err());
     }
 
+    /// Covers the case: the static check of every command reads its arguments.
     #[test]
     fn the_static_check_of_every_command_reads_its_arguments() {
         assert!(check_command(REMOVE, &args(REMOVE, &[])).is_err());

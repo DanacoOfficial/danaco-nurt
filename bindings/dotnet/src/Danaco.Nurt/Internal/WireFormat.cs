@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/dotnet/src/Danaco.Nurt/Internal/WireFormat.cs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 using System;
@@ -105,6 +105,7 @@ internal static class WireFormat
         Trace = options?.Trace,
         Privilege = PrivilegeName(options?.Privilege),
         AsUser = options?.AsUser,
+        Answer = options?.Answer,
     };
 
     private static Dictionary<string, JsonElement>? Parameters(IReadOnlyDictionary<string, JsonElement>? parameters)

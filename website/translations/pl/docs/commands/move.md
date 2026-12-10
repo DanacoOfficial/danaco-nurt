@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents move.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # move
@@ -50,10 +50,14 @@ woluminie nierozróżniającym wielkości liter, przemianowuje sam wpis.
 
 `on_conflict` rozstrzyga, co dzieje się z istniejącym plikiem lub dowiązaniem
 w miejscu docelowym: `overwrite` zastępuje go, `skip` zachowuje go i pozostawia
-źródło na miejscu, `error` kończy się błędem, zanim cokolwiek się zmieni.
+źródło na miejscu, `error` (wartość domyślna, jak w `copy` i `rename`) kończy się
+błędem, zanim cokolwiek się zmieni.
 Istniejący katalog nigdy nie jest zastępowany. Katalog nie może zostać
 przeniesiony do samego siebie, a źródło wewnątrz innego źródła tego samego
 wywołania jest odrzucane.
+
+Kosz przechowuje treść zastępowaną przez `overwrite` przez ograniczony czas;
+czas podaje `help undo`.
 
 Rekord wpisu z `etag` musi nadal mieć ten znacznik encji; zmieniony wpis kończy
 się błędem `E_STALE`, zanim cokolwiek się zmieni. Puste wejście niczego nie
@@ -73,7 +77,7 @@ przenosi i zgłasza `nothing_matched`.
 | `from` | `list<path>` | wymagany | Pliki i katalogi do przeniesienia w postaci źródłowej. |
 | `to` | `path` | jeden z `destination` | Ścieżka docelowa; istniejący katalog przyjmuje wpis. |
 | `into` | `path` | jeden z `destination` | Katalog docelowy, tworzony, gdy brakuje. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Zachowanie, gdy plik docelowy istnieje. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Zachowanie, gdy plik docelowy istnieje. |
 
 ## Wejście i wyjście {#input-and-output}
 

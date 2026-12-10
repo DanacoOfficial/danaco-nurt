@@ -6,7 +6,7 @@
 // Responsibility:   The `serve` subcommand: the protocol server on the standard streams.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `serve` subcommand: the protocol server on the standard streams.
@@ -111,6 +111,7 @@ pub fn parse(args: &[String]) -> Result<Arguments, CliError> {
     })
 }
 
+/// Sets the option once and rejects a repeated value.
 fn set<T>(slot: &mut Option<T>, value: T, option: &str) -> Result<(), CliError> {
     if slot.replace(value).is_some() {
         return Err(CliError::Usage(format!(
@@ -120,6 +121,7 @@ fn set<T>(slot: &mut Option<T>, value: T, option: &str) -> Result<(), CliError> 
     Ok(())
 }
 
+/// Returns the value of the option.
 fn value<'a>(words: &mut std::slice::Iter<'a, String>, option: &str) -> Result<&'a str, CliError> {
     words
         .next()
@@ -164,12 +166,14 @@ pub fn start(
     ))
 }
 
+/// Builds the serve options for the stub in the directory.
 #[cfg(feature = "stub")]
 fn stub_options(directory: &std::path::Path) -> Result<ServeOptions, CliError> {
     ServeOptions::stub(directory)
         .map_err(|error| CliError::Failure(format!("cannot load the recorded cases: {error}")))
 }
 
+/// Reports that serving is not available in this build.
 #[cfg(not(feature = "stub"))]
 fn stub_options(_directory: &std::path::Path) -> Result<ServeOptions, CliError> {
     Err(super::unavailable("serve --stub"))
@@ -196,10 +200,12 @@ pub fn run(args: &[String]) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Splits the text into words.
     fn words(text: &str) -> Vec<String> {
         text.split_whitespace().map(str::to_owned).collect()
     }
 
+    /// Covers the case: serve needs exactly one attachment.
     #[test]
     fn serve_needs_exactly_one_attachment() {
         assert_eq!(
@@ -226,6 +232,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: options choose the framing and the stub directory.
     #[test]
     fn options_choose_the_framing_and_the_stub_directory() {
         let arguments = parse(&words("--stdio --framing content-length --stub /cases")).unwrap();
@@ -245,6 +252,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: attachments name their form of the subcommand.
     #[test]
     fn attachments_name_their_form_of_the_subcommand() {
         assert_eq!(Attachment::Stdio.form(), "serve --stdio");
@@ -254,6 +262,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a socket path with multi byte characters is kept.
     #[test]
     fn a_socket_path_with_multi_byte_characters_is_kept() {
         let args = vec![
@@ -266,6 +275,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: each option needs its value.
     #[test]
     fn each_option_needs_its_value() {
         for bad in ["--stdio --framing", "--stdio --stub", "--socket"] {
@@ -280,6 +290,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the message of an unknown argument names it.
     #[test]
     fn the_message_of_an_unknown_argument_names_it() {
         assert_eq!(
@@ -296,6 +307,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the socket attachment is refused before the engine is opened.
     #[test]
     fn the_socket_attachment_is_refused_before_the_engine_is_opened() {
         assert_eq!(
@@ -304,6 +316,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: in process run validates and fails.
     #[test]
     fn in_process_run_validates_and_fails() {
         assert!(matches!(run(&words("--stdio")), Err(CliError::Failure(_))));

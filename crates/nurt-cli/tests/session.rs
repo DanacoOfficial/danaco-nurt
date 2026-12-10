@@ -6,7 +6,7 @@
 // Responsibility:   Invocations of the command line on an engine with a front end of recorded trees and virtual components.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Invocations of the command line on an engine with a front end of recorded
@@ -193,7 +193,7 @@ fn json_format_prints_a_valid_response_document() {
 }
 
 #[test]
-fn history_shortcut_runs_the_journal_command() {
+fn history_shortcut_runs_the_log_command() {
     let outcome = call(&["history", "limit:", "5"]);
     assert!(outcome.out.contains("E_UNSUPPORTED"));
     assert!(!outcome.out.contains("E_UNKNOWN_COMMAND"));
@@ -773,7 +773,7 @@ fn interrupt_cancels_the_running_program_and_the_session_continues() {
 }
 
 #[test]
-fn undo_and_redo_shortcuts_run_the_journal_commands() {
+fn undo_and_redo_shortcuts_run_the_log_commands() {
     for name in ["undo", "redo"] {
         let outcome = call(&[name]);
         assert!(

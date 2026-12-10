@@ -6,7 +6,7 @@
 // Responsibility:   The note `deprecated_shell` is given once for a session, in one short line.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -33,7 +33,7 @@ fn engine(dir: &Path) -> Engine {
         .with_fs(nurt_fs::system_fs())
         .with_sources(ConfigSources::isolated().with_embedded(space))
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()

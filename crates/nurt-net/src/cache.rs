@@ -6,13 +6,13 @@
 // Responsibility:   HTTP response cache.
 // Dependencies:     serde, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTTP response cache.
 //!
 //! The cache lives in the state directory of the engine, outside the
-//! journal of operations. An entry holds the decompressed body of a `200`
+//! log of operations. An entry holds the decompressed body of a `200`
 //! response to `GET`, limited to the size requested when it was stored, and
 //! the headers needed to revalidate it. The key covers the method, the
 //! normalized address and the client identity (`User-Agent` and the
@@ -127,6 +127,7 @@ impl CacheStore {
     /// assert_eq!(a.len(), 64);
     /// assert_ne!(a, CacheStore::key("get", "https://a.test/", "other"));
     /// ```
+    /// The example shows the use of `key`.
     #[must_use]
     pub fn key(method: &str, url: &str, identity: &str) -> String {
         let mut hasher = Sha256::new();
@@ -138,6 +139,7 @@ impl CacheStore {
         hex::encode(hasher.finalize())
     }
 
+    /// Returns the path of the cache file of the key with the suffix.
     fn path(&self, key: &str, suffix: &str) -> PathBuf {
         self.dir.join(format!("{key}{suffix}"))
     }
@@ -187,11 +189,13 @@ impl CacheStore {
         self.write_meta(key, &entry)
     }
 
+    /// Writes the metadata of the cache entry.
     fn write_meta(&self, key: &str, entry: &CachedResponse) -> io::Result<()> {
         let meta = serde_json::to_vec(entry)?;
         self.write_atomic(&self.path(key, META_SUFFIX), &meta)
     }
 
+    /// Writes the bytes to the file atomically.
     fn write_atomic(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
         static SEQUENCE: AtomicU64 = AtomicU64::new(0);
         let temp = self.dir.join(format!(
@@ -206,6 +210,7 @@ impl CacheStore {
         written
     }
 
+    /// Removes the oldest entries until the cache fits the size limit.
     fn prune(&self) -> io::Result<()> {
         let mut entries = Vec::new();
         let mut total = 0_u64;
@@ -245,6 +250,7 @@ impl CacheStore {
 mod tests {
     use super::*;
 
+    /// Builds the cached response of the body for the tests.
     fn entry(body: &[u8], used: i64) -> CachedResponse {
         CachedResponse {
             url: "https://a.test/".to_owned(),
@@ -259,6 +265,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: stores loads and touches entries.
     #[test]
     fn stores_loads_and_touches_entries() {
         let dir = tempfile::tempdir().unwrap();
@@ -275,6 +282,7 @@ mod tests {
         assert!(store.load("missing").is_none());
     }
 
+    /// Covers the case: truncated entries do not serve larger limits.
     #[test]
     fn truncated_entries_do_not_serve_larger_limits() {
         let mut cut = entry(b"abc", 0);
@@ -284,6 +292,7 @@ mod tests {
         assert!(entry(b"abc", 0).serves(1000));
     }
 
+    /// Covers the case: the metadata of an entry is read without its body.
     #[test]
     fn the_metadata_of_an_entry_is_read_without_its_body() {
         let dir = tempfile::tempdir().unwrap();
@@ -296,6 +305,7 @@ mod tests {
         assert!(store.load("k").is_none());
     }
 
+    /// Covers the case: an entry without a body is evicted before a used one.
     #[test]
     fn an_entry_without_a_body_is_evicted_before_a_used_one() {
         let dir = tempfile::tempdir().unwrap();
@@ -308,6 +318,7 @@ mod tests {
         assert!(store.load("newer").is_some());
     }
 
+    /// Covers the case: evicts least recently used entries.
     #[test]
     fn evicts_least_recently_used_entries() {
         let dir = tempfile::tempdir().unwrap();

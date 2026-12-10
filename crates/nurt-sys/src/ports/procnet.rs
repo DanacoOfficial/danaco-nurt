@@ -6,7 +6,7 @@
 // Responsibility:   Sockets of Linux, read from `/proc/net`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sockets of Linux, read from `/proc/net`.
@@ -82,6 +82,7 @@ fn parse_word(hex: &str) -> Option<[u8; 4]> {
     u32::from_str_radix(hex, 16).ok().map(u32::to_ne_bytes)
 }
 
+/// Parses the hexadecimal text of an address.
 fn parse_address(hex: &str) -> Option<IpAddr> {
     match hex.len() {
         WORD_DIGITS => parse_word(hex).map(|octets| IpAddr::V4(Ipv4Addr::from(octets))),
@@ -154,6 +155,7 @@ pub(crate) fn socket_holders(root: &SysRoot) -> Holders {
     holders
 }
 
+/// Returns the inode of the socket that the link points to.
 fn socket_inode(link: &std::path::Path) -> Option<u64> {
     let target = fs::read_link(link).ok()?;
     target
@@ -171,6 +173,7 @@ pub(crate) struct ProcNet {
 }
 
 impl ProcNet {
+    /// Creates the source of the sockets of the live system.
     #[cfg(target_os = "linux")]
     pub(crate) fn live() -> Self {
         Self {
@@ -178,11 +181,13 @@ impl ProcNet {
         }
     }
 
+    /// Creates the source of the sockets of the root.
     #[cfg(test)]
     pub(crate) fn new(root: SysRoot) -> Self {
         Self { root }
     }
 
+    /// Returns the name of the process, caching the result.
     fn process_name(&self, pid: u64, names: &mut HashMap<u64, Option<String>>) -> Option<String> {
         names
             .entry(pid)
@@ -204,6 +209,7 @@ const TABLES: [(&str, Protocol); 4] = [
 ];
 
 impl SocketSource for ProcNet {
+    /// Returns the table of sockets of the protocols.
     fn sockets(&self, protocols: ProtocolFilter) -> Result<SocketTable> {
         let mut rows = Vec::new();
         let (mut read, mut denied) = (0, 0);
@@ -238,6 +244,7 @@ impl SocketSource for ProcNet {
 }
 
 impl ProcNet {
+    /// Attributes the rows to the processes that hold them.
     fn attribute(&self, rows: Vec<(Protocol, Row)>) -> SocketTable {
         let holders = if rows.is_empty() {
             Holders::default()

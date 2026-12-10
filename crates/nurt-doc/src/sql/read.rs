@@ -6,7 +6,7 @@
 // Responsibility:   Reading rows as a lazy stream.
 // Dependencies:     nurt_contracts, rusqlite
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading rows as a lazy stream.
@@ -64,6 +64,7 @@ pub(crate) fn read_rows(request: SqlRequest, ctx: &ExecCtx) -> Result<RecordStre
     }))
 }
 
+/// Produces the records of the request and sends them.
 fn produce(database: &Database, request: &SqlRequest, sender: &SyncSender<Result<Record>>) {
     let mut sink = |record: Record| {
         sender
@@ -84,6 +85,7 @@ struct Rows<'a> {
 }
 
 impl Rows<'_> {
+    /// Stops the reader and interrupts the statement.
     fn stop(&mut self) {
         if !self.done {
             self.done = true;
@@ -95,6 +97,7 @@ impl Rows<'_> {
 impl Iterator for Rows<'_> {
     type Item = Result<Record>;
 
+    /// Returns the next item.
     fn next(&mut self) -> Option<Self::Item> {
         while !self.done {
             if let Err(error) = self.ctx.checkpoint() {
@@ -116,6 +119,7 @@ impl Iterator for Rows<'_> {
 }
 
 impl Drop for Rows<'_> {
+    /// Releases the resource when the value is dropped.
     fn drop(&mut self) {
         self.stop();
     }

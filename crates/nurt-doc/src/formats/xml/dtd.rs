@@ -6,7 +6,7 @@
 // Responsibility:   Document type declaration and its internal subset.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Document type declaration and its internal subset.
@@ -175,6 +175,7 @@ impl Dtd {
     /// let org = dtd.entity("org").unwrap();
     /// assert_eq!(org.definition, EntityDefinition::Internal("Example & Co".to_owned()));
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(declaration: &str, offset: usize, standalone: bool) -> Result<Self> {
         let mut parser = Parser::new(declaration, offset, standalone);
         parser.doctype()?;
@@ -231,6 +232,7 @@ impl Dtd {
             .and_then(|index| self.attributes.get(*index))
     }
 
+    /// Registers an entity declaration, keeping the first declaration of a name.
     fn add_entity(&mut self, decl: EntityDecl) {
         if !self.entity_index.contains_key(&decl.name) {
             self.entity_index
@@ -239,6 +241,7 @@ impl Dtd {
         }
     }
 
+    /// Registers an attribute declaration of an element, keeping the first declaration of a name.
     fn add_attribute(&mut self, decl: AttributeDecl) {
         let names = self
             .attribute_index
@@ -413,6 +416,7 @@ struct Parser<'a> {
 }
 
 impl<'a> Parser<'a> {
+    /// Creates the parser of the declarations over the text.
     fn new(text: &'a str, base: usize, standalone: bool) -> Self {
         Self {
             text,
@@ -435,18 +439,22 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Builds a parse error at the current position.
     fn error(&self, message: impl Into<String>) -> Error {
         parse_error(message, self.base + self.pos)
     }
 
+    /// Returns the unparsed rest of the text.
     fn rest(&self) -> &'a str {
         &self.text[self.pos..]
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.rest().chars().next()
     }
 
+    /// Consumes the token when the rest starts with it and reports whether it did.
     fn eat(&mut self, token: &str) -> bool {
         let found = self.rest().starts_with(token);
         if found {
@@ -455,6 +463,7 @@ impl<'a> Parser<'a> {
         found
     }
 
+    /// Consumes the token or returns an error that names the context.
     fn expect_token(&mut self, token: &str, context: &str) -> Result<()> {
         if self.eat(token) {
             Ok(())
@@ -463,6 +472,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Skips white space and reports whether any was skipped.
     fn skip_space(&mut self) -> bool {
         let start = self.pos;
         let rest = self.rest();
@@ -471,6 +481,7 @@ impl<'a> Parser<'a> {
         self.pos > start
     }
 
+    /// Requires at least one white space character.
     fn require_space(&mut self, context: &str) -> Result<()> {
         if self.skip_space() {
             Ok(())
@@ -479,6 +490,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reads a name.
     fn name(&mut self, context: &str) -> Result<&'a str> {
         let len = name_len(self.rest());
         if len == 0 {
@@ -489,6 +501,7 @@ impl<'a> Parser<'a> {
         Ok(name)
     }
 
+    /// Reads a name token.
     fn nmtoken(&mut self) -> Result<&'a str> {
         let rest = self.rest();
         let len = rest.find(|c| !is_name_char(c)).unwrap_or(rest.len());
@@ -499,6 +512,7 @@ impl<'a> Parser<'a> {
         Ok(&rest[..len])
     }
 
+    /// Checks that the characters of the text are allowed in a document.
     fn check_chars(&self, text: &str, at: usize) -> Result<()> {
         match text.char_indices().find(|&(_, c)| !is_xml_char(c)) {
             Some((index, c)) => Err(parse_error(
@@ -509,6 +523,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reads the opening quote of a literal.
     fn quote(&mut self, context: &str) -> Result<char> {
         match self.peek() {
             Some(quote @ ('"' | '\'')) => {
@@ -519,6 +534,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Reads a quoted literal and returns it with its offset.
     fn literal(&mut self, context: &str) -> Result<(&'a str, usize)> {
         let quote = self.quote(context)?;
         let start = self.pos;
@@ -531,6 +547,7 @@ impl<'a> Parser<'a> {
         Ok((value, start))
     }
 
+    /// Parses the document type declaration.
     fn doctype(&mut self) -> Result<()> {
         self.expect_token("<!DOCTYPE", "at the start of the document type declaration")?;
         self.require_space("after `<!DOCTYPE`")?;
@@ -554,6 +571,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses an external identifier.
     fn external_id(&mut self, public_alone: bool) -> Result<ExternalId> {
         if self.eat("SYSTEM") {
             self.require_space("after `SYSTEM`")?;
@@ -584,6 +602,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Parses the literal of a public identifier.
     fn pubid_literal(&mut self) -> Result<String> {
         let quote = self.quote("of the public identifier")?;
         let start = self.pos;
@@ -601,6 +620,7 @@ impl<'a> Parser<'a> {
         Ok(rest[..len].to_owned())
     }
 
+    /// Parses the declarations of the internal subset.
     fn internal_subset(&mut self) -> Result<()> {
         loop {
             self.skip_space();
@@ -618,6 +638,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a parameter entity reference.
     fn parameter_reference(&mut self) -> Result<()> {
         self.pos += 1;
         self.name("in the parameter entity reference")?;
@@ -629,6 +650,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses one markup declaration.
     fn markup_declaration(&mut self) -> Result<()> {
         let start = self.pos;
         if self.eat("<!--") {
@@ -651,6 +673,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a comment of the subset.
     fn comment(&mut self) -> Result<()> {
         let start = self.pos;
         let Some(len) = self.rest().find("--") else {
@@ -664,6 +687,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses a processing instruction of the subset.
     fn processing_instruction(&mut self) -> Result<()> {
         let target = self.name("for the processing instruction target")?;
         if target.eq_ignore_ascii_case("xml") {
@@ -684,6 +708,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses an entity declaration.
     fn entity_declaration(&mut self, start: usize) -> Result<()> {
         self.require_space("after `<!ENTITY`")?;
         let parameter = self.eat("%");
@@ -710,6 +735,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses the definition of an external entity.
     fn external_entity(&mut self, parameter: bool) -> Result<EntityDefinition> {
         let id = self.external_id(false)?;
         let save = self.pos;
@@ -729,6 +755,7 @@ impl<'a> Parser<'a> {
         Ok(EntityDefinition::Unparsed { id, notation })
     }
 
+    /// Reads the value of an entity.
     fn entity_value(&mut self) -> Result<String> {
         let quote = self.quote("of the entity value")?;
         let mut value = String::new();
@@ -767,6 +794,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Handles a reference inside an entity value.
     fn entity_value_reference(&mut self, value: &mut String) -> Result<()> {
         match entity::reference_at(self.rest()) {
             Some((Reference::Char(c), len)) => {
@@ -785,6 +813,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses an element declaration.
     fn element_declaration(&mut self) -> Result<()> {
         self.require_space("after `<!ELEMENT`")?;
         self.name("for the element")?;
@@ -802,6 +831,7 @@ impl<'a> Parser<'a> {
         self.expect_token(">", "at the end of the element declaration")
     }
 
+    /// Parses mixed content.
     fn mixed_content(&mut self) -> Result<()> {
         let mut names = false;
         loop {
@@ -822,6 +852,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses a group of child particles.
     fn children_group(&mut self) -> Result<()> {
         self.content_particle()?;
         let mut separator = None;
@@ -845,6 +876,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Parses a content particle.
     fn content_particle(&mut self) -> Result<()> {
         self.skip_space();
         if self.eat("(") {
@@ -871,12 +903,14 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Consumes an occurrence modifier when present.
     fn content_modifier(&mut self) {
         if matches!(self.peek(), Some('?' | '*' | '+')) {
             self.pos += 1;
         }
     }
 
+    /// Parses a notation declaration.
     fn notation_declaration(&mut self) -> Result<()> {
         self.require_space("after `<!NOTATION`")?;
         self.name("for the notation")?;
@@ -886,6 +920,7 @@ impl<'a> Parser<'a> {
         self.expect_token(">", "at the end of the notation declaration")
     }
 
+    /// Parses an attribute list declaration.
     fn attlist_declaration(&mut self) -> Result<()> {
         self.require_space("after `<!ATTLIST`")?;
         let element = self.name("for the element")?;
@@ -913,6 +948,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the type of an attribute.
     fn attribute_type(&mut self) -> Result<AttributeType> {
         for (keyword, kind) in &ATTRIBUTE_TYPES {
             if self.eat(keyword) {
@@ -930,6 +966,7 @@ impl<'a> Parser<'a> {
         Err(self.error("expected an attribute type such as `CDATA`, `ID` or `(a|b)`"))
     }
 
+    /// Parses an enumeration of names or name tokens.
     fn enumeration(&mut self, names: bool) -> Result<Vec<String>> {
         let mut values = Vec::new();
         loop {
@@ -948,6 +985,7 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// Parses the default of an attribute.
     fn attribute_default(&mut self) -> Result<AttributeDefault> {
         if self.eat("#REQUIRED") {
             return Ok(AttributeDefault::Required);
@@ -968,6 +1006,7 @@ impl<'a> Parser<'a> {
         })
     }
 
+    /// Checks the literal of an attribute default.
     fn check_attribute_literal(&self, literal: &str, start: usize) -> Result<()> {
         for (index, c) in literal.char_indices() {
             let at = self.base + start + index;
@@ -994,6 +1033,7 @@ impl<'a> Parser<'a> {
         Ok(())
     }
 
+    /// Checks that an entity is declared before the position.
     fn check_declared_before(&self, name: &str, at: usize) -> Result<()> {
         if entity::is_predefined(name)
             || self.dtd.entity(name).is_some()
@@ -1012,10 +1052,12 @@ impl<'a> Parser<'a> {
 mod tests {
     use super::*;
 
+    /// Builds a document type declaration with the element model for the tests.
     fn element_declaration(model: &str) -> String {
         format!("<!DOCTYPE a [<!ELEMENT a {model}>]>")
     }
 
+    /// Covers the case: nested content model groups up to the limit are accepted.
     #[test]
     fn nested_content_model_groups_up_to_the_limit_are_accepted() {
         let depth = MAX_GROUP_DEPTH + 1;
@@ -1023,6 +1065,7 @@ mod tests {
         assert!(Dtd::parse(&element_declaration(&model), 0, false).is_ok());
     }
 
+    /// Covers the case: content model groups nested beyond the limit report a limit error.
     #[test]
     fn content_model_groups_nested_beyond_the_limit_report_a_limit_error() {
         let depth = MAX_GROUP_DEPTH + 2;
@@ -1031,6 +1074,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Limit);
     }
 
+    /// Covers the case: unclosed deep content model does not exhaust the stack.
     #[test]
     fn unclosed_deep_content_model_does_not_exhaust_the_stack() {
         let model = "(".repeat(200_000);
@@ -1038,6 +1082,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Limit);
     }
 
+    /// Covers the case: first entity declaration is binding.
     #[test]
     fn first_entity_declaration_is_binding() {
         let dtd = Dtd::parse(
@@ -1053,6 +1098,7 @@ mod tests {
         assert_eq!(dtd.entities().len(), 1);
     }
 
+    /// Covers the case: first attribute declaration is binding and lookup is by name.
     #[test]
     fn first_attribute_declaration_is_binding_and_lookup_is_by_name() {
         let text = "<!DOCTYPE a [<!ATTLIST e x CDATA #IMPLIED y ID #IMPLIED>\
@@ -1069,6 +1115,7 @@ mod tests {
         assert_eq!(dtd.attributes_of("e").count(), 2);
     }
 
+    /// Covers the case: many entity declarations are looked up by name.
     #[test]
     fn many_entity_declarations_are_looked_up_by_name() {
         let declarations: String = (0..3000)
@@ -1083,6 +1130,7 @@ mod tests {
         assert!(dtd.entity("e3000").is_none());
     }
 
+    /// Covers the case: external entity is recorded but never read.
     #[test]
     fn external_entity_is_recorded_but_never_read() {
         let dtd = Dtd::parse(
@@ -1097,6 +1145,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: declarations after a parameter reference are ignored unless standalone.
     #[test]
     fn declarations_after_a_parameter_reference_are_ignored_unless_standalone() {
         let text = r#"<!DOCTYPE a [%p;<!ENTITY e "v">]>"#;
@@ -1106,6 +1155,7 @@ mod tests {
         assert!(Dtd::parse(text, 0, true).unwrap().entity("e").is_some());
     }
 
+    /// Covers the case: edit guard allows insertions at both ends only.
     #[test]
     fn edit_guard_allows_insertions_at_both_ends_only() {
         let guard = |range: Range<usize>| guard_doctype_edit(&(10..20), &range);

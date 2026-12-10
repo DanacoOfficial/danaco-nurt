@@ -6,7 +6,7 @@
 // Responsibility:   Detection and decoding of the text encoding of program output.
 // Dependencies:     encoding_rs, nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection and decoding of the text encoding of program output.
@@ -120,10 +120,12 @@ impl TextEncoding {
     }
 }
 
+/// Decodes the bytes with the encoding and replaces invalid sequences.
 fn decode_plain(encoding: &'static Encoding, bytes: &[u8]) -> String {
     encoding.decode_without_bom_handling(bytes).0.into_owned()
 }
 
+/// Returns the character of the code page 852 for the byte.
 fn cp852_char(byte: u8) -> char {
     match byte.checked_sub(0x80) {
         None => char::from(byte),
@@ -167,6 +169,7 @@ pub(super) fn requested(label: Option<&str>) -> Result<Option<TextEncoding>> {
     }
 }
 
+/// Builds the text encoding from the encoding.
 fn from_encoding(encoding: &'static Encoding) -> TextEncoding {
     if encoding == encoding_rs::UTF_8 {
         TextEncoding::Utf8
@@ -231,6 +234,7 @@ fn plausible_utf16(encoding: &'static Encoding, bytes: &[u8], complete: bool) ->
     decoded.is_some_and(|text| control_percent(text.as_bytes()) <= BINARY_CONTROL_PERCENT)
 }
 
+/// Detects the encoding from the positions of zero bytes in the sample.
 fn by_zero_bytes(sample: &[u8]) -> Option<TextEncoding> {
     let pairs = sample.len() / 2;
     if pairs == 0 {
@@ -267,6 +271,7 @@ fn control_percent(sample: &[u8]) -> usize {
     controls * 100 / sample.len()
 }
 
+/// Returns whether the sample is valid UTF-8.
 fn is_utf8(sample: &[u8], complete: bool) -> bool {
     match std::str::from_utf8(sample) {
         Ok(_) => true,
@@ -274,6 +279,7 @@ fn is_utf8(sample: &[u8], complete: bool) -> bool {
     }
 }
 
+/// Returns the legacy encoding for the sample.
 fn legacy(sample: &[u8], complete: bool) -> TextEncoding {
     console_encoding().unwrap_or_else(|| guess(sample, complete))
 }
@@ -310,6 +316,7 @@ fn console_encoding() -> Option<TextEncoding> {
     code_page_encoding(page)
 }
 
+/// Returns none because the console encoding is not available on this platform.
 #[cfg(not(windows))]
 fn console_encoding() -> Option<TextEncoding> {
     None
@@ -336,11 +343,13 @@ fn code_page_encoding(page: u32) -> Option<TextEncoding> {
     Encoding::for_label(label.as_bytes()).map(from_encoding)
 }
 
+/// Returns the Windows encoding of the code page.
 #[cfg(any(windows, test))]
 fn windows_code_page(page: u32) -> Option<TextEncoding> {
     Encoding::for_label(format!("windows-{page}").as_bytes()).map(from_encoding)
 }
 
+/// Returns the ISO 8859 encoding of the code page.
 #[cfg(any(windows, test))]
 fn iso_8859_code_page(page: u32) -> Option<TextEncoding> {
     const ISO_8859_BASE: u32 = 28590;

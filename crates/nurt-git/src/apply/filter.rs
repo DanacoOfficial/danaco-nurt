@@ -6,7 +6,7 @@
 // Responsibility:   Content conversion between the object database and the working tree.
 // Dependencies:     bstr, gix_filter, gix_worktree, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content conversion between the object database and the working tree.
@@ -177,6 +177,7 @@ impl<'r> Filters<'r> {
     }
 }
 
+/// Returns the filter driver named by the attributes when it is set.
 fn filter_driver(matches: &gix_attributes::search::Outcome) -> Option<BString> {
     matches
         .iter_selected()
@@ -186,6 +187,7 @@ fn filter_driver(matches: &gix_attributes::search::Outcome) -> Option<BString> {
         })
 }
 
+/// Builds the error that reports a failure to read the attributes of the path.
 fn path_error(path: &BStr, err: &dyn std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -194,6 +196,7 @@ fn path_error(path: &BStr, err: &dyn std::fmt::Display) -> Error {
     .with_found(path.to_string())
 }
 
+/// Builds the error that reports a failure to convert the content of the path.
 fn convert_error(path: &BStr, err: &dyn std::fmt::Display) -> Error {
     Error::new(
         ErrorCode::Io,
@@ -206,12 +209,14 @@ fn convert_error(path: &BStr, err: &dyn std::fmt::Display) -> Error {
 mod tests {
     use super::*;
 
+    /// Creates a test repository in the directory with the given attributes.
     fn repository(dir: &std::path::Path, attributes: &str) -> gix::Repository {
         let repo = crate::testutil::init_isolated(dir).expect("init");
         std::fs::write(dir.join(".gitattributes"), attributes).expect("attributes");
         repo
     }
 
+    /// Returns the data after the smudge conversion under the given attributes.
     fn smudged(attributes: &str, data: &[u8]) -> Vec<u8> {
         let dir = tempfile::tempdir().expect("temp dir");
         let repo = repository(dir.path(), attributes);
@@ -223,6 +228,7 @@ mod tests {
             .0
     }
 
+    /// Covers the case: smudge completes ident marker with object id.
     #[test]
     fn smudge_completes_ident_marker_with_object_id() {
         let out = smudged("f.txt ident\n", b"$Id$\n");
@@ -233,6 +239,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: smudge encodes utf16 working tree encoding.
     #[test]
     fn smudge_encodes_utf16_working_tree_encoding() {
         let out = smudged("f.txt working-tree-encoding=UTF-16LE\n", b"a\n");
@@ -244,6 +251,7 @@ mod tests {
 mod clean_tests {
     use super::*;
 
+    /// Covers the case: clean converts working tree line endings to lf.
     #[test]
     fn clean_converts_working_tree_line_endings_to_lf() {
         let dir = tempfile::tempdir().expect("temp dir");
@@ -258,6 +266,7 @@ mod clean_tests {
         assert_eq!(out, b"a\nb\n");
     }
 
+    /// Covers the case: conversion errors name the path.
     #[test]
     fn conversion_errors_name_the_path() {
         let error = convert_error(b"x.txt".as_slice().into(), &"bad");

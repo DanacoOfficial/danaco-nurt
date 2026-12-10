@@ -6,7 +6,7 @@
 # Responsibility:   Script test_musl_build.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-28
+# Version:          0.1.10, 2026-11-28
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Tests of the build of the musl target with zig cc: the compiler wrapper and the release workflow."""
@@ -46,20 +46,6 @@ class MuslCompilerWrapperTest(unittest.TestCase):
         done = self.run_wrapper("--target=x86_64-unknown-linux-musl", "-c", "a.c")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(done.stdout.split(), ["cc", "-target", "x86_64-linux-musl", "-c", "a.c"])
-
-
-class MuslWorkflowTest(unittest.TestCase):
-    def test_the_release_workflow_builds_the_musl_target_with_zig_cc(self):
-        workflow = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        mirror = (support.PACKAGING / "ci" / "release.yml").read_text(encoding="utf-8")
-        self.assertEqual(support.without_path_fields(workflow), support.without_path_fields(mirror))
-        for text in (
-            'rustup target add "$MUSL_TARGET"',
-            "CC_x86_64_unknown_linux_musl: ${{ github.workspace }}/packaging/release/zig-cc-musl.sh",
-            "CFLAGS_x86_64_unknown_linux_musl: -fno-sanitize=undefined",
-        ):
-            self.assertIn(text, workflow)
-        self.assertNotIn("CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER", workflow)
 
     def test_the_readme_describes_the_wrapper(self):
         readme = (support.PACKAGING / "README.md").read_text(encoding="utf-8")

@@ -6,7 +6,7 @@
 // Responsibility:   Token counting for generated descriptions.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Token counting for generated descriptions.
@@ -50,6 +50,7 @@ const ESTIMATED_TOKENIZER: &str = "o200k_base";
 pub struct EstimateCounter;
 
 impl TokenCounter for EstimateCounter {
+    /// Estimates the number of tokens of the text.
     fn count(&self, text: &str) -> u32 {
         let mut tokens = 0usize;
         let mut punctuation = 0usize;
@@ -72,10 +73,12 @@ impl TokenCounter for EstimateCounter {
         u32::try_from(tokens).unwrap_or(u32::MAX)
     }
 
+    /// Reports that the count is an estimate.
     fn is_estimate(&self) -> bool {
         true
     }
 
+    /// Returns the name of the estimating tokenizer.
     fn tokenizer(&self) -> &str {
         ESTIMATED_TOKENIZER
     }
@@ -85,27 +88,32 @@ impl TokenCounter for EstimateCounter {
 mod tests {
     use super::*;
 
+    /// Covers the case: empty text has no tokens.
     #[test]
     fn empty_text_has_no_tokens() {
         assert_eq!(EstimateCounter.count(""), 0);
     }
 
+    /// Covers the case: long word counts one token per six characters.
     #[test]
     fn long_word_counts_one_token_per_six_characters() {
         assert_eq!(EstimateCounter.count("abcdefghijkl"), 2);
         assert_eq!(EstimateCounter.count("abcdefghijklm"), 3);
     }
 
+    /// Covers the case: punctuation and line breaks are counted.
     #[test]
     fn punctuation_and_line_breaks_are_counted() {
         assert_eq!(EstimateCounter.count("a |> b\nc"), 1 + 1 + 1 + 1 + 1);
     }
 
+    /// Covers the case: non ascii letters weigh more than ascii letters.
     #[test]
     fn non_ascii_letters_weigh_more_than_ascii_letters() {
         assert!(EstimateCounter.count("zażółć") > EstimateCounter.count("zazolc"));
     }
 
+    /// Covers the case: estimate is marked as estimate.
     #[test]
     fn estimate_is_marked_as_estimate() {
         assert!(EstimateCounter.is_estimate());

@@ -6,7 +6,7 @@
 // Responsibility:   Settings of a language server session.
 // Dependencies:     nurt_bind, nurt_contracts, nurt_help, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Settings of a language server session.
@@ -107,6 +107,8 @@ impl Options {
     /// assert!(options.commands.iter().any(|command| command.name == "find"));
     /// # Ok::<(), nurt_bind::CatalogError>(())
     /// ```
+    ///
+    /// The options hold the commands of the catalog.
     #[must_use]
     pub fn from_catalog(catalog: Catalog) -> Self {
         Self {
@@ -201,6 +203,7 @@ fn read<'a>(options: Option<&'a Value>, section: &str, key: &str) -> Option<&'a 
     (!value.is_null()).then_some(value)
 }
 
+/// Reads the Boolean setting of the section and the key, or the default.
 fn flag(
     options: Option<&Value>,
     (section, key): (&str, &str),
@@ -220,6 +223,7 @@ fn flag(
     }
 }
 
+/// Reads the syntax variant from the value.
 fn variant_of(value: &Value) -> Option<Variant> {
     match value.as_str()?.to_ascii_lowercase().as_str() {
         "a" => Some(Variant::A),
@@ -252,10 +256,12 @@ mod tests {
 
     use super::*;
 
+    /// Reads the settings from the options with the defaults and returns the problems found.
     fn read_settings(options: &Value, defaults: &Options) -> (Settings, Vec<String>) {
         settings(Some(options), defaults)
     }
 
+    /// Covers the case: reads nested and dotted variant keys.
     #[test]
     fn reads_nested_and_dotted_variant_keys() {
         let defaults = Options::default();
@@ -270,6 +276,7 @@ mod tests {
         assert_eq!((first.0.variant, first.1.len()), (Variant::A, 0));
     }
 
+    /// Covers the case: keeps the defaults without a selection.
     #[test]
     fn keeps_the_defaults_without_a_selection() {
         let defaults = Options::new(Vec::new()).with_variant(Variant::B);
@@ -289,6 +296,7 @@ mod tests {
         assert_eq!((null.0.variant, null.1.len()), (Variant::B, 0));
     }
 
+    /// Covers the case: reads tolerant syntax and correction switches.
     #[test]
     fn reads_tolerant_syntax_and_correction_switches() {
         let defaults = Options::default();
@@ -304,6 +312,7 @@ mod tests {
         assert_eq!((dotted.0.tolerant, dotted.0.correction), (false, true));
     }
 
+    /// Covers the case: warns about values of the wrong form.
     #[test]
     fn warns_about_values_of_the_wrong_form() {
         let defaults = Options::default();
@@ -329,6 +338,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps the variant of the configuration in step.
     #[test]
     fn keeps_the_variant_of_the_configuration_in_step() {
         let mut config = Config::default();

@@ -6,7 +6,7 @@
 // Responsibility:   Arguments of the history commands read from bound arguments.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Arguments of the history commands read from bound arguments.
@@ -21,6 +21,7 @@ pub(crate) fn invalid(args: &BoundArgs, name: &str, message: impl Into<String>) 
     Error::new(ErrorCode::InvalidValue, message).with_found(format!("{} {name}:", args.command()))
 }
 
+/// Builds the error that reports an argument of the wrong type.
 fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -28,6 +29,7 @@ fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
     )
 }
 
+/// Returns the text of the value when it is a path or a text.
 fn path_text(value: &Value) -> Option<&str> {
     match value {
         Value::Path(path) | Value::Text(path) => Some(path),
@@ -209,6 +211,7 @@ pub(crate) fn bytes_regex(
         .map_err(|err| regex_error(args, name, &err))
 }
 
+/// Builds the error that reports an invalid regular expression.
 fn regex_error(args: &BoundArgs, name: &str, err: &regex::Error) -> Error {
     let detail = err.to_string();
     let last = detail.lines().last().unwrap_or_default().trim().to_owned();
@@ -225,6 +228,7 @@ mod tests {
     use crate::revwalk::fixture::args;
     use nurt_contracts::value::Instant;
 
+    /// Covers the case: reads paths texts and flags.
     #[test]
     fn reads_paths_texts_and_flags() {
         let bound = args(
@@ -261,6 +265,7 @@ mod tests {
         assert_eq!(path(&bound, "stat").unwrap_err().code(), ErrorCode::Type);
     }
 
+    /// Covers the case: reads globs defaults and rejects values of other types.
     #[test]
     fn reads_globs_defaults_and_rejects_values_of_other_types() {
         let bound = args(
@@ -296,6 +301,7 @@ mod tests {
         assert_eq!(paths(&bound, "number").unwrap_err().code(), ErrorCode::Type);
     }
 
+    /// Covers the case: rejects negative counts and reads instants.
     #[test]
     fn rejects_negative_counts_and_reads_instants() {
         let bound = args(
@@ -319,6 +325,7 @@ mod tests {
         assert_eq!(range(&bound, "lines").unwrap(), Some(Range::single(4)));
     }
 
+    /// Covers the case: compiles regular expressions with flags.
     #[test]
     fn compiles_regular_expressions_with_flags() {
         let bound = args(

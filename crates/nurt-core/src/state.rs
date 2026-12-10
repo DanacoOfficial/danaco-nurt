@@ -6,7 +6,7 @@
 // Responsibility:   State directory of the engine.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! State directory of the engine.
@@ -14,9 +14,10 @@
 //! The state directory holds what the engine keeps between calls and between
 //! processes: complete output of programs (`spool`), background jobs
 //! (`jobs`), result files and stored pages of results (`results`), the read
-//! cache (`readcache`) and test and analysis runs (`verify`). Its location is
-//! `state.dir` (variable `NURT_STATE_DIR`) or the state directory of the
-//! operating system ([`crate::paths`]).
+//! cache (`readcache`), test and analysis runs (`verify`) and the facts of
+//! sessions (`context`). Its location is `state.dir` (variable
+//! `NURT_STATE_DIR`) or the state directory of the operating system
+//! ([`crate::paths`]).
 
 use std::fs;
 use std::io;
@@ -48,16 +49,20 @@ pub enum StateArea {
     ReadCache,
     /// Test and analysis runs kept for comparison.
     Verify,
+    /// Facts of sessions: the last result, the changed files and the failed
+    /// calls.
+    Context,
 }
 
 impl StateArea {
     /// Every area, in the order of creation.
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Spool,
         Self::Jobs,
         Self::Results,
         Self::ReadCache,
         Self::Verify,
+        Self::Context,
     ];
 
     /// Name of the subdirectory of the area.
@@ -69,6 +74,7 @@ impl StateArea {
             Self::Results => "results",
             Self::ReadCache => "readcache",
             Self::Verify => "verify",
+            Self::Context => "context",
         }
     }
 }
@@ -128,7 +134,7 @@ impl StateDir {
     /// Returns [`EngineError`] when the directory is not absolute, is not a
     /// directory of the account or an area cannot be created.
     pub fn open_for_account(
-        account: &crate::elevation::AccountJournal,
+        account: &crate::elevation::AccountLog,
     ) -> Result<Self, EngineError> {
         #[cfg(unix)]
         {
@@ -155,7 +161,7 @@ impl StateDir {
     /// account or a system call fails.
     pub fn hand_over_to_account(
         &self,
-        account: &crate::elevation::AccountJournal,
+        account: &crate::elevation::AccountLog,
     ) -> Result<u64, EngineError> {
         #[cfg(unix)]
         {
@@ -184,9 +190,14 @@ impl StateDir {
     }
 }
 
+/// Converts the description of the account log into the identity under which the file system of the account writes.
+///
+/// # Errors
+///
+/// Returns an error when the state directory of the account is not an absolute path.
 #[cfg(unix)]
 fn account_identity(
-    account: &crate::elevation::AccountJournal,
+    account: &crate::elevation::AccountLog,
 ) -> Result<nurt_fs::account::AccountIdentity, EngineError> {
     let state_dir = nurt_contracts::fs::AbsPath::new(account.state_dir.clone())
         .map_err(|_| EngineError::relative_path("state directory", &account.state_dir))?;
@@ -197,6 +208,7 @@ fn account_identity(
     })
 }
 
+/// Creates the directory with owner-only access.
 fn create_private_dir(path: &Path) -> io::Result<()> {
     let mut builder = fs::DirBuilder::new();
     builder.recursive(true);
@@ -256,6 +268,7 @@ pub(crate) fn sha256_hex(data: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: open creates every area.
     #[test]
     fn open_creates_every_area() {
         let temp = tempfile::tempdir().unwrap();
@@ -266,6 +279,7 @@ mod tests {
         assert_eq!(state.root(), temp.path().join("nurt"));
     }
 
+    /// Covers the case: state directory is private.
     #[cfg(unix)]
     #[test]
     fn state_directory_is_private() {
@@ -276,12 +290,14 @@ mod tests {
         assert_eq!(mode & 0o777, PRIVATE_DIR_MODE);
     }
 
+    /// Covers the case: relative root is rejected.
     #[test]
     fn relative_root_is_rejected() {
         let error = StateDir::open("state").unwrap_err();
         assert!(error.message().contains("absolute"));
     }
 
+    /// Covers the case: unwritable root is an io error.
     #[test]
     fn unwritable_root_is_an_io_error() {
         let temp = tempfile::tempdir().unwrap();
@@ -291,6 +307,7 @@ mod tests {
         assert_eq!(error.status(), nurt_contracts::error::AbiStatus::Io);
     }
 
+    /// Covers the case: atomic write replaces content.
     #[test]
     fn atomic_write_replaces_content() {
         let temp = tempfile::tempdir().unwrap();
@@ -302,6 +319,7 @@ mod tests {
         assert_eq!(leftovers, 1);
     }
 
+    /// Covers the case: a failed write leaves no temporary file.
     #[test]
     fn a_failed_write_leaves_no_temporary_file() {
         let temp = tempfile::tempdir().unwrap();
@@ -315,6 +333,7 @@ mod tests {
         assert_eq!(names, [std::ffi::OsString::from("value.json")]);
     }
 
+    /// Covers the case: missing file reads as none.
     #[test]
     fn missing_file_reads_as_none() {
         let temp = tempfile::tempdir().unwrap();
@@ -325,18 +344,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: reading a directory is an error and not a missing file.
     #[test]
     fn reading_a_directory_is_an_error_and_not_a_missing_file() {
         let temp = tempfile::tempdir().unwrap();
         assert!(read_optional(temp.path()).is_err());
     }
 
+    /// Covers the case: atomic write to a path without a parent is an error.
     #[test]
     fn atomic_write_to_a_path_without_a_parent_is_an_error() {
         let error = write_atomic(Path::new("/"), b"x").unwrap_err();
         assert_eq!(error.kind(), io::ErrorKind::InvalidInput);
     }
 
+    /// Covers the case: digest of empty input is the known value.
     #[test]
     fn digest_of_empty_input_is_the_known_value() {
         assert_eq!(
@@ -345,6 +367,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: digest is lowercase hexadecimal.
     #[test]
     fn digest_is_lowercase_hexadecimal() {
         assert_eq!(

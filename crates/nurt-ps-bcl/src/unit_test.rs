@@ -6,7 +6,7 @@
 // Responsibility:   Unit tests of the formatting, parsing and translation helpers.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Unit tests of the helpers that the member implementations share. The
@@ -36,10 +36,12 @@ use crate::util::u16s;
 use crate::xml::Tree;
 use crate::xpath;
 
+/// Builds the integer number with the bit width.
 fn int(value: i128, bits: u32) -> Num {
     Num::Int { value, bits }
 }
 
+/// Builds the double precision number.
 fn double(value: f64) -> Num {
     Num::Float {
         value,
@@ -47,10 +49,12 @@ fn double(value: f64) -> Num {
     }
 }
 
+/// Formats the number with the format specifier.
 fn fmt(num: &Num, spec: &str) -> String {
     format_num(num, spec, &EN_US).unwrap_or_else(|e| format!("error: {e}"))
 }
 
+/// Covers the case: number standard formats.
 #[test]
 fn number_standard_formats() {
     assert_eq!(fmt(&int(1234, 32), "N0"), "1,234");
@@ -70,6 +74,7 @@ fn number_standard_formats() {
     assert_eq!(fmt(&int(5, 32), "B8"), "00000101");
 }
 
+/// Covers the case: number default text.
 #[test]
 fn number_default_text() {
     assert_eq!(fmt(&double(1e15), ""), "1E+15");
@@ -94,6 +99,7 @@ fn number_default_text() {
     assert_eq!(fmt(&Num::Dec(Decimal::new(110, 2)), ""), "1.10");
 }
 
+/// Covers the case: number custom formats.
 #[test]
 fn number_custom_formats() {
     assert_eq!(fmt(&double(1234.5), "0.00"), "1234.50");
@@ -112,6 +118,7 @@ fn number_custom_formats() {
     assert_eq!(fmt(&int(7, 32), "#"), "7");
 }
 
+/// Covers the case: number grouping.
 #[test]
 fn number_grouping() {
     assert_eq!(group_digits("1234567", ","), "1,234,567");
@@ -119,6 +126,7 @@ fn number_grouping() {
     assert_eq!(group_digits("1234", "."), "1.234");
 }
 
+/// Covers the case: number parsing.
 #[test]
 fn number_parsing() {
     let float = Style::float_default();
@@ -144,6 +152,7 @@ fn number_parsing() {
     );
 }
 
+/// Covers the case: calendar arithmetic.
 #[test]
 fn calendar_arithmetic() {
     assert_eq!(days_from_civil(1970, 1, 1), 0);
@@ -159,15 +168,18 @@ fn calendar_arithmetic() {
     assert_eq!(parts_of(UNIX_EPOCH_TICKS).doy, 1);
 }
 
+/// Builds the date and time from the parts.
 fn date(y: i64, m: i64, d: i64, h: i64, mi: i64, s: i64) -> PsDateTime {
     let ticks = make_ticks(y, m, d, h, mi, s, 0).unwrap_or(0);
     PsDateTime::new(ticks, DateTimeKind::Unspecified)
 }
 
+/// Formats the date and time with the format specifier.
 fn show(dt: PsDateTime, spec: &str) -> String {
     format_datetime(dt, None, spec, &EN_US).unwrap_or_else(|e| format!("error: {e}"))
 }
 
+/// Covers the case: date formats.
 #[test]
 fn date_formats() {
     let dt = date(2024, 3, 5, 14, 7, 9);
@@ -189,6 +201,7 @@ fn date_formats() {
     assert!(format_datetime(dt, None, "Z", &EN_US).is_err());
 }
 
+/// Covers the case: date parsing.
 #[test]
 fn date_parsing() {
     let parts = parse_pattern("15/01/2024", "dd/MM/yyyy", &EN_US);
@@ -207,6 +220,7 @@ fn date_parsing() {
     assert!(parse_flexible("garbage", &EN_US, 0).is_none());
 }
 
+/// Covers the case: time spans.
 #[test]
 fn time_spans() {
     let ts = PsTimeSpan::from_ticks(90 * 10_000_000);
@@ -243,6 +257,7 @@ fn time_spans() {
     assert!(parse_timespan("abc", &EN_US).is_err());
 }
 
+/// Covers the case: regex translation.
 #[test]
 fn regex_translation() {
     assert_eq!(translate("(?<n>a)", 0).unwrap_or_default(), "(?<n>a)");
@@ -262,6 +277,7 @@ fn regex_translation() {
     assert_eq!(escape_pattern(" a.b*c"), "\\ a\\.b\\*c");
 }
 
+/// Covers the case: text helpers.
 #[test]
 fn text_helpers() {
     assert_eq!(culture_compare("a", "B"), std::cmp::Ordering::Less);
@@ -281,6 +297,7 @@ fn text_helpers() {
     assert_eq!(find_units(&hay, &[], 5, false), Some(5));
 }
 
+/// Covers the case: file name patterns.
 #[test]
 fn file_name_patterns() {
     assert!(pattern_matches("*.txt", "a.txt", false));
@@ -292,6 +309,7 @@ fn file_name_patterns() {
     assert!(!pattern_matches("a*", "ba", false));
 }
 
+/// Covers the case: wildcards.
 #[test]
 fn wildcards() {
     assert_eq!(wildcard_match("a*", "ABC", true).ok(), Some(true));
@@ -304,6 +322,7 @@ fn wildcards() {
     assert!(wildcard_match("[a", "a", false).is_err());
 }
 
+/// Covers the case: unix paths.
 #[test]
 fn unix_paths() {
     let r = Rules { windows: false };
@@ -324,6 +343,7 @@ fn unix_paths() {
     assert!(!r.is_rooted("a"));
 }
 
+/// Covers the case: windows paths.
 #[test]
 fn windows_paths() {
     let r = Rules { windows: true };
@@ -336,6 +356,7 @@ fn windows_paths() {
     assert!(!r.is_fully_qualified("C:x"));
 }
 
+/// Covers the case: enum text of flags.
 #[test]
 fn enum_text_of_flags() {
     assert_eq!(enum_text(REGEX_OPTIONS, true, 0), "None");
@@ -344,6 +365,7 @@ fn enum_text_of_flags() {
     assert_eq!(enum_text(REGEX_OPTIONS, true, 4096), "4096");
 }
 
+/// Covers the case: command line splitting.
 #[test]
 fn command_line_splitting() {
     assert_eq!(split_arguments("a b  c"), vec!["a", "b", "c"]);
@@ -358,6 +380,7 @@ fn command_line_splitting() {
     );
 }
 
+/// Covers the case: percent and html coding.
 #[test]
 fn percent_and_html_coding() {
     assert_eq!(url_encode("a b~", true), "a+b%7E");
@@ -371,6 +394,7 @@ fn percent_and_html_coding() {
     );
 }
 
+/// Covers the case: rfc hmac and pbkdf2 vectors.
 #[test]
 fn rfc_hmac_and_pbkdf2_vectors() {
     let hex = |bytes: Vec<u8>| -> String { bytes.iter().map(|b| format!("{b:02x}")).collect() };
@@ -406,6 +430,7 @@ fn rfc_hmac_and_pbkdf2_vectors() {
     );
 }
 
+/// Builds the XML tree used by the tests.
 fn xml_fixture() -> Tree {
     let mut tree = Tree::new();
     tree.load("<r><a n=\"1\"><b/>t</a><a n=\"2\"/><c><a n=\"3\"/></c></r>")
@@ -413,6 +438,7 @@ fn xml_fixture() -> Tree {
     tree
 }
 
+/// Returns the names of the nodes with the identifiers.
 fn names(tree: &Tree, ids: &[usize]) -> Vec<String> {
     ids.iter()
         .map(|id| {
@@ -422,6 +448,7 @@ fn names(tree: &Tree, ids: &[usize]) -> Vec<String> {
         .collect()
 }
 
+/// Covers the case: xpath axes and functions.
 #[test]
 fn xpath_axes_and_functions() {
     let tree = xml_fixture();
@@ -444,6 +471,7 @@ fn xpath_axes_and_functions() {
     assert!(xpath::select(&tree, 0, "1 + 1").is_err());
 }
 
+/// Covers the case: xml parser reports positions.
 #[test]
 fn xml_parser_reports_positions() {
     let mut tree = Tree::new();

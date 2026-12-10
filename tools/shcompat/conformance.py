@@ -7,7 +7,7 @@
 # Responsibility:   Builds the conformance corpus of nurt-shcompat from real bash and dash and compares the Nurt interpreter with it.
 # Dependencies:     python3 (standard library only), /usr/bin/bash, /usr/bin/dash (optional)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Builds and checks the conformance corpus of the bash and sh interpreter.
@@ -109,6 +109,7 @@ def parse_bundle(module, text):
     stdin = None
 
     def finish():
+        """Completes the current case with the collected script and standard input and appends it to the list."""
         if current is None:
             return
         script = "\n".join(body) + "\n" if body else ""
@@ -303,6 +304,7 @@ def generate(arguments):
         seen.add(key)
 
     def reference(case):
+        """Runs the case twice with the reference shell and returns both results."""
         command = reference_command(case)
         first = run_case(case, command)
         second = run_case(case, command)

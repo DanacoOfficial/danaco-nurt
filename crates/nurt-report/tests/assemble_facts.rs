@@ -6,7 +6,7 @@
 // Responsibility:   Facts reported by the executor mapped onto report input.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Facts reported by the executor mapped onto report input.
@@ -24,7 +24,7 @@ fn ctx() -> ReportContext {
 }
 
 #[test]
-fn maps_journal_kinds_to_entry_kinds() {
+fn maps_log_kinds_to_entry_kinds() {
     assert_eq!(EntryKind::from(FileKind::File), EntryKind::File);
     assert_eq!(EntryKind::from(FileKind::Directory), EntryKind::Directory);
     assert_eq!(EntryKind::from(FileKind::Symlink), EntryKind::Link);
@@ -33,7 +33,7 @@ fn maps_journal_kinds_to_entry_kinds() {
 }
 
 #[test]
-fn infers_entry_kind_when_journal_did_not_report_it() {
+fn infers_entry_kind_when_log_did_not_report_it() {
     let path = Change::new("/srv/a.txt", ChangeAction::Modify);
     assert_eq!(
         TargetChange::observed(path, None, false).entry,

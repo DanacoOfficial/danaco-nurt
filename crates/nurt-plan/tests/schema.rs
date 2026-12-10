@@ -6,7 +6,7 @@
 // Responsibility:   Generation of the `nurt-check/1` schema from the result types and the validation of check results of the golden bound trees against it.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Generation of the `nurt-check/1` schema from the result types and the

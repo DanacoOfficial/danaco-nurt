@@ -6,7 +6,7 @@
 // Responsibility:   Parsers of the account files `/etc/passwd`, `/etc/group`, `/etc/shadow` and `/etc/login.defs`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsers of the account files `/etc/passwd`, `/etc/group`, `/etc/shadow`
@@ -120,6 +120,7 @@ pub(crate) fn parse_uid_min(text: &str) -> Option<u32> {
     })
 }
 
+/// Returns the fields of the entries of an account file.
 fn entries(text: &str) -> impl Iterator<Item = Vec<&str>> {
     text.lines()
         .map(str::trim_end)

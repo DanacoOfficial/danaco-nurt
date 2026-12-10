@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/nurt.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -19,7 +19,7 @@ import (
 
 // Version is the version of this module. It equals the version of the nurt
 // release the module is published with.
-const Version = "0.1.9"
+const Version = "0.1.10"
 
 // Backend selects how the client reaches Danaco Nurt.
 type Backend string
@@ -127,6 +127,7 @@ func New(ctx context.Context, opts ClientOptions) (*Client, error) {
 	return &Client{opts: opts, b: b}, nil
 }
 
+// usable returns the error when the client cannot be used.
 func (c *Client) usable() error {
 	if c.closed.Load() {
 		return newError(StatusArg, "client is closed", nil)
@@ -269,7 +270,7 @@ func (c *Client) Schema(ctx context.Context, which string) (json.RawMessage, err
 	return c.b.schema(ctx, which)
 }
 
-// History returns the journal history as JSON. query is nil or a JSON
+// History returns the log history as JSON. query is nil or a JSON
 // object with the parameters of the command history.
 func (c *Client) History(ctx context.Context, query json.RawMessage) (json.RawMessage, error) {
 	if err := c.usable(); err != nil {
@@ -278,7 +279,7 @@ func (c *Client) History(ctx context.Context, query json.RawMessage) (json.RawMe
 	return c.b.history(ctx, query)
 }
 
-// Space returns free space and journal usage as JSON for the volume that
+// Space returns free space and trash usage as JSON for the volume that
 // holds the given path, or for all volumes when volume is empty.
 func (c *Client) Space(ctx context.Context, volume string) (json.RawMessage, error) {
 	if err := c.usable(); err != nil {
@@ -307,6 +308,7 @@ func (c *Client) Close() error {
 	return c.b.close()
 }
 
+// variantOrDefault returns the variant or the default one.
 func variantOrDefault(v Variant) Variant {
 	if v == "" {
 		return VariantA

@@ -6,7 +6,7 @@
 // Responsibility:   The executor stage of `git.init`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The executor stage of `git.init`.
@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState};
 use nurt_contracts::report::Change;
 use nurt_contracts::stage::{
@@ -41,6 +41,7 @@ struct Planned {
 }
 
 impl StageImpl for GitInitCommand {
+    /// Returns the descriptor of the init stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -49,12 +50,14 @@ impl StageImpl for GitInitCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitInitCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -66,6 +69,7 @@ impl EffectStage for GitInitCommand {
         Ok(EffectPlan::new().with_state(Planned { request }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

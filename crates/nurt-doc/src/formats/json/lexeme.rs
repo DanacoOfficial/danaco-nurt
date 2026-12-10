@@ -6,7 +6,7 @@
 // Responsibility:   Number and string lexemes of RFC 8259.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Number and string lexemes of RFC 8259.
@@ -29,6 +29,7 @@ pub(crate) struct LexemeError {
 }
 
 impl LexemeError {
+    /// Creates the error at the offset.
     const fn new(offset: usize, message: &'static str) -> Self {
         Self { offset, message }
     }
@@ -69,6 +70,7 @@ pub(crate) fn validate_number(text: &str) -> Result<(), LexemeError> {
     }
 }
 
+/// Returns the position after the digits.
 fn skip_digits(bytes: &[u8], mut pos: usize) -> usize {
     while bytes.get(pos).is_some_and(u8::is_ascii_digit) {
         pos += 1;
@@ -76,6 +78,7 @@ fn skip_digits(bytes: &[u8], mut pos: usize) -> usize {
     pos
 }
 
+/// Requires at least one digit at the position.
 fn require_digits(bytes: &[u8], pos: usize, message: &'static str) -> Result<usize, LexemeError> {
     let end = skip_digits(bytes, pos);
     if end == pos {
@@ -193,6 +196,7 @@ pub(crate) fn quote(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: accepts rfc number forms.
     #[test]
     fn accepts_rfc_number_forms() {
         for text in [
@@ -209,6 +213,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects non rfc number forms.
     #[test]
     fn rejects_non_rfc_number_forms() {
         for text in [
@@ -218,6 +223,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: keeps number lexemes that binary forms would change.
     #[test]
     fn keeps_number_lexemes_that_binary_forms_would_change() {
         assert_eq!(number_value("42"), Value::Int(42));
@@ -233,6 +239,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: validates string escapes.
     #[test]
     fn validates_string_escapes() {
         assert_eq!(validate_string(r#""a\"b\\c\/dé""#), Ok(()));
@@ -243,6 +250,7 @@ mod tests {
         assert!(validate_string("\"abc").is_err());
     }
 
+    /// Covers the case: quotes with minimal escaping.
     #[test]
     fn quotes_with_minimal_escaping() {
         assert_eq!(quote("a/b é"), "\"a/b é\"");

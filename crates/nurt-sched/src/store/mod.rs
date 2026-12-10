@@ -6,14 +6,14 @@
 // Responsibility:   Files of the schedule store.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Files of the schedule store.
 //!
 //! | Path under `<state>/schedules/` | Content | Written by |
 //! |---|---|---|
-//! | `definitions/<id>.json` | [`Definition`] | schedule commands, through the operation journal |
+//! | `definitions/<id>.json` | [`Definition`] | schedule commands, through the operation log |
 //! | `state.json` | [`StateFile`] | the schedule module only, atomically |
 //! | `state.lock` | lock of `state.json` writers | the schedule module |
 //! | `locks/<id>.lock` | lock held while a run of the schedule executes | the process running it |
@@ -61,7 +61,7 @@ pub struct Definitions {
 }
 
 /// Signature of the definition files, used to detect changes made without a
-/// notification, such as an undo through the journal.
+/// notification, such as an undo through the log.
 pub type Fingerprint = Vec<(String, u64, Option<SystemTime>)>;
 
 /// Lock held while a run of a schedule executes; released on drop.
@@ -283,14 +283,17 @@ pub fn check_id(id: &str) -> Result<(), Error> {
     }
 }
 
+/// Returns the number of the identifier.
 fn id_number(id: &str) -> Option<u64> {
     id.strip_prefix(ID_PREFIX)?.parse().ok()
 }
 
+/// Returns the key that orders the identifiers by number.
 fn id_order(id: &str) -> (u64, String) {
     (id_number(id).unwrap_or(u64::MAX), id.to_owned())
 }
 
+/// Reads the definition from the file.
 fn read_definition(path: &Path) -> Result<Definition, Error> {
     let bytes = fs::read(path).map_err(|error| io(path, &error))?;
     let definition: Definition =
@@ -308,6 +311,7 @@ fn read_definition(path: &Path) -> Result<Definition, Error> {
     Ok(definition)
 }
 
+/// Opens the lock file, creating it when needed.
 fn open_lock(path: &Path) -> Result<File, Error> {
     OpenOptions::new()
         .create(true)
@@ -317,6 +321,7 @@ fn open_lock(path: &Path) -> Result<File, Error> {
         .map_err(|error| io(path, &error))
 }
 
+/// Writes the bytes to the file and flushes them to the disk.
 fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let mut file = File::create(path)?;
     file.write_all(bytes)?;

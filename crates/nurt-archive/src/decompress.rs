@@ -6,7 +6,7 @@
 // Responsibility:   Whole-stream decompression, detection of the algorithm and the names of decompressed files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Whole-stream decompression, detection of the algorithm and the names of
@@ -54,6 +54,7 @@ pub struct Decompressed {
 /// assert_eq!(decompressed_name("src.tgz"), Some(("src.tar".to_string(), Algorithm::Gzip)));
 /// assert_eq!(decompressed_name(".gz"), None);
 /// ```
+/// The example shows the use of `decompressed_name`.
 pub fn decompressed_name(file_name: &str) -> Option<(String, Algorithm)> {
     let (stem, extension) = file_name.rsplit_once('.')?;
     if stem.is_empty() {
@@ -99,6 +100,7 @@ pub fn decompressed_name(file_name: &str) -> Option<(String, Algorithm)> {
 /// assert_eq!(all, packed);
 /// # Ok::<(), nurt_archive::codec::Error>(())
 /// ```
+/// The example shows the use of `sniff`.
 pub fn sniff<R: Read>(mut input: R) -> Result<(Algorithm, impl Read), Error> {
     let mut prefix = Vec::with_capacity(SIGNATURE_LEN);
     (&mut input)
@@ -138,6 +140,7 @@ pub fn sniff<R: Read>(mut input: R) -> Result<(Algorithm, impl Read), Error> {
 /// assert_eq!(result.algorithm, Algorithm::Xz);
 /// # Ok::<(), nurt_archive::codec::Error>(())
 /// ```
+/// The example shows the use of `decompress`.
 pub fn decompress<R: Read + Send, W: Write>(
     input: R,
     output: W,
@@ -180,6 +183,7 @@ enum CopyError {
     Output(io::Error),
 }
 
+/// Copies the decoded content of the input to the output within the limit.
 fn copy_decoded<R: Read + Send, W: Write>(
     algorithm: Algorithm,
     input: &mut TrackedReader<R>,
@@ -207,6 +211,7 @@ fn copy_decoded<R: Read + Send, W: Write>(
     }
 }
 
+/// Classifies the error as an input failure, a limit violation or a format error.
 fn classify(error: io::Error, input_failed: bool, limit: Option<u64>) -> Error {
     if codec::is_limit_exceeded(&error) {
         return Error::Limit {
@@ -226,6 +231,7 @@ struct TrackedReader<R> {
 }
 
 impl<R: Read> Read for TrackedReader<R> {
+    /// Reads from the inner reader and counts the consumed bytes.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         match self.inner.read(buf) {
             Ok(count) => {

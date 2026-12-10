@@ -6,7 +6,7 @@
 // Responsibility:   YAML anchors and aliases.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! YAML anchors and aliases.
@@ -142,6 +142,7 @@ pub fn check_expansion(model: &YamlModel) -> Result<()> {
     Ok(())
 }
 
+/// Builds the error of a document that has to be expanded.
 fn expansion_error(document: usize) -> Error {
     constructs::unsupported(
         YAML_ALIAS_EXPANSION_LIMIT,
@@ -207,10 +208,12 @@ fn expanded_size(
     Ok(sizes.get(root.index()).copied().flatten().unwrap_or(0))
 }
 
+/// Returns the weight of the node itself.
 fn own_weight(model: &YamlModel, id: NodeId) -> usize {
     usize::from(!matches!(model.node(id).kind, NodeKind::Alias(_)))
 }
 
+/// Returns the nodes that the node depends on.
 fn dependencies(model: &YamlModel, anchors: &Anchors, id: NodeId) -> Vec<NodeId> {
     match &model.node(id).kind {
         NodeKind::Alias(_) => anchors.target(id).into_iter().collect(),
@@ -224,6 +227,7 @@ fn dependencies(model: &YamlModel, anchors: &Anchors, id: NodeId) -> Vec<NodeId>
     }
 }
 
+/// Builds the error of an anchor that refers to itself.
 fn cycle_error(model: &YamlModel, node: NodeId) -> Error {
     let name = model
         .node(node)
@@ -265,6 +269,7 @@ pub fn path_of(model: &YamlModel, node: NodeId) -> KeyPath {
     path_with(model, model.anchors(), node)
 }
 
+/// Returns the key path of the node, following anchors.
 fn path_with(model: &YamlModel, anchors: &Anchors, node: NodeId) -> KeyPath {
     let mut segments = Vec::new();
     let mut current = node;
@@ -386,6 +391,7 @@ fn visible_path(
     (!local).then(|| join(path_with(model, anchors, merging), relative))
 }
 
+/// Reports whether the value is a merge value of the map.
 fn is_merge_value(model: &YamlModel, map: NodeId, value: NodeId) -> bool {
     model.node(map).as_mapping().is_some_and(|mapping| {
         mapping
@@ -395,6 +401,7 @@ fn is_merge_value(model: &YamlModel, map: NodeId, value: NodeId) -> bool {
     })
 }
 
+/// Joins the base path with the relative segments.
 fn join(base: KeyPath, relative: &[KeySegment]) -> KeyPath {
     let mut path = base;
     for segment in relative {
@@ -432,6 +439,7 @@ mod tests {
     use crate::formats::yaml::model::MAX_EXPANSION_DEPTH;
     use crate::formats::yaml::{YamlDoc, YamlVersion};
 
+    /// Covers the case: alias refers to the closest preceding anchor.
     #[test]
     fn alias_refers_to_the_closest_preceding_anchor() {
         let doc = YamlDoc::parse("a: &x 1\nb: *x\nc: &x 2\nd: *x\n", YamlVersion::V1_2).unwrap();
@@ -446,6 +454,7 @@ mod tests {
         assert_eq!(targets, ["1", "2"]);
     }
 
+    /// Covers the case: alias inside its own anchor is a cycle.
     #[test]
     fn alias_inside_its_own_anchor_is_a_cycle() {
         let Err(error) = YamlDoc::parse("a: &x [*x]\n", YamlVersion::V1_2) else {
@@ -454,6 +463,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(YAML_ALIAS_CYCLE));
     }
 
+    /// Covers the case: deeply nested alias chain is refused when expanded.
     #[test]
     fn deeply_nested_alias_chain_is_refused_when_expanded() {
         let levels = MAX_EXPANSION_DEPTH + 10;
@@ -466,6 +476,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(YAML_ALIAS_EXPANSION_LIMIT));
     }
 
+    /// Covers the case: alias chain within the depth limit expands.
     #[test]
     fn alias_chain_within_the_depth_limit_expands() {
         let mut text = String::from("l0: &l0 [x]\n");
@@ -476,6 +487,7 @@ mod tests {
         assert!(model.document_value(0).is_ok());
     }
 
+    /// Covers the case: stream of many documents is checked.
     #[test]
     fn stream_of_many_documents_is_checked() {
         let text = vec!["a: 1\n"; 3000].join("---\n");
@@ -483,6 +495,7 @@ mod tests {
         assert_eq!(doc.model().documents().len(), 3000);
     }
 
+    /// Covers the case: expansion limit applies to each document separately.
     #[test]
     fn expansion_limit_applies_to_each_document_separately() {
         let mut text = String::from("l0: &l0 [x, x, x, x, x, x, x, x, x, x]\n");
@@ -497,6 +510,7 @@ mod tests {
         assert_eq!(error.found.as_deref(), Some(YAML_ALIAS_EXPANSION_LIMIT));
     }
 
+    /// Covers the case: documents without aliases share nothing.
     #[test]
     fn documents_without_aliases_share_nothing() {
         let doc = YamlDoc::parse("a: &x 1\nb: [1, 2]\n", YamlVersion::V1_2).unwrap();
@@ -508,6 +522,7 @@ mod tests {
         assert!(!shared.model().anchors().is_empty());
     }
 
+    /// Covers the case: shared paths name every alias of a changed anchor.
     #[test]
     fn shared_paths_name_every_alias_of_a_changed_anchor() {
         let doc = YamlDoc::parse("a: &x 1\nb: *x\nc: [*x]\n", YamlVersion::V1_2).unwrap();

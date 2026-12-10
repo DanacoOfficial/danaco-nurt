@@ -6,7 +6,7 @@
 // Responsibility:   Liveness rule and `nurt service status`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Liveness rule and `nurt service status`.
@@ -19,7 +19,7 @@
 //! 3. the process `pid` of the heartbeat exists;
 //! 4. `ping` on the control channel answers within 50 ms.
 //!
-//! The journal applies the same rule: without a running service it does not
+//! The log applies the same rule: without a running service it does not
 //! keep data (`trash_inactive`).
 
 use std::collections::BTreeMap;
@@ -161,6 +161,7 @@ impl StatusRequest {
 }
 
 impl std::fmt::Debug for StatusRequest {
+    /// Writes the debug form of the status request.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("StatusRequest")
             .field("paths", &self.paths)
@@ -237,6 +238,7 @@ pub fn status(request: &StatusRequest) -> Result<ServiceStatus, Error> {
 mod tests {
     use super::*;
 
+    /// Creates the heartbeat of the process at the time for the tests.
     fn beat(at: WallTime, pid: u32) -> Heartbeat {
         Heartbeat {
             pid,
@@ -248,6 +250,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: heartbeat rules in order.
     #[test]
     fn heartbeat_rules_in_order() {
         let at = WallTime::from_unix_nanos(1_795_000_000_000_000_000);
@@ -285,6 +288,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: heartbeat dated ahead of the limit is stale.
     #[test]
     fn heartbeat_dated_ahead_of_the_limit_is_stale() {
         let now = WallTime::from_unix_nanos(1_795_000_000_000_000_000);
@@ -314,6 +318,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: status without installation or service.
     #[test]
     fn status_without_installation_or_service() {
         let dir = tempfile::tempdir().unwrap();

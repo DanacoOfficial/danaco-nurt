@@ -6,7 +6,7 @@
 // Responsibility:   Control requests to the process that supervises a job.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control requests to the process that supervises a job.
@@ -102,6 +102,7 @@ impl ControlAction {
         }
     }
 
+    /// Returns the time that the action may take.
     fn timeout(self) -> Duration {
         match self {
             Self::Stop { grace, .. } => grace.saturating_add(STOP_FINISH_MARGIN),
@@ -235,6 +236,7 @@ pub(crate) fn withdraw(path: &Path) -> Result<bool> {
     dead_code,
     reason = "kept for the platform backends and the next stages of this module"
 )]
+/// Posts the control action to the job with the identifier.
 pub(crate) fn post(table: &JobTable, id: &str, action: ControlAction) -> Result<()> {
     post_request(table, id, action).map(|_| ())
 }

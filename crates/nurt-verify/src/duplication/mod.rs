@@ -6,7 +6,7 @@
 // Responsibility:   Duplicated code findings: token normalization, windows and fingerprints.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Duplicated code findings: token normalization, windows and fingerprints.
@@ -163,6 +163,7 @@ pub(crate) fn normalize(path: &str, bytes: &[u8], tokens: &[SyntaxToken]) -> Sou
     }
 }
 
+/// Returns the byte offsets at which the lines start.
 fn line_starts(bytes: &[u8]) -> Vec<usize> {
     let mut starts = vec![0];
     starts.extend(
@@ -175,6 +176,7 @@ fn line_starts(bytes: &[u8]) -> Vec<usize> {
     starts
 }
 
+/// Returns the bytes between the start and the end.
 fn slice(bytes: &[u8], start: u64, end: u64) -> &[u8] {
     let start = usize::try_from(start)
         .unwrap_or(usize::MAX)
@@ -183,12 +185,14 @@ fn slice(bytes: &[u8], start: u64, end: u64) -> &[u8] {
     bytes.get(start..end.max(start)).unwrap_or_default()
 }
 
+/// Reports whether the text starts a line of dependencies.
 fn starts_dependency_line(text: &[u8]) -> bool {
     DEPENDENCY_LINE_STARTS
         .iter()
         .any(|word| word.as_bytes() == text)
 }
 
+/// Returns the symbol of the token.
 fn symbol_of(token: &SyntaxToken, text: &[u8]) -> u64 {
     if token.class == SpanClass::String || is_literal_kind(&token.kind) {
         LITERAL_SYMBOL
@@ -199,16 +203,19 @@ fn symbol_of(token: &SyntaxToken, text: &[u8]) -> u64 {
     }
 }
 
+/// Reports whether the kind is an identifier.
 fn is_identifier_kind(kind: &str) -> bool {
     kind == "name" || kind.ends_with("identifier")
 }
 
+/// Reports whether the kind is a literal.
 fn is_literal_kind(kind: &str) -> bool {
     kind.contains("literal")
         || kind.contains("string")
         || matches!(kind, "number" | "integer" | "float" | "decimal" | "char")
 }
 
+/// Returns the hash of the text.
 fn text_hash(text: &[u8]) -> u64 {
     let hash = text.iter().fold(TEXT_HASH_BASIS, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(TEXT_HASH_PRIME)
@@ -264,6 +271,7 @@ struct Index<'a> {
 }
 
 impl<'a> Index<'a> {
+    /// Builds the index of the windows of the files.
     fn build(files: &'a [SourceTokens], window: usize) -> Self {
         let hashes: Vec<Vec<u64>> = files
             .iter()
@@ -283,6 +291,7 @@ impl<'a> Index<'a> {
         }
     }
 
+    /// Returns the symbols at the place.
     fn symbols(&self, (file, index): Place) -> impl Iterator<Item = u64> + '_ {
         self.files
             .get(file)
@@ -319,6 +328,7 @@ impl<'a> Index<'a> {
             .then_some(next)
     }
 
+    /// Returns the runs of duplicated tokens of the file.
     fn runs_of(&self, file: usize) -> Vec<Run> {
         let mut runs = Vec::new();
         let mut current: Option<Run> = None;
@@ -362,6 +372,7 @@ fn line_span(tokens: &[NormalizedToken]) -> (u32, u32, usize) {
     (first, last, count)
 }
 
+/// Returns the lines of the tokens.
 fn lines_of(tokens: &[NormalizedToken]) -> impl Iterator<Item = u32> + '_ {
     tokens.iter().map(|token| token.line)
 }
@@ -393,6 +404,7 @@ pub(crate) fn detect(files: &[SourceTokens], min_lines: usize) -> DuplicationRep
     report
 }
 
+/// Reports the duplicated run when it has enough lines.
 fn report_run(
     files: &[SourceTokens],
     run: &Run,

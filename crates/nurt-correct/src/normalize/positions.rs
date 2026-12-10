@@ -6,7 +6,7 @@
 // Responsibility:   Positions in corrected text and their origin in the text as written.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Positions in corrected text and their origin in the text as written.
@@ -47,6 +47,7 @@ struct Segment {
 }
 
 impl Segment {
+    /// Reports whether the segment is a copy of the original.
     fn is_copy(&self) -> bool {
         self.corrected.len() == self.original.len()
     }
@@ -109,6 +110,7 @@ impl PositionMap {
         start..end
     }
 
+    /// Converts the end of a corrected range to an offset of the original text.
     fn end_to_original(&self, end: usize) -> usize {
         let index = self
             .segments
@@ -186,6 +188,7 @@ pub(crate) struct Edit {
 }
 
 impl Edit {
+    /// Creates the edit of the range with the replacement.
     pub(crate) fn new(range: Range<usize>, replacement: impl Into<String>) -> Self {
         Self {
             range,
@@ -228,6 +231,7 @@ pub(crate) fn apply_edits(text: &str, edits: &[Edit]) -> (String, PositionMap) {
     (out, map)
 }
 
+/// Appends the segment to the segments.
 fn push_segment(segments: &mut Vec<Segment>, corrected_start: usize, original: Range<usize>) {
     segments.push(Segment {
         corrected: corrected_start..corrected_start + original.len(),
@@ -246,6 +250,7 @@ pub(crate) struct LineIndex<'a> {
 }
 
 impl<'a> LineIndex<'a> {
+    /// Creates the builder of the positions for the text.
     pub(crate) fn new(text: &'a str) -> Self {
         let first = if text.starts_with(BYTE_ORDER_MARK) {
             BYTE_ORDER_MARK.len_utf8()
@@ -285,6 +290,7 @@ impl<'a> LineIndex<'a> {
     }
 }
 
+/// Rounds the offset down to a character boundary.
 fn floor_char_boundary(text: &str, mut offset: usize) -> usize {
     while offset > 0 && !text.is_char_boundary(offset) {
         offset -= 1;
@@ -292,6 +298,7 @@ fn floor_char_boundary(text: &str, mut offset: usize) -> usize {
     offset
 }
 
+/// Converts the value to a 32-bit number, saturating at the maximum.
 fn saturate(value: usize) -> u32 {
     u32::try_from(value).unwrap_or(u32::MAX)
 }

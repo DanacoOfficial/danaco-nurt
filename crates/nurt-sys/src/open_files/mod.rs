@@ -6,7 +6,7 @@
 // Responsibility:   Processes that hold a file or directory open: the `open_files` command and the [`SystemFileHolders`] service.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Processes that hold a file or directory open: the `open_files` command
@@ -288,6 +288,7 @@ impl OpenFilesStage {
 }
 
 impl StageImpl for OpenFilesStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -296,12 +297,14 @@ impl StageImpl for OpenFilesStage {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for OpenFilesStage {
+    /// Runs the command and returns the holders of the target.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -354,6 +357,7 @@ impl SystemFileHolders {
 }
 
 impl FileHolderService for SystemFileHolders {
+    /// Returns the processes that hold the path open.
     fn holders(&self, path: &Path) -> Result<Vec<FileHolder>> {
         let target = Target::resolve(path)?;
         let scan = platform::scan(&self.root, &target)?;
@@ -369,6 +373,7 @@ impl FileHolderService for SystemFileHolders {
     }
 }
 
+/// Returns the target of the arguments.
 fn target_from_args(args: &BoundArgs) -> Result<Target> {
     let path = args
         .require(PATH)?

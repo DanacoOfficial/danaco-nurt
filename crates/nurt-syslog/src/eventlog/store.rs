@@ -6,7 +6,7 @@
 // Responsibility:   Log store over the Windows event log.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log store over the Windows event log.
@@ -61,6 +61,7 @@ impl<S: EventSource> EventLogStore<S> {
         Self { source, limits }
     }
 
+    /// Selects the channels for the unit.
     fn select(&self, unit: Option<&NameMatch>) -> Result<(Vec<String>, bool), Error> {
         let Some(unit) = unit else {
             return Ok((DEFAULT_CHANNELS.map(str::to_owned).to_vec(), false));
@@ -84,6 +85,7 @@ impl<S: EventSource> EventLogStore<S> {
         Ok((matched, false))
     }
 
+    /// Works out where reading resumes from the cursor.
     fn resume(&self, cursor: Option<&Cursor>, notices: &Notices) -> Result<Option<Resume>, Error> {
         match cursor {
             None => Ok(None),
@@ -193,6 +195,7 @@ struct Resume {
 }
 
 impl Resume {
+    /// Returns the record number in the channel, if the cursor points into it.
     fn record_in(&self, channel: &str) -> Option<u64> {
         match &self.cursor {
             Cursor::EventLog {
@@ -256,6 +259,7 @@ struct ChannelEvents<'s, S: EventSource> {
 }
 
 impl<S: EventSource> ChannelEvents<'_, S> {
+    /// Converts the event of the source into a log event.
     fn read(&self, event: &S::Event) -> Option<LogEvent> {
         let Ok(text) = self.source.render_xml(event) else {
             self.skip(SKIPPED_IO);
@@ -276,6 +280,7 @@ impl<S: EventSource> ChannelEvents<'_, S> {
             .then_some(mapped)
     }
 
+    /// Records a notice that the class of events was skipped.
     fn skip(&self, class: &str) {
         let mut notice = LogNotice::new(NoticeCode::FileSkipped);
         notice.path = Some(self.channel.clone());
@@ -288,6 +293,7 @@ impl<S: EventSource> ChannelEvents<'_, S> {
 impl<S: EventSource> Iterator for ChannelEvents<'_, S> {
     type Item = Result<LogEvent, Error>;
 
+    /// Returns the next log event.
     fn next(&mut self) -> Option<Self::Item> {
         loop {
             match self.events.next()? {
@@ -302,6 +308,7 @@ impl<S: EventSource> Iterator for ChannelEvents<'_, S> {
     }
 }
 
+/// Creates the error of an unknown channel.
 fn unknown_channel(name: &str, available: &[String]) -> Error {
     Error::new(
         ErrorCode::UnknownValue,
@@ -311,6 +318,7 @@ fn unknown_channel(name: &str, available: &[String]) -> Error {
     .with_expected(json!(channels::nearest(name, available)))
 }
 
+/// Creates the error of channels that need privileges.
 fn privilege_error(channels: &str) -> Error {
     Error::new(
         ErrorCode::Privilege,
@@ -322,6 +330,7 @@ fn privilege_error(channels: &str) -> Error {
     .with_detail("channel", json!(channels))
 }
 
+/// Converts the error of the source into an error.
 fn source_error(error: &SourceError, channel: &str, xpath: &str) -> Error {
     match error {
         SourceError::AccessDenied => privilege_error(channel),

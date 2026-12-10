@@ -6,7 +6,7 @@
 // Responsibility:   Schemas of the effect report.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Schemas of the effect report.
@@ -15,7 +15,7 @@
 //! generated from the Rust types. The tests check that the generated schema
 //! equals its approved snapshot (set `NURT_BLESS=1` to rewrite the snapshot),
 //! that the two schemas agree on fields and codes, that every golden report
-//! passes both, and that neither schema has a field about undo or journal
+//! passes both, and that neither schema has a field about undo or log
 //! state.
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -33,7 +33,7 @@ use nurt_contracts::report::{
 use serde_json::Value;
 
 /// Property names that would tell whether, until when or how an operation
-/// can be undone, or expose the state of a journal entry. The name
+/// can be undone, or expose the state of a log entry. The name
 /// `remaining` is not in the list: `continuation.remaining` counts the units
 /// of a shortened result that `next` has not given yet.
 const UNDO_WINDOW_FIELDS: &[&str] = &[
@@ -276,7 +276,7 @@ fn result_file_is_an_optional_string() {
 }
 
 #[test]
-fn schemas_have_no_field_about_undo_or_journal_state() {
+fn schemas_have_no_field_about_undo_or_log_state() {
     for (name, schema) in [("published", published()), ("generated", generated())] {
         let mut names = BTreeSet::new();
         property_names(&schema, &mut names);
@@ -291,7 +291,7 @@ fn schemas_have_no_field_about_undo_or_journal_state() {
     for state in ["available", "expired", "undone", "expiring", "undoable"] {
         assert!(
             !statuses.contains(state),
-            "the report status `{state}` describes the journal"
+            "the report status `{state}` describes the log"
         );
     }
 }
@@ -319,7 +319,7 @@ fn published_schema_rejects_malformed_reports() {
             "empty irreversible",
             serde_json::json!({ "irreversible": [] }),
         ),
-        ("journal status", serde_json::json!({ "status": "undone" })),
+        ("log status", serde_json::json!({ "status": "undone" })),
         ("bad hash", serde_json::json!({ "ast_hash": "sha256:XYZ" })),
         ("bad version", serde_json::json!({ "nurt": "2.0" })),
         ("operation zero", serde_json::json!({ "op": 0 })),

@@ -6,7 +6,7 @@
 // Responsibility:   Reading of a documentation file: the YAML front matter (with a line-by-line reading for files whose front matter is not strict YAML), the title, the description and the body without the header comments.
 // Dependencies:     yaml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { parse } from 'yaml';
@@ -22,6 +22,7 @@ const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?/;
 const LEADING_COMMENTS = /^(?:\s*<!--[\s\S]*?-->\s*)+/;
 const FIRST_HEADING = /^#\s+(.+?)\s*#*\s*$/m;
 
+// Parses the front matter leniently.
 function parseLenient(block: string): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   for (const line of block.split(/\r?\n/)) {
@@ -60,6 +61,7 @@ function stripFrontMatter(text: string): { front: Record<string, unknown>; rest:
   return { front, rest: text.slice(match[0].length) };
 }
 
+// Returns the first paragraph of the body.
 function firstParagraph(body: string): string {
   let inFence = false;
   const lines: string[] = [];

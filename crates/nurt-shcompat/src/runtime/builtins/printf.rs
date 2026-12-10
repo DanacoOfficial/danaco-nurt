@@ -6,7 +6,7 @@
 // Responsibility:   The formatting engine of `printf` and the backslash escapes of `echo`.
 // Dependencies:     expand, prompt
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The formatting engine of `printf` and the backslash escapes of `echo`.
@@ -22,11 +22,13 @@ pub(crate) struct Formatted {
     pub(crate) errors: Vec<String>,
 }
 
+/// Appends the character to the output as UTF-8 bytes.
 fn push_char(out: &mut Vec<u8>, c: char) {
     let mut buffer = [0_u8; 4];
     out.extend_from_slice(c.encode_utf8(&mut buffer).as_bytes());
 }
 
+/// Reads the hexadecimal digits of the escape.
 fn hex_digits(chars: &[char], pos: &mut usize, max: usize) -> Option<u32> {
     let mut value = 0_u32;
     let mut count = 0;
@@ -41,6 +43,7 @@ fn hex_digits(chars: &[char], pos: &mut usize, max: usize) -> Option<u32> {
     (count > 0).then_some(value)
 }
 
+/// Reads the octal digits of the escape.
 fn octal_digits(chars: &[char], pos: &mut usize, max: usize, first: Option<u32>) -> u32 {
     let mut value = first.unwrap_or(0);
     let mut count = usize::from(first.is_some());
@@ -137,6 +140,7 @@ struct Spec {
     utf8: bool,
 }
 
+/// Pads the text to the width of the specification.
 fn pad(text: &[u8], spec: &Spec, numeric: bool) -> Vec<u8> {
     let length = if spec.utf8 {
         String::from_utf8_lossy(text).chars().count()
@@ -214,6 +218,7 @@ fn parse_integer(argument: &str) -> (i128, Option<String>) {
     }
 }
 
+/// Parses the floating point argument.
 fn parse_float(argument: &str) -> (f64, Option<String>) {
     let trimmed = argument.trim();
     if let Some(rest) = trimmed
@@ -241,6 +246,7 @@ fn parse_float(argument: &str) -> (f64, Option<String>) {
     }
 }
 
+/// Formats the value in the exponent notation.
 fn format_exponent(value: f64, precision: usize, upper: bool) -> String {
     if !value.is_finite() {
         return format_special(value, upper);
@@ -259,6 +265,7 @@ fn format_exponent(value: f64, precision: usize, upper: bool) -> String {
     if upper { text.to_uppercase() } else { text }
 }
 
+/// Formats the infinite or the undefined value.
 fn format_special(value: f64, upper: bool) -> String {
     let text = if value.is_nan() {
         "nan"
@@ -274,6 +281,7 @@ fn format_special(value: f64, upper: bool) -> String {
     }
 }
 
+/// Formats the value in the general notation.
 fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) -> String {
     if !value.is_finite() {
         return format_special(value, upper);
@@ -318,6 +326,7 @@ fn format_general(value: f64, precision: usize, upper: bool, alternate: bool) ->
     text
 }
 
+/// Quotes the argument for the shell.
 fn quote_argument(argument: &str, utf8: bool) -> String {
     if argument.is_empty() {
         return "''".to_owned();
@@ -395,6 +404,7 @@ pub(crate) fn format(
     result
 }
 
+/// Returns the next argument of the format.
 fn next_argument<'a>(args: &'a [String], index: &mut usize) -> Option<&'a str> {
     let argument = args.get(*index).map(String::as_str);
     if argument.is_some() {
@@ -407,6 +417,7 @@ fn next_argument<'a>(args: &'a [String], index: &mut usize) -> Option<&'a str> {
     clippy::cognitive_complexity,
     reason = "the function handles the cases of the syntax or of the command one after another"
 )]
+/// Formats the arguments once with the format.
 fn format_once(
     format: &str,
     args: &[String],
@@ -619,6 +630,7 @@ fn format_once(
     false
 }
 
+/// Formats the integer for the conversion.
 fn format_integer(value: i128, conversion: char, spec: &Spec) -> Vec<u8> {
     let (negative, magnitude) = match conversion {
         'd' | 'i' => (value < 0, value.unsigned_abs()),
@@ -665,6 +677,7 @@ fn format_integer(value: i128, conversion: char, spec: &Spec) -> Vec<u8> {
     pad(format!("{prefix}{digits}").as_bytes(), &local, true)
 }
 
+/// Formats the floating point number for the conversion.
 fn format_float(value: f64, conversion: char, spec: &Spec) -> Vec<u8> {
     let precision = spec.precision.unwrap_or(6);
     let upper = conversion.is_ascii_uppercase();
@@ -700,12 +713,14 @@ fn format_float(value: f64, conversion: char, spec: &Spec) -> Vec<u8> {
 mod tests {
     use super::{decode_backslashes, format};
 
+    /// Runs the template with the arguments for the tests.
     fn run(template: &str, args: &[&str]) -> String {
         let args: Vec<String> = args.iter().map(|a| (*a).to_owned()).collect();
         let formatted = format(template, &args, &|_, _| "TIME".to_owned(), true);
         String::from_utf8_lossy(&formatted.bytes).into_owned()
     }
 
+    /// Covers the case: formats strings and numbers.
     #[test]
     fn formats_strings_and_numbers() {
         assert_eq!(run("%s-%s\n", &["a", "b"]), "a-b\n");
@@ -722,6 +737,7 @@ mod tests {
         assert_eq!(run("%#x %#o", &["255", "8"]), "0xff 010");
     }
 
+    /// Covers the case: formats floating point numbers.
     #[test]
     fn formats_floating_point_numbers() {
         assert_eq!(run("%f", &["3.14159"]), "3.141590");
@@ -737,6 +753,7 @@ mod tests {
         assert_eq!(run("%G", &["0.00001234"]), "1.234E-05");
     }
 
+    /// Covers the case: reuses the format while arguments remain.
     #[test]
     fn reuses_the_format_while_arguments_remain() {
         assert_eq!(run("%s,", &["a", "b", "c"]), "a,b,c,");
@@ -745,6 +762,7 @@ mod tests {
         assert_eq!(run("%s|%d", &[]), "|0");
     }
 
+    /// Covers the case: processes escapes in formats and arguments.
     #[test]
     fn processes_escapes_in_formats_and_arguments() {
         assert_eq!(run("a\\tb\\n", &[]), "a\tb\n");
@@ -754,6 +772,7 @@ mod tests {
         assert_eq!(run("100%%", &[]), "100%");
     }
 
+    /// Covers the case: supports star width quoting and time.
     #[test]
     fn supports_star_width_quoting_and_time() {
         assert_eq!(run("%*d|%-*d|", &["4", "7", "4", "7"]), "   7|7   |");
@@ -761,6 +780,7 @@ mod tests {
         assert_eq!(run("%(%Y)T", &["0"]), "TIME");
     }
 
+    /// Covers the case: reports invalid numbers and directives.
     #[test]
     fn reports_invalid_numbers_and_directives() {
         let args = vec!["abc".to_owned(), "12x".to_owned()];
@@ -776,6 +796,7 @@ mod tests {
         assert_eq!(bad.errors, ["`y': invalid format character"]);
     }
 
+    /// Covers the case: decodes echo escapes.
     #[test]
     fn decodes_echo_escapes() {
         assert_eq!(

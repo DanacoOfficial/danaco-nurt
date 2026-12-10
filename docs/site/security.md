@@ -10,7 +10,7 @@ order: 12
 <!-- Responsibility:   Security of Danaco Nurt: how to report a vulnerability and the guarantees of the console. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Security
 
@@ -63,7 +63,7 @@ The nearest forms that keep the properties are, from the safest:
 | A WebAssembly extension | A sandbox; files only through the host calls, within `permissions`; writes through the trash. | The commands of the extension, with the changes they plan. |
 | `run` with a program that wraps the library | A process of its own, with limits (`timeout`, `max_memory`) and detection of the files it changes. | The `exec` record and the changes found. |
 | A native extension library with the fixed entry point `nurt_ext_run` | The process of the engine; allowed only with `ext.native = true`. | The commands of the extension; commands with `writes` are refused. |
-| A native extension with a declared function binding (`[stage.call]`) | The process of the engine; allowed only with `ext.native = true` and a build with the feature `native`. | A command that is an external effect and is irreversible: the report lists it among the irreversible effects, and the rule of the zones and the approval limits apply to it. |
+| A native extension with a declared function binding (`[stage.call]`) | The process of the engine; allowed only with `ext.native = true` and a build with the feature `native`. | A command that is an external effect and is irreversible: the report lists it among the irreversible effects; it needs an approval only when it runs with elevated rights. |
 
 The binding is declared by the account that installs the extension, in the manifest `nurt-ext.toml`, and covers a fixed set of types: integers, `bool`, `f64`, a text passed as a `const char *` or as a pointer and a length, and a result that is one of these or a text that the library owns. It has no structures, callbacks, variadic functions or output buffers. The signature is the declaration of the account: a function that does not have it is a defect of the extension, as in any native extension, which is why the form is off by default and every call is reported as an irreversible effect. The rules of the binding are in [Extensions](../reference/extensions.md).
 

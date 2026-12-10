@@ -3,10 +3,10 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-cli::cmd_changes
-// Responsibility:   The journaled file changes of the cmd interpreter, made by programs of the Nurt engine.
+// Responsibility:   The recorded file changes of the cmd interpreter, made by programs of the Nurt engine.
 // Dependencies:     nurt-cmd, nurt-core, nurt-contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The file changes of the `cmd` interpreter through the engine of Nurt.
@@ -14,7 +14,7 @@
 //! Each change of `del`, `copy`, `move`, `ren`, `md`, `rd` and `mklink` runs
 //! one program of the Nurt command language (`remove`, `copy`, `move`,
 //! `create`, `write`) on the system engine, so the file layer records it in
-//! the journal and `nurt undo` reverses it. The variable `NURT_CMD_JOURNAL`
+//! the trash and `nurt undo` reverses it. The variable `NURT_CMD_TRASH`
 //! with the value `off` keeps the interpreter on the direct changes.
 //!
 //! An error of a program becomes an [`io::Error`] whose kind follows the
@@ -30,8 +30,8 @@ use nurt_cmd::changes::{FileChanges, LinkKind};
 use nurt_contracts::envelope::Request;
 use nurt_core::{Engine, EngineConfig, Frontend, LanguageFrontend, UnavailableFrontend};
 
-/// The variable that turns the journal of the interpreter off.
-pub const JOURNAL_VARIABLE: &str = "NURT_CMD_JOURNAL";
+/// The variable that turns the trash of the interpreter off.
+pub const LOG_VARIABLE: &str = "NURT_CMD_TRASH";
 
 /// File changes made by programs of an engine of Nurt.
 pub struct EngineChanges {
@@ -39,6 +39,7 @@ pub struct EngineChanges {
 }
 
 impl EngineChanges {
+    /// Returns the locked engine.
     fn engine(&self) -> MutexGuard<'_, Engine> {
         match self.engine.lock() {
             Ok(guard) => guard,
@@ -91,10 +92,12 @@ fn text_literal(text: &str) -> String {
 }
 
 impl FileChanges for EngineChanges {
+    /// Creates the directory at the path.
     fn create_directory(&self, path: &Path) -> io::Result<()> {
         self.run(&format!("create {} type: directory", literal(path)))
     }
 
+    /// Removes the directory at the path.
     fn remove_directory(&self, path: &Path, recursive: bool) -> io::Result<()> {
         if !recursive {
             let empty = std::fs::read_dir(path)?.next().is_none();
@@ -105,10 +108,12 @@ impl FileChanges for EngineChanges {
         self.run(&format!("remove {} on_missing: error", literal(path)))
     }
 
+    /// Removes the file at the path.
     fn remove_file(&self, path: &Path) -> io::Result<()> {
         self.run(&format!("remove {} on_missing: error", literal(path)))
     }
 
+    /// Writes the content to the file.
     fn write_file(&self, target: &Path, content: &[u8]) -> io::Result<()> {
         match std::str::from_utf8(content) {
             Ok(text) => self.run(&format!(
@@ -120,6 +125,7 @@ impl FileChanges for EngineChanges {
         }
     }
 
+    /// Copies the source file to the target.
     fn copy_file(&self, source: &Path, target: &Path) -> io::Result<()> {
         self.run(&format!(
             "copy {} to: {} on_conflict: overwrite",
@@ -128,6 +134,7 @@ impl FileChanges for EngineChanges {
         ))
     }
 
+    /// Moves the source to the target.
     fn rename(&self, source: &Path, target: &Path) -> io::Result<()> {
         self.run(&format!(
             "move {} to: {} on_conflict: error",
@@ -136,6 +143,7 @@ impl FileChanges for EngineChanges {
         ))
     }
 
+    /// Creates the link to the target.
     fn create_link(&self, link: &Path, target: &Path, kind: LinkKind) -> io::Result<()> {
         let options = match kind {
             LinkKind::Hard => "type: link hard: true",
@@ -150,12 +158,12 @@ impl FileChanges for EngineChanges {
     }
 }
 
-/// The journaled changes for the interpreter, unless `NURT_CMD_JOURNAL` is
+/// The recorded changes for the interpreter, unless `NURT_CMD_TRASH` is
 /// `off` or the engine cannot be opened; `None` keeps the direct changes.
 #[must_use]
-pub fn journaled_changes() -> Option<Arc<dyn FileChanges>> {
+pub fn logged_changes() -> Option<Arc<dyn FileChanges>> {
     let switched_off =
-        std::env::var(JOURNAL_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"));
+        std::env::var(LOG_VARIABLE).is_ok_and(|value| value.eq_ignore_ascii_case("off"));
     if switched_off {
         return None;
     }
@@ -173,6 +181,7 @@ pub fn journaled_changes() -> Option<Arc<dyn FileChanges>> {
 mod tests {
     use super::*;
 
+    /// Covers the case: paths become text literals with forward slashes.
     #[test]
     fn paths_become_text_literals_with_forward_slashes() {
         assert_eq!(literal(Path::new("C:\\a b\\c\"d")), "\"C:/a b/c\\\"d\"");

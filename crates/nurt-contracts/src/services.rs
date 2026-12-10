@@ -6,7 +6,7 @@
 // Responsibility:   Services shared between command crates of different domains.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Services shared between command crates of different domains.
@@ -65,6 +65,7 @@ pub struct InvalidServiceId {
 }
 
 impl fmt::Display for InvalidServiceId {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -80,6 +81,7 @@ impl std::error::Error for InvalidServiceId {}
 /// Longest format or language identifier, in bytes.
 const MAX_ID_LEN: usize = 64;
 
+/// Reports whether the text is a valid identifier.
 const fn is_valid_id(text: &str) -> bool {
     let bytes = text.as_bytes();
     if bytes.len() > MAX_ID_LEN {
@@ -133,6 +135,7 @@ macro_rules! service_id {
         }
 
         impl fmt::Display for $name {
+            /// Writes the value as text.
             fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
                 f.write_str(&self.0)
             }
@@ -141,12 +144,14 @@ macro_rules! service_id {
         impl std::str::FromStr for $name {
             type Err = InvalidServiceId;
 
+            /// Parses the value from text.
             fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
                 Self::new(text)
             }
         }
 
         impl Serialize for $name {
+            /// Serializes the value.
             fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
                 serializer.serialize_str(&self.0)
             }
@@ -160,10 +165,12 @@ macro_rules! service_id {
         }
 
         impl JsonSchema for $name {
+            /// Returns the name of the schema of the type.
             fn schema_name() -> Cow<'static, str> {
                 Cow::Borrowed($schema_name)
             }
 
+            /// Returns the JSON schema of the type.
             fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
                 json_schema!({
                     "type": "string",
@@ -381,6 +388,7 @@ pub struct SerializeOptions {
 }
 
 impl Default for SerializeOptions {
+    /// Creates the default value.
     fn default() -> Self {
         Self {
             header: true,
@@ -1264,6 +1272,7 @@ impl ServiceKind {
 }
 
 impl fmt::Display for ServiceKind {
+    /// Writes the name of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -1427,6 +1436,7 @@ impl Services {
 }
 
 impl fmt::Debug for Services {
+    /// Writes the debug description of the services.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Services")
             .field("available", &self.available())

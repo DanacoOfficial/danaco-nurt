@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-exec/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.5, 2026-11-30
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -29,7 +29,6 @@ nurt-contracts = { workspace = true }
 nurt-types = { workspace = true }
 nurt-plan = { workspace = true }
 nurt-catalog = { workspace = true }
-nurt-report = { workspace = true }
 rayon = { workspace = true }
 regex = { workspace = true }
 serde_json = { workspace = true }

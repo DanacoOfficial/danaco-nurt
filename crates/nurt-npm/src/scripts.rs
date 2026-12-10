@@ -6,7 +6,7 @@
 // Responsibility:   Running the scripts of package.json in the environment npm gives them.
 // Dependencies:     crate::config, crate::manifest
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scripts of `package.json`.
@@ -140,6 +140,7 @@ pub fn quote(argument: &str) -> String {
     }
 }
 
+/// Builds the command that runs the script in the shell.
 fn shell_command(context: &ScriptContext, script: &str) -> Command {
     if let Some(shell) = &context.script_shell {
         let mut command = Command::new(shell);
@@ -284,6 +285,7 @@ pub fn run_with_hooks(
 mod tests {
     use super::*;
 
+    /// Covers the case: arguments are quoted for the shell.
     #[test]
     fn arguments_are_quoted_for_the_shell() {
         if cfg!(windows) {
@@ -297,6 +299,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a script sees the environment of npm.
     #[cfg(unix)]
     #[test]
     fn a_script_sees_the_environment_of_npm() {

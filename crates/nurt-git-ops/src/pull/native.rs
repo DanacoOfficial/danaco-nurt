@@ -6,7 +6,7 @@
 // Responsibility:   Transfer and rebase engines of a pull built on the fetch and rebase planners of the crate family.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transfer and rebase engines of a pull built on the fetch and rebase
@@ -14,7 +14,7 @@
 
 use bstr::{BString, ByteSlice};
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::ExecCtx;
 use nurt_git::apply::{ApplyContext, ApplyPlan, RefPlan, RefTarget, ReflogLine};
 use nurt_git::fetch::{FetchPlan, FetchRequest as GitFetchRequest, plan_fetch};
@@ -41,6 +41,7 @@ const REMOTE_HEAD_REFLOG: &str = "fetch";
 pub struct PlanFetch;
 
 impl PullFetch for PlanFetch {
+    /// Fetches the remote into the repository.
     fn fetch(
         &self,
         repo: &GitRepo,
@@ -155,6 +156,7 @@ fn tracking_refspec(repo: &GitRepo, remote: &str, spec: &str) -> String {
 pub struct PlanRebase;
 
 impl PullRebase for PlanRebase {
+    /// Rebases the branch.
     fn rebase(
         &self,
         repo: &GitRepo,
@@ -234,6 +236,7 @@ fn replays_merge_commits(repo: &GitRepo, request: &RebaseRequest) -> Result<bool
     Ok(false)
 }
 
+/// Builds the error for the rebase that preserves merges, which is not supported.
 fn merges_unsupported() -> Error {
     Error::new(
         ErrorCode::GitUnsupported,

@@ -6,7 +6,7 @@
 // Responsibility:   Parser tests: inputs with the expected shape of the tree or the expected errors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parser tests. Every case names a source text, fragments that the compact
@@ -1149,11 +1149,7 @@ const FAILURES: &[Case] = &[
     case!("foo > ", [], ["MissingFileSpecification"]),
     case!("echo 1 | 2", [], ["ExpressionsMustBeFirstInPipeline"]),
     case!("switch ($x) { 1 }", [], ["MissingStatementBlock"]),
-    case!(
-        "workflow w { }",
-        [],
-        ["WorkflowNotSupportedInPowerShellCore"]
-    ),
+    case!("workflow w { parallel { 1 } }", ["BlockStatementAst"], []),
     case!("1 }\n2", [], ["UnexpectedToken"]),
     case!("foo -Name:", [], ["ParameterRequiresArgument"]),
     case!("$x = 1; $y = ", [], ["MissingExpressionAfterOperator"]),

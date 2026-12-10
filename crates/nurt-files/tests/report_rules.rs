@@ -6,7 +6,7 @@
 // Responsibility:   The changes of `move` and `rename` satisfy the rules of the report.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The changes of `move` and `rename` satisfy the rules of the report: the
@@ -23,7 +23,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{Change, ChangeAction};
 use nurt_contracts::report::{Report, ReportStatus, ReportViolation};
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInput};
@@ -64,7 +64,7 @@ fn plan_and_apply(test: &TestContext, args: &BoundArgs) -> Result<(Vec<Change>, 
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     let planned = plan.changes.clone();
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     let StageData::Records(stream) = outcome.output.data else {
         panic!("the stage returns the effect record");

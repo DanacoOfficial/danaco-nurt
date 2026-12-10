@@ -6,7 +6,7 @@
 // Responsibility:   Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.
 // Dependencies:     nurt_contracts, nurt_core, nurt_testkit, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Data set of pairs "task → Danaco Nurt program", `nurt-bench-pair/2`.
@@ -139,6 +139,7 @@ pub struct Candidate {
     pub tree: Option<Tree>,
 }
 
+/// Creates a candidate of the dataset.
 fn candidate(
     source: Source,
     origin: &str,
@@ -209,6 +210,7 @@ pub fn from_tasks(tasks: &[TaskFile], fixtures: &Path) -> Result<Vec<Candidate>>
     Ok(candidates)
 }
 
+/// Returns the fenced block that starts at the line.
 fn fenced_block(lines: &[&str], start: usize) -> Option<(String, usize)> {
     let end = lines
         .get(start + 1..)?
@@ -219,6 +221,7 @@ fn fenced_block(lines: &[&str], start: usize) -> Option<(String, usize)> {
     Some((lines.get(start + 1..end)?.join("\n"), end))
 }
 
+/// Returns the paragraph before the line.
 fn paragraph_before(lines: &[&str], index: usize) -> String {
     let mut collected = Vec::new();
     for line in lines.get(..index).unwrap_or_default().iter().rev() {
@@ -503,6 +506,7 @@ pub trait Validator {
     fn run(&mut self, request: &Request) -> Result<Outcome>;
 }
 
+/// Returns the text of the error in the value.
 fn error_text(value: &Value) -> Option<String> {
     let error = value
         .get("error")
@@ -511,6 +515,7 @@ fn error_text(value: &Value) -> Option<String> {
 }
 
 impl Validator for RpcClient {
+    /// Checks the request through the server.
     fn check(&mut self, request: &Request) -> Result<Outcome> {
         let response = self.request("check", request, CALL_TIMEOUT)?;
         Ok(Outcome {
@@ -519,6 +524,7 @@ impl Validator for RpcClient {
         })
     }
 
+    /// Runs the request through the server.
     fn run(&mut self, request: &Request) -> Result<Outcome> {
         let response = self.request("run", request, RUN_TIMEOUT)?;
         Ok(Outcome {
@@ -577,6 +583,7 @@ impl EngineValidator {
 }
 
 impl Validator for EngineValidator {
+    /// Checks the request with the engine.
     fn check(&mut self, request: &Request) -> Result<Outcome> {
         Ok(match self.engine.check(request) {
             Ok(_) => Outcome::default(),
@@ -592,6 +599,7 @@ impl Validator for EngineValidator {
         })
     }
 
+    /// Runs the request with the engine.
     fn run(&mut self, request: &Request) -> Result<Outcome> {
         let handle = self.engine.start(request, Arc::new(NullListener));
         let Some(response) = handle.wait(Some(RUN_TIMEOUT)) else {
@@ -627,6 +635,7 @@ fn bound_without_planner(error: &Error) -> bool {
     error.code == ErrorCode::Unsupported && error.details.contains_key("command")
 }
 
+/// Builds the request of the pair.
 fn request(pair: &Pair, base: &Path) -> Request {
     let options = RequestOptions {
         base: Some(base.display().to_string().replace('\\', "/")),
@@ -710,6 +719,7 @@ pub struct DatasetSummary {
     pub unvalidated: usize,
 }
 
+/// Writes the pairs as lines.
 fn write_lines(path: &Path, pairs: &[Pair]) -> Result<()> {
     let mut text = String::new();
     for pair in pairs {
@@ -820,6 +830,7 @@ mod tests {
 
     const PAGE: &str = "---\ncommand: replace\n---\n# replace\n\n## Examples\n\nReplace a call in one file:\n\n```nurt example\nreplace \"old(\" \"new(\" in: [\"a.go\"]\n```\n\n```json fs-before\n{\"format\": \"nurt-fs-snapshot/1\", \"entries\": [{\"path\": \"a.go\", \"type\": \"file\", \"content_utf8\": \"old(1)\\n\"}]}\n```\n\n```text expected\n1 file changed\n```\n\nPreview the change\nin every file:\n\n```nurt example\nreplace \"a\" \"b\" in: [\"**\"] preview: true\n```\n\n```nurt example\nfind \".\"\n```\n";
 
+    /// Creates a task file for the tests.
     fn task(id: &str, split: &str, program: &str) -> TaskFile {
         let mut document = task_document(id);
         document["split"] = json!(split);
@@ -828,6 +839,7 @@ mod tests {
         TaskFile::from_document(&PathBuf::from("t.json"), document).unwrap()
     }
 
+    /// Covers the case: reads examples of a documentation page.
     #[test]
     fn reads_examples_of_a_documentation_page() {
         let candidates = from_page("docs/commands/replace.md", PAGE).unwrap();
@@ -839,6 +851,7 @@ mod tests {
         assert_eq!(candidates[1].pair.source, Source::Docs);
     }
 
+    /// Covers the case: takes public tasks and their translations.
     #[test]
     fn takes_public_tasks_and_their_translations() {
         let dir = tempfile::tempdir().unwrap();
@@ -862,6 +875,7 @@ mod tests {
         assert!(candidates.iter().all(|c| c.pair.origin == "edit-001"));
     }
 
+    /// Covers the case: pairs that differ only in white space are one pair and stale files go.
     #[test]
     fn pairs_that_differ_only_in_white_space_are_one_pair_and_stale_files_go() {
         let first = candidate(
@@ -906,15 +920,18 @@ mod tests {
     struct Fixed(Outcome);
 
     impl Validator for Fixed {
+        /// Returns an empty outcome for the check.
         fn check(&mut self, _request: &Request) -> Result<Outcome> {
             Ok(Outcome::default())
         }
 
+        /// Returns the prepared outcome of the run.
         fn run(&mut self, _request: &Request) -> Result<Outcome> {
             Ok(self.0.clone())
         }
     }
 
+    /// Covers the case: a partial execution is not an executed pair.
     #[test]
     fn a_partial_execution_is_not_an_executed_pair() {
         for (status, executed) in [("ok", true), ("partial", false), ("failed", false)] {
@@ -930,6 +947,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reads habit tables.
     #[test]
     fn reads_habit_tables() {
         let dir = tempfile::tempdir().unwrap();
@@ -944,6 +962,7 @@ mod tests {
         assert!(from_habits(&path).is_err());
     }
 
+    /// Covers the case: validates and writes pairs.
     #[test]
     fn validates_and_writes_pairs() {
         let dir = tempfile::tempdir().unwrap();
@@ -1010,6 +1029,7 @@ mod tests {
         assert!(dir.path().join("dry/candidates.jsonl").is_file());
     }
 
+    /// Creates the engine used by the tests.
     fn fixture_engine() -> Engine {
         let frontend = nurt_core::fixtures::FixtureFrontend::new()
             .with_bound(
@@ -1023,6 +1043,7 @@ mod tests {
         open_engine(Some(Arc::new(frontend))).unwrap()
     }
 
+    /// Covers the case: engine validator binds known programs and rejects unknown ones.
     #[test]
     fn engine_validator_binds_known_programs_and_rejects_unknown_ones() {
         let dir = tempfile::tempdir().unwrap();
@@ -1046,6 +1067,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: engine without front end leaves pairs unvalidated.
     #[test]
     fn engine_without_front_end_leaves_pairs_unvalidated() {
         let dir = tempfile::tempdir().unwrap();
@@ -1057,6 +1079,7 @@ mod tests {
         assert!(dir.path().join("out/unvalidated.jsonl").is_file());
     }
 
+    /// Covers the case: takes programs of passed nurt runs.
     #[test]
     fn takes_programs_of_passed_nurt_runs() {
         use crate::condition::Condition;

@@ -6,7 +6,7 @@
 // Responsibility:   The screen modes a program sets on the terminal of the user.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The screen modes a program sets on the terminal of the user.
@@ -76,6 +76,7 @@ impl ModeTracker {
         }
     }
 
+    /// Records the change of the terminal mode.
     fn note(&mut self, number: u32, set: bool) {
         if !TRACKED.contains(&number) {
             return;
@@ -167,6 +168,7 @@ fn parse(text: &[u8]) -> Parsed {
 mod tests {
     use super::*;
 
+    /// Covers the case: the alternate screen and the cursor are followed.
     #[test]
     fn the_alternate_screen_and_the_cursor_are_followed() {
         let mut tracker = ModeTracker::default();
@@ -178,6 +180,7 @@ mod tests {
         assert!(release.contains("\x1b[?1049l"), "{release:?}");
     }
 
+    /// Covers the case: a program that left its modes leaves nothing to undo.
     #[test]
     fn a_program_that_left_its_modes_leaves_nothing_to_undo() {
         let mut tracker = ModeTracker::default();
@@ -185,6 +188,7 @@ mod tests {
         assert!(tracker.release().is_empty());
     }
 
+    /// Covers the case: a reset removes the mode from what is put back.
     #[test]
     fn a_reset_removes_the_mode_from_what_is_put_back() {
         let mut tracker = ModeTracker::default();
@@ -198,6 +202,7 @@ mod tests {
         assert!(!release.contains("1000"));
     }
 
+    /// Covers the case: a sequence split between two chunks is read.
     #[test]
     fn a_sequence_split_between_two_chunks_is_read() {
         let mut tracker = ModeTracker::default();
@@ -206,6 +211,7 @@ mod tests {
         assert_eq!(tracker.reclaim(), b"\x1b[?1049h");
     }
 
+    /// Covers the case: other sequences and modes are ignored.
     #[test]
     fn other_sequences_and_modes_are_ignored() {
         let mut tracker = ModeTracker::default();

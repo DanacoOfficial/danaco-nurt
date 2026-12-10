@@ -6,7 +6,7 @@
 // Responsibility:   Shared building blocks of the administration cmdlets: declaration, parameters, Nurt programs and records.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shared building blocks of the administration cmdlets.
@@ -43,16 +43,19 @@ struct FnInstance {
 }
 
 impl CmdletInstance for FnInstance {
+    /// Runs the handler of the cmdlet.
     fn process(&mut self, cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
         (self.handler)(cx)
     }
 }
 
 impl Cmdlet for FnCmdlet {
+    /// Returns the description of the cmdlet.
     fn info(&self) -> &CmdletInfo {
         &self.info
     }
 
+    /// Creates the instance of the cmdlet.
     fn create(&self) -> Box<dyn CmdletInstance> {
         Box::new(FnInstance {
             handler: self.handler,
@@ -592,6 +595,7 @@ pub(crate) fn json_to_value(value: &serde_json::Value) -> Value {
     }
 }
 
+/// Converts the field of the record to a value.
 fn convert_field(record: &serde_json::Value, field: &Field) -> Value {
     if let Kind::Const(constant) = field.kind {
         return Value::from(constant);
@@ -771,6 +775,7 @@ pub(crate) fn shape_cim(
     clippy::too_many_arguments,
     reason = "each cmdlet passes the parameters of its query as they are"
 )]
+/// Queries the CIM class and writes the objects to the output.
 pub(crate) fn query_cim(
     cx: &mut dyn CmdletContext,
     command: &str,

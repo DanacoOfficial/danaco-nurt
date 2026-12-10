@@ -6,7 +6,7 @@
 // Responsibility:   Limit decisions of a running tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Limit decisions of a running tree.
@@ -56,6 +56,7 @@ pub(crate) struct Watchdog {
 }
 
 impl Watchdog {
+    /// Creates the watchdog with the limits of the process.
     pub(crate) fn new(limits: &ProcessLimits) -> Self {
         Self {
             timeout: limits.timeout,
@@ -148,6 +149,7 @@ mod tests {
     use super::*;
     use crate::iface::Priority;
 
+    /// Builds process limits without any limit set.
     fn limits() -> ProcessLimits {
         ProcessLimits {
             timeout: None,
@@ -160,10 +162,12 @@ mod tests {
         }
     }
 
+    /// Converts the seconds to a duration.
     fn secs(value: u64) -> Duration {
         Duration::from_secs(value)
     }
 
+    /// Builds a resource usage sample from the CPU time and the resident memory.
     fn usage(cpu_millis: u64, rss: u64) -> ResourceUsage {
         ResourceUsage {
             cpu_time: Duration::from_millis(cpu_millis),
@@ -171,6 +175,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: timeout is reached at the limit.
     #[test]
     fn timeout_is_reached_at_the_limit() {
         let watchdog = Watchdog::new(&ProcessLimits {
@@ -182,6 +187,7 @@ mod tests {
         assert_eq!(watchdog.until_deadline(secs(4)), Some(secs(6)));
     }
 
+    /// Covers the case: silence without processor use is idle.
     #[test]
     fn silence_without_processor_use_is_idle() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -193,6 +199,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(60)), Some(Verdict::Idle));
     }
 
+    /// Covers the case: output restarts the idle window.
     #[test]
     fn output_restarts_the_idle_window() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -206,6 +213,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(110)), Some(Verdict::Idle));
     }
 
+    /// Covers the case: processor use restarts the idle window.
     #[test]
     fn processor_use_restarts_the_idle_window() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -219,6 +227,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(140)), Some(Verdict::Idle));
     }
 
+    /// Covers the case: a wait for a lock restarts the idle window but not the time limit.
     #[test]
     fn a_wait_for_a_lock_restarts_the_idle_window_but_not_the_time_limit() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -236,6 +245,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(500)), Some(Verdict::Timeout));
     }
 
+    /// Covers the case: processor limit is reached by measurement.
     #[test]
     fn processor_limit_is_reached_by_measurement() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -248,6 +258,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(2)), Some(Verdict::Cpu));
     }
 
+    /// Covers the case: memory limit comes before other limits.
     #[test]
     fn memory_limit_comes_before_other_limits() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -260,6 +271,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(5)), Some(Verdict::Memory));
     }
 
+    /// Covers the case: processor time never decreases.
     #[test]
     fn processor_time_never_decreases() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -271,6 +283,7 @@ mod tests {
         assert_eq!(watchdog.verdict(secs(2)), Some(Verdict::Cpu));
     }
 
+    /// Covers the case: sample interval follows the limits.
     #[test]
     fn sample_interval_follows_the_limits() {
         assert_eq!(Watchdog::new(&limits()).sample_interval(), None);
@@ -291,11 +304,13 @@ mod tests {
         assert_eq!(memory.sample_interval(), Some(LIMIT_SAMPLE_INTERVAL));
     }
 
+    /// Covers the case: without time limits there is no deadline.
     #[test]
     fn without_time_limits_there_is_no_deadline() {
         assert_eq!(Watchdog::new(&limits()).until_deadline(secs(1)), None);
     }
 
+    /// Covers the case: the idle deadline does not overflow for the largest limit.
     #[test]
     fn the_idle_deadline_does_not_overflow_for_the_largest_limit() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -310,6 +325,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the nearest of the two deadlines is reported.
     #[test]
     fn the_nearest_of_the_two_deadlines_is_reported() {
         let mut watchdog = Watchdog::new(&ProcessLimits {
@@ -324,6 +340,7 @@ mod tests {
         assert_eq!(watchdog.until_deadline(secs(500)), Some(Duration::ZERO));
     }
 
+    /// Covers the case: a limit of zero is reached at once.
     #[test]
     fn a_limit_of_zero_is_reached_at_once() {
         let timeout = Watchdog::new(&ProcessLimits {
@@ -338,6 +355,7 @@ mod tests {
         assert_eq!(cpu.verdict(Duration::ZERO), Some(Verdict::Cpu));
     }
 
+    /// Covers the case: unchanged output time is not activity.
     #[test]
     fn unchanged_output_time_is_not_activity() {
         let mut watchdog = Watchdog::new(&ProcessLimits {

@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of directory attribute values into values of the language and back.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of directory attribute values into values of the language and
@@ -80,6 +80,7 @@ pub const UAC_WORKSTATION: i64 = 0x1000;
 /// `userAccountControl` bit: the password does not expire.
 pub const UAC_DONT_EXPIRE_PASSWORD: i64 = 0x1_0000;
 
+/// Reports whether the name is in the list, ignoring case.
 fn named(name: &str, list: &[&str]) -> bool {
     list.iter().any(|item| item.eq_ignore_ascii_case(name))
 }
@@ -101,6 +102,7 @@ pub fn is_list_attribute(name: &str) -> bool {
 /// assert!(filetime_to_instant(0).is_none());
 /// assert!(filetime_to_instant(i64::MAX).is_none());
 /// ```
+/// The example shows the use of `filetime_to_instant`.
 #[must_use]
 pub fn filetime_to_instant(ticks: i64) -> Option<Instant> {
     if ticks <= 0 || ticks == i64::MAX {
@@ -121,6 +123,7 @@ pub fn filetime_to_instant(ticks: i64) -> Option<Instant> {
 /// let instant = filetime_to_instant(ticks).unwrap();
 /// assert_eq!(instant_to_filetime(instant), Some(ticks));
 /// ```
+/// The example shows the use of `instant_to_filetime`.
 #[must_use]
 pub fn instant_to_filetime(instant: Instant) -> Option<i64> {
     (instant.as_unix_nanos() / NANOS_PER_TICK)
@@ -137,6 +140,7 @@ pub fn instant_to_filetime(instant: Instant) -> Option<i64> {
 /// assert_eq!(instant.to_string(), "2026-12-03T15:59:59Z");
 /// assert!(generalized_time_to_instant("yesterday").is_none());
 /// ```
+/// The example shows the use of `generalized_time_to_instant`.
 #[must_use]
 pub fn generalized_time_to_instant(text: &str) -> Option<Instant> {
     let digits = text.get(..14)?;
@@ -164,6 +168,7 @@ pub fn generalized_time_to_instant(text: &str) -> Option<Instant> {
 /// assert_eq!(sid_to_text(&sid).unwrap(), "S-1-5-32-544");
 /// assert!(sid_to_text(&sid[..5]).is_none());
 /// ```
+/// The example shows the use of `sid_to_text`.
 #[must_use]
 pub fn sid_to_text(bytes: &[u8]) -> Option<String> {
     let (header, body) = bytes.split_first_chunk::<8>()?;
@@ -198,6 +203,7 @@ pub fn sid_to_text(bytes: &[u8]) -> Option<String> {
 ///     "12345678-9abc-def0-0123-456789abcdef"
 /// );
 /// ```
+/// The example shows the use of `guid_to_text`.
 #[must_use]
 pub fn guid_to_text(bytes: &[u8]) -> Option<String> {
     let bytes: [u8; 16] = bytes.try_into().ok()?;
@@ -256,6 +262,7 @@ pub fn guid_from_text(text: &str) -> Option<[u8; 16]> {
 /// assert_eq!(sid_to_text(&bytes).unwrap(), "S-1-5-21-1-2-3-1001");
 /// assert!(sid_from_text("S-1").is_none());
 /// ```
+/// The example shows the use of `sid_from_text`.
 #[must_use]
 pub fn sid_from_text(text: &str) -> Option<Vec<u8>> {
     let mut parts = text.trim().split('-');
@@ -288,6 +295,7 @@ pub fn sid_from_text(text: &str) -> Option<Vec<u8>> {
 ///
 /// assert_eq!(escape_bytes(&[0x01, 0xab]), "\\01\\ab");
 /// ```
+/// The example shows the use of `escape_bytes`.
 #[must_use]
 pub fn escape_bytes(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("\\{byte:02x}")).collect()
@@ -331,6 +339,7 @@ fn scalar(name: &str, bytes: &[u8]) -> Option<Value> {
     }
 }
 
+/// Creates a binary value from the bytes.
 fn binary(bytes: &[u8]) -> Value {
     Value::Bytes(Bytes::new(bytes.to_vec()))
 }
@@ -349,6 +358,7 @@ fn binary(bytes: &[u8]) -> Value {
 /// assert_eq!(many, Value::List(vec![Value::Text("CN=a".to_owned())]));
 /// assert!(property("accountExpires", &[b"0".to_vec()]).is_none());
 /// ```
+/// The example shows the use of `property`.
 #[must_use]
 pub fn property(name: &str, values: &[Vec<u8>]) -> Option<Value> {
     let converted: Vec<Value> = values
@@ -373,6 +383,7 @@ pub fn property(name: &str, values: &[Vec<u8>]) -> Option<Value> {
 /// assert!(is_enabled(512));
 /// assert!(!is_enabled(514));
 /// ```
+/// The example shows the use of `is_enabled`.
 #[must_use]
 pub const fn is_enabled(user_account_control: i64) -> bool {
     user_account_control & UAC_DISABLED == 0
@@ -386,6 +397,7 @@ pub const fn is_enabled(user_account_control: i64) -> bool {
 /// assert_eq!(with_disabled(512, true), 514);
 /// assert_eq!(with_disabled(514, false), 512);
 /// ```
+/// The example shows the use of `with_disabled`.
 #[must_use]
 pub const fn with_disabled(user_account_control: i64, disabled: bool) -> i64 {
     if disabled {
@@ -409,6 +421,7 @@ pub const fn with_disabled(user_account_control: i64, disabled: bool) -> i64 {
 /// assert_eq!(directory_text(&Value::Bool(true)).unwrap(), "TRUE");
 /// assert!(directory_text(&Value::Null).is_none());
 /// ```
+/// The example shows the use of `directory_text`.
 #[must_use]
 pub fn directory_text(value: &Value) -> Option<String> {
     match value {
@@ -433,6 +446,7 @@ pub fn directory_text(value: &Value) -> Option<String> {
 /// assert_eq!(directory_values(&list).unwrap(), ["a", "2"]);
 /// assert_eq!(directory_values(&Value::Null).unwrap(), Vec::<String>::new());
 /// ```
+/// The example shows the use of `directory_values`.
 #[must_use]
 pub fn directory_values(value: &Value) -> Option<Vec<String>> {
     match value {
@@ -457,6 +471,7 @@ pub fn directory_map(fields: &Fields) -> Option<Vec<(String, Vec<String>)>> {
 mod tests {
     use super::*;
 
+    /// Covers the case: filetime round trips.
     #[test]
     fn filetime_round_trips() {
         let ticks = 133_000_000_000_000_000;
@@ -465,6 +480,7 @@ mod tests {
         assert!(filetime_to_instant(-5).is_none());
     }
 
+    /// Covers the case: times and flags become typed values.
     #[test]
     fn times_and_flags_become_typed_values() {
         let never = property("accountExpires", &[b"9223372036854775807".to_vec()]);
@@ -481,6 +497,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: identifiers become text.
     #[test]
     fn identifiers_become_text() {
         let sid = [
@@ -499,6 +516,7 @@ mod tests {
         assert!(matches!(other, Value::Bytes(_)));
     }
 
+    /// Covers the case: several values make a list.
     #[test]
     fn several_values_make_a_list() {
         let value = property("mail", &[b"a@x".to_vec(), b"b@x".to_vec()]).unwrap();
@@ -511,6 +529,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: language values are written as directory texts.
     #[test]
     fn language_values_are_written_as_directory_texts() {
         let mut fields = Fields::new();
@@ -526,6 +545,7 @@ mod tests {
         assert!(directory_map(&fields).is_none());
     }
 
+    /// Covers the case: the disabled bit is changed alone.
     #[test]
     fn the_disabled_bit_is_changed_alone() {
         assert_eq!(

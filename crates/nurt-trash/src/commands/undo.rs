@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::undo
-// Responsibility:   Stage of the `undo` command: restores the state that preceded selected journal entries, as a new journal entry.
+// Responsibility:   Stage of the `undo` command: restores the state that preceded selected log entries, as a new log entry.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage of the `undo` command: restores the state that preceded selected
-//! journal entries, as a new journal entry.
+//! log entries, as a new log entry.
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
-    MutationTx, OnConflict, OpId, Since, TargetPath, UndoRequest, UndoSelector,
+use nurt_contracts::log::{
+    MutationTx, OnConflict, OpId, Since, TargetPath, UndoPreview, UndoRequest, UndoSelector,
 };
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor,
@@ -75,13 +75,37 @@ pub(super) struct UndoArgs {
     on_conflict: OnConflict,
 }
 
-/// Reads the arguments of `undo`.
-pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
-    let params = Params::new(args);
-    let id = params.op("id")?;
-    let to = params.op("to")?;
-    let file = params.path("file")?;
-    let since = match params.value("since")? {
+/// Checks the arguments that apply to one form only: `since` as a time needs `file`, and `all_sessions` needs `to`.
+///
+/// # Errors
+///
+/// Returns an error when an argument is given without the one that it applies to.
+fn check_scopes(
+    params: &Params<'_>,
+    since: Option<&SinceArg>,
+    has_file: bool,
+    has_to: bool,
+    all_sessions: bool,
+) -> Result<()> {
+    if matches!(since, Some(SinceArg::Time(_))) && !has_file {
+        return Err(params.invalid(
+            "`since` as a time applies only with `file`; give an operation number or a mark to select the session",
+        ));
+    }
+    if all_sessions && !has_to {
+        return Err(params
+            .invalid("`all_sessions` applies only with `to`; add `to` or remove `all_sessions`"));
+    }
+    Ok(())
+}
+
+/// Reads `since`: an operation number, a time or the name of a mark; nothing when it is not given.
+///
+/// # Errors
+///
+/// Returns an error when `since` is empty or of another type.
+fn since_arg(params: &Params<'_>) -> Result<Option<SinceArg>> {
+    Ok(match params.value("since")? {
         None => None,
         Some(Value::Int(number)) => Some(SinceArg::Op(params.op_number(*number)?)),
         Some(Value::Instant(time)) => Some(SinceArg::Time(*time)),
@@ -92,7 +116,16 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             ));
         }
         Some(_) => return Err(params.type_error("since", "int, instant or text")),
-    };
+    })
+}
+
+/// Reads the arguments of `undo`.
+pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
+    let params = Params::new(args);
+    let id = params.op("id")?;
+    let to = params.op("to")?;
+    let file = params.path("file")?;
+    let since = since_arg(&params)?;
     let paths = params.paths("paths")?;
     let all_sessions = params.flag("all_sessions")?;
     let session = params.has("session") && params.flag("session")?;
@@ -107,15 +140,7 @@ pub(super) fn parse(args: &BoundArgs) -> Result<UndoArgs> {
             "give only one of `id`, `to`, `file` and `session` (`since` without `file` selects the session)",
         ));
     }
-    if matches!(since, Some(SinceArg::Time(_))) && file.is_none() {
-        return Err(params.invalid(
-            "`since` as a time applies only with `file`; give an operation number or a mark to select the session",
-        ));
-    }
-    if all_sessions && to.is_none() {
-        return Err(params
-            .invalid("`all_sessions` applies only with `to`; add `to` or remove `all_sessions`"));
-    }
+    check_scopes(&params, since.as_ref(), file.is_some(), to.is_some(), all_sessions)?;
     if paths.as_ref().is_some_and(Vec::is_empty) {
         return Err(
             params.invalid("`paths` lists no path; give at least one path or remove `paths`")
@@ -161,6 +186,7 @@ fn since_op(ctx: &ExecCtx, since: &SinceArg) -> Result<Option<OpId>> {
     })
 }
 
+/// Builds the undo request from the parsed arguments.
 fn request(parsed: &UndoArgs, ctx: &ExecCtx) -> Result<UndoRequest> {
     let selector = match &parsed.selection {
         Selection::Last => UndoSelector::Last,
@@ -214,14 +240,28 @@ fn request(parsed: &UndoArgs, ctx: &ExecCtx) -> Result<UndoRequest> {
     })
 }
 
+/// Adds to the warnings of a preview the scope of `on_conflict: partial` when
+/// the preview found items that differ from the log, so that the preview does
+/// not suggest that `partial` decides them.
+fn note_partial_scope(preview: &mut UndoPreview, mode: OnConflict) {
+    if mode == OnConflict::Partial && !preview.conflicts.is_empty() {
+        preview.warnings.push(
+            "on_conflict: partial applies only to items released for space; items that differ from the log refuse the undo, choose force, restore or include_later"
+                .to_owned(),
+        );
+    }
+}
+
 /// The `undo` command.
 pub(super) struct Undo;
 
 impl StageImpl for Undo {
+    /// Returns the descriptor of the undo stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let paths = match parse(args)?.selection {
             Selection::File { path, .. } => vec![path],
@@ -234,6 +274,7 @@ impl StageImpl for Undo {
         Ok(super::static_info(paths))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -244,7 +285,7 @@ impl EffectStage for Undo {
     /// lists the items that the undo restores. In a preview of a range (`to`,
     /// `session`, `since`) the plan lists every effect: the files and the state
     /// they return to, the items that cannot be restored and why, the
-    /// differences from the journal and the entries that are left alone.
+    /// differences from the log and the entries that are left alone.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -257,7 +298,8 @@ impl EffectStage for Undo {
         let previewing = super::previewing(args, ctx);
         match &request.selector {
             UndoSelector::Op(_) | UndoSelector::Paths { .. } => {
-                let preview = store.undo_preview(&request)?;
+                let mut preview = store.undo_preview(&request)?;
+                note_partial_scope(&mut preview, request.on_conflict);
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
                 if previewing || !preview.warnings.is_empty() {
@@ -265,7 +307,8 @@ impl EffectStage for Undo {
                 }
             }
             UndoSelector::To { .. } if previewing => {
-                let preview = store.undo_preview(&request)?;
+                let mut preview = store.undo_preview(&request)?;
+                note_partial_scope(&mut preview, request.on_conflict);
                 plan.changes = records::preview_changes(&preview);
                 plan.irreversible = records::preview_irreversible(&preview);
                 plan.preview.push(records::preview_record(NAME, &preview));
@@ -281,6 +324,7 @@ impl EffectStage for Undo {
         Ok(plan)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

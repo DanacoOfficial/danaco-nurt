@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-transport::send_pack::testing
-// Responsibility:   Test support: repositories built without the `git` program, a recording journal transaction and a process host for hooks.
+// Responsibility:   Test support: repositories built without the `git` program, a recording log transaction and a process host for hooks.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support: repositories built without the `git` program, a recording
-//! journal transaction and a process host for hooks.
+//! log transaction and a process host for hooks.
 //!
 //! The module is compiled for tests and with the `testutil` feature only.
 
-// Test support fails loudly on setup errors and on misuse of the journal
+// Test support fails loudly on setup errors and on misuse of the log
 // protocol, so the panicking helpers are intended. The process host of the
 // tests starts hook scripts as programs, which production code never does.
 #![allow(
@@ -32,7 +32,7 @@ use std::sync::atomic::AtomicBool;
 use gix::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, OpKind, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetAction,
     TargetIndex, TargetPath, TargetSpec,
@@ -260,16 +260,19 @@ impl Fixture {
 }
 
 impl Default for Fixture {
+    /// Returns the default fixture.
     fn default() -> Self {
         Self::new()
     }
 }
 
+/// Writes the tree of the files and returns its identifier.
 fn write_tree(repo: &gix::Repository, files: &[(&str, &str)]) -> ObjectId {
     enum Node {
         File(ObjectId),
         Dir(BTreeMap<String, Node>),
     }
+    /// Inserts the object at the path of the tree map.
     fn insert(map: &mut BTreeMap<String, Node>, path: &str, id: ObjectId) {
         match path.split_once('/') {
             Some((dir, rest)) => {
@@ -285,6 +288,7 @@ fn write_tree(repo: &gix::Repository, files: &[(&str, &str)]) -> ObjectId {
             }
         }
     }
+    /// Writes the tree map to the repository.
     fn write(repo: &gix::Repository, map: &BTreeMap<String, Node>) -> ObjectId {
         let mut entries: Vec<gix::objs::tree::Entry> = map
             .iter()
@@ -320,6 +324,7 @@ enum Snapshot {
     Dir,
 }
 
+/// Returns the snapshot of the path.
 fn snapshot(path: &Path) -> Snapshot {
     if path.is_dir() {
         Snapshot::Dir
@@ -328,6 +333,7 @@ fn snapshot(path: &Path) -> Snapshot {
     }
 }
 
+/// Restores the path from the snapshot.
 fn restore(path: &Path, snapshot: &Snapshot) {
     match snapshot {
         Snapshot::Absent => {
@@ -346,14 +352,14 @@ fn restore(path: &Path, snapshot: &Snapshot) {
     }
 }
 
-/// Journal transaction that performs the changes on disk, enforces the
+/// Log transaction that performs the changes on disk, enforces the
 /// protocol of [`MutationTx`] with panics and undoes the changes on request.
 #[derive(Default)]
 pub struct RecordingTx {
     targets: Vec<TargetSpec>,
     undo_log: Vec<(PathBuf, Snapshot)>,
     changed: bool,
-    /// Writes recorded as exempt from the journal.
+    /// Writes recorded as exempt from the log.
     pub exempt: Vec<ExemptWrite>,
     /// Irreversible markers.
     pub irreversible: Vec<IrreversibleEntry>,
@@ -377,6 +383,7 @@ impl RecordingTx {
         }
     }
 
+    /// Returns the path and the action of the target.
     fn path(&self, index: TargetIndex) -> (PathBuf, TargetAction) {
         let target = self
             .targets
@@ -388,16 +395,21 @@ impl RecordingTx {
         (path.as_path().to_path_buf(), target.action.clone())
     }
 
+    /// Checks the expectation of the declared target `index` against the file at `path`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a stale error when the file no longer matches the expected absence or content hash.
     fn check_expect(&self, index: TargetIndex, path: &Path) -> Result<()> {
         let Some(target) = self.targets.get(index.0 as usize) else {
             return Ok(());
         };
         let expect = &target.expect;
         let matches = match expect {
-            nurt_contracts::journal::Expect::Unchecked
-            | nurt_contracts::journal::Expect::Etag(_) => true,
-            nurt_contracts::journal::Expect::Absent => !path.exists(),
-            nurt_contracts::journal::Expect::Hash(hash) => {
+            nurt_contracts::log::Expect::Unchecked
+            | nurt_contracts::log::Expect::Etag(_) => true,
+            nurt_contracts::log::Expect::Absent => !path.exists(),
+            nurt_contracts::log::Expect::Hash(hash) => {
                 std::fs::read(path).is_ok_and(|bytes| content_hash(&bytes) == *hash)
             }
         };
@@ -411,20 +423,24 @@ impl RecordingTx {
         }
     }
 
+    /// Records the snapshot of the path for the undo.
     fn record(&mut self, path: &Path) {
         self.undo_log.push((path.to_path_buf(), snapshot(path)));
     }
 }
 
+/// Converts the input and output error to an error of the subsystem.
 fn io(error: &std::io::Error) -> Error {
     Error::new(ErrorCode::Io, error.to_string())
 }
 
 impl MutationTx for RecordingTx {
+    /// Returns the identifier of the operation when targets exist.
     fn op(&self) -> Option<OpId> {
         (!self.targets.is_empty()).then_some(OpId(1))
     }
 
+    /// Preserves the targets of the transaction.
     fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
         assert!(!self.changed, "preserve after the first change");
         let mut preserved = Vec::new();
@@ -472,10 +488,12 @@ impl MutationTx for RecordingTx {
         Ok(preserved)
     }
 
+    /// Rejects staging in the test transaction.
     fn stage(&mut self, _target: TargetIndex) -> Result<Box<dyn nurt_contracts::fs::WriteHandle>> {
         panic!("staged writes are not used")
     }
 
+    /// Applies the mutation of the target.
     fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
         self.changed = true;
         let (path, action) = self.path(target);
@@ -516,18 +534,22 @@ impl MutationTx for RecordingTx {
         })
     }
 
+    /// Ignores the external changes in the test transaction.
     fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
         panic!("external writes are not used")
     }
 
+    /// Adds the marker of an irreversible change.
     fn mark_irreversible(&mut self, marker: IrreversibleEntry) {
         self.irreversible.push(marker);
     }
 
+    /// Records the exempt write.
     fn record_exempt(&mut self, write: ExemptWrite) {
         self.exempt.push(write);
     }
 
+    /// Commits the test transaction.
     fn commit(self: Box<Self>) -> Result<OpHandle> {
         Ok(OpHandle {
             op: self.op(),
@@ -540,6 +562,7 @@ impl MutationTx for RecordingTx {
         })
     }
 
+    /// Rolls back the test transaction.
     fn rollback(mut self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
         self.undo();
         Ok(RollbackReport {
@@ -578,6 +601,7 @@ impl ProcessHost for ScriptHost {
         Ok(found.unwrap_or_else(|| PathBuf::from(program)))
     }
 
+    /// Runs the program of the test host.
     fn run_program(&self, spec: &ProgramSpec, _cancel: &CancelToken) -> Result<ProgramOutcome> {
         use std::io::Write;
         self.calls
@@ -611,6 +635,7 @@ impl ProcessHost for ScriptHost {
         })
     }
 
+    /// Reports that services cannot be started by the test host.
     fn spawn_service(&self, _spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         panic!("services are not used")
     }

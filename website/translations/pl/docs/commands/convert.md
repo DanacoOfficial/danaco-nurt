@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents convert.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # convert
@@ -49,6 +49,10 @@ wejściowe rekordy `entry` wskazują pliki; rekordy katalogów i innych wpisów,
 które nie są zwykłymi plikami, są pomijane, a pliki o zawartości binarnej są
 pomijane i liczone w `binary_skipped`. Ścieżka podana dwa razy jest
 konwertowana jeden raz.
+
+Konwersja, która zmienia tekst, na przykład zakończenia wierszy, pokazuje różnicę
+w rekordzie `change` tak jak `edit`: `diff` zawiera fragmenty, najwyżej
+`report.diff_max_hunks`, a `added` i `removed` liczą wiersze całej różnicy.
 
 ## Parametry {#parameters}
 
@@ -140,7 +144,7 @@ convert "/srv/app/notes.txt" encoding: "iso-8859-2"
 ```
 
 ```text expected
-ERROR convert · E_ENCODING · stage 4 · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
+ERROR convert · E_ENCODING · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
   location /srv/app/notes.txt:2:8
 ```
 

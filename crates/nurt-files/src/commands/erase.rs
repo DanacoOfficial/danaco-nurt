@@ -3,36 +3,35 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-files::commands::erase
-// Responsibility:   `erase`: permanent removal of files and directory trees without the journal, after a preview and a confirmation token.
+// Responsibility:   `erase`: permanent removal of files and directory trees without the log, after a preview and a confirmation token.
 // Dependencies:     nurt_contracts, nurt_report, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `erase`: permanent removal of files and directory trees without the
-//! journal, after a preview and a confirmation token.
+//! trash, in one call.
 //!
-//! `remove` keeps what it removes in the journal, which is slow for large
-//! sets and frees no disk space. `erase` keeps nothing: the journal records
+//! `remove` keeps what it removes in the log, which is slow for large
+//! sets and frees no disk space. `erase` keeps nothing: the log records
 //! the operation (command, targets, counters, session) and marks it
 //! irreversible, and `undo` of that entry refuses.
 //!
-//! The call has two steps, and the engine keeps no state between them:
-//!
-//! 1. Without `confirm` the targets are scanned and checked and nothing is
-//!    removed. The call fails with `E_CONFIRM`, which carries the counters,
-//!    the largest entries, a token and the program to repeat.
-//! 2. With `confirm` the targets are scanned again and the token is computed
-//!    again from the canonical list of the targets, the numbers of files,
-//!    directories and links, the total size and the newest modification time.
-//!    A token that matches removes the targets; any other refuses with a new
-//!    token. The scan is repeated once more in the apply step, directly
-//!    before the first removal.
+//! The targets are scanned and checked, and the call removes them at once;
+//! the result gives what was removed permanently (the numbers, the size and
+//! the paths) and that `undo` cannot bring it back. A preview (`preview:
+//! true`) shows the same without removing anything. The token is computed
+//! from the canonical list of the targets, the numbers of files, directories
+//! and links, the total size and the newest modification time. A call with
+//! `confirm` removes the targets only while its token matches; any other
+//! token refuses with `E_CONFIRM` and the current token. The scan is repeated
+//! in the apply step, directly before the first removal, and a set that
+//! changed since the plan refuses the same way.
 //!
 //! Targets that are refused outright, never skipped silently: the root of a
 //! file system, a mount point, the home directory of the account (and its
 //! parents), a system directory (and what lies in it), the state and the
-//! journal directories of the product and a relative path. Links are not
+//! log directories of the product and a relative path. Links are not
 //! followed: a link is removed as a link. With `one_filesystem: true` an
 //! entry on another file system below a target is not removed and counted;
 //! the directories on the way to it stay.
@@ -44,7 +43,7 @@ use std::sync::Arc;
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsErrorKind};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetSpec};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetSpec};
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry, tree_flags};
 use nurt_contracts::stage::{
@@ -82,10 +81,10 @@ const TOKEN_DIGITS: usize = 16;
 /// Number of entries listed as largest or as a sample.
 const SAMPLE: usize = 5;
 
-/// Names of the directories of the journal of the product; a tree that holds
-/// one of them is never erased, because its removal would destroy the journal
+/// Names of the directories of the log of the product; a tree that holds
+/// one of them is never erased, because its removal would destroy the log
 /// of the volume.
-const JOURNAL_NAMES: [&str; 6] = [
+const TRASH_NAMES: [&str; 6] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -94,14 +93,14 @@ const JOURNAL_NAMES: [&str; 6] = [
     ".nurt-rescue",
 ];
 
-/// Errors of the journal that end the whole operation: the transaction cannot
+/// Errors of the log that end the whole operation: the transaction cannot
 /// be used after them.
 const FATAL: [ErrorCode; 5] = [
     ErrorCode::RollbackFailed,
     ErrorCode::RolledBack,
     ErrorCode::StageFailed,
     ErrorCode::Cancelled,
-    ErrorCode::JournalCorrupt,
+    ErrorCode::TrashCorrupt,
 ];
 
 /// Stage of `erase` for paths and entries.
@@ -114,6 +113,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Erase {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -122,6 +122,7 @@ impl StageImpl for Erase {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -137,6 +138,7 @@ struct Totals {
 }
 
 impl Totals {
+    /// Adds the other totals to these totals.
     fn add(&mut self, other: Totals) {
         self.files = self.files.saturating_add(other.files);
         self.directories = self.directories.saturating_add(other.directories);
@@ -144,6 +146,7 @@ impl Totals {
         self.bytes = self.bytes.saturating_add(other.bytes);
     }
 
+    /// Returns the totals as text.
     fn text(self) -> String {
         format!(
             "{} files, {} directories and {} links ({})",
@@ -244,6 +247,7 @@ struct EraseState {
 }
 
 impl EffectStage for Erase {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -264,12 +268,16 @@ impl EffectStage for Erase {
             on_missing,
             one_filesystem,
         };
-        if !state.scan.items.is_empty() && confirm.as_deref() != Some(state.token.as_str()) {
-            return Err(confirm_error(&state, confirm.as_deref()));
+        if let Some(given) = confirm.as_deref()
+            && !state.scan.items.is_empty()
+            && given != state.token
+        {
+            return Err(confirm_error(&state, given));
         }
         Ok(state.into_plan())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -291,7 +299,7 @@ impl EffectStage for Erase {
                 token,
                 ..state
             };
-            return Err(confirm_error(&current, Some(&state_token)));
+            return Err(confirm_error(&current, &state_token));
         }
         let mut notable = plan.notable;
         let result = remove_items(&state.scan, tx, ctx)?;
@@ -457,11 +465,11 @@ fn remove_one(item: &Item, tx: &mut dyn MutationTx) -> Result<Change> {
     match attempt {
         Ok((kept, applied)) => {
             tx.release_savepoint();
-            let journal = applied_change(&operation.target, &kept, &applied);
+            let log = applied_change(&operation.target, &kept, &applied);
             Ok(Change {
                 size_before: Some(Size::from_bytes(item.totals.bytes)),
                 flags: tree_change_flags(item),
-                ..journal
+                ..log
             })
         }
         Err(error) => {
@@ -492,14 +500,12 @@ fn failure_detail(failed: &[(String, String)], unreadable: &[String], total: u64
     format!("not erased: {}", parts.join(", "))
 }
 
-/// Value of `confirm`; `None` without a value or with an empty one.
+/// Value of `confirm` without the surrounding white space; `None` without a
+/// value, so that an empty value matches no token.
 fn confirm_arg(args: &BoundArgs) -> Result<Option<String>> {
     match args.value(CONFIRM) {
         None | Some(Value::Null) => Ok(None),
-        Some(Value::Text(text)) => {
-            let trimmed = text.trim();
-            Ok((!trimmed.is_empty()).then(|| trimmed.to_owned()))
-        }
+        Some(Value::Text(text)) => Ok(Some(text.trim().to_owned())),
         Some(_) => Err(type_error(COMMAND, CONFIRM, "a text")),
     }
 }
@@ -551,34 +557,22 @@ fn require_absolute(args: &BoundArgs) -> Result<()> {
     Ok(())
 }
 
-/// `E_CONFIRM`: the call carries no confirmation, or the confirmation does
-/// not match the targets as they are now.
-fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
+/// `E_CONFIRM`: the confirmation `given` does not match the targets as they
+/// are now.
+fn confirm_error(state: &EraseState, given: &str) -> Error {
     let scan = &state.scan;
-    let stale = given.is_some();
     let summary = scan.totals.text();
-    let message = if stale {
-        format!(
-            "the confirmation does not match the targets as they are now ({summary}): the set of entries changed or the token belongs to other targets; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
-            state.token
-        )
-    } else {
-        format!(
-            "`erase` would permanently remove {summary} without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
-            state.token
-        )
-    };
+    let message = format!(
+        "the confirmation does not match the targets as they are now ({summary}): the set of entries changed or the token belongs to other targets; `erase` removes them permanently without keeping them in the trash, so `undo` cannot bring them back; nothing was removed; repeat the call with `confirm: \"{}\"` to remove them",
+        state.token
+    );
     let largest: Vec<Json> = scan
         .largest()
         .into_iter()
         .map(|item| json!({ "path": item.path.to_language_string(), "bytes": item.totals.bytes }))
         .collect();
     let mut error = Error::new(ErrorCode::Confirm, message)
-        .with_problem(if stale {
-            "confirmation_stale"
-        } else {
-            "confirmation_required"
-        })
+        .with_problem("confirmation_stale")
         .with_detail("token", Json::from(state.token.clone()))
         .with_detail("irreversible", Json::from(true))
         .with_detail("files", Json::from(scan.totals.files))
@@ -593,9 +587,7 @@ fn confirm_error(state: &EraseState, given: Option<&str>) -> Error {
     if scan.unreadable > 0 {
         error = error.with_detail("unreadable", Json::from(scan.unreadable));
     }
-    if let Some(given) = given {
-        error = error.with_found(given);
-    }
+    error = error.with_found(given);
     for item in scan.items.iter().take(SAMPLE) {
         error = error.with_sample(item.path.to_language_string());
     }
@@ -737,9 +729,10 @@ fn is_system_path(os: Os, path: &str) -> bool {
     })
 }
 
-fn is_journal_name(name: &std::ffi::OsStr) -> bool {
+/// Tells whether `name` is the name of a trash directory.
+fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     name.to_str()
-        .is_some_and(|text| JOURNAL_NAMES.contains(&text))
+        .is_some_and(|text| TRASH_NAMES.contains(&text))
 }
 
 /// Whether the entry is the root of a mount: it lies on another device than
@@ -776,6 +769,7 @@ struct Node {
 }
 
 impl<'a> Scanner<'a> {
+    /// Creates the scanner of the tree.
     fn new(fs: &'a dyn Fs, ctx: &'a ExecCtx, one_filesystem: bool) -> Self {
         Self {
             fs,
@@ -815,6 +809,7 @@ impl<'a> Scanner<'a> {
         Ok(self.scan)
     }
 
+    /// Checks that the root is not a mount point when one file system is required.
     fn check_mount_point(&self, root: &AbsPath, meta: &FileMeta) -> Result<()> {
         let Some(parent) = root.parent() else {
             return Ok(());
@@ -827,6 +822,7 @@ impl<'a> Scanner<'a> {
         Ok(())
     }
 
+    /// Counts the visited entries and checks for cancellation at intervals.
     fn tick(&mut self) -> Result<()> {
         if self.seen.is_multiple_of(CHECKPOINT_INTERVAL) {
             self.ctx.checkpoint()?;
@@ -835,6 +831,7 @@ impl<'a> Scanner<'a> {
         Ok(())
     }
 
+    /// Visits the entry and returns its node.
     fn visit(&mut self, path: &AbsPath, meta: &FileMeta, volume: u64) -> Result<Node> {
         self.tick()?;
         self.scan.newest_ns = self.scan.newest_ns.max(meta.modified_ns);
@@ -868,6 +865,13 @@ impl<'a> Scanner<'a> {
         }
     }
 
+    /// Scans the directory `path` on `volume` and returns its node; the directory is queued as a whole only when everything inside it is clean, otherwise its clean children are queued one by one.
+    ///
+    /// Unreadable entries and entries on another file system, when the scan is limited to one file system, are counted and keep the directory.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the directory or one of its entries cannot be read for a reason other than a missing permission, or when a trash directory lies inside the target.
     fn visit_directory(&mut self, path: &AbsPath, volume: u64) -> Result<Node> {
         let mut children: Vec<(AbsPath, FileMeta, Node)> = Vec::new();
         let mut kept = false;
@@ -889,52 +893,66 @@ impl<'a> Scanner<'a> {
                 }
                 Err(error) => return Err(error.into()),
             };
-            let found = child(path, &entry.name)?;
-            if is_journal_name(&entry.name) && !protect::is_empty_rescue_dir(self.fs, &found) {
-                return Err(protected(
-                    &found,
-                    "journal",
-                    "is a trash directory inside a target",
-                ));
+            match self.visit_entry(path, &entry.name, volume)? {
+                Visited::Gone => {}
+                Visited::Kept => kept = true,
+                Visited::Child(child) => children.push(*child),
             }
-            let meta = match self.fs.metadata(&found, Follow::NoFollow) {
-                Ok(meta) => meta,
-                Err(error) if error.kind == FsErrorKind::NotFound => continue,
-                Err(error) if error.kind == FsErrorKind::PermissionDenied => {
-                    self.unreadable(&found);
-                    kept = true;
-                    continue;
-                }
-                Err(error) => return Err(error.into()),
-            };
-            if self.one_filesystem && meta.file_id.volume != volume {
-                self.scan.other_filesystem += 1;
-                kept = true;
-                continue;
-            }
-            let node = self.visit(&found, &meta, volume)?;
-            children.push((found, meta, node));
         }
         if !kept && children.iter().all(|(_, _, node)| node.clean) {
-            let mut node = Node {
-                clean: true,
-                totals: Totals {
-                    directories: 1,
-                    ..Totals::default()
-                },
-                ..Node::default()
-            };
-            for (_, meta, inner) in &children {
-                node.totals.add(inner.totals);
-                if meta.kind == FileKind::Directory {
-                    node.directories_inside += inner.directories_inside + 1;
-                    node.files_inside += inner.files_inside;
-                } else {
-                    node.files_inside += 1;
-                }
-            }
-            return Ok(node);
+            return Ok(clean_directory(&children));
         }
+        Ok(self.queue_clean_children(children))
+    }
+
+    /// Scans the entry `name` of the directory `path` on `volume`: a trash directory inside the
+    /// target is refused; an entry that vanished is `Gone`; an entry that cannot be read or lies
+    /// on another file system, when the scan is limited to one file system, keeps its directory;
+    /// any other entry is visited and returned with its node.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the entry cannot be read for a reason other than a missing permission,
+    /// or when it is a trash directory.
+    fn visit_entry(&mut self, path: &AbsPath, name: &std::ffi::OsStr, volume: u64) -> Result<Visited> {
+        let found = child(path, name)?;
+        if is_trash_name(name) && !protect::is_empty_rescue_dir(self.fs, &found) {
+            return Err(protected(
+                &found,
+                "trash",
+                "is a trash directory inside a target",
+            ));
+        }
+        let meta = match self.probe(&found)? {
+            Probe::Gone => return Ok(Visited::Gone),
+            Probe::Unreadable => return Ok(Visited::Kept),
+            Probe::Meta(meta) => meta,
+        };
+        if self.one_filesystem && meta.file_id.volume != volume {
+            self.scan.other_filesystem += 1;
+            return Ok(Visited::Kept);
+        }
+        let node = self.visit(&found, &meta, volume)?;
+        Ok(Visited::Child(Box::new((found, meta, node))))
+    }
+
+    /// Reads the metadata of an entry of a directory: an entry that vanished or
+    /// cannot be read is reported as such, the other failures are errors.
+    fn probe(&mut self, found: &AbsPath) -> Result<Probe> {
+        match self.fs.metadata(found, Follow::NoFollow) {
+            Ok(meta) => Ok(Probe::Meta(meta)),
+            Err(error) if error.kind == FsErrorKind::NotFound => Ok(Probe::Gone),
+            Err(error) if error.kind == FsErrorKind::PermissionDenied => {
+                self.unreadable(found);
+                Ok(Probe::Unreadable)
+            }
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    /// The node of a directory that is not clean as a whole: its totals are the
+    /// sum of its children, and the clean children are queued one by one.
+    fn queue_clean_children(&mut self, children: Vec<(AbsPath, FileMeta, Node)>) -> Node {
         let mut node = Node::default();
         for (found, meta, inner) in children {
             node.totals.add(inner.totals);
@@ -942,9 +960,10 @@ impl<'a> Scanner<'a> {
                 self.push(found, &meta, inner);
             }
         }
-        Ok(node)
+        node
     }
 
+    /// Adds the entry to the scan.
     fn push(&mut self, path: AbsPath, meta: &FileMeta, node: Node) {
         self.scan.totals.add(node.totals);
         self.scan.items.push(Item {
@@ -956,6 +975,49 @@ impl<'a> Scanner<'a> {
             directories_inside: node.directories_inside,
         });
     }
+}
+
+/// What the scan of an entry of a directory found.
+enum Visited {
+    /// The entry vanished after the listing.
+    Gone,
+    /// The entry keeps its directory: it cannot be read or lies on another file system.
+    Kept,
+    /// The path, the metadata and the node of an entry that was visited.
+    Child(Box<(AbsPath, FileMeta, Node)>),
+}
+
+/// What the metadata of an entry of a directory turned out to be.
+enum Probe {
+    /// The entry vanished after the listing.
+    Gone,
+    /// The entry cannot be read; it is counted and keeps its directory.
+    Unreadable,
+    /// The metadata of the entry.
+    Meta(FileMeta),
+}
+
+/// The node of a directory in which everything is clean: it is queued as a
+/// whole, with the totals and the counts of what lies inside it.
+fn clean_directory(children: &[(AbsPath, FileMeta, Node)]) -> Node {
+    let mut node = Node {
+        clean: true,
+        totals: Totals {
+            directories: 1,
+            ..Totals::default()
+        },
+        ..Node::default()
+    };
+    for (_, meta, inner) in children {
+        node.totals.add(inner.totals);
+        if meta.kind == FileKind::Directory {
+            node.directories_inside += inner.directories_inside + 1;
+            node.files_inside += inner.files_inside;
+        } else {
+            node.files_inside += 1;
+        }
+    }
+    node
 }
 
 /// Targets in canonical order, without duplicates and without the ones that
@@ -987,7 +1049,7 @@ mod tests {
     use nurt_contracts::config::Config;
     use nurt_contracts::envelope::RequestOptions;
     use nurt_contracts::fs::FileId;
-    use nurt_contracts::journal::{JournalStore, PreserveMode};
+    use nurt_contracts::log::{LogStore, PreserveMode};
     use nurt_contracts::report::Irreversible;
     use nurt_contracts::stage::{StageData, StageImpl};
     use nurt_testkit::ctx::TestContext;
@@ -999,14 +1061,17 @@ mod tests {
     };
     use super::*;
 
+    /// Builds the arguments of the erase command for the tests.
     fn args(paths: &[&AbsPath]) -> BoundArgs {
         BoundArgs::new(COMMAND).with(PATH, paths_arg(paths), false)
     }
 
+    /// Builds the arguments with the confirmation token for the tests.
     fn confirmed(paths: &[&AbsPath], token: &str) -> BoundArgs {
         args(paths).with(CONFIRM, text_arg(token), false)
     }
 
+    /// Returns the token of the confirmation error for the tests.
     fn token_of(error: &Error) -> String {
         error
             .details
@@ -1016,13 +1081,15 @@ mod tests {
             .to_owned()
     }
 
-    /// The preview of `paths`: the error of the call without `confirm`.
+    /// The refusal of `paths` with a token that matches no targets; it carries
+    /// the numbers and the current token.
     fn preview(test: &TestContext, paths: &[&AbsPath]) -> Error {
-        let error = run(&Erase, test, &args(paths), None).unwrap_err();
+        let error = run(&Erase, test, &confirmed(paths, "0"), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Confirm);
         error
     }
 
+    /// Returns the confirmation token of the paths for the tests.
     fn token(test: &TestContext, paths: &[&AbsPath]) -> String {
         token_of(&preview(test, paths))
     }
@@ -1035,6 +1102,7 @@ mod tests {
         abs("/data/cache")
     }
 
+    /// Returns the number in the details of the error for the tests.
     fn number(error: &Error, name: &str) -> u64 {
         error
             .details
@@ -1043,6 +1111,7 @@ mod tests {
             .expect("the error carries the number")
     }
 
+    /// Returns the number in the summary record for the tests.
     fn summary(records: &[nurt_contracts::value::Record], name: &str) -> Option<i64> {
         let Some(Value::Map(summary)) = records.first()?.get("summary") else {
             return None;
@@ -1061,7 +1130,7 @@ mod tests {
         call: &BoundArgs,
         input: Option<Vec<nurt_contracts::value::Record>>,
     ) -> Result<(
-        nurt_contracts::journal::OpHandle,
+        nurt_contracts::log::OpHandle,
         Vec<nurt_contracts::value::Record>,
         Vec<NotableEntry>,
     )> {
@@ -1072,7 +1141,7 @@ mod tests {
             None => StageInput::none(),
         };
         let plan = Erase.plan(call, input, ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Erase.apply(call, plan, tx.as_mut(), ctx)?;
         let notable = outcome.notable;
         let StageData::Records(stream) = outcome.output.data else {
@@ -1083,6 +1152,7 @@ mod tests {
         Ok((handle, records, notable))
     }
 
+    /// Covers the case: the descriptor takes paths and entries only.
     #[test]
     fn the_descriptor_takes_paths_and_entries_only() {
         let descriptor = Erase.descriptor();
@@ -1092,8 +1162,19 @@ mod tests {
         assert!(!descriptor.input.accepts(RecordKind::Line));
     }
 
+    /// A call without `confirm` removes the targets at once.
     #[test]
-    fn a_call_without_confirm_removes_nothing_and_gives_the_numbers_the_token_and_the_fix() {
+    fn a_call_without_confirm_erases_at_once() {
+        let test = TestContext::new();
+        let cache = tree(&test);
+        run(&Erase, &test, &args(&[&cache]), None).unwrap();
+        assert!(!test.fs().exists(&cache));
+    }
+
+    /// A token that matches no targets removes nothing and gives the numbers,
+    /// the current token and the program to repeat.
+    #[test]
+    fn a_wrong_token_removes_nothing_and_gives_the_numbers_the_token_and_the_fix() {
         let test = TestContext::new();
         let cache = tree(&test);
         let error = preview(&test, &[&cache]);
@@ -1105,7 +1186,7 @@ mod tests {
         assert_eq!(number(&error, "links"), 0);
         assert_eq!(number(&error, "bytes"), 7);
         assert_eq!(number(&error, "targets"), 1);
-        assert_eq!(error.problem.as_deref(), Some("confirmation_required"));
+        assert_eq!(error.problem.as_deref(), Some("confirmation_stale"));
         assert_eq!(error.sample, vec![cache.to_language_string()]);
         assert_eq!(
             error.fix,
@@ -1121,6 +1202,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: the token is deterministic and depends on the targets.
     #[test]
     fn the_token_is_deterministic_and_depends_on_the_targets() {
         let test = TestContext::new();
@@ -1135,6 +1217,7 @@ mod tests {
         assert_eq!(first, token(&test, &[&nested, &cache]));
     }
 
+    /// Covers the case: a changed set invalidates the token and nothing is removed.
     #[test]
     fn a_changed_set_invalidates_the_token_and_nothing_is_removed() {
         let test = TestContext::new();
@@ -1157,6 +1240,7 @@ mod tests {
         assert_eq!(handle.targets.len(), 1);
     }
 
+    /// Covers the case: a changed size or time invalidates the token.
     #[test]
     fn a_changed_size_or_time_invalidates_the_token() {
         let test = TestContext::new();
@@ -1174,6 +1258,7 @@ mod tests {
         assert_ne!(after, token(&test, &[&cache]));
     }
 
+    /// Covers the case: a token of other targets is refused.
     #[test]
     fn a_token_of_other_targets_is_refused() {
         let test = TestContext::new();
@@ -1186,6 +1271,7 @@ mod tests {
         assert!(test.fs().exists(&other));
     }
 
+    /// Covers the case: a wrong or empty confirm is refused.
     #[test]
     fn a_wrong_or_empty_confirm_is_refused() {
         let test = TestContext::new();
@@ -1201,6 +1287,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: planning with a valid token removes nothing.
     #[test]
     fn planning_with_a_valid_token_removes_nothing() {
         let test = TestContext::new();
@@ -1226,9 +1313,10 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Checks that a matching token erases and keeps nothing in the log.
     #[allow(clippy::cognitive_complexity)] // one assertion per property of the entry, kept in one table
     #[test]
-    fn a_matching_token_erases_and_keeps_nothing_in_the_journal() {
+    fn a_matching_token_erases_and_keeps_nothing_in_the_log() {
         let test = TestContext::new();
         let cache = tree(&test);
         let single = file(&test, "/data/one.bin", b"12345");
@@ -1262,6 +1350,7 @@ mod tests {
         assert_eq!(summary(&records, "not_erased"), Some(0));
     }
 
+    /// Covers the case: nothing to erase needs no confirmation.
     #[test]
     fn nothing_to_erase_needs_no_confirmation() {
         let test = TestContext::new();
@@ -1281,6 +1370,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: links are erased as links and not followed.
     #[test]
     fn links_are_erased_as_links_and_not_followed() {
         let test = TestContext::new();
@@ -1290,7 +1380,7 @@ mod tests {
             .unwrap();
         let link = abs("/data/link");
         let token = token(&test, &[&link]);
-        let error = run(&Erase, &test, &args(&[&link]), None).unwrap_err();
+        let error = run(&Erase, &test, &confirmed(&[&link], "0"), None).unwrap_err();
         assert_eq!(number(&error, "links"), 1);
         assert_eq!(number(&error, "files"), 0);
         let ctx = test.ctx();
@@ -1300,6 +1390,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/cache/sub/deep/c.bin")));
     }
 
+    /// Covers the case: entries of the input are erased.
     #[test]
     fn entries_of_the_input_are_erased() {
         let test = TestContext::new();
@@ -1307,7 +1398,8 @@ mod tests {
         let second = file(&test, "/data/tmp/b.tmp", b"bb");
         let keep = file(&test, "/data/tmp/keep.txt", b"k");
         let records = || vec![entry(&first), entry(&second)];
-        let error = run(&Erase, &test, &BoundArgs::new(COMMAND), Some(records())).unwrap_err();
+        let wrong = BoundArgs::new(COMMAND).with(CONFIRM, text_arg("0"), false);
+        let error = run(&Erase, &test, &wrong, Some(records())).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Confirm);
         assert_eq!(
             error.fix,
@@ -1328,6 +1420,7 @@ mod tests {
         assert_eq!(summary(&records, "files"), Some(2));
     }
 
+    /// Covers the case: a record that is not an entry is refused.
     #[test]
     fn a_record_that_is_not_an_entry_is_refused() {
         let test = TestContext::new();
@@ -1370,8 +1463,8 @@ mod tests {
             ("/etc", "system_path"),
             ("/etc/hosts", "system_path"),
             ("/usr/local/share/x", "system_path"),
-            ("/data/.nurt.trash", "journal"),
-            ("/data/vol/.nurt-rescue/x", "journal"),
+            ("/data/.nurt.trash", "trash"),
+            ("/data/vol/.nurt-rescue/x", "trash"),
         ] {
             let target = abs(path);
             let error = run(&Erase, &test, &args(&[&target]), None).unwrap_err();
@@ -1384,6 +1477,7 @@ mod tests {
         assert_untouched(&test);
     }
 
+    /// Covers the case: a refused target stops the whole call.
     #[cfg(unix)]
     #[test]
     fn a_refused_target_stops_the_whole_call() {
@@ -1394,6 +1488,7 @@ mod tests {
         assert!(test.fs().exists(&cache));
     }
 
+    /// Covers the case: the state directory and what holds it are refused.
     #[test]
     fn the_state_directory_and_what_holds_it_are_refused() {
         let test = TestContext::new();
@@ -1404,7 +1499,7 @@ mod tests {
             .build();
         for path in [
             "/data/state/nurt",
-            "/data/state/nurt/journal",
+            "/data/state/nurt/log",
             "/data/state",
             "/data",
         ] {
@@ -1412,22 +1507,24 @@ mod tests {
                 .plan(&args(&[&abs(path)]), StageInput::none(), &ctx)
                 .unwrap_err();
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{path}");
-            assert_eq!(error.problem.as_deref(), Some("journal"), "{path}");
+            assert_eq!(error.problem.as_deref(), Some("trash"), "{path}");
         }
         assert!(test.fs().exists(&abs("/data/state/nurt")));
     }
 
+    /// Checks that a tree that holds a trash directory is refused.
     #[test]
-    fn a_tree_that_holds_a_journal_directory_is_refused() {
+    fn a_tree_that_holds_a_trash_directory_is_refused() {
         let test = TestContext::new();
         file(&test, "/data/vol/a.bin", b"a");
         dir(&test, "/data/vol/sub/.nurt.trash");
         let error = run(&Erase, &test, &args(&[&abs("/data/vol")]), None).unwrap_err();
         assert_eq!(error.code(), ErrorCode::InvalidValue);
-        assert_eq!(error.problem.as_deref(), Some("journal"));
+        assert_eq!(error.problem.as_deref(), Some("trash"));
         assert!(test.fs().exists(&abs("/data/vol/a.bin")));
     }
 
+    /// Covers the case: the preview says that undo cannot bring the targets back.
     #[test]
     fn the_preview_says_that_undo_cannot_bring_the_targets_back() {
         let test = TestContext::new();
@@ -1441,6 +1538,7 @@ mod tests {
         assert_eq!(error.details.get("irreversible"), Some(&Json::from(true)));
     }
 
+    /// Covers the case: an empty rescue directory left by an older version is erased with its tree.
     #[test]
     fn an_empty_rescue_directory_left_by_an_older_version_is_erased_with_its_tree() {
         let test = TestContext::new();
@@ -1453,6 +1551,7 @@ mod tests {
         assert!(!test.fs().exists(&tree));
     }
 
+    /// Covers the case: an empty rescue directory is erased as a target.
     #[test]
     fn an_empty_rescue_directory_is_erased_as_a_target() {
         let test = TestContext::new();
@@ -1465,6 +1564,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/vol/sub")));
     }
 
+    /// Covers the case: a rescue directory that holds content is still refused.
     #[test]
     fn a_rescue_directory_that_holds_content_is_still_refused() {
         let test = TestContext::new();
@@ -1472,7 +1572,7 @@ mod tests {
         for target in ["/data/vol", "/data/vol/sub/.nurt-rescue"] {
             let error = run(&Erase, &test, &args(&[&abs(target)]), None).unwrap_err();
             assert_eq!(error.code(), ErrorCode::InvalidValue, "{target}");
-            assert_eq!(error.problem.as_deref(), Some("journal"), "{target}");
+            assert_eq!(error.problem.as_deref(), Some("trash"), "{target}");
         }
         assert!(
             test.fs()
@@ -1480,6 +1580,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a relative path is refused also with a base directory.
     #[test]
     fn a_relative_path_is_refused_also_with_a_base_directory() {
         let test = TestContext::new();
@@ -1506,6 +1607,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/data/cache/a.bin")));
     }
 
+    /// Covers the case: a mount point is refused.
     #[test]
     fn a_mount_point_is_refused() {
         let test = TestContext::new();
@@ -1519,6 +1621,7 @@ mod tests {
         assert!(test.fs().exists(&abs("/vol/disk/a.bin")));
     }
 
+    /// Creates the metadata on the volume for the tests.
     fn meta_on(volume: u64, kind: FileKind) -> FileMeta {
         let mut meta = FileMeta {
             kind,
@@ -1542,6 +1645,7 @@ mod tests {
         meta
     }
 
+    /// Covers the case: a directory on another device or at the mount of its volume is a mount point.
     #[test]
     fn a_directory_on_another_device_or_at_the_mount_of_its_volume_is_a_mount_point() {
         let path = abs("/data/x");
@@ -1572,6 +1676,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: entries on another file system are skipped and counted once.
     #[test]
     fn entries_on_another_file_system_are_skipped_and_counted_once() {
         let test = TestContext::new();
@@ -1603,6 +1708,7 @@ mod tests {
         assert_eq!(ignored[0].count, Some(1));
     }
 
+    /// Covers the case: without one filesystem the trees are counted across file systems.
     #[test]
     fn without_one_filesystem_the_trees_are_counted_across_file_systems() {
         let test = TestContext::new();
@@ -1617,6 +1723,7 @@ mod tests {
             nurt_contracts::stage::ArgValue::Value(Value::Bool(false)),
             false,
         );
+        let call = call.with(CONFIRM, text_arg("0"), false);
         let error = run(&Erase, &test, &call, None).unwrap_err();
         assert_eq!(number(&error, "files"), 2);
         assert_eq!(number(&error, "targets"), 1);
@@ -1631,6 +1738,7 @@ mod tests {
         );
     }
 
+    /// Checks that an entry that cannot be removed does not stop the others.
     #[test]
     fn an_entry_that_cannot_be_removed_does_not_stop_the_others() {
         let test = TestContext::new();
@@ -1645,7 +1753,7 @@ mod tests {
         let call = confirmed(&[&first, &second], &token);
         let ctx = test.ctx();
         let plan = Erase.plan(&call, StageInput::none(), &ctx).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Erase.apply(&call, plan, tx.as_mut(), &ctx).unwrap();
         let StageData::Records(stream) = outcome.output.data else {
             panic!("an effect stage returns records");
@@ -1670,6 +1778,7 @@ mod tests {
         assert!(detail.contains(&first.to_language_string()), "{detail}");
     }
 
+    /// Covers the case: a directory that cannot be read stays and the rest is erased.
     #[test]
     fn a_directory_that_cannot_be_read_stays_and_the_rest_is_erased() {
         let test = TestContext::new();
@@ -1705,6 +1814,7 @@ mod tests {
         assert!(detail.contains(&locked.to_language_string()), "{detail}");
     }
 
+    /// Covers the case: the largest entries come first and the sample is short.
     #[test]
     fn the_largest_entries_come_first_and_the_sample_is_short() {
         let test = TestContext::new();
@@ -1729,6 +1839,7 @@ mod tests {
         assert_eq!(error.sample.len(), SAMPLE);
     }
 
+    /// Covers the case: system directories follow the rule of the report.
     #[test]
     fn system_directories_follow_the_rule_of_the_report() {
         for path in [
@@ -1764,6 +1875,7 @@ mod tests {
         assert!(!is_system_path(Os::Windows, "C:"));
     }
 
+    /// Covers the case: human sizes use binary units.
     #[test]
     fn human_sizes_use_binary_units() {
         assert_eq!(human_size(0), "0 B");
@@ -1772,6 +1884,7 @@ mod tests {
         assert_eq!(human_size(3 * 1024 * 1024 + 512 * 1024), "3.5 MiB");
     }
 
+    /// Covers the case: quoting escapes backslashes and quotes.
     #[test]
     fn quoting_escapes_backslashes_and_quotes() {
         assert_eq!(quote(r#"a"b\c"#), r#""a\"b\\c""#);

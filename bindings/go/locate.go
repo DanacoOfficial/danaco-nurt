@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/go/locate.go.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package nurt
@@ -59,6 +59,7 @@ func findExecutable(explicit string, h host) (string, error) {
 	return "", notFound("ClientOptions.Executable (empty)", ExecutableEnv+" (unset)", "PATH")
 }
 
+// notFound builds the error for the executable that was not found.
 func notFound(checked ...string) *Error {
 	e := newError(StatusIO, "cannot find the nurt executable; set ClientOptions.Executable or "+ExecutableEnv+", or add nurt to PATH", nil)
 	e.Checked = checked

@@ -6,7 +6,7 @@
 // Responsibility:   Numeric functions: remainder, power, quotient, bit operations, the conditional `choose` and the conversions to numbers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Numeric functions: remainder, power, quotient, bit operations, the
@@ -39,6 +39,7 @@ enum Num {
 }
 
 impl Num {
+    /// Returns the number as a float.
     fn float(self) -> f64 {
         match self {
             Self::Int(int) => int as f64,
@@ -67,6 +68,7 @@ pub(super) fn call(name: &str, args: &Args) -> Option<Result<Value>> {
     Some(result)
 }
 
+/// Converts the value into a number operand of the function.
 fn operand(function: &str, value: &Value) -> Result<Num> {
     match value {
         Value::Int(int) => Ok(Num::Int(*int)),
@@ -171,6 +173,7 @@ fn bitwise(function: &str, args: &Args, apply: fn(i64, i64) -> i64) -> Result<Va
     }
 }
 
+/// Implements the bit_not function and returns null for a null argument.
 fn bit_not(args: &Args) -> Result<Value> {
     args.exactly("bit_not", 1)?;
     match args.get(0) {
@@ -246,6 +249,7 @@ fn to_int(args: &Args) -> Result<Value> {
     }
 }
 
+/// Parses the text as an integer in the base.
 fn parse_int(text: &str, base: u32) -> Result<Value> {
     i64::from_str_radix(text.trim(), base)
         .map(Value::Int)

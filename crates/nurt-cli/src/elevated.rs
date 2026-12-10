@@ -6,7 +6,7 @@
 // Responsibility:   The hidden subcommand `elevated-exec`.
 // Dependencies:     nurt_core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The hidden subcommand `elevated-exec`.
@@ -86,6 +86,7 @@ pub(crate) fn run(io: &mut Io<'_>, source: &dyn EngineSource) -> u8 {
     }
 }
 
+/// Writes the refusal message and returns the exit code.
 fn refuse(io: &mut Io<'_>, code: u8, message: &str) -> u8 {
     writeln!(io.err, "nurt: {message}").ok();
     code

@@ -6,7 +6,7 @@
 // Responsibility:   Cmdlets of the administration modules built on the commands of the Nurt engine.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Cmdlets of the administration modules built on the commands of the Nurt
@@ -30,6 +30,7 @@ pub mod net_security;
 pub mod network;
 pub mod packages;
 pub mod remote;
+pub mod remote_wsman;
 pub mod scheduled_tasks;
 pub mod storage;
 pub(crate) mod support;

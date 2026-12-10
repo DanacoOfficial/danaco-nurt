@@ -6,7 +6,7 @@
 // Responsibility:   Firewall rule model shared by every backend.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Firewall rule model shared by every backend.
@@ -14,7 +14,7 @@
 //! A rule is described by its verdict, protocol, port range, remote address,
 //! direction and zone. The canonical text of a rule (its key) is stored in
 //! the comment or label of the rule in the firewall, in the report and in the
-//! journal, and parsed back by the inverse of the operation.
+//! log, and parsed back by the inverse of the operation.
 
 use std::fmt;
 use std::net::IpAddr;
@@ -228,6 +228,7 @@ impl Rule {
 }
 
 impl fmt::Display for Rule {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.key())
     }

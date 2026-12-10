@@ -6,7 +6,7 @@
 // Responsibility:   Text of the `.nurt` file written by a migration.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text of the `.nurt` file written by a migration.
@@ -60,6 +60,7 @@ pub(crate) fn item_lines(item: &Item) -> Vec<String> {
     lines
 }
 
+/// Formats the line as a comment with the indentation.
 fn comment(line: &str, indent: &str) -> String {
     if line.is_empty() {
         "#".to_owned()

@@ -6,7 +6,7 @@
 <!-- Responsibility:   Specifies the compatibility of the PowerShell interpreter with PowerShell 7.5. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-04 -->
+<!-- Version:          0.1.10, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # PowerShell compatibility
@@ -159,7 +159,7 @@ Each code is carried by a terminating error whose message names the cause.
 | `E_DOTNET_UNAVAILABLE` | a script uses a .NET type or member that is not emulated |
 | `E_BINARY_MODULE` | a module has a `.dll` as root module or nested module |
 | `E_ADD_TYPE_UNSUPPORTED` | `Add-Type` receives source code or an assembly that is not emulated |
-| `E_PSRP_UNSUPPORTED` | a command needs the PowerShell remoting protocol: `-ServerMode`, `-SSHServerMode`, `Enter-PSSession -ComputerName`, `New-PSSession` over WSMan |
+| `E_PSRP_UNSUPPORTED` | a command needs the PowerShell remoting protocol beyond what is implemented: `-ServerMode`, `-SSHServerMode`, WSMan over plain HTTP (port 5985) or with CredSSP, `New-PSSession -ComputerName localhost` |
 | `E_PLATFORM` | a command or member exists only on another operating system |
 | `E_NOT_IMPLEMENTED` | a cmdlet is declared, but its native Nurt command is not available |
 | `E_COM_UNSUPPORTED` | `New-Object -ComObject` names a class that is not emulated |
@@ -172,8 +172,8 @@ Each code is carried by a terminating error whose message names the cause.
 | Binary modules (`.dll`) | need the .NET runtime (`E_BINARY_MODULE`) |
 | `Add-Type -TypeDefinition` with C#, F# or Visual Basic, `Add-Type -AssemblyName System.Windows.Forms`, WPF | need a compiler and the graphical .NET libraries (`E_ADD_TYPE_UNSUPPORTED`) |
 | COM objects beyond the emulated classes | Windows only (`E_COM_UNSUPPORTED`) |
-| Workflows, Desired State Configuration (`Configuration`) | removed from PowerShell 7 |
-| Remoting over WSMan | remote execution uses native Nurt commands (`E_PSRP_UNSUPPORTED`) |
+| Workflows with checkpoints, suspension or a computer name; configurations with other resources than `File`, `Script`, `Log` and `Environment` | rejected with the name of the unsupported element |
+| Remoting over WSMan on plain HTTP, CredSSP | `-ComputerName` uses HTTPS (port 5986) with NTLM, a user name and password, or the Kerberos ticket of the user (`E_PSRP_UNSUPPORTED` otherwise); `-HostName` uses SSH |
 | PowerShell Editor Services | a .NET program |
 | `System.Reflection` beyond `GetType()`, `Name`, `FullName` and `GetMembers` on emulated types, `System.Data`, `System.DirectoryServices`, `System.Management` | replaced by cmdlets of the same task |
 

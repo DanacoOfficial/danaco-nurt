@@ -6,7 +6,7 @@
 // Responsibility:   The constants of fs.constants, in the numbering of the platform.
 // Dependencies:     libc (Unix)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The file system part of `fs.constants`.
@@ -99,6 +99,7 @@ const MODES: &[(&str, i64)] = &[
     ("S_IXOTH", 0o001),
 ];
 
+/// Returns the open flags of the platform.
 #[cfg(unix)]
 fn open_flags() -> Vec<(&'static str, i64)> {
     let mut flags = vec![
@@ -126,6 +127,7 @@ fn open_flags() -> Vec<(&'static str, i64)> {
     flags
 }
 
+/// Returns the open flags for the platform.
 #[cfg(windows)]
 fn open_flags() -> Vec<(&'static str, i64)> {
     vec![
@@ -153,6 +155,7 @@ pub fn entries() -> Vec<(&'static str, i64)> {
 mod tests {
     use super::entries;
 
+    /// Returns the value of the constant with the name.
     fn value(name: &str) -> Option<i64> {
         entries()
             .into_iter()
@@ -160,6 +163,7 @@ mod tests {
             .map(|(_, value)| value)
     }
 
+    /// Covers the case: access modes and types have the values of posix.
     #[test]
     fn access_modes_and_types_have_the_values_of_posix() {
         assert_eq!(value("O_RDWR"), Some(2));
@@ -168,6 +172,7 @@ mod tests {
         assert_eq!(value("COPYFILE_FICLONE_FORCE"), Some(4));
     }
 
+    /// Covers the case: open flags come from the platform.
     #[test]
     fn open_flags_come_from_the_platform() {
         assert!(value("O_CREAT").is_some());

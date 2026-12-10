@@ -6,7 +6,7 @@
 // Responsibility:   QuickJS-ng backend: engine, runtime and context implementations of the facade traits.
 // Dependencies:     std, rquickjs (qjs), crate
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! QuickJS-ng backend.
@@ -59,6 +59,7 @@ use crate::{
 #[derive(Clone, Copy, Debug, Default)]
 pub struct QuickJsEngine;
 
+/// Returns the version of the engine.
 fn engine_version() -> &'static str {
     // SAFETY: `JS_GetVersion` returns a pointer to a static NUL terminated string.
     unsafe { CStr::from_ptr(JS_GetVersion()) }
@@ -66,6 +67,7 @@ fn engine_version() -> &'static str {
         .unwrap_or("unknown")
 }
 
+/// Returns the version of the bytecode format derived from the engine version.
 fn bytecode_version() -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
     for byte in engine_version().bytes() {
@@ -75,6 +77,7 @@ fn bytecode_version() -> u32 {
     hash
 }
 
+/// Returns the description of the engine.
 fn describe() -> EngineInfo {
     EngineInfo {
         name: "quickjs-ng",
@@ -93,10 +96,12 @@ fn describe() -> EngineInfo {
 }
 
 impl JsEngine for QuickJsEngine {
+    /// Returns the description of the engine.
     fn info(&self) -> EngineInfo {
         describe()
     }
 
+    /// Creates a runtime with the options.
     fn new_runtime(
         &self,
         options: &RuntimeOptions,
@@ -194,6 +199,7 @@ impl QuickJsRuntime {
         Ok(ctx)
     }
 
+    /// Describes the pending failure of the context as an engine error.
     fn describe_failure(&self, ctx: *mut JSContext) -> EngineError {
         let mut scope = QjsScope::enter(self.shared.clone(), ctx);
         let thrown = scope.take_exception();
@@ -203,10 +209,12 @@ impl QuickJsRuntime {
 }
 
 impl RuntimeBackend for QuickJsRuntime {
+    /// Returns the description of the engine.
     fn info(&self) -> EngineInfo {
         describe()
     }
 
+    /// Creates a context in the runtime.
     fn new_context(&self) -> Result<Box<dyn ContextBackend>, EngineError> {
         // SAFETY: creates a context of the runtime of this backend.
         let ctx = unsafe { JS_NewContext(self.shared.rt) };
@@ -219,17 +227,20 @@ impl RuntimeBackend for QuickJsRuntime {
         }))
     }
 
+    /// Sets or removes the memory limit of the runtime.
     fn set_memory_limit(&self, limit: Option<usize>) {
         // SAFETY: the runtime is alive while `shared` is.
         unsafe { JS_SetMemoryLimit(self.shared.rt, limit.unwrap_or(0) as size_t) };
     }
 
+    /// Sets or resets the stack limit of the runtime.
     fn set_stack_limit(&self, limit: Option<usize>) {
         let bytes = limit.unwrap_or(JS_DEFAULT_STACK_SIZE as usize);
         // SAFETY: the runtime is alive while `shared` is.
         unsafe { JS_SetMaxStackSize(self.shared.rt, bytes as size_t) };
     }
 
+    /// Sets the threshold of the garbage collector when given.
     fn set_gc_threshold(&self, threshold: Option<usize>) {
         if let Some(bytes) = threshold {
             // SAFETY: the runtime is alive while `shared` is.
@@ -237,22 +248,27 @@ impl RuntimeBackend for QuickJsRuntime {
         }
     }
 
+    /// Sets the handler that decides whether to interrupt execution.
     fn set_interrupt_handler(&self, handler: Option<InterruptHandler>) {
         *self.shared.interrupt_handler.borrow_mut() = handler;
     }
 
+    /// Returns the flag that interrupts execution when set.
     fn interrupt_flag(&self) -> Arc<AtomicBool> {
         self.shared.interrupt_flag.clone()
     }
 
+    /// Sets the host that loads modules.
     fn set_module_host(&self, host: Option<Rc<dyn ModuleHost>>) {
         *self.shared.module_host.borrow_mut() = host;
     }
 
+    /// Sets the hook for unhandled promise rejections.
     fn set_rejection_hook(&self, hook: Option<RejectionHook>) {
         *self.shared.rejection_hook.borrow_mut() = hook;
     }
 
+    /// Sets the hook for promise events.
     fn set_promise_hook(&self, hook: Option<PromiseHook>) -> Result<(), EngineError> {
         let installed = hook.is_some();
         *self.shared.promise_hook.borrow_mut() = hook;
@@ -266,6 +282,7 @@ impl RuntimeBackend for QuickJsRuntime {
         Ok(())
     }
 
+    /// Runs the pending microtasks and returns how many were executed.
     fn run_microtasks(&self) -> Result<usize, EngineError> {
         let mut executed = 0usize;
         loop {
@@ -287,11 +304,13 @@ impl RuntimeBackend for QuickJsRuntime {
         }
     }
 
+    /// Reports whether the runtime has pending jobs.
     fn has_pending_jobs(&self) -> bool {
         // SAFETY: queries the runtime of this backend.
         unsafe { JS_IsJobPending(self.shared.rt) }
     }
 
+    /// Runs the pending finalizers and returns how many were run.
     fn drain_finalizers(&self) -> Result<usize, EngineError> {
         let mut count = 0usize;
         loop {
@@ -313,11 +332,13 @@ impl RuntimeBackend for QuickJsRuntime {
         }
     }
 
+    /// Runs the garbage collector.
     fn collect_garbage(&self) {
         // SAFETY: runs the collector of the runtime of this backend.
         unsafe { JS_RunGC(self.shared.rt) };
     }
 
+    /// Returns the memory usage of the runtime.
     fn memory_usage(&self) -> MemoryUsage {
         // SAFETY: fills a plain counter structure; zero is a valid initial state.
         let usage = unsafe {
@@ -352,6 +373,7 @@ impl ContextBackend for QuickJsContext {
 }
 
 impl Drop for QuickJsContext {
+    /// Releases the context.
     fn drop(&mut self) {
         // SAFETY: releases the reference that `new_context` created; the
         // runtime is alive because `shared` holds it.

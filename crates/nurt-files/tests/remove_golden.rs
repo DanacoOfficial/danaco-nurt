@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/remove.md`, run on the virtual file system.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/remove.md`, run on the virtual file system.
@@ -21,14 +21,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::{ChangeAction, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_files::common::etag::etag_text;
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 fn stage(command: &str) -> Arc<dyn StageImpl> {
@@ -93,7 +93,7 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
     });
     let plan = effect.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -108,19 +108,19 @@ fn execute(test: &TestContext, args: &BoundArgs, input: Option<Vec<Record>>) -> 
 }
 
 /// Every declared target was changed through the transaction.
-fn assert_journaled(test: &TestContext) {
-    let calls = test.journal().calls();
+fn assert_logged(test: &TestContext) {
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied: BTreeSet<u32> = calls
         .iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index.0),
             _ => None,
@@ -132,13 +132,13 @@ fn assert_journaled(test: &TestContext) {
 
 /// Nothing was declared or changed.
 fn assert_untouched(test: &TestContext) {
-    let changed = test.journal().calls().iter().any(|call| {
+    let changed = test.log().calls().iter().any(|call| {
         matches!(
             call,
-            JournalCall::Preserve { .. } | JournalCall::Apply { ok: true, .. }
+            LogCall::Preserve { .. } | LogCall::Apply { ok: true, .. }
         )
     });
-    assert!(!changed, "the journal recorded a change");
+    assert!(!changed, "the log recorded a change");
 }
 
 fn counter(effect: &Effect, name: &str) -> Option<u64> {
@@ -161,7 +161,7 @@ fn example_1_removes_a_file() {
     );
     assert_eq!(counter(&effect, "files"), Some(1));
     assert_eq!(counter(&effect, "bytes"), Some(3));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `remove "/home/user/app/cache" "/home/user/app/old.log"`
@@ -194,7 +194,7 @@ fn example_2_removes_a_tree_as_one_target_and_skips_a_missing_path() {
     assert_eq!(counter(&effect, "files"), Some(2));
     assert_eq!(counter(&effect, "bytes"), Some(6));
     assert_eq!(counter(&effect, "missing"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 /// `lines "/home/user/notes.txt" 2..3 |> remove`
@@ -216,7 +216,7 @@ fn example_3_removes_lines_from_a_file() {
     assert_eq!(changes[0].action, ChangeAction::Modify);
     assert_eq!(changes[0].removed, Some(2));
     assert_eq!(counter(&effect, "lines"), Some(2));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]
@@ -230,7 +230,7 @@ fn a_link_is_removed_and_its_target_stays() {
     assert!(!test.fs().exists(&link));
     assert!(test.fs().exists(&target));
     assert_eq!(counter(&effect, "links"), Some(1));
-    assert_journaled(&test);
+    assert_logged(&test);
 }
 
 #[test]

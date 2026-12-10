@@ -6,7 +6,7 @@
 // Responsibility:   Forecast of the targets whose previous content the trash would not keep.
 // Dependencies:     nurt_contracts, store
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Forecast of the targets whose previous content the trash would not keep.
@@ -14,29 +14,29 @@
 //! The forecast applies the decisions that the transaction takes before it
 //! copies anything, without changing the world: the class of the volume and
 //! the volume that holds its trash, the state of the space service, and the
-//! limits `journal.max_op_size` and `journal.max_size` with the handling
-//! `journal.oversize = skip`. Failures that the cascade of preservation paths
+//! limits `nurt-trash.max_op_size` and `nurt-trash.max_size` with the handling
+//! `nurt-trash.oversize = skip`. Failures that the cascade of preservation paths
 //! can overcome (a full disk, a failed write) are not forecast, because the
 //! cascade keeps the content in most of them. A volume without a trash is
 //! forecast when no other volume takes its trash: the cascade then keeps the
 //! content in a file, but no entry names it and `undo` cannot bring it back. A
-//! journal disabled by the configuration is a decision and is not forecast.
+//! log disabled by the configuration is a decision and is not forecast.
 
 use std::collections::BTreeMap;
 
 use nurt_contracts::config::{ByteLimit, Oversize};
 use nurt_contracts::fs::{AbsPath, VolumeId, VolumeInfo};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     EffectiveRetention, Eligibility, Forecast, ForecastTarget, InactiveReason, ServiceLiveness,
 };
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 
-use crate::store::{JournalCtx, JournalLocation};
+use crate::store::{LogCtx, TrashLocation};
 
 /// Setting of the limit of a single operation.
-const OP_SIZE_LIMIT: &str = "journal.max_op_size";
+const OP_SIZE_LIMIT: &str = "nurt-trash.max_op_size";
 /// Setting of the size budget of a volume.
-const SIZE_BUDGET: &str = "journal.max_size";
+const SIZE_BUDGET: &str = "nurt-trash.max_size";
 
 /// Bytes shown with a unit, for the description of a limit.
 fn bytes_text(bytes: u64) -> String {
@@ -58,7 +58,7 @@ struct Group {
 }
 
 /// Forecast of the targets of a planned effect.
-pub(crate) fn forecast(ctx: &JournalCtx, targets: &[ForecastTarget]) -> Forecast {
+pub(crate) fn forecast(ctx: &LogCtx, targets: &[ForecastTarget]) -> Forecast {
     let kept: Vec<&ForecastTarget> = targets.iter().filter(|t| t.keeps_previous).collect();
     if kept.is_empty() {
         return Forecast::default();
@@ -103,7 +103,7 @@ fn entry(group: &Group, reason: Irreversible, detail: String) -> IrreversibleEnt
 }
 
 /// Why the trash would not keep the targets of a group, when it would not.
-fn refusal(ctx: &JournalCtx, group: &Group, op_size: u64) -> Option<(Irreversible, String)> {
+fn refusal(ctx: &LogCtx, group: &Group, op_size: u64) -> Option<(Irreversible, String)> {
     let trash = match trash_volume(ctx, group) {
         Ok(trash) => trash,
         Err(reason) => {
@@ -117,7 +117,7 @@ fn refusal(ctx: &JournalCtx, group: &Group, op_size: u64) -> Option<(Irreversibl
     let limits = ctx.limits.effective(&trash);
     too_large(&limits, op_size).map(|(limit, name)| {
         let remedy = if name == SIZE_BUDGET {
-            "raise the limit with trash.limits or set journal.oversize to keep"
+            "raise the limit with trash.limits or set nurt-trash.oversize to keep"
         } else {
             "raise the limit with trash.limits"
         };
@@ -145,17 +145,17 @@ fn too_large(limits: &EffectiveRetention, op_size: u64) -> Option<(u64, &'static
 
 /// The volume that would hold the trash of the group, or the reason when no
 /// volume would.
-fn trash_volume(ctx: &JournalCtx, group: &Group) -> Result<VolumeInfo, Irreversible> {
+fn trash_volume(ctx: &LogCtx, group: &Group) -> Result<VolumeInfo, Irreversible> {
     let volume = &group.volume;
     let inactive = match ctx.admission.eligibility(volume) {
         Eligibility::Inactive(reason) => Some(reason),
-        Eligibility::Eligible => match ctx.journals.locate_near(volume, &group.near) {
-            JournalLocation::Active(_) => None,
-            JournalLocation::Inactive(reason) => Some(reason),
+        Eligibility::Eligible => match ctx.logs.locate_near(volume, &group.near) {
+            TrashLocation::Active(_) => None,
+            TrashLocation::Inactive(reason) => Some(reason),
         },
     };
     // A volume below its reserve is a failure that the cascade of preservation
-    // paths may overcome, and a disabled journal is a decision of the
+    // paths may overcome, and a disabled log is a decision of the
     // configuration: neither is forecast.
     if matches!(
         inactive,
@@ -181,13 +181,13 @@ fn trash_volume(ctx: &JournalCtx, group: &Group) -> Result<VolumeInfo, Irreversi
         return Err(reason.irreversible());
     }
     let fallback = ctx
-        .journals
+        .logs
         .fallback(volume)
         .map(|(home, _)| home)
         .filter(|home| !matches!(ctx.admission.eligibility(home), Eligibility::Inactive(_)));
     // No trash on another volume: the cascade of preservation paths keeps the
     // previous content in a file that the report names, but no entry of the
-    // journal can name it, so `undo` cannot bring it back.
+    // log can name it, so `undo` cannot bring it back.
     fallback.ok_or_else(|| reason.irreversible())
 }
 

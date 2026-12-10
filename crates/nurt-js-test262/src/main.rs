@@ -6,7 +6,7 @@
 // Responsibility:   The command line of the test262 runner: options, parallel run, summary and baseline check.
 // Dependencies:     nurt-js-test262, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `nurt-js-test262 --root <test262> [options]`
@@ -49,6 +49,7 @@ struct Options {
     json: Option<PathBuf>,
 }
 
+/// Parses the options of the command line.
 fn parse_options() -> Result<Options, String> {
     let mut options = Options {
         root: PathBuf::new(),
@@ -95,6 +96,7 @@ fn parse_options() -> Result<Options, String> {
     Ok(options)
 }
 
+/// Runs the selected tests and prints the summary.
 fn main() {
     let options = match parse_options() {
         Ok(options) => options,

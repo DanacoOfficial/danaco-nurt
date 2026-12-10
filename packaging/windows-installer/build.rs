@@ -6,7 +6,7 @@
 // Responsibility:   Build script of the setup wizard: embeds the release archive with its SHA-256 sum and compiles the Windows resources.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Build script of the setup wizard.
@@ -37,19 +37,27 @@ use sha2::{Digest, Sha256};
 
 const COMPILERS: [&str; 2] = ["llvm-rc", "rc"];
 
+/// Reports `message` to cargo as an error of the build script and ends the
+/// script with exit code 1; it does not return.
 fn fail(message: &str) -> ! {
     println!("cargo::error={message}");
     exit(1);
 }
 
+/// Returns `bytes` as lowercase hexadecimal digits, two per byte.
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
+/// Returns the value of the environment variable `name`, or `None` when it is
+/// not set or not valid Unicode.
 fn read_env(name: &str) -> Option<String> {
     env::var(name).ok()
 }
 
+/// Declares the inputs of the build, embeds the program archive and, for the
+/// MSVC target of Windows, compiles and links the Windows resources; any
+/// failure ends the build through `fail`.
 fn main() {
     for name in ["NURT_SETUP_PAYLOAD", "NURT_SETUP_PAYLOAD_SHA256", "NURT_RC"] {
         println!("cargo::rerun-if-env-changed={name}");
@@ -73,6 +81,9 @@ fn main() {
     }
 }
 
+/// Copies the archive named by `NURT_SETUP_PAYLOAD` (an empty archive without
+/// it) and its SHA-256 sum to `out_dir`; fails when the archive cannot be read
+/// or written or its sum differs from `NURT_SETUP_PAYLOAD_SHA256`.
 fn embed_payload(out_dir: &Path) {
     let payload = match env::var_os("NURT_SETUP_PAYLOAD") {
         Some(path) => {
@@ -128,10 +139,31 @@ fn version_forms() -> (String, String, String) {
     )
 }
 
+/// Compiles the Windows resources (version, manifest, icon) into `setup.res`
+/// in `out_dir` and links it into the program, with the static C runtime when
+/// the target uses it; fails when an input or the resource compiler fails.
 fn compile_resources(out_dir: &Path) {
     let Some(manifest_dir) = read_env("CARGO_MANIFEST_DIR").map(PathBuf::from) else {
         fail("CARGO_MANIFEST_DIR is not set");
     };
+    copy_inputs(out_dir, &manifest_dir);
+    let resource = run_compiler(out_dir);
+    println!("cargo::rustc-link-arg-bins={}", resource.display());
+    // The static C runtime of `.cargo/config.toml` (`crt-static`): a cross build links no default
+    // libraries, so the three libraries of the runtime are named here.
+    if read_env("CARGO_CFG_TARGET_FEATURE")
+        .is_some_and(|features| features.split(',').any(|feature| feature == "crt-static"))
+    {
+        for library in ["libcmt", "libvcruntime", "libucrt"] {
+            println!("cargo::rustc-link-lib=static={library}");
+        }
+    }
+}
+
+/// Writes the resource script with the version of the package, the manifest
+/// and the icon of the program to `out_dir`; fails when one of them cannot be
+/// read or written.
+fn copy_inputs(out_dir: &Path, manifest_dir: &Path) {
     let (comma, quad, dotted) = version_forms();
     let copy = |from: &str, to: &str, replace: bool| {
         let text = fs::read_to_string(manifest_dir.join(from))
@@ -152,7 +184,11 @@ fn compile_resources(out_dir: &Path) {
         out_dir.join("nurt.ico"),
     )
     .unwrap_or_else(|error| fail(&format!("nurt.ico: {error}")));
+}
 
+/// Runs the resource compiler on `setup.rc` in `out_dir` and returns the path
+/// of the compiled `setup.res`; fails when no compiler is found or it fails.
+fn run_compiler(out_dir: &Path) -> PathBuf {
     let Some(compiler) = find_compiler() else {
         fail("no resource compiler found: install llvm-rc or rc.exe, or set NURT_RC");
     };
@@ -181,18 +217,11 @@ fn compile_resources(out_dir: &Path) {
         )),
         Err(error) => fail(&format!("{}: {error}", compiler.display())),
     }
-    println!("cargo::rustc-link-arg-bins={}", resource.display());
-    // The static C runtime of `.cargo/config.toml` (`crt-static`): a cross build links no default
-    // libraries, so the three libraries of the runtime are named here.
-    if read_env("CARGO_CFG_TARGET_FEATURE")
-        .is_some_and(|features| features.split(',').any(|feature| feature == "crt-static"))
-    {
-        for library in ["libcmt", "libvcruntime", "libucrt"] {
-            println!("cargo::rustc-link-lib=static={library}");
-        }
-    }
+    resource
 }
 
+/// Returns the resource compiler: `NURT_RC` when set, else the first of
+/// `llvm-rc` and `rc` found in `PATH`; `None` when there is none.
 fn find_compiler() -> Option<PathBuf> {
     if let Some(named) = read_env("NURT_RC") {
         return Some(PathBuf::from(named));

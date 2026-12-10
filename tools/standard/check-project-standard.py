@@ -7,7 +7,7 @@
 # Responsibility:   Layer 1 of the project standard checks: layout, names, phase documents, one-off scripts, untracked files, host paths.
 # Dependencies:     git, python3 (standard library only)
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 """Kontrola zgodności repozytorium ze standardem projektu Danaco (warstwa 1).
 

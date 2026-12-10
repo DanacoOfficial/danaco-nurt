@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics of catalog reading and validation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics of catalog reading and validation.
@@ -104,6 +104,7 @@ pub struct Diagnostic {
 }
 
 impl fmt::Display for Diagnostic {
+    /// Writes the description of the value.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}", self.file)?;
         if let Some(line) = self.line {

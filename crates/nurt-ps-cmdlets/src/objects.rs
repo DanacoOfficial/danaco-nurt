@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of the records of the Nurt engine to PowerShell objects with the properties of the .NET types.
 // Dependencies:     nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of the records of the Nurt engine to PowerShell objects with
@@ -85,10 +85,12 @@ pub fn ps_path(platform: Platform, path: &str) -> String {
     format!("{FILE_SYSTEM_PROVIDER}::{}", native_path(platform, path))
 }
 
+/// Parses the optional ISO text as a date.
 fn when(text: Option<String>) -> Option<PsDateTime> {
     text.as_deref().and_then(parse_iso)
 }
 
+/// Returns the local and the UTC value of the date.
 fn local_and_utc(utc: Option<PsDateTime>) -> (Value, Value) {
     match utc {
         Some(date) => {
@@ -102,6 +104,7 @@ fn local_and_utc(utc: Option<PsDateTime>) -> (Value, Value) {
     }
 }
 
+/// Parses the octal text as a file mode.
 fn octal_mode(text: &str) -> Option<u32> {
     u32::from_str_radix(text.trim_start_matches('0'), 8)
         .ok()
@@ -181,6 +184,7 @@ pub fn attributes_text(kind: &str, readonly: bool, hidden: bool) -> String {
     names.join(", ")
 }
 
+/// Builds the stub object of the directory.
 fn directory_stub(platform: Platform, path: &str) -> Value {
     let native = native_path(platform, path);
     let name = if parent_of(path).is_none() {
@@ -203,6 +207,7 @@ fn directory_stub(platform: Platform, path: &str) -> Value {
     )
 }
 
+/// Builds the stub object of the drive.
 fn drive_stub(platform: Platform, path: &str) -> Value {
     let root = path_root(path);
     let name = if platform == Platform::Windows {
@@ -552,6 +557,7 @@ pub struct MatchSpan {
     pub groups: Vec<Option<String>>,
 }
 
+/// Builds the value of the match.
 fn match_value(span: &MatchSpan) -> Value {
     let mut groups: Vec<Value> = Vec::new();
     groups.push(custom_typed(
@@ -623,6 +629,7 @@ fn match_value(span: &MatchSpan) -> Value {
     clippy::too_many_arguments,
     reason = "the call passes every part of the request as its own argument"
 )]
+/// Builds the object of the match information.
 pub fn match_info_object(
     path: Option<&str>,
     line_number: i64,
@@ -830,6 +837,7 @@ mod tests {
         service_status, unix_mode_text,
     };
 
+    /// Covers the case: modes of items.
     #[test]
     fn modes_of_items() {
         assert_eq!(mode_text("file", false, false), "-a---");
@@ -845,6 +853,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unix modes.
     #[test]
     fn unix_modes() {
         assert_eq!(unix_mode_text("file", "0644"), "-rw-r--r--");
@@ -854,6 +863,7 @@ mod tests {
         assert_eq!(unix_mode_text("file", "0000"), "----------");
     }
 
+    /// Covers the case: path pieces.
     #[test]
     fn path_pieces() {
         assert_eq!(parent_of("/tmp/a"), Some("/tmp".to_owned()));
@@ -867,6 +877,7 @@ mod tests {
         assert_eq!(native_path(Platform::Linux, "/a/b"), "/a/b");
     }
 
+    /// Covers the case: service names.
     #[test]
     fn service_names() {
         assert_eq!(service_status("running"), "Running");

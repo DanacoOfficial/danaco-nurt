@@ -6,7 +6,7 @@
 // Responsibility:   Vocabulary of the interactive session: completion and highlighting of a program line.
 // Dependencies:     nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Vocabulary of the interactive session: completion and highlighting of a
@@ -106,6 +106,7 @@ pub struct Vocabulary {
     commands: Vec<CommandInfo>,
 }
 
+/// Collects the names of the parameters of the value.
 fn param_names(value: &Json, names: &mut Vec<String>) {
     match value {
         Json::Object(map) => {
@@ -126,6 +127,7 @@ fn param_names(value: &Json, names: &mut Vec<String>) {
     }
 }
 
+/// Collects the commands of the value.
 fn collect(value: &Json, commands: &mut Vec<CommandInfo>) {
     match value {
         Json::Object(map) => {
@@ -150,6 +152,7 @@ fn collect(value: &Json, commands: &mut Vec<CommandInfo>) {
     }
 }
 
+/// Returns the names of the groups of the catalog.
 fn group_names(catalog: &Json) -> Vec<String> {
     catalog
         .get("groups")
@@ -200,6 +203,7 @@ impl Vocabulary {
         self.knows(name) || BUILTINS.contains(&name)
     }
 
+    /// Returns the command with the name.
     fn command(&self, name: &str) -> Option<&CommandInfo> {
         self.commands.iter().find(|command| command.name == name)
     }
@@ -300,6 +304,7 @@ impl Vocabulary {
     }
 }
 
+/// Returns the nearest character boundary at or before the position.
 fn floor_boundary(text: &str, pos: usize) -> usize {
     let mut pos = pos.min(text.len());
     while !text.is_char_boundary(pos) {
@@ -308,6 +313,7 @@ fn floor_boundary(text: &str, pos: usize) -> usize {
     pos
 }
 
+/// Returns the length of the leading run of accepted characters.
 fn run_length(text: &str, accept: impl Fn(char) -> bool) -> usize {
     text.char_indices()
         .find(|(_, c)| !accept(*c))

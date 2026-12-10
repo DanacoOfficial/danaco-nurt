@@ -6,7 +6,7 @@
 /* Responsibility:   The motion layer: entrances of elements as they scroll into view, the opening of the hero, the flow of the stream trace, the perspective tilt and highlight of cards, and the movement of buttons. Every rule applies only under the class motion of the document, which the head script sets when the reader has not asked for reduced motion; the list of entering elements equals the list in website.src.scripts.motion.targets. */
 /* Dependencies:     website.src.styles.tokens */
 /* Author:           Danaco Official */
-/* Version:          0.1.9, 2026-12-08 */
+/* Version:          0.1.10, 2026-12-08 */
 /* License:          see the LICENSE file or https://www.danaco-group.pl */
 
 :root {

@@ -6,7 +6,7 @@
 // Responsibility:   Migration report in text and JSON form.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Migration report in text and JSON form.
@@ -19,7 +19,7 @@
 //! | Member | Type | Content |
 //! |---|---|---|
 //! | `format` | text | `nurt-migrate-report/1` |
-//! | `language` | text | `bash` or `powershell` |
+//! | `language` | text | `bash`, `powershell` or `cmd` |
 //! | `script` | text | script path, as written in the header of the program file |
 //! | `summary` | object | `statements`, `translated`, `assumption`, `impossible`, `error`: counts of items |
 //! | `items` | array | one object per statement, in source order |
@@ -179,6 +179,7 @@ pub struct Item {
 }
 
 impl Item {
+    /// Creates the item of the report for the position and the source text with the status.
     pub(crate) fn new(line: u32, column: u32, source: &str, status: Status) -> Self {
         Self {
             line,
@@ -195,6 +196,7 @@ impl Item {
         }
     }
 
+    /// Converts the item to a JSON object.
     fn to_json(&self) -> Value {
         let mut item = Map::new();
         item.insert("line".to_owned(), json!(self.line));
@@ -219,6 +221,7 @@ impl Item {
         Value::Object(item)
     }
 
+    /// Writes the item as text.
     fn write_text(&self, text: &mut String) {
         write!(
             text,
@@ -367,6 +370,8 @@ impl MigrationReport {
     ///      statements 0: translated 0, assumption 0, impossible 0, error 0\n",
     /// );
     /// ```
+    ///
+    /// The text starts with the script, its language and the summary of the statements.
     #[must_use]
     pub fn to_text(&self) -> String {
         let summary = self.summary();

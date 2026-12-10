@@ -6,7 +6,7 @@
 // Responsibility:   The continuation of a query that has its own cursor, end to end through the engine.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The continuation of a query that has its own cursor, end to end through
@@ -310,6 +310,31 @@ fn next_all_gives_the_whole_rest_of_a_text_at_once() {
     assert_eq!(format!("{head}\n{body}"), whole_text);
     let after = engine.run(&Request::program("next"));
     assert!(after.report.error.is_some(), "nothing is left to read");
+}
+
+/// A `limit` of the call of `next` is the size of the part, as a count is.
+#[test]
+fn next_gives_the_number_of_records_that_limit_names() {
+    let events = Arc::new(Mutex::new((1..=120).rev().collect::<Vec<i64>>()));
+    let engine = engine_of(&events, "[output]\nfirst_chars = 40\n");
+    let first = engine.run(&Request::program("find /data"));
+    assert_eq!(first.report.error, None);
+    let mut sizes = Vec::new();
+    for _ in 0..100 {
+        let mut asked = Request::program("next");
+        asked.options.limit = Some(7);
+        let part = engine.run(&asked);
+        assert_eq!(part.report.error, None, "{:?}", part.rendered);
+        let read = ids(&part);
+        if !read.is_empty() {
+            sizes.push(read.len());
+        }
+        if sizes.len() >= 3 {
+            break;
+        }
+    }
+    assert_eq!(sizes.len(), 3, "{sizes:?}");
+    assert!(sizes.iter().all(|size| *size <= 7), "{sizes:?}");
 }
 
 #[test]

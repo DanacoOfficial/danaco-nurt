@@ -6,7 +6,7 @@
 // Responsibility:   Waiting of `jobs` for several jobs, the verdict of a finished job and the session of repeated jobs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting of `jobs` for several jobs, the verdict of a finished job and the
@@ -93,7 +93,10 @@ fn diagnostics(tool: &str, errors: u64, warnings: u64) -> ExecDiagnostics {
         tool: tool.to_owned(),
         errors,
         failed: None,
+        passed: None,
+        skipped: None,
         warnings,
+        distinct_errors: None,
         first: vec![ExecDiagnostic {
             message: "mismatched types".to_owned(),
             ..ExecDiagnostic::default()

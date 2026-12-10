@@ -6,13 +6,13 @@
 // Responsibility:   Collection of the reasons that make an effect irreversible.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collection of the reasons that make an effect irreversible.
 //!
 //! Reasons come from three places: the `irreversible` field of each change,
-//! the entries reported by commands and the entries recorded by the journal
+//! the entries reported by commands and the entries recorded by the log
 //! for the operation. The report lists each reason once per target; the
 //! field is absent when no reason was collected.
 
@@ -89,7 +89,7 @@ pub fn collect_irreversible(
 
 /// Removes the entry of a reason that gives only a number of targets when the
 /// entries with a path of the same reason already name that many targets: the
-/// target of `erase` is described by the plan as a whole and by the journal
+/// target of `erase` is described by the plan as a whole and by the log
 /// one by one, and the report keeps the description of each target.
 fn drop_covered_totals(entries: &mut Vec<IrreversibleEntry>) {
     let named = |reason: Irreversible, entries: &[IrreversibleEntry]| -> u64 {
@@ -115,13 +115,14 @@ fn drop_covered_totals(entries: &mut Vec<IrreversibleEntry>) {
 /// Whether two entries describe the same effect: the same reason and path,
 /// and either the same description or a description on one of them only. The
 /// entry of a change names the target without a description while the entry
-/// of the journal describes it, so that one target is reported once.
+/// of the log describes it, so that one target is reported once.
 fn same_effect(left: &IrreversibleEntry, right: &IrreversibleEntry) -> bool {
     left.reason == right.reason
         && left.path == right.path
         && (left.detail.is_none() || right.detail.is_none() || left.detail == right.detail)
 }
 
+/// Returns the entries of an irreversible reason from the collected hits.
 fn entries_for(reason: Irreversible, hits: Hits) -> Vec<IrreversibleEntry> {
     match hits.collect() {
         Collected::Each(list) => list
@@ -140,6 +141,7 @@ fn entries_for(reason: Irreversible, hits: Hits) -> Vec<IrreversibleEntry> {
     }
 }
 
+/// Returns the key that orders and merges the entries.
 fn merge_key(entry: &IrreversibleEntry) -> (usize, Option<&str>, Option<&str>) {
     (
         reason_rank(entry.reason),
@@ -148,6 +150,7 @@ fn merge_key(entry: &IrreversibleEntry) -> (usize, Option<&str>, Option<&str>) {
     )
 }
 
+/// Returns the position of the reason in the order of reasons.
 fn reason_rank(reason: Irreversible) -> usize {
     Irreversible::ALL
         .iter()

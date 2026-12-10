@@ -6,7 +6,7 @@
 // Responsibility:   Conformance of the messages of `nurt serve` with the published schemas `nurt-rpc/1` and `nurt-event/1`.
 // Dependencies:     nurt_contracts, nurt_core, nurt_ffi, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance of the messages of `nurt serve` with the published schemas
@@ -63,7 +63,7 @@ fn assert_valid(validator: &jsonschema::Validator, message: &Value, what: &str) 
 /// Checks every message of the conversation: requests that were answered
 /// with a result, replies, results by method and events. The methods in
 /// `unchecked` and the methods answered with a failure report (an engine
-/// without language front end or journal) are checked as messages only, not
+/// without language front end or log) are checked as messages only, not
 /// as requests and results.
 fn assert_conforms(requests: &[Value], output: &[Value], unchecked: &[&str]) {
     let message = validator("nurt-rpc-1.schema.json");

@@ -6,7 +6,7 @@
 // Responsibility:   Utility, provider, management and administration cmdlets of the PowerShell 7 interpreter, executed through the Nurt engine.
 // Dependencies:     nurt_ps_runtime, nurt_core, nurt_contracts, serde_json, regex, fancy_regex, jiff
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Utility, provider, management and administration cmdlets of the
@@ -22,7 +22,7 @@
 //! building a program of the Nurt command language and running it through
 //! [`nurt_ps_runtime::SystemGateway`].
 //! [`EngineGateway`] implements the gateway on [`nurt_core::Engine`]; the
-//! engine records every change in the operation journal, so `nurt undo`
+//! engine records every change in the operation log, so `nurt undo`
 //! reverts the changes of a script, and `-WhatIf` becomes a preview.
 //!
 //! [`admin`] holds the cmdlets of the administration modules

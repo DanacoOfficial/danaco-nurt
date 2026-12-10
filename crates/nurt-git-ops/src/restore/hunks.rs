@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of selected hunks, as `git restore --patch` does.
 // Dependencies:     bstr, gix, gix_index, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoration of selected hunks, as `git restore --patch` does.
@@ -95,6 +95,7 @@ pub(super) fn plan_hunks(ctx: &ApplyContext<'_>, request: &RestoreRequest) -> Re
     )
 }
 
+/// Returns the target of the restore request.
 fn target_of(request: &RestoreRequest) -> Result<Target> {
     if request.source.is_some() {
         return Err(unsupported(
@@ -125,10 +126,10 @@ fn worktree_content(
         .entry_by_path_and_stage(path, Stage::Unconflicted)
         .filter(|entry| !entry.flags.contains(Flags::INTENT_TO_ADD))
         .map(|entry| entry.mode.bits())
-        .ok_or_else(|| no_changes(path))?;
+        .ok_or_else(|| no_changes(ctx.repo(), path))?;
     let hunks = hunks_for(ctx.repo(), Side::Worktree, path)?;
     if hunks.is_empty() {
-        return Err(no_changes(path));
+        return Err(no_changes(ctx.repo(), path));
     }
     let (current, current_mode) = reader
         .worktree(path, Some(mode))?
@@ -189,6 +190,7 @@ fn head_kind(repo: &gix::Repository, path: &BStr) -> Result<Option<EntryKind>> {
         .filter(|kind| *kind != EntryKind::Tree))
 }
 
+/// Returns the kind of the entry of the mode.
 fn kind_of(mode: u32) -> Option<EntryKind> {
     match mode {
         MODE_FILE => Some(EntryKind::Blob),
@@ -220,20 +222,27 @@ fn ensure_selected(paths: &[BString], path: &BStr) -> Result<()> {
     .with_found(path.to_string()))
 }
 
-fn no_changes(path: &BStr) -> Error {
-    let quoted = serde_json::Value::String(path.to_str_lossy().into_owned());
+/// `E_NOT_FOUND` for a file without unstaged changes; the next step lists the
+/// hunks of the file by its absolute path, in the repository named by its root.
+fn no_changes(repo: &gix::Repository, path: &BStr) -> Error {
     hunk_error(
         HunkProblem::NotFound,
         format!("{path} has no unstaged changes; list the hunks again"),
     )
     .with_found(path.to_str_lossy().into_owned())
-    .with_next_step(format!("git.stage action: list paths: [{quoted}]"))
+    .with_next_step(format!(
+        "git.stage {} action: list paths: [{}]",
+        nurt_git::branch::quoted_repo(repo),
+        nurt_git::branch::quoted_path(repo, path)
+    ))
 }
 
+/// Builds the error for the unsupported operation.
 fn unsupported(problem: &str, message: &str) -> Error {
     Error::new(ErrorCode::GitUnsupported, message.to_owned()).with_problem(problem)
 }
 
+/// Builds the error for the unsupported mode of the path.
 fn unsupported_mode(path: &BStr) -> Error {
     Error::new(
         ErrorCode::GitUnsupported,
@@ -243,6 +252,7 @@ fn unsupported_mode(path: &BStr) -> Error {
     .with_found(path.to_string())
 }
 
+/// Builds the error for the failed object access.
 fn object_error(what: &str, err: impl std::fmt::Display) -> Error {
     Error::new(ErrorCode::Io, format!("cannot {what}: {err}"))
 }

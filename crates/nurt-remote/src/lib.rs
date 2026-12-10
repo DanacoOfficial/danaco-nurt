@@ -6,7 +6,7 @@
 // Responsibility:   The commands `remote.run` and `remote.exec`: programs run on another host through ssh or WinRM.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `remote.run` and `remote.exec`: programs run on another host
@@ -25,18 +25,24 @@
 //! | [`args`] | the host, the transport and the credentials of a call |
 //! | [`protocol`] | the messages of `nurt serve` and the reading of its answer |
 //! | [`ssh`] | the command line of `ssh` and its run |
+//! | [`psrp`] | the messages of the PowerShell remoting protocol |
+//! | [`psrp_run`] | the run of a script in a PowerShell runspace of a host |
 //! | [`winrm`] | the messages of WS-Management and the run of a command |
 //! | [`ntlm`] | NTLM version 2 for the authentication of WinRM |
 //! | [`tls`] | the HTTP connection over TLS that NTLM needs |
+//! | [`curl`] | the HTTP connection through `curl` that Kerberos needs |
 //! | [`stages`] | the stages of the two commands |
 //!
-//! What the remote host does is journaled by the remote engine, not here: a
+//! What the remote host does is recorded by the remote engine, not here: a
 //! call is named irreversible before it runs, unless `dry` makes the remote
 //! engine only preview the program.
 
 pub mod args;
+pub mod curl;
 pub mod ntlm;
 pub mod protocol;
+pub mod psrp;
+pub mod psrp_run;
 pub mod ssh;
 pub mod stages;
 pub mod tls;

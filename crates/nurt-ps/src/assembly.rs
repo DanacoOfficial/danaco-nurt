@@ -6,7 +6,7 @@
 // Responsibility:   Assembles a session from the crates of the interpreter.
 // Dependencies:     nurt_ps_runtime, nurt_ps_bcl, nurt_ps_cmdlets, nurt_ps_modules
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Assembly of a session.
@@ -16,7 +16,7 @@
 //! ([`nurt_ps_cmdlets::com_provider`]); the cmdlets of the utility,
 //! management and administration modules and of the gallery; the module
 //! loader; the gateway to the Nurt engine, through which every change of the
-//! system is journaled and can be undone; and the CLIXML serializer of jobs.
+//! system is recorded and can be undone; and the CLIXML serializer of jobs.
 //! The cmdlets of the language itself are registered by the session.
 
 use std::sync::Arc;
@@ -81,6 +81,7 @@ mod tests {
     use super::*;
     use nurt_ps_runtime::BufferHost;
 
+    /// Covers the case: a session runs a script.
     #[test]
     fn a_session_runs_a_script() {
         let host = BufferHost::new();
@@ -89,6 +90,7 @@ mod tests {
         assert_eq!(values.len(), 1);
     }
 
+    /// Covers the case: the base class library is registered.
     #[test]
     fn the_base_class_library_is_registered() {
         let host = BufferHost::new();
@@ -100,6 +102,7 @@ mod tests {
         assert_eq!(values.len(), 1);
     }
 
+    /// Covers the case: the utility cmdlets are registered.
     #[test]
     fn the_utility_cmdlets_are_registered() {
         let host = BufferHost::new();

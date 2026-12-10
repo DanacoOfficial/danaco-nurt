@@ -1,0 +1,5 @@
+{"records": [
+  {"kind": "entry", "fields": {"path": {"t": "path", "v": "/srv/app/src/a.rs"}, "size": {"t": "size", "v": 900}, "todos": {"t": "list", "v": [
+    {"t": "record", "v": {"kind": "match", "fields": {"path": {"t": "path", "v": "/srv/app/src/a.rs"}, "no": {"t": "int", "v": 3}, "text": {"t": "text", "v": "// TODO: split"}}}}]}}},
+  {"kind": "entry", "fields": {"path": {"t": "path", "v": "/srv/app/src/b.rs"}, "size": {"t": "size", "v": 400}, "todos": {"t": "list", "v": []}}}
+]}

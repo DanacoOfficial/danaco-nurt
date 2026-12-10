@@ -6,7 +6,7 @@
 // Responsibility:   In-memory file system with simulated volumes, used by the volume tests.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory file system with simulated volumes, used by the volume tests.
@@ -76,6 +76,7 @@ struct State {
 }
 
 impl State {
+    /// Returns the volume that contains the path.
     fn volume_of(&self, path: &Path) -> Option<&TestVolume> {
         self.volumes
             .iter()
@@ -83,19 +84,23 @@ impl State {
             .max_by_key(|volume| volume.root.components().count())
     }
 
+    /// Inserts the node at the path.
     fn insert(&mut self, path: PathBuf, node: Node) {
         self.next_id += 1;
         self.nodes.insert(path, (self.next_id, node));
     }
 
+    /// Returns the node at the path when it exists.
     fn node(&self, path: &Path) -> Option<&Node> {
         self.nodes.get(path).map(|(_, node)| node)
     }
 
+    /// Returns whether the path is a directory.
     fn is_dir(&self, path: &Path) -> bool {
         matches!(self.node(path), Some(Node::Dir { .. }))
     }
 
+    /// Returns an error when a failure is configured for the operation on the path.
     fn check(&self, op: &str, path: &Path) -> FsResult<()> {
         let failure = self
             .failures
@@ -107,6 +112,7 @@ impl State {
         }
     }
 
+    /// Checks that the directory is writable for the operation.
     fn writable(&self, op: &str, dir: &Path) -> FsResult<()> {
         if !self.is_dir(dir) {
             return Err(FsError::new(FsErrorKind::NotFound, op, Some(dir)));
@@ -123,6 +129,7 @@ impl State {
         Ok(())
     }
 
+    /// Checks that the parent directory of the path is writable for the operation.
     fn parent_writable(&self, op: &str, path: &Path) -> FsResult<()> {
         match path.parent() {
             Some(parent) => self.writable(op, parent),
@@ -130,6 +137,7 @@ impl State {
         }
     }
 
+    /// Returns the paths of the subtree below the root.
     fn subtree(&self, root: &Path) -> Vec<PathBuf> {
         self.nodes
             .keys()
@@ -192,6 +200,7 @@ fn link_target(target: &str) -> PathBuf {
 }
 
 impl TestFs {
+    /// Creates the test file system.
     pub(crate) fn new() -> Self {
         let fs = Self {
             state: Arc::new(Mutex::new(State::default())),
@@ -205,6 +214,7 @@ impl TestFs {
         fs
     }
 
+    /// Returns the guard of the state.
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap()
     }
@@ -241,6 +251,7 @@ impl TestFs {
         }
     }
 
+    /// Writes the file with the data at the path.
     pub(crate) fn write_file(&self, path: &str, data: &[u8]) {
         self.state().insert(
             key(path),
@@ -252,6 +263,7 @@ impl TestFs {
         );
     }
 
+    /// Creates the symbolic link at the path.
     pub(crate) fn symlink(&self, path: &str, target: &str) {
         self.state().insert(
             key(path),
@@ -280,10 +292,12 @@ impl TestFs {
         self.state().failures.push((op.to_owned(), key(path), kind));
     }
 
+    /// Clears the configured failures.
     pub(crate) fn clear_failures(&self) {
         self.state().failures.clear();
     }
 
+    /// Returns the content of the file when it exists.
     pub(crate) fn read(&self, path: &str) -> Option<Vec<u8>> {
         match self.state().node(&key(path)) {
             Some(Node::File { data, .. }) => Some(data.clone()),
@@ -291,10 +305,12 @@ impl TestFs {
         }
     }
 
+    /// Returns whether the path exists.
     pub(crate) fn exists(&self, path: &str) -> bool {
         self.state().node(&key(path)).is_some()
     }
 
+    /// Returns the mode of the path when it exists.
     pub(crate) fn mode(&self, path: &str) -> Option<u32> {
         match self.state().node(&key(path)) {
             Some(Node::Dir { mode, .. } | Node::File { mode, .. }) => Some(*mode),
@@ -302,6 +318,7 @@ impl TestFs {
         }
     }
 
+    /// Returns whether the path is hidden.
     pub(crate) fn is_hidden(&self, path: &str) -> bool {
         matches!(
             self.state().node(&key(path)),
@@ -309,6 +326,7 @@ impl TestFs {
         )
     }
 
+    /// Removes the path and everything below it.
     pub(crate) fn remove_all(&self, path: &str) {
         let mut state = self.state();
         for entry in state.subtree(&key(path)) {
@@ -334,10 +352,12 @@ impl TestFs {
         self.state().calls.clone()
     }
 
+    /// Records the call of the operation on the path.
     fn record(&self, op: &str, path: &AbsPath) {
         self.state().calls.push(format!("{op} {path}"));
     }
 
+    /// Returns the metadata of the path from the state.
     fn meta_of(state: &State, path: &Path) -> FsResult<FileMeta> {
         let (id, node) = state
             .nodes
@@ -372,6 +392,7 @@ impl TestFs {
     }
 }
 
+/// Returns the error that reports an unsupported operation on the path.
 fn unsupported<T>(op: &str, path: &AbsPath) -> FsResult<T> {
     Err(FsError::new(
         FsErrorKind::Unsupported,
@@ -386,18 +407,21 @@ struct TestReader {
 }
 
 impl Read for TestReader {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.cursor.read(buf)
     }
 }
 
 impl Seek for TestReader {
+    /// Moves the position of the handle.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.cursor.seek(pos)
     }
 }
 
 impl ReadHandle for TestReader {
+    /// Returns the metadata of the handle.
     fn meta(&self) -> FsResult<FileMeta> {
         Ok(self.meta.clone())
     }
@@ -410,6 +434,7 @@ struct TestWriter {
 }
 
 impl Write for TestWriter {
+    /// Writes the buffer to the simulated file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let mut state = self.state.lock().unwrap();
         if state.check("write", self.path.as_path()).is_err() {
@@ -427,12 +452,14 @@ impl Write for TestWriter {
         Ok(buf.len())
     }
 
+    /// Flushes the handle, which has no effect.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl Seek for TestWriter {
+    /// Moves the position of the handle.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         if let SeekFrom::Start(offset) = pos {
             self.position = offset;
@@ -442,10 +469,12 @@ impl Seek for TestWriter {
 }
 
 impl WriteHandle for TestWriter {
+    /// Returns the path of the handle.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the simulated file.
     fn sync(&mut self, _durability: Durability) -> FsResult<()> {
         self.state
             .lock()
@@ -453,6 +482,7 @@ impl WriteHandle for TestWriter {
             .check("sync", self.path.as_path())
     }
 
+    /// Sets the length of the simulated file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         let mut state = self.state.lock().unwrap();
         if let Some((_, Node::File { data, .. })) = state.nodes.get_mut(self.path.as_path()) {
@@ -461,6 +491,7 @@ impl WriteHandle for TestWriter {
         Ok(())
     }
 
+    /// Accepts the extended metadata and reports that nothing was transferred.
     fn apply_meta(&mut self, _meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         Ok(MetaTransferReport::default())
     }
@@ -473,12 +504,14 @@ struct TestLock {
 }
 
 impl FileLock for TestLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 }
 
 impl Drop for TestLock {
+    /// Releases the lock when it is dropped.
     fn drop(&mut self) {
         self.state.lock().unwrap().locks.remove(self.path.as_path());
         self.released.notify_all();
@@ -486,16 +519,19 @@ impl Drop for TestLock {
 }
 
 impl nurt_contracts::fs::Fs for TestFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, _follow: Follow) -> FsResult<FileMeta> {
         let state = self.state();
         state.check("metadata", path.as_path())?;
         Self::meta_of(&state, path.as_path())
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, _follow: Follow) -> FsResult<ExtendedMeta> {
         unsupported("extended_metadata", path)
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         let state = self.state();
         state.check("open_read", path.as_path())?;
@@ -513,10 +549,12 @@ impl nurt_contracts::fs::Fs for TestFs {
         }
     }
 
+    /// Reports that opening a stream for reading is not supported.
     fn open_stream_read(&self, path: &AbsPath, _stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         unsupported("open_stream_read", path)
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -534,6 +572,7 @@ impl nurt_contracts::fs::Fs for TestFs {
         Ok(Box::new(entries.into_iter()))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         match self.state().nodes.get(path.as_path()) {
             Some((_, Node::Symlink { target })) => Ok(target.clone()),
@@ -550,14 +589,17 @@ impl nurt_contracts::fs::Fs for TestFs {
         }
     }
 
+    /// Returns the path unchanged as its real path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         Ok(path.clone())
     }
 
+    /// Reports that the content hash is not supported.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         unsupported("content_hash", path)
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         let state = self.state();
         state.check("volume", path.as_path())?;
@@ -567,6 +609,7 @@ impl nurt_contracts::fs::Fs for TestFs {
             .ok_or_else(|| FsError::new(FsErrorKind::NotFound, "volume", Some(path.as_path())))
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         self.state()
             .volumes
@@ -576,14 +619,17 @@ impl nurt_contracts::fs::Fs for TestFs {
             .ok_or_else(|| FsError::new(FsErrorKind::NotFound, "space", None))
     }
 
+    /// Returns the key of the path.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         Ok(PathKey(path.to_language_string().into_bytes()))
     }
 
+    /// Returns no holders of the path.
     fn holders(&self, _path: &AbsPath) -> FsResult<Vec<Holder>> {
         Ok(Vec::new())
     }
 
+    /// Returns whether the directory is writable.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         let state = self.state();
         state.check("can_write_dir", dir.as_path())?;
@@ -602,12 +648,14 @@ impl nurt_contracts::fs::Fs for TestFs {
         }
     }
 
+    /// Returns the entity tag of the path.
     fn etag(&self, path: &AbsPath, follow: Follow) -> FsResult<Etag> {
         self.metadata(path, follow).map(|meta| meta.etag())
     }
 }
 
 impl FsWrite for TestFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -636,6 +684,7 @@ impl FsWrite for TestFs {
         }))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let mut state = self.state();
         state.check("create_new", path.as_path())?;
@@ -662,10 +711,12 @@ impl FsWrite for TestFs {
         }))
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         unsupported("open_in_place", path)
     }
 
+    /// Reports that opening a stream for writing is not supported.
     fn open_stream_write(
         &self,
         _scope: &TxScope,
@@ -675,6 +726,7 @@ impl FsWrite for TestFs {
         unsupported("open_stream_write", path)
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -730,10 +782,12 @@ impl FsWrite for TestFs {
         Ok(())
     }
 
+    /// Reports that exchanging two paths is not supported.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, _b: &AbsPath) -> FsResult<()> {
         unsupported("exchange", a)
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -744,14 +798,17 @@ impl FsWrite for TestFs {
         unsupported("replace_with_backup", target)
     }
 
+    /// Reports that hard links are not supported.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, _new: &AbsPath) -> FsResult<()> {
         unsupported("hard_link", existing)
     }
 
+    /// Reports that cloning files is not supported.
     fn clone_file(&self, _scope: &TxScope, src: &AbsPath, _dst: &AbsPath) -> FsResult<()> {
         unsupported("clone_file", src)
     }
 
+    /// Copies the file and returns the number of copied bytes.
     fn copy_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         let mut state = self.state();
         let Some(Node::File { data, mode, .. }) = state.node(src.as_path()).cloned() else {
@@ -774,6 +831,7 @@ impl FsWrite for TestFs {
         Ok(size)
     }
 
+    /// Removes the file.
     fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.check("remove_file", path.as_path())?;
@@ -795,6 +853,7 @@ impl FsWrite for TestFs {
         }
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         if state.subtree(path.as_path()).len() > 1 {
@@ -808,6 +867,7 @@ impl FsWrite for TestFs {
         Ok(())
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -826,6 +886,7 @@ impl FsWrite for TestFs {
         Ok(removed)
     }
 
+    /// Creates the directory with the mode.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         let mut state = self.state();
         state.check("create_dir", path.as_path())?;
@@ -850,6 +911,7 @@ impl FsWrite for TestFs {
         Ok(())
     }
 
+    /// Reports that creating links is not supported.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -860,6 +922,7 @@ impl FsWrite for TestFs {
         unsupported("create_link", link)
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         let mut state = self.state();
         if let (Some(new_mode), Some((_, Node::Dir { mode, .. } | Node::File { mode, .. }))) =
@@ -870,6 +933,7 @@ impl FsWrite for TestFs {
         Ok(())
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -879,10 +943,12 @@ impl FsWrite for TestFs {
         unsupported("restore_meta", path)
     }
 
+    /// Reports that truncating is not supported.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, _length: u64) -> FsResult<()> {
         unsupported("truncate", path)
     }
 
+    /// Synchronizes the directory.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         let state = self.state();
         state.check("sync_dir", dir.as_path())?;
@@ -897,6 +963,7 @@ impl FsWrite for TestFs {
         }
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         let deadline = Instant::now() + timeout;
         let mut state = self.state();
@@ -930,6 +997,7 @@ impl FsWrite for TestFs {
         }))
     }
 
+    /// Marks the path as hidden.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         let mut state = self.state();
         state.check("mark_hidden", path.as_path())?;

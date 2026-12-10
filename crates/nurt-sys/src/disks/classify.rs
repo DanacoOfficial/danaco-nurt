@@ -6,12 +6,12 @@
 // Responsibility:   Classification of mounted file systems by type name.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of mounted file systems by type name.
 //!
-//! The lists follow the journal space rules: network file systems and file
+//! The lists follow the log space rules: network file systems and file
 //! systems in memory are classified by type; the overlay file system of
 //! containers is a class of its own that counts as a fixed disk.
 

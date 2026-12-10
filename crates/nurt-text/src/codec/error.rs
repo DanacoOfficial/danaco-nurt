@@ -6,7 +6,7 @@
 // Responsibility:   Error of [`decode`](super::decode) and [`encode`](super::encode).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::fmt;
@@ -82,6 +82,8 @@ impl CodecError {
     /// let error = Codec::from_label("ebcdic").unwrap_err();
     /// assert_eq!(error.code(), ErrorCode::UnknownValue);
     /// ```
+    ///
+    /// The code depends only on the variant, never on its fields.
     #[must_use]
     pub fn code(&self) -> ErrorCode {
         match self {
@@ -108,6 +110,8 @@ impl CodecError {
     /// let error = error.into_error(Some("/srv/legacy/menu.txt"));
     /// assert_eq!(error.fix, ["convert \"/srv/legacy/menu.txt\" encoding: \"utf-8\""]);
     /// ```
+    ///
+    /// Without a `path`, the error carries no location and no fix.
     #[must_use]
     pub fn into_error(self, path: Option<&str>) -> Error {
         let error = Error::new(self.code(), self.to_string());
@@ -158,6 +162,10 @@ impl CodecError {
     }
 }
 
+/// Adds the location of the content error in the file `path` to `error`.
+///
+/// The location carries the line and column of `at`, when known, and the byte
+/// offset `byte`. Without a path, the error is returned unchanged.
 fn with_location(error: Error, path: Option<&str>, at: Option<Position>, byte: u64) -> Error {
     let Some(path) = path else {
         return error;
@@ -172,6 +180,7 @@ fn with_location(error: Error, path: Option<&str>, at: Option<Position>, byte: u
     })
 }
 
+/// Returns the bytes as two-digit lowercase hexadecimal numbers separated by spaces.
 fn hex(bytes: &[u8]) -> String {
     bytes
         .iter()
@@ -180,6 +189,7 @@ fn hex(bytes: &[u8]) -> String {
         .join(" ")
 }
 
+/// Returns the Unicode code point of the character in the form `U+0041`.
 fn code_point(character: char) -> String {
     format!("U+{:04X}", u32::from(character))
 }
@@ -190,6 +200,7 @@ fn escape(path: &str) -> String {
 }
 
 impl fmt::Display for CodecError {
+    /// Writes the message of the error with the way to correct it.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::UnknownEncoding { label } => {
@@ -246,6 +257,7 @@ impl fmt::Display for CodecError {
 impl std::error::Error for CodecError {}
 
 impl From<CodecError> for Error {
+    /// Converts the error into a contract error without a path.
     fn from(error: CodecError) -> Self {
         error.into_error(None)
     }

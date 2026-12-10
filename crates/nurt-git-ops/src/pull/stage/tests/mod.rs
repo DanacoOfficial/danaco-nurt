@@ -6,13 +6,13 @@
 // Responsibility:   Tests of the `git.pull` stage against repositories in temporary directories.
 // Dependencies:     bstr, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.pull` stage against repositories in temporary
 //! directories: a transfer engine that plans reference updates of objects
 //! already in the repository, the merge engine of the crate, and a
-//! recording journal that undoes each pull byte for byte.
+//! recording log that undoes each pull byte for byte.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -22,7 +22,7 @@ use bstr::ByteSlice;
 use nurt_contracts::record::{GitEffectState, GitRefStatus, GitRefUpdate};
 use nurt_contracts::stage::ArgValue;
 use nurt_contracts::value::{RecordKind, Value};
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, assert_declared, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, assert_declared, tree_state};
 use nurt_git::apply::{ApplyContext, RefPlan, RefTarget, ReflogLine, apply_plan};
 use nurt_git::repo::GitRepo;
 use nurt_git::testutil::test_ctx;
@@ -197,7 +197,7 @@ impl PullRebase for FakeRebase {
 /// remote; `refs/remotes/origin/main` is at `tracking`.
 struct Scenario {
     fixture: Fixture,
-    journal: RecordingJournal,
+    log: RecordingLog,
     base: ObjectId,
     local: ObjectId,
     upstream: ObjectId,
@@ -238,7 +238,7 @@ impl Scenario {
         fixture.checkout(local);
         Self {
             fixture,
-            journal: RecordingJournal::new(),
+            log: RecordingLog::new(),
             base,
             local,
             upstream,
@@ -264,7 +264,7 @@ impl Scenario {
         let args = self.args(extra);
         let ctx = test_ctx();
         let plan = stage.plan(&args, StageInput::none(), &ctx)?;
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         let result = stage
             .apply(&args, plan, &mut tx, &ctx)
             .and_then(|outcome| StageInput::from(outcome.output).into_records())
@@ -286,7 +286,7 @@ impl Scenario {
     }
 
     /// Working tree and repository directory without the object store,
-    /// whose additions are exempt from the journal.
+    /// whose additions are exempt from the log.
     fn state(&self) -> BTreeMap<PathBuf, Snapshot> {
         tree_state(self.fixture.root())
             .into_iter()
@@ -392,7 +392,7 @@ fn fast_forwards_in_one_transaction_that_undo_restores() {
     );
     assert_eq!(scenario.read("a.txt"), "a\nb\n");
     assert_fast_forward_files(&scenario);
-    assert_eq!(scenario.journal.len(), 1);
+    assert_eq!(scenario.log.len(), 1);
     let effect = effect(&records);
     assert_eq!(
         effect.irreversible.unwrap()[0].reason,
@@ -406,7 +406,7 @@ fn fast_forwards_in_one_transaction_that_undo_restores() {
     assert_eq!(git.objects_received, Some(3));
     assert_eq!(git.ref_updates.unwrap().len(), 1);
     assert_eq!(records[1].kind, RecordKind::GitRefUpdate);
-    scenario.journal.undo_last();
+    scenario.log.undo_last();
     assert_eq!(scenario.state(), before);
 }
 
@@ -432,7 +432,7 @@ fn creates_a_merge_commit_in_merge_mode() {
     let git = effect(&records).git.unwrap();
     assert_eq!(git.state, GitEffectState::Completed);
     assert_eq!(git.head_after, Some(merge.to_string()));
-    scenario.journal.undo_last();
+    scenario.log.undo_last();
     assert_eq!(scenario.state(), before);
 }
 
@@ -465,8 +465,8 @@ fn declares_every_changed_file_of_a_merge_and_undo_restores_them() {
     scenario.run(&GitPull::new(fetch), &[]).unwrap();
     let after = tree_state(root);
     assert_ne!(after, before);
-    assert_declared(root, &before, &after, &scenario.journal);
-    scenario.journal.undo_last();
+    assert_declared(root, &before, &after, &scenario.log);
+    scenario.log.undo_last();
     assert_eq!(tree_state(root), before);
 }
 
@@ -503,8 +503,8 @@ fn refuses_diverged_histories_and_keeps_the_transfer() {
         scenario.upstream
     );
     assert!(scenario.git_path("FETCH_HEAD").exists());
-    assert_eq!(scenario.journal.len(), 1);
-    scenario.journal.undo_last();
+    assert_eq!(scenario.log.len(), 1);
+    scenario.log.undo_last();
     assert_eq!(scenario.state(), before);
 }
 
@@ -539,8 +539,8 @@ fn stops_with_conflicts_after_writing_the_transfer() {
         scenario.reference("refs/remotes/origin/main"),
         scenario.upstream
     );
-    assert_eq!(scenario.journal.len(), 1);
-    scenario.journal.undo_last();
+    assert_eq!(scenario.log.len(), 1);
+    scenario.log.undo_last();
     assert_eq!(scenario.state(), before);
 }
 
@@ -602,7 +602,7 @@ fn rebases_through_the_rebase_engine_in_the_same_transaction() {
         }]
     );
     assert!(scenario.git_path("FETCH_HEAD").exists());
-    assert_eq!(scenario.journal.len(), 1);
+    assert_eq!(scenario.log.len(), 1);
     let git = effect(&records).git.unwrap();
     assert_eq!(git.state, GitEffectState::Completed);
     assert_eq!(git.branch.as_deref(), Some("main"));
@@ -672,7 +672,7 @@ fn refuses_a_rebase_with_uncommitted_changes_before_the_transfer() {
     assert!(!error.effect_applied);
 }
 
-#[allow(clippy::disallowed_methods)] // fixture setup writes the index outside the journal
+#[allow(clippy::disallowed_methods)] // fixture setup writes the index outside the log
 fn stage_tree(scenario: &Scenario, tree: gix::Id<'_>) {
     let mut index = scenario.fixture.repo.index_from_tree(&tree).unwrap();
     index.write(Default::default(), Default::default()).unwrap();
@@ -805,7 +805,7 @@ fn checks_out_the_fetched_head_on_an_unborn_branch() {
     fixture.config(REMOTE_CONFIG);
     let scenario = Scenario {
         fixture,
-        journal: RecordingJournal::new(),
+        log: RecordingLog::new(),
         base: upstream,
         local: upstream,
         upstream,
@@ -827,7 +827,7 @@ fn checks_out_the_fetched_head_on_an_unborn_branch() {
     );
     assert!(!scenario.git_path("ORIG_HEAD").exists());
     assert_eq!(effect(&records).git.unwrap().head_before, None);
-    scenario.journal.undo_last();
+    scenario.log.undo_last();
     assert_eq!(scenario.state(), before);
 }
 
@@ -839,7 +839,7 @@ fn reports_a_failed_transfer_without_writing() {
     let error = scenario.run(&GitPull::new(fetch), &[]).unwrap_err();
     assert_eq!(error.code, ErrorCode::Io);
     assert!(!error.effect_applied);
-    assert!(scenario.journal.is_empty());
+    assert!(scenario.log.is_empty());
     assert_eq!(scenario.state(), before);
 }
 
@@ -876,8 +876,8 @@ fn previews_the_remote_and_the_mode() {
 fn rejects_an_apply_without_a_plan() {
     let stage = GitPull::new(FakeFetch::new(Vec::new()));
     let args = BoundArgs::new(COMMAND);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let error = stage
         .apply(&args, EffectPlan::new(), &mut tx, &test_ctx())
         .unwrap_err();

@@ -6,10 +6,10 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (insert).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::record::Change;
 use nurt_contracts::stage::ArgValue;
 use nurt_contracts::value::{self, Record};
@@ -40,7 +40,7 @@ fn position(name: &str) -> (&'static str, Value) {
 fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Vec<Change>> {
     let ctx = test.ctx();
     let plan = Insert.plan(args, input, &ctx)?;
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     let outcome = Insert.apply(args, plan, tx.as_mut(), &ctx)?;
     tx.commit()?;
     Ok(outcome.changes)

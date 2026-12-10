@@ -6,7 +6,7 @@
 // Responsibility:   Content of the schedule store, format `nurt-schedules/1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of the schedule store, format `nurt-schedules/1`.
@@ -141,7 +141,7 @@ names! {
 /// Definition of one schedule, file `definitions/<id>.json`.
 ///
 /// Definitions are changed only by the schedule commands, through the
-/// operation journal.
+/// operation log.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Definition {
     /// Format name, [`FORMAT`].
@@ -310,6 +310,7 @@ pub struct StateFile {
 }
 
 impl Default for StateFile {
+    /// Returns the empty state of the store.
     fn default() -> Self {
         Self {
             format: FORMAT.to_owned(),

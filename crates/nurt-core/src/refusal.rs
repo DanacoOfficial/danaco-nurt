@@ -6,7 +6,7 @@
 // Responsibility:   Programs offered with a refusal of a change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Programs offered with a refusal of a change.
@@ -25,7 +25,7 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, Stage, Statement, Steps};
+use nurt_contracts::ast::{Arg, AstDocument, Expr, Head, MapEntry, Stage, Statement, Steps};
 use nurt_contracts::bound::BoundHead;
 use nurt_contracts::envelope::Request;
 use nurt_contracts::error::{Error, ErrorCode};
@@ -40,6 +40,18 @@ use serde_json::json;
 use crate::defaults::value_text;
 use crate::engine::{Engine, Prepared, nested_pipelines, request_config};
 use crate::frontend::Compiled;
+
+/// Problem of a recipe of the project saved without a base directory; the
+/// same program with `scope: account` saves it in the account.
+const RECIPE_BASE: &str = "recipe_base";
+
+/// Parameter of `run` that runs the command line by a shell.
+const SHELL: &str = "shell";
+
+/// Characters of a command line that only a shell gives a meaning.
+const SHELL_SYNTAX: [char; 15] = [
+    '|', '&', ';', '<', '>', '$', '`', '"', '\'', '*', '?', '(', ')', '\\', '~',
+];
 
 /// Parameters that decide what happens to an existing target.
 const CONFLICT_PARAMS: [&str; 2] = ["mode", "on_conflict"];
@@ -58,7 +70,7 @@ const MAX_NAME_DISTANCE: usize = 2;
 const MAX_LISTED: usize = 8;
 
 /// The refusals that get a program or the accepted values here.
-const REFUSALS: [ErrorCode; 14] = [
+const REFUSALS: [ErrorCode; 15] = [
     ErrorCode::Exists,
     ErrorCode::NotFound,
     ErrorCode::UnknownField,
@@ -70,9 +82,10 @@ const REFUSALS: [ErrorCode; 14] = [
     ErrorCode::ProgramNotFound,
     ErrorCode::OneEffect,
     ErrorCode::UnknownJob,
-    ErrorCode::JournalNoop,
+    ErrorCode::LogNoop,
     ErrorCode::GitSign,
     ErrorCode::InvalidValue,
+    ErrorCode::MissingParam,
 ];
 
 impl Engine {
@@ -194,38 +207,67 @@ impl Engine {
         let skip = self.skip_missing(document, command, error);
         match error.code() {
             ErrorCode::Exists => self.exists_fixes(document, command),
-            ErrorCode::NotFound => {
-                let found = self.missing_fixes(document, command, error, base);
-                if found.programs.is_empty() {
-                    skip.map(Fixed::program).unwrap_or(found)
-                } else {
-                    found
-                }
-            }
+            ErrorCode::NotFound => self.not_found_fixes(document, command, error, base, skip),
             ErrorCode::NoMatch => skip.map(Fixed::program).unwrap_or_default(),
             ErrorCode::Stale => self.stale_fixes(document, command, error),
-            // No program is offered: `expect` raised to the number found would
-            // accept every match, the unintended ones too. `actual` and `sample`
-            // of the refusal carry the discrepancy and the matches.
-            ErrorCode::Assert => Fixed::default(),
             ErrorCode::Permission => self.elevated_fix(document, command, error),
             ErrorCode::GitNotRepository => self.repository_fixes(document, command, error, base),
             ErrorCode::ProgramNotFound => self.program_fixes(document, command, error),
             ErrorCode::OneEffect => self.steps_fix(document),
             ErrorCode::UnknownJob => self.job_fixes(document, error),
-            ErrorCode::JournalNoop => {
-                if error.message.contains("history") {
-                    Fixed::program("history".to_owned())
-                } else {
-                    Fixed::default()
-                }
-            }
+            ErrorCode::LogNoop => Self::log_noop_fixes(error),
             ErrorCode::GitSign => self
                 .without_signing(document, command)
                 .map(Fixed::program)
                 .unwrap_or_default(),
             ErrorCode::InvalidValue => self.invalid_value_fixes(document, command, error),
+            ErrorCode::MissingParam => self.missing_param_fixes(document, command, error),
+            // No program is offered for `Assert`: `expect` raised to the number
+            // found would accept every match, the unintended ones too. `actual`
+            // and `sample` of the refusal carry the discrepancy and the matches.
             _ => Fixed::default(),
+        }
+    }
+
+    /// The programs that resolve a missing target; when there are none, the
+    /// program with `on_missing: skip` that the refusal names.
+    fn not_found_fixes(
+        &self,
+        document: &AstDocument,
+        command: &str,
+        error: &Error,
+        base: Option<&str>,
+        skip: Option<String>,
+    ) -> Fixed {
+        let found = self.missing_fixes(document, command, error, base);
+        if found.programs.is_empty() {
+            skip.map(Fixed::program).unwrap_or(found)
+        } else {
+            found
+        }
+    }
+
+    /// The program of a recipe without a base saved for the account, which
+    /// needs no base; nothing for another missing parameter.
+    fn missing_param_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        if error.problem.as_deref() != Some(RECIPE_BASE) {
+            return Fixed::default();
+        }
+        self.edit_program(document, command, |stage| {
+            set_param(stage, "scope", ident("account"));
+            true
+        })
+        .map(Fixed::program)
+        .unwrap_or_default()
+    }
+
+    /// The program `history` when the refusal of an operation of the log says
+    /// that the history holds nothing to act on.
+    fn log_noop_fixes(error: &Error) -> Fixed {
+        if error.message.contains("history") {
+            Fixed::program("history".to_owned())
+        } else {
+            Fixed::default()
         }
     }
 
@@ -394,6 +436,9 @@ impl Engine {
     /// The program with the program of PATH that is nearest to the name that
     /// was not found.
     fn program_fixes(&self, document: &AstDocument, command: &str, error: &Error) -> Fixed {
+        if let Some(program) = self.command_line_fix(document, command) {
+            return Fixed::program(program);
+        }
         let Some(name) = error.found.as_deref() else {
             return Fixed::default();
         };
@@ -421,6 +466,62 @@ impl Engine {
         })
         .map(|program| Fixed::program(program).nearest(name, &nearest))
         .unwrap_or_default()
+    }
+
+    /// The program for a command line written as one text in the first
+    /// argument, which the command takes as the name of one program: the text
+    /// run by `sh` when it uses the syntax of a shell (a pipe, a redirection,
+    /// a variable, quotes, several commands) and the command has `shell`, the
+    /// words as a list of arguments otherwise. `None` when the first argument
+    /// is not a text with a space.
+    fn command_line_fix(&self, document: &AstDocument, command: &str) -> Option<String> {
+        let has_shell = self
+            .inner
+            .registry
+            .command(command)
+            .is_some_and(|spec| spec.param(SHELL).is_some());
+        let takes_a_list = self.inner.registry.command(command).is_some_and(|spec| {
+            spec.positional()
+                .first()
+                .is_some_and(|param| matches!(param.ty, ParamType::List(_)))
+        });
+        self.edit_program(document, command, |stage| {
+            let Some(arg) = stage.args.iter_mut().find(|arg| arg.name.is_none()) else {
+                return false;
+            };
+            let Expr::Text { v: line, .. } = &arg.value else {
+                return false;
+            };
+            if !line.trim().contains(char::is_whitespace) || self.names_an_entry(line) {
+                return false;
+            }
+            if line.contains(SHELL_SYNTAX) {
+                if !has_shell {
+                    return false;
+                }
+                set_param(stage, SHELL, ident("sh"));
+                return true;
+            }
+            if !takes_a_list {
+                return false;
+            }
+            let items = line
+                .split_whitespace()
+                .map(|word| Expr::Text {
+                    v: word.to_owned(),
+                    span: None,
+                })
+                .collect();
+            arg.value = Expr::List { items, span: None };
+            true
+        })
+    }
+
+    /// Whether the text is the absolute path of an existing entry, such as the
+    /// path of a program that contains a space, which is not a command line.
+    fn names_an_entry(&self, line: &str) -> bool {
+        let path = Path::new(line.trim());
+        path.is_absolute() && self.inner.fs.as_deref().is_some_and(|fs| exists(fs, path))
     }
 
     /// The program that sends again as a read of all jobs, when the job
@@ -477,6 +578,17 @@ impl Engine {
             let path = error.message.split('`').nth(1).map(str::to_owned);
             if let Some(path) = path {
                 return Fixed::program(format!("list {}", quote(&display_path(&path))));
+            }
+        }
+        if let Some(serde_json::Value::Object(keys)) = &error.expected {
+            let renamed = self.edit_program(document, command, |stage| {
+                stage
+                    .args
+                    .iter_mut()
+                    .fold(false, |any, arg| rename_keys(&mut arg.value, keys) | any)
+            });
+            if let Some(program) = renamed {
+                return Fixed::program(program);
             }
         }
         Fixed::default()
@@ -767,6 +879,7 @@ struct Fixed {
 }
 
 impl Fixed {
+    /// Creates the details that name the program.
     fn program(program: String) -> Self {
         Self {
             programs: vec![program],
@@ -774,6 +887,7 @@ impl Fixed {
         }
     }
 
+    /// Creates the details that list the expected values.
     fn expected(values: Vec<String>) -> Self {
         Self {
             expected: Some(json!(values)),
@@ -781,6 +895,7 @@ impl Fixed {
         }
     }
 
+    /// Adds the nearest suggestion for the written text.
     fn nearest(mut self, written: &str, nearest: &str) -> Self {
         self.nearest = Some((written.to_owned(), nearest.to_owned()));
         self
@@ -968,6 +1083,104 @@ fn replace_text(expr: &mut Expr, from: &str, to: &str) -> bool {
             .fold(false, |any, item| replace_text(item, from, to) | any),
         _ => false,
     }
+}
+
+/// Renames the keys of the maps written in `expr` after `keys`, an object of
+/// the key found and the key the command takes; a key `outer.inner` lifts the
+/// entry `inner` of the map under `outer` into the enclosing map. A key is not
+/// renamed when its map already has the new key. Returns whether a key was
+/// renamed.
+fn rename_keys(expr: &mut Expr, keys: &serde_json::Map<String, serde_json::Value>) -> bool {
+    match expr {
+        Expr::List { items, .. } => items
+            .iter_mut()
+            .fold(false, |any, item| rename_keys(item, keys) | any),
+        Expr::Map { entries, .. } => {
+            let mut renamed = lift_nested(entries, keys);
+            for index in 0..entries.len() {
+                let Some(target) = entries
+                    .get(index)
+                    .and_then(|entry| keys.get(&entry.k))
+                    .and_then(serde_json::Value::as_str)
+                else {
+                    continue;
+                };
+                if entries.iter().any(|entry| entry.k == target) {
+                    continue;
+                }
+                if let Some(entry) = entries.get_mut(index) {
+                    target.clone_into(&mut entry.k);
+                    renamed = true;
+                }
+            }
+            renamed
+        }
+        _ => false,
+    }
+}
+
+/// Lifts the maps under `outer` that have a key `outer.inner` of `keys` into
+/// `entries`, in the place of `outer`: every entry of such a map moves up,
+/// under the new key when `keys` names one and under its own key otherwise.
+/// Returns whether a map was lifted.
+fn lift_nested(
+    entries: &mut Vec<MapEntry>,
+    keys: &serde_json::Map<String, serde_json::Value>,
+) -> bool {
+    let mut lifted = false;
+    let mut index = 0;
+    while index < entries.len() {
+        let Some(moved) = nested_entries(entries, index, keys) else {
+            index += 1;
+            continue;
+        };
+        let count = moved.len();
+        entries.splice(index..=index, moved);
+        index += count;
+        lifted = true;
+    }
+    lifted
+}
+
+/// The entries of the map under `entries[index]` with their keys after
+/// `keys`; `None` when the entry is no map, when `keys` names none of its
+/// keys, or when a key would be taken twice in the enclosing map.
+fn nested_entries(
+    entries: &[MapEntry],
+    index: usize,
+    keys: &serde_json::Map<String, serde_json::Value>,
+) -> Option<Vec<MapEntry>> {
+    let outer = entries.get(index)?;
+    let Expr::Map { entries: inner, .. } = &outer.v else {
+        return None;
+    };
+    let target = |item: &MapEntry| {
+        keys.get(&format!("{}.{}", outer.k, item.k))
+            .and_then(serde_json::Value::as_str)
+    };
+    if !inner.iter().any(|item| target(item).is_some()) {
+        return None;
+    }
+    let moved: Vec<MapEntry> = inner
+        .iter()
+        .map(|item| MapEntry {
+            k: target(item).unwrap_or(&item.k).to_owned(),
+            v: item.v.clone(),
+            span: None,
+        })
+        .collect();
+    let taken = |at: usize, key: &str| {
+        entries
+            .iter()
+            .enumerate()
+            .any(|(place, entry)| place != index && entry.k == key)
+            || moved.iter().take(at).any(|earlier| earlier.k == key)
+    };
+    let clash = moved
+        .iter()
+        .enumerate()
+        .any(|(at, entry)| taken(at, &entry.k));
+    (!clash).then_some(moved)
 }
 
 /// The program and the facts of the fix of an `E_UNKNOWN_FIELD`.
@@ -1214,6 +1427,7 @@ fn replace_path(expr: &mut Expr, missing: &str, nearest: &str, base: Option<&str
 mod tests {
     use super::*;
 
+    /// Covers the case: measures the edit distance.
     #[test]
     fn measures_the_edit_distance() {
         assert_eq!(edit_distance("config", "config"), 0);
@@ -1221,6 +1435,84 @@ mod tests {
         assert_eq!(edit_distance("config", "cnofig"), 2);
         assert_eq!(edit_distance("", "ab"), 2);
         assert_eq!(edit_distance("kitten", "sitting"), 3);
+    }
+
+    /// A map entry with the key `k` and the value `v`.
+    fn entry(k: &str, v: Expr) -> MapEntry {
+        MapEntry {
+            k: k.to_owned(),
+            v,
+            span: None,
+        }
+    }
+
+    /// A text expression.
+    fn text(v: &str) -> Expr {
+        Expr::Text {
+            v: v.to_owned(),
+            span: None,
+        }
+    }
+
+    /// Covers the case: a nested map with other keys is lifted whole.
+    #[test]
+    fn a_nested_map_with_other_keys_is_lifted_whole() {
+        let inner = vec![
+            entry("old", text("a")),
+            entry("new", text("b")),
+            entry(
+                "whole_word",
+                Expr::Bool {
+                    v: true,
+                    span: None,
+                },
+            ),
+        ];
+        let mut change = Expr::Map {
+            entries: vec![entry(
+                "replace",
+                Expr::Map {
+                    entries: inner,
+                    span: None,
+                },
+            )],
+            span: None,
+        };
+        let keys = json!({"replace.old": "replace", "replace.new": "with"});
+        let keys = keys.as_object().unwrap();
+        assert!(rename_keys(&mut change, keys));
+        let Expr::Map { entries, .. } = &change else {
+            unreachable!()
+        };
+        let names: Vec<&str> = entries.iter().map(|entry| entry.k.as_str()).collect();
+        assert_eq!(names, ["replace", "with", "whole_word"]);
+        assert!(matches!(&entries[0].v, Expr::Text { v, .. } if v == "a"));
+    }
+
+    /// The keys of a change written flat, `{old, new}`, become `replace` and
+    /// `with`; a key that the map already has is not taken twice.
+    #[test]
+    fn a_flat_change_gets_the_keys_of_the_command() {
+        let keys = json!({"old": "replace", "new": "with"});
+        let keys = keys.as_object().unwrap();
+        let names = |change: &Expr| -> Vec<String> {
+            let Expr::Map { entries, .. } = change else {
+                unreachable!()
+            };
+            entries.iter().map(|entry| entry.k.clone()).collect()
+        };
+        let mut flat = Expr::Map {
+            entries: vec![entry("old", text("a")), entry("new", text("b"))],
+            span: None,
+        };
+        assert!(rename_keys(&mut flat, keys));
+        assert_eq!(names(&flat), ["replace", "with"]);
+        let mut taken = Expr::Map {
+            entries: vec![entry("old", text("a")), entry("replace", text("b"))],
+            span: None,
+        };
+        assert!(!rename_keys(&mut taken, keys));
+        assert_eq!(names(&taken), ["old", "replace"]);
     }
 }
 

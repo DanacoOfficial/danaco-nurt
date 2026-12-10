@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('url') binding: WHATWG URL parsing, setters and the component offsets of Ada.
 // Dependencies:     nurt_js, url, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `url` binding.
@@ -91,6 +91,7 @@ pub fn components(url: &Url) -> [u32; 9] {
     ]
 }
 
+/// Publishes the components of the parsed URL as the result of the call.
 fn publish(scope: &mut dyn Scope, url: &Url) -> JsResult<Value> {
     let values = components(url);
     if let Some(kept) = scope.host_data_as::<Persistent>(COMPONENTS_KEY)
@@ -107,6 +108,7 @@ fn publish(scope: &mut dyn Scope, url: &Url) -> JsResult<Value> {
     scope.string(url.as_str())
 }
 
+/// Builds the error that reports an invalid URL for the given input and base.
 fn invalid_url(input: &str, base: Option<&str>) -> Thrown {
     let mut spec = ErrorSpec::new(ErrorKind::TypeError, "Invalid URL")
         .with_code("ERR_INVALID_URL")
@@ -117,6 +119,7 @@ fn invalid_url(input: &str, base: Option<&str>) -> Thrown {
     Thrown::Error(spec)
 }
 
+/// Returns the string held by the value, or none when the value is not a string.
 fn optional_string(scope: &mut dyn Scope, value: Value) -> JsResult<Option<String>> {
     match scope.kind(value) {
         ValueKind::Undefined => Ok(None),
@@ -132,6 +135,7 @@ fn parse_with_base(input: &str, base: Option<&str>) -> Option<Url> {
     }
 }
 
+/// Parses the URL given as the first argument against the optional base.
 fn parse(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let input = scope.to_rust_string(input)?;
@@ -146,6 +150,7 @@ fn parse(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     }
 }
 
+/// Returns whether the URL given as the first argument can be parsed against the optional base.
 fn can_parse(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let input = scope.to_rust_string(input)?;
@@ -183,6 +188,7 @@ pub fn apply_update(url: &mut Url, action: u32, value: &str) -> bool {
     }
 }
 
+/// Updates the component of the URL given in the arguments and returns the new URL.
 fn update(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let href = call.arg(scope, 0);
     let href = scope.to_rust_string(href)?;
@@ -227,6 +233,7 @@ pub fn format_url(mut url: Url, fragment: bool, unicode: bool, search: bool, aut
     text
 }
 
+/// Formats the URL according to the options given in the arguments.
 fn format(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let href = call.arg(scope, 0);
     let href = scope.to_rust_string(href)?;
@@ -242,6 +249,7 @@ fn format(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.string(&text)
 }
 
+/// Converts the domain given as the first argument to its ASCII form.
 fn domain_to_ascii(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let domain = call.arg(scope, 0);
     let domain = scope.to_rust_string(domain)?;
@@ -251,6 +259,7 @@ fn domain_to_ascii(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value
     scope.string(&quirks::domain_to_ascii(&domain))
 }
 
+/// Converts the domain given as the first argument to its Unicode form.
 fn domain_to_unicode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let domain = call.arg(scope, 0);
     let domain = scope.to_rust_string(domain)?;
@@ -260,6 +269,7 @@ fn domain_to_unicode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Val
     scope.string(&quirks::domain_to_unicode(&domain))
 }
 
+/// Returns the origin of the URL given as the first argument.
 fn get_origin(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let input = call.arg(scope, 0);
     let input = scope.to_rust_string(input)?;
@@ -289,6 +299,7 @@ pub fn escape_path(path: &str, windows: bool) -> String {
     out
 }
 
+/// Converts the file system path given as the first argument to a file URL.
 fn path_to_file_url(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let path = call.arg(scope, 0);
     let path = scope.to_rust_string(path)?;
@@ -322,6 +333,7 @@ mod tests {
         components(&Url::parse(text).unwrap())
     }
 
+    /// Covers the case: offsets match ada.
     #[test]
     fn offsets_match_ada() {
         let href = "https://user:pass@example.com:8080/a/b?q=1#frag";
@@ -337,6 +349,7 @@ mod tests {
         assert_eq!(c[8], 2);
     }
 
+    /// Covers the case: urls without credentials or authority.
     #[test]
     fn urls_without_credentials_or_authority() {
         let c = parts("http://example.com/");
@@ -348,6 +361,7 @@ mod tests {
         assert_eq!((c[0], c[1], c[2], c[3], c[5], c[8]), (5, 7, 7, 7, 7, 6));
     }
 
+    /// Covers the case: setters follow the standard.
     #[test]
     fn setters_follow_the_standard() {
         let mut url = Url::parse("http://example.com/path").unwrap();
@@ -360,6 +374,7 @@ mod tests {
         assert_eq!(url.scheme(), "https");
     }
 
+    /// Covers the case: paths become file urls.
     #[test]
     fn paths_become_file_urls() {
         assert_eq!(escape_path("/a b/c#d?.txt", false), "/a b/c%23d%3F.txt");
@@ -370,6 +385,7 @@ mod tests {
         assert_eq!(url.as_str(), "file:///C:/x");
     }
 
+    /// Covers the case: format drops the parts it is told to.
     #[test]
     fn format_drops_the_parts_it_is_told_to() {
         let url = Url::parse("http://u:p@xn--fiq228c.com/?s#h").unwrap();

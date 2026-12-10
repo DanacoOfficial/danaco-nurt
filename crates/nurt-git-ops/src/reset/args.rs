@@ -6,7 +6,7 @@
 // Responsibility:   Reading bound arguments of the `git.*` commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading bound arguments of the `git.*` commands.
@@ -17,6 +17,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::stage::BoundArgs;
 use nurt_contracts::value::Value;
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -95,6 +96,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments for the tests.
     fn args() -> BoundArgs {
         BoundArgs::new("git.stash")
             .with("repo", ArgValue::Value(Value::Path("/r".into())), false)
@@ -110,6 +112,7 @@ mod tests {
             .with("count", ArgValue::Value(Value::Int(1)), false)
     }
 
+    /// Covers the case: reads paths flags and lists.
     #[test]
     fn reads_paths_flags_and_lists() {
         let args = args();
@@ -120,6 +123,7 @@ mod tests {
         assert!(list(&args, "missing").unwrap().is_empty());
     }
 
+    /// Covers the case: rejects values of another type.
     #[test]
     fn rejects_values_of_another_type() {
         let args = args();

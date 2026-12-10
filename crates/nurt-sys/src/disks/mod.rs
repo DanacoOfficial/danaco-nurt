@@ -6,7 +6,7 @@
 // Responsibility:   Mounted volumes with capacity and free space.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Mounted volumes with capacity and free space.
@@ -15,7 +15,7 @@
 //! records, ordered by mount point. Pseudo file systems of the kernel
 //! (`proc`, `sysfs`, `cgroup2` and similar) are not volumes and are left out.
 //!
-//! Volumes are classified as in the journal space rules: network file
+//! Volumes are classified as in the log space rules: network file
 //! systems, removable media, file systems in memory (`ram`) and fixed disks.
 //! The overlay file system of containers counts as a fixed disk and keeps
 //! `overlay` in `filesystem`.

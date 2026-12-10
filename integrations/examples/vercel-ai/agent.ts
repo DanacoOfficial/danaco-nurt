@@ -6,7 +6,7 @@
 // Responsibility:   Source file integrations/examples/vercel-ai/agent.ts.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // Vercel AI SDK agent with the nurt tool.
@@ -24,10 +24,12 @@ interface NurtResponse { readonly text?: string | undefined; readonly report: un
 interface Console { run(input: Arguments, options: Arguments): Promise<NurtResponse> }
 interface Definition { name: string; description: string; input_schema: Record<string, unknown> }
 
+// Returns the definition of the tool.
 export function toolDefinition(): Definition {
   return JSON.parse(execFileSync("nurt", ["schema", "tool", "--format", "json-schema"], { encoding: "utf8" }));
 }
 
+// Builds the tool of the console from the definition.
 export function nurtTool(nurt: Console, definition: Definition) {
   return tool({
     description: definition.description,
@@ -44,6 +46,7 @@ export function nurtTool(nurt: Console, definition: Definition) {
   });
 }
 
+// Runs the agent with the model and the console.
 export async function runAgent(model: LanguageModel, nurt: Console, definition: Definition, task: string): Promise<string> {
   const result = await generateText({
     model,
@@ -54,6 +57,7 @@ export async function runAgent(model: LanguageModel, nurt: Console, definition: 
   return result.text;
 }
 
+// Runs the example from the command line.
 async function main(): Promise<void> {
   const { anthropic } = await import("@ai-sdk/anthropic");
   const { Nurt } = await import("nurt");

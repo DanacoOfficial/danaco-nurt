@@ -6,7 +6,7 @@
 // Responsibility:   System and virtual clocks, boot identity and process liveness.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System and virtual clocks, boot identity and process liveness.
@@ -66,14 +66,17 @@ impl SystemClock {
 }
 
 impl Clock for SystemClock {
+    /// Returns the current wall time of the system.
     fn now(&self) -> WallTime {
         sys::wall()
     }
 
+    /// Returns the time since boot, including the time spent suspended.
     fn monotonic(&self) -> Duration {
         sys::since_boot_with_suspend()
     }
 
+    /// Returns the stamp of the clock.
     fn stamp(&self) -> ClockStamp {
         // The running-time clock is read first so that the suspend-inclusive
         // reading, taken later, is never the smaller one.
@@ -86,6 +89,7 @@ impl Clock for SystemClock {
         }
     }
 
+    /// Waits for the duration, honouring the cancellation token.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         match cancel.wait_timeout(duration) {
             Some(reason) => Err(reason),
@@ -94,6 +98,7 @@ impl Clock for SystemClock {
     }
 }
 
+/// Returns the identifier of the current boot.
 fn boot_id() -> BootId {
     static BOOT: OnceLock<BootId> = OnceLock::new();
     BOOT.get_or_init(|| BootId(sys::read_boot_id())).clone()
@@ -203,26 +208,31 @@ impl VirtualClock {
         state.monotonic = state.monotonic.saturating_add(downtime);
     }
 
+    /// Returns the guard of the virtual state.
     fn lock(&self) -> MutexGuard<'_, VirtualState> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 }
 
 impl Default for VirtualClock {
+    /// Returns the virtual clock that starts at the default time.
     fn default() -> Self {
         Self::new(Self::DEFAULT_START)
     }
 }
 
 impl Clock for VirtualClock {
+    /// Returns the wall time of the virtual clock.
     fn now(&self) -> WallTime {
         self.lock().wall
     }
 
+    /// Returns the monotonic time of the virtual clock.
     fn monotonic(&self) -> Duration {
         self.lock().monotonic
     }
 
+    /// Returns the stamp of the virtual clock.
     fn stamp(&self) -> ClockStamp {
         let state = *self.lock();
         ClockStamp {
@@ -233,6 +243,7 @@ impl Clock for VirtualClock {
         }
     }
 
+    /// Advances the virtual clock by the duration unless the cancellation token fires.
     fn sleep(&self, duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         if let Some(reason) = cancel.reason() {
             return Err(reason);
@@ -259,6 +270,7 @@ impl Clock for VirtualClock {
 /// assert!(process_alive(std::process::id()));
 /// assert!(!process_alive(0));
 /// ```
+/// The example shows the use of `process_alive`.
 #[must_use]
 pub fn process_alive(pid: u32) -> bool {
     pid != 0 && sys::process_alive(pid)
@@ -309,6 +321,7 @@ fn timespec_to_wall(secs: i64, nanos: i64) -> WallTime {
     WallTime::from_unix_nanos(i128::from(secs) * i128::from(NANOS_PER_SECOND) + i128::from(nanos))
 }
 
+/// Returns whether the process with the identifier is alive.
 #[cfg(unix)]
 fn unix_process_alive(pid: u32) -> bool {
     let Some(pid) = i32::try_from(pid)
@@ -328,6 +341,7 @@ fn unix_process_alive(pid: u32) -> bool {
     clippy::useless_conversion,
     reason = "the field types differ between targets"
 )]
+/// Reads the clock and returns the seconds and the nanoseconds.
 #[cfg(unix)]
 fn read_clock(id: libc::clockid_t) -> (i64, i64) {
     let mut spec = libc::timespec {
@@ -351,27 +365,32 @@ mod sys {
 
     const BOOT_ID_FILE: &str = "/proc/sys/kernel/random/boot_id";
 
+    /// Returns the wall time.
     pub(super) fn wall() -> WallTime {
         let (secs, nanos) = super::read_clock(libc::CLOCK_REALTIME);
         super::timespec_to_wall(secs, nanos)
     }
 
+    /// Returns the time since boot, including the time spent suspended.
     pub(super) fn since_boot_with_suspend() -> Duration {
         let (secs, nanos) = super::read_clock(libc::CLOCK_BOOTTIME);
         super::timespec_to_duration(secs, nanos)
     }
 
+    /// Returns the time since boot, excluding the time spent suspended.
     pub(super) fn since_boot_active() -> Duration {
         let (secs, nanos) = super::read_clock(libc::CLOCK_MONOTONIC);
         super::timespec_to_duration(secs, nanos)
     }
 
+    /// Reads the identifier of the current boot.
     pub(super) fn read_boot_id() -> String {
         std::fs::read_to_string(BOOT_ID_FILE)
             .map(|text| text.trim().to_owned())
             .unwrap_or_default()
     }
 
+    /// Returns whether the process with the identifier is alive.
     pub(super) fn process_alive(pid: u32) -> bool {
         super::unix_process_alive(pid)
     }
@@ -390,21 +409,25 @@ mod sys {
     const BOOT_SESSION: &CStr = c"kern.bootsessionuuid";
     const UUID_TEXT_CAPACITY: usize = 64;
 
+    /// Returns the wall time.
     pub(super) fn wall() -> WallTime {
         let (secs, nanos) = super::read_clock(libc::CLOCK_REALTIME);
         super::timespec_to_wall(secs, nanos)
     }
 
+    /// Returns the time since boot, including the time spent suspended.
     pub(super) fn since_boot_with_suspend() -> Duration {
         let (secs, nanos) = super::read_clock(libc::CLOCK_MONOTONIC_RAW);
         super::timespec_to_duration(secs, nanos)
     }
 
+    /// Returns the time since boot, excluding the time spent suspended.
     pub(super) fn since_boot_active() -> Duration {
         let (secs, nanos) = super::read_clock(libc::CLOCK_UPTIME_RAW);
         super::timespec_to_duration(secs, nanos)
     }
 
+    /// Reads the identifier of the current boot.
     pub(super) fn read_boot_id() -> String {
         let mut buffer = [0_u8; UUID_TEXT_CAPACITY];
         let mut length = buffer.len();
@@ -428,6 +451,7 @@ mod sys {
         String::from_utf8_lossy(text).into_owned()
     }
 
+    /// Returns whether the process with the identifier is alive.
     pub(super) fn process_alive(pid: u32) -> bool {
         super::unix_process_alive(pid)
     }
@@ -456,10 +480,12 @@ mod sys {
         r"SYSTEM\CurrentControlSet\Control\Session Manager\Memory Management\PrefetchParameters";
     const BOOT_VALUE: &str = "BootId";
 
+    /// Converts the text into a null-terminated wide string.
     fn wide(text: &str) -> Vec<u16> {
         text.encode_utf16().chain(std::iter::once(0)).collect()
     }
 
+    /// Returns the current time as a file time.
     fn filetime_now() -> u64 {
         let mut time = FILETIME {
             dwLowDateTime: 0,
@@ -470,10 +496,12 @@ mod sys {
         (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
     }
 
+    /// Returns the wall time.
     pub(super) fn wall() -> WallTime {
         super::filetime_to_wall(filetime_now())
     }
 
+    /// Returns the time since boot, including the time spent suspended.
     pub(super) fn since_boot_with_suspend() -> Duration {
         let mut units = 0_u64;
         // SAFETY: `units` is a valid, writable `u64`.
@@ -481,6 +509,7 @@ mod sys {
         super::filetime_units_to_duration(units)
     }
 
+    /// Returns the time since boot, excluding the time spent suspended.
     pub(super) fn since_boot_active() -> Duration {
         let mut units = 0_u64;
         // SAFETY: `units` is a valid, writable `u64`.
@@ -488,6 +517,7 @@ mod sys {
         super::filetime_units_to_duration(units)
     }
 
+    /// Reads the identifier of the current boot.
     pub(super) fn read_boot_id() -> String {
         let key = wide(PREFETCH_KEY);
         let value = wide(BOOT_VALUE);
@@ -518,6 +548,7 @@ mod sys {
         )
     }
 
+    /// Returns whether the process with the identifier is alive.
     pub(super) fn process_alive(pid: u32) -> bool {
         // SAFETY: plain call with an access mask and a process id; the
         // returned handle is checked before use.
@@ -540,6 +571,7 @@ mod sys {
 mod tests {
     use super::*;
 
+    /// Covers the case: system clock readings are monotonic and boot is stable.
     #[test]
     fn system_clock_readings_are_monotonic_and_boot_is_stable() {
         let clock = SystemClock::new();
@@ -556,6 +588,7 @@ mod tests {
         assert!(clock.now() >= first.wall);
     }
 
+    /// Covers the case: system clock sleep waits and reports cancellation.
     #[test]
     fn system_clock_sleep_waits_and_reports_cancellation() {
         let clock = SystemClock::new();
@@ -570,6 +603,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: virtual clock wall jumps leave monotonic clocks unchanged.
     #[test]
     fn virtual_clock_wall_jumps_leave_monotonic_clocks_unchanged() {
         let clock = VirtualClock::default();
@@ -586,6 +620,7 @@ mod tests {
         assert_eq!(clock.monotonic(), Duration::from_secs(30));
     }
 
+    /// Covers the case: virtual clock suspend stops active time only.
     #[test]
     fn virtual_clock_suspend_stops_active_time_only() {
         let clock = VirtualClock::default();
@@ -600,6 +635,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: virtual clock reboot changes boot and resets since boot clocks.
     #[test]
     fn virtual_clock_reboot_changes_boot_and_resets_since_boot_clocks() {
         let clock = VirtualClock::default();
@@ -617,6 +653,7 @@ mod tests {
         assert_eq!(clock.monotonic(), Duration::from_secs(2_500));
     }
 
+    /// Covers the case: virtual clock sleep advances unless cancelled.
     #[test]
     fn virtual_clock_sleep_advances_unless_cancelled() {
         let clock = VirtualClock::default();
@@ -631,6 +668,7 @@ mod tests {
         assert_eq!(clock.monotonic(), Duration::from_secs(3));
     }
 
+    /// Covers the case: filetime conversions round trip and saturate.
     #[test]
     fn filetime_conversions_round_trip_and_saturate() {
         assert_eq!(filetime_to_wall(FILETIME_UNIX_EPOCH), WallTime::UNIX_EPOCH);
@@ -656,6 +694,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: timespec conversions clamp negative readings.
     #[cfg(unix)]
     #[test]
     fn timespec_conversions_clamp_negative_readings() {
@@ -664,6 +703,7 @@ mod tests {
         assert_eq!(timespec_to_wall(-1, 0).unix_nanos(), -1_000_000_000);
     }
 
+    /// Covers the case: process alive distinguishes running and exited processes.
     #[test]
     fn process_alive_distinguishes_running_and_exited_processes() {
         assert!(process_alive(std::process::id()));
@@ -681,6 +721,7 @@ mod tests {
         assert!(!process_alive(pid));
     }
 
+    /// Covers the case: process alive rejects ids outside the pid range.
     #[cfg(unix)]
     #[test]
     fn process_alive_rejects_ids_outside_the_pid_range() {

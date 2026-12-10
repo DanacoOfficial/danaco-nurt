@@ -6,7 +6,7 @@
 // Responsibility:   Root directory of system files and canonical paths of records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Root directory of system files and canonical paths of records.
@@ -85,6 +85,7 @@ impl SysRoot {
 }
 
 impl Default for SysRoot {
+    /// Returns the root of the live system.
     fn default() -> Self {
         Self::live()
     }
@@ -128,6 +129,7 @@ pub(crate) fn canonical_path(path: &Path) -> value::Path {
     value::Path::new(text)
 }
 
+/// Appends the segment to the text with a separator.
 fn push_segment(text: &mut String, segment: &str) {
     if !text.is_empty() && !text.ends_with('/') {
         text.push('/');
@@ -135,6 +137,7 @@ fn push_segment(text: &mut String, segment: &str) {
     text.push_str(segment);
 }
 
+/// Returns the text of the prefix of a path.
 fn prefix_text(prefix: Prefix<'_>) -> String {
     match prefix {
         Prefix::Disk(letter) | Prefix::VerbatimDisk(letter) => {
@@ -153,6 +156,7 @@ fn prefix_text(prefix: Prefix<'_>) -> String {
 mod tests {
     use super::SysRoot;
 
+    /// Covers the case: sysroot read to string replaces invalid utf8.
     #[test]
     fn sysroot_read_to_string_replaces_invalid_utf8() {
         let dir = tempfile::tempdir().unwrap();

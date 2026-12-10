@@ -6,7 +6,7 @@
 // Responsibility:   MacOS application bundles.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! macOS application bundles.
@@ -83,6 +83,7 @@ pub struct MacAppSource {
 }
 
 impl Default for MacAppSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -140,6 +141,7 @@ pub struct BundleInfo {
 /// assert_eq!(info.identifier.as_deref(), Some("org.example.Viewer"));
 /// assert_eq!(info.version.as_deref(), Some("2.4"));
 /// ```
+/// The example shows the use of `parse_info_plist`.
 pub fn parse_info_plist(bytes: &[u8]) -> Result<BundleInfo, String> {
     let value = Value::from_reader(Cursor::new(bytes))
         .map_err(|error| format!("Info.plist cannot be read: {error}"))?;
@@ -179,6 +181,7 @@ pub fn parse_info_plist(bytes: &[u8]) -> Result<BundleInfo, String> {
 /// assert_eq!(strings.get("CFBundleDisplayName").map(String::as_str), Some("Rechner"));
 /// assert_eq!(strings.get("CFBundleName").map(String::as_str), Some("Rechner"));
 /// ```
+/// The example shows the use of `parse_strings`.
 #[must_use]
 pub fn parse_strings(bytes: &[u8]) -> BTreeMap<String, String> {
     if bytes.starts_with(BINARY_PLIST_MAGIC) || bytes.starts_with(XML_PLIST_MAGIC) {
@@ -200,6 +203,7 @@ pub fn parse_strings(bytes: &[u8]) -> BTreeMap<String, String> {
     .pairs()
 }
 
+/// Decodes the text of a property list file.
 fn decode_text(bytes: &[u8]) -> String {
     let utf16 = |bytes: &[u8], big_endian: bool| {
         let units: Vec<u16> = bytes
@@ -232,6 +236,7 @@ struct StringsParser {
 }
 
 impl StringsParser {
+    /// Returns the pairs of keys and values read from the strings file.
     fn pairs(mut self) -> BTreeMap<String, String> {
         let mut out = BTreeMap::new();
         loop {
@@ -254,10 +259,12 @@ impl StringsParser {
         out
     }
 
+    /// Returns the current character without consuming it.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.at).copied()
     }
 
+    /// Skips blanks and comments.
     fn skip_blank(&mut self) {
         loop {
             match (self.peek(), self.chars.get(self.at + 1).copied()) {
@@ -281,6 +288,7 @@ impl StringsParser {
         }
     }
 
+    /// Reads the next token.
     fn token(&mut self) -> Option<String> {
         match self.peek()? {
             '"' => {
@@ -307,6 +315,7 @@ impl StringsParser {
         }
     }
 
+    /// Reads a quoted string.
     fn quoted(&mut self) -> Option<String> {
         let mut out = String::new();
         loop {
@@ -340,6 +349,7 @@ impl StringsParser {
     }
 }
 
+/// Reads a 32-bit number at the offset.
 fn read_u32(bytes: &[u8], offset: usize, big_endian: bool) -> Option<u32> {
     let quad: [u8; 4] = bytes.get(offset..offset.checked_add(4)?)?.try_into().ok()?;
     Some(if big_endian {
@@ -349,6 +359,7 @@ fn read_u32(bytes: &[u8], offset: usize, big_endian: bool) -> Option<u32> {
     })
 }
 
+/// Reads a 64-bit number at the offset.
 fn read_u64(bytes: &[u8], offset: usize, big_endian: bool) -> Option<u64> {
     let octet: [u8; 8] = bytes.get(offset..offset.checked_add(8)?)?.try_into().ok()?;
     Some(if big_endian {
@@ -358,6 +369,7 @@ fn read_u64(bytes: &[u8], offset: usize, big_endian: bool) -> Option<u64> {
     })
 }
 
+/// Reports whether the field equals the name.
 fn name_is(field: Option<&[u8]>, name: &[u8]) -> bool {
     field.is_some_and(|field| {
         let end = field
@@ -368,6 +380,7 @@ fn name_is(field: Option<&[u8]>, name: &[u8]) -> bool {
     })
 }
 
+/// Converts the value to a size.
 fn to_usize(value: u64) -> Option<usize> {
     usize::try_from(value).ok()
 }
@@ -383,6 +396,7 @@ fn to_usize(value: u64) -> Option<usize> {
 ///
 /// assert_eq!(macho_info_plist(b"#!/bin/sh\n"), None);
 /// ```
+/// The example shows the use of `macho_info_plist`.
 #[must_use]
 pub fn macho_info_plist(bytes: &[u8]) -> Option<&[u8]> {
     match read_u32(bytes, 0, true)? {
@@ -415,6 +429,7 @@ pub fn macho_info_plist(bytes: &[u8]) -> Option<&[u8]> {
     }
 }
 
+/// Returns the property list of a single-architecture binary.
 fn thin_info_plist(image: &[u8]) -> Option<&[u8]> {
     let (wide, big_endian) = match read_u32(image, 0, false)? {
         MH_MAGIC => (false, false),
@@ -505,6 +520,7 @@ fn bundles(env: &HostEnv) -> Vec<PathBuf> {
     out
 }
 
+/// Returns the directories that contain applications.
 fn app_dirs(env: &HostEnv) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = SYSTEM_APP_DIRS.iter().map(PathBuf::from).collect();
     if let Some(home) = env.home() {
@@ -514,6 +530,7 @@ fn app_dirs(env: &HostEnv) -> Vec<PathBuf> {
 }
 
 impl MacAppSource {
+    /// Reads the information of the bundle.
     fn info(&self, env: &HostEnv, bundle: &Path, stem: &str) -> Result<BundleInfo, String> {
         let contents = bundle.join("Contents");
         let plist = contents.join("Info.plist");
@@ -553,6 +570,7 @@ impl MacAppSource {
         out
     }
 
+    /// Builds the program of the bundle.
     fn program(&self, env: &HostEnv, bundle: &Path, data: &mut SourceData) -> Option<RawProgram> {
         let file = bundle.file_name()?.to_string_lossy().into_owned();
         let stem = file
@@ -611,18 +629,22 @@ impl MacAppSource {
 }
 
 impl ProgramSource for MacAppSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::App
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == Os::Macos && app_dirs(env).iter().any(|dir| is_dir(env, dir))
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder = FingerprintBuilder::new(env);
         for dir in app_dirs(env) {
@@ -631,6 +653,7 @@ impl ProgramSource for MacAppSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         for bundle in bundles(env) {
@@ -647,6 +670,7 @@ impl ProgramSource for MacAppSource {
 mod tests {
     use super::*;
 
+    /// Covers the case: maps lproj names to languages.
     #[test]
     fn maps_lproj_names_to_languages() {
         assert_eq!(lproj_language("de.lproj").as_deref(), Some("de"));
@@ -657,6 +681,7 @@ mod tests {
         assert_eq!(lproj_language("Resources"), None);
     }
 
+    /// Covers the case: reads utf16 strings with escapes and comments.
     #[test]
     fn reads_utf16_strings_with_escapes_and_comments() {
         let text = "// line\n\"a\" = \"x\\\"y\\u00e9\";\n/* block */ b = c;";
@@ -667,6 +692,7 @@ mod tests {
         assert_eq!(strings.get("b").map(String::as_str), Some("c"));
     }
 
+    /// Covers the case: stops at malformed pair.
     #[test]
     fn stops_at_malformed_pair() {
         let strings = parse_strings(b"\"a\" = \"1\"; \"b\" \"2\"; \"c\" = \"3\";");
@@ -695,6 +721,7 @@ mod tests {
         image
     }
 
+    /// Covers the case: finds the embedded info plist section.
     #[test]
     fn finds_the_embedded_info_plist_section() {
         let image = macho_with_section(1, b"__info_plist", b"<plist/>");
@@ -703,12 +730,14 @@ mod tests {
         assert_eq!(macho_info_plist(&other), None);
     }
 
+    /// Covers the case: section count beyond the image ends the search.
     #[test]
     fn section_count_beyond_the_image_ends_the_search() {
         let image = macho_with_section(u32::MAX, b"__other", b"<plist/>");
         assert_eq!(macho_info_plist(&image), None);
     }
 
+    /// Covers the case: rejects fat header with too many architectures.
     #[test]
     fn rejects_fat_header_with_too_many_architectures() {
         let mut bytes = FAT_MAGIC.to_be_bytes().to_vec();

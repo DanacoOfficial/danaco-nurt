@@ -6,7 +6,7 @@
 // Responsibility:   Entry of the command line: input and output streams, engine source and the dispatcher of invocations.
 // Dependencies:     crossterm, nurt_contracts, nurt_core
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry of the command line: input and output streams, engine source and
@@ -75,7 +75,7 @@ pub trait EngineSource {
 
     /// Opens the engine of the hidden subcommand `elevated-exec`, which runs
     /// with the identity of the administrator. With an `owner` the engine
-    /// writes the journal of that account; without one it keeps the journal of
+    /// writes the log of that account; without one it keeps the log of
     /// its own account. By default it is the engine of [`open`](Self::open).
     ///
     /// # Errors
@@ -130,17 +130,23 @@ impl EngineSource for SystemEngine {
         Engine::open(config)
     }
 
+    /// Opens the resident engine.
     fn open_resident(&self) -> Result<Engine, EngineError> {
         Engine::open(EngineConfig::system().with_frontend(integrations::frontend()))
     }
 
+    /// Opens an engine with the system configuration, binding the operation log to the account described by `owner` when one is given.
+    ///
+    /// # Errors
+    ///
+    /// Returns the engine error when the engine cannot be opened.
     fn open_elevated(
         &self,
         owner: Option<&nurt_core::ElevatedOwner>,
     ) -> Result<Engine, EngineError> {
         let config = EngineConfig::system().with_frontend(integrations::frontend());
         match owner {
-            Some(owner) => Engine::open(config.with_account_journal(nurt_core::AccountJournal {
+            Some(owner) => Engine::open(config.with_account_log(nurt_core::AccountLog {
                 uid: owner.uid,
                 gid: owner.gid,
                 state_dir: std::path::PathBuf::from(&owner.state_dir),
@@ -149,6 +155,7 @@ impl EngineSource for SystemEngine {
         }
     }
 
+    /// Returns the host of the system.
     fn host(&self) -> Arc<dyn Host> {
         Arc::new(SystemHost::detect())
     }
@@ -161,25 +168,28 @@ pub enum CliError {
     Usage(String),
     /// The subcommand is not available in this build.
     Unavailable(String),
-    /// The language, the engine or the journal reported an error.
+    /// The language, the engine or the log reported an error.
     Language(Box<Error>),
     /// Reading or writing a file or a stream failed.
     Failure(String),
 }
 
 impl From<Error> for CliError {
+    /// Converts the error to an error of the command line.
     fn from(error: Error) -> Self {
         Self::Language(Box::new(error))
     }
 }
 
 impl From<EngineError> for CliError {
+    /// Converts the engine error to an error of the command line.
     fn from(error: EngineError) -> Self {
         Self::Language(Box::new(error.to_error()))
     }
 }
 
 impl From<io::Error> for CliError {
+    /// Converts the output error to an error of the command line.
     fn from(error: io::Error) -> Self {
         Self::Failure(format!("cannot write the output: {error}"))
     }
@@ -339,6 +349,7 @@ fn keep_window_after_panic() {
     }));
 }
 
+/// Dispatches the command given in the arguments.
 fn dispatch(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Result<u8, CliError> {
     match args::resolve(args) {
         Invocation::Version { full } => {
@@ -417,6 +428,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the exit code and the message for the failed command.
     fn failed(error: &CliError, stderr_is_terminal: bool) -> (u8, String) {
         let (mut out, mut err) = (Vec::new(), Vec::new());
         let mut input: &[u8] = b"";
@@ -435,6 +447,7 @@ mod tests {
         (code, String::from_utf8(err).unwrap())
     }
 
+    /// Covers the case: interactive terminal needs input and output.
     #[test]
     fn interactive_terminal_needs_input_and_output() {
         let both = Terminal {
@@ -460,6 +473,7 @@ mod tests {
         assert!(!Terminal::default().is_interactive());
     }
 
+    /// Covers the case: usage error names the help option.
     #[test]
     fn usage_error_names_the_help_option() {
         let (code, text) = failed(&CliError::Usage("bad option".to_owned()), false);
@@ -467,6 +481,7 @@ mod tests {
         assert_eq!(text, "nurt: bad option\nrun 'nurt --help' for usage\n");
     }
 
+    /// Covers the case: unavailable error names the subcommand.
     #[test]
     fn unavailable_error_names_the_subcommand() {
         let (code, text) = failed(&CliError::Unavailable("lsp".to_owned()), false);
@@ -474,6 +489,7 @@ mod tests {
         assert_eq!(text, "nurt: lsp is not available in this build\n");
     }
 
+    /// Covers the case: failure error is reported with the failure code.
     #[test]
     fn failure_error_is_reported_with_the_failure_code() {
         let (code, text) = failed(&CliError::Failure("disk full".to_owned()), false);
@@ -481,6 +497,7 @@ mod tests {
         assert_eq!(text, "nurt: disk full\n");
     }
 
+    /// Covers the case: language error prints the message and the fix.
     #[test]
     fn language_error_prints_the_message_and_the_fix() {
         let error = Error::new(ErrorCode::UnknownCommand, "unknown command `remvoe`")
@@ -491,6 +508,7 @@ mod tests {
         assert!(text.ends_with("fix: remove \"/tmp/a\"\n"));
     }
 
+    /// Covers the case: io error becomes a failure naming the output.
     #[test]
     fn io_error_becomes_a_failure_naming_the_output() {
         let error = CliError::from(io::Error::other("closed"));
@@ -500,19 +518,23 @@ mod tests {
         );
     }
 
+    /// Covers the case: engine error becomes a language error.
     #[test]
     fn engine_error_becomes_a_language_error() {
         let error = EngineError::argument("no engine");
         assert!(matches!(CliError::from(error), CliError::Language(_)));
     }
 
+    /// Covers the case: report stops at a broken error stream.
     #[test]
     fn report_stops_at_a_broken_error_stream() {
         struct Closed;
         impl Write for Closed {
+            /// Rejects the write because the output is closed.
             fn write(&mut self, _: &[u8]) -> io::Result<usize> {
                 Err(io::Error::other("closed"))
             }
+            /// Flushes the output, which has no effect.
             fn flush(&mut self) -> io::Result<()> {
                 Ok(())
             }
@@ -531,6 +553,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: no color with a value turns the colours of errors off.
     #[test]
     fn no_color_with_a_value_turns_the_colours_of_errors_off() {
         let set = |value: &str| Some(std::ffi::OsString::from(value));
@@ -541,6 +564,7 @@ mod tests {
         assert!(!error_style(false, set("")).is_enabled());
     }
 
+    /// Covers the case: terminal error output is coloured without no color.
     #[test]
     fn terminal_error_output_is_coloured_without_no_color() {
         let style = error_style(true, None);
@@ -549,6 +573,7 @@ mod tests {
         assert_eq!(plain.error("failed"), "failed");
     }
 
+    /// Covers the case: system engine reports a host.
     #[test]
     fn system_engine_reports_a_host() {
         assert!(SystemEngine.host().env_var("NURT_UNSET_VARIABLE").is_none());

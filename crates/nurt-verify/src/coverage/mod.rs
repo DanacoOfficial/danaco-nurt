@@ -6,7 +6,7 @@
 // Responsibility:   Coverage report parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Coverage report parsers.
@@ -40,6 +40,7 @@ pub(crate) struct Tally {
 }
 
 impl Tally {
+    /// Adds the other tally to this one.
     pub(crate) fn add(&mut self, other: Self) {
         self.found = self.found.saturating_add(other.found);
         self.hit = self.hit.saturating_add(other.hit);
@@ -61,6 +62,7 @@ pub(crate) struct FileData {
 }
 
 impl FileData {
+    /// Creates the file data for the path.
     pub(crate) fn new(path: String) -> Self {
         Self {
             path,
@@ -93,6 +95,7 @@ impl FileData {
         }
     }
 
+    /// Merges the other file data into this one.
     fn merge(&mut self, other: Self) {
         if self.line_tally.is_some() || other.line_tally.is_some() {
             let mut sum = self.line_totals();

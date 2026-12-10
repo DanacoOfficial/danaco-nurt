@@ -6,13 +6,13 @@
 // Responsibility:   `move`: moves files, links and directory trees.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `move`: moves files, links and directory trees.
 //!
 //! Every moved entry is one target of the transaction, declared as a rename
-//! to its destination. The journal renames within a volume and copies and
+//! to its destination. The log renames within a volume and copies and
 //! deletes between volumes; the plan reports the latter as `cross_device`.
 //! A directory tree is moved as a whole.
 
@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, FileKind, FileMeta, Follow, Fs};
-use nurt_contracts::journal::{Expect, FileOp, MutationTx};
+use nurt_contracts::log::{Expect, FileOp, MutationTx};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, StageDescriptor,
@@ -54,6 +54,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Move {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -62,6 +63,7 @@ impl StageImpl for Move {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -95,6 +97,7 @@ struct MoveState {
 }
 
 impl EffectStage for Move {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -102,7 +105,7 @@ impl EffectStage for Move {
         ctx: &'a ExecCtx,
     ) -> Result<EffectPlan> {
         let fs = ctx.require_fs()?;
-        let on_conflict = on_conflict_param(args, OnConflict::Overwrite)?;
+        let on_conflict = on_conflict_param(args, OnConflict::Error)?;
         let input = match registry::route(args, input, FROM)? {
             registry::Route::Registry(registered, destination) => {
                 return plan_registry(ctx, &registered, &destination);
@@ -135,6 +138,7 @@ impl EffectStage for Move {
         Ok(planner.finish())
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -213,6 +217,11 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the move of `source` to `destination`: checks the protection of both ends, refuses a move into itself, decides about an entry already at the target and adds the rename step with the size that the check of the free space needs.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the source or the target is protected or missing, the move is onto itself or into itself, or the conflict policy refuses the replacement.
     fn move_entry(&mut self, source: &Source, destination: &Destination) -> Result<()> {
         protect::check(self.ctx, &source.path)?;
         let meta = source.require(self.fs)?;
@@ -225,41 +234,8 @@ impl Planner<'_> {
             return Err(into_itself_error(&source.path, &target));
         }
         self.placer.claim(&target, &source.path)?;
-        let replace = match self.placer.occupant(&meta, &target)? {
-            Occupant::Free => false,
-            Occupant::Same(_) if is_case_variant(&source.path, &target) => false,
-            // Renaming onto another hard link of the same file removes
-            // nothing, so the source would stay while the plan reports it
-            // moved.
-            Occupant::Same(_) => match self.on_conflict {
-                OnConflict::Skip => {
-                    self.summary.skipped += 1;
-                    return Ok(());
-                }
-                OnConflict::Overwrite | OnConflict::Error => {
-                    return Err(same_entry_error(&source.path));
-                }
-            },
-            Occupant::Directory(_) => return Err(directory_exists_error(&target)),
-            Occupant::Other(_) if meta.kind == FileKind::Directory => {
-                return Err(kind_mismatch_error(&target));
-            }
-            Occupant::Other(existing) => match self.on_conflict {
-                OnConflict::Overwrite => {
-                    self.summary.overwritten += 1;
-                    self.placer.note(
-                        Notable::OverwroteExisting,
-                        &target,
-                        Some(format!("replaced {} bytes", existing.size)),
-                    );
-                    true
-                }
-                OnConflict::Skip => {
-                    self.summary.skipped += 1;
-                    return Ok(());
-                }
-                OnConflict::Error => return Err(exists_error(&target)),
-            },
+        let Some(replace) = self.conflict_replaces(source, &meta, &target)? else {
+            return Ok(());
         };
         let crossing = !self.fs.same_volume(&source.path, &target)?;
         if crossing {
@@ -293,6 +269,56 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Decides what an entry already at the `target` means for the move of `source`: `Some(false)` when the target is free, `Some(true)` when the move replaces an entry, `None` when the move is skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the target holds a directory or an entry of another kind, the same entry, or an entry that the conflict policy does not allow to replace.
+    fn conflict_replaces(
+        &mut self,
+        source: &Source,
+        meta: &FileMeta,
+        target: &AbsPath,
+    ) -> Result<Option<bool>> {
+        let replace = match self.placer.occupant(meta, target)? {
+            Occupant::Free => false,
+            Occupant::Same(_) if is_case_variant(&source.path, target) => false,
+            // Renaming onto another hard link of the same file removes
+            // nothing, so the source would stay while the plan reports it
+            // moved.
+            Occupant::Same(_) => match self.on_conflict {
+                OnConflict::Skip => {
+                    self.summary.skipped += 1;
+                    return Ok(None);
+                }
+                OnConflict::Overwrite | OnConflict::Error => {
+                    return Err(same_entry_error(&source.path));
+                }
+            },
+            Occupant::Directory(_) => return Err(directory_exists_error(target)),
+            Occupant::Other(_) if meta.kind == FileKind::Directory => {
+                return Err(kind_mismatch_error(target));
+            }
+            Occupant::Other(existing) => match self.on_conflict {
+                OnConflict::Overwrite => {
+                    self.summary.overwritten += 1;
+                    self.placer.note(
+                        Notable::OverwroteExisting,
+                        target,
+                        Some(format!("replaced {} bytes", existing.size)),
+                    );
+                    true
+                }
+                OnConflict::Skip => {
+                    self.summary.skipped += 1;
+                    return Ok(None);
+                }
+                OnConflict::Error => return Err(exists_error(target)),
+            },
+        };
+        Ok(Some(replace))
+    }
+
     /// Bytes of content that a file or a directory tree holds: the size of a
     /// file, the sizes of the files below a directory; `None` for a link or
     /// another entry without content.
@@ -316,6 +342,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self) -> EffectPlan {
         let (mut steps, mut notable) = self.placer.finish();
         steps.extend(self.steps);

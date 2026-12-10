@@ -6,7 +6,7 @@
 # Responsibility:   Attributes of the files of the repository: line endings and treatment of generated files.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Text files are stored with LF line endings and checked out with LF on every
@@ -69,8 +69,8 @@ branding/terminal/*.ansi -whitespace
 crates/third_party/nurt-pdf-extract/src/glyphlist-extended.txt -whitespace
 crates/nurt-proc/tests/data/output/download_progress.txt -whitespace
 crates/nurt-verify/tests/data/test/cargo/**/*.txt -whitespace
-tests/d1/corpus/migrate/**/*.expected -whitespace
-tests/d1/corpus/migrate/*.expected -whitespace
+tests/language/corpus/migrate/**/*.expected -whitespace
+tests/language/corpus/migrate/*.expected -whitespace
 crates/nurt-shcompat/src/runtime/builtins/help.txt -whitespace
 tools/shcompat/cases/*.cases -whitespace
 

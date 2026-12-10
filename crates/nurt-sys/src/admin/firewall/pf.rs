@@ -6,7 +6,7 @@
 // Responsibility:   Pf backend (macOS): the rules of Nurt live in the anchor `nurt`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! pf backend (macOS): the rules of Nurt live in the anchor `nurt`.
@@ -72,6 +72,7 @@ pub(crate) fn parse_anchor(text: &str) -> Vec<Listed> {
 }
 
 impl Pf {
+    /// Returns the current rules of the filter.
     fn current(tool: &Tool<'_>) -> Result<Vec<Rule>> {
         let output = tool.ok(&Call::new("pfctl", &["-a", ANCHOR, "-sr"]))?;
         Ok(parse_anchor(&output.stdout)
@@ -80,6 +81,7 @@ impl Pf {
             .collect())
     }
 
+    /// Loads the rules into the filter.
     fn load(tool: &Tool<'_>, rules: &[Rule]) -> Result<()> {
         let mut text = rules.iter().map(anchor_line).collect::<Vec<_>>().join("\n");
         text.push('\n');
@@ -89,10 +91,12 @@ impl Pf {
 }
 
 impl Backend for Pf {
+    /// Returns the name of the backend.
     fn name(&self) -> &'static str {
         "pf"
     }
 
+    /// Normalizes the rule for the backend.
     fn normalize(&self, _tool: &Tool<'_>, rule: &mut Rule) -> Result<()> {
         if rule.zone.is_some() {
             return Err(Error::new(
@@ -103,17 +107,20 @@ impl Backend for Pf {
         Ok(())
     }
 
+    /// Lists the rules of the backend.
     fn list(&self, tool: &Tool<'_>) -> Result<Vec<Listed>> {
         let output = tool.ok(&Call::new("pfctl", &["-a", ANCHOR, "-sr"]))?;
         Ok(parse_anchor(&output.stdout))
     }
 
+    /// Adds the rule to the backend.
     fn add(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let mut rules = Self::current(tool)?;
         rules.push(rule.clone());
         Self::load(tool, &rules)
     }
 
+    /// Removes the rule from the backend.
     fn remove(&self, tool: &Tool<'_>, rule: &Rule) -> Result<()> {
         let mut rules = Self::current(tool)?;
         let before = rules.len();
@@ -132,6 +139,7 @@ impl Backend for Pf {
 mod tests {
     use super::*;
 
+    /// Covers the case: line and listing agree.
     #[test]
     fn line_and_listing_agree() {
         let rule = Rule::parse_key("deny tcp 8000-8100 out 10.0.0.0/8 -").unwrap();

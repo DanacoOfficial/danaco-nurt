@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of symbols to `symbol` records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of symbols to `symbol` records.
@@ -35,6 +35,7 @@ use crate::semantic::SemanticSymbol;
 ///
 /// assert_eq!(record_kind(SymbolKind::Method), RecordKind::Method);
 /// ```
+/// The example shows the use of `record_kind`.
 #[must_use]
 pub fn record_kind(kind: SymbolKind) -> RecordKind {
     match kind {
@@ -84,6 +85,7 @@ pub fn service_kind(kind: RecordKind) -> Option<SymbolKind> {
 ///
 /// assert_eq!(path_text(Path::new("src/main.rs")).as_str(), "src/main.rs");
 /// ```
+/// The example shows the use of `path_text`.
 #[must_use]
 pub fn path_text(path: &Path) -> RecordPath {
     let text = AbsPath::new(path).map_or_else(
@@ -130,6 +132,7 @@ pub struct RecordFields {
 /// assert_eq!(record.signature.as_deref(), Some("func Run()"));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `symbol_record`.
 #[must_use]
 pub fn symbol_record(info: &SymbolInfo, file: &FileFacts<'_>, fields: RecordFields) -> Symbol {
     Symbol {
@@ -197,6 +200,7 @@ pub fn semantic_record(
 /// assert_eq!(qualified_name("push", Some("Stack")), "Stack.push");
 /// assert_eq!(qualified_name("main", None), "main");
 /// ```
+/// The example shows the use of `qualified_name`.
 #[must_use]
 pub fn qualified_name(name: &str, container: Option<&str>) -> String {
     match container {
@@ -214,6 +218,7 @@ mod tests {
     use super::*;
     use crate::semantic::Location;
 
+    /// Covers the case: every service kind maps back from its record kind.
     #[test]
     fn every_service_kind_maps_back_from_its_record_kind() {
         for kind in [
@@ -235,6 +240,7 @@ mod tests {
         assert_eq!(service_kind(RecordKind::Other), None);
     }
 
+    /// Covers the case: semantic record takes the name position and the detail.
     #[test]
     fn semantic_record_takes_the_name_position_and_the_detail() {
         let position = |line, column| TextPosition { line, column };

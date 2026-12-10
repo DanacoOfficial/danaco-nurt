@@ -6,7 +6,7 @@
 // Responsibility:   Runner of pipeline arguments (`verify check:`, `write from:`).
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Runner of pipeline arguments (`verify check:`, `write from:`).
@@ -44,7 +44,7 @@ use crate::outcome::ResultData;
 /// starts, within [`Limits::max_records`]; the output of the last stage is
 /// returned. An effect stage in a pipeline argument (for example `run` in a
 /// `verify` check) is planned and applied as an operation of its own in the
-/// journal of the context; in a preview it is only planned and its preview
+/// log of the context; in a preview it is only planned and its preview
 /// records are its output. Before it is applied it is judged like the effect
 /// stage of the main pipeline: the zones, the external and irreversible
 /// effects, the elevated rights and the thresholds of a large change, which
@@ -108,6 +108,7 @@ impl SubpipelineRunner {
         self
     }
 
+    /// Returns the source of the program for the nested calls.
     fn program(&self) -> ProgramSource<'_> {
         ProgramSource {
             registry: &self.registry,
@@ -117,6 +118,41 @@ impl SubpipelineRunner {
         }
     }
 
+    /// Runs a reading stage on its selection: the one implementation that serves the input, or each part of a split input, and collects the records tagged with `step` within `max`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage does not read, a kind is not accepted or the stage fails.
+    fn read_selection(
+        selection: Selection<'_>,
+        name: &str,
+        args: &nurt_contracts::stage::BoundArgs,
+        stage_ctx: &ExecCtx,
+        step: ExecStep,
+        max: u64,
+    ) -> Result<ResultData> {
+        match selection {
+            Selection::One(implementation, input) => {
+                let read = read_interface(&implementation, name)?;
+                let input = guard_kinds(input, name, &implementation.descriptor().input);
+                let output = read
+                    .execute(args, input, stage_ctx)
+                    .map_err(|error| at_step(error, step))?;
+                ResultData::collect(tag_output(output, step, stage_ctx), max)
+            }
+            Selection::Split(split) => {
+                let output = execute_split(split, name, args, stage_ctx, max)
+                    .map_err(|error| at_step(error, step))?;
+                ResultData::collect(tag_output(output, step, stage_ctx), max)
+            }
+        }
+    }
+
+    /// Runs one stage of the subpipeline on `input` and returns its records; an effect stage is planned, checked for approval and applied through the log.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage cannot be bound or resolved, when an effect needs an approval that is missing or a log that is absent, or when the stage fails.
     fn stage(
         &self,
         stage: &BoundStage,
@@ -140,21 +176,7 @@ impl SubpipelineRunner {
         let selection = resolve(&self.registry, &stage.name, input, None, max)
             .map_err(|error| at_step(error, step))?;
         if !stage.phase.is_effect() {
-            return match selection {
-                Selection::One(implementation, input) => {
-                    let read = read_interface(&implementation, &stage.name)?;
-                    let input = guard_kinds(input, &stage.name, &implementation.descriptor().input);
-                    let output = read
-                        .execute(&args, input, &stage_ctx)
-                        .map_err(|error| at_step(error, step))?;
-                    ResultData::collect(tag_output(output, step, &stage_ctx), max)
-                }
-                Selection::Split(split) => {
-                    let output = execute_split(split, &stage.name, &args, &stage_ctx, max)
-                        .map_err(|error| at_step(error, step))?;
-                    ResultData::collect(tag_output(output, step, &stage_ctx), max)
-                }
-            };
+            return Self::read_selection(selection, &stage.name, &args, &stage_ctx, step, max);
         }
         let (effect, plan) = plan_effect(selection, &stage.name, &args, &stage_ctx)
             .map_err(|error| at_step(error, ExecStep::Plan))?;
@@ -165,7 +187,7 @@ impl SubpipelineRunner {
         if let Some(error) = approval::required(ctx, &self.approvals, &planned, &plan) {
             return Err(at_step(error, ExecStep::Plan));
         }
-        let journal = ctx.journal().ok_or_else(|| {
+        let log = ctx.log().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("`{}` needs the trash to change the world", stage.name),
@@ -183,7 +205,7 @@ impl SubpipelineRunner {
             step: ExecStep::Apply,
             ..frame
         });
-        apply_effect(&effect, &args, plan, journal, request, &apply_ctx)
+        apply_effect(&effect, &args, plan, log, request, &apply_ctx)
             .map(|applied| applied.records)
     }
 
@@ -208,6 +230,7 @@ impl SubpipelineRunner {
             .any(|descriptor| descriptor.source)
     }
 
+    /// Returns the value of the named reference.
     fn named(&self, reference: &BoundRef) -> Result<Value> {
         named_value(&self.binding, reference)
     }
@@ -227,6 +250,7 @@ pub(crate) fn named_value(binding: &ExprBinding, reference: &BoundRef) -> Result
 }
 
 impl PipelineRunner for SubpipelineRunner {
+    /// Runs the sub-pipeline over the input records.
     fn run<'a>(
         &'a self,
         pipeline: &'a BoundPipeline,
@@ -268,6 +292,7 @@ impl PipelineRunner for SubpipelineRunner {
 }
 
 impl fmt::Debug for SubpipelineRunner {
+    /// Writes the debug description of the sub-pipeline.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("SubpipelineRunner")
             .field("catalog_rev", &self.catalog_rev)

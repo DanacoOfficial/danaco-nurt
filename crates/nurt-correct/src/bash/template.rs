@@ -6,7 +6,7 @@
 // Responsibility:   Result templates of the translation table.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Result templates of the translation table.
@@ -128,6 +128,7 @@ struct Parser {
 }
 
 impl Parser {
+    /// Creates the parser of the template text.
     fn new(text: &str) -> Result<Self, TemplateError> {
         Ok(Self {
             tokens: tokenize(text)?,
@@ -135,10 +136,12 @@ impl Parser {
         })
     }
 
+    /// Returns the current token without consuming it.
     fn peek(&self) -> Option<&Tok> {
         self.tokens.get(self.pos)
     }
 
+    /// Consumes the token when it is the current one and reports whether it did.
     fn eat(&mut self, token: &Tok) -> bool {
         if self.peek() == Some(token) {
             self.pos += 1;
@@ -148,6 +151,7 @@ impl Parser {
         }
     }
 
+    /// Consumes the token or returns an error.
     fn expect_token(&mut self, token: &Tok) -> Result<(), TemplateError> {
         if self.eat(token) {
             Ok(())
@@ -156,10 +160,12 @@ impl Parser {
         }
     }
 
+    /// Builds the error with the message.
     fn error(&self, message: &str) -> TemplateError {
         TemplateError(format!("{message} at token {}", self.pos + 1))
     }
 
+    /// Checks that all the tokens were consumed.
     fn end(&self) -> Result<(), TemplateError> {
         if self.pos == self.tokens.len() {
             Ok(())
@@ -168,6 +174,7 @@ impl Parser {
         }
     }
 
+    /// Parses a pipeline of stages.
     fn pipeline(&mut self) -> Result<TemplatePipeline, TemplateError> {
         let mut stages = vec![self.stage()?];
         while self.eat(&Tok::Pipe) {
@@ -176,6 +183,7 @@ impl Parser {
         Ok(TemplatePipeline { stages })
     }
 
+    /// Parses a stage.
     fn stage(&mut self) -> Result<TemplateStage, TemplateError> {
         let Some(Tok::Name(name)) = self.peek().cloned() else {
             return Err(self.error("expected a command name"));
@@ -185,6 +193,7 @@ impl Parser {
         Ok(TemplateStage { name, args })
     }
 
+    /// Parses the arguments of a stage.
     fn args(&mut self) -> Result<Vec<TemplateArg>, TemplateError> {
         let mut args = Vec::new();
         while let Some(token) = self.peek() {
@@ -210,6 +219,7 @@ impl Parser {
         Ok(args)
     }
 
+    /// Parses an expression.
     fn expr(&mut self) -> Result<Node, TemplateError> {
         let mut left = self.conjunction()?;
         while self.eat(&Tok::Name("or".to_owned())) {
@@ -219,6 +229,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Parses a conjunction.
     fn conjunction(&mut self) -> Result<Node, TemplateError> {
         let mut left = self.negation()?;
         while self.eat(&Tok::Name("and".to_owned())) {
@@ -228,6 +239,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Parses a negation.
     fn negation(&mut self) -> Result<Node, TemplateError> {
         if self.eat(&Tok::Name("not".to_owned())) {
             return Ok(Node::Not(Box::new(self.negation()?)));
@@ -241,6 +253,7 @@ impl Parser {
         Ok(left)
     }
 
+    /// Parses a primary expression.
     fn primary(&mut self) -> Result<Node, TemplateError> {
         if self.eat(&Tok::Dots) {
             let hi = self.atom()?;
@@ -259,6 +272,7 @@ impl Parser {
         Ok(node)
     }
 
+    /// Parses an atom.
     fn atom(&mut self) -> Result<Node, TemplateError> {
         let Some(token) = self.peek().cloned() else {
             return Err(self.error("expected a value"));
@@ -286,6 +300,7 @@ impl Parser {
         }
     }
 
+    /// Parses an atom that starts with the name.
     fn name(&mut self, name: String) -> Result<Node, TemplateError> {
         match name.as_str() {
             "true" | "false" => {
@@ -311,6 +326,7 @@ impl Parser {
         }))
     }
 
+    /// Parses a list.
     fn list(&mut self) -> Result<Node, TemplateError> {
         let mut items = Vec::new();
         while !self.eat(&Tok::Close(']')) {
@@ -323,6 +339,7 @@ impl Parser {
         Ok(Node::List(items))
     }
 
+    /// Parses a map.
     fn map(&mut self) -> Result<Node, TemplateError> {
         let mut entries = Vec::new();
         while !self.eat(&Tok::Close('}')) {
@@ -342,6 +359,7 @@ impl Parser {
     }
 }
 
+/// Splits the text into tokens.
 fn tokenize(text: &str) -> Result<Vec<Tok>, TemplateError> {
     let chars: Vec<char> = text.chars().collect();
     let mut tokens = Vec::new();
@@ -371,6 +389,7 @@ fn tokenize(text: &str) -> Result<Vec<Tok>, TemplateError> {
     Ok(tokens)
 }
 
+/// Reads a text token.
 fn read_text(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     let mut text = String::new();
     let mut i = start + 1;
@@ -396,6 +415,7 @@ fn read_text(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError
     }
 }
 
+/// Reads a regular expression token.
 fn read_regex(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     let mut pattern = String::new();
     let mut i = start + 1;
@@ -425,6 +445,7 @@ fn read_regex(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateErro
     Ok((Tok::Regex(pattern, flags), i))
 }
 
+/// Reads a slot token.
 fn read_slot(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     let (name, mut i) = read_word(chars, start + 1);
     if name.is_empty() {
@@ -446,6 +467,7 @@ fn read_slot(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError
     Ok((Tok::Slot(Slot { name, conversion }), i))
 }
 
+/// Reads a word.
 fn read_word(chars: &[char], start: usize) -> (String, usize) {
     let mut i = start;
     let mut word = String::new();
@@ -460,6 +482,7 @@ fn read_word(chars: &[char], start: usize) -> (String, usize) {
     (word, i)
 }
 
+/// Reads an integer token.
 fn read_int(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     let (digits, i) = read_word(chars, start);
     if digits.ends_with(|c: char| c.is_ascii_alphabetic()) {
@@ -474,6 +497,7 @@ fn read_int(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError>
     Ok((Tok::Int(value), i))
 }
 
+/// Reads a name token.
 fn read_name(chars: &[char], start: usize) -> (Tok, usize) {
     let mut i = start;
     let mut name = String::new();
@@ -489,6 +513,7 @@ fn read_name(chars: &[char], start: usize) -> (Tok, usize) {
     (Tok::Name(name), i)
 }
 
+/// Reads an operator token.
 fn read_operator(chars: &[char], start: usize) -> Result<(Tok, usize), TemplateError> {
     const OPERATORS: &[(&str, BinOp)] = &[
         ("==", BinOp::Eq),
@@ -538,14 +563,17 @@ pub(crate) enum Bound {
 }
 
 impl Bindings {
+    /// Sets the values of the slot.
     pub(crate) fn set(&mut self, name: &str, values: Vec<Bound>) {
         self.slots.insert(name.to_owned(), values);
     }
 
+    /// Adds a value to the slot.
     pub(crate) fn push(&mut self, name: &str, value: Bound) {
         self.slots.entry(name.to_owned()).or_default().push(value);
     }
 
+    /// Returns the values of the slot.
     pub(crate) fn get(&self, name: &str) -> &[Bound] {
         self.slots.get(name).map_or(&[], Vec::as_slice)
     }
@@ -561,6 +589,7 @@ pub(crate) trait Convert {
     fn missing(&self, slot: &str) -> Self::Error;
 }
 
+/// Fills the template pipeline with the bindings.
 pub(crate) fn fill_pipeline<C: Convert>(
     template: &TemplatePipeline,
     bindings: &Bindings,
@@ -574,6 +603,7 @@ pub(crate) fn fill_pipeline<C: Convert>(
         .collect()
 }
 
+/// Fills the template stage with the bindings.
 pub(crate) fn fill_stage<C: Convert>(
     stage: &TemplateStage,
     bindings: &Bindings,
@@ -587,6 +617,7 @@ pub(crate) fn fill_stage<C: Convert>(
     })
 }
 
+/// Fills the template arguments with the bindings.
 pub(crate) fn fill_args<C: Convert>(
     args: &[TemplateArg],
     bindings: &Bindings,
@@ -621,6 +652,7 @@ pub(crate) fn fill_args<C: Convert>(
     Ok(filled)
 }
 
+/// Returns the name of the slot of the node.
 fn slot_name(node: &Node) -> &str {
     match node {
         Node::Slot(slot) => &slot.name,
@@ -717,6 +749,7 @@ fn fill_node<C: Convert>(
     }
 }
 
+/// Fills one node of the template.
 fn fill_one<C: Convert>(
     node: &Node,
     bindings: &Bindings,
@@ -725,10 +758,12 @@ fn fill_one<C: Convert>(
     Ok(fill_node(node, bindings, convert)?.into_iter().next())
 }
 
+/// Fills the node, which must be present.
 fn required<C: Convert>(node: &Node, bindings: &Bindings, convert: &C) -> Result<Expr, C::Error> {
     fill_one(node, bindings, convert)?.ok_or_else(|| convert.missing(slot_name(node)))
 }
 
+/// Returns the integer that the node binds.
 fn bound_int<C: Convert>(
     node: Option<&Node>,
     bindings: &Bindings,
@@ -743,6 +778,7 @@ fn bound_int<C: Convert>(
     }
 }
 
+/// Returns the span of the expression, if it has one.
 pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     match expr {
         Expr::Ref(reference) => reference.span,
@@ -779,6 +815,7 @@ mod tests {
     impl Convert for Plain {
         type Error = String;
 
+        /// Converts the bound value to an expression for the tests.
         fn convert(&self, bound: &Bound, conversion: Conversion) -> Result<Expr, String> {
             match (bound, conversion) {
                 (Bound::Node(expr), _) => Ok(expr.clone()),
@@ -793,11 +830,13 @@ mod tests {
             }
         }
 
+        /// Returns the message of a missing slot.
         fn missing(&self, slot: &str) -> String {
             format!("missing {slot}")
         }
     }
 
+    /// Builds a bound word for the tests.
     fn word(text: &str) -> Bound {
         Bound::Word {
             text: text.to_owned(),
@@ -811,6 +850,7 @@ mod tests {
         }
     }
 
+    /// Renders the template with the bindings for the tests.
     fn render(template: &str, bindings: &Bindings) -> Result<String, String> {
         let parsed = parse_pipeline(template).map_err(|e| e.0)?;
         let stages = fill_pipeline(&parsed, bindings, &Plain, None)?;
@@ -821,6 +861,7 @@ mod tests {
             .join(" |> "))
     }
 
+    /// Covers the case: slots spread into positional arguments.
     #[test]
     fn slots_spread_into_positional_arguments() {
         let mut bindings = Bindings::default();
@@ -831,6 +872,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: named argument without value is left out.
     #[test]
     fn named_argument_without_value_is_left_out() {
         let mut bindings = Bindings::default();
@@ -846,6 +888,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing positional slot is an error.
     #[test]
     fn missing_positional_slot_is_an_error() {
         assert_eq!(
@@ -854,6 +897,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ranges lists maps calls and conditions.
     #[test]
     fn ranges_lists_maps_calls_and_conditions() {
         let mut bindings = Bindings::default();
@@ -893,6 +937,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: named slot with several values becomes a list.
     #[test]
     fn named_slot_with_several_values_becomes_a_list() {
         let mut bindings = Bindings::default();
@@ -903,6 +948,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: args and stages fragments.
     #[test]
     fn args_and_stages_fragments() {
         let args = parse_args("on_missing: skip hidden: false").unwrap();
@@ -913,6 +959,7 @@ mod tests {
         assert!(parse_stages("").unwrap().is_empty());
     }
 
+    /// Covers the case: malformed templates are rejected.
     #[test]
     fn malformed_templates_are_rejected() {
         assert!(parse_pipeline("read \"x").is_err());
@@ -926,6 +973,7 @@ mod tests {
         assert!(parse_pipeline("read 99999999999999999999").is_err());
     }
 
+    /// Covers the case: constants keep their kind.
     #[test]
     fn constants_keep_their_kind() {
         let parsed =

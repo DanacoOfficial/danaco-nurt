@@ -6,7 +6,7 @@
 // Responsibility:   Every format accepts the same tool calls.
 // Dependencies:     common, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Every format accepts the same tool calls.
@@ -22,7 +22,10 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
 
 // Each test crate uses a different part of the shared helpers.
-#[allow(dead_code)]
+#[allow(
+    dead_code,
+    reason = "each test file uses a different part of the shared helpers"
+)]
 mod common;
 
 use nurt_tooldef::{ToolFormat, definition, request_from_arguments};
@@ -32,7 +35,7 @@ use common::{as_json_schema, encode, input_schema, read_json, validator};
 
 /// Smallest syntax tree of the published examples.
 fn tree() -> Value {
-    read_json(&common::crate_dir().join("../../spec/golden/ast/example-37-journal-space.json"))
+    read_json(&common::crate_dir().join("../../spec/golden/ast/example-37-trash-space.json"))
 }
 
 /// Arguments and whether the instance accepts them.

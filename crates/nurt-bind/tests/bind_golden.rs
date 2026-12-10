@@ -6,16 +6,16 @@
 // Responsibility:   Golden bound trees of the conformance programs of `spec/golden/ast`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Golden bound trees of the conformance programs of `spec/golden/ast`.
 //!
 //! Every surface tree is bound with the reference catalog and the embedded
 //! correction tables. A tree that binds is compared with
-//! `tests/d1/golden/bound/<variant>/<name>.json` and its hash with
+//! `tests/language/golden/bound/<variant>/<name>.json` and its hash with
 //! `<name>.hash`; a tree that fails is listed with its error code in
-//! `tests/d1/bind/golden-errors.tsv`. With `NURT_REGENERATE_GOLDEN=1` the
+//! `tests/language/bind/golden-errors.tsv`. With `NURT_REGENERATE_GOLDEN=1` the
 //! test writes these files instead of comparing them.
 
 // Test failures report through panics.
@@ -51,7 +51,7 @@ const WINDOWS_MARK: &str = "windows";
 
 /// Index of the conformance programs that do not bind, relative to the
 /// workspace.
-const ERRORS_FILE: &str = "tests/d1/bind/golden-errors.tsv";
+const ERRORS_FILE: &str = "tests/language/bind/golden-errors.tsv";
 
 /// Header of the index of failing programs.
 const ERRORS_HEADER: &str = "variant\tname\tcode";
@@ -80,7 +80,7 @@ fn spec_golden() -> PathBuf {
 }
 
 fn bound_golden(variant: &str) -> PathBuf {
-    workspace().join("tests/d1/golden/bound").join(variant)
+    workspace().join("tests/language/golden/bound").join(variant)
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {

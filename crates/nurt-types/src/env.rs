@@ -6,7 +6,7 @@
 // Responsibility:   Environment of the evaluator: time, randomness, local time rules and named results.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of the evaluator: time, randomness, local time rules and
@@ -103,22 +103,27 @@ impl FixedFacts {
 }
 
 impl RunFacts for FixedFacts {
+    /// Returns the identifier of the process.
     fn process_id(&self) -> i64 {
         self.process_id
     }
 
+    /// Returns the identifier of the parent process, if known.
     fn parent_process_id(&self) -> Option<i64> {
         self.parent_process_id
     }
 
+    /// Returns the name of the host.
     fn hostname(&self) -> String {
         self.hostname.clone()
     }
 
+    /// Returns the time elapsed since the start.
     fn elapsed(&self) -> Duration {
         self.elapsed
     }
 
+    /// Returns the value of the environment variable, if it is set.
     fn variable(&self, name: &str) -> Option<String> {
         self.variables
             .iter()
@@ -205,6 +210,7 @@ impl RandomSource {
 }
 
 impl Default for RandomSource {
+    /// Creates the default environment.
     fn default() -> Self {
         Self::new()
     }
@@ -266,6 +272,7 @@ impl<'a> ClockEnv<'a> {
 }
 
 impl fmt::Debug for ClockEnv<'_> {
+    /// Writes the debug form of the environment.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ClockEnv")
             .field("tz", &self.tz)
@@ -275,26 +282,32 @@ impl fmt::Debug for ClockEnv<'_> {
 }
 
 impl EvalEnv for ClockEnv<'_> {
+    /// Returns the current instant of the clock.
     fn now(&self) -> Instant {
         instant_from_wall(self.clock.now())
     }
 
+    /// Returns the next random number.
     fn random_u64(&self) -> u64 {
         self.random.next_u64()
     }
 
+    /// Returns the time zone.
     fn tz(&self) -> TimeZone {
         self.tz.clone()
     }
 
+    /// Returns the value of the named reference, if it exists.
     fn named(&self, name: &str) -> Option<&Value> {
         self.names.and_then(|names| names.get(name))
     }
 
+    /// Returns the facts of the process, if available.
     fn facts(&self) -> Option<&dyn RunFacts> {
         self.facts
     }
 
+    /// Reports whether the field is declared for the kind of record.
     fn is_known_field(&self, kind: RecordKind, name: &str) -> bool {
         nurt_contracts::record::TypedRecord::is_declared_field(kind, name)
     }
@@ -368,28 +381,34 @@ impl FixedEnv {
 }
 
 impl EvalEnv for FixedEnv {
+    /// Returns the fixed current instant.
     fn now(&self) -> Instant {
         self.now
     }
 
+    /// Returns the next random number.
     fn random_u64(&self) -> u64 {
         self.random.next_u64()
     }
 
+    /// Returns the time zone.
     fn tz(&self) -> TimeZone {
         self.tz.clone()
     }
 
+    /// Returns the value of the named reference, if it exists.
     fn named(&self, name: &str) -> Option<&Value> {
         self.names.get(name)
     }
 
+    /// Reports whether the field is among the known fields of the kind of record.
     fn is_known_field(&self, kind: RecordKind, name: &str) -> bool {
         self.known_fields
             .iter()
             .any(|(known_kind, known_name)| *known_kind == kind && known_name == name)
     }
 
+    /// Returns the facts of the process, if available.
     fn facts(&self) -> Option<&dyn RunFacts> {
         self.facts.as_ref().map(|facts| facts as &dyn RunFacts)
     }

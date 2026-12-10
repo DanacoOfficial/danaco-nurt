@@ -3,16 +3,16 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::conflict
-// Responsibility:   Undo check: comparison of the current state of items with the journal.
+// Responsibility:   Undo check: comparison of the current state of items with the log.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Undo check: comparison of the current state of items with the journal.
+//! Undo check: comparison of the current state of items with the log.
 //!
 //! Before an undo or redo writes anything, every item of the plan is compared
-//! with the state the journal recorded after the change: the target must have
+//! with the state the log recorded after the change: the target must have
 //! the recorded hash, kind, size and permission bits, a deleted target must
 //! still be absent, and the preserved content of an overwritten or deleted
 //! file must still have the hash it had before the change. The module also
@@ -24,7 +24,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, FileKind, Follow, Fs, FsErrorKind, PathKey, ProviderKey,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, BeforeState, Conflict, ConflictKind, EntryState, Expect, ExpiryReason, OpId,
     OpState, PreserveMode, TargetAction, TargetIndex, TargetOutcome, TargetPath,
 };
@@ -33,7 +33,7 @@ use serde_json::Value;
 
 use crate::history;
 use crate::manifest::TargetRole;
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Identity of an item address: the volume path key of a file system entry,
 /// or the provider key. Spellings that denote the same entry have equal keys.
@@ -99,7 +99,7 @@ pub(crate) enum MergeSource {
     /// there is nothing to merge.
     NotApplicable,
     /// The content after the operation was not kept (large or binary content,
-    /// or an entry written before the journal kept it).
+    /// or an entry written before the log kept it).
     NotKept,
     /// The content before and after the operation and the content now.
     Texts {
@@ -123,7 +123,7 @@ pub(crate) enum Refusal {
     Overlap(Vec<(usize, usize)>),
     /// The content is binary, not UTF-8 or too large.
     NotText,
-    /// The journal kept no content after the operation.
+    /// The log kept no content after the operation.
     NotKept,
     /// Several operations of the selection changed the file.
     SeveralOperations,
@@ -183,7 +183,7 @@ pub(crate) fn merge_refused_error(refused: &[Refused], fixes: &[String]) -> Erro
             })
         })
         .collect();
-    let mut error = Error::new(ErrorCode::JournalConflict, message)
+    let mut error = Error::new(ErrorCode::LogConflict, message)
         .with_problem(if overlapping {
             "overlap"
         } else {
@@ -290,11 +290,13 @@ impl Expected {
         changed.then_some(ConflictKind::Modified)
     }
 
+    /// Returns whether the expectation requires a hash.
     fn wants_hash(&self) -> bool {
         self.hash().is_some()
     }
 }
 
+/// Returns whether the observed value differs from the expected value.
 fn differs<T: PartialEq>(expected: Option<T>, observed: Option<T>) -> bool {
     matches!((expected, observed), (Some(expected), Some(observed)) if expected != observed)
 }
@@ -419,6 +421,10 @@ pub(crate) fn display_path(path: &TargetPath) -> String {
 
 /// Compares one address with its expected state.
 ///
+/// The hash is read only when the expected state has one; a difference found
+/// without it is reported with the hash of the file as it is now, so that
+/// `actual` is not empty for a file that exists.
+///
 /// Fails when the address cannot be read.
 pub(crate) fn check_address<P>(
     probe: &P,
@@ -429,8 +435,14 @@ pub(crate) fn check_address<P>(
 where
     P: TargetProbe + ?Sized,
 {
-    let observed = probe.observe(path, expected.wants_hash())?;
-    Ok(expected.classify(&observed).map(|kind| Conflict {
+    let mut observed = probe.observe(path, expected.wants_hash())?;
+    let Some(kind) = expected.classify(&observed) else {
+        return Ok(None);
+    };
+    if observed.hash.is_none() && observed.kind == Some(FileKind::File) {
+        observed = probe.observe(path, true)?;
+    }
+    Ok(Some(Conflict {
         op,
         path: path.clone(),
         kind,
@@ -439,12 +451,25 @@ where
     }))
 }
 
+/// Hash of the content that the address has now, for the conflicts that are
+/// not found by comparing the address with its expected state (a later entry,
+/// a foreign child); `None` for an address that is not a file or does not
+/// exist.
+///
+/// Fails when the address cannot be read.
+pub(crate) fn current_hash<P>(probe: &P, path: &TargetPath) -> Result<Option<ContentHash>>
+where
+    P: TargetProbe + ?Sized,
+{
+    Ok(probe.observe(path, true)?.hash)
+}
+
 /// Hash recorded before the change for a target whose preserved content is
 /// compared with it.
 ///
 /// Deleted and overwritten files are preserved by keeping the old file
 /// itself; a process that kept it open can still write to it. Copies and
-/// clones are private to the journal and are not checked.
+/// clones are private to the log and are not checked.
 fn checked_blob(target: &TargetOutcome) -> Option<ContentHash> {
     let keeps_old_file = matches!(
         target.mode,
@@ -512,11 +537,12 @@ pub(crate) fn check_blob(
 }
 
 /// Current state of items on the file system and the providers of the
-/// journal store, and the preserved content of its entries.
+/// log store, and the preserved content of its entries.
 ///
-/// Provider values are compared by existence only: the journal records no
+/// Provider values are compared by existence only: the log records no
 /// hash of a provider value after the change.
-impl TargetProbe for JournalCtx {
+impl TargetProbe for LogCtx {
+    /// Observes the state of the path, optionally with its content hash.
     fn observe(&self, path: &TargetPath, with_hash: bool) -> Result<Observed> {
         match path {
             TargetPath::Fs(path) => observe_fs(self.fs.as_ref(), path, with_hash),
@@ -538,10 +564,12 @@ impl TargetProbe for JournalCtx {
         }
     }
 
+    /// Returns the key that identifies the item at the path.
     fn item_key(&self, path: &TargetPath) -> Result<ItemKey> {
         fs_item_key(self.fs.as_ref(), path)
     }
 
+    /// Returns the children of the directory at the path.
     fn children(&self, path: &TargetPath) -> Result<Vec<TargetPath>> {
         let TargetPath::Fs(dir) = path else {
             return Ok(Vec::new());
@@ -568,6 +596,7 @@ impl TargetProbe for JournalCtx {
         Ok(found)
     }
 
+    /// Returns the content hashes of the blobs of the operation for the given targets.
     fn blob_hashes(
         &self,
         op: OpId,
@@ -593,6 +622,7 @@ impl TargetProbe for JournalCtx {
         Ok(hashes)
     }
 
+    /// Returns the source of the merge for the target of the operation.
     fn merge_source(&self, op: OpId, target: &TargetOutcome) -> Result<MergeSource> {
         let TargetPath::Fs(path) = &target.path else {
             return Ok(MergeSource::NotApplicable);
@@ -669,7 +699,7 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
         ),
         Some(_) => format!("operation {} has nothing left to restore", op.0),
     };
-    let error = Error::new(ErrorCode::JournalNoop, message).with_detail("op", Value::from(op.0));
+    let error = Error::new(ErrorCode::LogNoop, message).with_detail("op", Value::from(op.0));
     match state {
         Some(state) => error.with_detail("state", state_value(state)),
         None => error,
@@ -680,9 +710,9 @@ pub(crate) fn noop_error(op: OpId, state: Option<EntryState>) -> Error {
 /// on request without keeping their content, so there is nothing to restore.
 pub(crate) fn erased_error(op: OpId) -> Error {
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!(
-            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the journal",
+            "operation {} cannot be undone: it was an erase and its content was not kept on request; only the record of the operation remains in the log",
             op.0
         ),
     )
@@ -692,11 +722,11 @@ pub(crate) fn erased_error(op: OpId) -> Error {
 
 /// `E_LOG_NOOP` when the selection is empty.
 pub(crate) fn nothing_error(message: &str) -> Error {
-    Error::new(ErrorCode::JournalNoop, message)
+    Error::new(ErrorCode::LogNoop, message)
 }
 
 /// `E_TRASH_EXPIRED` listing the expired entries of the selection, each with
-/// the reason why it expired when the journal knows it. The detail `reasons`
+/// the reason why it expired when the log knows it. The detail `reasons`
 /// maps the number of an entry to the stable name of its reason.
 pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
     let numbers: Vec<u64> = entries.iter().map(|(op, _)| op.0).collect();
@@ -720,7 +750,7 @@ pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
             reason.map(|reason| (op.0.to_string(), Value::from(reason.as_str())))
         })
         .collect();
-    Error::new(ErrorCode::JournalExpired, message)
+    Error::new(ErrorCode::TrashExpired, message)
         .with_detail("expired", Value::from(numbers))
         .with_detail("reasons", Value::Object(reasons))
 }
@@ -728,9 +758,9 @@ pub(crate) fn expired_error(entries: &[(OpId, Option<ExpiryReason>)]) -> Error {
 /// Plain statement of why the trash released an entry.
 pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
     match reason {
-        ExpiryReason::Ops => "it fell out of the step limit of the trash (journal.max_ops)",
-        ExpiryReason::Time => "its time in the trash ran out (journal.max_age)",
-        ExpiryReason::Size => "it was released for the size budget of the trash (journal.max_size)",
+        ExpiryReason::Ops => "it fell out of the step limit of the trash (nurt-log.max_ops)",
+        ExpiryReason::Time => "its time in the trash ran out (nurt-trash.max_age)",
+        ExpiryReason::Size => "it was released for the size budget of the trash (nurt-trash.max_size)",
         ExpiryReason::Space => "it was released to give free space on the volume to other programs",
         ExpiryReason::Purge => "it was released by trash.purge",
         _ => "it expired",
@@ -740,7 +770,7 @@ pub(crate) fn expiry_cause(reason: ExpiryReason) -> &'static str {
 /// `E_TRASH_CORRUPT` for an entry that failed its integrity check.
 pub(crate) fn corrupt_error(op: OpId) -> Error {
     Error::new(
-        ErrorCode::JournalCorrupt,
+        ErrorCode::TrashCorrupt,
         format!(
             "operation {} failed its integrity check; its data is kept for salvage",
             op.0
@@ -756,7 +786,7 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
         "{} changed after the operation; nothing changed, choose on_conflict: force or include_later",
         count_phrase(conflicts.len(), "item")
     );
-    let mut error = Error::new(ErrorCode::JournalConflict, message).with_detail(
+    let mut error = Error::new(ErrorCode::LogConflict, message).with_detail(
         "conflicts",
         serde_json::to_value(conflicts).unwrap_or_default(),
     );
@@ -766,11 +796,23 @@ pub(crate) fn conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error 
     error
 }
 
+/// `E_LOG_CONFLICT` for `on_conflict: partial` when items differ from the log:
+/// the same differences and programs as [`conflict_error`], with a message that
+/// states that `partial` decides only items released for space, not differences.
+pub(crate) fn partial_conflict_error(conflicts: &[Conflict], fixes: &[String]) -> Error {
+    let mut error = conflict_error(conflicts, fixes);
+    error.message = format!(
+        "{} changed after the operation; nothing changed, on_conflict: partial applies only to items released for space, choose on_conflict: force, restore or include_later",
+        count_phrase(conflicts.len(), "item")
+    );
+    error
+}
+
 /// `E_LOG_CONFLICT` for `on_conflict: abort`: only the fact of the abort
 /// and the number of differences are reported.
 pub(crate) fn aborted_error(count: usize) -> Error {
     Error::new(
-        ErrorCode::JournalConflict,
+        ErrorCode::LogConflict,
         format!(
             "the undo found {} and was aborted; nothing changed",
             count_phrase(count, "difference")
@@ -795,7 +837,7 @@ pub(crate) fn partial_error(
     let message = format!(
         "{released} released for space; nothing changed, use on_conflict: partial to undo the remaining items"
     );
-    let error = Error::new(ErrorCode::JournalPartial, message)
+    let error = Error::new(ErrorCode::LogPartial, message)
         .with_detail(
             "available",
             serde_json::to_value(available).unwrap_or_default(),
@@ -810,14 +852,14 @@ pub(crate) fn partial_error(
     }
 }
 
-/// `E_IO` for an undo or redo that the journal cannot record: the journal did
+/// `E_IO` for an undo or redo that the log cannot record: the log did
 /// not start, or it assigned no entry to the restoring operation.
 pub(crate) fn unrecorded_error() -> Error {
     Error::new(
         ErrorCode::Io,
         "the trash is not available, so the restoration cannot be recorded; nothing changed, run doctor for the cause",
     )
-    .with_problem("journal_unavailable")
+    .with_problem("log_unavailable")
 }
 
 /// `E_ROLLBACK_FAILED` listing the items that were not restored.
@@ -832,6 +874,7 @@ pub(crate) fn rollback_failed_error(failed: &[TargetPath]) -> Error {
     .with_detail("failed", serde_json::to_value(failed).unwrap_or_default())
 }
 
+/// Converts the state of the entry into a value.
 fn state_value(state: EntryState) -> Value {
     match OpState::from_entry(state) {
         Some(listed) => Value::from(listed.as_str()),
@@ -839,6 +882,7 @@ fn state_value(state: EntryState) -> Value {
     }
 }
 
+/// Returns the count followed by the noun in the singular or the plural.
 pub(crate) fn count_phrase(count: usize, noun: &str) -> String {
     if count == 1 {
         format!("1 {noun}")
@@ -851,7 +895,7 @@ pub(crate) fn count_phrase(count: usize, noun: &str) -> String {
 mod tests {
     use nurt_contracts::error::ErrorCode;
     use nurt_contracts::fs::{ContentHash, FileKind};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         AfterState, BeforeState, ConflictKind, EntryState, Expect, ExpiryReason, OpId, TargetPath,
     };
 
@@ -859,8 +903,9 @@ mod tests {
         Expected, Observed, aborted_error, noop_error, observe_fs, partial_error,
         rollback_failed_error,
     };
-    use crate::undo::testkit::{TestJournal, abs, hash_of};
+    use crate::undo::testkit::{TestLog, abs, hash_of};
 
+    /// Builds the observation of an existing file with the hash.
     fn file(hash: ContentHash) -> Observed {
         Observed {
             exists: true,
@@ -871,6 +916,7 @@ mod tests {
         }
     }
 
+    /// Builds the expectation of a present file with the hash.
     fn present(hash: ContentHash) -> Expected {
         Expected::Present {
             kind: Some(FileKind::File),
@@ -880,6 +926,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classify reports each kind of difference.
     #[test]
     fn classify_reports_each_kind_of_difference() {
         let a = hash_of(b"a");
@@ -911,6 +958,7 @@ mod tests {
         assert_eq!(Expected::Absent.classify(&Observed::default()), None);
     }
 
+    /// Covers the case: unknown fields are not compared.
     #[test]
     fn unknown_fields_are_not_compared() {
         let a = hash_of(b"a");
@@ -926,6 +974,7 @@ mod tests {
         assert_eq!(Expected::Absent.to_expect(), Expect::Absent);
     }
 
+    /// Covers the case: expected states follow recorded existence.
     #[test]
     fn expected_states_follow_recorded_existence() {
         let gone = AfterState {
@@ -946,12 +995,13 @@ mod tests {
         assert_eq!(Expected::before(&kept).hash(), Some(hash_of(b"x")));
     }
 
+    /// Checks that observe fs reports missing entries as absent.
     #[test]
     fn observe_fs_reports_missing_entries_as_absent() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"abc");
-        journal.put_dir("/home/user/d");
-        journal.with_fs(|fs| {
+        let log = TestLog::new();
+        log.put("/home/user/a", b"abc");
+        log.put_dir("/home/user/d");
+        log.with_fs(|fs| {
             let found = observe_fs(fs, &abs("/home/user/a"), true).unwrap();
             assert!(found.exists);
             assert_eq!(found.size, Some(3));
@@ -970,16 +1020,17 @@ mod tests {
         });
     }
 
+    /// Checks that errors carry codes and details.
     #[test]
     fn errors_carry_codes_and_details() {
         let noop = noop_error(OpId(4), Some(EntryState::Undone));
-        assert_eq!(noop.code, ErrorCode::JournalNoop);
+        assert_eq!(noop.code, ErrorCode::LogNoop);
         assert_eq!(noop.details["state"], "undone");
         let running = noop_error(OpId(4), Some(EntryState::Prepared));
         assert_eq!(running.details["state"], "prepared");
         assert!(running.message.contains("in progress"));
         let aborted = aborted_error(2);
-        assert_eq!(aborted.code, ErrorCode::JournalConflict);
+        assert_eq!(aborted.code, ErrorCode::LogConflict);
         assert!(!aborted.details.contains_key("conflicts"));
         let path = TargetPath::Fs(abs("/home/user/a"));
         let partial = partial_error(&[OpId(1), OpId(2)], &[], std::slice::from_ref(&path));
@@ -994,13 +1045,14 @@ mod tests {
 
     use nurt_contracts::error::Error;
     use nurt_contracts::fs::{ProviderKey, ProviderScheme};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Conflict, PreserveMode, TargetAction, TargetIndex, TargetOutcome,
     };
 
     use super::{
         BlobHashes, ItemKey, TargetProbe, addresses, check_address, check_blob, conflict_error,
-        corrupt_error, display_path, expected_after, expired_error, preserved_hashes, primary,
+        corrupt_error, display_path, expected_after, expired_error, partial_conflict_error,
+        preserved_hashes, primary,
     };
     use crate::manifest::TargetRole;
 
@@ -1008,36 +1060,55 @@ mod tests {
     /// how it was called.
     struct Probe {
         observed: Observed,
+        hashed: Observed,
         blobs: HashMap<TargetIndex, ContentHash>,
         hash_requests: RefCell<Vec<bool>>,
         blob_calls: RefCell<Vec<(OpId, Vec<TargetIndex>)>>,
     }
 
     impl Probe {
+        /// Creates the test observer that returns the observation.
         fn new(observed: Observed) -> Self {
             Self {
+                hashed: observed.clone(),
                 observed,
                 blobs: HashMap::new(),
                 hash_requests: RefCell::new(Vec::new()),
                 blob_calls: RefCell::new(Vec::new()),
             }
         }
+
+        /// Probe that answers a request without the hash with `observed` and a
+        /// request with the hash with `hashed`.
+        fn with_hashed(observed: Observed, hashed: Observed) -> Self {
+            Self {
+                hashed,
+                ..Self::new(observed)
+            }
+        }
     }
 
     impl TargetProbe for Probe {
+        /// Returns the observation of the test observer.
         fn observe(
             &self,
             _path: &TargetPath,
             with_hash: bool,
         ) -> nurt_contracts::error::Result<Observed> {
             self.hash_requests.borrow_mut().push(with_hash);
-            Ok(self.observed.clone())
+            Ok(if with_hash {
+                self.hashed.clone()
+            } else {
+                self.observed.clone()
+            })
         }
 
+        /// Returns an error because the test observer has no item keys.
         fn item_key(&self, _path: &TargetPath) -> nurt_contracts::error::Result<ItemKey> {
             Err(Error::new(ErrorCode::Io, "no keys"))
         }
 
+        /// Returns the blob hashes of the test observer.
         fn blob_hashes(
             &self,
             op: OpId,
@@ -1051,6 +1122,7 @@ mod tests {
         }
     }
 
+    /// Builds the target outcome for the test.
     fn outcome(index: u32, path: &str, action: TargetAction, mode: PreserveMode) -> TargetOutcome {
         TargetOutcome {
             index: TargetIndex(index),
@@ -1078,6 +1150,7 @@ mod tests {
         }
     }
 
+    /// Builds the rename outcome from the old path to the new path.
     fn rename(from: &str, to: &str) -> TargetOutcome {
         outcome(
             0,
@@ -1090,6 +1163,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a rename within one volume changes both addresses.
     #[test]
     fn a_rename_within_one_volume_changes_both_addresses() {
         let target = rename("/home/user/a", "/home/user/b");
@@ -1110,6 +1184,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the parts of a rename across volumes each describe their own address.
     #[test]
     fn the_parts_of_a_rename_across_volumes_each_describe_their_own_address() {
         let target = rename("/mnt/a/file", "/mnt/b/file");
@@ -1123,6 +1198,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: nothing is expected of a target without a state after the change.
     #[test]
     fn nothing_is_expected_of_a_target_without_a_state_after_the_change() {
         let mut target = outcome(0, "/home/user/a", TargetAction::Modify, PreserveMode::Copy);
@@ -1134,6 +1210,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: addresses are shown to the language as paths and provider keys.
     #[test]
     fn addresses_are_shown_to_the_language_as_paths_and_provider_keys() {
         assert_eq!(
@@ -1158,6 +1235,7 @@ mod tests {
         assert_eq!(display_path(&key(&[], None)), "registry:");
     }
 
+    /// Covers the case: every known field of an expected state is compared.
     #[test]
     fn every_known_field_of_an_expected_state_is_compared() {
         let a = hash_of(b"a");
@@ -1188,6 +1266,7 @@ mod tests {
         assert_eq!(expected.classify(&unknown_kind), None);
     }
 
+    /// Covers the case: recorded states before and after decide the expected state.
     #[test]
     fn recorded_states_before_and_after_decide_the_expected_state() {
         let hash = hash_of(b"x");
@@ -1210,6 +1289,7 @@ mod tests {
         assert_eq!(Expected::Absent.hash(), None);
     }
 
+    /// Covers the case: address check requests the hash only when one is expected.
     #[test]
     fn address_check_requests_the_hash_only_when_one_is_expected() {
         let a = hash_of(b"a");
@@ -1241,6 +1321,26 @@ mod tests {
         assert_eq!(*probe.hash_requests.borrow(), [true, false, true]);
     }
 
+    /// Checks that a difference found without an expected hash still reports the
+    /// hash of the existing file.
+    #[test]
+    fn a_difference_without_an_expected_hash_reports_the_hash_of_the_file() {
+        let b = hash_of(b"b");
+        let path = TargetPath::Fs(abs("/home/user/a"));
+        let unhashed = Observed {
+            hash: None,
+            ..file(b)
+        };
+        let probe = Probe::with_hashed(unhashed, file(b));
+        let conflict = check_address(&probe, OpId(4), &path, &Expected::Absent)
+            .unwrap()
+            .unwrap();
+        assert_eq!(conflict.kind, ConflictKind::Created);
+        assert_eq!((conflict.expected, conflict.actual), (None, Some(b)));
+        assert_eq!(*probe.hash_requests.borrow(), [false, true]);
+    }
+
+    /// Checks that preserved content is checked only for kept files.
     #[test]
     fn preserved_content_is_checked_only_for_kept_files() {
         let recorded = hash_of(b"before");
@@ -1257,7 +1357,7 @@ mod tests {
         assert_eq!(conflict.path, target.path);
 
         let missing = check_blob(&BlobHashes::new(), OpId(1), &target).unwrap_err();
-        assert_eq!(missing.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(missing.code(), ErrorCode::TrashCorrupt);
 
         for mode in [PreserveMode::Copy, PreserveMode::Clone, PreserveMode::None] {
             let private = outcome(3, "/home/user/a", TargetAction::Delete, mode);
@@ -1283,6 +1383,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: preserved hashes are read once per entry for checked targets only.
     #[test]
     fn preserved_hashes_are_read_once_per_entry_for_checked_targets_only() {
         let first = outcome(0, "/home/user/a", TargetAction::Delete, PreserveMode::Moved);
@@ -1321,10 +1422,11 @@ mod tests {
         assert!(none.blob_calls.borrow().is_empty());
     }
 
+    /// Checks that errors name the expired entries and count the items.
     #[test]
     fn errors_name_the_expired_entries_and_count_the_items() {
         let expired = expired_error(&[(OpId(3), None), (OpId(4), None)]);
-        assert_eq!(expired.code, ErrorCode::JournalExpired);
+        assert_eq!(expired.code, ErrorCode::TrashExpired);
         assert_eq!(expired.details["expired"], serde_json::json!([3, 4]));
         assert_eq!(expired.details["reasons"], serde_json::json!({}));
         assert!(expired.message.starts_with("2 operations of the selection"));
@@ -1356,13 +1458,15 @@ mod tests {
         );
     }
 
+    /// Checks that the corrupt error names the entry.
     #[test]
     fn the_corrupt_error_names_the_entry() {
         let corrupt = corrupt_error(OpId(8));
-        assert_eq!(corrupt.code, ErrorCode::JournalCorrupt);
+        assert_eq!(corrupt.code, ErrorCode::TrashCorrupt);
         assert_eq!(corrupt.details["op"], 8);
     }
 
+    /// Checks that conflict errors count the items.
     #[test]
     fn conflict_errors_count_the_items() {
         let conflict = |op: u64| Conflict {
@@ -1373,13 +1477,32 @@ mod tests {
             actual: None,
         };
         let one = conflict_error(&[conflict(1)], &[]);
-        assert_eq!(one.code, ErrorCode::JournalConflict);
+        assert_eq!(one.code, ErrorCode::LogConflict);
         assert!(one.message.starts_with("1 item changed"));
         let two = conflict_error(&[conflict(1), conflict(2)], &["undo".to_owned()]);
         assert!(two.message.starts_with("2 items changed"));
         assert_eq!(two.details["conflicts"].as_array().map(Vec::len), Some(2));
     }
 
+    /// Checks that the conflict error of `on_conflict: partial` says what `partial` decides.
+    #[test]
+    fn the_partial_conflict_error_names_what_partial_decides() {
+        let conflict = Conflict {
+            op: OpId(1),
+            path: TargetPath::Fs(abs("/home/user/a")),
+            kind: ConflictKind::Modified,
+            expected: None,
+            actual: None,
+        };
+        let error = partial_conflict_error(&[conflict], &["undo 1 on_conflict: force".to_owned()]);
+        assert_eq!(error.code, ErrorCode::LogConflict);
+        assert!(error.message.starts_with("1 item changed"));
+        assert!(error.message.contains("on_conflict: partial applies only to items released for space"));
+        assert!(error.message.contains("force, restore or include_later"));
+        assert_eq!(error.details["conflicts"].as_array().map(Vec::len), Some(1));
+    }
+
+    /// Covers the case: the noop error names the state of the entry.
     #[test]
     fn the_noop_error_names_the_state_of_the_entry() {
         let unknown = noop_error(OpId(5), None);
@@ -1390,11 +1513,12 @@ mod tests {
         assert_eq!(partial.details["state"], "partial");
     }
 
+    /// Checks that an entry below a file is observed as absent.
     #[test]
     fn an_entry_below_a_file_is_observed_as_absent() {
-        let journal = TestJournal::new();
-        journal.put("/home/user/a", b"abc");
-        journal.with_fs(|fs| {
+        let log = TestLog::new();
+        log.put("/home/user/a", b"abc");
+        log.with_fs(|fs| {
             let below = observe_fs(fs, &abs("/home/user/a/b/c"), true).unwrap();
             assert_eq!(below, Observed::default());
         });

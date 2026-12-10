@@ -6,7 +6,7 @@
 // Responsibility:   Check without effect: network endpoints, launched programs, paths, waiting, effect class and the static checks of implementations.
 // Dependencies:     common, nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Check without effect: network endpoints, launched programs, paths,

@@ -6,7 +6,7 @@
 // Responsibility:   `diff`: line differences of files, directory trees and contents as `hunk` records.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `diff`: line differences of files, directory trees and contents as `hunk`
@@ -46,7 +46,9 @@ use nurt_contracts::stage::{
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_text::diff::{Hunk, unified_diff};
 use nurt_text::hash::{HashAlgorithm, Hasher};
+use nurt_text::moved::without_moved;
 
+use super::diff_stat::stat_record;
 use crate::common::etag::{Observed, observe};
 use crate::common::notable::at_path;
 use crate::common::params::EncodingParam;
@@ -70,6 +72,12 @@ const CONTEXT: &str = "context";
 
 /// Name of the `ignore_whitespace` parameter.
 const IGNORE_WHITESPACE: &str = "ignore_whitespace";
+
+/// Name of the `stat` parameter.
+const STAT: &str = "stat";
+
+/// Name of the `ignore_moved` parameter.
+const IGNORE_MOVED: &str = "ignore_moved";
 
 /// Context lines when `context` has no value, as in the catalog.
 const DEFAULT_CONTEXT: usize = 3;
@@ -96,6 +104,7 @@ const DETAIL_ARROW: &str = " -> ";
 pub(crate) struct Diff;
 
 impl StageImpl for Diff {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -104,12 +113,14 @@ impl StageImpl for Diff {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Diff {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -182,6 +193,7 @@ pub(crate) fn hunk_record(
     }
 }
 
+/// Returns the identifier of the hunk of the path.
 fn hunk_id(path: &AbsPath, number: usize) -> String {
     format!("{}#{number}", path.to_language_string())
 }
@@ -199,18 +211,23 @@ fn fingerprint(lines: &[String]) -> String {
     hex
 }
 
+/// Converts the size to an unsigned number, saturating at the maximum.
 fn to_u64(value: usize) -> u64 {
     u64::try_from(value).unwrap_or(u64::MAX)
 }
 
-/// `context` and `ignore_whitespace`.
+/// `context`, `ignore_whitespace`, `stat` and `ignore_moved`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Settings {
     context: usize,
     ignore_whitespace: bool,
+    stat: bool,
+    ignore_moved: bool,
 }
 
 impl Settings {
+    /// Settings of a call: the parameters `context`, `ignore_whitespace`,
+    /// `stat` and `ignore_moved`.
     fn from_args(args: &BoundArgs) -> Result<Self> {
         let context = match args.int(CONTEXT)? {
             None => DEFAULT_CONTEXT,
@@ -225,10 +242,13 @@ impl Settings {
         Ok(Self {
             context,
             ignore_whitespace: args.bool(IGNORE_WHITESPACE)?.unwrap_or(false),
+            stat: args.bool(STAT)?.unwrap_or(false),
+            ignore_moved: args.bool(IGNORE_MOVED)?.unwrap_or(false),
         })
     }
 }
 
+/// Returns the path given in the argument, or an error when it is missing.
 fn required_path(args: &BoundArgs, name: &str, ctx: &ExecCtx) -> Result<AbsPath> {
     path_arg(args, name, ctx)?.ok_or_else(|| {
         Error::new(
@@ -240,6 +260,7 @@ fn required_path(args: &BoundArgs, name: &str, ctx: &ExecCtx) -> Result<AbsPath>
     })
 }
 
+/// Builds the error of an argument that does not fit the form.
 fn form_error(name: &str, form: &str) -> Error {
     Error::new(
         ErrorCode::ParamConflict,
@@ -271,6 +292,7 @@ struct Labels {
 }
 
 impl Labels {
+    /// Creates the difference of the path, with the old path when it was renamed.
     fn new(path: AbsPath, old_path: Option<AbsPath>) -> Self {
         let old_path = old_path.filter(|old| *old != path);
         Self { path, old_path }
@@ -291,6 +313,7 @@ enum Job {
 }
 
 impl Job {
+    /// The records of the comparison: hunks, or `change` records with `stat`.
     fn records(self, settings: Settings, ctx: &ExecCtx) -> Result<Vec<Record>> {
         match self {
             Self::Compare { old, new, labels } => {
@@ -298,6 +321,13 @@ impl Job {
                 let new = load(ctx, new)?;
                 Ok(compare(&labels, &old, &new, settings, ctx))
             }
+            Self::Renamed { from, to } if settings.stat => Ok(vec![stat_record(
+                &to,
+                Some(&from),
+                HunkStatus::Renamed,
+                &[],
+                false,
+            )]),
             Self::Renamed { from, to } => {
                 let record = HunkRecord {
                     id: Some(hunk_id(&to, 1)),
@@ -324,6 +354,7 @@ enum Side {
 }
 
 impl Side {
+    /// Returns the text of the side.
     fn text(&self) -> &str {
         match self {
             Self::Text { text, .. } => text,
@@ -331,6 +362,7 @@ impl Side {
         }
     }
 
+    /// Returns the encoding of the side, if it is text.
     fn encoding(&self) -> Option<&str> {
         match self {
             Self::Text { encoding, .. } => encoding.as_deref(),
@@ -339,6 +371,7 @@ impl Side {
     }
 }
 
+/// Loads the side from the source.
 fn load(ctx: &ExecCtx, source: Source) -> Result<Side> {
     match source {
         Source::Absent => Ok(Side::Absent),
@@ -354,6 +387,39 @@ fn load(ctx: &ExecCtx, source: Source) -> Result<Side> {
             Err(error) => Err(error),
         },
     }
+}
+
+/// The record of a difference of binary content: one `hunk` record without
+/// lines, or the `change` record of `stat`.
+fn binary_records(labels: &Labels, status: HunkStatus, settings: Settings) -> Vec<Record> {
+    if settings.stat {
+        let from = labels.old_path.as_ref();
+        return vec![stat_record(&labels.path, from, status, &[], true)];
+    }
+    let status = if status == HunkStatus::Modified {
+        HunkStatus::Binary
+    } else {
+        status
+    };
+    let record = HunkRecord {
+        id: Some(hunk_id(&labels.path, 1)),
+        path: path_field(&labels.path),
+        old_path: labels.old_path.as_ref().map(path_field),
+        status: Some(status),
+        binary: Some(true),
+        ..HunkRecord::default()
+    };
+    vec![record.into()]
+}
+
+/// The `change` record of `stat` for the hunks that are left; a file without
+/// a difference has none.
+fn stat_records(labels: &Labels, status: HunkStatus, hunks: &[Hunk]) -> Vec<Record> {
+    if hunks.is_empty() && status == HunkStatus::Modified {
+        return Vec::new();
+    }
+    let from = labels.old_path.as_ref();
+    vec![stat_record(&labels.path, from, status, hunks, false)]
 }
 
 /// Records of the difference of two sides.
@@ -372,64 +438,67 @@ fn compare(
     };
     match (old, new) {
         (Side::Binary(before), Side::Binary(after)) if before == after => Vec::new(),
-        (Side::Binary(_), _) | (_, Side::Binary(_)) => {
-            let status = if status == HunkStatus::Modified {
-                HunkStatus::Binary
-            } else {
-                status
-            };
-            let record = HunkRecord {
-                id: Some(hunk_id(&labels.path, 1)),
-                path: path_field(&labels.path),
-                old_path: labels.old_path.as_ref().map(path_field),
-                status: Some(status),
-                binary: Some(true),
-                ..HunkRecord::default()
-            };
-            vec![record.into()]
-        }
-        _ => {
-            if let (Some(before), Some(after)) = (old.encoding(), new.encoding())
-                && before != after
-            {
-                ctx.note(NotableEntry {
-                    detail: Some(format!("{before}{DETAIL_ARROW}{after}")),
-                    ..at_path(Notable::EncodingChanged, &labels.path)
-                });
-            }
-            let hunks = unified_diff(
-                old.text(),
-                new.text(),
-                settings.context,
-                settings.ignore_whitespace,
-            );
-            if hunks.is_empty() && status != HunkStatus::Modified {
-                let record = HunkRecord {
-                    id: Some(hunk_id(&labels.path, 1)),
-                    path: path_field(&labels.path),
-                    old_path: labels.old_path.as_ref().map(path_field),
-                    status: Some(status),
-                    ..HunkRecord::default()
-                };
-                return vec![record.into()];
-            }
-            hunks
-                .iter()
-                .enumerate()
-                .map(|(index, hunk)| {
-                    hunk_record(
-                        hunk,
-                        index + 1,
-                        &labels.path,
-                        labels.old_path.as_ref(),
-                        status,
-                        settings.ignore_whitespace,
-                    )
-                    .into()
-                })
-                .collect()
-        }
+        (Side::Binary(_), _) | (_, Side::Binary(_)) => binary_records(labels, status, settings),
+        _ => text_records(labels, (old, new), status, settings, ctx),
     }
+}
+
+/// The records of the difference of two texts: hunks, the record of an added,
+/// deleted or renamed file without lines, or the `change` record of `stat`.
+fn text_records(
+    labels: &Labels,
+    (old, new): (&Side, &Side),
+    status: HunkStatus,
+    settings: Settings,
+    ctx: &ExecCtx,
+) -> Vec<Record> {
+    if let (Some(before), Some(after)) = (old.encoding(), new.encoding())
+        && before != after
+    {
+        ctx.note(NotableEntry {
+            detail: Some(format!("{before}{DETAIL_ARROW}{after}")),
+            ..at_path(Notable::EncodingChanged, &labels.path)
+        });
+    }
+    let hunks = unified_diff(
+        old.text(),
+        new.text(),
+        settings.context,
+        settings.ignore_whitespace,
+    );
+    let hunks = if settings.ignore_moved {
+        without_moved(hunks)
+    } else {
+        hunks
+    };
+    if settings.stat {
+        return stat_records(labels, status, &hunks);
+    }
+    if hunks.is_empty() && status != HunkStatus::Modified {
+        let record = HunkRecord {
+            id: Some(hunk_id(&labels.path, 1)),
+            path: path_field(&labels.path),
+            old_path: labels.old_path.as_ref().map(path_field),
+            status: Some(status),
+            ..HunkRecord::default()
+        };
+        return vec![record.into()];
+    }
+    hunks
+        .iter()
+        .enumerate()
+        .map(|(index, hunk)| {
+            hunk_record(
+                hunk,
+                index + 1,
+                &labels.path,
+                labels.old_path.as_ref(),
+                status,
+                settings.ignore_whitespace,
+            )
+            .into()
+        })
+        .collect()
 }
 
 /// Lazy stream of the records of the jobs, in order.
@@ -440,6 +509,7 @@ fn job_stream(jobs: Vec<Job>, settings: Settings, ctx: &ExecCtx) -> RecordStream
     RecordStream::new(records).checked(ctx)
 }
 
+/// Flattens the result into a list of results.
 fn flattened(result: Result<Vec<Record>>) -> Vec<Result<Record>> {
     match result {
         Ok(records) => records.into_iter().map(Ok).collect(),
@@ -485,6 +555,7 @@ fn same_name_in(dir: &AbsPath, file: &AbsPath) -> Result<AbsPath> {
     Ok(dir.join_name(name)?)
 }
 
+/// Builds the error of a path that cannot be compared.
 fn not_comparable_error(path: &AbsPath) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -645,6 +716,7 @@ enum Against {
 }
 
 impl Against {
+    /// Reads the comparison target from the arguments.
     fn from_args(args: &BoundArgs, ctx: &ExecCtx) -> Result<Self> {
         match args.value(AGAINST) {
             None | Some(Value::Null) => Err(Error::new(
@@ -707,6 +779,7 @@ impl Against {
     }
 }
 
+/// Builds the error of an against argument of a wrong type.
 fn against_type_error() -> Error {
     Error::new(
         ErrorCode::Type,
@@ -716,6 +789,7 @@ fn against_type_error() -> Error {
     )
 }
 
+/// Returns the source described by the content record.
 fn content_source(record: &Record) -> Result<Source> {
     let Some(Value::Text(text)) = record.get(TEXT_FIELD) else {
         return Err(Error::new(
@@ -800,14 +874,17 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Returns the path in the language form for the tests.
     fn language(text: &str) -> String {
         abs(text).to_language_string()
     }
 
+    /// Creates the context with the files for the tests.
     fn with_files(files: &[(&str, &[u8])]) -> TestContext {
         let test = TestContext::new();
         for (path, content) in files {
@@ -816,6 +893,7 @@ mod tests {
         test
     }
 
+    /// Builds the arguments of the diff command for the tests.
     fn args(params: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         for (name, value) in params {
@@ -824,16 +902,19 @@ mod tests {
         args
     }
 
+    /// Creates a path value for the tests.
     fn path(text: &str) -> Value {
         Value::Path(language(text))
     }
 
+    /// Builds the arguments that compare two files for the tests.
     fn files(from: &str, to: &str, params: &[(&str, Value)]) -> BoundArgs {
         let mut all = vec![(FROM, path(from)), (TO, path(to))];
         all.extend(params.iter().cloned());
         args(&all)
     }
 
+    /// Runs the diff command and returns the hunks for the tests.
     fn run(ctx: &ExecCtx, args: &BoundArgs, input: StageInput<'_>) -> Result<Vec<HunkRecord>> {
         let output = Diff.execute(args, input, ctx)?;
         let StageData::Records(stream) = output.data else {
@@ -844,6 +925,7 @@ mod tests {
             .collect()
     }
 
+    /// Creates the input of the entries for the tests.
     fn entries(paths: &[&str]) -> StageInput<'static> {
         let records = paths
             .iter()
@@ -852,12 +934,14 @@ mod tests {
         StageInput::records(RecordStream::from_records(records))
     }
 
+    /// Creates a content record for the tests.
     fn content(at: &str, text: &str) -> Record {
         Record::new(RecordKind::Content)
             .with("path", path(at))
             .with(TEXT_FIELD, Value::Text(text.to_owned()))
     }
 
+    /// Returns the statuses of the hunks for the tests.
     fn statuses(records: &[HunkRecord]) -> Vec<(String, HunkStatus)> {
         records
             .iter()
@@ -870,6 +954,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: descriptor registers source and stage forms.
     #[test]
     fn descriptor_registers_source_and_stage_forms() {
         let descriptor = Diff.descriptor();
@@ -882,6 +967,7 @@ mod tests {
         assert_eq!(stages().len(), 1);
     }
 
+    /// Covers the case: two files give unified hunks.
     #[test]
     fn two_files_give_unified_hunks() {
         let test = with_files(&[
@@ -915,6 +1001,7 @@ mod tests {
         assert_eq!(hunk.ignore_whitespace, None);
     }
 
+    /// Covers the case: multibyte text is compared by characters.
     #[test]
     fn multibyte_text_is_compared_by_characters() {
         let test = with_files(&[
@@ -944,6 +1031,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: equal files give no records.
     #[test]
     fn equal_files_give_no_records() {
         let test = with_files(&[("/data/a.txt", b"same\n"), ("/data/b.txt", b"same\n")]);
@@ -956,6 +1044,7 @@ mod tests {
         assert!(records.is_empty());
     }
 
+    /// Covers the case: context controls the lines around changes.
     #[test]
     fn context_controls_the_lines_around_changes() {
         let old = b"1\n2\n3\n4\n5\n6\n7\n8\n9\n";
@@ -977,6 +1066,7 @@ mod tests {
         assert_eq!(wide[0].lines, [" 4", "-5", "+five", " 6"]);
     }
 
+    /// Covers the case: negative context is rejected.
     #[test]
     fn negative_context_is_rejected() {
         let test = with_files(&[("/data/a.txt", b"a\n"), ("/data/b.txt", b"b\n")]);
@@ -990,6 +1080,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: whitespace changes are ignored on request.
     #[test]
     fn whitespace_changes_are_ignored_on_request() {
         let test = with_files(&[
@@ -1015,6 +1106,7 @@ mod tests {
         assert_eq!(strict.len(), 1);
     }
 
+    /// Covers the case: missing final line feed is not a hunk line.
     #[test]
     fn missing_final_line_feed_is_not_a_hunk_line() {
         let test = with_files(&[("/data/a.txt", b"a\n"), ("/data/b.txt", b"b")]);
@@ -1028,6 +1120,7 @@ mod tests {
         assert_eq!(records[0].first_invalid_line(), None);
     }
 
+    /// Covers the case: directories are compared recursively.
     #[test]
     fn directories_are_compared_recursively() {
         let test = with_files(&[
@@ -1063,6 +1156,7 @@ mod tests {
         assert!(records[3].lines.is_empty());
     }
 
+    /// Covers the case: empty files are not paired as renames.
     #[test]
     fn empty_files_are_not_paired_as_renames() {
         let test = with_files(&[("/old/a.txt", b""), ("/new/b.txt", b"")]);
@@ -1078,6 +1172,7 @@ mod tests {
         assert!(records.iter().all(|record| record.lines.is_empty()));
     }
 
+    /// Covers the case: binary files are compared by content hash.
     #[test]
     fn binary_files_are_compared_by_content_hash() {
         let test = with_files(&[
@@ -1104,6 +1199,7 @@ mod tests {
         assert!(same.is_empty());
     }
 
+    /// Covers the case: different encodings are compared as text.
     #[test]
     fn different_encodings_are_compared_as_text() {
         let mut wide = vec![0xff, 0xfe];
@@ -1126,6 +1222,7 @@ mod tests {
         assert_eq!(notes[0].detail.as_deref(), Some("utf-8 -> utf-16le"));
     }
 
+    /// Covers the case: a file is compared with the same name in a directory.
     #[test]
     fn a_file_is_compared_with_the_same_name_in_a_directory() {
         let test = with_files(&[("/old/a.txt", b"1\n"), ("/new/a.txt", b"2\n")]);
@@ -1145,6 +1242,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: missing files fail with not found.
     #[test]
     fn missing_files_fail_with_not_found() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -1158,6 +1256,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: source form needs both paths and no against.
     #[test]
     fn source_form_needs_both_paths_and_no_against() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -1177,6 +1276,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::ParamConflict);
     }
 
+    /// Covers the case: stage form compares entries with a file.
     #[test]
     fn stage_form_compares_entries_with_a_file() {
         let test = with_files(&[("/data/base.txt", b"a\nb\n"), ("/data/work.txt", b"a\nc\n")]);
@@ -1193,6 +1293,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: stage form matches files by name in a directory.
     #[test]
     fn stage_form_matches_files_by_name_in_a_directory() {
         let test = with_files(&[
@@ -1218,6 +1319,7 @@ mod tests {
         assert_eq!(tree.len(), 2);
     }
 
+    /// Covers the case: stage form compares contents with a named result.
     #[test]
     fn stage_form_compares_contents_with_a_named_result() {
         let test = TestContext::new();
@@ -1237,6 +1339,7 @@ mod tests {
         assert_eq!(records[0].old_path, None);
     }
 
+    /// Covers the case: stage form rejects source parameters and bad against.
     #[test]
     fn stage_form_rejects_source_parameters_and_bad_against() {
         let test = with_files(&[("/data/a.txt", b"a\n")]);
@@ -1267,6 +1370,7 @@ mod tests {
         assert_eq!(absent.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: hunk records number each hunk of a file.
     #[test]
     fn hunk_records_number_each_hunk_of_a_file() {
         let old: String = (1..=20).map(|line| format!("{line}\n")).collect();

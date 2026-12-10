@@ -6,7 +6,7 @@
 // Responsibility:   Surface syntax tree `nurt-ast/1`.
 // Dependencies:     flow, schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Surface syntax tree `nurt-ast/1`.
@@ -374,6 +374,15 @@ pub enum Expr {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         span: Option<Span>,
     },
+    /// Bytes, `b"abc\x00"`; the value after escape processing. The JSON form
+    /// is standard base64.
+    Bytes {
+        /// Byte value.
+        v: crate::value::Bytes,
+        /// Source range.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        span: Option<Span>,
+    },
     /// Bare identifier: an enumeration value or a field name (`desc`, `size`).
     Ident {
         /// Identifier, `[a-z][a-z0-9_]*`.
@@ -670,6 +679,7 @@ impl BinOp {
 }
 
 impl fmt::Display for BinOp {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -698,6 +708,7 @@ impl UnOp {
 }
 
 impl fmt::Display for UnOp {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -738,6 +749,7 @@ pub struct Span {
 pub struct SpanError(pub [u32; 4]);
 
 impl fmt::Display for SpanError {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -752,6 +764,7 @@ impl std::error::Error for SpanError {}
 impl TryFrom<[u32; 4]> for Span {
     type Error = SpanError;
 
+    /// Converts the value into this type, reporting an error when it is invalid.
     fn try_from(raw: [u32; 4]) -> Result<Self, Self::Error> {
         let [line, column, end_line, end_column] = raw;
         let positive = raw.iter().all(|&position| position >= 1);
@@ -770,16 +783,19 @@ impl TryFrom<[u32; 4]> for Span {
 }
 
 impl From<Span> for [u32; 4] {
+    /// Converts the value into this type.
     fn from(span: Span) -> Self {
         [span.line, span.column, span.end_line, span.end_column]
     }
 }
 
 impl JsonSchema for Span {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Span")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(_generator: &mut SchemaGenerator) -> Schema {
         json_schema!({
             "description": "[line, column, end_line, end_column]; 1-based, end exclusive",
@@ -799,7 +815,7 @@ impl JsonSchema for Span {
 /// form: `"sha256:"` ([`AST_HASH_PREFIX`]) followed by the lowercase hex
 /// SHA-256 digest of the RFC 8785 (JCS) canonical JSON of the form, encoded
 /// in UTF-8, taken from the JSON produced by serializing the typed tree. The
-/// report and the journal use `ast_hash` of the bound tree.
+/// report and the log use `ast_hash` of the bound tree.
 ///
 /// # Examples
 ///
@@ -827,6 +843,7 @@ impl JsonSchema for Span {
 /// });
 /// assert_eq!(strip_for_hash(&tree), expected);
 /// ```
+/// The example shows the use of `strip_for_hash`.
 #[must_use]
 pub fn strip_for_hash(document: &serde_json::Value) -> serde_json::Value {
     match document {
@@ -847,6 +864,7 @@ const META_MEMBER: &str = "meta";
 /// Member excluded from every object of the hash form.
 const SPAN_MEMBER: &str = "span";
 
+/// Returns a copy of the value without the spans.
 fn strip_spans(value: &serde_json::Value) -> serde_json::Value {
     match value {
         serde_json::Value::Object(members) => serde_json::Value::Object(
@@ -895,6 +913,7 @@ mod tagged {
         Stage(Stage),
     }
 
+    /// Serializes the pipeline of the syntax tree.
     pub(super) fn serialize_pipeline<S: Serializer>(
         pipeline: &Pipeline,
         serializer: S,
@@ -909,6 +928,7 @@ mod tagged {
         Ok(pipeline)
     }
 
+    /// Serializes the stages of the syntax tree.
     pub(super) fn serialize_stages<S: Serializer>(
         stages: &[Stage],
         serializer: S,

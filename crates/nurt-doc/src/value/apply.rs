@@ -6,7 +6,7 @@
 // Responsibility:   Concrete step of a path in a value.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::error::Result;
@@ -50,6 +50,7 @@ enum Step {
 /// assert_eq!(root, Value::from_plain_json(expected));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `apply_set`.
 pub fn apply_set(
     root: &mut Value,
     key: &KeyPath,
@@ -91,6 +92,7 @@ pub fn apply_set(
 /// assert_eq!(root, Value::from_plain_json(serde_json::json!({"a": [2]})));
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `apply_remove`.
 pub fn apply_remove(
     root: &mut Value,
     key: &KeyPath,
@@ -132,6 +134,7 @@ pub fn apply_remove(
     }
 }
 
+/// Converts the key to the steps of the path.
 fn steps(key: &KeyPath, semantics: &dyn FormatSemantics) -> Result<Vec<Step>> {
     let mut steps = Vec::new();
     let mut names: Vec<&str> = Vec::new();
@@ -166,6 +169,7 @@ fn steps(key: &KeyPath, semantics: &dyn FormatSemantics) -> Result<Vec<Step>> {
     Ok(steps)
 }
 
+/// Returns the document of the root that the key selects.
 fn document<'v>(root: &'v mut Value, key: &KeyPath) -> Result<&'v mut Value> {
     match key.document() {
         None => Ok(root),
@@ -229,6 +233,7 @@ fn child<'v>(
     }
 }
 
+/// Returns the existing value at the step.
 fn existing<'v>(current: &'v mut Value, step: &Step, key: &KeyPath) -> Result<&'v mut Value> {
     let found = match (current, step) {
         (Value::Map(fields), Step::Name(name)) => fields.get_mut(name),
@@ -244,6 +249,7 @@ fn existing<'v>(current: &'v mut Value, step: &Step, key: &KeyPath) -> Result<&'
     found.ok_or_else(|| key_not_found(key, &[]))
 }
 
+/// Puts the value at the last step.
 fn put(current: &mut Value, last: &Step, value: Value, key: &KeyPath) -> Result<()> {
     if current.is_null() {
         *current = match last {
@@ -286,6 +292,7 @@ fn position(len: usize, index: i64, allow_end: bool) -> Option<usize> {
     (at < len || (allow_end && at == len)).then_some(at)
 }
 
+/// Builds the error of a key that conflicts with the found value.
 fn conflict(key: &KeyPath, found: &Value) -> nurt_contracts::error::Error {
     let kind = super::value_type(found);
     key_conflict(

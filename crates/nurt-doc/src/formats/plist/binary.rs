@@ -6,7 +6,7 @@
 // Responsibility:   Binary property lists (`bplist00`).
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binary property lists (`bplist00`).
@@ -90,6 +90,7 @@ pub(crate) fn tree(bytes: &[u8], root: &plist::Value) -> Result<DocTree, Error> 
     Ok(builder.finish())
 }
 
+/// Adds the value to the tree.
 fn add(
     builder: &mut TreeBuilder<'_>,
     parent: Option<NodeId>,
@@ -235,6 +236,7 @@ pub(crate) fn remove(root: &mut plist::Value, segments: &[KeySegment]) -> Result
     }
 }
 
+/// Builds the error of a key that was not found.
 fn missing() -> Error {
     Error::new(
         ErrorCode::KeyNotFound,
@@ -247,6 +249,7 @@ mod tests {
     use super::*;
     use plist::{Dictionary, Uid};
 
+    /// Creates the sample value for the tests.
     fn sample() -> plist::Value {
         let mut inner = Dictionary::new();
         inner.insert("uid".into(), plist::Value::Uid(Uid::new(7)));
@@ -260,6 +263,7 @@ mod tests {
         plist::Value::Dictionary(root)
     }
 
+    /// Parses the key path into segments for the tests.
     fn path(text: &str) -> Vec<KeySegment> {
         nurt_contracts::keypath::KeyPath::parse(text)
             .unwrap()
@@ -267,6 +271,7 @@ mod tests {
             .to_vec()
     }
 
+    /// Covers the case: writing is deterministic and round trips.
     #[test]
     fn writing_is_deterministic_and_round_trips() {
         let value = sample();
@@ -276,6 +281,7 @@ mod tests {
         assert_eq!(read(&first).unwrap(), value);
     }
 
+    /// Covers the case: changes keep real and uid types.
     #[test]
     fn changes_keep_real_and_uid_types() {
         let mut value = sample();
@@ -299,6 +305,7 @@ mod tests {
         assert!(append(&mut value, &path("missing"), &Value::Int(1)).is_err());
     }
 
+    /// Covers the case: tree names members and tags uids.
     #[test]
     fn tree_names_members_and_tags_uids() {
         let bytes = write(&sample()).unwrap();
@@ -314,6 +321,7 @@ mod tests {
         assert_eq!(tree[found[0].node].tag.as_deref(), Some(UID_TAG));
     }
 
+    /// Covers the case: rejects other versions and damaged files.
     #[test]
     fn rejects_other_versions_and_damaged_files() {
         let error = read(b"bplist15\0\0").unwrap_err();

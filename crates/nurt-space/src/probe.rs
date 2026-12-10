@@ -6,7 +6,7 @@
 // Responsibility:   Time-limited probing of the volumes recorded in the registry.
 // Dependencies:     nurt_contracts, nurt_trash
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time-limited probing of the volumes recorded in the registry.
@@ -124,7 +124,7 @@ pub fn note(skipped: &[SkippedVolume]) -> Option<String> {
 /// Result of probing the recorded volumes.
 #[derive(Debug, Clone, Default)]
 pub struct VolumeScan {
-    /// Volumes that are mounted where recorded, with their journal
+    /// Volumes that are mounted where recorded, with their log
     /// directories.
     pub mounted: Vec<(VolumeInfo, AbsPath)>,
     /// Volumes left out for the current session.
@@ -156,6 +156,7 @@ pub struct VolumeProbe {
     state: Mutex<ProbeState>,
 }
 
+/// Locks the mutex and recovers it after a poisoned lock.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -259,6 +260,7 @@ impl VolumeProbe {
         self.settle(records, slots, &previous, now)
     }
 
+    /// Turns the answers of the volume probes into a scan: volumes that did not answer are skipped and remembered as silent, answered volumes whose mount and subvolume still match are mounted, and failed probes are skipped with their message.
     fn settle(
         &self,
         records: Vec<VolumeRecord>,
@@ -281,7 +283,7 @@ impl VolumeProbe {
                 }
                 Slot::Done(Ok(volume)) => {
                     if volume.mount == record.mount && volume.id.subvolume == record.id.subvolume {
-                        scan.mounted.push((volume, record.journal));
+                        scan.mounted.push((volume, record.log));
                     }
                 }
                 Slot::Done(Err(error)) => scan.skipped.push(SkippedVolume {
@@ -303,6 +305,7 @@ impl VolumeProbe {
         scan
     }
 
+    /// Creates the record of a volume that gave no answer.
     fn no_answer(&self, mount: AbsPath) -> SkippedVolume {
         SkippedVolume {
             mount,
@@ -350,6 +353,7 @@ impl VolumeProbe {
 }
 
 impl VolumeAvailability for VolumeProbe {
+    /// Reports whether the path is unavailable.
     fn unavailable(&self, path: &AbsPath) -> bool {
         self.check_target(path).is_err()
     }
@@ -363,6 +367,7 @@ mod tests {
 
     use super::{SkipReason, SkippedVolume, note};
 
+    /// Creates a skipped volume for the mount point for the tests.
     fn skipped(mount: &str) -> SkippedVolume {
         SkippedVolume {
             mount: AbsPath::for_test(mount),
@@ -372,11 +377,13 @@ mod tests {
         }
     }
 
+    /// Covers the case: note is absent without skipped volumes.
     #[test]
     fn note_is_absent_without_skipped_volumes() {
         assert!(note(&[]).is_none());
     }
 
+    /// Covers the case: note names the first volume and counts the rest.
     #[test]
     fn note_names_the_first_volume_and_counts_the_rest() {
         let one = note(&[skipped("/mnt/a")]).unwrap();
@@ -386,6 +393,7 @@ mod tests {
         assert!(many.contains("and 2 more"));
     }
 
+    /// Covers the case: error of a silent volume is a timeout that tells what to do.
     #[test]
     fn error_of_a_silent_volume_is_a_timeout_that_tells_what_to_do() {
         let error = skipped("/mnt/a").error();

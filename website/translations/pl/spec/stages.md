@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Interfejs etapu {#stage-interface}
@@ -143,7 +143,7 @@ uruchamiane.
 ## 7. Etapy po skutku {#7-stages-after-the-effect}
 
 Etapy dozwolone po skutku (`assert`, `filter`, `select`, `first`, `last`, `skip`,
-`count`, `sort`, `group`, `lines`, `parse`, `split`) są etapami odczytu wykonywanymi
+`count`, `sort`, `group`, `lines`, `parse`, `split`, `join`) są etapami odczytu wykonywanymi
 w kroku 5a na rekordach skutku. Nigdy nie zmieniają świata. Nieudany `assert` w
 kroku 5a zgłasza `E_ASSERT` z krokiem `5a` obok pełnego raportu skutku; skutek nie
 jest wycofywany. Wycofuje tylko `verify` (krok 6). `lines` przyjmuje rekord `exec`
@@ -246,7 +246,7 @@ typ w składniku `t`:
 | `job.started` | `id`, `label`, `command`, `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream` (`stdout`, `stderr`), `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 
 Zdarzenie `progress` poleceń weryfikacji zgłasza, co zrobiła długa kontrola, aby wywołujący nie musiał ani odpytywać, ani czytać wyjścia:

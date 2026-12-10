@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/nurt-git-transport/clippy.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:           0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 cognitive-complexity-threshold = 15
@@ -20,16 +20,16 @@ allow-indexing-slicing-in-tests = true
 # Clippy reads this file instead of the workspace file, so the workspace
 # settings are repeated. The repository operations run no program: every
 # library entry point that starts one, or that writes repository files
-# outside the journal, is rejected.
+# outside the log, is rejected.
 disallowed-methods = [
-  { path = "nurt_contracts::fs::TxScope::new_for_journal", reason = "Only the journal implementation creates transaction scopes." },
+  { path = "nurt_contracts::fs::interfaces::TxScope::new_for_log", reason = "Only the log implementation creates transaction scopes." },
   { path = "std::process::Command::new", reason = "Programs run only through the program service of the execution context." },
   { path = "gix::command::prepare", reason = "Programs run only through the program service of the execution context.", allow-invalid = true },
   { path = "gix::Commit::signed", reason = "Signatures are verified by the signing module; the library starts gpg or ssh-keygen.", allow-invalid = true },
   { path = "gix::Commit::verify_signature", reason = "Signatures are verified by the signing module; the library starts gpg or ssh-keygen.", allow-invalid = true },
-  { path = "gix::Repository::commit", reason = "Commits are written through the journal; the library updates references directly.", allow-invalid = true },
-  { path = "gix::Repository::commit_as", reason = "Commits are written through the journal; the library updates references directly.", allow-invalid = true },
-  { path = "gix::index::File::write", reason = "The index is written by repo::index::write_index through the journal.", allow-invalid = true },
+  { path = "gix::Repository::commit", reason = "Commits are written through the log; the library updates references directly.", allow-invalid = true },
+  { path = "gix::Repository::commit_as", reason = "Commits are written through the log; the library updates references directly.", allow-invalid = true },
+  { path = "gix::index::File::write", reason = "The index is written by repo::index::write_index through the log.", allow-invalid = true },
   { path = "gix::Remote::connect", reason = "Transports are opened by nurt_git_transport::connect; the library starts git-upload-pack or ssh.", allow-invalid = true },
   { path = "gix::remote::Connection::configured_credentials", reason = "Credentials come from the credential sources; the library starts credential helpers.", allow-invalid = true },
   { path = "gix::clone::PrepareFetch::fetch_only", reason = "Clones are assembled with nurt_git_transport::connect; the library connects by itself.", allow-invalid = true },

@@ -6,7 +6,7 @@
 // Responsibility:   Textual notation of sizes, durations and counts in rendered reports.
 // Dependencies:     nurt_contracts, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Textual notation of sizes, durations and counts in rendered reports.
@@ -49,6 +49,7 @@ pub(crate) fn plural(count: u64, singular: &str, many: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: writes sizes and durations in the short notation.
     #[test]
     fn writes_sizes_and_durations_in_the_short_notation() {
         assert_eq!(format_size(12), "12b");
@@ -57,6 +58,7 @@ mod tests {
         assert_eq!(format_duration(250), "250ms");
     }
 
+    /// Covers the case: groups counts by three digits.
     #[test]
     fn groups_counts_by_three_digits() {
         assert_eq!(format_count(7), "7");
@@ -65,6 +67,7 @@ mod tests {
         assert_eq!(format_count(1_234_567), "1 234 567");
     }
 
+    /// Covers the case: chooses the plural form.
     #[test]
     fn chooses_the_plural_form() {
         assert_eq!(plural(1, "file", "files"), "1 file");

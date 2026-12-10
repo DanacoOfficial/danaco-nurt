@@ -6,7 +6,7 @@
 // Responsibility:   The commands of npm: install, ci, uninstall, update, run, exec, init, view, config, pack, version, ls, prune, audit, outdated.
 // Dependencies:     serde_json, flate2, tar, crate::*
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands of npm.
@@ -41,11 +41,13 @@ pub struct Run {
     pub config: Config,
 }
 
+/// Prints the error and returns the failure exit code.
 fn fail(message: &str) -> i32 {
     eprintln!("npm error {message}");
     1
 }
 
+/// Prints the warning.
 fn warn(message: &str) {
     eprintln!("npm warn {message}");
 }
@@ -67,6 +69,7 @@ impl Run {
         }
     }
 
+    /// Returns the root directory of the global packages under the prefix.
     fn global_root(&self) -> PathBuf {
         let prefix = self.config.prefix();
         if cfg!(windows) {
@@ -76,6 +79,7 @@ impl Run {
         }
     }
 
+    /// Returns the directory of the global executables under the prefix.
     fn global_bin(&self) -> PathBuf {
         let prefix = self.config.prefix();
         if cfg!(windows) {
@@ -85,16 +89,19 @@ impl Run {
         }
     }
 
+    /// Reports whether the option `ignore-scripts` is set.
     fn ignore_scripts(&self) -> bool {
         self.config.flag("ignore-scripts")
     }
 
+    /// Reports whether optional dependencies are omitted by the option `omit`.
     fn omit_optional(&self) -> bool {
         self.config
             .get("omit")
             .is_some_and(|value| value.split([',', ' ']).any(|part| part == "optional"))
     }
 
+    /// Builds the context of scripts from the configuration and the command.
     fn context(&self) -> ScriptContext {
         ScriptContext::new(&self.config, &self.line.command)
     }
@@ -202,6 +209,7 @@ impl Run {
         Ok(())
     }
 
+    /// Runs the lifecycle scripts of the root package for the events, unless scripts are ignored.
     fn root_lifecycle(&self, events: &[&str]) -> Result<(), String> {
         if self.ignore_scripts() {
             return Ok(());
@@ -248,6 +256,7 @@ impl Run {
         finish(self.add_specs(&self.project.clone(), &self.line.args))
     }
 
+    /// Adds the specifications of packages to the project.
     fn add_specs(&self, project: &Path, specs: &[String]) -> Result<(), String> {
         if !project.join("package.json").is_file() {
             std::fs::create_dir_all(project).map_err(|error| error.to_string())?;
@@ -352,6 +361,7 @@ impl Run {
         }
     }
 
+    /// Installs the packages globally and returns the exit code.
     fn install_global(&self) -> i32 {
         let root = self.global_root();
         let before = global_bins(&root);
@@ -584,6 +594,7 @@ impl Run {
         Ok(vec![folder.join("node_modules").join(".bin")])
     }
 
+    /// Picks the name of the executable to run for the command.
     fn pick_bin(&self, extra: &[PathBuf], command: &str, wanted: &[String]) -> String {
         if extra.iter().any(|folder| bin_exists(folder, command)) {
             return command.to_owned();
@@ -1163,10 +1174,12 @@ impl Run {
     }
 }
 
+/// Returns the plural suffix for the count.
 fn plural(count: usize) -> &'static str {
     if count == 1 { "" } else { "s" }
 }
 
+/// Converts the result to the exit code and prints the error.
 fn finish(result: Result<(), String>) -> i32 {
     match result {
         Ok(()) => 0,
@@ -1174,10 +1187,12 @@ fn finish(result: Result<(), String>) -> i32 {
     }
 }
 
+/// Reports whether the folder has the executable of the command.
 fn bin_exists(folder: &Path, command: &str) -> bool {
     folder.join(command).exists() || folder.join(format!("{command}.cmd")).exists()
 }
 
+/// Runs the command in the shell with the environment of the scripts.
 fn run_command_in_shell(
     context: &ScriptContext,
     project: &Path,
@@ -1207,6 +1222,7 @@ fn run_command_in_shell(
     }
 }
 
+/// Returns the executables that the global packages declare.
 fn global_bins(root: &Path) -> Vec<(String, PathBuf, String)> {
     let Ok(manifest) = Manifest::read(root) else {
         return Vec::new();
@@ -1223,6 +1239,7 @@ fn global_bins(root: &Path) -> Vec<(String, PathBuf, String)> {
     out
 }
 
+/// Updates the links of the global executables after the installation.
 fn sync_global_bins(root: &Path, bin_dir: &Path, before: &[(String, PathBuf, String)]) {
     let after = global_bins(root);
     for (command, _, _) in before {
@@ -1240,6 +1257,7 @@ fn sync_global_bins(root: &Path, bin_dir: &Path, before: &[(String, PathBuf, Str
     }
 }
 
+/// Prints the summary from the data.
 fn print_summary(data: &Value) {
     let text = |key: &str| data.get(key).and_then(Value::as_str).unwrap_or("");
     println!(
@@ -1294,6 +1312,7 @@ fn print_summary(data: &Value) {
     clippy::too_many_arguments,
     reason = "the call passes every part of the request as its own argument"
 )]
+/// Prints a node of the tree of dependencies with its children.
 fn list_node(
     tree: &Tree,
     parent: &str,
@@ -1511,6 +1530,7 @@ pub fn pack_files(project: &Path, root: &Manifest) -> Result<Vec<String>, String
     Ok(out)
 }
 
+/// Collects the files below the folder as paths relative to the base.
 fn collect_files(base: &Path, folder: &Path, out: &mut Vec<String>) -> std::io::Result<()> {
     for entry in std::fs::read_dir(folder)? {
         let entry = entry?;
@@ -1599,6 +1619,7 @@ pub fn build_tarball(project: &Path, files: &[String]) -> Result<Vec<u8>, String
 mod tests {
     use super::*;
 
+    /// Covers the case: versions are bumped like npm.
     #[test]
     fn versions_are_bumped_like_npm() {
         let version = |text: &str| Version::parse(text).unwrap();
@@ -1625,6 +1646,7 @@ mod tests {
         assert!(bump(&version("1.0.0"), "banana", None).is_none());
     }
 
+    /// Covers the case: globs match paths.
     #[test]
     fn globs_match_paths() {
         assert!(glob_match("*.js", "index.js"));
@@ -1634,6 +1656,7 @@ mod tests {
         assert!(glob_match("file?.txt", "file1.txt"));
     }
 
+    /// Covers the case: pack takes the listed files and the fixed ones.
     #[test]
     fn pack_takes_the_listed_files_and_the_fixed_ones() {
         let directory = tempfile::tempdir().unwrap();

@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of byte pipes between programs and of redirections.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of byte pipes between programs and of redirections.
@@ -59,10 +59,12 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     Some(code)
 }
 
+/// Parses the numeric argument from the first position.
 fn number(args: &[String]) -> Option<u64> {
     args.first().and_then(|text| text.parse::<u64>().ok())
 }
 
+/// Writes the requested number of bytes to the standard output.
 fn emit_bytes(count: u64) -> ExitCode {
     let mut line = vec![b'a'; LINE];
     line.push(b'\n');
@@ -82,6 +84,7 @@ fn emit_bytes(count: u64) -> ExitCode {
     }
 }
 
+/// Reads the requested number of bytes from the standard input.
 fn take_bytes(count: u64) -> ExitCode {
     let mut stdin = std::io::stdin().lock();
     let mut buffer = vec![0u8; CHUNK];
@@ -96,6 +99,7 @@ fn take_bytes(count: u64) -> ExitCode {
     ExitCode::SUCCESS
 }
 
+/// Counts the bytes of the standard input with a delay for each chunk.
 fn slow_count(millis: u64) -> ExitCode {
     let mut stdin = std::io::stdin().lock();
     let mut buffer = vec![0u8; CHUNK];
@@ -117,6 +121,7 @@ fn slow_count(millis: u64) -> ExitCode {
     }
 }
 
+/// Writes the text to both the standard output and the standard error.
 fn echo_both(args: &[String]) -> ExitCode {
     let Some(text) = args.first() else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -133,6 +138,7 @@ fn echo_both(args: &[String]) -> ExitCode {
     }
 }
 
+/// Prints the content of the file.
 fn print_file(args: &[String]) -> ExitCode {
     let Some(path) = args.first() else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -147,6 +153,7 @@ fn print_file(args: &[String]) -> ExitCode {
     }
 }
 
+/// Echoes the lines of the standard input with a prefix.
 fn echo_lines(args: &[String]) -> ExitCode {
     let prefix = args.first().map_or("got:", String::as_str);
     let stdin = std::io::stdin().lock();
@@ -175,6 +182,7 @@ fn descriptor_path(args: &[String]) -> Option<String> {
     Some(format!("/dev/fd/{number}"))
 }
 
+/// Writes the text to the file through an inherited descriptor.
 fn fd_write(args: &[String]) -> ExitCode {
     let (Some(path), Some(text)) = (descriptor_path(args), args.get(1)) else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -186,6 +194,7 @@ fn fd_write(args: &[String]) -> ExitCode {
     }
 }
 
+/// Reads the file through an inherited descriptor.
 fn fd_read(args: &[String]) -> ExitCode {
     let Some(path) = descriptor_path(args) else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -200,6 +209,7 @@ fn fd_read(args: &[String]) -> ExitCode {
     }
 }
 
+/// Opens the file and keeps the descriptor.
 fn fd_open(args: &[String]) -> ExitCode {
     let Some(path) = descriptor_path(args) else {
         return ExitCode::from(BAD_ARGUMENTS);
@@ -211,6 +221,7 @@ fn fd_open(args: &[String]) -> ExitCode {
     }
 }
 
+/// Emits the text and then fails with the requested code.
 fn fail_after_emit(args: &[String]) -> ExitCode {
     let (Some(text), Some(code)) = (
         args.first(),

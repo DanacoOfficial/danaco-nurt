@@ -6,7 +6,7 @@
 // Responsibility:   Execution of lists, pipelines and commands.
 // Dependencies:     expand, jobs, shell, sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of lists, pipelines and commands.
@@ -54,6 +54,7 @@ impl Shell {
         Ok(status)
     }
 
+    /// Runs the list item in the background.
     fn run_background(&mut self, item: &ListItem) -> Flow<i32> {
         let text = describe_and_or(&item.and_or);
         match sys::fork() {
@@ -166,6 +167,7 @@ impl Shell {
         Ok(())
     }
 
+    /// Reports the time of the pipeline.
     fn report_time(&mut self, start: Instant, posix: bool) {
         let elapsed = start.elapsed().as_secs_f64();
         let (user, system) = sys::children_times();
@@ -203,6 +205,7 @@ impl Shell {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Runs the pipeline of several commands.
     fn run_multi_pipeline(&mut self, pipeline: &Pipeline) -> Flow<i32> {
         let count = pipeline.commands.len();
         let lastpipe = self.state.options.shopt("lastpipe") && !self.state.options.monitor;
@@ -310,6 +313,7 @@ impl Shell {
         }
     }
 
+    /// Waits for the children of the pipeline to finish.
     fn finish_pipeline_children(&mut self, pids: &[i32], read_end: Option<RawFd>) {
         if let Some(fd) = read_end {
             sys::close(fd);
@@ -319,6 +323,7 @@ impl Shell {
         }
     }
 
+    /// Runs the last command of the pipeline in the current process.
     fn run_last_in_process(&mut self, command: &Command, read_end: Option<RawFd>) -> Flow<i32> {
         let saved = sys::dup_cloexec(0, 200).ok();
         if let Some(fd) = read_end {
@@ -498,6 +503,7 @@ fn describe_pipeline(pipeline: &Pipeline) -> String {
     crate::format::pipeline_text(pipeline)
 }
 
+/// Describes the and-or list as text.
 fn describe_and_or(list: &AndOr) -> String {
     let mut text = describe_pipeline(&list.first);
     for (operator, pipeline) in &list.rest {
@@ -514,12 +520,14 @@ fn describe_and_or(list: &AndOr) -> String {
 mod tests {
     use super::{clock, format_time};
 
+    /// Covers the case: formats clock values.
     #[test]
     fn formats_clock_values() {
         assert_eq!(clock(1.5), "0m1.500s");
         assert_eq!(clock(125.25), "2m5.250s");
     }
 
+    /// Covers the case: expands time format escapes.
     #[test]
     fn expands_time_format_escapes() {
         assert_eq!(

@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (template).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -164,14 +164,27 @@ fn rejects_group_reference_for_pattern_without_groups() {
 }
 
 #[test]
+fn keeps_dollar_literal_for_pattern_without_groups() {
+    let template = Template::parse(
+        "${CARGO_TARGET_DIR:-x} $HOME ${} $$ $0 $",
+        &Groups::default(),
+    )
+    .unwrap();
+    let regex = regex::Regex::new("a").unwrap();
+    let mut out = String::new();
+    template.expand_into(&regex.captures("a").unwrap(), &mut out);
+    assert_eq!(out, "${CARGO_TARGET_DIR:-x} $HOME ${} $ a $");
+}
+
+#[test]
 fn describes_every_error_kind() {
     let messages = [
-        Template::parse("$", &Groups::default()).unwrap_err(),
-        Template::parse("${", &Groups::default()).unwrap_err(),
-        Template::parse("${}", &Groups::default()).unwrap_err(),
+        Template::parse("$", &groups("(a)")).unwrap_err(),
+        Template::parse("${", &groups("(a)")).unwrap_err(),
+        Template::parse("${}", &groups("(a)")).unwrap_err(),
         Template::parse("$2", &groups("(a)")).unwrap_err(),
         Template::parse("$3", &groups("(a)(b)")).unwrap_err(),
-        Template::parse("${x}", &Groups::default()).unwrap_err(),
+        Template::parse("${x}", &groups("(a)")).unwrap_err(),
         Template::parse("${x}", &groups("(?<y>a)")).unwrap_err(),
     ]
     .map(|error| error.to_string());

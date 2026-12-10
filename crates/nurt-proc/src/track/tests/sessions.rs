@@ -6,11 +6,11 @@
 // Responsibility:   Changes of other sessions in a watched directory are left out and counted.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Two sessions write in one watched directory: the list of the run holds
-//! only the changes that the journal does not record as operations of the
+//! only the changes that the log does not record as operations of the
 //! other session, and the other changes are counted.
 
 #![allow(
@@ -26,8 +26,8 @@ use std::sync::{Arc, Mutex};
 use nurt_contracts::config::Config;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{
-    BeginRequest, HistoryQuery, ItemDetail, JournalState, JournalStore, LimitsOutcome,
+use nurt_contracts::log::{
+    BeginRequest, HistoryQuery, ItemDetail, LogState, LogStore, LimitsOutcome,
     LimitsRequest, MutationTx, OpId, OperationDetails, OperationRecord, PinOutcome, PinRequest,
     PreserveMode, PurgeOutcome, PurgePlan, PurgeRequest, RecoveryReport, RedoRequest,
     RollbackReason, StatusRequest, SweepReport, TargetAction, TargetPath, UndoOutcome, UndoRequest,
@@ -38,18 +38,18 @@ use super::support::{Harness, RecordingTx};
 use crate::iface::TrackMode;
 use crate::track::sessions::is_shared_directory;
 
-/// Journal store that holds the operations given to it and answers the
+/// Log store that holds the operations given to it and answers the
 /// queries `history` and `details`; the other methods are not used by the
 /// change tracker.
 #[derive(Default)]
-struct FakeJournal {
+struct FakeLog {
     entries: Mutex<Vec<Entry>>,
 }
 
 /// Number, session and changed paths of one operation.
 type Entry = (u64, Option<String>, Vec<PathBuf>);
 
-impl FakeJournal {
+impl FakeLog {
     fn record(&self, id: u64, session: &str, paths: &[PathBuf]) {
         self.entries
             .lock()
@@ -65,7 +65,7 @@ fn unused(method: &str) -> Error {
     )
 }
 
-impl JournalStore for FakeJournal {
+impl LogStore for FakeLog {
     fn recover(&self) -> Result<RecoveryReport> {
         Err(unused("recover"))
     }
@@ -147,7 +147,7 @@ impl JournalStore for FakeJournal {
         Err(unused("purge_plan"))
     }
 
-    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<JournalState>> {
+    fn status_for(&self, _request: &StatusRequest) -> Result<Vec<LogState>> {
         Err(unused("status"))
     }
 
@@ -164,25 +164,25 @@ impl JournalStore for FakeJournal {
     }
 }
 
-fn harness(journal: &Arc<FakeJournal>) -> Harness {
-    let store: Arc<dyn JournalStore> = journal.clone();
-    Harness::with_journal(Config::default(), Some(store), Some("session-a"))
+fn harness(log: &Arc<FakeLog>) -> Harness {
+    let store: Arc<dyn LogStore> = log.clone();
+    Harness::with_log(Config::default(), Some(store), Some("session-a"))
 }
 
 #[test]
 fn changes_recorded_as_operations_of_other_sessions_are_left_out_and_counted() {
-    let journal = Arc::new(FakeJournal::default());
-    let harness = harness(&journal);
-    journal.record(5, "session-b", &[harness.path("older.txt")]);
+    let log = Arc::new(FakeLog::default());
+    let harness = harness(&log);
+    log.record(5, "session-b", &[harness.path("older.txt")]);
     let mut tx = RecordingTx::new();
     let spec = harness.spec(TrackMode::Scan);
     let outcome = harness.run(&spec, &mut tx, |harness| {
         harness.write("mine.txt", "program");
         harness.write("theirs.txt", "other session");
         harness.write("dir/inside.txt", "other session");
-        journal.record(6, "session-b", &[harness.path("theirs.txt")]);
-        journal.record(7, "session-b", &[harness.path("dir")]);
-        journal.record(8, "session-a", &[harness.path("mine.txt")]);
+        log.record(6, "session-b", &[harness.path("theirs.txt")]);
+        log.record(7, "session-b", &[harness.path("dir")]);
+        log.record(8, "session-a", &[harness.path("mine.txt")]);
     });
     let listed: Vec<String> = harness
         .actions(&outcome)
@@ -203,15 +203,15 @@ fn changes_recorded_as_operations_of_other_sessions_are_left_out_and_counted() {
 
 #[test]
 fn a_run_without_operations_of_other_sessions_lists_every_change() {
-    let journal = Arc::new(FakeJournal::default());
-    let harness = harness(&journal);
-    journal.record(5, "session-b", &[harness.path("older.txt")]);
+    let log = Arc::new(FakeLog::default());
+    let harness = harness(&log);
+    log.record(5, "session-b", &[harness.path("older.txt")]);
     let mut tx = RecordingTx::new();
     let spec = harness.spec(TrackMode::Scan);
     let outcome = harness.run(&spec, &mut tx, |harness| {
         harness.write("one.txt", "1");
         harness.write("two.txt", "2");
-        journal.record(6, "session-a", &[harness.path("one.txt")]);
+        log.record(6, "session-a", &[harness.path("one.txt")]);
     });
     assert_eq!(outcome.changes.len(), 2);
     assert_eq!(outcome.other_sessions, 0);
@@ -219,7 +219,7 @@ fn a_run_without_operations_of_other_sessions_lists_every_change() {
 }
 
 #[test]
-fn without_a_journal_every_change_stays_in_the_list() {
+fn without_a_log_every_change_stays_in_the_list() {
     let harness = Harness::new();
     let mut tx = RecordingTx::new();
     let spec = harness.spec(TrackMode::Scan);

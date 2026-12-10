@@ -6,7 +6,7 @@
 // Responsibility:   Pseudoterminals of Linux and macOS and the pump between them and the terminal of the user.
 // Dependencies:     attachment, libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pseudoterminals of Linux and macOS and the pump between them and the
@@ -297,6 +297,7 @@ impl Pty {
 pub(crate) struct PtyReader(File);
 
 impl Read for PtyReader {
+    /// Reads bytes from the terminal into the buffer.
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         match self.0.read(buffer) {
             Err(error) if error.raw_os_error() == Some(libc::EIO) => Ok(0),
@@ -315,6 +316,7 @@ pub(crate) struct PtyInput {
 }
 
 impl Write for PtyInput {
+    /// Writes the buffer to the terminal.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let written = self.file.write(buffer)?;
         if let Some(last) = buffer.get(..written).and_then(<[u8]>::last) {
@@ -323,12 +325,14 @@ impl Write for PtyInput {
         Ok(written)
     }
 
+    /// Flushes the terminal.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Drop for PtyInput {
+    /// Sends the end of input marks when the writer is dropped.
     fn drop(&mut self) {
         let marks = [self.eof; 2];
         let count = if self.line_open { 2 } else { 1 };
@@ -407,6 +411,7 @@ impl RawMode {
 }
 
 impl Drop for RawMode {
+    /// Restores the terminal settings when the guard is dropped.
     fn drop(&mut self) {
         // The terminal may have gone; there is nothing left to restore then.
         set_attributes(self.fd, &self.saved).ok();
@@ -500,6 +505,7 @@ impl Pump {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Copies the data between the terminal and the master side of the pseudoterminal.
     fn pump(&mut self, master: RawFd) {
         let mut screen = ModeTracker::default();
         let mut raw: Option<RawMode> = None;
@@ -737,6 +743,7 @@ fn stop_foreground(master: RawFd, leader: u32) {
     }
 }
 
+/// Writes the pending bytes to the master side of the pseudoterminal.
 fn flush_pending(master: RawFd, pending: &mut Vec<u8>) {
     while !pending.is_empty() {
         // SAFETY: `pending` is valid for reading `pending.len()` bytes.

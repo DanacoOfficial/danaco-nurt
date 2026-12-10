@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `rename` command: rename entries by pattern or to a new name. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # rename
@@ -31,7 +31,9 @@ the directory. The new name is given by `to`, evaluated per input record, or
 derived from the old name: a text `pattern` replaces every occurrence of the
 text with `with`, a regex `pattern` replaces every match with the template
 `with`, in which `$1`, `${name}` and `$$` stand for a numbered group, a named
-group and a dollar sign. `to` and `with` exclude each other.
+group and a dollar sign; any other `$` is an error, except in a pattern without
+groups, where it is a literal `$` (for example `${HOME}`). `to` and `with`
+exclude each other.
 
 The new name is a single name: a name with `/`, `\`, an empty name, `.` and
 `..` are rejected. An entry whose new name equals its old name is counted as
@@ -66,7 +68,9 @@ name is `unchanged` and reports `nothing_matched`; it is no error.
 In the source form, a derived name (`pattern` with `with`) applied to a
 directory in `path` renames the files that the directory holds, found as
 `replace` finds the files of its `in`: `glob`, `file_type`, `hidden` and
-`gitignore` select them, all files of all levels by default. Each file keeps
+`gitignore` select them, all files of all levels by default, except hidden
+entries and the directories of version control such as `.git`: only
+`hidden: true` walks them. Each file keeps
 its directory; the directory itself keeps its name. To rename a directory,
 give it a new name with `to`, or pass its `entry` record to the stage form.
 
@@ -89,7 +93,7 @@ give it a new name with `to`, or pass its `entry` record to the stage form.
 | `on_missing` | `enum(skip\|error)` | `error` | Behaviour when no target matches: fail with E_NO_MATCH, or report nothing_matched. |
 | `glob` | `glob \| list<glob>` | `"**"` | Name patterns of the files in a directory of path. |
 | `file_type` | `list<text>` | `[]` | File types by extension of the files in a directory of path, such as go or ts. |
-| `hidden` | `bool` | `true` | Include hidden files of a directory of path. |
+| `hidden` | `bool` | `false` | Include hidden files and the directories of version control of a directory of path. |
 | `gitignore` | `bool` | `false` | Apply the rules of .gitignore files in a directory of path. |
 
 ## Input and output

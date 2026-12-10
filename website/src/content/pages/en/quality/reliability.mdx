@@ -32,11 +32,11 @@ An operation on many targets is one entry, so a crash leaves all of it done or n
 
 The crate `nurt-crashfs` is a test harness, not part of the shipped program. It simulates power loss on top of any mutating file system implementation. It keeps in memory a live image and a durable image of every volume, chooses with a seed the operations that survive a crash, produces torn writes, and provides six persistence profiles: `posix_worst_case`, `ext4_ordered`, `xfs`, `btrfs`, `ntfs` and `apfs`. It also injects system call errors, generates seeded crash points and kills a child process on a real file system. After recovery an oracle checks that the previous content of every target exists, that the tree equals the state before or after the operation and never a mixture, that no temporary entries remain and that a second recovery changes nothing.
 
-The trash suites in `tests/d2` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/trash-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
+The trash suites in `tests/log` run on this harness. The target `crash` holds crash points, fault injection, capacity, reclaim, undo and scale cases. The target `coverage` checks the table `tables/trash-coverage.toml` against the command catalog and runs an undo and redo round trip for each row. The target `property` runs random sequences of operations, undos, limit changes, clock steps and restarts against a reference model. The target `retention` covers step, age and size limits and the space reserve, and the target `volumes` runs on prepared file-backed volumes and overlay mounts. The long crash corpora run 100,000 crash points each.
 
 <Stats>
   <Stat value="320" label="rows of the coverage table" source="tables/trash-coverage.toml, version 0.1.8" />
-  <Stat value="362" label="coverage cases, one per test function" source="tests/d2/coverage, version 0.1.8" />
+  <Stat value="362" label="coverage cases, one per test function" source="tests/log/coverage, version 0.1.8" />
 </Stats>
 
 Of the 319 rows, 137 are marked `full` and 102 are marked `no_effect`, for commands without an effect on the file system.

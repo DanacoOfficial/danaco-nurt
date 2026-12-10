@@ -12,7 +12,7 @@
 
 #
 # Prepares the file-backed volumes that the ignored volume tests of the
-# repository mount (tests/d2/volumes, tests/d2/retention and the volume tests
+# repository mount (tests/log/volumes, tests/log/retention and the volume tests
 # of crates/nurt-fs) and writes a file of "export" lines naming them.
 #
 # Volumes, one image file each unless stated otherwise:

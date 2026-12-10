@@ -6,12 +6,12 @@
 // Responsibility:   Repair of corrupt entries.
 // Dependencies:     nurt_contracts, nurt_fs, proptest, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repair of corrupt entries.
 //!
-//! [`list`] reports the entries of a volume journal that need manual repair:
+//! [`list`] reports the entries of a volume log that need manual repair:
 //! entries marked corrupt, entries whose state file or manifest cannot be
 //! verified and entries whose item state file fails its checksum. For each
 //! one it reports what can still be read: number, time, kind, targets read
@@ -21,7 +21,7 @@
 //! [`extract`] copies the preserved data of one entry into a new directory.
 //! Writing that directory changes user data, so it goes through a mutation
 //! transaction supplied by the caller, which commits it. Neither function
-//! changes user data in place or removes data of the journal; a repaired
+//! changes user data in place or removes data of the log; a repaired
 //! entry is released with `trash.purge`.
 //!
 //! [`verify_chain`] checks the hash chain of the account index. The chain is
@@ -35,7 +35,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, ExtendedMeta, FileKind, Follow, Fs, FsErrorKind, LinkKind,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     CloneMode, EntryState, Expect, Mutation, MutationTx, OpId, TargetAction, TargetIndex,
     TargetPath, TargetSpec,
 };
@@ -44,7 +44,7 @@ use serde_json::Value;
 
 use crate::integrity::{self, ChainEntry, ManifestStatus, RecordedLink};
 pub use crate::integrity::{ChainFork, ChainReport, LinkStatus};
-use crate::layout::{self, EntryLayout, JournalLayout, StateLayout};
+use crate::layout::{self, EntryLayout, TrashLayout, StateLayout};
 use crate::manifest::{self, Manifest};
 
 /// Name of the description written into the extraction directory.
@@ -153,15 +153,17 @@ pub struct ExtractedItem {
 pub struct Extraction {
     /// Entry.
     pub op: OpId,
-    /// Journal directory of the volume.
-    pub journal: AbsPath,
+    /// Trash directory of the volume; the member keeps the name under which
+    /// earlier releases wrote it in the description.
+    #[serde(rename = "journal")]
+    pub log: AbsPath,
     /// Extraction directory.
     pub destination: AbsPath,
     /// Items in extraction order.
     pub items: Vec<ExtractedItem>,
 }
 
-/// Lists the entries of the volume journal `journal_dir` that need manual
+/// Lists the entries of the volume log `trash_dir` that need manual
 /// repair, in ascending order of number.
 ///
 /// Every entry of `ops/` is checked: its state, its manifest digest and its
@@ -170,14 +172,14 @@ pub struct Extraction {
 ///
 /// # Errors
 ///
-/// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the journal
-/// directory or a file of an entry cannot be read; a missing journal yields
+/// Fails with the file system error (`E_IO`, `E_PERMISSION`) when the log
+/// directory or a file of an entry cannot be read; a missing log yields
 /// an empty list.
-pub fn list(fs: &dyn Fs, journal_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
-    let journal = JournalLayout::new(journal_dir.clone());
+pub fn list(fs: &dyn Fs, trash_dir: &AbsPath) -> Result<Vec<DamagedEntry>> {
+    let log = TrashLayout::new(trash_dir.clone());
     let mut damaged = Vec::new();
-    for op in layout::entries(fs, &journal)? {
-        if let Some(entry) = inspect(fs, &journal.entry(op)?, op)? {
+    for op in layout::entries(fs, &log)? {
+        if let Some(entry) = inspect(fs, &log.entry(op)?, op)? {
             damaged.push(entry);
         }
     }
@@ -215,8 +217,8 @@ pub fn verify_chain(fs: &dyn Fs, state_dir: &AbsPath) -> Result<ChainReport> {
 }
 
 /// Link recorded by the committed manifest of entry `op`.
-fn recorded_link(fs: &dyn Fs, journal_dir: &AbsPath, op: OpId) -> Result<RecordedLink> {
-    let entry = JournalLayout::new(journal_dir.clone()).entry(op)?;
+fn recorded_link(fs: &dyn Fs, trash_dir: &AbsPath, op: OpId) -> Result<RecordedLink> {
+    let entry = TrashLayout::new(trash_dir.clone()).entry(op)?;
     let bytes = match manifest::read_bytes(fs, &entry.manifest()?) {
         Ok(bytes) => bytes,
         Err(error) if error.kind == FsErrorKind::NotFound => return Ok(RecordedLink::Unavailable),
@@ -234,6 +236,7 @@ fn recorded_link(fs: &dyn Fs, journal_dir: &AbsPath, op: OpId) -> Result<Recorde
     })
 }
 
+/// Inspects the entry and returns the damage description when it is damaged.
 fn inspect(fs: &dyn Fs, entry: &EntryLayout, op: OpId) -> Result<Option<DamagedEntry>> {
     let check = integrity::check_entry(fs, entry)?;
     if !check.is_corrupt() && check.items_intact {
@@ -325,6 +328,7 @@ fn targets_of(manifest: &Value) -> Vec<SalvageTarget> {
     found
 }
 
+/// Returns the text at the path of the members in the value.
 fn text_at(value: &Value, members: &[&str]) -> Option<String> {
     let mut current = value;
     for member in members {
@@ -385,7 +389,7 @@ enum Planned {
     Bytes(Vec<u8>),
 }
 
-/// Copies the preserved data of entry `op` of the journal `journal_dir` into
+/// Copies the preserved data of entry `op` of the log `trash_dir` into
 /// the new directory `destination`, through `tx`.
 ///
 /// Data of a target whose path the manifest records is placed under the
@@ -393,9 +397,9 @@ enum Planned {
 /// `home/user/a.txt`); other data is placed under [`RAW_DIR`] with its block
 /// name. A directory tree preserved as a whole is copied entry by entry.
 /// Items that cannot be read are reported and left out; the description
-/// [`DESCRIPTION_FILE`] lists every item. The journal is only read.
+/// [`DESCRIPTION_FILE`] lists every item. The log is only read.
 ///
-/// The caller opens `tx` for the operation `journal.salvage`, and commits or
+/// The caller opens `tx` for the operation `log.salvage`, and commits or
 /// rolls it back after this function returns.
 ///
 /// # Errors
@@ -407,7 +411,7 @@ enum Planned {
 pub fn extract(
     tx: &mut dyn MutationTx,
     fs: &dyn Fs,
-    journal_dir: &AbsPath,
+    trash_dir: &AbsPath,
     op: OpId,
     destination: &AbsPath,
 ) -> Result<Extraction> {
@@ -417,12 +421,12 @@ pub fn extract(
             format!("{destination} exists; choose a directory that does not exist"),
         ));
     }
-    let journal = JournalLayout::new(journal_dir.clone());
-    let entry = journal.entry(op)?;
+    let log = TrashLayout::new(trash_dir.clone());
+    let entry = log.entry(op)?;
     if fs.metadata(entry.dir(), Follow::NoFollow).is_err() {
         return Err(Error::new(
             ErrorCode::NotFound,
-            format!("journal entry {} does not exist in {journal_dir}", op.0),
+            format!("log entry {} does not exist in {trash_dir}", op.0),
         ));
     }
     let manifest = tolerant_manifest(fs, &entry, ManifestStatus::Mismatch)?;
@@ -436,7 +440,7 @@ pub fn extract(
     }
     let mut extraction = Extraction {
         op,
-        journal: journal_dir.clone(),
+        log: trash_dir.clone(),
         destination: destination.clone(),
         items: plan.items,
     };
@@ -485,6 +489,7 @@ struct Plan {
 }
 
 impl Plan {
+    /// Creates the target writer for the destination.
     fn new(destination: AbsPath) -> Self {
         // The description is written last, so the data must not take its name.
         let description = destination.join_name(DESCRIPTION_FILE).ok();
@@ -520,11 +525,58 @@ impl Plan {
         Ok(candidate)
     }
 
+    /// Returns the path relative to the destination as text.
     fn relative(&self, path: &AbsPath) -> String {
         path.as_path()
             .strip_prefix(self.destination.as_path())
             .map(|relative| relative.to_string_lossy().replace('\\', "/"))
             .unwrap_or_default()
+    }
+
+    /// Places the directory `current` and queues its children, sorted by name, below it; a directory that cannot be read is reported as unreadable.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a place cannot be chosen or a name cannot be joined.
+    fn expand_directory(
+        &mut self,
+        fs: &dyn Fs,
+        current: AbsPath,
+        source: String,
+        components: Vec<String>,
+        pending: &mut Vec<(AbsPath, String, Vec<String>)>,
+    ) -> Result<()> {
+        let Ok(listing) = fs.read_dir(&current) else {
+            self.report(source, &components, ItemStatus::Unreadable);
+            return Ok(());
+        };
+        let place = self.place(&components)?;
+        self.directories.insert(place.clone());
+        self.entries.push((place.clone(), Planned::Directory));
+        // Children go below the directory as placed, whose name may
+        // carry a numbered suffix.
+        let mut placed = components.clone();
+        if let (Some(last), Some(name)) = (
+            placed.last_mut(),
+            place.file_name().and_then(|name| name.to_str()),
+        ) {
+            name.clone_into(last);
+        }
+        let mut children: Vec<String> = Vec::new();
+        for child in listing.flatten() {
+            children.push(child.name.to_string_lossy().into_owned());
+        }
+        children.sort();
+        for child in children.into_iter().rev() {
+            let mut nested = placed.clone();
+            nested.push(child.clone());
+            pending.push((
+                current.join_name(&child)?,
+                format!("{source}/{child}"),
+                nested,
+            ));
+        }
+        Ok(())
     }
 
     /// Adds preserved data at `path` (a file, link or directory tree).
@@ -543,36 +595,7 @@ impl Plan {
             };
             match meta.kind {
                 FileKind::Directory => {
-                    let Ok(listing) = fs.read_dir(&current) else {
-                        self.report(source, &components, ItemStatus::Unreadable);
-                        continue;
-                    };
-                    let place = self.place(&components)?;
-                    self.directories.insert(place.clone());
-                    self.entries.push((place.clone(), Planned::Directory));
-                    // Children go below the directory as placed, whose name may
-                    // carry a numbered suffix.
-                    let mut placed = components.clone();
-                    if let (Some(last), Some(name)) = (
-                        placed.last_mut(),
-                        place.file_name().and_then(|name| name.to_str()),
-                    ) {
-                        name.clone_into(last);
-                    }
-                    let mut children: Vec<String> = Vec::new();
-                    for child in listing.flatten() {
-                        children.push(child.name.to_string_lossy().into_owned());
-                    }
-                    children.sort();
-                    for child in children.into_iter().rev() {
-                        let mut nested = placed.clone();
-                        nested.push(child.clone());
-                        pending.push((
-                            current.join_name(&child)?,
-                            format!("{source}/{child}"),
-                            nested,
-                        ));
-                    }
+                    self.expand_directory(fs, current, source, components, &mut pending)?;
                 }
                 FileKind::File if fs.open_read(&current).is_ok() => {
                     let place = self.place(&components)?;
@@ -608,6 +631,7 @@ impl Plan {
         Ok(())
     }
 
+    /// Reports the item with the source, the components and the status.
     fn report(&mut self, source: String, components: &[String], status: ItemStatus) {
         let path = components.join("/");
         self.items.push(ExtractedItem {
@@ -659,7 +683,7 @@ mod tests {
     use std::sync::Arc;
 
     use nurt_contracts::fs::{FsWrite, RenameMode, ScopePurpose};
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, OpHandle, OpKind,
         PreserveMode, Preserved, RollbackReason, RollbackReport,
     };
@@ -673,10 +697,12 @@ mod tests {
     use crate::manifest::{Items, StateRecord};
     use crate::store;
 
+    /// Builds the absolute path for the test from the text.
     fn abs(text: &str) -> AbsPath {
         AbsPath::for_test(text)
     }
 
+    /// Builds the in-memory file system for the tests.
     fn mem() -> Arc<MemFs> {
         Arc::new(
             MemFs::builder()
@@ -693,6 +719,7 @@ mod tests {
     }
 
     impl DirectTx {
+        /// Creates the test transaction on the file system.
         fn new(fs: &Arc<MemFs>) -> Self {
             Self {
                 fs: fs.clone(),
@@ -702,10 +729,12 @@ mod tests {
     }
 
     impl MutationTx for DirectTx {
+        /// Returns the fixed operation identifier of the test transaction.
         fn op(&self) -> Option<OpId> {
             Some(OpId(99))
         }
 
+        /// Preserves the content of the targets.
         fn preserve(&mut self, targets: &[TargetSpec]) -> Result<Vec<Preserved>> {
             let mut preserved = Vec::new();
             for spec in targets {
@@ -729,6 +758,7 @@ mod tests {
             Ok(preserved)
         }
 
+        /// Reports that staging is not supported by the test transaction.
         fn stage(
             &mut self,
             _target: TargetIndex,
@@ -739,6 +769,7 @@ mod tests {
             ))
         }
 
+        /// Applies the mutation to the target.
         fn apply(&mut self, target: TargetIndex, mutation: Mutation) -> Result<Applied> {
             let TargetPath::Fs(path) = &self.declared[target.0 as usize].path else {
                 return Err(Error::new(ErrorCode::Io, "file system targets only"));
@@ -764,6 +795,7 @@ mod tests {
             })
         }
 
+        /// Accepts the external changes and reports no applied changes.
         fn observe_external(&mut self, _changes: &[ExternalChange]) -> Result<Vec<Applied>> {
             Ok(Vec::new())
         }
@@ -772,10 +804,11 @@ mod tests {
 
         fn record_exempt(&mut self, _write: ExemptWrite) {}
 
+        /// Commits the test transaction.
         fn commit(self: Box<Self>) -> Result<OpHandle> {
             Ok(OpHandle {
                 op: Some(OpId(99)),
-                kind: OpKind::command("journal.salvage"),
+                kind: OpKind::command("trash.salvage"),
                 bulk: true,
                 targets: Vec::new(),
                 irreversible: Vec::new(),
@@ -784,6 +817,7 @@ mod tests {
             })
         }
 
+        /// Rolls back the test transaction.
         fn rollback(self: Box<Self>, _reason: RollbackReason) -> Result<RollbackReport> {
             Ok(RollbackReport {
                 op: Some(OpId(99)),
@@ -793,12 +827,14 @@ mod tests {
         }
     }
 
-    const JOURNAL: &str = "/v/nurt.trash";
+    const LOG: &str = "/v/nurt.trash";
 
+    /// Returns the layout of the entry `op` in the test log.
     fn entry(op: u64) -> EntryLayout {
-        JournalLayout::new(abs(JOURNAL)).entry(OpId(op)).unwrap()
+        TrashLayout::new(abs(LOG)).entry(OpId(op)).unwrap()
     }
 
+    /// Returns the path of the blob of the operation and the target index.
     fn blob(op: u64, index: u32) -> AbsPath {
         entry(op)
             .blob(BlobId::new(TargetIndex(index), layout::BlobRole::Previous))
@@ -828,7 +864,7 @@ mod tests {
 
     /// Corrupt entry 1 with a file and a tree, a damaged-items entry 2 and a
     /// healthy entry 3 without manifest checks failing.
-    fn journal(fs: &MemFs) {
+    fn log(fs: &MemFs) {
         let corrupt = entry(1);
         fs.seed_file(
             &corrupt.state().unwrap(),
@@ -862,11 +898,12 @@ mod tests {
         .unwrap();
     }
 
+    /// Checks that the tested code lists damaged entries with readable members.
     #[test]
     fn lists_damaged_entries_with_readable_members() {
         let fs = mem();
-        journal(&fs);
-        let damaged = list(&*fs, &abs(JOURNAL)).unwrap();
+        log(&fs);
+        let damaged = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(damaged.len(), 2);
         let first = &damaged[0];
         assert_eq!(first.op, OpId(1));
@@ -891,14 +928,15 @@ mod tests {
         }));
     }
 
+    /// Checks that extracts preserved data under recorded paths without changing the log.
     #[test]
-    fn extracts_preserved_data_under_recorded_paths_without_changing_the_journal() {
+    fn extracts_preserved_data_under_recorded_paths_without_changing_the_log() {
         let fs = mem();
-        journal(&fs);
-        let before = fs.snapshot(&abs(JOURNAL)).unwrap();
+        log(&fs);
+        let before = fs.snapshot(&abs(LOG)).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap();
-        assert_eq!(fs.snapshot(&abs(JOURNAL)).unwrap(), before);
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap();
+        assert_eq!(fs.snapshot(&abs(LOG)).unwrap(), before);
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/rescue/v/home/user/a.txt"), b"file content");
         assert_eq!(read("/v/rescue/v/home/user/tree/x.txt"), b"x");
@@ -914,6 +952,7 @@ mod tests {
         );
     }
 
+    /// Checks that data recorded under the name of the description keeps both files.
     #[test]
     fn data_recorded_under_the_name_of_the_description_keeps_both_files() {
         let fs = mem();
@@ -938,30 +977,32 @@ mod tests {
             .unwrap();
         fs.seed_file(&blob(5, 0), b"recorded data").unwrap();
         let mut tx = DirectTx::new(&fs);
-        extract(&mut tx, &*fs, &abs(JOURNAL), OpId(5), &abs("/v/rescue")).unwrap();
+        extract(&mut tx, &*fs, &abs(LOG), OpId(5), &abs("/v/rescue")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/rescue/salvage.json.1"), b"recorded data");
         let description: Value = serde_json::from_slice(&read("/v/rescue/salvage.json")).unwrap();
         assert_eq!(description["op"], 5);
     }
 
+    /// Checks that the tested code refuses an existing destination and a missing entry.
     #[test]
     fn refuses_an_existing_destination_and_a_missing_entry() {
         let fs = mem();
-        journal(&fs);
+        log(&fs);
         fs.seed_dir(&abs("/v/rescue")).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let error = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap_err();
+        let error = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap_err();
         assert_eq!(error.code, ErrorCode::Exists);
         assert!(tx.declared.is_empty());
-        let error = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(7), &abs("/v/other")).unwrap_err();
+        let error = extract(&mut tx, &*fs, &abs(LOG), OpId(7), &abs("/v/other")).unwrap_err();
         assert_eq!(error.code, ErrorCode::NotFound);
     }
 
+    /// Checks that extracts what is readable and reports the rest.
     #[test]
     fn extracts_what_is_readable_and_reports_the_rest() {
         let fs = mem();
-        journal(&fs);
+        log(&fs);
         fs.seed_file(&entry(1).manifest().unwrap(), b"").ok();
         let manifest_path = entry(1).manifest().unwrap();
         let scope = store::scope(OpId(1), ScopePurpose::Maintenance);
@@ -971,7 +1012,7 @@ mod tests {
         drop(handle);
         fs.deny_access(&blob(1, 0)).unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(1), &abs("/v/rescue")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(1), &abs("/v/rescue")).unwrap();
         let unreadable: Vec<_> = extraction
             .items
             .iter()
@@ -994,6 +1035,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: duplicate places get numbered names.
     #[test]
     fn duplicate_places_get_numbered_names() {
         let mut plan = Plan::new(abs("/v/rescue"));
@@ -1008,6 +1050,7 @@ mod tests {
         );
     }
 
+    /// Checks that healthy entries are not listed.
     #[test]
     fn healthy_entries_are_not_listed() {
         let fs = mem();
@@ -1027,7 +1070,7 @@ mod tests {
             &serde_json::to_vec(&manifest).unwrap(),
         )
         .unwrap();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
         let scope = store::scope(OpId(4), ScopePurpose::Maintenance);
         fs.rename(
             &scope,
@@ -1036,21 +1079,23 @@ mod tests {
             RenameMode::NoReplace,
         )
         .unwrap();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
+    /// Checks that listing a missing log yields nothing.
     #[test]
-    fn listing_a_missing_journal_yields_nothing() {
+    fn listing_a_missing_log_yields_nothing() {
         let fs = mem();
-        assert!(list(&*fs, &abs(JOURNAL)).unwrap().is_empty());
+        assert!(list(&*fs, &abs(LOG)).unwrap().is_empty());
     }
 
+    /// Checks that an entry with a garbage state and no manifest is listed with both damages.
     #[test]
     fn an_entry_with_a_garbage_state_and_no_manifest_is_listed_with_both_damages() {
         let fs = mem();
         fs.seed_file(&entry(6).state().unwrap(), b"\xff\xfe")
             .unwrap();
-        let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+        let listed = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(listed.len(), 1);
         let found = &listed[0];
         assert_eq!(found.op, OpId(6));
@@ -1064,6 +1109,7 @@ mod tests {
         assert!(found.targets.is_empty() && found.blobs.is_empty());
     }
 
+    /// Checks that manifests that cannot be verified are listed with the reason.
     #[test]
     fn manifests_that_cannot_be_verified_are_listed_with_the_reason() {
         let fs = mem();
@@ -1087,7 +1133,7 @@ mod tests {
             .unwrap();
             fs.seed_file(&layout.manifest().unwrap(), bytes).unwrap();
         }
-        let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+        let listed = list(&*fs, &abs(LOG)).unwrap();
         assert_eq!(listed.len(), cases.len());
         for ((op, _, problem), found) in cases.iter().zip(&listed) {
             assert_eq!(found.op, OpId(*op));
@@ -1101,6 +1147,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: components of recorded paths never leave the extraction directory.
     #[test]
     fn components_of_recorded_paths_never_leave_the_extraction_directory() {
         assert_eq!(relative_components("/a/../b/./c"), ["a", "b", "c"]);
@@ -1115,6 +1162,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: data without a usable recorded path is placed under the raw directory.
     #[test]
     fn data_without_a_usable_recorded_path_is_placed_under_the_raw_directory() {
         let target = |blob: &str, path: Option<&str>| SalvageTarget {
@@ -1140,6 +1188,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: targets are read member by member from a damaged manifest.
     #[test]
     fn targets_are_read_member_by_member_from_a_damaged_manifest() {
         let manifest = serde_json::json!({ "targets": [
@@ -1185,6 +1234,7 @@ mod tests {
         assert!(targets_of(&serde_json::json!(null)).is_empty());
     }
 
+    /// Checks that extraction keeps recorded traversal inside the directory and numbers duplicates.
     #[test]
     fn extraction_keeps_recorded_traversal_inside_the_directory_and_numbers_duplicates() {
         let fs = mem();
@@ -1211,7 +1261,7 @@ mod tests {
         fs.seed_file(&blob(20, 0), "pierwszy".as_bytes()).unwrap();
         fs.seed_file(&blob(20, 1), b"second").unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(20), &abs("/v/out")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(20), &abs("/v/out")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/out/a/same.txt"), "pierwszy".as_bytes());
         assert_eq!(read("/v/out/a/same.txt.1"), b"second");
@@ -1224,6 +1274,7 @@ mod tests {
         assert_eq!(paths, ["a/same.txt", "a/same.txt.1"]);
     }
 
+    /// Checks that a tree placed under a numbered name keeps its children below it.
     #[test]
     fn a_tree_placed_under_a_numbered_name_keeps_its_children_below_it() {
         let fs = mem();
@@ -1251,7 +1302,7 @@ mod tests {
         fs.seed_file(&blob(21, 1).join_name("x.txt").unwrap(), b"leaf")
             .unwrap();
         let mut tx = DirectTx::new(&fs);
-        let extraction = extract(&mut tx, &*fs, &abs(JOURNAL), OpId(21), &abs("/v/out")).unwrap();
+        let extraction = extract(&mut tx, &*fs, &abs(LOG), OpId(21), &abs("/v/out")).unwrap();
         let read = |path: &str| manifest::read_bytes(&*fs, &abs(path)).unwrap();
         assert_eq!(read("/v/out/same"), b"file");
         assert_eq!(read("/v/out/same.1/x.txt"), b"leaf");
@@ -1283,11 +1334,12 @@ mod tests {
         digest
     }
 
+    /// Appends to the account index the row of the entry `op` with the manifest digest `digest`.
     fn append_row(fs: &MemFs, op: u64, digest: nurt_contracts::fs::ContentHash) {
         let row = manifest::IndexRow {
             op: OpId(op),
             time: WallTime(1),
-            kind: nurt_contracts::journal::OpKind::command("write"),
+            kind: nurt_contracts::log::OpKind::command("write"),
             session: None,
             bulk: false,
             counts_as_step: true,
@@ -1297,7 +1349,7 @@ mod tests {
                     uuid: None,
                     subvolume: 0,
                 },
-                dir: abs(JOURNAL),
+                dir: abs(LOG),
                 manifest_sha256: digest,
             }],
         };
@@ -1310,6 +1362,7 @@ mod tests {
         manifest::write_atomic(fs, &scope, &state_dir, &index, &content).unwrap();
     }
 
+    /// Covers the case: verifies the chain of the account index.
     #[test]
     fn verifies_the_chain_of_the_account_index() {
         let fs = mem();
@@ -1327,6 +1380,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports forks and unverifiable links without failing.
     #[test]
     fn reports_forks_and_unverifiable_links_without_failing() {
         let fs = mem();
@@ -1349,6 +1403,7 @@ mod tests {
         assert!(report.is_unbroken());
     }
 
+    /// Covers the case: missing index yields an empty report.
     #[test]
     fn missing_index_yields_an_empty_report() {
         let fs = mem();
@@ -1359,6 +1414,7 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(64))]
 
+        /// Checks that listing never panics on arbitrary entry files.
         #[test]
         fn listing_never_panics_on_arbitrary_entry_files(
             state in proptest::collection::vec(any::<u8>(), 0..32),
@@ -1368,7 +1424,7 @@ mod tests {
             let damaged = entry(5);
             fs.seed_file(&damaged.state().unwrap(), &state).unwrap();
             fs.seed_file(&damaged.manifest().unwrap(), &manifest_bytes).unwrap();
-            let listed = list(&*fs, &abs(JOURNAL)).unwrap();
+            let listed = list(&*fs, &abs(LOG)).unwrap();
             prop_assert_eq!(listed.len(), 1);
         }
     }

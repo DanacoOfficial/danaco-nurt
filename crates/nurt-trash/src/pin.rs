@@ -6,14 +6,14 @@
 // Responsibility:   Pinned entries (`trash.pin`).
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pinned entries (`trash.pin`).
 //!
 //! A pin protects an entry from expiry by steps, age and size until a given
 //! wall time; it never protects it from reclaim when the user needs space.
-//! Pins are kept outside the manifest, in the pin file of the journal
+//! Pins are kept outside the manifest, in the pin file of the trash
 //! directory of every volume that holds a part of the entry, so that pinning
 //! changes neither the manifest hash nor the hash chain. Pinning creates no
 //! entry and consumes no operation number and no step.
@@ -29,20 +29,20 @@ use std::time::Duration;
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{FsErrorKind, ScopePurpose, VolumeId};
-use nurt_contracts::journal::{OpId, PinOutcome, PinRequest};
+use nurt_contracts::log::{OpId, PinOutcome, PinRequest};
 use serde::{Deserialize, Serialize};
 
 use crate::history::EntrySource;
-use crate::layout::JournalLayout;
+use crate::layout::TrashLayout;
 use crate::manifest;
 use crate::retention;
 use crate::retention::ctx::CtxStore;
-use crate::store::{self, JournalCtx};
+use crate::store::{self, LogCtx};
 
 /// Version of the pin file format.
 pub(crate) const PIN_FILE_VERSION: u32 = 1;
 
-/// Pin duration used when the request sets none (`journal.pin_max_age`).
+/// Pin duration used when the request sets none (`nurt-trash.pin_max_age`).
 pub(crate) const DEFAULT_PIN_MAX_AGE: Duration = Duration::from_hours(24);
 
 /// Number of the scope of pin file writes, which belong to no entry.
@@ -139,11 +139,13 @@ impl PinSet {
     }
 }
 
+/// Returns the checksum of the pin records.
 fn checksum(pins: &[PinRecord]) -> Result<u32> {
     let bytes = serde_json::to_vec(pins).map_err(|_| damaged())?;
     Ok(crc32fast::hash(&bytes))
 }
 
+/// Builds the error that reports that the pin file is damaged.
 fn damaged() -> Error {
     Error::new(
         ErrorCode::Io,
@@ -151,7 +153,7 @@ fn damaged() -> Error {
     )
 }
 
-/// Storage of pins and the journal services `trash.pin` relies on.
+/// Storage of pins and the log services `trash.pin` relies on.
 pub(crate) trait PinBackend: EntrySource {
     /// Pins of one volume; an absent pin file yields an empty set.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet>;
@@ -159,7 +161,7 @@ pub(crate) trait PinBackend: EntrySource {
     /// Replaces the pin file of one volume atomically.
     fn write_pins(&self, volume: &VolumeId, pins: &PinSet) -> Result<()>;
 
-    /// Configured default pin duration (`journal.pin_max_age`).
+    /// Configured default pin duration (`nurt-trash.pin_max_age`).
     fn pin_max_age(&self) -> Duration;
 
     /// Expires every entry over a limit, now that a pin no longer protects
@@ -167,41 +169,51 @@ pub(crate) trait PinBackend: EntrySource {
     fn expire_over_limits(&self) -> Result<Vec<OpId>>;
 }
 
-/// Pins of the journal directory of one volume; an absent or damaged pin
+/// Pins of the trash directory of one volume; an absent or damaged pin
 /// file yields the empty set, which the next pin replaces.
 ///
 /// Fails with the file system error when the pin file cannot be read.
-pub(crate) fn read_pin_file(ctx: &JournalCtx, journal: &JournalLayout) -> Result<PinSet> {
-    match manifest::read_bytes(ctx.fs.as_ref(), &journal.pins()?) {
+pub(crate) fn read_pin_file(ctx: &LogCtx, log: &TrashLayout) -> Result<PinSet> {
+    match manifest::read_bytes(ctx.fs.as_ref(), &log.pins()?) {
         Ok(bytes) => Ok(PinSet::parse(&bytes).unwrap_or_default()),
         Err(error) if error.kind == FsErrorKind::NotFound => Ok(PinSet::default()),
         Err(error) => Err(error.into()),
     }
 }
 
-/// Active journal of the volume, when there is one.
-fn volume_journal(ctx: &JournalCtx, volume: &VolumeId) -> Result<Option<JournalLayout>> {
-    for journal in ctx.active_journals() {
-        if &ctx.fs.volume(journal.root())?.id == volume {
-            return Ok(Some(journal));
+/// Active log of the volume, when there is one.
+fn volume_trash(ctx: &LogCtx, volume: &VolumeId) -> Result<Option<TrashLayout>> {
+    for log in ctx.active_logs() {
+        if &ctx.fs.volume(log.root())?.id == volume {
+            return Ok(Some(log));
         }
     }
     Ok(None)
 }
 
-/// Pin files in the journal directories of the journal store. The default
-/// pin duration is `journal.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
+/// Pin files in the trash directories of the log store. The default
+/// pin duration is `nurt-trash.pin_max_age`, or [`DEFAULT_PIN_MAX_AGE`] when the
 /// configuration is invalid; releasing runs an expiry pass.
-impl PinBackend for JournalCtx {
+impl PinBackend for LogCtx {
+    /// Reads the pin file of the trash of `volume`, and returns no pins when the volume has no trash.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of resolving the volume or of reading the pin file.
     fn read_pins(&self, volume: &VolumeId) -> Result<PinSet> {
-        match volume_journal(self, volume)? {
-            Some(journal) => read_pin_file(self, &journal),
+        match volume_trash(self, volume)? {
+            Some(log) => read_pin_file(self, &log),
             None => Ok(PinSet::default()),
         }
     }
 
+    /// Writes `pins` to the pin file of the trash of `volume`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an I/O error when the volume has no trash available, or the error of writing the file.
     fn write_pins(&self, volume: &VolumeId, pins: &PinSet) -> Result<()> {
-        let journal = volume_journal(self, volume)?.ok_or_else(|| {
+        let log = volume_trash(self, volume)?.ok_or_else(|| {
             Error::new(
                 ErrorCode::Io,
                 "the trash of a volume of the entry is not available; mount the volume and pin again",
@@ -211,29 +223,32 @@ impl PinBackend for JournalCtx {
         manifest::write_atomic(
             self.fs.as_ref(),
             &scope,
-            journal.root(),
-            &journal.pins()?,
+            log.root(),
+            &log.pins()?,
             &pins.to_bytes()?,
         )?;
         Ok(())
     }
 
+    /// Default pin duration from `nurt-trash.pin_max_age`, or the built-in
+    /// duration when the configuration cannot be resolved.
     fn pin_max_age(&self) -> Duration {
         retention::expiry::resolve_config(&CtxStore(self)).map_or(DEFAULT_PIN_MAX_AGE, |resolved| {
-            resolved.config.journal.pin_max_age.as_std()
+            resolved.config.nurt_trash.pin_max_age.as_std()
         })
     }
 
+    /// Expires the entries that exceed the limits and returns their identifiers.
     fn expire_over_limits(&self) -> Result<Vec<OpId>> {
         let report = retention::expiry::sweep(self)?;
         Ok(report.expired.into_iter().map(|entry| entry.op).collect())
     }
 }
 
-/// Pins or releases entries of the journal of the account.
+/// Pins or releases entries of the log of the account.
 ///
 /// Fails as [`pin_with`].
-pub(crate) fn pin(ctx: &JournalCtx, request: &PinRequest) -> Result<PinOutcome> {
+pub(crate) fn pin(ctx: &LogCtx, request: &PinRequest) -> Result<PinOutcome> {
     pin_with(ctx, request)
 }
 

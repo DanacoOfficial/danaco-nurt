@@ -6,7 +6,7 @@
 // Responsibility:   Client side of the control channel.
 // Dependencies:     nurt_contracts, nurt_sched, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client side of the control channel.
@@ -38,6 +38,7 @@ pub struct ControlClient {
 }
 
 impl std::fmt::Debug for ControlClient {
+    /// Writes the debug form of the control client.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ControlClient")
             .field("next_id", &self.next_id)
@@ -67,6 +68,7 @@ impl ControlClient {
         Self::connect_with(paths, Some(limit))
     }
 
+    /// Connects to the service with the time limit.
     fn connect_with(paths: &ServicePaths, limit: Option<Duration>) -> io::Result<Self> {
         let (reader, writer) = super::connect(paths, limit)?;
         Ok(Self {
@@ -196,6 +198,7 @@ impl ControlLink {
 }
 
 impl ServiceLink for ControlLink {
+    /// Reports whether the service is running.
     fn running(&self) -> bool {
         matches!(
             status::liveness(
@@ -208,6 +211,7 @@ impl ServiceLink for ControlLink {
         )
     }
 
+    /// Sends the request to the service and returns its answer.
     fn request(&self, request: ModuleRequest) -> nurt_contracts::error::Result<Value> {
         let mut client = ControlClient::connect(&self.paths).map_err(|error| {
             Error::new(
@@ -248,6 +252,7 @@ pub fn response_error(error: &Value) -> Error {
 mod tests {
     use super::*;
 
+    /// Covers the case: response errors keep language codes.
     #[test]
     fn response_errors_keep_language_codes() {
         let error = response_error(&json!({"code": "E_NOT_FOUND", "message": "no schedule `s1`"}));
@@ -260,6 +265,7 @@ mod tests {
         assert_eq!(response_error(&Value::Null).code, ErrorCode::Service);
     }
 
+    /// Covers the case: a silent service ends a limited call at the read limit.
     #[cfg(unix)]
     #[test]
     fn a_silent_service_ends_a_limited_call_at_the_read_limit() {
@@ -280,6 +286,7 @@ mod tests {
         assert_eq!(silent.kind(), io::ErrorKind::TimedOut);
     }
 
+    /// Covers the case: link without service reports not running.
     #[test]
     fn link_without_service_reports_not_running() {
         let dir = tempfile::tempdir().unwrap();

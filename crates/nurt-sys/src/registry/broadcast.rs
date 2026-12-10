@@ -6,7 +6,7 @@
 // Responsibility:   Notification of programs after a change of persistent environment variables.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notification of programs after a change of persistent environment
@@ -61,12 +61,14 @@ pub fn environment_keys() -> [KeyPath; 2] {
 /// assert!(!affects_environment(&other));
 /// # Ok::<(), nurt_sys::registry::path::PathError>(())
 /// ```
+/// The example shows the use of `affects_environment`.
 pub fn affects_environment(key: &KeyPath) -> bool {
     environment_keys()
         .iter()
         .any(|environment| key.starts_with(environment) || environment.starts_with(key))
 }
 
+/// Converts the names to owned names for the tests.
 fn owned(names: &[&str]) -> Vec<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
@@ -93,6 +95,7 @@ mod win32 {
     pub struct Win32Broadcast;
 
     impl SettingChangeNotifier for Win32Broadcast {
+        /// Broadcasts that the environment changed.
         fn environment_changed(&self) {
             let section: Vec<u16> = ENVIRONMENT_SECTION
                 .encode_utf16()
@@ -121,6 +124,7 @@ mod win32 {
 mod tests {
     use super::*;
 
+    /// Covers the case: environment keys and their relatives are detected.
     #[test]
     fn environment_keys_and_their_relatives_are_detected() {
         let [user, machine] = environment_keys();

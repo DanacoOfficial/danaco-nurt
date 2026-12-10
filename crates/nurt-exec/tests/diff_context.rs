@@ -6,7 +6,7 @@
 // Responsibility:   Context lines of the hunks of an effect: the executor limits them to the request option `diff_context`, falling back to its default.
 // Dependencies:     common, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Context lines of the hunks of an effect: the executor limits them to the
@@ -28,7 +28,7 @@ use common::{Action, FileEffect, Source, World, entry, pipeline, single, stage};
 use nurt_contracts::bound::Phase;
 use nurt_contracts::envelope::{DEFAULT_DIFF_CONTEXT, RequestOptions};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::Hunk;
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, StageDescriptor, StageImpl,

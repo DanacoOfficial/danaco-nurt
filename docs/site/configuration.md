@@ -10,7 +10,7 @@ order: 8
 <!-- Responsibility:   Describes the configuration format `nurt-config/1`: the files, their order and the keys. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Configuration
 
@@ -53,10 +53,10 @@ Later levels override earlier ones:
 | `syntax.variant` | `NURT_SYNTAX` | `a` | variant of the text syntax |
 | `syntax.tolerant` | `NURT_SYNTAX_TOLERANT` | `true` | accept the syntax of the other variants |
 | `correction.enabled` | `NURT_CORRECTION` | `true` | corrections of the form |
-| `journal.enabled` | `NURT_JOURNAL` | `true` | trash of changes |
-| `journal.max_ops` | `NURT_JOURNAL_MAX_OPS` | `30` | operations kept |
-| `journal.max_age` | `NURT_JOURNAL_MAX_AGE` | `"30m"` | age of the operations kept |
-| `journal.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
+| `nurt-trash.enabled` | `NURT_TRASH` | `true` | trash of changes |
+| `nurt-log.max_ops` | `NURT_LOG_MAX_OPS` | `30` | operations kept |
+| `nurt-trash.max_age` | `NURT_TRASH_MAX_AGE` | `"30m"` | age of the operations kept |
+| `nurt-log.session_idle` | none | `"4h"` | time without an operation after which a session has ended; the limits above do not apply to a session that has not ended |
 | `run.timeout` | `NURT_RUN_TIMEOUT` | `"0s"` | time limit of `run`; `0s` is no limit |
 | `output.language` | `NURT_LANGUAGE` | `"en"` | language of `help`, `describe`, the messages of errors and the notes of a result (`en` or `pl`); codes and programs are never translated |
 | `output.color` | `NURT_COLOR` | `"auto"` | colors for a person |

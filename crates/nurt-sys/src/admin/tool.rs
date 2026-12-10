@@ -6,7 +6,7 @@
 // Responsibility:   Running the programs of the operating system for administration commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running the programs of the operating system for administration commands.
@@ -382,6 +382,7 @@ pub(crate) fn failure(call: &Call, output: &Output) -> Error {
     .with_detail("program", call.program.clone().into())
 }
 
+/// Returns the text of the tail of the error output, or of the output.
 fn tail_of(stderr: &str, stdout: &str) -> String {
     let text = if stderr.trim().is_empty() {
         stdout
@@ -405,6 +406,7 @@ mod tests {
     const REFUSAL: &str = "B\u{141}\u{104}D: Odmowa dost\u{119}pu.\n\
         Nie mo\u{17c}na doda\u{107} regu\u{142}y.";
 
+    /// Builds the error of a failed program for the tests.
     fn failed(stderr: &str) -> Error {
         let output = Output {
             code: Some(1),
@@ -417,6 +419,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: a refusal is recognised in another display language.
     #[test]
     fn a_refusal_is_recognised_in_another_display_language() {
         assert_eq!(failed(REFUSAL).code(), ErrorCode::Privilege);
@@ -426,6 +429,7 @@ mod tests {
         assert_eq!(failed(registry).code(), ErrorCode::Privilege);
     }
 
+    /// Covers the case: a polish refusal of ufw is a privilege error with a fix.
     #[test]
     fn a_polish_refusal_of_ufw_is_a_privilege_error_with_a_fix() {
         let output = Output {
@@ -451,6 +455,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Privilege);
     }
 
+    /// Covers the case: another failure is not a refusal.
     #[test]
     fn another_failure_is_not_a_refusal() {
         let missing = "The system cannot find the file specified.";

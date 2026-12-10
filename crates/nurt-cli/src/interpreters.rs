@@ -6,7 +6,7 @@
 // Responsibility:   Dispatch of an invocation to the compatibility interpreter of its personality.
 // Dependencies:     nurt_interp_host
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Dispatch of an invocation to the compatibility interpreter of its
@@ -50,6 +50,7 @@ pub fn feature_of(name: &str) -> Option<&'static str> {
     clippy::match_like_matches_macro,
     reason = "the arms depend on the features of the build"
 )]
+/// Returns whether the interpreter is linked into the program.
 pub fn is_linked(name: &str) -> bool {
     match name {
         "sh" | "bash" => cfg!(feature = "sh"),
@@ -87,6 +88,7 @@ fn unavailable(invocation: &Invocation) -> CliError {
     CliError::Unavailable(invocation.personality.name().to_owned())
 }
 
+/// Runs the shell interpreter.
 fn run_sh(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "sh")]
     {
@@ -98,12 +100,17 @@ fn run_sh(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the `cmd` personality and returns its exit code, logging the file changes it makes.
+///
+/// # Errors
+///
+/// Returns [`CliError::Unavailable`] when this build lacks the `cmd` feature.
 fn run_cmd(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "cmd")]
     {
         Ok(nurt_cmd::run_with_changes(
             invocation,
-            crate::cmd_changes::journaled_changes(),
+            crate::cmd_changes::logged_changes(),
         ))
     }
     #[cfg(not(feature = "cmd"))]
@@ -112,6 +119,7 @@ fn run_cmd(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the PowerShell interpreter.
 fn run_pwsh(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "pwsh")]
     {
@@ -123,6 +131,7 @@ fn run_pwsh(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the JavaScript interpreter.
 fn run_node(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {
@@ -134,12 +143,17 @@ fn run_node(invocation: Invocation) -> Result<i32, CliError> {
     }
 }
 
+/// Runs the `npm` personality and returns its exit code, logging the changes of a recognised project run.
+///
+/// # Errors
+///
+/// Returns [`CliError::Unavailable`] when this build lacks the `node` feature.
 fn run_npm(invocation: Invocation) -> Result<i32, CliError> {
     #[cfg(feature = "node")]
     {
-        let journaled = nurt_npm::journaled_project(&invocation)
-            .and_then(|project| crate::npm_journal::run_journaled(&invocation, &project));
-        match journaled {
+        let logged = nurt_npm::logged_project(&invocation)
+            .and_then(|project| crate::npm_log::run_logged(&invocation, &project));
+        match logged {
             Some(code) => Ok(code),
             None => Ok(nurt_npm::run(invocation)),
         }
@@ -230,6 +244,7 @@ pub fn select(invocation: Invocation) -> Option<Invocation> {
 mod tests {
     use super::*;
 
+    /// Covers the case: every name has a feature and a personality.
     #[test]
     fn every_name_has_a_feature_and_a_personality() {
         for name in NAMES {
@@ -242,6 +257,7 @@ mod tests {
         assert!(!is_linked("nurt"));
     }
 
+    /// Covers the case: linking follows the features.
     #[test]
     fn linking_follows_the_features() {
         assert_eq!(is_linked("sh"), cfg!(feature = "sh"));
@@ -253,10 +269,12 @@ mod tests {
         assert_eq!(is_linked("npx"), cfg!(feature = "node"));
     }
 
+    /// Builds the invocation from the words.
     fn invocation(words: &[&str]) -> Invocation {
         Invocation::from_arguments(words.iter().map(OsString::from), None, None)
     }
 
+    /// Covers the case: the language keeps the names that are not interpreters.
     #[test]
     fn the_language_keeps_the_names_that_are_not_interpreters() {
         assert!(select(invocation(&["nurt", "find", "/"])).is_none());
@@ -264,6 +282,7 @@ mod tests {
         assert!(select(invocation(&["-bash"])).is_none());
     }
 
+    /// Covers the case: a name or a first argument selects the interpreter.
     #[test]
     fn a_name_or_a_first_argument_selects_the_interpreter() {
         let by_name = select(invocation(&["/usr/bin/pwsh", "-c"])).unwrap();
@@ -273,6 +292,7 @@ mod tests {
         assert_eq!(by_argument.args, [OsString::from("run")]);
     }
 
+    /// Covers the case: the shell names stay with the language without the interpreter.
     #[test]
     fn the_shell_names_stay_with_the_language_without_the_interpreter() {
         for name in ["sh", "bash", "dash", "ash"] {
@@ -281,6 +301,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the other interpreters are selected whether linked or not.
     #[test]
     fn the_other_interpreters_are_selected_whether_linked_or_not() {
         for name in ["cmd", "pwsh", "node", "npm", "npx"] {
@@ -288,12 +309,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: nurt personality has no interpreter.
     #[test]
     fn nurt_personality_has_no_interpreter() {
         let invocation = Invocation::from_arguments([OsString::from("nurt")], None, None);
         assert!(matches!(dispatch(invocation), Err(CliError::Usage(_))));
     }
 
+    /// Covers the case: unknown subcommand names are unavailable.
     #[test]
     fn unknown_subcommand_names_are_unavailable() {
         assert_eq!(
@@ -306,6 +329,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: interpreter without its feature is unavailable.
     #[cfg(not(feature = "sh"))]
     #[test]
     fn interpreter_without_its_feature_is_unavailable() {

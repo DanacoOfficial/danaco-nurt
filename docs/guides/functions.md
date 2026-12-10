@@ -11,7 +11,7 @@ commands: [evaluate, eval]
 <!-- Responsibility:   Guide: define and call functions of a program with define, results, return, recursion, calls in expressions and in arguments of stages, closures and the call of a function by name. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # functions

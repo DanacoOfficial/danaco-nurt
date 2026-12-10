@@ -6,7 +6,7 @@
 // Responsibility:   Adversarial corpus: generation of cases whose correct reaction is no correction or `E_AMBIGUOUS`, and the checks of every case.
 // Dependencies:     nurt_contracts, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Adversarial corpus: generation of cases whose correct reaction is no
@@ -44,12 +44,12 @@ use nurt_correct::values::{self, Match};
 use serde_json::{Map, Value, json};
 use toml_edit::DocumentMut;
 
-const CORPUS: &str = "tests/d1/correction/adversarial/generated.jsonl";
-const MANUAL: &str = "tests/d1/correction/adversarial/manual.jsonl";
+const CORPUS: &str = "tests/language/correction/adversarial/generated.jsonl";
+const MANUAL: &str = "tests/language/correction/adversarial/manual.jsonl";
 
 /// Least number of adversarial cases over all corpus files.
 const MIN_ADVERSARIAL: usize = 400;
-const CORPORA: &str = "tests/d1/correction";
+const CORPORA: &str = "tests/language/correction";
 const REGENERATE: &str = "NURT_REGENERATE_CORPUS";
 const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyz";
 

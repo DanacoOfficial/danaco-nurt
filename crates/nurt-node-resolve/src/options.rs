@@ -6,7 +6,7 @@
 // Responsibility:   Options of the resolver and the sets of export conditions.
 // Dependencies:     std, crate::platform
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of the resolver.
@@ -177,6 +177,7 @@ impl ResolveOptions {
         conditions
     }
 
+    /// Adds the conditions that every resolution has, depending on the options.
     fn add_common_conditions(&self, conditions: &mut Conditions) {
         if !self.no_addons {
             conditions.insert("node-addons".to_string());

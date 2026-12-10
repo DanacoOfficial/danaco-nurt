@@ -6,7 +6,7 @@
 // Responsibility:   Connection to one running language server.
 // Dependencies:     crossbeam_channel, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Connection to one running language server.
@@ -190,6 +190,7 @@ struct Shared {
     temp_dir: Mutex<Option<tempfile::TempDir>>,
 }
 
+/// Locks the state and recovers it when another thread panicked while holding the lock.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -205,6 +206,7 @@ pub struct LanguageServer {
 }
 
 impl std::fmt::Debug for LanguageServer {
+    /// Writes the server for debugging.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("LanguageServer")
             .field("name", &self.shared.name)
@@ -418,6 +420,7 @@ impl LanguageServer {
         self.await_response(id, &receiver, timeout, cancel)
     }
 
+    /// Waits for the response to the request until the deadline or the cancellation.
     fn await_response(
         &self,
         id: i64,
@@ -452,6 +455,7 @@ impl LanguageServer {
         }
     }
 
+    /// Forgets the request and tells the server to cancel it.
     fn abandon(&self, id: i64) {
         if lock(&self.shared.pending).remove(&id).is_some() {
             self.notify("$/cancelRequest", json!({"id": id}));
@@ -553,6 +557,7 @@ fn send(shared: &Shared, message: &Message) {
     }
 }
 
+/// Writes the queued messages to the input of the server.
 fn write_loop(stdin: Box<dyn Write + Send>, queue: &Receiver<Value>) {
     let mut writer = FrameWriter::new(stdin);
     while let Ok(message) = queue.recv() {
@@ -562,6 +567,7 @@ fn write_loop(stdin: Box<dyn Write + Send>, queue: &Receiver<Value>) {
     }
 }
 
+/// Starts the thread that keeps the tail of the standard error of the server.
 fn spawn_stderr_reader(stream: Box<dyn Read + Send>, shared: &Shared) -> Receiver<()> {
     let tail = Arc::clone(&shared.stderr_tail);
     let (done, finished) = bounded(1);
@@ -594,6 +600,7 @@ fn spawn_stderr_reader(stream: Box<dyn Read + Send>, shared: &Shared) -> Receive
     finished
 }
 
+/// Reads the messages of the server until the stream ends.
 fn read_loop(
     shared: &Arc<Shared>,
     stdout: Box<dyn Read + Send>,
@@ -615,6 +622,7 @@ fn read_loop(
     finish(shared);
 }
 
+/// Passes the message of the server to the waiting request or to the handler of notifications.
 fn dispatch(shared: &Shared, message: Message) {
     match message {
         Message::Response { id, result } => {
@@ -632,6 +640,7 @@ fn dispatch(shared: &Shared, message: Message) {
     }
 }
 
+/// Handles the notification of the server by its method.
 fn on_notification(shared: &Shared, method: &str, params: &Value) {
     match method {
         "textDocument/publishDiagnostics" => shared.diagnostics.publish(params),
@@ -681,6 +690,7 @@ fn answer(shared: &Shared, method: &str, params: &Value) -> Result<Value, RpcErr
     }
 }
 
+/// Marks the server as closed and fails the pending requests.
 fn mark_closed(shared: &Shared, detail: Option<String>) {
     if shared.closed.swap(true, Ordering::AcqRel) {
         return;

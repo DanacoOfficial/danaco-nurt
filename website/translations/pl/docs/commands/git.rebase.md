@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.rebase.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.rebase
@@ -73,7 +73,7 @@ mieć niedodanych zmian. Gdy indeks jest równy `HEAD`, rewizja nie powstaje.
 roboczego oraz odtwarza pozostałe rewizje.
 
 `action: abort` przywraca drzewo robocze, indeks i `HEAD` do stanu sprzed
-przebazowania i usuwa pliki stanu.
+przebazowania i usuwa pliki stanu; wynik ma stan `aborted`.
 
 Odtwarzane rewizje, także rewizja z `action: continue`, są podpisywane tak jak
 w `git.commit`: z `sign: true` albo z `sign: auto` (domyślnie), gdy ustawiono

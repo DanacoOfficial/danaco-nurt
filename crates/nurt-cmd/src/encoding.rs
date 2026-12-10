@@ -6,7 +6,7 @@
 // Responsibility:   Decoding and encoding of text in the code pages of the Windows console.
 // Dependencies:     codepage, encoding_rs, oem_cp
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoding and encoding of text in the code pages of the Windows console.
@@ -37,6 +37,7 @@ pub const CODE_PAGE_OEM_US: u16 = 437;
 /// assert!(nurt_cmd::encoding::is_supported(1250));
 /// assert!(!nurt_cmd::encoding::is_supported(1));
 /// ```
+/// The example shows the use of `is_supported`.
 #[must_use]
 pub fn is_supported(code_page: u16) -> bool {
     matches!(code_page, 437 | 850 | 852 | CODE_PAGE_UTF8)
@@ -57,6 +58,7 @@ pub fn is_supported(code_page: u16) -> bool {
 /// assert_eq!(decode(&[0xEF, 0xBB, 0xBF, b'a'], 65001), "a");
 /// assert_eq!(decode(&[0x82], 852), "\u{e9}");
 /// ```
+/// The example shows the use of `decode`.
 #[must_use]
 pub fn decode(bytes: &[u8], code_page: u16) -> String {
     match code_page {
@@ -88,6 +90,7 @@ pub fn decode(bytes: &[u8], code_page: u16) -> String {
 /// assert_eq!(encode("\u{e9}", 852), [0x82]);
 /// assert_eq!(encode("\u{141}", 437), b"?");
 /// ```
+/// The example shows the use of `encode`.
 #[must_use]
 pub fn encode(text: &str, code_page: u16) -> Vec<u8> {
     if code_page == CODE_PAGE_UTF8 {

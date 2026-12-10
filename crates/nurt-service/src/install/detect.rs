@@ -6,7 +6,7 @@
 // Responsibility:   Choice of the installation mode from facts about the host.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Choice of the installation mode from facts about the host.
@@ -80,6 +80,7 @@ pub struct HostFacts {
 /// let choice = choose_mode(&facts);
 /// assert_eq!((choice.mode, choice.reason), (ServiceMode::System, ModeReason::Server));
 /// ```
+/// The example shows the use of `choose_mode`.
 #[must_use]
 pub fn choose_mode(facts: &HostFacts) -> ModeChoice {
     if !facts.elevated {
@@ -133,6 +134,7 @@ pub fn host_facts() -> HostFacts {
     imp::host_facts()
 }
 
+/// Reports whether the shell of the account refuses a login.
 #[cfg(unix)]
 fn account_shell_refuses_login() -> bool {
     nix::unistd::User::from_uid(nix::unistd::getuid())
@@ -146,6 +148,7 @@ fn account_shell_refuses_login() -> bool {
 mod imp {
     use super::{HostFacts, account_shell_refuses_login, graphical_from_env};
 
+    /// Collects the facts about the host.
     pub(super) fn host_facts() -> HostFacts {
         HostFacts {
             elevated: crate::process::is_elevated(),
@@ -164,6 +167,7 @@ mod imp {
 
     const CONSOLE: &str = "/dev/console";
 
+    /// Collects the facts about the host.
     pub(super) fn host_facts() -> HostFacts {
         let uid = nix::unistd::getuid().as_raw();
         let console_owner = std::fs::metadata(CONSOLE)
@@ -183,6 +187,7 @@ mod imp {
 mod imp {
     use super::HostFacts;
 
+    /// Collects the facts about the host.
     pub(super) fn host_facts() -> HostFacts {
         HostFacts {
             elevated: crate::process::is_elevated(),
@@ -198,6 +203,7 @@ mod imp {
 mod imp {
     use super::HostFacts;
 
+    /// Returns empty facts because the platform is not supported.
     pub(super) fn host_facts() -> HostFacts {
         HostFacts::default()
     }
@@ -207,6 +213,7 @@ mod imp {
 mod tests {
     use super::*;
 
+    /// Covers the case: install detect mode matrix.
     #[test]
     fn install_detect_mode_matrix() {
         let base = HostFacts {
@@ -277,6 +284,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: shells and session variables.
     #[test]
     fn shells_and_session_variables() {
         assert!(is_non_login_shell("/usr/sbin/nologin"));

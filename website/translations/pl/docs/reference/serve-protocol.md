@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents `nurt serve` protocol reference (`nurt-rpc/1`). -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Referencja protokołu `nurt serve` (`nurt-rpc/1`) {#nurt-serve-protocol-reference-nurt-rpc1}
@@ -231,7 +231,7 @@ kontraktu:
 | `job.started` | `id`, `label`, `command`, `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream`, `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state`, `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 | `exec.finished` | `status`, `error` (kod błędu raportu, `null`, gdy raport go nie ma; także dla programu, który zakończył się niepowodzeniem przed zaplanowaniem, na przykład `E_SYNTAX`) |
 

@@ -6,7 +6,7 @@
 // Responsibility:   Rendering of reports in the four formats, the levels of detail and the response envelope.
 // Dependencies:     common, nurt_contracts, serde_json, unicode_width
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rendering of reports in the four formats, the levels of detail and the
@@ -48,6 +48,29 @@ fn text_of(report: &Report) -> String {
 #[test]
 fn text_of_a_replacement_follows_the_specified_layout() {
     assert_eq!(text_of(&golden_report("ok-replace")), fixture("ok-replace"));
+}
+
+/// The first line of the removal of a non-empty directory names the files, the
+/// directories and the size of the tree that was removed.
+#[test]
+fn text_of_a_removed_tree_names_its_files_directories_and_size() {
+    let report: Report = serde_json::from_value(json!({
+        "nurt": "1.0",
+        "status": "ok",
+        "kind": "remove",
+        "op": 7,
+        "targets": {"count": 1, "files": 3, "directories": 3, "bytes": 7},
+        "summary": {"files_deleted": 3, "directories_deleted": 3, "bytes_freed": 7},
+        "notable": [{"code": "delete_tree", "severity": "notice", "path": "/home/user/app/cache"}]
+    }))
+    .unwrap();
+    let text = text_of(&report);
+    let first = text.lines().next().unwrap();
+    assert!(
+        first.starts_with("OK remove \u{b7} 3 files \u{b7} 3 dirs \u{b7} "),
+        "{first}"
+    );
+    assert!(first.contains("freed"), "{first}");
 }
 
 #[test]
@@ -203,7 +226,7 @@ fn text_keeps_a_correction_that_changed_the_program_and_shortens_a_long_one() {
 #[test]
 fn text_of_an_error_lists_every_field_and_the_cause() {
     let expected = [
-        "ERROR replace \u{b7} E_ASSERT \u{b7} stage 3 at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
+        "ERROR replace \u{b7} E_ASSERT \u{b7} at 2:5 \u{b7} message of the error \u{b7} fix: remove \"/srv/app/a.log\" \u{b7} effect applied",
         "  location /srv/app/data.json:4:9",
         "  found remvoe",
         "  problem not_merged",
@@ -246,7 +269,7 @@ fn quiet_level_keeps_summary_and_notable_effects_only() {
     );
     assert!(
         text.starts_with(
-            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18 \u{b7} next: cursor c_5d2e\n"
+            "OK replace \u{b7} 7 repl \u{b7} 3 files \u{b7} lines +7 \u{2212}7 \u{b7} 41.2kib \u{2192} 41.3kib \u{b7} undo 18\n"
         ),
         "{text}"
     );
@@ -756,7 +779,7 @@ fn the_fields_option_keeps_the_named_fields_in_the_given_order() {
         ..RenderOptions::default()
     };
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "name  size",
         "a.go  1.1kib",
         "b.go  8.0kib",
@@ -800,7 +823,7 @@ fn the_max_chars_option_shortens_bulk_record_fields_but_not_diagnostics() {
 #[test]
 fn compact_output_has_one_record_per_line_without_headings() {
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "report kind=find status=ok",
         "entry path=/srv/app/src/a.go name=a.go type=file size=1.1kib modified=2026-11-21T09:12:00Z",
         "entry path=/srv/app/src/b.go name=b.go type=file size=8.0kib modified=2026-11-20T17:40:12Z",
@@ -837,7 +860,7 @@ fn compact_output_writes_an_error_with_its_facts() {
 #[test]
 fn markdown_output_writes_a_heading_and_a_table_for_a_read() {
     let expected = [
-        "OK find \u{b7} matched 148 \u{b7} shown 2 \u{b7} next: cursor c_91fe",
+        "OK find \u{b7} matched 148 \u{b7} shown 2",
         "",
         "| path | name | type | size | modified |",
         "|---|---|---|---|---|",
@@ -1084,7 +1107,7 @@ fn a_failed_check_after_the_effect_shows_the_effect_and_the_error() {
     let text = text_of(&report);
     assert!(
         text.starts_with(
-            "ERROR replace \u{b7} E_ASSERT \u{b7} stage 5a \u{b7} assert failed \u{b7} effect applied \u{b7} "
+            "ERROR replace \u{b7} E_ASSERT \u{b7} assert failed \u{b7} effect applied \u{b7} "
         ),
         "{text}"
     );
@@ -1151,6 +1174,65 @@ fn json_carries_the_result_file_and_validates() {
     let value: serde_json::Value = serde_json::from_str(&render(&report, &options)).unwrap();
     assert_eq!(value["result_file"], "/srv/results/work 1.txt");
     assert!(common::report_validator().is_valid(&value));
+}
+
+/// The rows of two kinds are written as two tables, each with the columns of
+/// its own kind.
+#[test]
+fn rows_of_two_kinds_are_written_as_two_tables() {
+    let edit = |line: i64| {
+        Record::new(RecordKind::Row)
+            .with("line", Value::Int(line))
+            .with("new_text", Value::Text("beta".to_owned()))
+    };
+    let summary = Record::new(RecordKind::Map).with("plan", Value::Text("p1".to_owned()));
+    let report = read_report("code.rename", RecordKind::Row, vec![edit(1), summary, edit(2)]);
+    let shown = text_of(&report);
+    let heads: Vec<&str> = shown
+        .lines()
+        .filter(|line| line.contains("line") || line.contains("plan"))
+        .collect();
+    assert_eq!(heads.len(), 2, "{shown}");
+    assert!(heads.iter().all(|line| !(line.contains("line") && line.contains("plan"))), "{shown}");
+}
+
+/// The first line names the continuation that `next` takes and never the
+/// cursor of a page, which `next` does not take.
+#[test]
+fn the_first_line_names_only_the_continuation_that_next_takes() {
+    let mut report = Report::new(ReportStatus::Ok, "find");
+    report.next_cursor = Some("c_91fe".to_owned());
+    let without = text_of(&report);
+    assert!(!without.contains("cursor") && !without.contains("c_91fe"), "{without}");
+    report.continuation = Some(nurt_contracts::continuation::Continuation {
+        id: "c3".to_owned(),
+        unit: nurt_contracts::continuation::ContinuationUnit::Records,
+        shown: 2,
+        remaining: 146,
+        cut_lines: 0,
+        older: false,
+    });
+    let with = text_of(&report);
+    assert!(with.contains("more: next") && !with.contains("c_91fe"), "{with}");
+}
+
+/// The file of the recipes keeps its absolute path under `base`, and the file
+/// of another command is written relative to `base`.
+#[test]
+fn the_file_of_the_recipes_is_written_with_its_absolute_path() {
+    let with_base = |kind: &str| {
+        let mut report = Report::new(ReportStatus::Ok, kind);
+        report
+            .changes
+            .push(Change::new("/srv/app/.nurt.recipes.toml", ChangeAction::Create));
+        let options = RenderOptions {
+            base: Some("/srv/app".to_owned()),
+            ..RenderOptions::default()
+        };
+        render(&report, &options)
+    };
+    assert!(with_base("recipe").contains("/srv/app/.nurt.recipes.toml"));
+    assert!(!with_base("write").contains("/srv/app/.nurt.recipes.toml"));
 }
 
 fn read_report(kind: &str, record_type: RecordKind, rows: Vec<Record>) -> Report {
@@ -1877,6 +1959,31 @@ fn notes_without_a_detail_show_the_message_of_their_code() {
         ),
         "{detailed}"
     );
+}
+
+#[test]
+fn the_notes_that_only_tell_the_context_belong_to_the_detailed_text() {
+    use nurt_contracts::report::Severity;
+
+    let mut scope = NotableEntry::new(Notable::DetectionScope);
+    scope.detail = Some("changes are detected only in /srv/app".to_owned());
+    let mut action = NotableEntry::new(Notable::DetectionScope);
+    action.severity = Severity::Notice;
+    action.detail = Some("automatic change detection skipped".to_owned());
+    let mut report = Report::new(ReportStatus::Ok, "run");
+    report.changes.push(Change::new("/srv/app/a.txt", ChangeAction::Create));
+    report.notable = vec![
+        scope,
+        action,
+        NotableEntry::new(Notable::PostStagesDeferred),
+    ];
+    let normal = render(&report, &with_verbosity(Verbosity::Normal));
+    assert!(!normal.contains("detected only in"), "{normal}");
+    assert!(!normal.contains("post_stages_deferred"), "{normal}");
+    assert!(normal.contains("automatic change detection skipped"), "{normal}");
+    let detailed = render(&report, &with_verbosity(Verbosity::Detailed));
+    assert!(detailed.contains("detected only in"), "{detailed}");
+    assert!(detailed.contains("post_stages_deferred"), "{detailed}");
 }
 
 #[test]

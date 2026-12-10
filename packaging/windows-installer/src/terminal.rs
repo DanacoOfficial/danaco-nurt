@@ -6,12 +6,12 @@
 // Responsibility:   Integration with terminals: the profile of Windows Terminal, its default profile and the tab completion of PowerShell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Integration with terminals.
 //!
-//! Every function that changes a file returns what the journal needs to undo the
+//! Every function that changes a file returns what the setup log needs to undo the
 //! change, and every undo function takes those records back. The files of the user
 //! are edited as text and written back with the bytes outside the edit unchanged.
 
@@ -21,7 +21,7 @@ use std::os::windows::process::CommandExt;
 use std::path::Path;
 use std::process::Command;
 
-use crate::journal::{ProfileRecord, SettingsRecord};
+use crate::setup_log::{ProfileRecord, SettingsRecord};
 use crate::model::UserPaths;
 use crate::paths;
 use crate::shortcuts::CREATE_NO_WINDOW;

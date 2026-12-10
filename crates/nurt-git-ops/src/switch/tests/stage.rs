@@ -6,12 +6,12 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (stage).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use nurt_contracts::stage::{ArgValue, StageData};
 use nurt_contracts::value::{Record, Value};
-use nurt_git::apply::testjournal::{RecordingJournal, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, tree_state};
 use nurt_git::testutil::{Fixture, RepoBuilder, test_ctx};
 
 use super::*;
@@ -45,12 +45,12 @@ fn args(root: &Path, pairs: &[(&str, Value)]) -> BoundArgs {
     args
 }
 
-fn run(args: &BoundArgs, journal: &RecordingJournal) -> Result<Run> {
+fn run(args: &BoundArgs, log: &RecordingLog) -> Result<Run> {
     let ctx = test_ctx();
     let stage = SwitchCommand;
     let effect = stage.as_effect().expect("effect stage");
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
-    let mut tx = journal.begin();
+    let mut tx = log.begin();
     let outcome = effect.apply(args, plan, &mut tx, &ctx)?;
     let changes = outcome.changes.len();
     let notable = outcome.notable.clone();
@@ -75,10 +75,10 @@ fn stage_switches_branch_and_undo_restores_the_state() {
     let fixture = fixture();
     let root = fixture.path();
     let before = tree_state(root);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let done = run(
         &args(root, &[("branch", Value::Text("side".into()))]),
-        &journal,
+        &log,
     )
     .expect("switch");
     assert_eq!(done.records.len(), 1);
@@ -89,7 +89,7 @@ fn stage_switches_branch_and_undo_restores_the_state() {
     );
     assert_eq!(read(root, "a.txt").as_deref(), Some("one\n"));
     assert_eq!(read(root, "b.txt"), None);
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(root), before);
 }
 
@@ -99,7 +99,7 @@ fn stage_checkpoint_keeps_untracked_file_in_a_reference_undone_with_the_switch()
     let root = fixture.path();
     std::fs::write(root.join("notes.txt"), "draft\n").expect("write");
     let before = tree_state(root);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     run(
         &args(
             root,
@@ -108,7 +108,7 @@ fn stage_checkpoint_keeps_untracked_file_in_a_reference_undone_with_the_switch()
                 ("checkpoint", Value::Bool(true)),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("switch");
     let reference = read(root, ".git/refs/nurt/checkpoints/cp-1").expect("checkpoint");
@@ -125,7 +125,7 @@ fn stage_checkpoint_keeps_untracked_file_in_a_reference_undone_with_the_switch()
             .is_some()
     );
     assert_eq!(read(root, "notes.txt").as_deref(), Some("draft\n"));
-    journal.undo_last();
+    log.undo_last();
     assert_eq!(tree_state(root), before);
 }
 
@@ -133,7 +133,7 @@ fn stage_checkpoint_keeps_untracked_file_in_a_reference_undone_with_the_switch()
 fn stage_creates_branch_at_start_point_and_reports_detached_head() {
     let fixture = fixture();
     let root = fixture.path();
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     run(
         &args(
             root,
@@ -143,7 +143,7 @@ fn stage_creates_branch_at_start_point_and_reports_detached_head() {
                 ("start_point", Value::Text("side".into())),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("create");
     assert_eq!(
@@ -158,7 +158,7 @@ fn stage_creates_branch_at_start_point_and_reports_detached_head() {
                 ("detach", Value::Bool(true)),
             ],
         ),
-        &journal,
+        &log,
     )
     .expect("detach");
     assert!(
@@ -198,10 +198,10 @@ fn stage_refuses_local_change_before_anything_is_written() {
     let root = fixture.path();
     std::fs::write(root.join("a.txt"), "local\n").expect("write");
     let before = tree_state(root);
-    let journal = RecordingJournal::new();
+    let log = RecordingLog::new();
     let error = run(
         &args(root, &[("branch", Value::Text("side".into()))]),
-        &journal,
+        &log,
     )
     .err()
     .expect("dirty");

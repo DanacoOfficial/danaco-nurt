@@ -5,11 +5,13 @@
 # (the same level as the file named by NURT_CONFIG): protection floors,
 # external program catalogs, network volumes and a fixed number of threads.
 
-[journal.floor]
-max_ops = 10
+[nurt-trash.floor]
 max_age = "5m"
 
-[journal.volumes]
+[nurt-log.floor]
+max_ops = 10
+
+[nurt-trash.volumes]
 network = true
 
 [programs]

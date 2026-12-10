@@ -6,7 +6,7 @@
 // Responsibility:   Host double with fixed facts and a private environment.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Host double with fixed facts and a private environment.
@@ -153,10 +153,12 @@ impl TestHost {
             .retain(|(known, _)| !self.same_name(known, name));
     }
 
+    /// Locks the list of environment variables.
     fn lock(&self) -> MutexGuard<'_, Vec<(OsString, OsString)>> {
         self.vars.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Reports whether the two variable names are the same on this system.
     fn same_name(&self, left: &OsStr, right: &OsStr) -> bool {
         if self.info.os == Os::Windows {
             left.eq_ignore_ascii_case(right)
@@ -167,16 +169,19 @@ impl TestHost {
 }
 
 impl Default for TestHost {
+    /// Creates the host of the native system.
     fn default() -> Self {
         Self::native()
     }
 }
 
 impl Host for TestHost {
+    /// Returns the description of the host.
     fn info(&self) -> &HostInfo {
         &self.info
     }
 
+    /// Returns the value of the environment variable.
     fn env_var(&self, name: &str) -> Option<OsString> {
         let name = OsStr::new(name);
         self.lock()
@@ -185,6 +190,7 @@ impl Host for TestHost {
             .map(|(_, value)| value.clone())
     }
 
+    /// Returns all environment variables.
     fn env_vars(&self) -> Vec<(OsString, OsString)> {
         self.lock().clone()
     }
@@ -198,6 +204,7 @@ mod tests {
 
     use super::TestHost;
 
+    /// Covers the case: linux names are case sensitive.
     #[test]
     fn linux_names_are_case_sensitive() {
         let host = TestHost::linux().with_var("HOME", "/home/user");
@@ -206,6 +213,7 @@ mod tests {
         assert_eq!(host.info().path_style, PathStyle::Posix);
     }
 
+    /// Covers the case: windows names ignore case.
     #[test]
     fn windows_names_ignore_case() {
         let host = TestHost::windows().with_var("Path", "a");
@@ -219,6 +227,7 @@ mod tests {
         assert!(host.env_vars().is_empty());
     }
 
+    /// Covers the case: variables keep insertion order.
     #[test]
     fn variables_keep_insertion_order() {
         let host = TestHost::macos()

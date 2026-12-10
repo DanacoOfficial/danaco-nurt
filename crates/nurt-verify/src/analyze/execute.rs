@@ -6,7 +6,7 @@
 // Responsibility:   Running analyzers and formatters through the process layer.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running analyzers and formatters through the process layer.
@@ -44,6 +44,7 @@ fn environment() -> Vec<EnvVar> {
         .collect()
 }
 
+/// Reads the text of the file, or returns the fallback.
 fn read_text(file: Option<&PathBuf>, fallback: &str) -> String {
     file.and_then(|path| std::fs::read(path).ok()).map_or_else(
         || fallback.to_owned(),
@@ -91,7 +92,7 @@ pub(crate) fn run_captured(
 
 /// Runs a program in a scratch directory and captures its output, without
 /// watching the directory: what the program writes there is not a change of
-/// the user's files, so the journal must not hold an operation for it.
+/// the user's files, so the log must not hold an operation for it.
 ///
 /// # Errors
 ///
@@ -100,6 +101,7 @@ pub(crate) fn run_in_scratch(ctx: &ExecCtx, dir: &Path, command: Vec<String>) ->
     run_watching(ctx, dir, command, Vec::new(), None)
 }
 
+/// Runs the command and reports progress while it runs.
 fn run_watching(
     ctx: &ExecCtx,
     dir: &Path,

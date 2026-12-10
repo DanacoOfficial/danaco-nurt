@@ -6,7 +6,7 @@
 // Responsibility:   The executor stage of `git.clone`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The executor stage of `git.clone`.
@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{
     ChangeAction, Effect, EffectStatus, GitEffect, GitEffectState, GitRefUpdate,
 };
@@ -31,7 +31,7 @@ use crate::checkpoint::args;
 /// Implementation of `git.clone` for the executor.
 ///
 /// The plan checks the address and the destination without contacting the
-/// remote. The application creates the directory as one journal target,
+/// remote. The application creates the directory as one log target,
 /// transfers the repository into it and checks out the branch; a failure
 /// rolls the transaction back and removes the directory. The output is one
 /// `effect` record followed by one `git_ref_update` record per reference
@@ -45,6 +45,7 @@ struct Planned {
 }
 
 impl StageImpl for GitCloneCommand {
+    /// Returns the descriptor of the clone stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -53,12 +54,14 @@ impl StageImpl for GitCloneCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitCloneCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -73,6 +76,7 @@ impl EffectStage for GitCloneCommand {
         Ok(plan.with_state(Planned { request }))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

@@ -6,7 +6,7 @@
 // Responsibility:   WMI queries through COM.
 // Dependencies:     nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! WMI queries through COM.
@@ -99,6 +99,7 @@ struct Apartment {
 }
 
 impl Apartment {
+    /// Initializes the COM library for the thread.
     fn enter() -> Result<Self> {
         // SAFETY: the reserved argument is `None` as required; the call has
         // no other preconditions.
@@ -114,6 +115,7 @@ impl Apartment {
 }
 
 impl Drop for Apartment {
+    /// Uninitializes the COM library when the value is dropped.
     fn drop(&mut self) {
         if self.entered {
             // SAFETY: balances the successful `CoInitializeEx` of `enter`
@@ -128,10 +130,12 @@ impl Drop for Apartment {
 struct OwnedVariant(VARIANT);
 
 impl OwnedVariant {
+    /// Creates an empty variant.
     fn new() -> Self {
         Self(VARIANT::default())
     }
 
+    /// Returns the type of the variant.
     fn vt(&self) -> VARENUM {
         // SAFETY: every `VARIANT` starts with the initialized `vt` tag; the
         // default value is `VT_EMPTY`.
@@ -140,6 +144,7 @@ impl OwnedVariant {
 }
 
 impl Drop for OwnedVariant {
+    /// Clears the variant when the value is dropped.
     fn drop(&mut self) {
         // SAFETY: the variant is either `VT_EMPTY` or was filled by a COM
         // call that transferred ownership of its content to the caller.
@@ -148,6 +153,7 @@ impl Drop for OwnedVariant {
     }
 }
 
+/// Builds the error of a failed COM call.
 fn com_error(call: &str, error: &windows::core::Error) -> Error {
     let code = error.code().0;
     Error::new(
@@ -164,6 +170,7 @@ fn com_error(call: &str, error: &windows::core::Error) -> Error {
     )
 }
 
+/// Builds the error of a failed query of the management service.
 fn wmi_error(error: &windows::core::Error, query: &CimQuery) -> Error {
     status_error(error.code().0, &error.message(), query)
 }
@@ -194,6 +201,7 @@ fn initialize_security() -> Result<()> {
     }
 }
 
+/// Connects to the management service of the query.
 fn connect(query: &CimQuery) -> Result<IWbemServices> {
     // SAFETY: `WbemLocator` is the class identifier of the WMI locator and
     // the requested interface matches the type parameter.
@@ -225,6 +233,7 @@ fn connect(query: &CimQuery) -> Result<IWbemServices> {
     Ok(services)
 }
 
+/// Executes the query and returns the enumerator of the objects.
 fn execute(services: &IWbemServices, query: &CimQuery) -> Result<IEnumWbemClassObject> {
     let language = BSTR::from(QUERY_LANGUAGE);
     let statement = BSTR::from(query.wql());
@@ -242,6 +251,7 @@ enum Step {
     Done,
 }
 
+/// Returns the next object of the enumerator.
 fn next(enumerator: &IEnumWbemClassObject, query: &CimQuery) -> Result<Step> {
     let mut slot: [Option<IWbemClassObject>; 1] = [None];
     let mut returned = 0_u32;
@@ -261,6 +271,7 @@ fn next(enumerator: &IEnumWbemClassObject, query: &CimQuery) -> Result<Step> {
     }
 }
 
+/// Reads the property of the object with the name.
 fn get(object: &IWbemClassObject, name: &str, depth: usize) -> Result<(RawValue, i32)> {
     let wide = HSTRING::from(name);
     let mut variant = OwnedVariant::new();
@@ -281,6 +292,7 @@ fn get(object: &IWbemClassObject, name: &str, depth: usize) -> Result<(RawValue,
     Ok((read_variant(&variant, depth)?, cim_type))
 }
 
+/// Reads the property of the object as text.
 fn text_property(object: &IWbemClassObject, name: &str) -> Result<Option<String>> {
     match get(object, name, MAX_DEPTH)?.0 {
         RawValue::Text(text) => Ok(Some(text)),
@@ -288,6 +300,7 @@ fn text_property(object: &IWbemClassObject, name: &str) -> Result<Option<String>
     }
 }
 
+/// Reads all the properties of the object.
 fn all_properties(object: &IWbemClassObject, depth: usize) -> Result<Vec<RawProperty>> {
     // SAFETY: `object` is a valid class object; the enumeration is ended
     // below on every path that started it.
@@ -301,6 +314,7 @@ fn all_properties(object: &IWbemClassObject, depth: usize) -> Result<Vec<RawProp
     Ok(properties)
 }
 
+/// Enumerates the properties of the object.
 fn enumerate(object: &IWbemClassObject, depth: usize) -> Result<Vec<RawProperty>> {
     let mut properties = Vec::new();
     loop {
@@ -332,6 +346,7 @@ fn enumerate(object: &IWbemClassObject, depth: usize) -> Result<Vec<RawProperty>
     }
 }
 
+/// Reads the object of the query.
 fn read_object(object: &IWbemClassObject, query: &CimQuery) -> Result<CimObject> {
     let class = text_property(object, CLASS_PROPERTY)?.unwrap_or_default();
     let path = text_property(object, PATH_PROPERTY)?.unwrap_or_default();
@@ -357,6 +372,7 @@ fn read_object(object: &IWbemClassObject, query: &CimQuery) -> Result<CimObject>
     })
 }
 
+/// Reads an embedded object.
 fn embedded(unknown: Option<&IUnknown>, depth: usize) -> Result<RawValue> {
     let Some(unknown) = unknown else {
         return Ok(RawValue::Null);
@@ -373,6 +389,7 @@ fn embedded(unknown: Option<&IUnknown>, depth: usize) -> Result<RawValue> {
     }))
 }
 
+/// Reads the value of the variant.
 fn read_variant(variant: &OwnedVariant, depth: usize) -> Result<RawValue> {
     let vt = variant.vt();
     // SAFETY: the union member read in each arm is the one selected by the
@@ -428,6 +445,7 @@ unsafe fn element<T: Default>(array: *const SAFEARRAY, index: i32) -> Result<T> 
     Ok(value)
 }
 
+/// Reads the elements of the array.
 fn read_array(array: *mut SAFEARRAY, element_type: VARENUM, depth: usize) -> Result<RawValue> {
     if array.is_null() {
         return Ok(RawValue::Null);
@@ -559,6 +577,7 @@ pub(super) fn invoke(
     Ok(called)
 }
 
+/// Returns the paths of the instances that the query matches.
 fn instance_paths(
     services: &IWbemServices,
     query: &CimQuery,
@@ -577,6 +596,7 @@ fn instance_paths(
     Ok(paths)
 }
 
+/// Calls the method on the target.
 fn call(
     services: &IWbemServices,
     target: &str,
@@ -738,6 +758,7 @@ fn text_list_variant(items: &[String]) -> Result<VARIANT> {
     Ok(variant)
 }
 
+/// Builds the input parameters of the invocation.
 fn input_parameters(
     services: &IWbemServices,
     query: &CimQuery,

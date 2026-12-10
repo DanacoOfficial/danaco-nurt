@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents jobs.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # jobs
@@ -45,8 +45,8 @@ odczytać, dodaj `all_sessions: true`. Żądanie, które nie niesie identyfikato
 sesji, nie ma według czego wybierać i wyświetla każde zadanie, tak jak
 `history`.
 
-Pole `label` występuje w każdym rekordzie zadania, z wartością `null` dla zadania
-uruchomionego bez etykiety, więc `select label` działa na każdej liście zadań.
+Pole `label` występuje w rekordzie zadania uruchomionego z etykietą i jest
+pomijane dla zadania uruchomionego bez niej.
 
 Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
 
@@ -73,7 +73,8 @@ Z `id` polecenie zwraca jeden rekord zadania, wypełniony zgodnie z `view`:
 
 `wait` blokuje wywołanie do zakończenia zadania albo upływu czasu, zależnie od
 tego, co nastąpi wcześniej; rekord zadania jest wtedy zwracany w stanie, w jakim
-jest.
+jest. Bez `wait` wywołanie zwraca stan zadania od razu, także wewnątrz skryptu,
+`steps`, `each` i `repeat`: zadania czeka tylko `wait`.
 
 Rekord zadania, które się zakończyło, zawiera te same `diagnostics` i `digest`
 co rekord `exec` uruchomienia, na które czekano, więc liczbę błędów kompilacji w

@@ -6,7 +6,7 @@
 // Responsibility:   The `code.edit` stage: a change of a definition named by its symbol.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.edit` stage: a change of a definition named by its symbol.
@@ -27,7 +27,7 @@
 //!
 //! The file is written through the transaction of the executor as `edit`
 //! writes it: the file is declared with the entity tag it was read with, so
-//! that one journal operation holds the change, one `undo` restores it, the
+//! that one log operation holds the change, one `undo` restores it, the
 //! preview shows it, `if_match` guards it and a file changed after it was read
 //! fails with `E_STALE`. The effect lists the lines of the definition before
 //! and after the change in its `summary`, and the change carries the
@@ -38,7 +38,7 @@ use std::path::Path;
 use indexmap::IndexMap;
 use nurt_contracts::error::{Candidate, Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::{AbsPath, Etag, EtagExpectation};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{Effect, EffectStatus, Hunk, NO_NEWLINE_MARKER};
@@ -106,6 +106,7 @@ impl CodeEdit {
 }
 
 impl Default for CodeEdit {
+    /// Returns the default plan of the edit.
     fn default() -> Self {
         Self::new()
     }
@@ -123,6 +124,7 @@ enum Action {
 }
 
 impl Action {
+    /// Parses the edit operation from the name.
     fn parse(name: &str) -> Option<Self> {
         Some(match name {
             "replace_body" => Self::ReplaceBody,
@@ -135,6 +137,7 @@ impl Action {
         })
     }
 
+    /// Returns the name of the edit operation.
     fn name(self) -> &'static str {
         match self {
             Self::ReplaceBody => "replace_body",
@@ -146,6 +149,7 @@ impl Action {
         }
     }
 
+    /// Returns whether the operation takes the text.
     fn takes_text(self) -> bool {
         self != Self::Remove
     }
@@ -172,6 +176,7 @@ struct Options {
 }
 
 impl Options {
+    /// Parses the edit request from the arguments.
     fn parse(args: &BoundArgs) -> Result<Self> {
         let symbol = args
             .text("symbol")?
@@ -245,6 +250,7 @@ impl Options {
     }
 }
 
+/// Returns the kind of the symbol from the arguments.
 fn kind_param(args: &BoundArgs) -> Result<(Option<SymbolKind>, Option<String>)> {
     match args.value("kind") {
         None | Some(Value::Null) => Ok((None, None)),
@@ -263,6 +269,7 @@ fn kind_param(args: &BoundArgs) -> Result<(Option<SymbolKind>, Option<String>)> 
     }
 }
 
+/// Returns the validation mode from the arguments.
 fn validate_param(args: &BoundArgs) -> Result<Validate> {
     match args.value("validate") {
         None | Some(Value::Null) => Ok(Validate::Reject),
@@ -281,6 +288,7 @@ fn validate_param(args: &BoundArgs) -> Result<Validate> {
     }
 }
 
+/// Builds the error for the missing argument.
 fn missing(name: &str) -> Error {
     Error::new(
         ErrorCode::MissingParam,
@@ -288,6 +296,7 @@ fn missing(name: &str) -> Error {
     )
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -304,6 +313,7 @@ struct PlannedEdit {
 }
 
 impl StageImpl for CodeEdit {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -312,6 +322,7 @@ impl StageImpl for CodeEdit {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.value("action").is_some() {
             Options::parse(args)?;
@@ -323,12 +334,14 @@ impl StageImpl for CodeEdit {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for CodeEdit {
+    /// Plans the edit for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -431,6 +444,7 @@ impl EffectStage for CodeEdit {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned edit.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -540,6 +554,7 @@ fn added(before: &[SyntaxIssue], after: Vec<SyntaxIssue>) -> Vec<SyntaxIssue> {
     new
 }
 
+/// Returns the text of the number of the syntax errors.
 fn error_count(count: usize) -> String {
     if count == 1 {
         "1 syntax error".to_owned()
@@ -548,6 +563,7 @@ fn error_count(count: usize) -> String {
     }
 }
 
+/// Returns the line that describes the syntax issue.
 fn issue_line(path: &Path, language: &LanguageId, issue: &SyntaxIssue) -> String {
     format!(
         "{}:{}:{} {} [{language}]",
@@ -639,6 +655,7 @@ fn unsupported(registry: &Registry, path: &Path) -> Error {
     .with_expected(serde_json::json!(names))
 }
 
+/// Returns the qualified name of the symbol.
 fn qualified(info: &SymbolInfo) -> String {
     match &info.container {
         Some(container) => format!("{container}.{}", info.name),
@@ -646,6 +663,7 @@ fn qualified(info: &SymbolInfo) -> String {
     }
 }
 
+/// Returns the text of the range of lines.
 fn range_text((first, last): (u64, u64)) -> String {
     if first == last {
         first.to_string()
@@ -768,6 +786,7 @@ struct Edited {
 }
 
 impl Edited {
+    /// Builds the edit of the symbol.
     fn make(
         parsed: &ParsedSource<'_>,
         symbols: &[SymbolInfo],
@@ -876,6 +895,7 @@ impl Edited {
     }
 }
 
+/// Builds the error for the symbol without a body.
 fn no_body(info: &SymbolInfo) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -993,10 +1013,12 @@ fn looks_like_function(text: &str) -> bool {
     rest.starts_with("fn ") || rest.starts_with("fn(")
 }
 
+/// Converts the value to an index.
 fn to_index(value: u64) -> usize {
     usize::try_from(value).unwrap_or(usize::MAX)
 }
 
+/// Replaces the part of the text with the new text.
 fn splice(text: &str, from: usize, to: usize, with: &str) -> String {
     let from = from.min(text.len());
     let to = to.clamp(from, text.len());
@@ -1007,6 +1029,7 @@ fn splice(text: &str, from: usize, to: usize, with: &str) -> String {
     out
 }
 
+/// Returns the number of the line breaks of the text.
 fn newlines(text: &str) -> u64 {
     u64::try_from(text.matches('\n').count()).unwrap_or(u64::MAX)
 }
@@ -1023,6 +1046,7 @@ fn line_of(text: &str, byte: usize) -> u64 {
     1 + newlines(&text[..byte])
 }
 
+/// Returns the start of the line that contains the byte.
 fn line_start(text: &str, byte: usize) -> usize {
     let byte = byte.min(text.len());
     text[..byte].rfind('\n').map_or(0, |at| at + 1)
@@ -1131,6 +1155,7 @@ fn is_decorator(line: &str) -> bool {
         && (after.is_empty() || after.starts_with('('))
 }
 
+/// Returns the start of the line before the start.
 fn previous_line_start(text: &str, start: usize) -> usize {
     if start == 0 {
         return 0;
@@ -1138,6 +1163,7 @@ fn previous_line_start(text: &str, start: usize) -> usize {
     line_start(text, start - 1)
 }
 
+/// Returns whether a blank line precedes the start.
 fn blank_line_before(text: &str, start: usize) -> bool {
     start > 0
         && text[previous_line_start(text, start)..start]
@@ -1145,6 +1171,7 @@ fn blank_line_before(text: &str, start: usize) -> bool {
             .is_empty()
 }
 
+/// Returns whether a blank line begins at the start.
 fn blank_line_at(text: &str, start: usize) -> bool {
     let end = after_line(text, start);
     start < text.len() && text[start..end].trim().is_empty()
@@ -1249,6 +1276,7 @@ fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
 mod tests {
     use super::*;
 
+    /// Covers the case: text is reindented with its relative indentation.
     #[test]
     fn text_is_reindented_with_its_relative_indentation() {
         let text = "    if x:\n        return 1\n    return 2\n";
@@ -1259,6 +1287,7 @@ mod tests {
         assert_eq!(reindent("a\n\n  b", "\t", false), "a\n\n\t  b");
     }
 
+    /// Covers the case: the indentation unit is read from the file.
     #[test]
     fn the_indentation_unit_is_read_from_the_file() {
         assert_eq!(indent_unit("fn f() {\n\tx;\n}\n"), "\t");
@@ -1266,6 +1295,7 @@ mod tests {
         assert_eq!(indent_unit("x = 1\n"), DEFAULT_UNIT);
     }
 
+    /// Covers the case: lines are found around an offset.
     #[test]
     fn lines_are_found_around_an_offset() {
         let text = "a\nbb\nccc";
@@ -1279,6 +1309,7 @@ mod tests {
         assert_eq!(leading_space("x\n  y", 3), "  ");
     }
 
+    /// Covers the case: attributes and decorators belong to the definition above.
     #[test]
     fn attributes_and_decorators_belong_to_the_definition_above() {
         let text = "fn a() {}\n\n#[test]\n/// doc\nfn b() {}\n";
@@ -1289,6 +1320,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a statement that starts with an at sign is not a decorator.
     #[test]
     fn a_statement_that_starts_with_an_at_sign_is_not_a_decorator() {
         assert!(is_decorator("@property"));
@@ -1302,6 +1334,7 @@ mod tests {
         assert_eq!(&text[leading_start(text, at)..], "def run; end\n");
     }
 
+    /// Covers the case: functions are told from fields.
     #[test]
     fn functions_are_told_from_fields() {
         assert!(looks_like_function("pub fn run(&self) {}"));
@@ -1311,11 +1344,13 @@ mod tests {
         assert!(!looks_like_function("fnord: u32,"));
     }
 
+    /// Covers the case: a program text is quoted with escapes.
     #[test]
     fn a_program_text_is_quoted_with_escapes() {
         assert_eq!(quote("a\"b\\c\nd"), "\"a\\\"b\\\\c\\nd\"");
     }
 
+    /// Covers the case: line endings are told apart.
     #[test]
     fn line_endings_are_told_apart() {
         assert!(uniformly_crlf("a\r\nb\r\n"));
@@ -1323,6 +1358,7 @@ mod tests {
         assert!(!uniformly_crlf("a\nb\n"));
     }
 
+    /// Covers the case: an entity tag of read is parsed.
     #[test]
     fn an_entity_tag_of_read_is_parsed() {
         let tag = Etag::parse_text("ff-10-1-2-0").unwrap();
@@ -1341,6 +1377,7 @@ mod tests {
         assert!(Etag::parse_text("ff-10-1-2-0-sha256:00-1").is_none());
     }
 
+    /// Covers the case: the difference is one hunk with context.
     #[test]
     fn the_difference_is_one_hunk_with_context() {
         let old = "1\n2\n3\n4\n5\n6\n7\n8\n9\n";
@@ -1356,6 +1393,7 @@ mod tests {
         assert!(difference("/p", old, old).is_none());
     }
 
+    /// Covers the case: a line without a line ending is marked.
     #[test]
     fn a_line_without_a_line_ending_is_marked() {
         let (hunk, _, _) = difference("/p", "a\nb", "a\nc").unwrap();
@@ -1365,6 +1403,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: syntax errors that the file had do not count as added.
     #[test]
     fn syntax_errors_that_the_file_had_do_not_count_as_added() {
         let issue = |message: &str| SyntaxIssue {

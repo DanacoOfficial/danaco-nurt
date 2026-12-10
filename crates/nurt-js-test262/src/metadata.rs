@@ -6,7 +6,7 @@
 // Responsibility:   The YAML front matter of a test262 test: flags, includes, features and the negative expectation.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The metadata of a test.
@@ -58,6 +58,7 @@ impl Metadata {
     }
 }
 
+/// Parses the inline list of the metadata value.
 fn inline_list(value: &str) -> Option<Vec<String>> {
     let inner = value.trim().strip_prefix('[')?.strip_suffix(']')?;
     Some(
@@ -148,6 +149,7 @@ pub fn parse(source: &str) -> Metadata {
 mod tests {
     use super::*;
 
+    /// Covers the case: inline and block lists are read.
     #[test]
     fn inline_and_block_lists_are_read() {
         let source = "/*---\nesid: sec-x\ndescription: >\n  text: with colon\nflags: [onlyStrict, async]\nincludes:\n  - compareArray.js\n  - propertyHelper.js\nfeatures: [Symbol.iterator]\n---*/\ncode();\n";
@@ -159,6 +161,7 @@ mod tests {
         assert!(metadata.negative.is_none());
     }
 
+    /// Covers the case: negative tests have a phase and a type.
     #[test]
     fn negative_tests_have_a_phase_and_a_type() {
         let source = "/*---\nnegative:\n  phase: parse\n  type: SyntaxError\nflags: [module]\n---*/\n$DONOTEVALUATE();\n";

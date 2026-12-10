@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic mutation test of the call notation parser (variant B).
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic mutation test of the call notation parser (variant B).
@@ -97,7 +97,7 @@ fn golden_programs() -> Vec<Vec<char>> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/golden/ast/b");
+    .join("../../tests/language/golden/ast/b");
     let mut paths: Vec<_> = fs::read_dir(dir)
         .unwrap()
         .map(|entry| entry.unwrap().path())

@@ -6,7 +6,7 @@
 // Responsibility:   Provides the process host, transaction and request helpers shared by the administration tests against the real system.
 // Dependencies:     nurt-contracts, nurt-testkit, which
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Harness shared by the tests of the administration commands against the real system.
@@ -20,7 +20,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::WriteHandle;
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Applied, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle, OpId, Preserved,
     RollbackReason, RollbackReport, TargetIndex, TargetSpec,
 };

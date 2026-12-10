@@ -6,14 +6,14 @@
 // Responsibility:   Inverse operations of the administration commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of the administration commands.
 //!
 //! The report of a change records the state before and after of every
 //! target. From it this module derives the programs that restore the state;
-//! the engine keeps them with the number of the journal entry and runs them
+//! the engine keeps them with the number of the log entry and runs them
 //! on `undo`, with the rights of the original operation.
 //!
 //! | Command | Recorded target | Undo |
@@ -28,7 +28,7 @@
 //! | `clock.set` | `clock:time` | irreversible |
 //! | `windows.cim` with `invoke` | `cim:<class>.<method>` | the documented opposite method, otherwise irreversible |
 //!
-//! `network.dns_set` on `/etc/resolv.conf` records the file; the journal
+//! `network.dns_set` on `/etc/resolv.conf` records the file; the log
 //! restores it and no program is needed.
 
 use nurt_contracts::record::Change;
@@ -85,6 +85,7 @@ pub fn opposite_method(class: &str, method: &str) -> Option<&'static str> {
     }
 }
 
+/// Reports whether the text needs no escaping.
 fn plain(text: &str) -> bool {
     !text.contains(['"', '\\', '\n', '\r'])
 }
@@ -116,6 +117,7 @@ pub fn derive(kind: &str, changes: &[Change], markers: &[IrreversibleEntry]) -> 
     Some(Undo::Programs(programs))
 }
 
+/// Derives the program text that undoes one change.
 fn one(kind: &str, change: &Change, detail: &str) -> Result<Option<String>, String> {
     let path = change.path.as_str();
     let before = change.before.as_deref();
@@ -195,6 +197,7 @@ fn one(kind: &str, change: &Change, detail: &str) -> Result<Option<String>, Stri
     Ok(None)
 }
 
+/// Derives the program text that restores the state of a CIM call.
 fn cim(call: &str, state: Option<&str>) -> Result<Option<String>, String> {
     let (class, method) = call
         .split_once('.')

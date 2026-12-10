@@ -6,7 +6,7 @@
 // Responsibility:   The builtin `bind`.
 // Dependencies:     builtins, readline, shell
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The builtin `bind`: it shows and changes the key maps and the variables of
@@ -147,6 +147,7 @@ fn bind_command(shell: &mut Shell, map: MapId, text: &str) -> Result<(), String>
     clippy::too_many_lines,
     reason = "the function handles the options of `bind` one after another"
 )]
+/// Runs the bind builtin.
 pub(crate) fn bind(shell: &mut Shell, name: &str, args: &[String]) -> Flow<i32> {
     if !shell.state.options.interactive {
         shell.builtin_error(name, "warning: line editing not enabled");

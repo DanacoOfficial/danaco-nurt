@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('icu') binding: string width, transcoding and text decoding for UTF-8, UTF-16LE and Latin-1.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `icu` binding, the subset that the runtime implements without ICU.
@@ -54,6 +54,7 @@ enum Encoding {
 }
 
 impl Encoding {
+    /// Returns the encoding with the name.
     fn from_name(name: &str) -> Option<Encoding> {
         match name.to_ascii_lowercase().as_str() {
             "utf-8" | "utf8" => Some(Encoding::Utf8),
@@ -83,6 +84,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Reports whether the code point has no width.
 fn is_zero_width(code: u32) -> bool {
     matches!(code,
         0x0000..=0x001F | 0x007F..=0x009F | 0x0300..=0x036F | 0x0483..=0x0489 | 0x0591..=0x05BD
@@ -90,6 +92,7 @@ fn is_zero_width(code: u32) -> bool {
         | 0x20D0..=0x20FF | 0xFE00..=0xFE0F | 0xFE20..=0xFE2F | 0xFEFF | 0xE0100..=0xE01EF)
 }
 
+/// Reports whether the code point is wide.
 fn is_wide(code: u32) -> bool {
     matches!(code,
         0x1100..=0x115F | 0x231A..=0x231B | 0x2329..=0x232A | 0x23E9..=0x23EC | 0x23F0 | 0x23F3
@@ -109,6 +112,7 @@ fn is_wide(code: u32) -> bool {
         | 0x1F947..=0x1F9FF | 0x1FA70..=0x1FAFF | 0x20000..=0x3FFFD)
 }
 
+/// Returns the display width of the string.
 fn get_string_width(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let text = call.arg(scope, 0);
     let text = scope.to_rust_string(text)?;
@@ -123,6 +127,7 @@ fn get_string_width(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Valu
     Ok(scope.number(f64::from(width)))
 }
 
+/// Returns the name of the error code.
 fn icu_err_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let code = call.arg(scope, 0);
     let code = num_traits::AsPrimitive::<i32>::as_(scope.as_number(code).unwrap_or(0.0));
@@ -141,12 +146,14 @@ fn icu_err_name(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.string(name)
 }
 
+/// Returns the bytes of the value, if it holds them.
 fn bytes_of(scope: &mut dyn Scope, value: Value) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let found = scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes));
     found.then_some(out)
 }
 
+/// Decodes the bytes in the encoding to text.
 fn decode_text(encoding: Encoding, bytes: &[u8]) -> String {
     match encoding {
         Encoding::Utf8 => String::from_utf8_lossy(bytes).into_owned(),
@@ -161,6 +168,7 @@ fn decode_text(encoding: Encoding, bytes: &[u8]) -> String {
     }
 }
 
+/// Returns the character of the byte in the Windows-1252 encoding.
 fn windows_1252(byte: u8) -> char {
     if (0x80..0xA0).contains(&byte) {
         WINDOWS_1252_HIGH
@@ -172,6 +180,7 @@ fn windows_1252(byte: u8) -> char {
     }
 }
 
+/// Transcodes the bytes between encodings.
 fn transcode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let source = call.arg(scope, 0);
     let from = call.arg(scope, 1);
@@ -227,12 +236,14 @@ fn transcode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.call(from_function, buffer_class, &[buffer])
 }
 
+/// Reports whether the converter with the name exists.
 fn has_converter(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
     Ok(scope.boolean(Encoding::from_name(&name).is_some()))
 }
 
+/// Returns the converter with the name.
 fn get_converter(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let name = call.arg(scope, 0);
     let name = scope.to_rust_string(name)?;
@@ -278,6 +289,7 @@ fn complete_prefix(encoding: Encoding, bytes: &[u8]) -> usize {
     }
 }
 
+/// Reports whether the bytes are invalid in the encoding.
 fn is_invalid(encoding: Encoding, bytes: &[u8]) -> bool {
     match encoding {
         Encoding::Windows1252 => false,
@@ -292,6 +304,7 @@ fn is_invalid(encoding: Encoding, bytes: &[u8]) -> bool {
     }
 }
 
+/// Decodes the bytes with the converter.
 fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let handle = call.arg(scope, 0);
     let converter = scope
@@ -347,6 +360,7 @@ fn decode(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     scope.string(&text)
 }
 
+/// Returns the name of the encoding.
 fn name_of(encoding: Encoding) -> &'static str {
     match encoding {
         Encoding::Utf8 => "utf-8",

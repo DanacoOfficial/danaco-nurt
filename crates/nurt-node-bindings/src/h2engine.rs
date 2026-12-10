@@ -6,7 +6,7 @@
 // Responsibility:   The HTTP/2 engine of the Node layer: the h2 crate driven by hand over byte buffers, and the H2Engine class that exposes it to scripts.
 // Dependencies:     h2, http, bytes, tokio, nurt_js, crate::bindings::fs::codec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The HTTP/2 engine.
@@ -64,6 +64,7 @@ struct Buffers {
 struct MemoryIo(Rc<RefCell<Buffers>>);
 
 impl AsyncRead for MemoryIo {
+    /// Reads the available bytes into the buffer.
     fn poll_read(
         self: Pin<&mut Self>,
         _cx: &mut Context<'_>,
@@ -85,6 +86,7 @@ impl AsyncRead for MemoryIo {
 }
 
 impl AsyncWrite for MemoryIo {
+    /// Writes the data to the output buffer.
     fn poll_write(
         self: Pin<&mut Self>,
         _cx: &mut Context<'_>,
@@ -94,10 +96,12 @@ impl AsyncWrite for MemoryIo {
         Poll::Ready(Ok(data.len()))
     }
 
+    /// Flushes the output, which completes immediately.
     fn poll_flush(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         Poll::Ready(Ok(()))
     }
 
+    /// Shuts down the output, which completes immediately.
     fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         Poll::Ready(Ok(()))
     }
@@ -106,10 +110,12 @@ impl AsyncWrite for MemoryIo {
 struct Flag(AtomicBool);
 
 impl Wake for Flag {
+    /// Marks the waker as woken.
     fn wake(self: Arc<Self>) {
         self.0.store(true, Ordering::SeqCst);
     }
 
+    /// Marks the waker as woken through a reference.
     fn wake_by_ref(self: &Arc<Self>) {
         self.0.store(true, Ordering::SeqCst);
     }
@@ -197,6 +203,7 @@ pub(crate) struct Engine {
     ended: bool,
 }
 
+/// Converts the header map into a vector of name and value pairs.
 fn header_pairs(map: &HeaderMap) -> Vec<(String, String)> {
     map.iter()
         .map(|(name, value)| {
@@ -208,6 +215,7 @@ fn header_pairs(map: &HeaderMap) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Fills the header map with the given name and value pairs.
 fn fill(map: &mut HeaderMap, pairs: &[(String, String)]) {
     for (name, value) in pairs {
         if let (Ok(name), Ok(value)) = (
@@ -281,14 +289,17 @@ impl Engine {
         std::mem::take(&mut self.io.borrow_mut().outbound)
     }
 
+    /// Takes the events that were produced since the last call.
     pub(crate) fn take_events(&mut self) -> Vec<Event> {
         std::mem::take(&mut self.events)
     }
 
+    /// Returns the number of the open streams.
     pub(crate) fn stream_count(&self) -> usize {
         self.streams.len()
     }
 
+    /// Ends the connection after the given error and records the failure event.
     fn fail(&mut self, error: &h2::Error) {
         if self.ended {
             return;
@@ -315,6 +326,7 @@ impl Engine {
         }
     }
 
+    /// Polls the connection state and processes the frames that became available.
     fn poll_connection(&mut self, context: &mut Context<'_>) {
         match std::mem::replace(&mut self.connection, Connection::Closed) {
             Connection::ClientHandshake(mut future) => match future.as_mut().poll(context) {
@@ -378,6 +390,7 @@ impl Engine {
         }
     }
 
+    /// Records the settings event once the peer settings are known.
     fn announce_settings(&mut self) {
         if !self.announced_settings
             && matches!(
@@ -390,6 +403,7 @@ impl Engine {
         }
     }
 
+    /// Marks the connection as ended and records the closing event.
     fn finish(&mut self) {
         if !self.ended {
             self.ended = true;
@@ -397,6 +411,7 @@ impl Engine {
         }
     }
 
+    /// Accepts the request together with its responder and registers the new stream.
     fn accept(&mut self, request: Request<RecvStream>, responder: SendResponse<Bytes>) {
         let id = responder.stream_id().as_u32();
         let (parts, receiver) = request.into_parts();
@@ -434,6 +449,7 @@ impl Engine {
         );
     }
 
+    /// Polls the open streams for data and events.
     fn poll_streams(&mut self, context: &mut Context<'_>) {
         self.poll_streams_ids(context);
         self.poll_streams_step_2(context);
@@ -767,6 +783,7 @@ impl Engine {
         self.streams.clear();
     }
 
+    /// Returns whether the engine works on the server side.
     pub(crate) fn is_server(&self) -> bool {
         self.server
     }
@@ -788,6 +805,7 @@ struct Handle {
     engine: RefCell<Engine>,
 }
 
+/// Returns the engine handle wrapped in the given value.
 fn handle_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<Handle>> {
     scope
         .wrapped(value)?
@@ -795,11 +813,13 @@ fn handle_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<Handle>> {
         .ok_or_else(|| errors::invalid_this("H2Engine"))
 }
 
+/// Returns the numeric property with the given name of the object when present.
 fn number_property(scope: &mut dyn Scope, object: Value, name: &str) -> Option<f64> {
     let value = scope.get_named(object, name).ok()?;
     scope.as_number(value)
 }
 
+/// Constructs the engine from the arguments of the call.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let server = call.arg(scope, 0);
     let server = scope.to_boolean(server);
@@ -834,6 +854,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Converts the given list value into name and value pairs.
 fn pairs_of(scope: &mut dyn Scope, list: Value) -> JsResult<Vec<(String, String)>> {
     let count = scope.array_length(list)?;
     let mut pairs = Vec::new();
@@ -847,6 +868,7 @@ fn pairs_of(scope: &mut dyn Scope, list: Value) -> JsResult<Vec<(String, String)
     Ok(pairs)
 }
 
+/// Converts the name and value pairs into an array value.
 fn pairs_array(scope: &mut dyn Scope, pairs: &[(String, String)]) -> JsResult<Value> {
     let mut items = Vec::with_capacity(pairs.len() * 2);
     for (name, value) in pairs {
@@ -856,6 +878,7 @@ fn pairs_array(scope: &mut dyn Scope, pairs: &[(String, String)]) -> JsResult<Va
     scope.new_array_from(&items)
 }
 
+/// Returns the bytes of the given buffer value.
 fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     let mut out = Vec::new();
     if scope.with_bytes(value, &mut |bytes: &mut [u8]| out.extend_from_slice(bytes)) {
@@ -870,6 +893,7 @@ fn bytes_of(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     }
 }
 
+/// Converts the event into an object value.
 fn event_object(scope: &mut dyn Scope, event: Event) -> JsResult<Value> {
     let object = scope.new_object()?;
     match event {
@@ -927,6 +951,7 @@ fn event_object(scope: &mut dyn Scope, event: Event) -> JsResult<Value> {
     Ok(object)
 }
 
+/// Returns the engine handle wrapped in the receiver of the call.
 fn this_engine(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Rc<Handle>> {
     handle_of(scope, call.this)
 }
@@ -1106,6 +1131,7 @@ pub(crate) fn register(scope: &mut dyn Scope, exports: Value) -> JsResult<()> {
 mod tests {
     use super::*;
 
+    /// Returns the default settings used by the tests.
     fn defaults() -> Settings {
         Settings {
             initial_window_size: 65_535,
@@ -1138,6 +1164,7 @@ mod tests {
         (from_client, from_server)
     }
 
+    /// Converts the given pairs of text into owned name and value pairs.
     fn pairs(items: &[(&str, &str)]) -> Vec<(String, String)> {
         items
             .iter()
@@ -1145,6 +1172,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: request response trailers and close.
     #[test]
     fn request_response_trailers_and_close() {
         let mut client = Engine::new(false, &defaults());
@@ -1215,6 +1243,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reset reaches the peer.
     #[test]
     fn reset_reaches_the_peer() {
         let mut client = Engine::new(false, &defaults());

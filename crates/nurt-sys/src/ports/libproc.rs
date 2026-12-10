@@ -6,7 +6,7 @@
 // Responsibility:   Decoder of `struct socket_fdinfo` returned by `proc_pidfdinfo(PROC_PIDFDSOCKETINFO)` on macOS.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoder of `struct socket_fdinfo` returned by
@@ -66,6 +66,7 @@ mod state {
     pub(super) const TIME_WAIT: i32 = 10;
 }
 
+/// Converts the TCP state of the system to a port state.
 fn tcp_state(value: i32) -> PortState {
     match value {
         state::LISTEN => PortState::Listen,
@@ -82,12 +83,14 @@ fn tcp_state(value: i32) -> PortState {
     }
 }
 
+/// Reads a 32-bit integer at the offset.
 fn int(buffer: &[u8], offset: usize) -> Option<i32> {
     Some(i32::from_ne_bytes(
         buffer.get(offset..offset + 4)?.try_into().ok()?,
     ))
 }
 
+/// Reads a port number at the offset.
 fn port(buffer: &[u8], offset: usize) -> Option<u16> {
     let raw = int(buffer, offset)?.to_ne_bytes();
     let low = if cfg!(target_endian = "little") {
@@ -98,6 +101,7 @@ fn port(buffer: &[u8], offset: usize) -> Option<u16> {
     Some(u16::from_be(u16::from_ne_bytes(low)))
 }
 
+/// Reads an IP address at the offset.
 fn address(buffer: &[u8], offset: usize, ipv4: bool) -> Option<IpAddr> {
     let octets: [u8; 16] = buffer.get(offset..offset + 16)?.try_into().ok()?;
     if ipv4 {

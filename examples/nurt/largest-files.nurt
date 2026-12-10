@@ -1,0 +1,14 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Lists the `count` largest files below `dir` that are larger than `min`,
+# the largest first. The program only reads.
+#
+#   nurt run largest-files.nurt dir: "/home/user" min: 500mb count: 10
+params {
+    dir: path
+    min: size = 100mb
+    count: int = 20
+}
+find @dir glob: "**" type: file |> filter size > @min |> sort size order: desc |> first @count |> select path size modified

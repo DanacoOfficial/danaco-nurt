@@ -6,7 +6,7 @@
 // Responsibility:   Named pipe transport of the control channel on Windows.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Named pipe transport of the control channel on Windows.
@@ -67,6 +67,7 @@ unsafe impl Send for Handle {}
 unsafe impl Sync for Handle {}
 
 impl Drop for Handle {
+    /// Closes the handle.
     fn drop(&mut self) {
         // SAFETY: the handle came from a successful Win32 call and is closed
         // exactly once.
@@ -83,6 +84,7 @@ unsafe impl Send for SecurityDescriptor {}
 unsafe impl Sync for SecurityDescriptor {}
 
 impl Drop for SecurityDescriptor {
+    /// Frees the security descriptor.
     fn drop(&mut self) {
         // SAFETY: the descriptor was allocated by
         // `ConvertStringSecurityDescriptorToSecurityDescriptorW`.
@@ -90,6 +92,7 @@ impl Drop for SecurityDescriptor {
     }
 }
 
+/// Converts the text into a null terminated wide string.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().chain(std::iter::once(0)).collect()
 }
@@ -99,6 +102,7 @@ pub(super) fn pipe_name() -> io::Result<String> {
     Ok(format!(r"\\.\pipe\nurt-service-{}", current_user_sid()?))
 }
 
+/// Creates the descriptor that only the owner can use.
 fn owner_only_descriptor(sid: &str) -> io::Result<SecurityDescriptor> {
     let sddl = wide(&format!("D:P(A;;GA;;;{sid})(A;;GA;;;SY)"));
     let mut descriptor: PSECURITY_DESCRIPTOR = ptr::null_mut();
@@ -142,6 +146,7 @@ impl PipeListener {
         Ok(listener)
     }
 
+    /// Creates an instance of the pipe.
     fn instance(&self, first: bool) -> io::Result<Arc<Handle>> {
         let attributes = SECURITY_ATTRIBUTES {
             nLength: u32::try_from(std::mem::size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(0),
@@ -174,6 +179,7 @@ impl PipeListener {
 }
 
 impl Listener for PipeListener {
+    /// Accepts a connection.
     fn accept(&self) -> io::Result<Accepted> {
         let taken = self
             .next
@@ -214,10 +220,12 @@ impl Listener for PipeListener {
         })
     }
 
+    /// Wakes the accepting thread with a connection.
     fn wake(&self) {
         let _ = OpenOptions::new().read(true).write(true).open(&self.name);
     }
 
+    /// Removes the pending instance of the pipe.
     fn remove(&self) {
         self.next
             .lock()
@@ -233,6 +241,7 @@ enum Completion {
 }
 
 impl Completion {
+    /// Creates the state of an overlapped call from its result.
     fn from_call(ok: i32) -> Self {
         if ok != 0 {
             return Self::Pending;
@@ -303,6 +312,7 @@ struct PipeStream {
 }
 
 impl Read for PipeStream {
+    /// Reads bytes from the pipe.
     fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         let handle = Arc::clone(&self.handle);
@@ -324,6 +334,7 @@ impl Read for PipeStream {
 }
 
 impl Write for PipeStream {
+    /// Writes bytes to the pipe.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         let length = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
         let handle = Arc::clone(&self.handle);
@@ -336,12 +347,14 @@ impl Write for PipeStream {
         })
     }
 
+    /// Reports success because there is nothing to flush.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl TimedRead for PipeStream {
+    /// Sets the idle timeout of the connection.
     fn set_idle(&mut self, limit: Option<Duration>) -> io::Result<()> {
         self.idle = limit;
         Ok(())

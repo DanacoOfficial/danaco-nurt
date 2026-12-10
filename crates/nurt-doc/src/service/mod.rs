@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the document service used by other commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of the document service used by other commands.
@@ -77,6 +77,7 @@ impl DocumentService {
         &self.options
     }
 
+    /// Returns the format with the identifier.
     fn format(&self, id: &DocFormatId) -> Result<&dyn DocFormat> {
         self.registry.get(id).ok_or_else(|| {
             Error::new(
@@ -89,14 +90,17 @@ impl DocumentService {
 }
 
 impl DocService for DocumentService {
+    /// Returns the information about the registered formats.
     fn formats(&self) -> Vec<DocFormatInfo> {
         self.registry.infos()
     }
 
+    /// Detects the format of the bytes by the path and the content.
     fn detect_format(&self, path: Option<&Path>, bytes: &[u8]) -> Option<DocFormatId> {
         self.registry.detect(path, bytes)
     }
 
+    /// Reads the keys of the bytes in the format.
     fn read_keys(
         &self,
         bytes: &[u8],
@@ -132,6 +136,7 @@ impl DocService for DocumentService {
         Ok(items)
     }
 
+    /// Checks the syntax of the bytes in the format.
     fn check_syntax(&self, bytes: &[u8], format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
         let doc_format = self.format(format)?;
         check_size(bytes, &self.options)?;
@@ -145,6 +150,7 @@ impl DocService for DocumentService {
         Ok(doc_format.check_syntax(&text, &self.options))
     }
 
+    /// Serializes the records in the format.
     fn serialize_records(
         &self,
         records: &[Record],
@@ -155,6 +161,7 @@ impl DocService for DocumentService {
     }
 }
 
+/// Returns the name of the alias of the node, if it has one.
 fn alias_name(tree: &DocTree, node: crate::model::NodeId) -> Option<String> {
     let target = tree[node].alias_of?;
     tree.get(target).and_then(|target| target.anchor.clone())
@@ -174,6 +181,7 @@ struct FileOffsets {
 }
 
 impl FileOffsets {
+    /// Creates the table of the positions of the text.
     fn new(encoding: TextEncoding, text: &[u8]) -> Self {
         let mut units_before_block = Vec::new();
         if matches!(encoding, TextEncoding::Utf16Le | TextEncoding::Utf16Be) {
@@ -190,6 +198,7 @@ impl FileOffsets {
         }
     }
 
+    /// Returns the offset of the position in the text.
     fn offset(&self, text: &[u8], at: usize) -> u64 {
         let at = at.min(text.len());
         let at_u64 = u64::try_from(at).unwrap_or(u64::MAX);
@@ -230,6 +239,7 @@ fn utf16_units(bytes: &[u8]) -> u64 {
 mod tests {
     use super::*;
 
+    /// Covers the case: utf16 offsets count code units across blocks.
     #[test]
     fn utf16_offsets_count_code_units_across_blocks() {
         let text = format!("{}é😀x", "a".repeat(OFFSET_BLOCK * 3 - 2));
@@ -247,6 +257,7 @@ mod tests {
         assert_eq!(offsets.offset(text.as_bytes(), usize::MAX), expected(&text));
     }
 
+    /// Covers the case: utf8 offsets account for the byte order mark.
     #[test]
     fn utf8_offsets_account_for_the_byte_order_mark() {
         let text = "zażółć";
@@ -258,6 +269,7 @@ mod tests {
         assert_eq!(range, ByteRange::new(4, 5));
     }
 
+    /// Covers the case: syntax check refuses documents above the size limit.
     #[test]
     fn syntax_check_refuses_documents_above_the_size_limit() {
         let options = DocOptions {

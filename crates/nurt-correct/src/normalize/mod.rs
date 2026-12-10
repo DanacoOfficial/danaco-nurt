@@ -6,7 +6,7 @@
 // Responsibility:   Character normalization of program text.
 // Dependencies:     nurt_contracts, positions, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Character normalization of program text.
@@ -61,6 +61,7 @@ pub struct Normalized {
 /// assert_eq!(normalized.corrections.len(), 1);
 /// assert_eq!(normalized.corrections[0].rule.to_string(), "L17");
 /// ```
+/// The example shows the use of `normalize`.
 #[must_use]
 pub fn normalize(text: &str) -> Normalized {
     let pieces = scan(text);
@@ -94,6 +95,7 @@ pub fn normalize(text: &str) -> Normalized {
     }
 }
 
+/// Reports whether the kind of the piece is a space of another script.
 fn is_space_like(kind: PieceKind) -> bool {
     matches!(
         kind,
@@ -164,6 +166,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: leaves a valid program unchanged.
     #[test]
     fn leaves_a_valid_program_unchanged() {
         let text = "find \"/srv/app\" glob: \"**/*.go\"\n|> filter size > 1mb # x\u{a0}y";
@@ -173,6 +176,7 @@ mod tests {
         assert_eq!(normalized.positions.to_original(7), 7);
     }
 
+    /// Covers the case: writes no break space as space.
     #[test]
     fn writes_no_break_space_as_space() {
         let normalized = normalize("find\u{a0}\"/a\"");
@@ -193,6 +197,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes zero width characters inside names.
     #[test]
     fn removes_zero_width_characters_inside_names() {
         let normalized = normalize("fi\u{200b}nd \"/a\" |> co\u{feff}unt");
@@ -201,6 +206,7 @@ mod tests {
         assert_eq!(normalized.corrections[1].to, "");
     }
 
+    /// Covers the case: keeps literal bytes including decomposed names.
     #[test]
     fn keeps_literal_bytes_including_decomposed_names() {
         let text = "find \"/a/zoe\u{308}\u{a0}x\" glob: 'e\u{301}\u{a0}*' /a\u{a0}b/ r\"\u{200b}\"";
@@ -209,6 +215,7 @@ mod tests {
         assert!(normalized.corrections.is_empty());
     }
 
+    /// Covers the case: merges a run of unicode spaces into one correction.
     #[test]
     fn merges_a_run_of_unicode_spaces_into_one_correction() {
         let normalized = normalize("find\u{2003}\u{200b}\u{a0}\"/a\"");
@@ -221,6 +228,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removes unicode space next to an ascii space.
     #[test]
     fn removes_unicode_space_next_to_an_ascii_space() {
         let normalized = normalize("find \u{a0}\"/a\" |>\u{a0} count\u{a0}");
@@ -234,6 +242,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: turns line separators into line feeds.
     #[test]
     fn turns_line_separators_into_line_feeds() {
         let normalized = normalize("list \"/a\"\u{2028}count");
@@ -241,6 +250,7 @@ mod tests {
         assert_eq!(normalized.corrections[0].to, "U+000A");
     }
 
+    /// Covers the case: turns a lone carriage return into a line feed and keeps crlf.
     #[test]
     fn turns_a_lone_carriage_return_into_a_line_feed_and_keeps_crlf() {
         let normalized = normalize("list \"/a\"\rcount");
@@ -253,6 +263,7 @@ mod tests {
         assert!(windows.corrections.is_empty());
     }
 
+    /// Covers the case: brings foreign words into composed form without a correction.
     #[test]
     fn brings_foreign_words_into_composed_form_without_a_correction() {
         let normalized = normalize("e\u{301}cho");
@@ -261,6 +272,7 @@ mod tests {
         assert_eq!(normalized.positions.to_original(normalized.text.len()), 6);
     }
 
+    /// Covers the case: leaves empty and crlf text unchanged.
     #[test]
     fn leaves_empty_and_crlf_text_unchanged() {
         let empty = normalize("");
@@ -271,6 +283,7 @@ mod tests {
         assert!(crlf.corrections.is_empty());
     }
 
+    /// Covers the case: removes a unicode space at the start of the text.
     #[test]
     fn removes_a_unicode_space_at_the_start_of_the_text() {
         let normalized = normalize("\u{a0}list \"/a\"");
@@ -280,6 +293,7 @@ mod tests {
         assert_eq!(normalized.positions.to_original(0), 2);
     }
 
+    /// Covers the case: reports positions in the text as written.
     #[test]
     fn reports_positions_in_the_text_as_written() {
         let normalized = normalize("\u{feff}find \"/a\"\nlist\u{a0}\"/b\"");

@@ -6,17 +6,17 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (pin).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::time::Duration;
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::ErrorCode;
-use nurt_contracts::journal::{EntryState, OpId, PinRequest};
+use nurt_contracts::log::{EntryState, OpId, PinRequest};
 
 use super::{PinSet, pin_with as pin};
-use crate::undo::testkit::{TestJournal, volume};
+use crate::undo::testkit::{TestLog, volume};
 
 fn request(ids: &[u64], release: bool, until: Option<Duration>) -> PinRequest {
     PinRequest {
@@ -59,124 +59,124 @@ fn pin_set_prunes_ended_pins_and_merges_by_latest_end() {
 
 #[test]
 fn pin_writes_pin_files_outside_the_manifest() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    let manifest = journal.entry(OpId(1)).manifest_hash;
-    let seq = journal.seq();
-    let outcome = pin(&journal, &request(&[1], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    let manifest = log.entry(OpId(1)).manifest_hash;
+    let seq = log.seq();
+    let outcome = pin(&log, &request(&[1], false, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(1)]);
     assert!(outcome.not_available.is_empty());
-    assert_eq!(journal.entry(OpId(1)).manifest_hash, manifest);
-    assert_eq!(journal.seq(), seq);
+    assert_eq!(log.entry(OpId(1)).manifest_hash, manifest);
+    assert_eq!(log.seq(), seq);
     assert!(
-        journal
+        log
             .pins_of(&volume(1))
-            .is_pinned(OpId(1), journal.now_time())
+            .is_pinned(OpId(1), log.now_time())
     );
 }
 
 #[test]
 fn pin_uses_requested_duration_or_configured_default() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    journal.op(None).create("/home/user/b", b"b").commit();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    log.op(None).create("/home/user/b", b"b").commit();
     pin(
-        &journal,
+        &log,
         &request(&[1], false, Some(Duration::from_mins(1))),
     )
     .unwrap();
-    pin(&journal, &request(&[2], false, None)).unwrap();
-    journal.advance(Duration::from_secs(61));
-    let pins = journal.pins_of(&volume(1));
-    assert!(!pins.is_pinned(OpId(1), journal.now_time()));
-    assert!(pins.is_pinned(OpId(2), journal.now_time()));
-    journal.advance(Duration::from_hours(24));
+    pin(&log, &request(&[2], false, None)).unwrap();
+    log.advance(Duration::from_secs(61));
+    let pins = log.pins_of(&volume(1));
+    assert!(!pins.is_pinned(OpId(1), log.now_time()));
+    assert!(pins.is_pinned(OpId(2), log.now_time()));
+    log.advance(Duration::from_hours(24));
     assert!(
-        !journal
+        !log
             .pins_of(&volume(1))
-            .is_pinned(OpId(2), journal.now_time())
+            .is_pinned(OpId(2), log.now_time())
     );
 }
 
 #[test]
 fn pin_protects_from_step_limit_until_release_expires_entry() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    pin(&journal, &request(&[1], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    pin(&log, &request(&[1], false, None)).unwrap();
     for n in 0..3 {
-        journal
+        log
             .op(None)
             .create(&format!("/home/user/n{n}"), b"n")
             .commit();
     }
-    journal.set_step_limit(2);
-    journal.sweep();
-    assert_eq!(journal.entry(OpId(1)).state, EntryState::Committed);
-    let outcome = pin(&journal, &request(&[1], true, None)).unwrap();
+    log.set_step_limit(2);
+    log.sweep();
+    assert_eq!(log.entry(OpId(1)).state, EntryState::Committed);
+    let outcome = pin(&log, &request(&[1], true, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(1)]);
     assert_eq!(outcome.expired, [OpId(1)]);
-    assert_eq!(journal.entry(OpId(1)).state, EntryState::Expired);
+    assert_eq!(log.entry(OpId(1)).state, EntryState::Expired);
 }
 
 #[test]
 fn pin_release_reports_only_released_entries_that_expired() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    journal.op(None).create("/home/user/b", b"b").commit();
-    journal.op(None).create("/home/user/c", b"c").commit();
-    pin(&journal, &request(&[1, 3], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    log.op(None).create("/home/user/b", b"b").commit();
+    log.op(None).create("/home/user/c", b"c").commit();
+    pin(&log, &request(&[1, 3], false, None)).unwrap();
     for n in 0..2 {
-        journal
+        log
             .op(None)
             .create(&format!("/home/user/n{n}"), b"n")
             .commit();
     }
-    journal.set_step_limit(3);
-    let outcome = pin(&journal, &request(&[1, 3], true, None)).unwrap();
+    log.set_step_limit(3);
+    let outcome = pin(&log, &request(&[1, 3], true, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(1), OpId(3)]);
     assert_eq!(outcome.expired, [OpId(1)]);
-    assert_eq!(journal.entry(OpId(2)).state, EntryState::Expired);
-    assert_eq!(journal.entry(OpId(3)).state, EntryState::Committed);
+    assert_eq!(log.entry(OpId(2)).state, EntryState::Expired);
+    assert_eq!(log.entry(OpId(3)).state, EntryState::Committed);
 }
 
 #[test]
 fn pin_without_release_expires_nothing() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    journal.op(None).create("/home/user/b", b"b").commit();
-    journal.set_step_limit(1);
-    let outcome = pin(&journal, &request(&[1], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    log.op(None).create("/home/user/b", b"b").commit();
+    log.set_step_limit(1);
+    let outcome = pin(&log, &request(&[1], false, None)).unwrap();
     assert!(outcome.expired.is_empty());
-    assert_eq!(journal.entry(OpId(1)).state, EntryState::Committed);
+    assert_eq!(log.entry(OpId(1)).state, EntryState::Committed);
 }
 
 #[test]
 fn pin_reports_unavailable_entries() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    journal.op(None).create("/home/user/b", b"b").commit();
-    journal.op(None).create("/home/user/c", b"c").commit();
-    journal.expire(OpId(1));
-    journal.set_state(OpId(2), EntryState::Undone);
-    let outcome = pin(&journal, &request(&[1, 2, 3, 3, 9], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    log.op(None).create("/home/user/b", b"b").commit();
+    log.op(None).create("/home/user/c", b"c").commit();
+    log.expire(OpId(1));
+    log.set_state(OpId(2), EntryState::Undone);
+    let outcome = pin(&log, &request(&[1, 2, 3, 3, 9], false, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(3)]);
     assert_eq!(outcome.not_available, [OpId(1), OpId(2), OpId(9)]);
 }
 
 #[test]
 fn pin_marks_every_volume_of_a_multi_volume_entry() {
-    let journal = TestJournal::new();
-    journal
+    let log = TestLog::new();
+    log
         .op(None)
         .create("/home/user/a", b"a")
         .on_volumes(&[1, 2])
         .commit();
-    pin(&journal, &request(&[1], false, None)).unwrap();
-    let now = journal.now_time();
-    assert!(journal.pins_of(&volume(1)).is_pinned(OpId(1), now));
-    assert!(journal.pins_of(&volume(2)).is_pinned(OpId(1), now));
-    pin(&journal, &request(&[1], true, None)).unwrap();
-    assert!(!journal.pins_of(&volume(2)).is_pinned(OpId(1), now));
+    pin(&log, &request(&[1], false, None)).unwrap();
+    let now = log.now_time();
+    assert!(log.pins_of(&volume(1)).is_pinned(OpId(1), now));
+    assert!(log.pins_of(&volume(2)).is_pinned(OpId(1), now));
+    pin(&log, &request(&[1], true, None)).unwrap();
+    assert!(!log.pins_of(&volume(2)).is_pinned(OpId(1), now));
 }
 
 #[test]
@@ -244,13 +244,13 @@ fn merge_with_an_empty_set_and_of_disjoint_entries_keeps_every_pin() {
 
 #[test]
 fn pinning_nothing_or_releasing_unknown_entries_changes_and_expires_nothing() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    let nothing = pin(&journal, &request(&[], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    let nothing = pin(&log, &request(&[], false, None)).unwrap();
     assert!(nothing.changed.is_empty());
     assert!(nothing.not_available.is_empty());
     assert!(nothing.expired.is_empty());
-    let unknown = pin(&journal, &request(&[9, 9], true, None)).unwrap();
+    let unknown = pin(&log, &request(&[9, 9], true, None)).unwrap();
     assert!(unknown.changed.is_empty());
     assert_eq!(unknown.not_available, [OpId(9)]);
     assert!(unknown.expired.is_empty());
@@ -258,26 +258,26 @@ fn pinning_nothing_or_releasing_unknown_entries_changes_and_expires_nothing() {
 
 #[test]
 fn releasing_a_pin_stops_the_protection_at_once() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    pin(&journal, &request(&[1], false, None)).unwrap();
-    let outcome = pin(&journal, &request(&[1], true, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    pin(&log, &request(&[1], false, None)).unwrap();
+    let outcome = pin(&log, &request(&[1], true, None)).unwrap();
     assert_eq!(outcome.changed, [OpId(1)]);
     assert!(outcome.expired.is_empty());
     assert!(
-        !journal
+        !log
             .pins_of(&volume(1))
-            .is_pinned(OpId(1), journal.now_time())
+            .is_pinned(OpId(1), log.now_time())
     );
-    let again = pin(&journal, &request(&[1], true, None)).unwrap();
+    let again = pin(&log, &request(&[1], true, None)).unwrap();
     assert_eq!(again.changed, [OpId(1)]);
 }
 
 #[test]
 fn pin_results_carry_no_end_of_pin() {
-    let journal = TestJournal::new();
-    journal.op(None).create("/home/user/a", b"a").commit();
-    let outcome = pin(&journal, &request(&[1], false, None)).unwrap();
+    let log = TestLog::new();
+    log.op(None).create("/home/user/a", b"a").commit();
+    let outcome = pin(&log, &request(&[1], false, None)).unwrap();
     let json = serde_json::to_value(&outcome).unwrap();
     let mut fields: Vec<&str> = json
         .as_object()

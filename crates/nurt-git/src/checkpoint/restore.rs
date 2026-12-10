@@ -6,7 +6,7 @@
 // Responsibility:   Restoring the working tree, and optionally the index, from a checkpoint.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoring the working tree, and optionally the index, from a checkpoint.
@@ -27,7 +27,7 @@ use gix::bstr::{BStr, BString, ByteSlice};
 use gix::hash::ObjectId;
 use gix::objs::tree::EntryKind;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 
 use super::snapshot::{Blobs, snapshot_worktree};
@@ -168,6 +168,7 @@ fn observed_expect(path: &Path) -> Result<Expect> {
     }
 }
 
+/// Returns the apply kind that corresponds to the entry kind.
 fn apply_kind(kind: EntryKind) -> Option<ApplyKind> {
     match kind {
         EntryKind::Blob => Some(ApplyKind::File),
@@ -429,10 +430,12 @@ fn collapse_directories(
     Ok(())
 }
 
+/// Returns whether the path lies inside the directory.
 fn is_inside(path: &BString, dir: &BString) -> bool {
     path.starts_with(dir.as_slice()) && path.get(dir.len()) == Some(&b'/')
 }
 
+/// Returns whether the directory contains only the deleted files.
 fn only_deleted_files(dir: &Path, rela: &BString, deleted: &BTreeSet<BString>) -> Result<bool> {
     let read_error = |err: std::io::Error| repo_error(&format!("read `{}`", dir.display()), err);
     for entry in std::fs::read_dir(dir).map_err(read_error)? {
@@ -458,7 +461,7 @@ fn only_deleted_files(dir: &Path, rela: &BString, deleted: &BTreeSet<BString>) -
 /// # Errors
 ///
 /// Fails with `E_STALE` when a file or the index changed after planning.
-/// Fails with `E_GIT_LOCKED` when the index is locked. Errors of the journal
+/// Fails with `E_GIT_LOCKED` when the index is locked. Errors of the log
 /// are passed on.
 pub fn apply_restore(plan: &RestorePlan, tx: &mut dyn MutationTx) -> Result<()> {
     if plan.is_empty() {
@@ -499,6 +502,7 @@ pub fn apply_restore(plan: &RestorePlan, tx: &mut dyn MutationTx) -> Result<()> 
     saved.apply_rest(tx)
 }
 
+/// Builds the index state that results from the restore plan.
 fn restored_index(
     repo: &gix::Repository,
     current: &gix::index::State,
@@ -532,6 +536,7 @@ fn restored_index(
     Ok(state)
 }
 
+/// Returns the index mode that corresponds to the entry kind.
 fn index_mode(kind: EntryKind) -> gix::index::entry::Mode {
     use gix::index::entry::Mode;
     match kind {
@@ -544,11 +549,12 @@ fn index_mode(kind: EntryKind) -> gix::index::entry::Mode {
 
 #[cfg(test)]
 mod tests {
-    use super::super::test_journal::{Fixture, RecordingJournal, test_ctx};
+    use super::super::test_log::{Fixture, RecordingLog, test_ctx};
     use super::super::{CreateRequest, apply_create, plan_create};
     use super::*;
 
-    fn checkpoint(fixture: &Fixture, journal: &RecordingJournal, index: bool) {
+    /// Creates a checkpoint of the fixture in a transaction of `log`, including the index when `index` is set.
+    fn checkpoint(fixture: &Fixture, log: &RecordingLog, index: bool) {
         let plan = plan_create(
             &fixture.root,
             &CreateRequest {
@@ -559,18 +565,20 @@ mod tests {
             &test_ctx(),
         )
         .unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_create(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
     }
 
-    fn restore(fixture: &Fixture, journal: &RecordingJournal, request: &RestoreRequest) {
+    /// Restores the fixture from the checkpoint `request` names, in a transaction of `log`.
+    fn restore(fixture: &Fixture, log: &RecordingLog, request: &RestoreRequest) {
         let plan = plan_restore(&fixture.root, request).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_restore(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
     }
 
+    /// Builds the restore request for the given paths.
     fn request(paths: &[&str], index: bool) -> RestoreRequest {
         RestoreRequest {
             checkpoint: "cp-1".into(),
@@ -579,10 +587,12 @@ mod tests {
         }
     }
 
+    /// Returns the last component of the path.
     fn last_name(path: &str) -> String {
         path.rsplit('/').next().unwrap_or_default().to_owned()
     }
 
+    /// Checks that restore rewrites recreates and removes files and undo returns the later state.
     #[test]
     fn restore_rewrites_recreates_and_removes_files_and_undo_returns_the_later_state() {
         let fixture = Fixture::new(&[
@@ -590,8 +600,8 @@ mod tests {
             ("keep.txt", "keep\n"),
             (".gitignore", ".env\n"),
         ]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.write("a.txt", "a = 99\n");
         fixture.write("extra.txt", "extra\n");
         fixture.write("tmp/deep/x.txt", "x\n");
@@ -615,9 +625,9 @@ mod tests {
         assert_eq!(actions, expected);
         assert_eq!(plan.notable()[0].code, Notable::UntrackedRemoved);
         assert_eq!(plan.notable()[0].count, Some(2));
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_restore(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert_eq!(fixture.read("a.txt"), "a = 2\n");
         assert_eq!(fixture.read("keep.txt"), "keep\n");
         assert_eq!(fixture.read(".env"), "SECRET=1\n");
@@ -626,45 +636,48 @@ mod tests {
         let again = plan_restore(&fixture.root, &request(&[], false)).unwrap();
         assert!(again.is_empty());
         assert_eq!(again.notable()[0].code, Notable::NothingMatched);
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), changed);
     }
 
+    /// Checks that restore limited to paths leaves other files.
     #[test]
     fn restore_limited_to_paths_leaves_other_files() {
         let fixture = Fixture::new(&[("src/a.txt", "one\n"), ("b.txt", "two\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.write("src/a.txt", "changed\n");
         fixture.write("b.txt", "changed\n");
         fixture.write("src/new.txt", "new\n");
-        restore(&fixture, &journal, &request(&["src"], false));
+        restore(&fixture, &log, &request(&["src"], false));
         assert_eq!(fixture.read("src/a.txt"), "one\n");
         assert_eq!(fixture.read("b.txt"), "changed\n");
         assert!(!fixture.root.join("src/new.txt").exists());
     }
 
+    /// Checks that restore with index restores staged entries.
     #[test]
     fn restore_with_index_restores_staged_entries() {
         let fixture = Fixture::new(&[("README.md", "readme\n")]);
         fixture.write("t.txt", "staged\n");
         fixture.stage(&["t.txt"]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, true);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, true);
         fixture.unstage_all();
         assert!(!fixture.index_paths().contains(&"t.txt".to_owned()));
         let before = fixture.state();
-        restore(&fixture, &journal, &request(&[], true));
+        restore(&fixture, &log, &request(&[], true));
         assert!(fixture.index_paths().contains(&"t.txt".to_owned()));
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that restore errors name the problem.
     #[test]
     fn restore_errors_name_the_problem() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         let no_index = plan_restore(&fixture.root, &request(&[], true)).unwrap_err();
         assert_eq!(no_index.data().problem.as_deref(), Some("no_index"));
         assert!(!no_index.data().fix.is_empty());
@@ -678,35 +691,38 @@ mod tests {
         );
     }
 
+    /// Checks that restore detects change after planning.
     #[test]
     fn restore_detects_change_after_planning() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.write("a.txt", "two\n");
         let plan = plan_restore(&fixture.root, &request(&[], false)).unwrap();
         fixture.write("a.txt", "three\n");
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let err = apply_restore(&plan, tx.as_mut()).unwrap_err();
         assert_eq!(err.code(), ErrorCode::Stale);
-        journal.rollback(tx);
+        log.rollback(tx);
         assert_eq!(fixture.read("a.txt"), "three\n");
     }
 
+    /// Checks that restore replaces directory by file and undo brings the directory back.
     #[test]
     fn restore_replaces_directory_by_file_and_undo_brings_the_directory_back() {
         let fixture = Fixture::new(&[("item", "file\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.remove("item");
         fixture.write("item/inner.txt", "inner\n");
         let before = fixture.state();
-        restore(&fixture, &journal, &request(&[], false));
+        restore(&fixture, &log, &request(&[], false));
         assert_eq!(fixture.read("item"), "file\n");
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
+    /// Returns the mode of the file in the fixture.
     #[cfg(unix)]
     fn mode(fixture: &Fixture, path: &str) -> u32 {
         use std::os::unix::fs::PermissionsExt;
@@ -717,6 +733,7 @@ mod tests {
             & 0o777
     }
 
+    /// Checks that restore brings back symbolic links and the executable bit.
     #[cfg(unix)]
     #[test]
     fn restore_brings_back_symbolic_links_and_the_executable_bit() {
@@ -728,8 +745,8 @@ mod tests {
         )
         .unwrap();
         symlink("a.txt", fixture.root.join("link")).unwrap();
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         std::fs::remove_file(fixture.root.join("link")).unwrap();
         fixture.write("link", "plain\n");
         std::fs::set_permissions(
@@ -739,42 +756,44 @@ mod tests {
         .unwrap();
         fixture.write("run.sh", "changed\n");
         let before = fixture.state();
-        restore(&fixture, &journal, &request(&[], false));
+        restore(&fixture, &log, &request(&[], false));
         assert_eq!(
             std::fs::read_link(fixture.root.join("link")).unwrap(),
             Path::new("a.txt")
         );
         assert_eq!(fixture.read("run.sh"), "#!/bin/sh\n");
         assert_ne!(mode(&fixture, "run.sh") & 0o100, 0);
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that restore recreates a removed symbolic link.
     #[cfg(unix)]
     #[test]
     fn restore_recreates_a_removed_symbolic_link() {
         use std::os::unix::fs::symlink;
         let fixture = Fixture::new(&[("a.txt", "a\n")]);
         symlink("a.txt", fixture.root.join("link")).unwrap();
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         std::fs::remove_file(fixture.root.join("link")).unwrap();
-        restore(&fixture, &journal, &request(&[], false));
+        restore(&fixture, &log, &request(&[], false));
         assert_eq!(
             std::fs::read_link(fixture.root.join("link")).unwrap(),
             Path::new("a.txt")
         );
     }
 
+    /// Checks that restore replacing a directory by a file gives a plain file.
     #[cfg(unix)]
     #[test]
     fn restore_replacing_a_directory_by_a_file_gives_a_plain_file() {
         let fixture = Fixture::new(&[("item", "file\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.remove("item");
         fixture.write("item/inner.txt", "inner\n");
-        restore(&fixture, &journal, &request(&[], false));
+        restore(&fixture, &log, &request(&[], false));
         assert_eq!(mode(&fixture, "item") & 0o111, 0);
     }
 
@@ -824,11 +843,12 @@ mod tests {
         .unwrap();
     }
 
+    /// Checks that restore refuses a checkpoint tree with paths that leave the working tree.
     #[test]
     fn restore_refuses_a_checkpoint_tree_with_paths_that_leave_the_working_tree() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         for directory in ["..", ".git", ".GIT", ".git.", "git~1"] {
             plant_checkpoint(&fixture, directory);
             let before = fixture.state();
@@ -843,26 +863,28 @@ mod tests {
         }
     }
 
+    /// Checks that restore of other paths ignores an unsafe path outside the scope.
     #[test]
     fn restore_of_other_paths_ignores_an_unsafe_path_outside_the_scope() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         plant_checkpoint(&fixture, ".git");
         assert!(plan_restore(&fixture.root, &request(&["a.txt"], false)).is_ok());
     }
 
+    /// Checks that restore replaces a file that blocks a directory.
     #[test]
     fn restore_replaces_a_file_that_blocks_a_directory() {
         let fixture = Fixture::new(&[("dir/inner.txt", "inner\n")]);
-        let journal = RecordingJournal::default();
-        checkpoint(&fixture, &journal, false);
+        let log = RecordingLog::default();
+        checkpoint(&fixture, &log, false);
         fixture.remove("dir");
         fixture.write("dir", "blocker\n");
         let before = fixture.state();
-        restore(&fixture, &journal, &request(&[], false));
+        restore(&fixture, &log, &request(&[], false));
         assert_eq!(fixture.read("dir/inner.txt"), "inner\n");
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 }

@@ -6,7 +6,7 @@
 // Responsibility:   Comments bound to elements.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Comments bound to elements.
@@ -68,6 +68,7 @@ impl XmlTree {
     /// assert_eq!(tree.comment_before(c), None);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `comment_before`.
     pub fn comment_before(&self, node: NodeId) -> Option<String> {
         let texts: Vec<&str> = self
             .bound_comments(node)

@@ -6,7 +6,7 @@
 // Responsibility:   Statements of a PowerShell script read with `tree-sitter-powershell`.
 // Dependencies:     tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Statements of a PowerShell script read with `tree-sitter-powershell`.
@@ -44,6 +44,7 @@ const CONTROL_NODES: &[&str] = &[
     "flow_control_statement",
 ];
 
+/// Divides the syntax tree of a PowerShell script into segments.
 pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     let mut cursor = root.walk();
     for child in root.children(&mut cursor) {
@@ -60,6 +61,7 @@ pub(super) fn segment(builder: &mut Builder<'_>, root: Node<'_>) {
     }
 }
 
+/// Divides a list of statements into segments.
 fn statements(builder: &mut Builder<'_>, list: Node<'_>) {
     let mut cursor = list.walk();
     for child in list.children(&mut cursor) {
@@ -76,6 +78,7 @@ fn statements(builder: &mut Builder<'_>, list: Node<'_>) {
     }
 }
 
+/// Records the comment, a block or a line, as a segment.
 fn comment(builder: &mut Builder<'_>, node: Node<'_>) {
     let text = node_text(builder.source(), node);
     let lines = match text
@@ -110,6 +113,7 @@ fn block_comment(inner: &str) -> Vec<String> {
         .collect()
 }
 
+/// Analyzes the node and returns the analysis of the statement it holds.
 fn analyze(builder: &Builder<'_>, node: Node<'_>) -> Analysis {
     let source = builder.source();
     // The grammar misreads some valid control statements, such as a function
@@ -235,11 +239,13 @@ fn descend(node: Node<'_>) -> bool {
     node.kind() != "script_block_expression"
 }
 
+/// Returns the lower case name of the command of the node.
 fn command_name(source: &str, node: Node<'_>) -> Option<String> {
     let name = node.child_by_field_name("command_name")?;
     Some(node_text(source, name).to_ascii_lowercase())
 }
 
+/// Returns the name of the variable that the node assigns.
 fn assigned_variable(source: &str, node: Node<'_>) -> Option<String> {
     let mut cursor = node.walk();
     let left = node
@@ -286,6 +292,7 @@ fn directory(source: &str, chain: Node<'_>) -> Option<String> {
     }
 }
 
+/// Returns the text of the node when it is a literal without expansions.
 fn literal(source: &str, node: Node<'_>) -> Option<String> {
     let text = node_text(source, node);
     if text.contains(['$', '`', '*', '?']) {

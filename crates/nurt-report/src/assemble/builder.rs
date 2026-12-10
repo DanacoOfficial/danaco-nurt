@@ -6,7 +6,7 @@
 // Responsibility:   Builder of `nurt-report/1` reports.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Builder of `nurt-report/1` reports.
@@ -51,7 +51,7 @@ enum Mode {
 ///   record) or its command has no list of targets
 ///   ([`ReportBuilder::lists_targets`]);
 /// * `irreversible`, from the changes and the entries of commands and the
-///   journal;
+///   log;
 /// * `diff`, from the hunks carried by the listed changes.
 ///
 /// The operation number is kept only for a committed operation with at least
@@ -94,6 +94,7 @@ impl<'c> ReportBuilder<'c> {
         Self::with_mode(ctx, Mode::Read, kind.into(), status)
     }
 
+    /// Creates the builder for the mode, kind and status of the report.
     fn with_mode(ctx: &'c ReportContext, mode: Mode, kind: String, status: ReportStatus) -> Self {
         Self {
             ctx,
@@ -159,7 +160,7 @@ impl<'c> ReportBuilder<'c> {
         self
     }
 
-    /// Sets the number of the journal entry of the operation.
+    /// Sets the number of the log entry of the operation.
     #[must_use]
     pub fn op(mut self, op: u64) -> Self {
         self.op = Some(op);
@@ -167,7 +168,7 @@ impl<'c> ReportBuilder<'c> {
     }
 
     /// Takes the operation number and the irreversible effects recorded by
-    /// the journal for the operation.
+    /// the log for the operation.
     #[must_use]
     pub fn operation(mut self, operation: &Operation) -> Self {
         self.op = Some(operation.id);
@@ -224,14 +225,14 @@ impl<'c> ReportBuilder<'c> {
         self
     }
 
-    /// Adds an irreversible effect reported by a command or the journal.
+    /// Adds an irreversible effect reported by a command or the log.
     #[must_use]
     pub fn irreversible(mut self, entry: IrreversibleEntry) -> Self {
         self.irreversible.push(entry);
         self
     }
 
-    /// Adds irreversible effects reported by commands or the journal.
+    /// Adds irreversible effects reported by commands or the log.
     #[must_use]
     pub fn irreversible_entries(
         mut self,
@@ -385,6 +386,7 @@ impl<'c> ReportBuilder<'c> {
         report.validate().map(|()| report)
     }
 
+    /// Assembles the report of a change operation.
     fn assemble_change(self) -> Report {
         let Self {
             ctx,
@@ -443,7 +445,7 @@ impl<'c> ReportBuilder<'c> {
         }
         report.notable = merge_notable(derived, notes);
         report.irreversible = collect_irreversible(&changes, irreversible);
-        // The number of an entry is given for an operation that the journal
+        // The number of an entry is given for an operation that the log
         // recorded, also when it lists no target: a change of references or of
         // the index of a repository is recorded without a changed file, and
         // `undo` needs its number. A program that matched nothing has none.
@@ -456,6 +458,7 @@ impl<'c> ReportBuilder<'c> {
         list(report, Some(targets), changes, list_limit)
     }
 
+    /// Assembles the report of a read operation.
     fn assemble_read(self) -> Report {
         let Self {
             mut report,

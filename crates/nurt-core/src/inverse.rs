@@ -6,24 +6,24 @@
 // Responsibility:   Inverse operations of changes outside the file system.
 // Dependencies:     nurt_contracts, nurt_directory, nurt_sys, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Inverse operations of changes outside the file system.
 //!
-//! Packages and services are not files, so the journal keeps no content to
+//! Packages and services are not files, so the log keeps no content to
 //! restore. The report of such a change records the state before and after
 //! (`before` and `after` of every change); from it the engine derives the
 //! programs that restore the state and keeps them, with the number of the
-//! journal entry, in the file `inverse-operations.jsonl` of its state
+//! log entry, in the file `inverse-operations.jsonl` of its state
 //! directory. `undo` of the entry runs the programs through the same engine,
 //! so an elevated entry is undone by the elevated process that wrote it.
 //! A change that also edited or removed files (`sysctl.set` with `persistent`,
 //! `mount` with `persistent`, `accounts.remove` with its home directory) has
-//! its files kept by the journal: after the programs, `undo` of the entry
+//! its files kept by the log: after the programs, `undo` of the entry
 //! gives the files back, and the entries the programs wrote carry the entry of
 //! that `undo` as their companion, so that `redo` restores states and files.
-//! `undo` without a number runs them for the entry that the journal chooses.
+//! `undo` without a number runs them for the entry that the log chooses.
 //! An entry that the programs wrote is itself an undo: it is undone only by
 //! its number.
 //!
@@ -38,7 +38,7 @@
 //! | `accounts.*`, `groups.*`, `mount`, `unmount`, `sysctl.set`, `modules.*`, `power.*`, `disks.*` | states before and after of the account, group, mount point, parameter or module | the inverse of `nurt_sys::admin::inverse` |
 //! | `defender.exclusion` | the state of the exclusion before and after | the program of `nurt_sys::defender::undo::derive`; `defender.scan` and `defender.update` are irreversible |
 //! | `vm.power`, `vm.checkpoint`, `vm.create`, `vm.modify` | states before and after of the machine, the checkpoint or the disk | the program of `nurt_sys::hyperv::undo::derive`; `vm.remove`, a reset, the application and the removal of a checkpoint are irreversible |
-//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the journal, which restores the file; a recycle is irreversible |
+//! | `iis.site`, `iis.pool`, `iis.binding`, `iis.app`, `iis.state` | states before and after of the site, the pool, the binding or the application | the program of `nurt_sys::iis::undo::derive` for `start` and `stop`; a change of `applicationHost.config` is undone by the log, which restores the file; a recycle is irreversible |
 //! | `directory.create`, `directory.modify`, `directory.member`, `directory.account` | states before and after of the object, the membership or the account, and the connection in the marker | the program of `nurt_directory::undo::derive`; `directory.remove`, `directory.password` and an unlock are irreversible |
 
 use std::fs::OpenOptions;
@@ -51,6 +51,7 @@ use nurt_contracts::envelope::{Request, Response};
 use nurt_contracts::record::ChangeAction;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Report, ReportStatus};
 use nurt_contracts::stage::{CancelToken, EventSink};
+#[cfg(feature = "directory")]
 use nurt_directory::undo as directory;
 use nurt_sys::admin::undo as admin;
 use nurt_sys::defender::undo as defender;
@@ -145,10 +146,10 @@ pub const INVERSE_FILE: &str = "inverse-operations.jsonl";
 const PACKAGE_PREFIX: &str = "package:";
 const SERVICE_PREFIX: &str = "service:";
 
-/// The programs that undo one journal entry.
+/// The programs that undo one log entry.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InverseOperation {
-    /// Number of the journal entry.
+    /// Number of the log entry.
     pub op: u64,
     /// Kind of the operation that is undone.
     pub kind: String,
@@ -165,7 +166,7 @@ pub struct InverseOperation {
     /// makes this entry an undo.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub restores: Option<u64>,
-    /// Number of the journal entry that holds the files which the change
+    /// Number of the log entry that holds the files which the change
     /// edited or removed (`/etc/fstab`, the home directory of an account).
     /// The programs restore the states; `undo` of this entry gives the files
     /// back, and the entries that the programs write take the entry that this
@@ -202,10 +203,12 @@ fn plain(text: &str) -> bool {
         })
 }
 
+/// Returns the text in double quotes when it is a plain word.
 fn quoted(text: &str) -> Option<String> {
     plain(text).then(|| format!("\"{text}\""))
 }
 
+/// Returns the package manager named in the report.
 fn manager_of(report: &Report) -> Option<String> {
     report
         .irreversible
@@ -215,6 +218,7 @@ fn manager_of(report: &Report) -> Option<String> {
         .filter(|name| plain(name))
 }
 
+/// Builds the program that reverses a package change.
 fn package_program(
     command: &str,
     name: &str,
@@ -231,6 +235,7 @@ fn package_program(
     Some(program)
 }
 
+/// Builds the program that reverses a service change.
 fn service_program(name: &str, command: &str) -> Option<String> {
     Some(format!("services name: {} |> {command}", quoted(name)?))
 }
@@ -261,7 +266,16 @@ pub fn derive_with(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
         "package.install" | "package.remove" | "package.upgrade" => derive_packages(report, offers),
         "start" | "stop" | "enable" | "disable" => derive_services(report),
         "restart" => Derived::Irreversible("a restart has no inverse".to_owned()),
+        _ => derive_system_group(report),
+    }
+}
+
+/// Inverse of a command of the system groups (administration, directory,
+/// Defender, Hyper-V, IIS), chosen by the kind of the report.
+fn derive_system_group(report: &Report) -> Derived {
+    match report.kind.as_str() {
         kind if admin::handles(kind) => derive_admin(report),
+        #[cfg(feature = "directory")]
         kind if directory::handles(kind) => derive_directory(report),
         kind if defender::handles(kind) => derive_defender(report),
         kind if hyperv::handles(kind) => derive_hyperv(report),
@@ -305,6 +319,7 @@ fn derive_admin(report: &Report) -> Derived {
 
 /// Inverse of a directory command, derived by `nurt-directory` from the
 /// recorded states and the connection of the marker.
+#[cfg(feature = "directory")]
 fn derive_directory(report: &Report) -> Derived {
     match directory::derive(&report.kind, &report.changes, &report.irreversible) {
         Some(directory::Undo::Programs(programs)) if !programs.is_empty() => {
@@ -340,7 +355,7 @@ fn derive_hyperv(report: &Report) -> Derived {
 }
 
 /// Inverse of an IIS command: the program of `iis.state`; a change of the
-/// configuration is undone by the journal, which restores the file.
+/// configuration is undone by the log, which restores the file.
 fn derive_iis(report: &Report) -> Derived {
     match iis::derive(&report.kind, &report.changes) {
         Some(admin::Undo::Programs(programs)) if !programs.is_empty() => {
@@ -351,7 +366,7 @@ fn derive_iis(report: &Report) -> Derived {
     }
 }
 
-/// Whether the change edited, created or removed a file, which the journal
+/// Whether the change edited, created or removed a file, which the log
 /// keeps and the programs of the inverse do not restore.
 fn edited_files(report: &Report) -> bool {
     report
@@ -366,9 +381,24 @@ fn is_inverse_marker(marker: &IrreversibleEntry) -> bool {
         marker.reason,
         Irreversible::PackageChanged | Irreversible::ServiceChanged
     ) || admin::is_marker(marker)
-        || nurt_directory::link::is_marker(marker)
+        || is_directory_marker(marker)
 }
 
+/// Whether `marker` records the connection of a directory command; false when
+/// the build leaves the group `directory` out.
+fn is_directory_marker(marker: &IrreversibleEntry) -> bool {
+    #[cfg(feature = "directory")]
+    {
+        nurt_directory::link::is_marker(marker)
+    }
+    #[cfg(not(feature = "directory"))]
+    {
+        let _ = marker;
+        false
+    }
+}
+
+/// Derives the programs that reverse the package changes.
 fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -> Derived {
     let manager = manager_of(report);
     let mut programs = Vec::new();
@@ -426,6 +456,7 @@ fn derive_packages(report: &Report, offers: &dyn Fn(&str, &str, &str) -> bool) -
     }
 }
 
+/// Derives the programs that reverse the service changes.
 fn derive_services(report: &Report) -> Derived {
     let mut programs = Vec::new();
     for change in &report.changes {
@@ -506,7 +537,7 @@ impl InverseLog {
 
 impl Engine {
     /// Keeps the programs that undo a committed change outside the file
-    /// system, and removes from the report the reasons that the journal gave
+    /// system, and removes from the report the reasons that the log gave
     /// for the entry being irreversible.
     pub(crate) fn keep_inverse(&self, report: &mut Report) {
         let (Some(log), Some(op)) = (&self.inner.inverses, report.op) else {
@@ -553,9 +584,9 @@ impl Engine {
     /// program, when the engine kept them; the response is that of the last
     /// program, or of the first that failed.
     ///
-    /// An `undo` without a number names the entry that the journal chooses.
-    /// It leaves to the journal an entry that inverse programs wrote, as the
-    /// journal skips its own undo entries, and an elevated entry, which is
+    /// An `undo` without a number names the entry that the log chooses.
+    /// It leaves to the log an entry that inverse programs wrote, as the
+    /// log skips its own undo entries, and an elevated entry, which is
     /// undone by its number.
     pub(crate) fn undo_by_inverse(
         &self,
@@ -614,7 +645,7 @@ impl Engine {
         let Some(companion) = companion else {
             return last;
         };
-        // The files that the change edited or removed are kept by the journal,
+        // The files that the change edited or removed are kept by the log,
         // not by the programs: the same undo gives them back.
         let response = run(format!("undo {companion}"));
         if !succeeded(&response) {
@@ -652,7 +683,7 @@ fn mark_restoring(log: &InverseLog, response: &Response, op: u64) {
     }
 }
 
-/// Gives the last entry that the inverse programs wrote the journal entry of
+/// Gives the last entry that the inverse programs wrote the log entry of
 /// the undo of the files as its companion, so that undoing it brings them
 /// back again.
 fn carry_companion(log: &InverseLog, last: Option<&Response>, restored: &Response) {
@@ -675,6 +706,7 @@ mod tests {
 
     use super::*;
 
+    /// Creates the report with the changes for the tests.
     fn report(kind: &str, changes: &[(&str, Option<&str>, Option<&str>)]) -> Report {
         let mut report = Report::new(ReportStatus::Ok, kind);
         report.op = Some(4);
@@ -687,6 +719,7 @@ mod tests {
         report
     }
 
+    /// Returns the programs of the derived result for the tests.
     fn programs(derived: Derived) -> Vec<String> {
         match derived {
             Derived::Programs(programs) => programs,
@@ -694,6 +727,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a firewall rule is undone by removing it.
     #[test]
     fn a_firewall_rule_is_undone_by_removing_it() {
         let mut report = report(
@@ -716,6 +750,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: setting the clock stays irreversible and other effects are left alone.
     #[test]
     fn setting_the_clock_stays_irreversible_and_other_effects_are_left_alone() {
         let report_of = |kind: &str, path: &str| report(kind, &[(path, None, Some("x"))]);
@@ -727,6 +762,7 @@ mod tests {
         assert!(!is_inverse_marker(&plain));
     }
 
+    /// Covers the case: install of a new package is undone by remove.
     #[test]
     fn install_of_a_new_package_is_undone_by_remove() {
         let mut report = report("package.install", &[("package:jq", None, Some("1.7"))]);
@@ -739,6 +775,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a version that the repository no longer offers is irreversible.
     #[test]
     fn a_version_that_the_repository_no_longer_offers_is_irreversible() {
         let mut report = report("package.remove", &[("package:jq", Some("1.7"), None)]);
@@ -757,6 +794,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a version is found in the listing of each package manager.
     #[test]
     fn a_version_is_found_in_the_listing_of_each_package_manager() {
         let apt = " jq | 1.7.1-3 | http://archive.example/ubuntu noble/main amd64 Packages\n";
@@ -773,12 +811,14 @@ mod tests {
         assert!(!lists_version("", "1.7"));
     }
 
+    /// Covers the case: a program that cannot start lists no version.
     #[test]
     fn a_program_that_cannot_start_lists_no_version() {
         assert_eq!(listing_of("nurt-no-such-package-manager", &["list"]), None);
         assert!(!repository_offers("zypper", "jq", "1.7"));
     }
 
+    /// Covers the case: an upgrade loses only the packages that are no longer offered.
     #[test]
     fn an_upgrade_loses_only_the_packages_that_are_no_longer_offered() {
         let mut report = report(
@@ -807,6 +847,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: install that changed the version reinstalls the recorded one.
     #[test]
     fn install_that_changed_the_version_reinstalls_the_recorded_one() {
         let report = report(
@@ -819,6 +860,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install that changed nothing leaves nothing to undo.
     #[test]
     fn install_that_changed_nothing_leaves_nothing_to_undo() {
         let report = report(
@@ -828,6 +870,7 @@ mod tests {
         assert_eq!(derive(&report), Derived::None);
     }
 
+    /// Covers the case: remove is undone by install of the recorded version.
     #[test]
     fn remove_is_undone_by_install_of_the_recorded_version() {
         let report = report("package.remove", &[("package:jq", Some("1.7"), None)]);
@@ -837,6 +880,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: upgrade restores the versions of every package.
     #[test]
     fn upgrade_restores_the_versions_of_every_package() {
         let report = report(
@@ -856,12 +900,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: a name that needs escapes is irreversible.
     #[test]
     fn a_name_that_needs_escapes_is_irreversible() {
         let report = report("package.remove", &[("package:we ird", Some("1"), None)]);
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: services get the opposite command.
     #[test]
     fn services_get_the_opposite_command() {
         let started = report(
@@ -898,6 +944,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a service that already held the state has nothing to undo.
     #[test]
     fn a_service_that_already_held_the_state_has_nothing_to_undo() {
         let report = report(
@@ -907,6 +954,7 @@ mod tests {
         assert_eq!(derive(&report), Derived::None);
     }
 
+    /// Covers the case: a start type without a command is irreversible.
     #[test]
     fn a_start_type_without_a_command_is_irreversible() {
         let report = report(
@@ -916,6 +964,7 @@ mod tests {
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: administration commands derive their inverse from the recorded states.
     #[test]
     fn administration_commands_derive_their_inverse_from_the_recorded_states() {
         let created = report(
@@ -952,6 +1001,7 @@ mod tests {
         assert_eq!(derive(&unchanged), Derived::None);
     }
 
+    /// Covers the case: restart is irreversible.
     #[test]
     fn restart_is_irreversible() {
         let report = report(
@@ -961,6 +1011,7 @@ mod tests {
         assert!(matches!(derive(&report), Derived::Irreversible(_)));
     }
 
+    /// Covers the case: previews failures and other commands derive nothing.
     #[test]
     fn previews_failures_and_other_commands_derive_nothing() {
         let mut preview = report("start", &[("service:a", Some("stopped"), Some("running"))]);
@@ -973,6 +1024,7 @@ mod tests {
         assert_eq!(derive(&other), Derived::None);
     }
 
+    /// Covers the case: the log returns the newest line until the entry is undone.
     #[test]
     fn the_log_returns_the_newest_line_until_the_entry_is_undone() {
         let dir = tempfile::tempdir().unwrap();
@@ -993,6 +1045,7 @@ mod tests {
         assert!(log.find(4).is_none());
     }
 
+    /// Covers the case: the answer of an undo is the last program that wrote an entry.
     #[test]
     fn the_answer_of_an_undo_is_the_last_program_that_wrote_an_entry() {
         let has_entry = |item: &(u8, bool)| item.1;
@@ -1007,6 +1060,7 @@ mod tests {
         assert_eq!(answer_of(Vec::<(u8, bool)>::new(), has_entry), None);
     }
 
+    /// Covers the case: a line of an older version has no companion.
     #[test]
     fn a_line_of_an_older_version_has_no_companion() {
         let line = r#"{"op":7,"kind":"start","programs":["stop"],"undone":false}"#;
@@ -1020,6 +1074,7 @@ mod tests {
         assert!(text.contains(r#""companion":9"#), "{text}");
     }
 
+    /// Covers the case: a change that edited a file has its entry as companion.
     #[test]
     fn a_change_that_edited_a_file_has_its_entry_as_companion() {
         let mut edited = report(

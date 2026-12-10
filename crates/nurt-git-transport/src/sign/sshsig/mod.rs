@@ -6,7 +6,7 @@
 // Responsibility:   SSH signatures (`SSHSIG`, namespace `git`, digest SHA-512).
 // Dependencies:     nurt_contracts, ssh_key
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! SSH signatures (`SSHSIG`, namespace `git`, digest SHA-512).
@@ -46,6 +46,7 @@ pub(crate) const NAMESPACE: &str = "git";
 const LITERAL_PREFIX: &str = "key::";
 const PUBLIC_KEY_SUFFIX: &str = ".pub";
 
+/// Signs the payload with the SSH key of the configuration.
 pub(crate) fn sign(payload: &[u8], config: &SigningConfig) -> Result<Signature> {
     let Some(spec) = config.signing_key.as_deref() else {
         return Err(no_key(
@@ -107,6 +108,7 @@ pub(crate) fn sign(payload: &[u8], config: &SigningConfig) -> Result<Signature> 
     }
 }
 
+/// Signs the payload with the private key file.
 fn sign_with_private(
     private: PrivateKey,
     path: &Path,
@@ -156,6 +158,7 @@ fn sign_with_private(
     )
 }
 
+/// Signs the payload with the agent for the public key.
 fn sign_with_agent(
     public: &PublicKey,
     payload: &[u8],
@@ -189,6 +192,7 @@ fn sign_with_agent(
     finish(Ok(sshsig), public, KeySource::Agent)
 }
 
+/// Builds the error for the unsupported key.
 fn unsupported(detail: &str) -> Error {
     sign_error(
         UNSUPPORTED_FORMAT,
@@ -198,6 +202,7 @@ fn unsupported(detail: &str) -> Error {
     )
 }
 
+/// Converts the result of the signing to the signature.
 fn finish(
     signature: std::result::Result<SshSig, ssh_key::Error>,
     public: &PublicKey,
@@ -226,6 +231,7 @@ pub(crate) fn fingerprint_of(armored: &[u8]) -> Option<String> {
     Some(public.fingerprint(HashAlg::Sha256).to_string())
 }
 
+/// Verifies the SSH signature of the payload.
 pub(crate) fn verify(
     payload: &[u8],
     signature: &[u8],
@@ -291,6 +297,7 @@ m57YtcbtaNVlMDgmcxfAk=
 -----END SSH SIGNATURE-----
 ";
 
+    /// Returns the private key used by the tests.
     pub(crate) fn private_key() -> PrivateKey {
         PrivateKey::new(
             KeypairData::from(Ed25519Keypair::from_seed(&SEED)),
@@ -299,6 +306,7 @@ m57YtcbtaNVlMDgmcxfAk=
         .expect("fixture key")
     }
 
+    /// Returns the private key used by the tests in the OpenSSH format.
     pub(crate) fn private_key_pem() -> String {
         private_key()
             .to_openssh(LineEnding::LF)

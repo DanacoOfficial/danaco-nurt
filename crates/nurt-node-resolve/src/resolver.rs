@@ -6,7 +6,7 @@
 // Responsibility:   The resolver: shared state, caches, package.json reading and package scope lookup.
 // Dependencies:     std, url, crate::fs, crate::options, crate::package_json, crate::file_url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The resolver.
@@ -131,6 +131,7 @@ impl Resolver {
         &self.cjs_conditions
     }
 
+    /// Locks the state and recovers it when another thread panicked while holding the lock.
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -150,6 +151,7 @@ impl Resolver {
         std::mem::take(&mut self.lock().warnings)
     }
 
+    /// Records the deprecation warning with the code and the message.
     pub(crate) fn warn(&self, code: &'static str, message: String) {
         self.lock().warnings.push(ResolveWarning {
             code,
@@ -170,6 +172,7 @@ impl Resolver {
         }
     }
 
+    /// Returns the cached path of the CommonJS resolution when caching is on.
     pub(crate) fn cached_cjs_path(&self, key: &str) -> Option<String> {
         if !self.options.cache_results {
             return None;
@@ -177,12 +180,14 @@ impl Resolver {
         self.lock().cjs_paths.get(key).cloned()
     }
 
+    /// Stores the path of the CommonJS resolution when caching is on.
     pub(crate) fn store_cjs_path(&self, key: String, path: String) {
         if self.options.cache_results {
             self.lock().cjs_paths.insert(key, path);
         }
     }
 
+    /// Returns the cached ES module resolution when caching is on.
     pub(crate) fn cached_esm(&self, key: &str) -> Option<EsmResolution> {
         if !self.options.cache_results {
             return None;
@@ -190,6 +195,7 @@ impl Resolver {
         self.lock().esm.get(key).cloned()
     }
 
+    /// Stores the ES module resolution when caching is on.
     pub(crate) fn store_esm(&self, key: String, resolution: EsmResolution) {
         if self.options.cache_results {
             self.lock().esm.insert(key, resolution);
@@ -312,6 +318,7 @@ impl Resolver {
     }
 }
 
+/// Describes the I/O error, naming a denied permission in words.
 fn describe_io_error(error: &io::Error) -> String {
     match error.kind() {
         io::ErrorKind::PermissionDenied => "permission denied".to_string(),

@@ -6,7 +6,7 @@
 // Responsibility:   Calendar arithmetic, date and time span formats and parsing.
 // Dependencies:     jiff, nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Calendar arithmetic and the formats of `DateTime`, `DateTimeOffset` and
@@ -210,6 +210,7 @@ pub(crate) fn to_local(dt: PsDateTime) -> PsDateTime {
     }
 }
 
+/// Returns the month and day pattern of the culture.
 fn month_day_pattern(c: &Culture) -> &'static str {
     match c.name {
         "en-US" => "MMMM d",
@@ -219,6 +220,7 @@ fn month_day_pattern(c: &Culture) -> &'static str {
     }
 }
 
+/// Returns the year and month pattern of the culture.
 fn year_month_pattern(c: &Culture) -> &'static str {
     if c.name.is_empty() {
         "yyyy MMMM"
@@ -227,6 +229,7 @@ fn year_month_pattern(c: &Culture) -> &'static str {
     }
 }
 
+/// Formats the offset in minutes as text with the given number of digits.
 fn offset_text(minutes: i32, digits: usize) -> String {
     let sign = if minutes < 0 { '-' } else { '+' };
     let abs = minutes.abs();
@@ -287,6 +290,7 @@ pub(crate) fn format_datetime(
     Ok(format_pattern(dt, offset_minutes, spec, c))
 }
 
+/// Returns the number of consecutive equal characters at the position.
 fn run_length(chars: &[char], at: usize) -> usize {
     let Some(&ch) = chars.get(at) else {
         return 0;
@@ -294,6 +298,7 @@ fn run_length(chars: &[char], at: usize) -> usize {
     chars.iter().skip(at).take_while(|c| **c == ch).count()
 }
 
+/// Formats the date and time with the pattern.
 fn format_pattern(
     dt: PsDateTime,
     offset_minutes: Option<i32>,
@@ -613,6 +618,7 @@ pub(crate) struct DateParts {
     pub(crate) pm: Option<bool>,
 }
 
+/// Reads the digits at the position within the minimum and the maximum count.
 fn read_digits(t: &[char], pos: &mut usize, min: usize, max: usize) -> Option<i64> {
     let start = *pos;
     let mut value: i64 = 0;
@@ -636,6 +642,7 @@ fn read_digits(t: &[char], pos: &mut usize, min: usize, max: usize) -> Option<i6
     Some(value)
 }
 
+/// Matches one of the names at the position and returns its index.
 fn match_name(t: &[char], pos: &mut usize, names: &[&str]) -> Option<usize> {
     let rest: String = t.iter().skip(*pos).collect::<String>().to_lowercase();
     let mut best: Option<(usize, usize)> = None;
@@ -653,6 +660,7 @@ fn match_name(t: &[char], pos: &mut usize, names: &[&str]) -> Option<usize> {
     Some(index)
 }
 
+/// Expands the standard format specifier into its pattern for the culture.
 fn expand_standard(spec: &str, c: &Culture) -> String {
     let mut chars = spec.chars();
     if let (Some(ch), None) = (chars.next(), chars.next()) {

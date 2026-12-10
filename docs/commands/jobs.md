@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `jobs` command: read the state, output or result of background jobs. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # jobs
@@ -45,8 +45,8 @@ reveal the job; add `all_sessions: true` to read it. A request that carries no
 session identifier has nothing to select by and lists every job, as `history`
 does.
 
-The field `label` is present in every job record, `null` for a job started
-without a label, so `select label` works on any list of jobs.
+The field `label` is present in the record of a job started with a label and
+left out for a job started without one.
 
 With `id` the command returns one job record, filled according to `view`:
 
@@ -72,7 +72,9 @@ With `id` the command returns one job record, filled according to `view`:
   holds the final record of the tool, a `test_run` or an `analysis`.
 
 `wait` blocks the call until the job ends or the duration elapses, whichever
-is first; the job record is then returned as it is.
+is first; the job record is then returned as it is. Without `wait` the call
+returns the state of the job at once, also inside a script, `steps`, `each` and
+`repeat`: only `wait` waits for the job.
 
 The record of a job that ended carries the same `diagnostics` and `digest` as
 the `exec` record of a run that was waited for, so the number of errors of a

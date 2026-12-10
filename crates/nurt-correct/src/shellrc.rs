@@ -6,7 +6,7 @@
 // Responsibility:   Translation of the statements that configure an interactive shell (aliases, prompt, key bindings, edit mode, history, completion) into the words of the Danaco Nurt shell.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of the statements that configure an interactive shell.
@@ -202,6 +202,7 @@ fn quote(text: &str) -> String {
     quoted
 }
 
+/// Builds a statement of the session with the rule.
 fn statement(text: String, rule: &'static str) -> Option<SessionStatement> {
     Some(SessionStatement { text, rule })
 }
@@ -229,6 +230,7 @@ pub fn translate_bash(line: &str) -> Option<SessionStatement> {
     }
 }
 
+/// Translates the bash alias command.
 fn bash_alias(rest: &[Word]) -> Option<SessionStatement> {
     let mut lines = Vec::new();
     for word in rest {
@@ -250,6 +252,7 @@ fn bash_alias(rest: &[Word]) -> Option<SessionStatement> {
     statement(lines.join("\n"), "S01")
 }
 
+/// Translates the bash unalias command.
 fn bash_unalias(rest: &[&str]) -> Option<SessionStatement> {
     if rest.is_empty() {
         return None;
@@ -257,6 +260,7 @@ fn bash_unalias(rest: &[&str]) -> Option<SessionStatement> {
     statement(format!("unalias {}", rest.join(" ")), "S02")
 }
 
+/// Translates the bash source command.
 fn bash_source(rest: &[Word]) -> Option<SessionStatement> {
     let [file] = rest else {
         return None;
@@ -271,11 +275,13 @@ fn bash_source(rest: &[Word]) -> Option<SessionStatement> {
     statement(format!("source {}", quote(&path)), "S03")
 }
 
+/// Translates the assignment of a bash prompt.
 fn bash_prompt_assignment(rest: &[Word]) -> Option<SessionStatement> {
     let assignment = rest.iter().find(|word| word.raw.starts_with("PS1="))?;
     ps1_statement(assignment.raw.get("PS1=".len()..)?)
 }
 
+/// Translates the bash set command.
 fn bash_set(rest: &[&str]) -> Option<SessionStatement> {
     match rest {
         ["-o", "vi" | "vim"] => statement("edit_mode vi".to_owned(), "S06"),
@@ -284,6 +290,7 @@ fn bash_set(rest: &[&str]) -> Option<SessionStatement> {
     }
 }
 
+/// Translates the bash history command.
 fn bash_history(rest: &[&str]) -> Option<SessionStatement> {
     match rest {
         [] => statement("shell_history".to_owned(), "S07"),
@@ -294,6 +301,7 @@ fn bash_history(rest: &[&str]) -> Option<SessionStatement> {
     }
 }
 
+/// Translates the bash fc command.
 fn bash_fc(rest: &[&str]) -> Option<SessionStatement> {
     let mut words = vec!["fc".to_owned()];
     let mut editor_next = false;
@@ -370,6 +378,7 @@ fn readline_key(sequence: &str) -> Option<String> {
     }
 }
 
+/// Returns the single character of the text, if it has one.
 fn single_character(text: &str) -> Option<char> {
     let mut chars = text.chars();
     match (chars.next(), chars.next()) {
@@ -378,6 +387,7 @@ fn single_character(text: &str) -> Option<char> {
     }
 }
 
+/// Translates the bash bind command.
 fn bash_bind(rest: &[&str]) -> Option<SessionStatement> {
     let (normal, rest) = match rest {
         ["-m", keymap, tail @ ..] => (matches!(*keymap, "vi-command" | "vi-move"), tail),
@@ -451,6 +461,7 @@ struct CompletionFlags<'a> {
     operands: Vec<&'a str>,
 }
 
+/// Parses the flags of the completion command.
 fn completion_flags<'a>(rest: &[&'a str]) -> Option<CompletionFlags<'a>> {
     let mut flags = CompletionFlags::default();
     let mut index = 0;
@@ -483,6 +494,7 @@ fn completion_flags<'a>(rest: &[&'a str]) -> Option<CompletionFlags<'a>> {
     Some(flags)
 }
 
+/// Translates the bash complete command.
 fn bash_complete(rest: &[&str]) -> Option<SessionStatement> {
     let flags = completion_flags(rest)?;
     if flags.operands.is_empty() || (flags.words.is_none() && flags.sources.is_empty()) {
@@ -502,6 +514,7 @@ fn bash_complete(rest: &[&str]) -> Option<SessionStatement> {
     statement(lines.join("\n"), "S09")
 }
 
+/// Translates the bash compgen command.
 fn bash_compgen(rest: &[&str]) -> Option<SessionStatement> {
     let flags = completion_flags(rest)?;
     if flags.words.is_none() && flags.sources.is_empty() {
@@ -821,6 +834,7 @@ pub fn translate_powershell(line: &str) -> Option<SessionStatement> {
     }
 }
 
+/// Translates the PowerShell alias command.
 fn power_alias(rest: &[String]) -> Option<SessionStatement> {
     let (named, positional) =
         power_parameters(rest, &["Name", "Value", "Description", "Option", "Scope"])?;
@@ -830,6 +844,7 @@ fn power_alias(rest: &[String]) -> Option<SessionStatement> {
     statement(format!("alias {name} = {}", quote(&value)), "S11")
 }
 
+/// Translates the PowerShell option command.
 fn power_option(rest: &[String]) -> Option<SessionStatement> {
     let (named, _) = power_parameters(rest, &["EditMode"])?;
     match named.get("EditMode")?.to_ascii_lowercase().as_str() {
@@ -922,12 +937,14 @@ fn power_key(key: &str) -> Option<String> {
     Some(written.join("-"))
 }
 
+/// Reports whether the name is the name of a function key.
 fn is_function_key(name: &str) -> bool {
     name.strip_prefix('f')
         .and_then(|number| number.parse::<u8>().ok())
         .is_some_and(|number| (1..=12).contains(&number))
 }
 
+/// Translates the PowerShell key handler command.
 fn power_key_handler(rest: &[String]) -> Option<SessionStatement> {
     let (named, positional) = power_parameters(
         rest,
@@ -1142,14 +1159,17 @@ fn brace_balance(text: &str) -> i32 {
 mod tests {
     use super::*;
 
+    /// Returns the text of the bash translation of the line for the tests.
     fn bash(line: &str) -> String {
         translate_bash(line).expect(line).text
     }
 
+    /// Returns the text of the PowerShell translation of the line for the tests.
     fn power(line: &str) -> String {
         translate_powershell(line).expect(line).text
     }
 
+    /// Covers the case: aliases are translated.
     #[test]
     fn aliases_are_translated() {
         assert_eq!(bash("alias ll='ls -l'"), "alias ll = \"ls -l\"");
@@ -1162,6 +1182,7 @@ mod tests {
         assert!(translate_bash("alias a=").is_none());
     }
 
+    /// Covers the case: source takes a literal path or the home directory.
     #[test]
     fn source_takes_a_literal_path_or_the_home_directory() {
         assert_eq!(bash("source ~/.bashrc.d/x"), "source \"~/.bashrc.d/x\"");
@@ -1171,6 +1192,7 @@ mod tests {
         assert!(translate_bash("source a b").is_none());
     }
 
+    /// Covers the case: the prompt variable becomes a format.
     #[test]
     fn the_prompt_variable_becomes_a_format() {
         assert_eq!(
@@ -1193,6 +1215,7 @@ mod tests {
         assert_eq!(bash("PS1='\\[\\033[1;31m\\]x'"), "prompt \"{bold}{red}x\"");
     }
 
+    /// Covers the case: the edit mode and the history are translated.
     #[test]
     fn the_edit_mode_and_the_history_are_translated() {
         assert_eq!(bash("set -o vi"), "edit_mode vi");
@@ -1208,6 +1231,7 @@ mod tests {
         assert_eq!(bash("fc -e vim 3"), "fc -e vim 3");
     }
 
+    /// Covers the case: key bindings are translated.
     #[test]
     fn key_bindings_are_translated() {
         assert_eq!(
@@ -1234,6 +1258,7 @@ mod tests {
         assert!(translate_bash("bind '\"\\e[A\": history-search-backward'").is_none());
     }
 
+    /// Covers the case: completions are translated.
     #[test]
     fn completions_are_translated() {
         assert_eq!(
@@ -1260,6 +1285,7 @@ mod tests {
         assert!(translate_bash("compgen -u").is_none());
     }
 
+    /// Covers the case: other statements are not session statements.
     #[test]
     fn other_statements_are_not_session_statements() {
         for line in [
@@ -1275,6 +1301,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: powershell aliases options and key handlers are translated.
     #[test]
     fn powershell_aliases_options_and_key_handlers_are_translated() {
         assert_eq!(
@@ -1302,6 +1329,7 @@ mod tests {
         assert!(translate_powershell("Set-PSReadLineOption -BellStyle None").is_none());
     }
 
+    /// Covers the case: the powershell prompt function is translated.
     #[test]
     fn the_powershell_prompt_function_is_translated() {
         assert_eq!(
@@ -1319,6 +1347,7 @@ mod tests {
         assert!(translate_powershell("function other { \"x\" }").is_none());
     }
 
+    /// Covers the case: a bash file is translated statement by statement.
     #[test]
     fn a_bash_file_is_translated_statement_by_statement() {
         let file = "# profile\nalias ll='ls -l'\n\nif [ -f ~/.x ]; then\n  alias hidden=a\nfi\nPS1='\\u \\$ '\nfunction f() {\n  echo hi\n}\nexport PATH=/x\nset -o vi\nalias long='a \\\n b'\n";
@@ -1345,6 +1374,7 @@ mod tests {
         assert_eq!(skipped, [(4, "if"), (8, "function"), (11, "export")]);
     }
 
+    /// Covers the case: a powershell profile keeps the prompt block whole.
     #[test]
     fn a_powershell_profile_keeps_the_prompt_block_whole() {
         let file = "Set-Alias ll Get-ChildItem\nfunction prompt {\n  \"PS $PWD> \"\n}\nImport-Module posh-git\n";

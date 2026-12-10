@@ -6,7 +6,7 @@
 // Responsibility:   Lossless parser of INI documents.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless parser of INI documents.
@@ -183,12 +183,14 @@ impl Parser<'_> {
         }
     }
 
+    /// Takes the pending comment, merging the trailing one.
     fn take_comment(&mut self, trailing: Option<String>) -> Option<String> {
         let mut parts = std::mem::take(&mut self.pending_comment);
         parts.extend(trailing);
         (!parts.is_empty()).then(|| parts.join("\n"))
     }
 
+    /// Parses a section header.
     fn header(&mut self, index: usize, start: usize, body: &str) -> Result<(), Error> {
         let close = self.header_close(body).ok_or_else(|| {
             parse_error(
@@ -246,6 +248,7 @@ impl Parser<'_> {
         None
     }
 
+    /// Returns the path of the section of the name.
     fn section_path(&self, name: &str) -> Result<Vec<String>, &'static str> {
         let trimmed = name.trim_matches([' ', '\t']);
         if trimmed.is_empty() {
@@ -271,6 +274,7 @@ impl Parser<'_> {
         })
     }
 
+    /// Parses an entry.
     fn entry(&mut self, index: usize, start: usize, body: &str) -> Result<usize, Error> {
         let separator = body.find(self.rules.separators);
         let name_end = match separator {
@@ -326,6 +330,7 @@ impl Parser<'_> {
         Ok(last_line + 1)
     }
 
+    /// Adds the entry to the parsed document.
     fn push_entry(&mut self, entry: Entry) {
         let section = entry.section;
         self.parsed.entries.push(entry);
@@ -335,6 +340,7 @@ impl Parser<'_> {
         }
     }
 
+    /// Returns the trailing comment of the line.
     fn trailing_comment(&self, body: &str, from: usize) -> Option<String> {
         let rest = body[from..].trim_start_matches([' ', '\t']);
         let c = rest.chars().next()?;
@@ -457,6 +463,7 @@ fn unescape_subsection(inner: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Returns the entries of the text as paths, names and values for the tests.
     fn entries(text: &str, profile: IniProfile) -> Vec<(Vec<String>, String, Option<String>)> {
         let parsed = parse(text, profile).unwrap();
         parsed
@@ -472,6 +479,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: parses global keys sections and comments.
     #[test]
     fn parses_global_keys_sections_and_comments() {
         let text = "\u{feff}top = 1\n; note\n[main]\nkey: value\n  # indented\nflag\n";
@@ -485,6 +493,7 @@ mod tests {
         assert_eq!(&text[parsed.entries[1].value_range.clone()], "value");
     }
 
+    /// Covers the case: follows continuation lines.
     #[test]
     fn follows_continuation_lines() {
         let text = "[s]\na = one \\\n  two\nb = 3\n";
@@ -495,6 +504,7 @@ mod tests {
         assert_eq!(parsed.entries[0].last_line, 2);
     }
 
+    /// Covers the case: reads git sections subsections and trailing comments.
     #[test]
     fn reads_git_sections_subsections_and_trailing_comments() {
         let text = "[core]\n\tbare = false ; c\n[remote \"Or\\\"ig\"] # r\n\turl = x\n[Branch.Main]\n\tflag\n";
@@ -508,6 +518,7 @@ mod tests {
         assert_eq!(parsed.entries[2].value, None);
     }
 
+    /// Covers the case: reads php lists and quoted values.
     #[test]
     fn reads_php_lists_and_quoted_values() {
         let text = "[PHP]\nextension[] = a ; first\nextension[] = \"b;c\"\n";
@@ -517,6 +528,7 @@ mod tests {
         assert!(parse(text, IniProfile::Php).unwrap().entries[0].list_suffix);
     }
 
+    /// Covers the case: keeps glob section names of editorconfig.
     #[test]
     fn keeps_glob_section_names_of_editorconfig() {
         let text = "root = true\n[*.{js,py}]\nindent_style = space\n[lib/[ab].c]\nx = 1\n";
@@ -525,6 +537,7 @@ mod tests {
         assert_eq!(parsed.sections[2].path, ["lib/[ab].c"]);
     }
 
+    /// Covers the case: rejects malformed lines.
     #[test]
     fn rejects_malformed_lines() {
         let cases = [
@@ -542,6 +555,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: systemd continuations join with spaces.
     #[test]
     fn systemd_continuations_join_with_spaces() {
         let text = "[Service]\nExecStart=/bin/a \\\n    --b\nExecStart=\n";

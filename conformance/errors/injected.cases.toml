@@ -382,7 +382,7 @@ program = 'replace "a" "b" in: ["a.txt"] |> verify (find "." glob: "*.txt" |> as
 expect = { report = { error = { code = "E_ROLLBACK_FAILED" } } }
 
 [[case]]
-id = "errors/injected/journal-expired"
+id = "errors/injected/trash-expired"
 kind = "error"
 class = "optional:testkit"
 code = "E_TRASH_EXPIRED"
@@ -399,7 +399,7 @@ expect = { report = { status = "failed", error = { code = "E_TRASH_EXPIRED" } } 
 fs_after = "unchanged"
 
 [[case]]
-id = "errors/injected/journal-partial"
+id = "errors/injected/log-partial"
 kind = "error"
 class = "optional:testkit"
 code = "E_LOG_PARTIAL"
@@ -416,7 +416,7 @@ expect = { report = { status = "failed", error = { code = "E_LOG_PARTIAL" } } }
 fs_after = "unchanged"
 
 [[case]]
-id = "errors/injected/journal-corrupt"
+id = "errors/injected/trash-corrupt"
 kind = "error"
 class = "optional:testkit"
 code = "E_TRASH_CORRUPT"

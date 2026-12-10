@@ -6,7 +6,7 @@
 // Responsibility:   Casting of surface expressions to the type of their place.
 // Dependencies:     nurt_contracts, nurt_correct, nurt_types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Casting of surface expressions to the type of their place.
@@ -58,6 +58,7 @@ enum Cast {
 type CastResult = Result<BoundExpr, Cast>;
 
 impl From<BindError> for Cast {
+    /// Converts the binding error into a failed result.
     fn from(error: BindError) -> Self {
         Self::Failed(error)
     }
@@ -77,80 +78,85 @@ impl Binder<'_> {
         })
     }
 
-    /// Type error of a value; a bare word in a place of type `text` comes
-    /// with the program that writes it as a text.
+    /// Type error of a value; a bare word, an integer or a boolean in a place
+    /// of type `text` comes with the program that writes it as a text, and a
+    /// text in a place of type `bytes` with the program that writes it as a
+    /// bytes literal.
     fn mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
+        if let Some(flagged) = self.flag_mismatch(expr, ty, place) {
+            return flagged;
+        }
         let error = type_error(expr, ty, place);
+        match self.mismatch_fix(expr, ty) {
+            Some(program) => error.fix(program),
+            None => error,
+        }
+    }
+
+    /// The program that writes a value of the wrong type in the form its
+    /// place takes: a bare word, an integer or a boolean as a text, a text
+    /// that names a value of an enumeration as the bare word, a text as a
+    /// bytes literal, an integer as a size or a duration; `None` otherwise.
+    fn mismatch_fix(&self, expr: &Expr, ty: &ParamType) -> Option<String> {
         match expr {
-            Expr::Ident { span, .. } if takes_text(ty) => match self.program_quoting(*span) {
-                Some(program) => error.fix(program),
-                None => error,
-            },
+            Expr::Ident { span, .. } | Expr::Int { span, .. } | Expr::Bool { span, .. }
+                if takes_text(ty) =>
+            {
+                self.program_quoting(*span)
+            }
             Expr::Text { v, span } => match ty {
-                ParamType::Enum(values) if values.contains(v) => {
-                    match self.program_unquoting(*span, v) {
-                        Some(program) => error.fix(program),
-                        None => error,
-                    }
-                }
-                _ => error,
+                ParamType::Enum(values) if values.contains(v) => self.program_unquoting(*span, v),
+                ParamType::Scalar(ScalarType::Bytes) => self.program_bytes_of(*span, v),
+                _ => None,
             },
+            Expr::Int { v, span } => {
+                let replacement = self.unit_literal(*v, ty)?;
+                self.program_replacing(*span, &replacement)
+            }
+            _ => None,
+        }
+    }
+
+    /// The refusal of a flag of another shell written for a place that takes
+    /// no number: `-flag` after a value, read as a subtraction, or alone, as
+    /// in `remove "/a" -rf`, read as a negated word; `None` for another value.
+    fn flag_mismatch(&self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> Option<BindError> {
+        if takes_number(ty) {
+            return None;
+        }
+        match expr {
             Expr::Bin {
                 op: BinOp::Sub,
                 l,
                 r,
                 span,
-            } if matches!(r.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+            } => {
                 let Expr::Ident { v: flag, .. } = r.as_ref() else {
-                    return error;
+                    return None;
                 };
-                let flagged = BindError::new(
-                    ErrorCode::Uncorrectable,
-                    format!(
-                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
-                        place.command
-                    ),
-                )
-                .at(*span)
-                .found(format!("-{flag}"))
-                .help(place.command.to_owned());
-                match self.program_keeping_left(*span, l) {
-                    Some(program) => flagged.fix(program),
-                    None => flagged,
-                }
+                Some(foreign_flag(
+                    flag,
+                    *span,
+                    place,
+                    self.program_keeping_left(*span, l),
+                ))
             }
-            // `remove "/a" -rf`: a short flag read as a negated word.
             Expr::Un {
                 op: UnOp::Neg,
                 x,
                 span,
-            } if matches!(x.as_ref(), Expr::Ident { .. }) && !takes_number(ty) => {
+            } => {
                 let Expr::Ident { v: flag, .. } = x.as_ref() else {
-                    return error;
+                    return None;
                 };
-                let flagged = BindError::new(
-                    ErrorCode::Uncorrectable,
-                    format!(
-                        "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
-                        place.command
-                    ),
-                )
-                .at(*span)
-                .found(format!("-{flag}"))
-                .help(place.command.to_owned());
-                match self.program_without_argument(*span) {
-                    Some(program) => flagged.fix(program),
-                    None => flagged,
-                }
+                Some(foreign_flag(
+                    flag,
+                    *span,
+                    place,
+                    self.program_without_argument(*span),
+                ))
             }
-            Expr::Int { v, span } => match self.unit_literal(*v, ty) {
-                Some(replacement) => match self.program_replacing(*span, &replacement) {
-                    Some(program) => error.fix(program),
-                    None => error,
-                },
-                None => error,
-            },
-            _ => error,
+            _ => None,
         }
     }
 
@@ -202,6 +208,7 @@ impl Binder<'_> {
         self.value(expr, ty, place)
     }
 
+    /// Casts the expression to the type.
     fn cast(&mut self, expr: &Expr, ty: &ParamType, place: Place<'_>) -> CastResult {
         match expr {
             Expr::Ref(reference) => return Ok(BoundExpr::Ref(self.reference(reference)?)),
@@ -267,6 +274,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts the expression to the first alternative that fits.
     fn first_fit(
         &mut self,
         expr: &Expr,
@@ -288,27 +296,13 @@ impl Binder<'_> {
         failure.map_or(Err(Cast::Mismatch), |error| Err(Cast::Failed(error)))
     }
 
+    /// Casts an expression to a scalar type of a parameter; the result is a
+    /// typed value, or the mismatch or the failure of the cast, which the
+    /// caller turns into the error of the place.
     fn scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
-        let cast = match scalar {
-            ScalarType::Any => Ok(self.literal(expr)?),
-            ScalarType::Expression => Ok(self.expression(expr)?),
-            ScalarType::Pipeline => self.pipeline_value(expr),
-            ScalarType::Field => self.field(expr),
-            ScalarType::NamedExpression => self.named_expression(expr),
-            ScalarType::Text | ScalarType::Bytes => text(expr),
-            ScalarType::Int => integer(expr),
-            ScalarType::Number => number(expr),
-            ScalarType::Bool => boolean(expr),
-            ScalarType::Path => self.path(expr, place),
-            ScalarType::Glob => glob(expr, place),
-            ScalarType::Regex => regex(expr),
-            ScalarType::Size => size(expr),
-            ScalarType::Duration => duration(expr),
-            ScalarType::Percent => percent(expr),
-            ScalarType::Instant => self.instant(expr),
-            ScalarType::Key => key(expr, place),
-            ScalarType::Range => range(expr),
-            _ => Err(Cast::Mismatch),
+        let cast = match plain_scalar(expr, scalar, place) {
+            Some(cast) => cast,
+            None => self.binder_scalar(expr, scalar, place),
         };
         match cast {
             Err(Cast::Mismatch) => match self.typed_literal(expr, scalar, place) {
@@ -322,6 +316,23 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts an expression to a scalar type whose cast needs the state of the
+    /// binder: a value of any type, an expression, a pipeline, a field, a
+    /// named expression, a path or an instant; a mismatch for another type.
+    fn binder_scalar(&mut self, expr: &Expr, scalar: ScalarType, place: Place<'_>) -> CastResult {
+        match scalar {
+            ScalarType::Any => Ok(self.literal(expr)?),
+            ScalarType::Expression => Ok(self.expression(expr)?),
+            ScalarType::Pipeline => self.pipeline_value(expr),
+            ScalarType::Field => self.field(expr, place),
+            ScalarType::NamedExpression => self.named_expression(expr),
+            ScalarType::Path => self.path(expr, place),
+            ScalarType::Instant => self.instant(expr),
+            _ => Err(Cast::Mismatch),
+        }
+    }
+
+    /// Casts the expression to a list of the inner type.
     fn list(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::List { items, .. } = expr else {
             // A map is not the single element of a list of any values:
@@ -384,6 +395,7 @@ impl Binder<'_> {
         Some(type_error(failed, inner, place).fix(program))
     }
 
+    /// Casts the expression to a map of the inner type.
     fn map(&mut self, expr: &Expr, inner: &ParamType, place: Place<'_>) -> CastResult {
         let Expr::Map { entries, .. } = expr else {
             return Err(Cast::Mismatch);
@@ -402,6 +414,7 @@ impl Binder<'_> {
         Ok(BoundExpr::Map { entries: bound })
     }
 
+    /// Casts the expression to a path.
     fn path(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         let (written, span, reading) = match expr {
             Expr::Text { v, span } => (v.clone(), *span, PathReading::Text),
@@ -496,6 +509,7 @@ impl Binder<'_> {
             if self.functions.iter().any(|known| &known.name == function))
     }
 
+    /// Casts the expression to an instant.
     fn instant(&mut self, expr: &Expr) -> CastResult {
         match expr {
             Expr::Text { v, span } => match instant(v, &self.context.local_tz) {
@@ -510,6 +524,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts the expression to the value of a pipeline.
     fn pipeline_value(&mut self, expr: &Expr) -> CastResult {
         let pipeline = match expr {
             Expr::Sub { p, .. } => self.sub_pipeline(p)?,
@@ -530,8 +545,15 @@ impl Binder<'_> {
         Ok(BoundExpr::Sub { p: pipeline })
     }
 
-    fn field(&mut self, expr: &Expr) -> CastResult {
+    /// Binds a field of the input records. The field `directory` of the
+    /// grouping of `group` and `summarize` (`by: directory`) is the directory
+    /// of the `path` of a record, so it is known when the records have a `path`.
+    fn field(&mut self, expr: &Expr, place: Place<'_>) -> CastResult {
         match expr {
+            Expr::Ident { v, .. } if self.groups_by_directory(v, place) => Ok(BoundExpr::Field {
+                name: v.clone(),
+                of: None,
+            }),
             Expr::Ident { v, span } => Ok(BoundExpr::Field {
                 name: self.field_name(v, *span)?,
                 of: None,
@@ -541,6 +563,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Casts a map expression that names its entries.
     fn named_expression(&mut self, expr: &Expr) -> CastResult {
         let Expr::Map { entries, .. } = expr else {
             return Err(Cast::Mismatch);
@@ -610,6 +633,7 @@ impl Binder<'_> {
         }
     }
 
+    /// Binds an operation expression.
     fn operation(&mut self, expr: &Expr) -> Result<BoundExpr, BindError> {
         match expr {
             Expr::Spread { x, .. } => Ok(BoundExpr::Spread {
@@ -736,6 +760,7 @@ impl Binder<'_> {
         })
     }
 
+    /// Checks that the operator is valid for the operands.
     fn check_operation(
         &self,
         op: BinOp,
@@ -863,6 +888,7 @@ impl Binder<'_> {
         self.expression(expr)
     }
 
+    /// Binds the entries of a map expression.
     fn expression_map(&mut self, entries: &[MapEntry]) -> Result<BoundExpr, BindError> {
         let mut bound: Vec<BoundMapEntry> = Vec::with_capacity(entries.len());
         for entry in entries {
@@ -899,6 +925,7 @@ fn takes_number(ty: &ParamType) -> bool {
     })
 }
 
+/// Reports whether the type accepts text.
 fn takes_text(ty: &ParamType) -> bool {
     ty.alternatives()
         .iter()
@@ -910,6 +937,7 @@ fn takes_text(ty: &ParamType) -> bool {
 fn constant(expr: &Expr) -> Option<BoundExpr> {
     match expr {
         Expr::Text { v, .. } => Some(BoundExpr::Text { v: v.clone() }),
+        Expr::Bytes { v, .. } => Some(BoundExpr::Bytes { v: v.clone() }),
         Expr::Regex { v, flags, .. } => Some(BoundExpr::Regex {
             v: v.clone(),
             flags: flags.clone(),
@@ -923,11 +951,17 @@ fn constant(expr: &Expr) -> Option<BoundExpr> {
         Expr::Range { lo, hi, .. } => Some(BoundExpr::Range { lo: *lo, hi: *hi }),
         Expr::Un {
             op: UnOp::Neg, x, ..
-        } => match x.as_ref() {
-            Expr::Int { v, .. } => v.checked_neg().map(|v| BoundExpr::Int { v }),
-            Expr::Num { v, .. } => Some(BoundExpr::Num { v: -v }),
-            _ => None,
-        },
+        } => negated_number(x),
+        _ => None,
+    }
+}
+
+/// Returns the bound form of the negation of a number literal, or `None` for
+/// another operand and for an integer whose negation overflows.
+fn negated_number(operand: &Expr) -> Option<BoundExpr> {
+    match operand {
+        Expr::Int { v, .. } => v.checked_neg().map(|v| BoundExpr::Int { v }),
+        Expr::Num { v, .. } => Some(BoundExpr::Num { v: -v }),
         _ => None,
     }
 }
@@ -1018,6 +1052,7 @@ fn is_text_join(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression is computed from names.
 fn is_computed_from_names(expr: &Expr) -> bool {
     match expr {
         Expr::Ref(_) => false,
@@ -1029,6 +1064,7 @@ fn is_computed_from_names(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression mentions a name.
 fn mentions_name(expr: &Expr) -> bool {
     match expr {
         // The value of a pipeline in parentheses is computed like a name.
@@ -1042,6 +1078,7 @@ fn mentions_name(expr: &Expr) -> bool {
     }
 }
 
+/// Reports whether the expression is a record expression.
 fn is_record_expression(expr: &Expr) -> bool {
     matches!(
         expr,
@@ -1049,6 +1086,7 @@ fn is_record_expression(expr: &Expr) -> bool {
     )
 }
 
+/// Casts the expression to text.
 fn text(expr: &Expr) -> CastResult {
     match expr {
         Expr::Text { v, .. } => Ok(BoundExpr::Text { v: v.clone() }),
@@ -1056,6 +1094,16 @@ fn text(expr: &Expr) -> CastResult {
     }
 }
 
+/// Binds a bytes literal `b"..."` to a value of type `bytes`; a text is a
+/// mismatch, whose error carries the program that writes it as bytes.
+fn bytes(expr: &Expr) -> CastResult {
+    match expr {
+        Expr::Bytes { v, .. } => Ok(BoundExpr::Bytes { v: v.clone() }),
+        _ => Err(Cast::Mismatch),
+    }
+}
+
+/// Casts the expression to an integer.
 fn integer(expr: &Expr) -> CastResult {
     match constant(expr) {
         Some(value @ BoundExpr::Int { .. }) => Ok(value),
@@ -1063,6 +1111,7 @@ fn integer(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a number.
 fn number(expr: &Expr) -> CastResult {
     match constant(expr) {
         Some(value @ (BoundExpr::Int { .. } | BoundExpr::Num { .. })) => Ok(value),
@@ -1070,6 +1119,7 @@ fn number(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a boolean.
 fn boolean(expr: &Expr) -> CastResult {
     match expr {
         Expr::Bool { v, .. } => Ok(BoundExpr::Bool { v: *v }),
@@ -1077,6 +1127,7 @@ fn boolean(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a glob.
 fn glob(expr: &Expr, place: Place<'_>) -> CastResult {
     let Expr::Text { v, span } = expr else {
         return Err(Cast::Mismatch);
@@ -1104,6 +1155,7 @@ fn glob(expr: &Expr, place: Place<'_>) -> CastResult {
     }
 }
 
+/// Casts the expression to a regular expression.
 fn regex(expr: &Expr) -> CastResult {
     match expr {
         Expr::Regex { v, flags, .. } => Ok(BoundExpr::Regex {
@@ -1114,6 +1166,7 @@ fn regex(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a size.
 fn size(expr: &Expr) -> CastResult {
     match expr {
         Expr::Size { v, .. } => Ok(BoundExpr::Size { v: *v }),
@@ -1124,6 +1177,7 @@ fn size(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a duration.
 fn duration(expr: &Expr) -> CastResult {
     match expr {
         Expr::Dur { v, .. } => Ok(BoundExpr::Dur { v: *v }),
@@ -1134,6 +1188,7 @@ fn duration(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a percentage.
 fn percent(expr: &Expr) -> CastResult {
     match expr {
         Expr::Text { v, .. } if is_percent(v) => Ok(BoundExpr::Text { v: v.clone() }),
@@ -1141,6 +1196,7 @@ fn percent(expr: &Expr) -> CastResult {
     }
 }
 
+/// Casts the expression to a key.
 fn key(expr: &Expr, place: Place<'_>) -> CastResult {
     match expr {
         Expr::Text { v, span } => match KeyPath::parse(v) {
@@ -1161,6 +1217,7 @@ fn key(expr: &Expr, place: Place<'_>) -> CastResult {
     }
 }
 
+/// Binds the segments of a key.
 fn key_segments(segs: &[KeySeg], span: Option<Span>) -> Result<BoundExpr, BindError> {
     KeyPath::from_key_segs(segs)
         .map(|path| BoundExpr::Key {
@@ -1175,6 +1232,7 @@ fn key_segments(segs: &[KeySeg], span: Option<Span>) -> Result<BoundExpr, BindEr
         })
 }
 
+/// Casts the expression to a range.
 fn range(expr: &Expr) -> CastResult {
     match expr {
         Expr::Ident { v, .. } if v == ALL_RANGE => Ok(BoundExpr::Range { lo: None, hi: None }),
@@ -1189,6 +1247,7 @@ fn range(expr: &Expr) -> CastResult {
     }
 }
 
+/// Creates the error of a path problem.
 fn path_error(text: &str, problem: PathProblem, span: Option<Span>, place: Place<'_>) -> BindError {
     let error = match problem {
         PathProblem::Empty => BindError::new(
@@ -1215,6 +1274,7 @@ fn path_error(text: &str, problem: PathProblem, span: Option<Span>, place: Place
     error.at(span).found(text.to_owned()).help("paths")
 }
 
+/// Creates the error of a duplicate key.
 fn duplicate_key(entry: &MapEntry) -> BindError {
     BindError::new(
         ErrorCode::InvalidValue,
@@ -1227,6 +1287,32 @@ fn duplicate_key(entry: &MapEntry) -> BindError {
     .found(entry.k.clone())
 }
 
+/// The refusal of `-flag`, a flag of another shell written for a command
+/// that has no parameter written as a flag, with `program` as its fix when
+/// there is one.
+fn foreign_flag(
+    flag: &str,
+    span: Option<Span>,
+    place: Place<'_>,
+    program: Option<String>,
+) -> BindError {
+    let flagged = BindError::new(
+        ErrorCode::Uncorrectable,
+        format!(
+            "`-{flag}` is a flag of another shell; `{}` has no parameter written as a flag",
+            place.command
+        ),
+    )
+    .at(span)
+    .found(format!("-{flag}"))
+    .help(place.command.to_owned());
+    match program {
+        Some(program) => flagged.fix(program),
+        None => flagged,
+    }
+}
+
+/// Creates the error of an expression that does not fit the type.
 fn type_error(expr: &Expr, ty: &ParamType, place: Place<'_>) -> BindError {
     let accepted: Vec<String> = ty.alternatives().iter().map(ToString::to_string).collect();
     BindError::new(
@@ -1296,6 +1382,7 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     match expr {
         Expr::Ref(reference) => reference.span,
         Expr::Text { span, .. }
+        | Expr::Bytes { span, .. }
         | Expr::Ident { span, .. }
         | Expr::Regex { span, .. }
         | Expr::Int { span, .. }
@@ -1318,10 +1405,32 @@ pub(crate) fn expr_span(expr: &Expr) -> Option<Span> {
     }
 }
 
-fn expr_kind(expr: &Expr) -> &'static str {
-    match expr {
-        Expr::Ref(_) => "a reference",
+/// Casts an expression to a scalar type whose cast depends on the expression
+/// and the place alone; `None` for a type whose cast needs the binder.
+fn plain_scalar(expr: &Expr, scalar: ScalarType, place: Place<'_>) -> Option<CastResult> {
+    Some(match scalar {
+        ScalarType::Text => text(expr),
+        ScalarType::Bytes => bytes(expr),
+        ScalarType::Int => integer(expr),
+        ScalarType::Number => number(expr),
+        ScalarType::Bool => boolean(expr),
+        ScalarType::Glob => glob(expr, place),
+        ScalarType::Regex => regex(expr),
+        ScalarType::Size => size(expr),
+        ScalarType::Duration => duration(expr),
+        ScalarType::Percent => percent(expr),
+        ScalarType::Key => key(expr, place),
+        ScalarType::Range => range(expr),
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of a literal, with its article; `None` for
+/// an expression that is not a literal.
+fn literal_kind(expr: &Expr) -> Option<&'static str> {
+    Some(match expr {
         Expr::Text { .. } => "a text",
+        Expr::Bytes { .. } => "a bytes literal",
         Expr::Ident { .. } => "a bare word",
         Expr::Regex { .. } => "a regular expression",
         Expr::Int { .. } => "an integer",
@@ -1331,6 +1440,17 @@ fn expr_kind(expr: &Expr) -> &'static str {
         Expr::Bool { .. } => "a boolean",
         Expr::Null { .. } => "null",
         Expr::Key { .. } => "a key",
+        _ => return None,
+    })
+}
+
+/// Returns the name of the kind of an expression, with its article, for the messages of type errors.
+fn expr_kind(expr: &Expr) -> &'static str {
+    if let Some(kind) = literal_kind(expr) {
+        return kind;
+    }
+    match expr {
+        Expr::Ref(_) => "a reference",
         Expr::List { .. } => "a list",
         Expr::Map { .. } => "a map",
         Expr::Spread { .. } => "a spread",

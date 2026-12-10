@@ -6,7 +6,7 @@
 // Responsibility:   Istanbul JSON reports: `coverage-final.json` and `coverage-summary.json`.
 // Dependencies:     serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Istanbul JSON reports: `coverage-final.json` and `coverage-summary.json`.
@@ -97,6 +97,7 @@ pub(crate) fn parse(text: &str, dir: &Path) -> Result<Vec<FileData>, String> {
     Ok(files)
 }
 
+/// Returns the file data of the summary.
 fn summary_file(path: &str, summary: &SummaryFile, dir: &Path) -> FileData {
     let mut file = FileData::new(normalize_path(path, dir));
     file.line_tally = Some(tally(&summary.lines));
@@ -106,6 +107,7 @@ fn summary_file(path: &str, summary: &SummaryFile, dir: &Path) -> FileData {
     file
 }
 
+/// Returns the tally of the summary item.
 fn tally(item: &SummaryItem) -> Tally {
     Tally {
         found: item.total,
@@ -113,6 +115,7 @@ fn tally(item: &SummaryItem) -> Tally {
     }
 }
 
+/// Returns the file data of the detailed report.
 fn detail_file(path: &str, report: &FileReport, dir: &Path) -> FileData {
     let mut file = FileData::new(normalize_path(path, dir));
     for (id, location) in &report.statement_map {

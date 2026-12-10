@@ -3,17 +3,17 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-space::reclaim
-// Responsibility:   Reclaim of journal entries.
+// Responsibility:   Reclaim of log entries.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_trash, rayon
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Reclaim of journal entries.
+//! Reclaim of log entries.
 //!
 //! An entry is released in three steps: it is marked expiring, its directory
 //! is renamed into the reclaim area in one operation, and the moved tree is
-//! removed bottom-up without following links. The journal then writes the
+//! removed bottom-up without following links. The log then writes the
 //! tombstone. A crash at any step leaves an entry that recovery completes from
 //! the reclaim area.
 //!
@@ -33,7 +33,7 @@ use nurt_contracts::error::{Error, Result};
 use nurt_contracts::fs::{
     AbsPath, FsError, FsErrorKind, FsWrite, RenameMode, ScopePurpose, TxScope, VolumeInfo,
 };
-use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
+use nurt_contracts::log::{EntryState, ExpiryReason, OpId, VolumeState};
 use nurt_fs::failpoint::{FailAction, FailPoint, Failpoints};
 use rayon::prelude::*;
 
@@ -48,7 +48,7 @@ const SSD_WORKERS: usize = 8;
 /// Removal workers on rotational media.
 const HDD_WORKERS: usize = 2;
 
-/// Operation number of scopes that belong to no journal entry (calibration).
+/// Operation number of scopes that belong to no log entry (calibration).
 /// Entry numbers start at 1.
 const MAINTENANCE_OP: OpId = OpId(0);
 
@@ -57,17 +57,19 @@ const MAINTENANCE_OP: OpId = OpId(0);
     clippy::disallowed_methods,
     reason = "the space service releases trash entries and needs a reclaim scope"
 )]
+/// Creates the scope of reclaiming the operation.
 pub(crate) fn reclaim_scope(op: OpId) -> TxScope {
-    TxScope::new_for_journal(op, ScopePurpose::Reclaim)
+    TxScope::new_for_log(op, ScopePurpose::Reclaim)
 }
 
-/// Scope of journal maintenance that belongs to no entry.
+/// Scope of log maintenance that belongs to no entry.
 #[allow(
     clippy::disallowed_methods,
     reason = "calibration writes in the trash directory and needs a maintenance scope"
 )]
+/// Creates the scope of maintenance.
 pub(crate) fn maintenance_scope() -> TxScope {
-    TxScope::new_for_journal(MAINTENANCE_OP, ScopePurpose::Maintenance)
+    TxScope::new_for_log(MAINTENANCE_OP, ScopePurpose::Maintenance)
 }
 
 /// Removal workers for a volume: `min(8, cores)` on solid-state media, 2 on
@@ -91,6 +93,7 @@ pub(crate) fn releasable(entry: &EntrySummary) -> bool {
     )
 }
 
+/// Orders the entries so that overdue ones come first.
 fn overdue_first(a: &EntrySummary, b: &EntrySummary) -> Ordering {
     b.overdue.is_some().cmp(&a.overdue.is_some()).then_with(|| {
         if a.overdue.is_some() {
@@ -139,10 +142,12 @@ pub(crate) struct Released {
 }
 
 impl Released {
+    /// Reports whether the operation is in the set.
     pub(crate) fn contains(&self, op: OpId) -> bool {
         self.whole.contains(&op) || self.partial.contains(&op)
     }
 
+    /// Adds the operations of the other set.
     pub(crate) fn absorb(&mut self, other: Self) {
         self.whole.extend(other.whole);
         self.partial.extend(other.partial);
@@ -174,6 +179,7 @@ pub(crate) struct Reclaimer<'a> {
     pub(crate) settle: Duration,
 }
 
+/// Passes through the checkpoint of the failpoints.
 fn checkpoint(failpoints: &dyn Failpoints, point: FailPoint) -> Result<()> {
     match failpoints.hit(point, None) {
         FailAction::Continue => Ok(()),
@@ -185,10 +191,12 @@ fn checkpoint(failpoints: &dyn Failpoints, point: FailPoint) -> Result<()> {
 }
 
 impl Reclaimer<'_> {
+    /// Measures the space of the volume.
     fn measure(&self) -> Result<Measurement> {
         measure::measure(self.fs, &self.volume.id, self.quota_aware).map_err(Error::from)
     }
 
+    /// Reports whether the deadline has passed.
     fn expired(&self, deadline: Duration) -> bool {
         self.clock.monotonic() >= deadline
     }
@@ -280,6 +288,7 @@ impl Reclaimer<'_> {
             .map_err(Error::from)
     }
 
+    /// Removes the items of the operation.
     fn remove_items(&self, op: OpId, items: &[HeldItem]) -> Result<()> {
         let scope = reclaim_scope(op);
         let remove = |item: &HeldItem| self.fs.remove_file(&scope, &item.data);
@@ -320,6 +329,7 @@ impl Reclaimer<'_> {
         released
     }
 
+    /// Releases one entry that is needed for the bytes.
     fn release_one(
         &self,
         entry: &EntrySummary,
@@ -343,6 +353,7 @@ impl Reclaimer<'_> {
         }
     }
 
+    /// Waits until the space reaches the target or the deadline passes.
     fn settle_until(&self, target: u64, deadline: Duration) -> Result<Measurement> {
         let window = self
             .settle
@@ -407,14 +418,14 @@ impl Reclaimer<'_> {
 
 #[cfg(test)]
 pub(crate) mod testing {
-    //! Journal catalog over a test volume.
+    //! Log catalog over a test volume.
 
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
     use nurt_contracts::error::{Error, ErrorCode, Result};
     use nurt_contracts::fs::{AbsPath, FileLock, VolumeId};
-    use nurt_contracts::journal::{EntryState, ExpiredEntry, ExpiryReason, OpId};
+    use nurt_contracts::log::{EntryState, ExpiredEntry, ExpiryReason, OpId};
 
     use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 
@@ -442,19 +453,23 @@ pub(crate) mod testing {
     struct TestLock(AbsPath);
 
     impl FileLock for TestLock {
+        /// Returns the path of the test item.
         fn path(&self) -> &AbsPath {
             &self.0
         }
     }
 
+    /// Returns the directory of the entry of the operation.
     pub(crate) fn entry_dir(op: OpId) -> AbsPath {
         path(&format!("vol/j/ops/{}", op.0))
     }
 
+    /// Returns the directory of the reaped operation.
     pub(crate) fn reap_dir(op: OpId) -> AbsPath {
         path(&format!("vol/j/reap/{}", op.0))
     }
 
+    /// Returns the path of the blob of the operation.
     pub(crate) fn blob(op: OpId, index: u32) -> AbsPath {
         path(&format!("vol/j/ops/{}/blobs/{index}", op.0))
     }
@@ -486,20 +501,24 @@ pub(crate) mod testing {
             op
         }
 
+        /// Updates the entry of the operation.
         pub(crate) fn update(&self, op: OpId, change: impl FnOnce(&mut EntrySummary)) {
             if let Some(stored) = self.entries.lock().expect("entries").get_mut(&op) {
                 change(&mut stored.summary);
             }
         }
 
+        /// Makes listing fail.
         pub(crate) fn fail_listing(&self) {
             *self.fail_listing.lock().expect("flag") = true;
         }
 
+        /// Returns the recorded tombstones.
         pub(crate) fn tombs(&self) -> Vec<(OpId, ExpiryReason)> {
             self.tombs.lock().expect("tombs").clone()
         }
 
+        /// Returns the released items of the operation.
         pub(crate) fn released_items(&self, op: OpId) -> Vec<u32> {
             self.released
                 .lock()
@@ -519,6 +538,7 @@ pub(crate) mod testing {
             self.pending.lock().expect("pending").clone()
         }
 
+        /// Returns the state of the operation.
         pub(crate) fn state(&self, op: OpId) -> Option<EntryState> {
             self.entries
                 .lock()
@@ -528,14 +548,16 @@ pub(crate) mod testing {
         }
     }
 
+    /// Builds the error for an entry `op` that does not exist.
     fn unknown(op: OpId) -> Error {
         Error::new(
-            ErrorCode::JournalNoop,
+            ErrorCode::LogNoop,
             format!("entry {} does not exist", op.0),
         )
     }
 
     impl EntryCatalog for TestCatalog {
+        /// Locks the entry of the operation.
         fn lock_entry(&self, _volume: &VolumeId, op: OpId) -> Result<Box<dyn FileLock>> {
             self.locks.lock().expect("locks").push(op);
             Ok(Box::new(TestLock(path(&format!(
@@ -544,6 +566,7 @@ pub(crate) mod testing {
             )))))
         }
 
+        /// Finishes the release of the operation.
         fn finish_release(&self, _volume: &VolumeId, op: OpId) -> Result<()> {
             self.pending
                 .lock()
@@ -552,9 +575,10 @@ pub(crate) mod testing {
             Ok(())
         }
 
+        /// Lists the entries of the volume.
         fn entries(&self, _volume: &VolumeId) -> Result<Vec<EntrySummary>> {
             if *self.fail_listing.lock().expect("flag") {
-                return Err(Error::new(ErrorCode::Io, "journal index cannot be read"));
+                return Err(Error::new(ErrorCode::Io, "log index cannot be read"));
             }
             Ok(self
                 .entries
@@ -566,6 +590,7 @@ pub(crate) mod testing {
                 .collect())
         }
 
+        /// Returns the items held by the operation.
         fn held_items(&self, _volume: &VolumeId, op: OpId) -> Result<Vec<HeldItem>> {
             let entries = self.entries.lock().expect("entries");
             let stored = entries.get(&op).ok_or_else(|| unknown(op))?;
@@ -581,6 +606,7 @@ pub(crate) mod testing {
                 .collect())
         }
 
+        /// Begins reclaiming the operation.
         fn begin_reclaim(
             &self,
             _volume: &VolumeId,
@@ -597,11 +623,16 @@ pub(crate) mod testing {
             })
         }
 
+        /// Completes the reclaim of the entry `op`, marks it expired, records its tombstone and returns the expired entry.
+        ///
+        /// # Errors
+        ///
+        /// Returns an error when the entry does not exist.
         fn complete_reclaim(
             &self,
             _volume: &VolumeId,
             op: OpId,
-        ) -> Result<nurt_contracts::journal::ExpiredEntry> {
+        ) -> Result<nurt_contracts::log::ExpiredEntry> {
             let mut entries = self.entries.lock().expect("entries");
             let stored = entries.get_mut(&op).ok_or_else(|| unknown(op))?;
             stored.summary.state = EntryState::Expired;
@@ -610,6 +641,7 @@ pub(crate) mod testing {
             Ok(ExpiredEntry { op, reason })
         }
 
+        /// Marks the items of the operation as released.
         fn mark_released(&self, _volume: &VolumeId, op: OpId, items: &[u32]) -> Result<()> {
             let mut entries = self.entries.lock().expect("entries");
             let stored = entries.get_mut(&op).ok_or_else(|| unknown(op))?;
@@ -637,13 +669,14 @@ mod tests {
     use std::time::Duration;
 
     use nurt_contracts::fs::FsErrorKind;
-    use nurt_contracts::journal::{EntryState, ExpiryReason, OpId, VolumeState};
+    use nurt_contracts::log::{EntryState, ExpiryReason, OpId, VolumeState};
     use nurt_fs::failpoint::{FailAction, FailPoint, NoFailpoints};
 
     use super::testing::{TestCatalog, blob, entry_dir, reap_dir};
     use super::*;
     use crate::measure::testing::{OneFault, TestVolume, path, volume_info};
 
+    /// Creates an entry summary for the tests.
     fn summary(op: u64, bytes: u64, files: u64) -> EntrySummary {
         EntrySummary {
             op: OpId(op),
@@ -656,10 +689,12 @@ mod tests {
         }
     }
 
+    /// Returns the operation numbers in the order of the entries.
     fn ops(order: &[&EntrySummary]) -> Vec<u64> {
         order.iter().map(|entry| entry.op.0).collect()
     }
 
+    /// Creates the cost model used by the tests.
     fn model() -> CostModel {
         CostModel {
             per_file: 1e-3,
@@ -668,6 +703,7 @@ mod tests {
         }
     }
 
+    /// Creates the reclaimer for the tests.
     fn reclaimer<'a>(
         volume: &'a TestVolume,
         catalog: &'a TestCatalog,
@@ -687,6 +723,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: reclaim order overdue entries come first oldest first.
     #[test]
     fn reclaim_order_overdue_entries_come_first_oldest_first() {
         let mut entries = vec![
@@ -701,6 +738,7 @@ mod tests {
         assert_eq!(ops(&budget_order(&entries)), vec![3, 4, 1, 2]);
     }
 
+    /// Covers the case: reclaim order space prefers higher score and lower number on ties.
     #[test]
     fn reclaim_order_space_prefers_higher_score_and_lower_number_on_ties() {
         let entries = vec![
@@ -712,6 +750,7 @@ mod tests {
         assert_eq!(ops(&space_order(&entries, &model())), vec![2, 3, 4, 1]);
     }
 
+    /// Covers the case: reclaim order pinned entries are released for space only.
     #[test]
     fn reclaim_order_pinned_entries_are_released_for_space_only() {
         let mut entries = vec![summary(1, 10, 1), summary(2, 10, 1)];
@@ -722,6 +761,7 @@ mod tests {
         assert_eq!(ops(&budget_order(&entries)), vec![1, 2]);
     }
 
+    /// Covers the case: reclaim order skips entries without releasable data.
     #[test]
     fn reclaim_order_skips_entries_without_releasable_data() {
         let mut entries = vec![
@@ -738,6 +778,7 @@ mod tests {
         assert_eq!(ops(&budget_order(&entries)), vec![4]);
     }
 
+    /// Covers the case: reclaim parallelism depends on medium and state.
     #[test]
     fn reclaim_parallelism_depends_on_medium_and_state() {
         let cores = |n| NonZeroUsize::new(n).expect("cores");
@@ -749,6 +790,7 @@ mod tests {
         assert_eq!(parallelism(true, VolumeState::Emergency, cores(12)), 12);
     }
 
+    /// Covers the case: release entry moves to reclaim area removes and writes tombstone.
     #[test]
     fn release_entry_moves_to_reclaim_area_removes_and_writes_tombstone() {
         let volume = TestVolume::new(10_000);
@@ -771,6 +813,7 @@ mod tests {
         assert_eq!(volume.tree_parallelism(), vec![4]);
     }
 
+    /// Covers the case: crash after move leaves entry expiring in reclaim area.
     #[test]
     fn crash_after_move_leaves_entry_expiring_in_reclaim_area() {
         let volume = TestVolume::new(10_000);
@@ -792,6 +835,7 @@ mod tests {
         assert!(catalog.tombs().is_empty());
     }
 
+    /// Covers the case: reclaim partial hard releases largest items first.
     #[test]
     fn reclaim_partial_hard_releases_largest_items_first() {
         let volume = TestVolume::new(10_000);
@@ -813,6 +857,7 @@ mod tests {
         assert!(catalog.pending().is_empty());
     }
 
+    /// Covers the case: partial release syncs block directories before clearing the marker.
     #[test]
     fn partial_release_syncs_block_directories_before_clearing_the_marker() {
         let volume = TestVolume::new(10_000);
@@ -836,6 +881,7 @@ mod tests {
         assert!(catalog.pending().is_empty());
     }
 
+    /// Covers the case: partial release reports injected fault after removal.
     #[test]
     fn partial_release_reports_injected_fault_after_removal() {
         let volume = TestVolume::new(10_000);
@@ -853,6 +899,7 @@ mod tests {
         assert_eq!(catalog.pending(), vec![op]);
     }
 
+    /// Covers the case: partial release of entry without items releases nothing.
     #[test]
     fn partial_release_of_entry_without_items_releases_nothing() {
         let volume = TestVolume::new(10_000);
@@ -868,6 +915,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: budget pass releases oldest until need is met.
     #[test]
     fn budget_pass_releases_oldest_until_need_is_met() {
         let volume = TestVolume::new(100_000);
@@ -887,6 +935,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reclaim effect measured by growth of free space.
     #[test]
     fn reclaim_effect_measured_by_growth_of_free_space() {
         let volume = TestVolume::new(10_000);
@@ -911,6 +960,7 @@ mod tests {
         assert!(volume.clock.monotonic() >= Duration::from_millis(400));
     }
 
+    /// Covers the case: space pass releases more when growth does not appear.
     #[test]
     fn space_pass_releases_more_when_growth_does_not_appear() {
         let volume = TestVolume::new(10_000);
@@ -935,6 +985,7 @@ mod tests {
         assert!(volume.clock.monotonic() >= Duration::from_secs(1));
     }
 
+    /// Covers the case: space pass uses partial release when allowed.
     #[test]
     fn space_pass_uses_partial_release_when_allowed() {
         let volume = TestVolume::new(10_000);
@@ -958,6 +1009,7 @@ mod tests {
         assert_eq!(catalog.released_items(op), vec![1]);
     }
 
+    /// Covers the case: space pass stops at deadline.
     #[test]
     fn space_pass_stops_at_deadline() {
         let volume = TestVolume::new(10_000);
@@ -981,6 +1033,7 @@ mod tests {
         assert_eq!(released.whole.len(), 2);
     }
 
+    /// Covers the case: space pass skips entries released earlier and failed entries.
     #[test]
     fn space_pass_skips_entries_released_earlier_and_failed_entries() {
         let volume = TestVolume::new(10_000);

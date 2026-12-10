@@ -6,7 +6,7 @@
 // Responsibility:   Tests of detection, commands and output parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of detection, commands and output parsers.
@@ -59,6 +59,7 @@ struct Request {
     targets: Vec<String>,
     filter: Option<String>,
     bail: bool,
+    packages: Vec<String>,
     only: Vec<TestResult>,
     coverage: Option<String>,
     command: Option<Vec<String>>,
@@ -71,6 +72,7 @@ impl Request {
             targets: Vec::new(),
             filter: None,
             bail: false,
+            packages: Vec::new(),
             only: Vec::new(),
             coverage: None,
             command: None,
@@ -86,6 +88,7 @@ impl Request {
             targets: &self.targets,
             filter: self.filter.as_deref(),
             bail: self.bail,
+            packages: &self.packages,
             only: &self.only,
             report,
             coverage,
@@ -440,6 +443,24 @@ fn command_for_cargo_uses_exact_names_and_llvm_cov_for_coverage() {
     coverage.coverage = Some("/s/c".to_owned());
     assert_eq!(
         coverage.plan("/s/unused").argv,
+        words(&["cargo", "llvm-cov", "--lcov", "--output-path", "/s/c"])
+    );
+}
+
+/// The affected packages are selected with `-p`, before the targets, and not
+/// by a coverage run.
+#[test]
+fn command_for_cargo_selects_packages_with_the_option_p() {
+    let mut request = Request::new(Framework::Cargo);
+    request.packages = words(&["a", "b"]);
+    request.targets = words(&["unit"]);
+    assert_eq!(
+        request.plan("/s/unused").argv,
+        words(&["cargo", "test", "-p", "a", "-p", "b", "unit"])
+    );
+    request.coverage = Some("/s/c".to_owned());
+    assert_eq!(
+        request.plan("/s/unused").argv,
         words(&["cargo", "llvm-cov", "--lcov", "--output-path", "/s/c"])
     );
 }

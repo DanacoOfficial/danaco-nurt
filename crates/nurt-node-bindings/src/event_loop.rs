@@ -6,7 +6,7 @@
 // Responsibility:   The event loop: phases of libuv on mio, handles, requests, signals and the remote handle.
 // Dependencies:     std, mio, nurt_js, crate::loop_api, crate::thread_pool, crate::signals
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The event loop.
@@ -49,6 +49,7 @@ pub fn hrtime_ns() -> u64 {
     u64::try_from(origin.elapsed().as_nanos()).unwrap_or(u64::MAX)
 }
 
+/// Locks the mutex and returns the guard, also when the mutex is poisoned.
 fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     match mutex.lock() {
         Ok(guard) => guard,
@@ -73,12 +74,14 @@ impl RemoteShared {
         self.wake_loop();
     }
 
+    /// Wakes the event loop.
     fn wake_loop(&self) {
         self.waker.wake().ok();
     }
 }
 
 impl RemoteSink for RemoteShared {
+    /// Posts the task to the event loop and returns whether it was accepted.
     fn post(&self, task: RemoteTask) -> bool {
         if self.closed.load(Ordering::SeqCst) {
             return false;
@@ -88,10 +91,12 @@ impl RemoteSink for RemoteShared {
         true
     }
 
+    /// Wakes the event loop.
     fn wake(&self) {
         self.wake_loop();
     }
 
+    /// Signals the asynchronous handle and returns whether the signal was sent.
     fn send_async(&self, id: HandleId) -> bool {
         if self.closed.load(Ordering::SeqCst) {
             return false;
@@ -103,6 +108,7 @@ impl RemoteSink for RemoteShared {
 }
 
 impl CompletionSink for RemoteShared {
+    /// Stores the completed output of the request.
     fn complete(&self, id: RequestId, output: Box<dyn Any + Send>) {
         lock(&self.completions).push((id, output));
         self.wake_loop();
@@ -202,6 +208,7 @@ impl EventLoop {
         })
     }
 
+    /// Inserts the handle and returns its identifier.
     fn insert_handle(&self, handle: Handle) -> HandleId {
         let id = self.next_id.get();
         self.next_id.set(id + 1);
@@ -209,6 +216,7 @@ impl EventLoop {
         HandleId::from_raw(id)
     }
 
+    /// Creates a handle of the given kind.
     fn new_handle(kind: HandleKind) -> Handle {
         Handle {
             kind,
@@ -224,10 +232,12 @@ impl EventLoop {
         }
     }
 
+    /// Runs the action on the handle with the given identifier when it exists.
     fn with_handle<R>(&self, id: HandleId, access: impl FnOnce(&mut Handle) -> R) -> Option<R> {
         self.handles.borrow_mut().get_mut(&id.raw()).map(access)
     }
 
+    /// Removes the timer with the given identifier.
     fn remove_timer(&self, id: u64) {
         let key = self
             .handles
@@ -239,6 +249,7 @@ impl EventLoop {
         }
     }
 
+    /// Arms the timer with the given identifier to fire after the delay.
     fn arm_timer(&self, id: u64, delay_ms: u64) {
         self.remove_timer(id);
         let seq = self.timer_seq.get();
@@ -251,6 +262,7 @@ impl EventLoop {
         }
     }
 
+    /// Invokes the call in the context and returns the resulting flow.
     fn invoke<F>(&self, context: &Context, call: F) -> Flow
     where
         F: FnOnce(&mut dyn Scope) -> JsResult<()>,
@@ -295,6 +307,7 @@ impl EventLoop {
         }
     }
 
+    /// Runs the timers that are due.
     fn run_timers(&self, context: &Context) -> Flow {
         loop {
             let due = {
@@ -334,6 +347,7 @@ impl EventLoop {
         }
     }
 
+    /// Runs the pending callbacks.
     fn run_pending(&self, context: &Context) -> Flow {
         let canceled: Vec<CompletionFn> = std::mem::take(&mut *self.canceled.borrow_mut());
         for completion in canceled {
@@ -354,6 +368,7 @@ impl EventLoop {
         Flow::Continue
     }
 
+    /// Runs the handles of the given kind.
     fn run_kind(&self, context: &Context, kind: HandleKind) -> Flow {
         let ids: Vec<u64> = self
             .handles
@@ -380,6 +395,7 @@ impl EventLoop {
         Flow::Continue
     }
 
+    /// Returns the time to wait for events in the given run mode.
     fn poll_timeout(&self, mode: RunMode) -> Option<Duration> {
         if self.stop_flag.get() || mode == RunMode::NoWait {
             return Some(Duration::ZERO);
@@ -405,6 +421,7 @@ impl EventLoop {
             .map(|(due, _)| Duration::from_millis(due.saturating_sub(self.now_ms.get())))
     }
 
+    /// Polls for events and runs their callbacks.
     fn run_poll(&self, context: &Context, mode: RunMode) -> Flow {
         let timeout = self.poll_timeout(mode);
         let mut events = Events::with_capacity(256);
@@ -451,6 +468,7 @@ impl EventLoop {
         self.drain_remote(context)
     }
 
+    /// Runs the tasks and the completions posted from other threads.
     fn drain_remote(&self, context: &Context) -> Flow {
         let completions: Vec<(RequestId, Box<dyn Any + Send>)> =
             std::mem::take(&mut *lock(&self.shared.completions));
@@ -518,6 +536,7 @@ impl EventLoop {
         Flow::Continue
     }
 
+    /// Runs the close callbacks of the handles that are closing.
     fn run_closing(&self, context: &Context) -> Flow {
         let ids: Vec<u64> = std::mem::take(&mut *self.closing.borrow_mut());
         for id in ids {
@@ -539,6 +558,7 @@ impl EventLoop {
 }
 
 impl Drop for EventLoop {
+    /// Marks the shared state as closed and releases the watches of the loop.
     fn drop(&mut self) {
         self.shared.closed.store(true, Ordering::SeqCst);
         for (_, watch) in self.watches.borrow_mut().drain() {
@@ -548,19 +568,23 @@ impl Drop for EventLoop {
 }
 
 impl LoopCore for EventLoop {
+    /// Returns the loop time in milliseconds.
     fn now(&self) -> u64 {
         self.now_ms.get()
     }
 
+    /// Updates the loop time from the clock.
     fn update_time(&self) {
         let elapsed = u64::try_from(self.start.elapsed().as_millis()).unwrap_or(u64::MAX);
         self.now_ms.set(elapsed);
     }
 
+    /// Returns the high-resolution time in nanoseconds.
     fn hrtime_ns(&self) -> u64 {
         hrtime_ns()
     }
 
+    /// Creates a handle of the given kind with the callback and returns its identifier.
     fn create_handle(&self, kind: HandleKind, callback: HandleCallback) -> HandleId {
         let mut handle = EventLoop::new_handle(kind);
         handle.callback = Some(callback);
@@ -568,6 +592,7 @@ impl LoopCore for EventLoop {
         self.insert_handle(handle)
     }
 
+    /// Starts the handle and returns whether it was started.
     fn handle_start(&self, id: HandleId) -> bool {
         self.with_handle(id, |handle| {
             if handle.closing || handle.kind == HandleKind::Timer {
@@ -579,6 +604,7 @@ impl LoopCore for EventLoop {
         .unwrap_or(false)
     }
 
+    /// Stops the handle.
     fn handle_stop(&self, id: HandleId) {
         self.remove_timer(id.raw());
         self.with_handle(id, |handle| {
@@ -588,6 +614,7 @@ impl LoopCore for EventLoop {
         });
     }
 
+    /// Closes the handle and registers the optional close callback.
     fn handle_close(&self, id: HandleId, on_close: Option<CloseCallback>) {
         self.remove_timer(id.raw());
         let first_close = self
@@ -606,28 +633,34 @@ impl LoopCore for EventLoop {
         }
     }
 
+    /// Makes the handle keep the event loop alive.
     fn handle_ref(&self, id: HandleId) {
         self.with_handle(id, |handle| handle.refd = true);
     }
 
+    /// Makes the handle no longer keep the event loop alive.
     fn handle_unref(&self, id: HandleId) {
         self.with_handle(id, |handle| handle.refd = false);
     }
 
+    /// Returns whether the handle keeps the event loop alive.
     fn handle_has_ref(&self, id: HandleId) -> bool {
         self.with_handle(id, |handle| handle.refd).unwrap_or(false)
     }
 
+    /// Returns whether the handle is active.
     fn handle_is_active(&self, id: HandleId) -> bool {
         self.with_handle(id, |handle| handle.active && !handle.closing)
             .unwrap_or(false)
     }
 
+    /// Returns whether the handle is closing.
     fn handle_is_closing(&self, id: HandleId) -> bool {
         self.with_handle(id, |handle| handle.closing)
             .unwrap_or(false)
     }
 
+    /// Starts the timer with the given timeout and repeat interval and returns whether it was started.
     fn timer_start(&self, id: HandleId, timeout_ms: u64, repeat_ms: u64) -> bool {
         let valid = self
             .with_handle(id, |handle| {
@@ -644,6 +677,7 @@ impl LoopCore for EventLoop {
         valid
     }
 
+    /// Restarts the timer with its repeat interval and returns whether it was restarted.
     fn timer_again(&self, id: HandleId) -> bool {
         let repeat = self
             .with_handle(id, |handle| {
@@ -661,15 +695,18 @@ impl LoopCore for EventLoop {
         true
     }
 
+    /// Sets the repeat interval of the timer.
     fn timer_set_repeat(&self, id: HandleId, repeat_ms: u64) {
         self.with_handle(id, |handle| handle.timer_repeat = repeat_ms);
     }
 
+    /// Returns the time in milliseconds until the timer fires when it is armed.
     fn timer_due_in(&self, id: HandleId) -> Option<u64> {
         let key = self.with_handle(id, |handle| handle.timer_key).flatten()?;
         Some(key.0.saturating_sub(self.now_ms.get()))
     }
 
+    /// Registers the source for the given interest and returns the handle identifier.
     fn io_register(
         &self,
         source: &mut dyn Source,
@@ -691,6 +728,7 @@ impl LoopCore for EventLoop {
         Ok(id)
     }
 
+    /// Registers the source of the handle again with the given interest.
     fn io_reregister(
         &self,
         id: HandleId,
@@ -704,12 +742,14 @@ impl LoopCore for EventLoop {
         )
     }
 
+    /// Removes the registration of the source of the handle.
     fn io_deregister(&self, id: HandleId, source: &mut dyn Source) -> io::Result<()> {
         let result = self.registry.deregister(source);
         self.handle_close(id, None);
         result
     }
 
+    /// Starts watching the signal and returns the handle identifier.
     fn signal_start(&self, signum: i32, callback: SignalCallback) -> io::Result<HandleId> {
         let mut handle = EventLoop::new_handle(HandleKind::Signal);
         handle.signal = Some(callback);
@@ -727,6 +767,7 @@ impl LoopCore for EventLoop {
         }
     }
 
+    /// Submits the work to the worker threads and returns the request identifier.
     fn submit_work(&self, work: WorkFn, completion: CompletionFn) -> RequestId {
         let raw = self.next_request.get();
         self.next_request.set(raw + 1);
@@ -744,6 +785,7 @@ impl LoopCore for EventLoop {
         id
     }
 
+    /// Cancels the request and returns whether it was canceled.
     fn cancel_request(&self, id: RequestId) -> bool {
         let request = {
             let requests = self.requests.borrow();
@@ -772,6 +814,7 @@ impl LoopCore for EventLoop {
         true
     }
 
+    /// Begins a request and returns its identifier.
     fn request_begin(&self) -> RequestId {
         let raw = self.next_request.get();
         self.next_request.set(raw + 1);
@@ -779,15 +822,18 @@ impl LoopCore for EventLoop {
         RequestId::from_raw(raw)
     }
 
+    /// Ends the request.
     fn request_end(&self, _id: RequestId) {
         self.open_requests
             .set(self.open_requests.get().saturating_sub(1));
     }
 
+    /// Adds the callback to the queue of pending callbacks.
     fn post_pending(&self, callback: PendingCallback) {
         self.pending.borrow_mut().push_back(callback);
     }
 
+    /// Returns the number of active handles that keep the loop alive.
     fn active_handle_count(&self) -> usize {
         self.handles
             .borrow()
@@ -796,10 +842,12 @@ impl LoopCore for EventLoop {
             .count()
     }
 
+    /// Returns the number of active requests.
     fn active_request_count(&self) -> usize {
         self.open_requests.get()
     }
 
+    /// Returns whether the loop has active handles or open requests.
     fn is_alive(&self) -> bool {
         self.active_handle_count() > 0
             || self.open_requests.get() > 0
@@ -808,22 +856,27 @@ impl LoopCore for EventLoop {
             || !self.closing.borrow().is_empty()
     }
 
+    /// Returns the number of the current iteration.
     fn iteration(&self) -> u64 {
         self.iteration.get()
     }
 
+    /// Returns the current phase of the loop.
     fn phase(&self) -> LoopPhase {
         self.phase.get()
     }
 
+    /// Sets the handler of the exceptions raised by the callbacks.
     fn set_exception_handler(&self, handler: ExceptionHandler) {
         *self.exception_handler.borrow_mut() = Some(handler);
     }
 
+    /// Sets the function that runs at the end of each iteration.
     fn set_epilogue(&self, epilogue: Epilogue) {
         *self.epilogue.borrow_mut() = Some(epilogue);
     }
 
+    /// Runs the loop in the given mode and returns the outcome.
     fn run(&self, context: &Context, mode: RunMode) -> Result<RunOutcome, EngineError> {
         self.stop_flag.set(false);
         let mut alive = self.is_alive();
@@ -880,10 +933,12 @@ impl LoopCore for EventLoop {
         })
     }
 
+    /// Requests the loop to stop.
     fn stop(&self) {
         self.stop_flag.set(true);
     }
 
+    /// Returns the remote handle that posts work to the loop from other threads.
     fn remote(&self) -> LoopRemote {
         let sink: Arc<dyn RemoteSink> = self.shared.clone();
         LoopRemote::new(sink)

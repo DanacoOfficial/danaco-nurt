@@ -6,14 +6,14 @@
 // Responsibility:   Routes: `network.route_add` and `network.route_remove`.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Routes: `network.route_add` and `network.route_remove`.
 
 use crate::admin::System;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::record::EffectStatus;
 use nurt_contracts::stage::{
@@ -105,6 +105,7 @@ impl Route {
         text
     }
 
+    /// Reports whether the route is an IPv6 route.
     fn is_v6(&self) -> bool {
         self.destination.contains(':')
     }
@@ -337,6 +338,7 @@ pub fn parse_netsh_routes(
     routes
 }
 
+/// Returns the prefix of the route for Windows.
 fn windows_prefix(route: &Route) -> String {
     match route.destination.as_str() {
         "default" => "0.0.0.0/0".to_owned(),
@@ -420,6 +422,7 @@ pub(crate) fn remove_call(os: System, route: &Route) -> Call {
     }
 }
 
+/// Returns the detail arguments of the route.
 fn detail_args(route: &Route) -> Vec<String> {
     let mut args = Vec::new();
     if let Some(gateway) = &route.gateway {
@@ -456,6 +459,7 @@ fn netsh_route(verb: &str, route: &Route) -> Call {
     Call::owned("netsh", args)
 }
 
+/// Returns the call that lists the routes.
 fn list_call(os: System, v6: bool) -> Call {
     match os {
         System::Linux if v6 => Call::new("ip", &["-j", "-6", "route", "show"]),
@@ -523,6 +527,7 @@ impl RouteChange {
     /// The command `network.route_remove`.
     pub const REMOVE: Self = Self { verb: Verb::Remove };
 
+    /// Returns the name of the command of the verb.
     fn command(self) -> &'static str {
         match self.verb {
             Verb::Add => "network.route_add",
@@ -530,6 +535,7 @@ impl RouteChange {
         }
     }
 
+    /// Builds the route of the verb from the arguments.
     fn request(self, args: &BoundArgs) -> Result<Route> {
         let destination = args.require("destination").and_then(|value| match value {
             Value::Text(text) => Ok(text.clone()),
@@ -577,6 +583,7 @@ impl RouteChange {
     }
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(name: &str, text: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -591,6 +598,7 @@ struct State {
 }
 
 impl StageImpl for RouteChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command().to_owned(),
@@ -599,6 +607,7 @@ impl StageImpl for RouteChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         self.request(args)?;
         let mut info = StaticInfo::default();
@@ -614,12 +623,14 @@ impl StageImpl for RouteChange {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RouteChange {
+    /// Plans the change of the route.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -675,6 +686,7 @@ impl EffectStage for RouteChange {
         Ok(plan.with_state(State { routes, add }))
     }
 
+    /// Applies the planned change of the route.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -730,6 +742,7 @@ impl EffectStage for RouteChange {
     }
 }
 
+/// Returns the states of the route before and after the change.
 fn states(route: &Route, add: bool) -> (Option<String>, Option<String>) {
     if add {
         (None, Some(route.state()))
@@ -746,6 +759,7 @@ mod tests {
 
     const TABLE: &str = r#"[{"dst":"default","gateway":"203.0.113.1","dev":"eth0","metric":100},{"dst":"10.9.0.0/16","gateway":"203.0.113.5","dev":"eth0"},{"dst":"192.168.1.0/24","dev":"eth0","scope":"link"}]"#;
 
+    /// Covers the case: state round trips.
     #[test]
     fn state_round_trips() {
         let route = Route {
@@ -766,6 +780,7 @@ mod tests {
         clippy::cognitive_complexity,
         reason = "the function handles the cases of the syntax or of the command one after another"
     )]
+    /// Covers the parsing of the three listing formats of routes.
     fn parses_the_three_listing_formats() {
         let routes = parse_ip_json(TABLE).unwrap();
         assert_eq!(routes.len(), 3);
@@ -794,6 +809,7 @@ mod tests {
 
     const NETSH_ROUTES: &str = "Publish  Type      Met  Prefix                    Idx  Gateway/Interface Name\n-------  --------  ---  ------------------------  ---  ------------------------\nNo       Manual    25   0.0.0.0/0                  12  203.0.113.1\nNo       System    281  10.9.0.0/16                12  Ethernet 2\nYes      Manual    30   192.0.2.0/24               12  203.0.113.9\n";
 
+    /// Covers the case: netstat lists ipv6 routes with their zones.
     #[test]
     fn netstat_lists_ipv6_routes_with_their_zones() {
         let netstat = "Internet6:\nDestination                             Gateway                         Flags               Netif Expire\ndefault                                 fe80::1%en0                     UGcg                  en0\n2001:db8::/32                           fe80::1%en0                     UGSc                  en0\nfe80::%lo0/64                           link#1                          UcI                   lo0\n";
@@ -812,6 +828,7 @@ mod tests {
         assert!(request.selects(&routes[0]));
     }
 
+    /// Covers the case: destination may carry the zone of an ipv6 link.
     #[test]
     fn destination_may_carry_the_zone_of_an_ipv6_link() {
         assert!(valid_destination("fe80::%lo0/64"));
@@ -821,6 +838,7 @@ mod tests {
         assert!(!valid_destination("fe80::%lo0/129"));
     }
 
+    /// Covers the case: gateway may carry the zone of an ipv6 link.
     #[test]
     fn gateway_may_carry_the_zone_of_an_ipv6_link() {
         assert!(valid_gateway("203.0.113.1"));
@@ -831,6 +849,7 @@ mod tests {
         assert!(!valid_gateway("fe80::1%"));
     }
 
+    /// Covers the case: calls per system.
     #[test]
     fn calls_per_system() {
         let route = Route {
@@ -857,6 +876,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: adding a present route changes nothing.
     #[test]
     fn adding_a_present_route_changes_nothing() {
         let process = FakeProcess::new();
@@ -874,6 +894,7 @@ mod tests {
         assert_eq!(plan.notable.len(), 1);
     }
 
+    /// Covers the case: adding a route records the state and runs ip.
     #[test]
     fn adding_a_route_records_the_state_and_runs_ip() {
         let process = FakeProcess::new();
@@ -905,6 +926,7 @@ mod tests {
         assert_eq!(records(outcome.output).len(), 1);
     }
 
+    /// Covers the case: removing a route records what was removed.
     #[test]
     fn removing_a_route_records_what_was_removed() {
         let process = FakeProcess::new();
@@ -929,6 +951,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: removing a missing route is not found.
     #[test]
     fn removing_a_missing_route_is_not_found() {
         let process = FakeProcess::new();
@@ -945,6 +968,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: invalid values are rejected before any program runs.
     #[test]
     fn invalid_values_are_rejected_before_any_program_runs() {
         let process = FakeProcess::new();
@@ -971,6 +995,7 @@ mod tests {
         assert!(process.lines().is_empty());
     }
 
+    /// Covers the case: a failing program reports missing rights.
     #[test]
     fn a_failing_program_reports_missing_rights() {
         let process = FakeProcess::new();

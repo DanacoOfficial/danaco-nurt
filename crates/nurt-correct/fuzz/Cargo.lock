@@ -342,7 +342,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-catalog"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hex",
  "nurt-contracts",
@@ -355,7 +355,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-contracts"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "indexmap",
  "num-traits",
@@ -366,7 +366,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-correct"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hex",
  "jiff",
@@ -395,7 +395,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-syntax"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ciborium",
  "hex",

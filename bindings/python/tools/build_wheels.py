@@ -6,7 +6,7 @@
 # Responsibility:   Script build_wheels.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-04
+# Version:          0.1.10, 2026-12-04
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Build the platform wheels of the ``nurt`` package from release artifacts.
@@ -65,6 +65,7 @@ def executable_name(target: str) -> str:
 
 
 def library_name(target: str) -> str:
+    """Returns the file name of the library for the target."""
     if "windows" in target:
         return "nurt.dll"
     if "apple" in target:
@@ -73,6 +74,7 @@ def library_name(target: str) -> str:
 
 
 def package_version() -> str:
+    """Returns the version of the package."""
     text = (SOURCE_DIR / "_version.py").read_text(encoding="utf-8")
     match = re.search(r'^__version__ = "([^"]+)"', text, re.M)
     if match is None:
@@ -107,17 +109,21 @@ def metadata(version: str) -> str:
 
 
 def record_hash(data: bytes) -> str:
+    """Returns the hash of the data in the format of the record."""
     digest = hashlib.sha256(data).digest()
     return "sha256=" + base64.urlsafe_b64encode(digest).rstrip(b"=").decode("ascii")
 
 
 class WheelWriter:
+    """Writes the files of the wheel to the archive."""
     def __init__(self, path: Path, date: Tuple[int, int, int, int, int, int]) -> None:
+        """Creates the writer of the wheel at the path."""
         self.archive = zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED)
         self.date = date
         self.records: List[str] = []
 
     def add(self, name: str, data: bytes, executable: bool = False) -> None:
+        """Adds the file to the wheel."""
         info = zipfile.ZipInfo(name, date_time=self.date)
         mode = 0o755 if executable else 0o644
         info.external_attr = (stat.S_IFREG | mode) << 16
@@ -126,6 +132,7 @@ class WheelWriter:
         self.records.append(f"{name},{record_hash(data)},{len(data)}")
 
     def close(self, record_name: str) -> None:
+        """Writes the record of the wheel and closes the archive."""
         self.records.append(f"{record_name},,")
         info = zipfile.ZipInfo(record_name, date_time=self.date)
         info.external_attr = (stat.S_IFREG | 0o644) << 16
@@ -135,6 +142,7 @@ class WheelWriter:
 
 
 def package_files() -> List[Path]:
+    """Returns the files of the package."""
     return sorted(
         path
         for path in SOURCE_DIR.rglob("*")
@@ -179,6 +187,7 @@ def build(target: str, files_dir: Path, out_dir: Path, version: str, date_epoch:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
+    """Builds the wheels for the targets of the command line."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--artifacts", type=Path, required=True, help="directory with one subdirectory per target")
     parser.add_argument("--out", type=Path, required=True, help="directory for the wheels")

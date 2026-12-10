@@ -6,7 +6,7 @@
 // Responsibility:   Planning of `directory.member`, `directory.password` and `directory.account`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of `directory.member`, `directory.password` and
@@ -58,6 +58,7 @@ impl MemberAction {
     ///
     /// assert_eq!(MemberAction::parse("remove"), Some(MemberAction::Remove));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -81,10 +82,12 @@ pub struct MemberRequest {
     pub base: Option<String>,
 }
 
+/// Creates the error of an invalid value with the message.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
 
+/// Reports whether the two distinguished names denote the same object.
 fn same(left: &str, right: &str) -> bool {
     crate::dn::is_within(left, right) && crate::dn::is_within(right, left)
 }
@@ -99,6 +102,7 @@ fn same(left: &str, right: &str) -> bool {
 ///     "directory:CN=g,DC=x/member:CN=u,DC=x"
 /// );
 /// ```
+/// The example shows the use of `member_target`.
 #[must_use]
 pub fn member_target(group_dn: &str, member_dn: &str) -> String {
     format!("{TARGET_PREFIX}{group_dn}{MEMBER_SEPARATOR}{member_dn}")
@@ -212,6 +216,7 @@ pub struct PasswordRequest {
 }
 
 impl std::fmt::Debug for PasswordRequest {
+    /// Writes the debug form of the request without the secret.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("PasswordRequest")
             .field("kind", &self.kind)
@@ -307,6 +312,7 @@ impl AccountAction {
     ///
     /// assert_eq!(AccountAction::parse("unlock"), Some(AccountAction::Unlock));
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -423,6 +429,7 @@ mod tests {
 
     const BASE: &str = "DC=corp,DC=example";
 
+    /// Creates a user entry with the flags for the tests.
     fn user(name: &str, flags: &str) -> Entry {
         Entry::new(format!("CN={name},OU=Staff,{BASE}"))
             .with(
@@ -433,6 +440,7 @@ mod tests {
             .with("userAccountControl", &[flags])
     }
 
+    /// Creates the directory used by the tests.
     fn directory() -> MemoryDirectory {
         let mut dir = MemoryDirectory::new(BASE);
         dir.insert(
@@ -451,6 +459,7 @@ mod tests {
         dir
     }
 
+    /// Creates a member request for the tests.
     fn request(action: MemberAction, members: &[&str]) -> MemberRequest {
         MemberRequest {
             group: "ops".to_owned(),
@@ -460,6 +469,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: members are added once and the plan names each change.
     #[test]
     fn members_are_added_once_and_the_plan_names_each_change() {
         let mut dir = directory();
@@ -479,6 +489,7 @@ mod tests {
         assert!(again.unchanged.is_some());
     }
 
+    /// Covers the case: members are removed when present only.
     #[test]
     fn members_are_removed_when_present_only() {
         let mut dir = directory();
@@ -490,6 +501,7 @@ mod tests {
         assert!(ops.texts("member").is_empty());
     }
 
+    /// Covers the case: only principals can be members.
     #[test]
     fn only_principals_can_be_members() {
         let mut dir = directory();
@@ -503,6 +515,7 @@ mod tests {
         assert_eq!(no_one.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: a password is reset only over an encrypted connection.
     #[test]
     fn a_password_is_reset_only_over_an_encrypted_connection() {
         let mut dir = directory();
@@ -530,6 +543,7 @@ mod tests {
         assert_eq!(bob.values("unicodePwd").unwrap()[0][0], 0x22);
     }
 
+    /// Covers the case: accounts are enabled disabled and unlocked idempotently.
     #[test]
     fn accounts_are_enabled_disabled_and_unlocked_idempotently() {
         let mut dir = directory();

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `convert` command: convert the text encoding, line endings or byte order mark of files. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # convert
@@ -48,6 +48,11 @@ input `entry` records name the files; records of directories and of other
 entries that are not regular files are skipped, and files with binary
 content are skipped and counted in `binary_skipped`. A path given twice is
 converted once.
+
+A conversion that changes the text, for example its line endings, shows the
+difference in the `change` record as `edit` does: `diff` holds the hunks, at
+most `report.diff_max_hunks` of them, and `added` and `removed` count the lines
+of the whole difference.
 
 ## Parameters
 
@@ -140,7 +145,7 @@ convert "/srv/app/notes.txt" encoding: "iso-8859-2"
 ```
 
 ```text expected
-ERROR convert · E_ENCODING · stage 4 · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
+ERROR convert · E_ENCODING · character `→` (U+2192) at line 2, column 8 cannot be represented in `iso-8859-2` · fix: convert "/srv/app/notes.txt" encoding: "utf-8"
   location /srv/app/notes.txt:2:8
 ```
 

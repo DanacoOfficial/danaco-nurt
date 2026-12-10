@@ -6,7 +6,7 @@
 // Responsibility:   Node-API functions of binary data: ArrayBuffer, typed arrays, DataView and the Buffer class of Node.
 // Dependencies:     std, nurt_js, crate::env, crate::types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binary data.
@@ -33,6 +33,7 @@ struct AddonMemory {
 // SAFETY: the add-on guarantees that the memory stays valid and fixed until
 // its finalizer runs, which happens after the buffer was collected.
 unsafe impl ExternalBytes for AddonMemory {
+    /// Returns the bytes the add-on passed, or an empty slice when there are none.
     fn bytes(&mut self) -> &mut [u8] {
         if self.length == 0 || self.pointer.is_null() {
             return &mut [];
@@ -49,6 +50,7 @@ fn data_pointer(scope: &mut dyn Scope, value: Value) -> *mut c_void {
         .map_or(std::ptr::null_mut(), |raw| raw.ptr.cast::<c_void>())
 }
 
+/// Maps the Node-API code of a typed array to its kind, or `None` for an unknown code.
 fn typed_kind(code: c_int) -> Option<TypedArrayKind> {
     Some(match code {
         0 => TypedArrayKind::Int8,
@@ -67,6 +69,7 @@ fn typed_kind(code: c_int) -> Option<TypedArrayKind> {
     })
 }
 
+/// Maps the kind of a typed array to its Node-API code.
 fn typed_code(kind: TypedArrayKind) -> c_int {
     match kind {
         TypedArrayKind::Int8 => 0,

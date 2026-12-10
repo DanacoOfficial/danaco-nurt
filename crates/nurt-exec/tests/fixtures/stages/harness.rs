@@ -6,7 +6,7 @@
 // Responsibility:   Harness of the record stage tests.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_types, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Harness of the record stage tests: an execution context with the
@@ -24,7 +24,10 @@
 //! stage, `expected`, `actual` and `sample` of the error.
 
 // Each test binary uses a different part of the harness.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -80,7 +83,9 @@ impl PipelineRunner for ScriptedRunner {
         _ctx: &'a ExecCtx,
     ) -> Result<StageOutput<'a>> {
         self.calls.fetch_add(1, Ordering::SeqCst);
-        input.into_records()?.for_each(drop);
+        if !input.is_none() {
+            input.into_records()?.for_each(drop);
+        }
         match &self.outcome {
             Ok(records) => Ok(StageOutput::records(RecordStream::new(
                 records.clone().into_iter().map(Ok),

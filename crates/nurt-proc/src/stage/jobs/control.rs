@@ -6,7 +6,7 @@
 // Responsibility:   The `stop`, `suspend` and `resume` commands on job records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `stop`, `suspend` and `resume` commands on job records.
@@ -19,7 +19,7 @@ use std::str::FromStr;
 use std::time::Duration;
 
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Change, ChangeAction, Effect, EffectStatus, Job, JobState, Signal};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry};
 use nurt_contracts::stage::{
@@ -45,6 +45,7 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
+    /// Returns the name of the kind of control.
     pub(super) fn name(self) -> &'static str {
         match self {
             Self::Stop => "stop",
@@ -53,6 +54,7 @@ impl Kind {
         }
     }
 
+    /// Returns the action of the kind of control.
     fn action(self) -> Action {
         match self {
             Self::Stop => Action::Stop,
@@ -70,6 +72,7 @@ impl Kind {
         }
     }
 
+    /// Returns the irreversibility of the kind of control.
     pub(super) fn irreversible(self) -> Irreversible {
         match self {
             Self::Stop => Irreversible::ProcessStopped,
@@ -85,6 +88,7 @@ pub(crate) struct Control {
 }
 
 impl Control {
+    /// Creates the control stage of the kind.
     pub(crate) fn new(kind: Kind, components: Components) -> Self {
         Self { kind, components }
     }
@@ -129,6 +133,7 @@ pub(super) enum StopSignal {
 }
 
 impl StopSignal {
+    /// Converts the signal specification to a signal.
     fn of(spec: SignalSpec) -> Self {
         let standard = [
             ("TERM", Signal::Terminate),
@@ -144,6 +149,7 @@ impl StopSignal {
 }
 
 impl StageImpl for Control {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.kind.name().to_owned(),
@@ -152,6 +158,7 @@ impl StageImpl for Control {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if self.kind == Kind::Stop {
             Self::signal(args)?;
@@ -160,12 +167,14 @@ impl StageImpl for Control {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Control {
+    /// Plans the effect of the stage for the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -199,6 +208,7 @@ impl EffectStage for Control {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned effect.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -289,6 +299,7 @@ fn state_change(job: &Job, before: &str) -> Change {
     change
 }
 
+/// Builds the marker of the irreversible change for the job.
 fn marker(kind: Kind, id: &str) -> IrreversibleEntry {
     IrreversibleEntry {
         detail: Some(format!("job {id}")),

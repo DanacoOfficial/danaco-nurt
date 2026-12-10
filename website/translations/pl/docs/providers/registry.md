@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `registry:` provider: synopsis, paths, values and errors. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # registry: {#registry}
@@ -115,7 +115,7 @@ Cofnięcie przywraca zachowany stan dokładnie; czas ostatniego zapisu przywróc
 kluczy jest czasem przywrócenia. Klucze ulotne i klucze będące dowiązaniami symbolicznymi
 wewnątrz poddrzewa nie są zachowywane: raport oznacza je
 `irreversible: previous_content_not_kept`. Stan większy niż
-`journal.max_op_size` nie jest zachowywany i jest oznaczany
+`nurt-trash.max_op_size` nie jest zachowywany i jest oznaczany
 `irreversible: too_large_for_trash`; zmiana mimo to jest wykonywana.
 
 Zmiana poniżej `HKCU/Environment` lub

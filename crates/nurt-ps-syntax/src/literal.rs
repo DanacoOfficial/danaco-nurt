@@ -6,7 +6,7 @@
 // Responsibility:   Number constants and variable paths shared by tokens and the syntax tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Number constants and variable paths shared by tokens and the syntax tree.
@@ -48,6 +48,7 @@ pub enum Constant {
 }
 
 impl fmt::Display for Constant {
+    /// Writes the constant in its literal form.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Constant::SByte(v) => write!(f, "{v}"),
@@ -152,6 +153,7 @@ impl VariablePath {
 mod tests {
     use super::{ScopeQualifier, VariablePath};
 
+    /// Covers the case: splits scope drive and name.
     #[test]
     fn splits_scope_drive_and_name() {
         let script = VariablePath::parse("Script:count", false);

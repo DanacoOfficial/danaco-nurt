@@ -6,7 +6,7 @@
 // Responsibility:   Recursive removal of a directory tree from the leaves.
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Recursive removal of a directory tree from the leaves.
@@ -60,6 +60,7 @@ pub(super) fn remove_tree(path: &Path, parallelism: usize) -> FsResult<RemoveSta
     state.finish()
 }
 
+/// Opens the directory with the name relative to the descriptor.
 fn open_directory(
     dir: BorrowedFd<'_>,
     name: &Path,
@@ -96,10 +97,12 @@ struct State {
 }
 
 impl State {
+    /// Returns whether the removal failed.
     fn failed(&self) -> bool {
         self.failed.load(Ordering::Acquire)
     }
 
+    /// Records the error when it is the first one.
     fn fail(&self, error: FsError) {
         if let Ok(mut first) = self.error.lock()
             && first.is_none()
@@ -109,6 +112,7 @@ impl State {
         self.failed.store(true, Ordering::Release);
     }
 
+    /// Takes a spare worker when one is available.
     fn take_worker(&self) -> bool {
         self.spare_workers
             .fetch_update(Ordering::AcqRel, Ordering::Acquire, |spare| {
@@ -117,10 +121,12 @@ impl State {
             .is_ok()
     }
 
+    /// Returns the worker to the pool.
     fn return_worker(&self) {
         self.spare_workers.fetch_add(1, Ordering::AcqRel);
     }
 
+    /// Finishes the removal and returns the statistics or the first error.
     fn finish(self) -> FsResult<RemoveStats> {
         let error = self
             .error
@@ -152,6 +158,7 @@ impl State {
         }
     }
 
+    /// Removes the directory with the name and its contents.
     fn remove_directory(&self, parent: BorrowedFd<'_>, name: &OsStr, path: &Path) {
         let fd = match open_directory(parent, Path::new(name), true) {
             Ok(fd) => fd,
@@ -181,6 +188,7 @@ impl State {
         }
     }
 
+    /// Removes the contents of the directory.
     fn remove_contents(&self, dir: BorrowedFd<'_>, path: &Path) {
         let mut entries = match Dir::read_from(dir) {
             Ok(entries) => entries,

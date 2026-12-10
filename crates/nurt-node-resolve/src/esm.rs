@@ -6,7 +6,7 @@
 // Responsibility:   ES module resolution: ESM_RESOLVE, PACKAGE_RESOLVE, format determination.
 // Dependencies:     url, crate::resolver, crate::exports, crate::cjs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ES module resolution.
@@ -59,6 +59,7 @@ fn is_relative_specifier(specifier: &str) -> bool {
     )
 }
 
+/// Reports whether the specifier is treated as a relative or an absolute path.
 fn should_be_treated_as_relative_or_absolute_path(specifier: &str) -> bool {
     !specifier.is_empty() && (specifier.starts_with('/') || is_relative_specifier(specifier))
 }
@@ -215,6 +216,7 @@ impl Resolver {
         Ok(resolution)
     }
 
+    /// Resolves the specifier of an ES module against the base URL under the conditions.
     fn module_resolve(
         &self,
         specifier: &str,
@@ -244,6 +246,7 @@ impl Resolver {
         self.finalize_resolution(resolved, base, preserve_symlinks)
     }
 
+    /// Finishes the resolution of the URL, taking the preservation of symbolic links into account.
     fn finalize_resolution(
         &self,
         resolved: Url,
@@ -489,6 +492,7 @@ impl Resolver {
         Ok(url)
     }
 
+    /// Emits the deprecation warning for resolving a package through its legacy index file.
     fn emit_legacy_index_deprecation(
         &self,
         url: &Url,
@@ -539,6 +543,7 @@ impl Resolver {
         }
     }
 
+    /// Returns the format of the file named by the URL, optionally ignoring errors.
     fn file_protocol_format(
         &self,
         url: &Url,
@@ -642,6 +647,7 @@ impl Resolver {
         error
     }
 
+    /// Resolves the specifier as CommonJS from the parent URL to give a hint in the error message.
     fn resolve_as_commonjs_for_hint(&self, specifier: &str, parent_url: &Url) -> Option<String> {
         let mut parent_path = file_url_to_path(self.style, parent_url).ok()?;
         if self.style.has_trailing_separator(&parent_path) {

@@ -6,7 +6,7 @@
 // Responsibility:   Stable error codes and the error structure of the language.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stable error codes and the error structure of the language.
@@ -156,6 +156,7 @@ impl Stage {
 }
 
 impl fmt::Display for Stage {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -252,6 +253,7 @@ pub struct UnknownName {
 }
 
 impl UnknownName {
+    /// Creates the error of an unknown text.
     fn new(what: &str, text: &str) -> Self {
         Self {
             what: what.to_owned(),
@@ -261,6 +263,7 @@ impl UnknownName {
 }
 
 impl fmt::Display for UnknownName {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "unknown {} `{}`", self.what, self.text)
     }
@@ -295,9 +298,10 @@ macro_rules! error_codes {
             /// ```
             /// use nurt_contracts::error::ErrorCode;
             ///
-            /// assert_eq!(ErrorCode::JournalPartial.as_str(), "E_LOG_PARTIAL");
-            /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::JournalPartial));
+            /// assert_eq!(ErrorCode::LogPartial.as_str(), "E_LOG_PARTIAL");
+            /// assert_eq!("E_LOG_PARTIAL".parse(), Ok(ErrorCode::LogPartial));
             /// ```
+            /// The example shows the use of `as_str`.
             #[must_use]
             pub const fn as_str(self) -> &'static str {
                 match self {
@@ -342,6 +346,7 @@ macro_rules! error_codes {
             /// assert_eq!(ErrorCode::Syntax.abi_status(), 3);
             /// assert_eq!(ErrorCode::Assert.abi_status(), 0);
             /// ```
+            /// The example shows the use of `abi_status`.
             #[must_use]
             pub const fn abi_status(self) -> u32 {
                 self.abi().code()
@@ -351,6 +356,7 @@ macro_rules! error_codes {
         impl FromStr for ErrorCode {
             type Err = UnknownName;
 
+            /// Parses the value from text.
             fn from_str(text: &str) -> std::result::Result<Self, Self::Err> {
                 match text {
                     $($code => Ok(ErrorCode::$variant),)+
@@ -523,10 +529,8 @@ error_codes! {
     /// because the set of entries changed; nothing was removed. `fix` holds
     /// the call with the current token.
     Confirm = "E_CONFIRM", [Plan], Ok;
-    /// A change reaches `scope.approve_targets` targets or
-    /// `scope.approve_bytes` bytes, counted over the whole program, and the
-    /// call does not approve it; the plan is returned and nothing was
-    /// changed. `fix` holds the same program, to be repeated with the
+    /// A critical command or a run with elevated rights is not approved by
+    /// the call; the plan is returned and nothing was changed. `fix` holds the same program, to be repeated with the
     /// approval (`approve: true`, in the command line `--approve`).
     ApprovalRequired = "E_APPROVAL_REQUIRED", [Plan], Ok;
     /// A stage failed; `partial_read` in `details` may carry what was read.
@@ -537,18 +541,18 @@ error_codes! {
     /// instructions.
     RollbackFailed = "E_ROLLBACK_FAILED", [Read, Apply, Verify], Ok;
     /// No such operation in the log, or nothing to undo or redo.
-    JournalNoop = "E_LOG_NOOP", [Plan], Ok;
+    LogNoop = "E_LOG_NOOP", [Plan], Ok;
     /// An entry of the trash has expired; nothing changed.
-    JournalExpired = "E_TRASH_EXPIRED", [Plan], Ok;
+    TrashExpired = "E_TRASH_EXPIRED", [Plan], Ok;
     /// The current state differs from the state after the operation; the
     /// differences and the choices are listed; nothing changed.
-    JournalConflict = "E_LOG_CONFLICT", [Plan], Ok;
+    LogConflict = "E_LOG_CONFLICT", [Plan], Ok;
     /// The entry is partial: some items were released; the call asked for
     /// the whole entry; nothing changed.
-    JournalPartial = "E_LOG_PARTIAL", [Plan], Ok;
+    LogPartial = "E_LOG_PARTIAL", [Plan], Ok;
     /// An entry of the trash failed its integrity check; its data is kept
     /// for repair.
-    JournalCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
+    TrashCorrupt = "E_TRASH_CORRUPT", [Plan, Apply], Io;
     /// An unknown background job.
     UnknownJob = "E_UNKNOWN_JOB", [Read], Ok;
     /// The action is not allowed in the current state of the job, for
@@ -632,6 +636,7 @@ error_codes! {
 }
 
 impl fmt::Display for ErrorCode {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -810,6 +815,7 @@ pub struct ErrorData {
     clippy::trivially_copy_pass_by_ref,
     reason = "serde passes fields by reference"
 )]
+/// Reports whether the value is false.
 const fn is_false(value: &bool) -> bool {
     !*value
 }
@@ -991,6 +997,7 @@ impl Error {
 }
 
 impl From<ErrorData> for Error {
+    /// Converts the value into this type.
     fn from(data: ErrorData) -> Self {
         Self(Box::new(data))
     }
@@ -1053,24 +1060,28 @@ fn fs_error_message(error: &crate::fs::FsError) -> String {
 impl Deref for Error {
     type Target = ErrorData;
 
+    /// Returns the inner value.
     fn deref(&self) -> &ErrorData {
         &self.0
     }
 }
 
 impl DerefMut for Error {
+    /// Returns the inner value for modification.
     fn deref_mut(&mut self) -> &mut ErrorData {
         &mut self.0
     }
 }
 
 impl fmt::Display for Error {
+    /// Writes the value as text.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.0.code, self.0.message)
     }
 }
 
 impl std::error::Error for Error {
+    /// Returns the cause of the error.
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         self.0
             .cause
@@ -1080,10 +1091,12 @@ impl std::error::Error for Error {
 }
 
 impl JsonSchema for Error {
+    /// Returns the name of the schema of the type.
     fn schema_name() -> Cow<'static, str> {
         Cow::Borrowed("Error")
     }
 
+    /// Returns the JSON schema of the type.
     fn json_schema(generator: &mut SchemaGenerator) -> Schema {
         generator.subschema_for::<ErrorData>()
     }

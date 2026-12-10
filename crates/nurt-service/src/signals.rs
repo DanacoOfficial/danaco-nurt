@@ -6,7 +6,7 @@
 // Responsibility:   Termination and reload signals on Unix.
 // Dependencies:     nix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Termination and reload signals on Unix.
@@ -77,6 +77,7 @@ impl SignalGuard {
 }
 
 impl Drop for SignalGuard {
+    /// Restores the previous signal mask.
     fn drop(&mut self) {
         self.previous.thread_set_mask().ok();
     }

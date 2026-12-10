@@ -6,7 +6,7 @@
 // Responsibility:   Values, objects, types, commands and execution of the PowerShell 7 interpreter.
 // Dependencies:     nurt_ps_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values, objects, types, commands and execution of the PowerShell 7
@@ -24,7 +24,7 @@
 //! - [`context::CallContext`] and [`context::PsHost`]: services of the
 //!   runtime and the host user interface;
 //! - [`gateway::SystemGateway`]: system operations executed through the
-//!   Nurt engine, with the operation journal and undo;
+//!   Nurt engine, with the operation log and undo;
 //! - [`error::RuntimeError`]: exceptions and error records;
 //! - [`module::ModuleLoader`]: the interface to the module loader.
 //!
@@ -64,6 +64,7 @@ mod cmdlet_obj;
 mod convert;
 mod core_more;
 mod corelib;
+mod dsc;
 mod errors;
 mod eval;
 mod exec;
@@ -71,6 +72,7 @@ mod format;
 mod interp;
 mod jobs;
 mod lang_types;
+mod member_build;
 mod members;
 mod modules;
 mod native;
@@ -80,6 +82,7 @@ mod parse;
 mod scope;
 mod session;
 mod streams;
+mod workflow;
 
 pub use crate::cmdlet::{
     BoundParameters, Cmdlet, CmdletContext, CmdletInfo, CmdletInstance, ParameterSpec, Platforms,

@@ -6,7 +6,7 @@
 // Responsibility:   Keeping previous content before a run: clone, copy, budget and limits.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keeping previous content before a run: clone, copy, budget and limits.
@@ -15,7 +15,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use nurt_contracts::config::{Config, DurationSetting, PreimageMode, SizeSetting};
-use nurt_contracts::journal::PreserveMode;
+use nurt_contracts::log::PreserveMode;
 use nurt_contracts::record::Preimage;
 use nurt_contracts::report::Irreversible;
 
@@ -267,7 +267,7 @@ fn a_path_ignored_by_gitignore_is_not_irreversible() {
     assert_eq!(
         tx.declared_indexes().len(),
         1,
-        "only the file that is not ignored is reported to the journal"
+        "only the file that is not ignored is reported to the log"
     );
 }
 

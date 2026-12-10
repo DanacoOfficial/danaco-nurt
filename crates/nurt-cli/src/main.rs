@@ -6,7 +6,7 @@
 // Responsibility:   Command line interface of Danaco Nurt.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line interface of Danaco Nurt.
@@ -22,6 +22,7 @@
 
 use std::process::ExitCode;
 
+/// Runs the program and returns the exit code.
 fn main() -> ExitCode {
     match nurt_cli::interpreters::select_for_process() {
         Some(invocation) => {

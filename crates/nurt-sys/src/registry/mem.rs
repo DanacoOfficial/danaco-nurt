@@ -6,13 +6,13 @@
 // Responsibility:   In-memory registry with the semantics of the Win32 registry.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-memory registry with the semantics of the Win32 registry.
 //!
 //! [`MemRegistry`] implements [`RegistryApi`] for tests of the provider and
-//! of the journal on every operating system. It reproduces the behaviour the
+//! of the log on every operating system. It reproduces the behaviour the
 //! provider depends on: names compared without regard to case and returned
 //! in their stored spelling, subkeys and values in creation order, the time
 //! of the last write of each key, volatile keys, symbolic link keys, access
@@ -53,6 +53,7 @@ struct Node {
 }
 
 impl Node {
+    /// Creates the node of the key.
     fn new(name: &str, class: &str, volatile: bool, now: Instant) -> Self {
         Self {
             name: name.to_owned(),
@@ -67,18 +68,21 @@ impl Node {
         }
     }
 
+    /// Returns the subkey with the name.
     fn subkey(&self, name: &str) -> Option<&Self> {
         self.subkeys
             .iter()
             .find(|node| names_equal(&node.name, name))
     }
 
+    /// Returns the subkey with the name for modification.
     fn subkey_mut(&mut self, name: &str) -> Option<&mut Self> {
         self.subkeys
             .iter_mut()
             .find(|node| names_equal(&node.name, name))
     }
 
+    /// Returns the index of the value with the name.
     fn value_index(&self, name: &str) -> Option<usize> {
         self.values
             .iter()
@@ -93,6 +97,7 @@ struct State {
 }
 
 impl State {
+    /// Returns the root of the hive.
     fn root(&self, hive: Hive) -> Option<&Node> {
         self.roots
             .iter()
@@ -100,6 +105,7 @@ impl State {
             .map(|(_, node)| node)
     }
 
+    /// Returns the root of the hive for modification.
     fn root_mut(&mut self, hive: Hive) -> Option<&mut Node> {
         self.roots
             .iter_mut()
@@ -107,6 +113,7 @@ impl State {
             .map(|(_, node)| node)
     }
 
+    /// Returns the node of the key, if it exists.
     fn node(&self, key: &KeyPath) -> FsResult<Option<&Node>> {
         let mut node = self.root(key.hive());
         for name in key.keys() {
@@ -122,6 +129,7 @@ impl State {
         }
     }
 
+    /// Returns the node of the key for modification.
     fn node_mut(&mut self, key: &KeyPath) -> FsResult<&mut Node> {
         let mut node = self.root_mut(key.hive()).ok_or_else(|| missing(key))?;
         for name in key.keys() {
@@ -136,6 +144,7 @@ impl State {
         Ok(node)
     }
 
+    /// Returns the node of the key, or an error when it does not exist.
     fn existing(&self, key: &KeyPath) -> FsResult<&Node> {
         self.node(key)?.ok_or_else(|| missing(key))
     }
@@ -153,6 +162,7 @@ pub struct MemRegistry {
 }
 
 impl Default for MemRegistry {
+    /// Creates the default registry.
     fn default() -> Self {
         Self::new()
     }
@@ -216,6 +226,7 @@ impl MemRegistry {
         Ok(())
     }
 
+    /// Returns the locked state of the registry.
     fn lock(&self) -> FsResult<MutexGuard<'_, State>> {
         self.state
             .lock()
@@ -224,6 +235,7 @@ impl MemRegistry {
 }
 
 impl RegistryApi for MemRegistry {
+    /// Returns the information about the key.
     fn key_info(&self, view: RegistryView, key: &KeyPath) -> FsResult<Option<KeyInfo>> {
         let state = self.lock()?;
         Ok(state.node(&physical(view, key))?.map(|node| KeyInfo {
@@ -236,6 +248,7 @@ impl RegistryApi for MemRegistry {
         }))
     }
 
+    /// Returns the names of the subkeys of the key.
     fn subkeys(&self, view: RegistryView, key: &KeyPath) -> FsResult<Vec<String>> {
         let state = self.lock()?;
         let node = state.existing(&physical(view, key))?;
@@ -246,11 +259,13 @@ impl RegistryApi for MemRegistry {
             .collect())
     }
 
+    /// Returns the values of the key.
     fn values(&self, view: RegistryView, key: &KeyPath) -> FsResult<Vec<(String, RawValue)>> {
         let state = self.lock()?;
         Ok(state.existing(&physical(view, key))?.values.clone())
     }
 
+    /// Returns the value of the key with the name.
     fn value(&self, view: RegistryView, key: &KeyPath, name: &str) -> FsResult<Option<RawValue>> {
         let state = self.lock()?;
         let node = state.existing(&physical(view, key))?;
@@ -260,6 +275,7 @@ impl RegistryApi for MemRegistry {
             .map(|(_, value)| value.clone()))
     }
 
+    /// Creates the key.
     fn create_key(
         &self,
         view: RegistryView,
@@ -289,6 +305,7 @@ impl RegistryApi for MemRegistry {
         Ok(true)
     }
 
+    /// Sets the value of the key.
     fn set_value(
         &self,
         view: RegistryView,
@@ -311,6 +328,7 @@ impl RegistryApi for MemRegistry {
         Ok(())
     }
 
+    /// Deletes the value of the key.
     fn delete_value(&self, view: RegistryView, key: &KeyPath, name: &str) -> FsResult<()> {
         let mut state = self.lock()?;
         let now = state.now;
@@ -321,6 +339,7 @@ impl RegistryApi for MemRegistry {
         Ok(())
     }
 
+    /// Deletes the key with its subkeys.
     fn delete_tree(&self, view: RegistryView, key: &KeyPath) -> FsResult<()> {
         let key = physical(view, key);
         let parent_path = key.parent().ok_or_else(|| denied(&key))?;
@@ -335,11 +354,13 @@ impl RegistryApi for MemRegistry {
         Ok(())
     }
 
+    /// Returns the security descriptor of the key.
     fn security(&self, view: RegistryView, key: &KeyPath) -> FsResult<Option<Vec<u8>>> {
         let state = self.lock()?;
         Ok(state.existing(&physical(view, key))?.security.clone())
     }
 
+    /// Sets the security descriptor of the key.
     fn set_security(&self, view: RegistryView, key: &KeyPath, descriptor: &[u8]) -> FsResult<()> {
         let mut state = self.lock()?;
         state.node_mut(&physical(view, key))?.security = Some(descriptor.to_vec());
@@ -369,15 +390,18 @@ fn physical(view: RegistryView, key: &KeyPath) -> KeyPath {
     KeyPath::new(key.hive(), mapped)
 }
 
+/// Builds the value of a link to the target.
 fn link_target(target: &str) -> RawValue {
     let bytes = target.encode_utf16().flat_map(u16::to_le_bytes).collect();
     RawValue::new(REG_LINK, bytes)
 }
 
+/// Converts the length to a 32-bit count, saturating at the maximum.
 fn count(length: usize) -> u32 {
     u32::try_from(length).unwrap_or(u32::MAX)
 }
 
+/// Builds the error of a missing key.
 fn missing(key: &KeyPath) -> FsError {
     FsError::new(
         FsErrorKind::NotFound,
@@ -386,6 +410,7 @@ fn missing(key: &KeyPath) -> FsError {
     )
 }
 
+/// Builds the error of a key that denies access.
 fn denied(key: &KeyPath) -> FsError {
     FsError::new(
         FsErrorKind::PermissionDenied,
@@ -402,10 +427,12 @@ mod tests {
     const V64: RegistryView = RegistryView::Bits64;
     const V32: RegistryView = RegistryView::Bits32;
 
+    /// Builds the path of the key in the hive for the tests.
     fn key(hive: Hive, keys: &[&str]) -> KeyPath {
         KeyPath::new(hive, keys.iter().map(|name| (*name).to_owned()).collect())
     }
 
+    /// Covers the case: names are case insensitive and keep spelling.
     #[test]
     fn names_are_case_insensitive_and_keep_spelling() {
         let registry = MemRegistry::new();
@@ -442,6 +469,7 @@ mod tests {
         assert_eq!(registry.value(V64, &software, "none").unwrap(), None);
     }
 
+    /// Covers the case: view 32 redirects software.
     #[test]
     fn view_32_redirects_software() {
         let registry = MemRegistry::new();
@@ -471,6 +499,7 @@ mod tests {
         assert!(registry.key_info(V64, &user).unwrap().is_some());
     }
 
+    /// Covers the case: missing and denied keys report errors.
     #[test]
     fn missing_and_denied_keys_report_errors() {
         let registry = MemRegistry::new();
@@ -519,6 +548,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: volatile parent requires volatile children.
     #[test]
     fn volatile_parent_requires_volatile_children() {
         let registry = MemRegistry::new();
@@ -536,6 +566,7 @@ mod tests {
         assert!(registry.key_info(V64, &session).unwrap().unwrap().volatile);
     }
 
+    /// Covers the case: writes update last write time.
     #[test]
     fn writes_update_last_write_time() {
         let registry = MemRegistry::new();
@@ -562,6 +593,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: link keys carry their target.
     #[test]
     fn link_keys_carry_their_target() {
         let registry = MemRegistry::default();

@@ -6,7 +6,7 @@
 // Responsibility:   One TLS connection as a state machine over byte buffers: handshake, application data and close.
 // Dependencies:     rustls, crate::tls::context, crate::tls::verify
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! One TLS connection.
@@ -29,6 +29,7 @@ use std::cell::RefCell;
 use std::io::{Cursor, Read, Write};
 use std::net::{IpAddr, Ipv4Addr};
 use std::rc::Rc;
+use std::sync::Arc;
 
 use rustls::pki_types::{CertificateDer, ServerName};
 use rustls::server::{Accepted, Acceptor};
@@ -37,6 +38,7 @@ use rustls::{
 };
 
 use crate::tls::context::{ContextData, suite_names};
+use crate::tls::key_log::LineLog;
 use crate::tls::verify::{SharedOutcome, VerifyFailure};
 
 /// The handshake completed.
@@ -86,6 +88,8 @@ pub(crate) struct Session {
     servername: Option<String>,
     request_cert: bool,
     cert_callback: bool,
+    alpn_callback: bool,
+    client_alpn: Option<Vec<Vec<u8>>>,
     out: Vec<u8>,
     plain: Vec<u8>,
     pending_plain: Vec<u8>,
@@ -93,8 +97,10 @@ pub(crate) struct Session {
     reported_handshake: bool,
     reported_close: bool,
     failure: Option<Failure>,
+    key_log: Option<Arc<LineLog>>,
 }
 
+/// Converts the text to the snake case.
 fn snake(text: &str) -> String {
     let mut out = String::new();
     let mut previous_lower = false;
@@ -173,6 +179,7 @@ fn describe_error(error: &Error) -> Failure {
     }
 }
 
+/// Moves the pending output of the connection to the output buffer.
 fn drain_output(connection: &mut Connection, out: &mut Vec<u8>) {
     while connection.wants_write() {
         if connection.write_tls(out).is_err() {
@@ -200,6 +207,8 @@ impl Session {
             servername: None,
             request_cert: false,
             cert_callback: false,
+            alpn_callback: false,
+            client_alpn: None,
             out: Vec::new(),
             plain: Vec::new(),
             pending_plain: Vec::new(),
@@ -207,6 +216,7 @@ impl Session {
             reported_handshake: false,
             reported_close: false,
             failure: None,
+            key_log: None,
         }
     }
 
@@ -230,6 +240,62 @@ impl Session {
         self.cert_callback = enabled;
     }
 
+    /// Makes a server stop after a ClientHello that offers protocols, so that
+    /// the script selects the protocol (`ALPNCallback`).
+    pub(crate) fn set_alpn_callback(&mut self, enabled: bool) {
+        self.alpn_callback = enabled;
+    }
+
+    /// The protocols that the ClientHello offered, in the wire form of the
+    /// extension (a length byte and the name of each protocol), or `None` when
+    /// the client offered none.
+    pub(crate) fn client_alpn_wire(&self) -> Option<Vec<u8>> {
+        let protocols = self.client_alpn.as_ref()?;
+        let mut wire = Vec::new();
+        for protocol in protocols {
+            wire.push(u8::try_from(protocol.len()).unwrap_or(u8::MAX));
+            wire.extend_from_slice(protocol);
+        }
+        Some(wire)
+    }
+
+    /// Accepts the protocol that starts at `offset` of the wire form of the
+    /// offered protocols, or, for `None` and for an offset that starts no
+    /// protocol, rejects all of them: the handshake then fails with the alert
+    /// `no_application_protocol`, as in Node.js.
+    pub(crate) fn select_alpn(&mut self, offset: Option<usize>) {
+        let offered = self.client_alpn.clone().unwrap_or_default();
+        let mut start = 0;
+        let mut chosen = None;
+        for protocol in &offered {
+            if Some(start) == offset {
+                chosen = Some(protocol.clone());
+                break;
+            }
+            start += 1 + protocol.len();
+        }
+        self.alpn = vec![chosen.unwrap_or_else(|| {
+            let mut none = vec![0_u8];
+            while offered.contains(&none) {
+                none.push(0);
+            }
+            none
+        })];
+    }
+
+    /// Keeps the key log of the handshake that starts after the call.
+    pub(crate) fn enable_key_log(&mut self) {
+        self.key_log.get_or_insert_with(Arc::default);
+    }
+
+    /// Takes the lines of the key log written since the last call.
+    pub(crate) fn take_key_log(&self) -> Vec<Vec<u8>> {
+        self.key_log
+            .as_ref()
+            .map(|log| log.take())
+            .unwrap_or_default()
+    }
+
     /// Replaces the context after the ClientHello (`SNICallback`).
     pub(crate) fn set_sni_context(&mut self, context: SharedContext) {
         self.sni_context = Some(context);
@@ -245,6 +311,7 @@ impl Session {
         self.failure.as_ref()
     }
 
+    /// Records the failure, moves the session to the failed stage and returns the status.
     fn fail(&mut self, failure: Failure) -> u32 {
         self.failure = Some(failure);
         self.stage = Stage::Closed;
@@ -260,7 +327,7 @@ impl Session {
             .context
             .borrow()
             .client_config(&self.alpn, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -270,6 +337,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         let name = self
             .servername
             .as_deref()
@@ -310,6 +380,7 @@ impl Session {
         }
     }
 
+    /// Feeds the data to the acceptor until the client hello is complete.
     fn feed_hello(&mut self, mut acceptor: Box<Acceptor>, data: &[u8]) -> u32 {
         let mut cursor = Cursor::new(data);
         loop {
@@ -336,12 +407,20 @@ impl Session {
         0
     }
 
+    /// Reads the server name and the offered protocols of a ClientHello and
+    /// stops for the script when a callback waits for them, otherwise
+    /// continues the handshake; returns the flags of the events.
     fn on_hello(&mut self, accepted: Accepted) -> u32 {
         let name = accepted.client_hello().server_name().map(str::to_owned);
         if let Some(name) = name {
             self.servername = Some(name);
         }
-        if self.cert_callback && self.servername.is_some() {
+        self.client_alpn = accepted
+            .client_hello()
+            .alpn()
+            .map(|protocols| protocols.map(<[u8]>::to_vec).collect());
+        let waits_for_alpn = self.alpn_callback && self.client_alpn.is_some();
+        if (self.cert_callback && self.servername.is_some()) || waits_for_alpn {
             self.stage = Stage::Pending(Box::new(accepted));
             return CLIENT_HELLO;
         }
@@ -359,6 +438,11 @@ impl Session {
         }
     }
 
+    /// Builds the server connection for the ClientHello `accepted` with the
+    /// context that `SNICallback` selected, or the context of the session,
+    /// and feeds it the bytes received after the ClientHello; returns the
+    /// flags of `feed`, or `FAILED` when the configuration or the connection
+    /// cannot be built.
     fn proceed(&mut self, accepted: Accepted) -> u32 {
         let context = self
             .sni_context
@@ -368,7 +452,7 @@ impl Session {
             context
                 .borrow()
                 .server_config(&self.alpn, self.request_cert, self.outcome.clone());
-        let config = match config {
+        let mut config = match config {
             Ok(config) => config,
             Err(error) => {
                 return self.fail(Failure {
@@ -378,6 +462,9 @@ impl Session {
                 });
             }
         };
+        if let Some(log) = &self.key_log {
+            Arc::make_mut(&mut config).key_log = log.clone();
+        }
         match accepted.into_connection(config) {
             Ok(connection) => {
                 let mut connection = Connection::Server(connection);
@@ -397,6 +484,7 @@ impl Session {
         }
     }
 
+    /// Feeds the data to the active connection and returns the status.
     fn feed_active(&mut self, data: &[u8]) -> u32 {
         let Stage::Active(connection) = &mut self.stage else {
             return 0;
@@ -454,6 +542,7 @@ impl Session {
         self.pump_plain();
     }
 
+    /// Moves the decrypted data of the connection to the plain output.
     fn pump_plain(&mut self) {
         let Stage::Active(connection) = &mut self.stage else {
             return;
@@ -494,6 +583,7 @@ impl Session {
         self.stage = Stage::Closed;
     }
 
+    /// Returns the active connection when the session has one.
     fn connection(&self) -> Option<&Connection> {
         match &self.stage {
             Stage::Active(connection) => Some(connection),
@@ -537,9 +627,52 @@ impl Session {
         suite_names(suite.suite())
     }
 
+    /// The key exchange of the handshake, as Node.js describes the ephemeral
+    /// key: the kind (`ECDH` or `DH`), the name of the curve (none for `DH`)
+    /// and the size of the key in bits. `None` before the handshake and for a
+    /// group that Node.js does not describe, such as a hybrid group.
+    pub(crate) fn key_exchange(&self) -> Option<(&'static str, Option<&'static str>, u32)> {
+        use rustls::NamedGroup as Group;
+        let group = match self.connection()? {
+            Connection::Client(client) => client.negotiated_key_exchange_group(),
+            Connection::Server(server) => server.negotiated_key_exchange_group(),
+        }?;
+        Some(match group.name() {
+            Group::X25519 => ("ECDH", Some("X25519"), 253),
+            Group::secp256r1 => ("ECDH", Some("prime256v1"), 256),
+            Group::secp384r1 => ("ECDH", Some("secp384r1"), 384),
+            Group::secp521r1 => ("ECDH", Some("secp521r1"), 521),
+            Group::X448 => ("ECDH", Some("X448"), 448),
+            Group::FFDHE2048 => ("DH", None, 2048),
+            Group::FFDHE3072 => ("DH", None, 3072),
+            Group::FFDHE4096 => ("DH", None, 4096),
+            Group::FFDHE6144 => ("DH", None, 6144),
+            Group::FFDHE8192 => ("DH", None, 8192),
+            _ => return None,
+        })
+    }
+
     /// The negotiated application protocol.
     pub(crate) fn alpn_protocol(&self) -> Option<Vec<u8>> {
         self.connection()?.alpn_protocol().map(<[u8]>::to_vec)
+    }
+
+    /// Derives `length` bytes of keying material from the established
+    /// session for `label` and the optional `context` (RFC 5705 and RFC 8446,
+    /// section 7.5); `None` while the handshake is not complete or when the
+    /// session refuses the derivation.
+    pub(crate) fn export_keying_material(
+        &self,
+        length: usize,
+        label: &[u8],
+        context: Option<&[u8]>,
+    ) -> Option<Vec<u8>> {
+        let output = vec![0u8; length];
+        match self.connection()? {
+            Connection::Client(client) => client.export_keying_material(output, label, context),
+            Connection::Server(server) => server.export_keying_material(output, label, context),
+        }
+        .ok()
     }
 }
 

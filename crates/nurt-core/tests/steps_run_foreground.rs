@@ -6,7 +6,7 @@
 // Responsibility:   A run that other stages depend on is waited for, not moved to the background.
 // Dependencies:     nurt_contracts, nurt_core, nurt_fs, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! A `run` inside `steps`, in the check of `verify` or before a stage that
@@ -33,7 +33,7 @@ use nurt_core::system::{SystemClock, SystemHost};
 use nurt_core::{Engine, EngineConfig, LanguageFrontend};
 
 /// The engine over `dir`, which is declared as the project, with a default
-/// wait of 300 ms for the runs and a reserve of 1 MiB, so that the journal
+/// wait of 300 ms for the runs and a reserve of 1 MiB, so that the log
 /// keeps the changes whatever the free space of the volume.
 fn engine(dir: &Path) -> Engine {
     let root = dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
@@ -47,7 +47,7 @@ fn engine(dir: &Path) -> Engine {
             ConfigSources::isolated().with_overrides(toml_table(&overrides, "test").unwrap()),
         )
         .with_state_dir(dir.join("state"))
-        .with_system_journal()
+        .with_system_log()
         .with_system_services()
         .with_frontend(Arc::new(LanguageFrontend::new().unwrap()));
     Engine::open(config).unwrap()
@@ -150,6 +150,55 @@ fn the_time_limit_stops_the_processes_of_the_run_before_the_rollback() {
     assert!(!kept.exists(), "the write was not rolled back");
     std::thread::sleep(Duration::from_millis(1_500));
     assert!(!late.exists(), "a process of the run outlived the rollback");
+}
+
+/// A read of a running job inside a script, `steps` or `each` returns its
+/// state at once: only the parameter `wait` makes `jobs` wait for the end of
+/// the job.
+#[test]
+fn a_read_of_a_running_job_in_a_script_returns_at_once() {
+    let start = "run [\"sh\", \"-c\", \"sleep 3\"] cwd: DIR background: true";
+    let read = "jobs \"j1\" |> filter state == \"running\" |> assert count: 1";
+    let programs = [
+        format!("{start}\n{read}"),
+        format!("steps {{\n  {start}\n  {read}\n}}"),
+        format!("{start}\neach (list DIR) as entry {{\n  {read}\n}}"),
+    ];
+    for program in programs {
+        let temp = tempfile::tempdir().unwrap();
+        let work = temp.path().join("work");
+        std::fs::create_dir(&work).unwrap();
+        std::fs::write(work.join("f"), "x\n").unwrap();
+        let engine = engine(temp.path());
+        let began = std::time::Instant::now();
+        let report = run(&engine, &program.replace("DIR", &quoted(&work)));
+        assert_eq!(report.status, ReportStatus::Ok, "{program}: {report:?}");
+        assert!(
+            began.elapsed() < Duration::from_millis(2_500),
+            "the read waited for the job: {program}: {:?}",
+            began.elapsed()
+        );
+    }
+}
+
+/// A script of several pipelines whose last pipeline starts a program in the
+/// background has the status `running` and names the job in its report.
+#[test]
+fn a_script_that_ends_in_a_background_run_reports_its_job() {
+    let temp = tempfile::tempdir().unwrap();
+    let work = temp.path().join("work");
+    std::fs::create_dir(&work).unwrap();
+    std::fs::write(work.join("f"), "x\n").unwrap();
+    let engine = engine(temp.path());
+    let mut request = Request::program(&format!(
+        "list {dir} |> assert count: 1\nrun [\"sh\", \"-c\", \"sleep 3\"] cwd: {dir} background: true",
+        dir = quoted(&work)
+    ));
+    request.options.script = Some(true);
+    let report = engine.run(&request).report;
+    assert!(report.error.is_none(), "{report:?}");
+    assert_eq!(report.status, ReportStatus::Running, "{report:?}");
+    assert!(report.job.is_some(), "{report:?}");
 }
 
 #[test]

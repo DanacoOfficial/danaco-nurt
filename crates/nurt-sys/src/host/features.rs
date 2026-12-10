@@ -6,7 +6,7 @@
 // Responsibility:   Closed vocabulary of the `features` field of the `host` record.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Closed vocabulary of the `features` field of the `host` record.
@@ -20,8 +20,8 @@ use nurt_contracts::stage::ExecCtx;
 /// Feature reported in `host.features`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum HostFeature {
-    /// The operation journal is available, so changes can be undone.
-    Journal,
+    /// The operation log is available, so changes can be undone.
+    Log,
     /// The background service is running.
     Service,
     /// The volume of the home directory clones blocks (`FICLONE`,
@@ -43,7 +43,7 @@ impl HostFeature {
     /// Name of the feature in the record.
     pub(crate) const fn as_str(self) -> &'static str {
         match self {
-            Self::Journal => "journal",
+            Self::Log => "log",
             Self::Service => "service",
             Self::Reflink => "reflink",
             Self::Hardlink => "hardlink",
@@ -58,8 +58,8 @@ impl HostFeature {
 /// Features available to programs, in the order of [`HostFeature`].
 pub(crate) fn detect(ctx: &ExecCtx, home: &Path, service: ServiceAvailability) -> Vec<String> {
     let mut found = Vec::new();
-    if ctx.journal().is_some() {
-        found.push(HostFeature::Journal);
+    if ctx.log().is_some() {
+        found.push(HostFeature::Log);
     }
     if service == ServiceAvailability::Running {
         found.push(HostFeature::Service);

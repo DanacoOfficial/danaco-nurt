@@ -6,7 +6,7 @@
 # Responsibility:   Script generate_correction.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Generates the mutation and adversarial corpora of the correction suite.
@@ -66,6 +66,7 @@ SEEDS: dict[str, str] = {
     "stop": 'jobs "j1" |> {cmd}',
     "retry": 'jobs "j1" |> {cmd}',
     "history": "{cmd} limit: 5",
+    "context": "{cmd}",
     "undo": "{cmd} 3",
     "redo": "{cmd} 3",
     "help": '{cmd} "find"',
@@ -83,6 +84,7 @@ SEEDS: dict[str, str] = {
     "describe": 'find "/home/user/app" |> {cmd}',
     "parse": 'lines "/home/user/app/a.log" |> {cmd} /(?P<level>[A-Z]+): (?P<text>.*)/',
     "split": 'lines "/home/user/app/a.csv" |> {cmd} ","',
+    "join": 'find "/home/user/app" |> {cmd} (search "TODO" "/home/user/app") on: path',
     "code.symbols": '{cmd} "parse" path: ["/home/user/app/src"]',
     "code.outline": '{cmd} "/home/user/app/src/main.rs"',
     "code.definition": '{cmd} "/home/user/app/src/main.rs" line: 10 column: 5',
@@ -450,6 +452,7 @@ class Writer:
     """Collects the cases of one generated file."""
 
     def __init__(self, name: str, summary: str) -> None:
+        """Creates an empty collection of cases with the given name and summary."""
         self.name = name
         self.summary = summary
         self.lines: list[str] = []

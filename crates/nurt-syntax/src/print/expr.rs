@@ -6,7 +6,7 @@
 // Responsibility:   Printing of expressions: precedence, parentheses, lists, maps and keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Printing of expressions: precedence, parentheses, lists, maps and keys.
@@ -71,6 +71,7 @@ impl Ctx {
         depth: 1,
     };
 
+    /// Returns the context one level deeper.
     pub(super) fn deeper(self) -> Self {
         Self {
             depth: self.depth + 1,
@@ -78,6 +79,7 @@ impl Ctx {
         }
     }
 
+    /// Returns the context in the flat mode.
     pub(super) fn flat(self) -> Self {
         Self {
             mode: Mode::Flat,
@@ -85,6 +87,7 @@ impl Ctx {
         }
     }
 
+    /// Returns the context in the block mode with the indent.
     fn indented(self, indent: usize) -> Self {
         Self {
             mode: Mode::Block { indent },
@@ -101,6 +104,7 @@ pub(super) struct Out {
 }
 
 impl Out {
+    /// Appends the piece to the output.
     pub(super) fn push(&mut self, piece: &str) {
         self.text.push_str(piece);
         match piece.rfind('\n') {
@@ -109,6 +113,7 @@ impl Out {
         }
     }
 
+    /// Starts a new line with the indent.
     fn newline(&mut self, indent: usize) {
         self.text.push('\n');
         self.text.extend(std::iter::repeat_n(' ', indent));
@@ -192,6 +197,7 @@ fn interpolated_call(args: &[Expr]) -> Option<String> {
     literal::interpolated(template, &references)
 }
 
+/// Returns the precedence of the binary operator.
 fn bin_precedence(op: BinOp) -> Option<u8> {
     match op {
         BinOp::Or => Some(PREC_OR),
@@ -223,6 +229,7 @@ fn operand_bounds(op: BinOp) -> (u8, u8) {
     }
 }
 
+/// Returns the precedence of the expression.
 fn precedence(expr: &Expr) -> u8 {
     match expr {
         Expr::Bin { op, .. } => bin_precedence(*op).unwrap_or(PREC_COMPARE),
@@ -249,6 +256,7 @@ pub(super) struct Printer {
 }
 
 impl Printer {
+    /// Creates the printer of the variant.
     pub(super) fn new(variant: Variant) -> Self {
         Self {
             variant,
@@ -263,16 +271,19 @@ impl Printer {
         self
     }
 
+    /// Returns the first issue found while printing.
     pub(super) fn finish(self) -> Option<PrintError> {
         self.issue
     }
 
+    /// Records the error, keeping only the first one.
     pub(super) fn report(&mut self, error: PrintError) {
         if self.issue.is_none() {
             self.issue = Some(error);
         }
     }
 
+    /// Records that the node cannot be printed.
     pub(super) fn unprintable(
         &mut self,
         node: &'static str,
@@ -313,6 +324,7 @@ impl Printer {
         }
     }
 
+    /// Prints the expression.
     fn node(&mut self, expr: &Expr, ctx: Ctx, out: &mut Out) {
         match expr {
             Expr::Ref(reference) => self.reference(reference, out),
@@ -343,9 +355,11 @@ impl Printer {
         }
     }
 
+    /// Writes the expression that has no operands, a literal or a reference, into `out`.
     fn scalar(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
             Expr::Text { v, .. } => out.push(&literal::text_value(v)),
+            Expr::Bytes { v, .. } => out.push(&literal::bytes_value(v.as_slice())),
             Expr::Ident { v, span } => {
                 if !literal::is_identifier(v) {
                     self.unprintable("ident", IDENT_PROBLEM, *span);
@@ -365,6 +379,7 @@ impl Printer {
         }
     }
 
+    /// Returns the problem of the regular expression, if it has one.
     fn regex_problem(&self, pattern: &str, flags: &str) -> Option<&'static str> {
         let spaced = pattern.starts_with(char::is_whitespace);
         if spaced && self.variant != Variant::B {
@@ -375,6 +390,7 @@ impl Printer {
         literal::regex_problem(pattern, flags)
     }
 
+    /// Prints a number.
     fn number(&mut self, expr: &Expr, out: &mut Out) {
         match expr {
             Expr::Int { v, span } => {
@@ -408,12 +424,14 @@ impl Printer {
         }
     }
 
+    /// Checks that the unsigned value can be printed.
     fn check_unsigned(&mut self, node: &'static str, value: u64, span: Option<Span>) {
         if value > literal::MAX_SAFE_INTEGER {
             self.unprintable(node, UNSAFE_PROBLEM, span);
         }
     }
 
+    /// Prints a range.
     fn range(&mut self, lo: Option<i64>, hi: Option<i64>, span: Option<Span>, out: &mut Out) {
         if lo
             .into_iter()
@@ -433,6 +451,7 @@ impl Printer {
         out.push(&text);
     }
 
+    /// Prints a reference.
     pub(super) fn reference(&mut self, reference: &Ref, out: &mut Out) {
         let valid = literal::is_identifier(&reference.name)
             && reference.fields.iter().all(|f| literal::is_identifier(f));
@@ -447,6 +466,7 @@ impl Printer {
         }
     }
 
+    /// Prints a field access.
     fn field(
         &mut self,
         name: &str,
@@ -533,6 +553,7 @@ impl Printer {
         out.push(")");
     }
 
+    /// Prints a unary expression.
     fn unary(&mut self, op: UnOp, operand: &Expr, span: Option<Span>, ctx: Ctx, out: &mut Out) {
         match op {
             UnOp::Not => {
@@ -580,6 +601,7 @@ impl Printer {
         self.expr(right, right_min, ctx.deeper(), out);
     }
 
+    /// Prints a list.
     fn list(&mut self, items: &[Expr], ctx: Ctx, out: &mut Out) {
         let Mode::Block { indent } = ctx.mode else {
             self.list_flat(items, ctx, out);
@@ -610,6 +632,7 @@ impl Printer {
         out.push("]");
     }
 
+    /// Prints a list on a single line.
     fn list_flat(&mut self, items: &[Expr], ctx: Ctx, out: &mut Out) {
         out.push("[");
         let inner = ctx.flat().deeper();
@@ -622,6 +645,7 @@ impl Printer {
         out.push("]");
     }
 
+    /// Prints an item of a list.
     fn list_item(&mut self, item: &Expr, ctx: Ctx, out: &mut Out) {
         let Expr::Spread { x, .. } = item else {
             self.expr(item, PREC_ANY, ctx, out);
@@ -635,6 +659,7 @@ impl Printer {
         }
     }
 
+    /// Prints a map, checking that its keys are unique.
     fn map(&mut self, entries: &[MapEntry], span: Option<Span>, ctx: Ctx, out: &mut Out) {
         let mut keys = HashSet::with_capacity(entries.len());
         if !entries.iter().all(|entry| keys.insert(entry.k.as_str())) {
@@ -663,6 +688,7 @@ impl Printer {
         out.push("}");
     }
 
+    /// Prints a map on a single line.
     fn map_flat(&mut self, entries: &[MapEntry], ctx: Ctx, out: &mut Out) {
         out.push("{");
         let inner = ctx.flat().deeper();
@@ -675,6 +701,7 @@ impl Printer {
         out.push("}");
     }
 
+    /// Prints an entry of a map.
     fn map_entry(&mut self, entry: &MapEntry, ctx: Ctx, out: &mut Out) {
         out.push(&literal::map_key(&entry.k));
         out.push(": ");
@@ -715,6 +742,7 @@ impl Printer {
         out.push(&literal::text(&path));
     }
 
+    /// Prints a sub-pipeline.
     fn sub(&mut self, pipeline: &Pipeline, span: Option<Span>, ctx: Ctx, out: &mut Out) {
         self.check_sub(pipeline, span);
         out.push("(");
@@ -746,6 +774,7 @@ impl Printer {
     }
 }
 
+/// Returns the text of the wildcard.
 fn wildcard(wild: Wildcard, after_segment: bool) -> &'static str {
     match wild {
         Wildcard::Deep if after_segment => ".**",

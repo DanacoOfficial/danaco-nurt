@@ -6,7 +6,7 @@
 // Responsibility:   In-process transport for local repositories.
 // Dependencies:     bstr, gix, gix_transport, gix_utils
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-process transport for local repositories.
@@ -53,6 +53,7 @@ pub enum LocalError {
 }
 
 impl fmt::Display for LocalError {
+    /// Writes the local error to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NotRepository { path, reason } => {
@@ -89,6 +90,7 @@ pub struct LocalTransport {
 }
 
 impl fmt::Debug for LocalTransport {
+    /// Writes the debug form of the local transport to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("LocalTransport")
             .field("path", &self.path)
@@ -128,6 +130,7 @@ impl LocalTransport {
         &self.path
     }
 
+    /// Stops the server and closes the connection.
     fn stop(&mut self) {
         self.connection = None;
         if let Some(server) = self.server.take() {
@@ -137,26 +140,31 @@ impl LocalTransport {
 }
 
 impl Drop for LocalTransport {
+    /// Stops the server when the transport is dropped.
     fn drop(&mut self) {
         self.stop();
     }
 }
 
 impl TransportWithoutIO for LocalTransport {
+    /// Returns the URL of the transport.
     fn to_url(&self) -> Cow<'_, BStr> {
         Cow::Owned(self.url.to_bstring())
     }
 
+    /// Returns true because the connection persists across requests.
     fn connection_persists_across_multiple_requests(&self) -> bool {
         true
     }
 
+    /// Accepts the configuration, which has no effect on the local transport.
     fn configure(&mut self, _config: &dyn std::any::Any) -> gix::error::Result {
         Ok(())
     }
 }
 
 impl client::blocking_io::Transport for LocalTransport {
+    /// Performs the handshake of the service.
     fn handshake<'a>(
         &mut self,
         service: Service,
@@ -200,6 +208,7 @@ impl client::blocking_io::Transport for LocalTransport {
         connection.handshake(service, extra_parameters)
     }
 
+    /// Sends a request to the service and returns the reader of the response.
     fn request(
         &mut self,
         write_mode: WriteMode,

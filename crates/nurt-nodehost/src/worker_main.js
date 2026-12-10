@@ -6,7 +6,7 @@
 // Responsibility:   The entry of a worker thread: the message that loads the script, the standard streams and the report of uncaught errors.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The body of a function with the parameters `host`, `internals`, `require`
@@ -41,6 +41,7 @@ if (context.env !== null) {
 // The standard streams of a worker go to the parent as messages; the parent
 // pipes them to its own streams unless it asked for them.
 const hostWrite = host.write;
+// Writes the text of the worker to the main thread.
 host.write = function write(fd, text) {
   if (fd !== 1 && fd !== 2) return hostWrite.call(host, fd, text);
   port.postMessage({
@@ -52,6 +53,7 @@ host.write = function write(fd, text) {
 
 // An uncaught exception ends the worker; the parent receives the error.
 const fatal = internals.fatal;
+// Handles the fatal error of the worker.
 internals.fatal = function workerFatal(error, origin) {
   const verdict = fatal.call(this, error, origin);
   if (verdict === -1 || verdict === -2) return verdict;

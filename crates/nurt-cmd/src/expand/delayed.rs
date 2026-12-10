@@ -6,7 +6,7 @@
 // Responsibility:   Phase 3 of cmd.exe: delayed expansion of !name! references.
 // Dependencies:     env, expand, limits
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Phase 3 of `cmd.exe`: delayed expansion.
@@ -56,6 +56,7 @@ use crate::limits::{MAX_LINE_LENGTH, utf16_length};
 ///     "100%"
 /// );
 /// ```
+/// The example shows the use of `expand_delayed`.
 pub fn expand_delayed(
     text: &str,
     environment: &Environment,

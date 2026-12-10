@@ -6,7 +6,7 @@
 // Responsibility:   Select-Object and Get-Unique.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Select-Object` and `Get-Unique`.
@@ -69,6 +69,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
+/// Adds the property unless a property of the same name exists.
 fn push_unique(selected: &mut Vec<(String, Value)>, name: String, value: Value) {
     if !selected
         .iter()
@@ -87,6 +88,7 @@ struct SelectState {
     uniques: HashSet<String>,
 }
 
+/// Returns the label of the property definition.
 fn label_of(table: &nurt_ps_runtime::PsHashtable, names: &[&str]) -> Option<Value> {
     for name in names {
         if let Some(value) = table.get_str(name) {
@@ -96,6 +98,7 @@ fn label_of(table: &nurt_ps_runtime::PsHashtable, names: &[&str]) -> Option<Valu
     None
 }
 
+/// Evaluates the expression for the item.
 fn evaluate_expression(
     cx: &mut dyn CmdletContext,
     expression: &Value,
@@ -113,6 +116,7 @@ fn evaluate_expression(
     }
 }
 
+/// Returns whether the name matches an excluded pattern.
 fn excluded(patterns: &[String], name: &str) -> bool {
     patterns.iter().any(|pattern| {
         if has_wildcard(pattern) {
@@ -194,6 +198,7 @@ pub(crate) fn project_properties(
     Ok(Value::Object(Arc::new(object)))
 }
 
+/// Projects the item to the selected properties.
 fn project(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -245,6 +250,7 @@ fn emit(
     Ok(written)
 }
 
+/// Handles the input object of the Select-Object cmdlet.
 fn select_step(state: &mut SelectState, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(item) = current_input(cx, args) else {
         return Ok(());
@@ -304,6 +310,7 @@ fn select_step(state: &mut SelectState, cx: &mut dyn CmdletContext, args: &Args)
     Ok(())
 }
 
+/// Finishes the Select-Object cmdlet.
 fn select_done(state: &mut SelectState, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let items: Vec<Value> = state.tail.drain(..).collect();
     for item in items {
@@ -318,6 +325,7 @@ struct UniqueState {
     emitted_any: bool,
 }
 
+/// Returns the key of the item for the unique selection.
 fn unique_key(cx: &mut dyn CallContext, args: &Args, item: &Value) -> String {
     let base = if args.flag("AsString") {
         cx.to_text(item)
@@ -336,6 +344,7 @@ fn unique_key(cx: &mut dyn CallContext, args: &Args, item: &Value) -> String {
     }
 }
 
+/// Handles the input object of the unique selection.
 fn unique_step(state: &mut UniqueState, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(item) = current_input(cx, args) else {
         return Ok(());

@@ -6,7 +6,7 @@
 // Responsibility:   Repository information service used by other command groups.
 // Dependencies:     bstr, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Repository information service used by other command groups.
@@ -60,6 +60,7 @@ pub struct RepoQueries {
 }
 
 impl std::fmt::Debug for RepoQueries {
+    /// Formats the value for debug output.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("RepoQueries").finish_non_exhaustive()
     }
@@ -73,10 +74,12 @@ impl RepoQueries {
         Self { clock, host }
     }
 
+    /// Builds the execution context from the clock and the host.
     fn ctx(&self) -> ExecCtx {
         ExecCtx::builder(Arc::clone(&self.clock), Arc::clone(&self.host)).build()
     }
 
+    /// Opens the repository that contains the root directory.
     fn open(&self, root: &Path) -> Result<GitRepo> {
         GitRepo::discover(root, &self.ctx())
     }
@@ -86,6 +89,7 @@ impl RepoQueries {
 type PathChanges = BTreeMap<BString, (GitChange, GitChange)>;
 
 impl GitQueryService for RepoQueries {
+    /// Returns the root of the repository that contains the path, when there is one.
     fn repo_root(&self, path: &Path) -> Result<Option<PathBuf>> {
         match self.open(path) {
             Ok(repo) => Ok(Some(repo.root().to_path_buf())),
@@ -99,6 +103,7 @@ impl GitQueryService for RepoQueries {
         }
     }
 
+    /// Returns the status of the paths in the repository.
     fn status(&self, root: &Path, paths: &[String]) -> Result<Vec<GitPathStatus>> {
         let repo = self.open(root)?;
         let filter = PathFilter::new(repo.root(), paths, &[])?;
@@ -124,6 +129,7 @@ impl GitQueryService for RepoQueries {
         Ok(statuses)
     }
 
+    /// Returns the files that changed against the revision.
     fn changed_files(&self, root: &Path, against: Option<&str>) -> Result<Vec<String>> {
         let repo = self.open(root)?;
         let changes = changes(&repo, against, &PathFilter::all())?;
@@ -133,6 +139,7 @@ impl GitQueryService for RepoQueries {
             .collect())
     }
 
+    /// Returns the files tracked in the repository.
     fn tracked_files(&self, root: &Path) -> Result<Vec<String>> {
         let repo = self.open(root)?;
         Ok(tracked_paths(&repo)?
@@ -141,6 +148,7 @@ impl GitQueryService for RepoQueries {
             .collect())
     }
 
+    /// Returns whether the path is ignored.
     fn is_ignored(&self, root: &Path, path: &str) -> Result<bool> {
         let repo = self.open(root)?;
         let relative = relative_path(repo.root(), path)?;
@@ -161,6 +169,7 @@ impl GitQueryService for RepoQueries {
         is_excluded(&mut excludes, relative.as_bstr(), is_dir)
     }
 
+    /// Returns the history of the files changed within the given number of days.
     fn file_history(
         &self,
         root: &Path,
@@ -174,6 +183,7 @@ impl GitQueryService for RepoQueries {
     }
 }
 
+/// Builds the status of the path from the index and the working tree changes.
 fn path_status(path: &BStr, index: GitChange, worktree: GitChange) -> GitPathStatus {
     GitPathStatus {
         path: path.to_str_lossy().into_owned(),
@@ -183,11 +193,13 @@ fn path_status(path: &BStr, index: GitChange, worktree: GitChange) -> GitPathSta
     }
 }
 
+/// Returns whether the path equals the ancestor or lies below it.
 fn is_below(path: &BStr, ancestor: &BStr) -> bool {
     path == ancestor
         || (path.starts_with(ancestor.as_bytes()) && path.get(ancestor.len()) == Some(&b'/'))
 }
 
+/// Joins the prefix and the name into one path.
 fn join(prefix: &BStr, name: &BStr) -> BString {
     if prefix.is_empty() {
         return name.to_owned();
@@ -220,6 +232,7 @@ fn tree_files(repo: &GitRepo, tree: Option<gix::ObjectId>) -> Result<BTreeMap<BS
     Ok(files)
 }
 
+/// Collects the entries of the tree below the prefix.
 fn collect_tree(
     repo: &GitRepo,
     tree: gix::ObjectId,
@@ -324,6 +337,7 @@ fn changes(repo: &GitRepo, against: Option<&str>, filter: &PathFilter) -> Result
     Ok(result)
 }
 
+/// Returns the kind of the entry from its mode.
 fn kind_of(mode: u32) -> u32 {
     match mode {
         MODE_LINK | MODE_COMMIT => mode,
@@ -331,6 +345,7 @@ fn kind_of(mode: u32) -> u32 {
     }
 }
 
+/// Compares the tree with the index and returns the changes.
 fn compare_index(
     tree: &BTreeMap<BString, Blob>,
     staged: &BTreeMap<BString, (Blob, bool)>,
@@ -362,6 +377,7 @@ fn compare_index(
     }
 }
 
+/// Compares the index with the working tree and returns the changes.
 fn compare_worktree(
     repo: &GitRepo,
     state: &gix::index::State,
@@ -423,6 +439,7 @@ fn worktree_file(root: &Path, path: &BStr) -> PathBuf {
     }
 }
 
+/// Returns the modification time of the file in seconds when the metadata exists.
 fn modified_seconds(meta: &Option<std::fs::Metadata>) -> Option<u64> {
     meta.as_ref()
         .and_then(|meta| meta.modified().ok())
@@ -453,6 +470,7 @@ fn stat_matches(
         && modified.subsec_nanos() == entry.stat.mtime.nsecs
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(meta: &std::fs::Metadata) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -460,6 +478,7 @@ fn is_executable(meta: &std::fs::Metadata) -> bool {
     meta.is_file() && meta.permissions().mode() & EXECUTE_BITS != 0
 }
 
+/// Returns false because the platform has no executable bit.
 #[cfg(not(unix))]
 fn is_executable(_meta: &std::fs::Metadata) -> bool {
     false
@@ -475,6 +494,7 @@ fn link_content(target: &Path) -> Result<Vec<u8>> {
         .into())
 }
 
+/// Returns the content change of the path between the index and the working tree.
 fn content_change(
     repo: &GitRepo,
     filters: &mut Filters<'_>,
@@ -504,6 +524,7 @@ fn content_change(
     })
 }
 
+/// Returns the stack of the exclude rules of the repository.
 fn excludes<'repo>(
     repo: &'repo GitRepo,
     index: &gix::index::State,
@@ -517,6 +538,7 @@ fn excludes<'repo>(
         .map_err(|failure| error::from_gix("read the ignore rules", &failure))
 }
 
+/// Returns whether the exclude rules ignore the path.
 fn is_excluded(excludes: &mut gix::AttributeStack<'_>, path: &BStr, is_dir: bool) -> Result<bool> {
     let mode = if is_dir {
         gix::index::entry::Mode::DIR
@@ -576,6 +598,7 @@ fn untracked(
     Ok(found)
 }
 
+/// Descends into the directory and collects the untracked paths.
 fn descend(
     repo: &GitRepo,
     excludes: &mut gix::AttributeStack<'_>,
@@ -612,6 +635,7 @@ struct History {
     last_change: i64,
 }
 
+/// Returns the statistics of the files changed since the cutoff, up to the limit.
 fn file_history(repo: &GitRepo, cutoff: i64, limit: u32) -> Result<Vec<FileHistoryStat>> {
     let Some(head) = repo.head_id()? else {
         return Ok(Vec::new());
@@ -726,6 +750,7 @@ mod tests {
     use super::*;
     use crate::testutil::{FixedClock, RepoBuilder, TestHost};
 
+    /// Builds the queries over a fixed clock for the tests.
     fn queries() -> RepoQueries {
         RepoQueries::new(
             Arc::new(FixedClock::at_unix_seconds(
@@ -735,6 +760,7 @@ mod tests {
         )
     }
 
+    /// Builds the fixture repository for the tests.
     fn fixture() -> crate::testutil::Fixture {
         RepoBuilder::new()
             .file(".gitignore", "*.log\nbuild/\n")
@@ -746,6 +772,7 @@ mod tests {
             .build()
     }
 
+    /// Returns the index and the working tree status of the path.
     fn status_of(statuses: &[GitPathStatus], path: &str) -> (GitChange, GitChange) {
         let status = statuses
             .iter()
@@ -754,6 +781,7 @@ mod tests {
         (status.index, status.worktree)
     }
 
+    /// Covers the case: repo root is found from a subdirectory and absent outside.
     #[test]
     fn repo_root_is_found_from_a_subdirectory_and_absent_outside() {
         let fixture = fixture();
@@ -765,6 +793,7 @@ mod tests {
         assert_eq!(service.repo_root(fixture.temp_dir()).unwrap(), None);
     }
 
+    /// Covers the case: clean repository has no changes.
     #[test]
     fn clean_repository_has_no_changes() {
         let fixture = fixture();
@@ -777,6 +806,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: worktree changes deletions and untracked files are reported.
     #[test]
     fn worktree_changes_deletions_and_untracked_files_are_reported() {
         let fixture = fixture();
@@ -802,6 +832,7 @@ mod tests {
         assert_eq!(statuses.len(), 3);
     }
 
+    /// Checks that an untracked file keeps the staged deletion of its path.
     #[test]
     fn an_untracked_file_keeps_the_staged_deletion_of_its_path() {
         let fixture = fixture();
@@ -810,8 +841,8 @@ mod tests {
         index
             .state
             .remove_entries(|_, path, _| path == BStr::new("a.txt"));
-        let journal = crate::testutil::RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = crate::testutil::RecordingLog::new();
+        let mut tx = log.begin();
         crate::repo::index::write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let statuses = queries().status(fixture.path(), &[]).unwrap();
@@ -821,6 +852,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: requested paths include unmodified tracked files.
     #[test]
     fn requested_paths_include_unmodified_tracked_files() {
         let fixture = fixture();
@@ -839,6 +871,7 @@ mod tests {
         assert_eq!(status_of(&statuses, "a.txt").1, GitChange::Modified);
     }
 
+    /// Covers the case: changes against an older revision include committed files.
     #[test]
     fn changes_against_an_older_revision_include_committed_files() {
         let fixture = fixture();
@@ -848,6 +881,7 @@ mod tests {
         assert_eq!(changed, vec!["a.txt".to_owned()]);
     }
 
+    /// Covers the case: line ending conversion is not a change.
     #[test]
     fn line_ending_conversion_is_not_a_change() {
         let fixture = RepoBuilder::new()
@@ -864,6 +898,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: link content keeps backslashes and non utf8 bytes of the target.
     #[cfg(unix)]
     #[test]
     fn link_content_keeps_backslashes_and_non_utf8_bytes_of_the_target() {
@@ -873,6 +908,7 @@ mod tests {
         assert_eq!(link_content(Path::new(target)).unwrap(), b"t\xffx");
     }
 
+    /// Covers the case: worktree file keeps the bytes of a non utf8 name.
     #[cfg(unix)]
     #[test]
     fn worktree_file_keeps_the_bytes_of_a_non_utf8_name() {
@@ -897,6 +933,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: tracked files list the index.
     #[test]
     fn tracked_files_list_the_index() {
         let fixture = fixture();
@@ -910,6 +947,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ignore rules cover files and directory contents.
     #[test]
     fn ignore_rules_cover_files_and_directory_contents() {
         let fixture = fixture();
@@ -923,6 +961,7 @@ mod tests {
         assert!(!service.is_ignored(fixture.path(), "a.txt").unwrap());
     }
 
+    /// Covers the case: file history counts commits per file.
     #[test]
     fn file_history_counts_commits_per_file() {
         let fixture = fixture();
@@ -943,6 +982,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: changed paths descend only into changed subtrees.
     #[test]
     fn changed_paths_descend_only_into_changed_subtrees() {
         let fixture = fixture();

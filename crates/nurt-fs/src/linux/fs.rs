@@ -6,7 +6,7 @@
 // Responsibility:   The Linux back end type and its implementation of the file system interface.
 // Dependencies:     nurt_contracts, rustix, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The Linux back end type and its implementation of the file system
@@ -203,12 +203,14 @@ pub(super) fn remove_created(dir: &OwnedFd, name: &OsStr, created: (u64, u64)) {
     }
 }
 
+/// Opens the path with the flags and the mode for the operation.
 fn open(path: &Path, flags: OFlags, mode: u32, op: &str) -> FsResult<OwnedFd> {
     let flags = flags | OFlags::CLOEXEC | OFlags::NOCTTY;
     retry(|| rustix::fs::openat(CWD, path, flags, Mode::from_raw_mode(mode)))
         .map_err(|errno| sys_error(errno, op, path))
 }
 
+/// Builds the write handle for the path opened with the flags and the mode.
 fn write_handle(
     path: &AbsPath,
     flags: OFlags,
@@ -263,6 +265,7 @@ fn rename_directory_without_replacing(from: &Path, to: &Path, refused: Errno) ->
     })
 }
 
+/// Returns a unique suffix for temporary names.
 fn unique_suffix() -> String {
     let counter = TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
     let clock = SystemTime::now()
@@ -282,15 +285,18 @@ fn temp_name(hint: &str) -> String {
     format!("{}{suffix}", hint.get(..keep).unwrap_or_default())
 }
 
+/// Converts the bytes into a path.
 fn os_path(bytes: Vec<u8>) -> PathBuf {
     PathBuf::from(OsString::from_vec(bytes))
 }
 
 impl Fs for LinuxFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         meta::stat_at(CWD, path.as_path(), follow, "metadata", path.as_path())
     }
 
+    /// Returns the special node at the path when it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         let stat = retry(|| rustix::fs::statat(CWD, path.as_path(), AtFlags::SYMLINK_NOFOLLOW))
             .map_err(|errno| sys_error(errno, "special_node", path.as_path()))?;
@@ -312,10 +318,12 @@ impl Fs for LinuxFs {
         })
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         meta::extended_metadata(path.as_path(), follow)
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         const OP: &str = "open_read";
         // `O_NONBLOCK` keeps the open of a FIFO from waiting for a writer; the
@@ -339,6 +347,7 @@ impl Fs for LinuxFs {
         }
     }
 
+    /// Reports that streams are not supported on this platform.
     fn open_stream_read(&self, path: &AbsPath, _stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         Err(FsError::new(
             FsErrorKind::Unsupported,
@@ -347,6 +356,7 @@ impl Fs for LinuxFs {
         ))
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -377,6 +387,7 @@ impl Fs for LinuxFs {
         })))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         const OP: &str = "read_link";
         match retry(|| rustix::fs::readlinkat(CWD, path.as_path(), Vec::new())) {
@@ -391,12 +402,14 @@ impl Fs for LinuxFs {
         }
     }
 
+    /// Returns the canonical path of the path.
     fn real_path(&self, path: &AbsPath) -> FsResult<AbsPath> {
         let real = std::fs::canonicalize(path.as_path())
             .map_err(|error| io_error(&error, "real_path", path.as_path()))?;
         AbsPath::new(real)
     }
 
+    /// Returns the content hash of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         let mut handle = self.open_read(path)?;
         let mut hasher = Sha256::new();
@@ -412,23 +425,28 @@ impl Fs for LinuxFs {
         Ok(ContentHash(hasher.finalize().into()))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         volume::volume(&self.volumes, path.as_path())
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         volume::space(&self.volumes, volume)
     }
 
+    /// Returns the key of the path, which depends on the case sensitivity of the volume.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         let case_sensitive = volume::case_sensitive(&self.volumes, path.as_path())?;
         Ok(key::path_key(Os::Linux, case_sensitive, path.as_path()))
     }
 
+    /// Returns the holders of the path.
     fn holders(&self, path: &AbsPath) -> FsResult<Vec<Holder>> {
         holders::holders(path.as_path())
     }
 
+    /// Returns whether the directory is writable.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         const OP: &str = "can_write_dir";
         let meta = meta::stat_at(CWD, dir.as_path(), Follow::Follow, OP, dir.as_path())?;
@@ -448,12 +466,14 @@ impl Fs for LinuxFs {
         }
     }
 
-    fn journal_owner(&self) -> Option<u32> {
+    /// Returns the effective user id of the process as the owner of the log.
+    fn log_owner(&self) -> Option<u32> {
         Some(rustix::process::geteuid().as_raw())
     }
 }
 
 impl FsWrite for LinuxFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -475,6 +495,7 @@ impl FsWrite for LinuxFs {
         Err(sys_error(last, OP, dir.as_path()))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         write_handle(
             path,
@@ -484,10 +505,12 @@ impl FsWrite for LinuxFs {
         )
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         write_handle(path, OFlags::NOFOLLOW, 0, "open_in_place")
     }
 
+    /// Reports that streams are not supported on this platform.
     fn open_stream_write(
         &self,
         _scope: &TxScope,
@@ -501,6 +524,7 @@ impl FsWrite for LinuxFs {
         ))
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -540,6 +564,7 @@ impl FsWrite for LinuxFs {
         }
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         const OP: &str = "exchange";
         retry(|| {
@@ -553,6 +578,7 @@ impl FsWrite for LinuxFs {
         })
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -567,6 +593,7 @@ impl FsWrite for LinuxFs {
         ))
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         retry(|| {
             rustix::fs::linkat(
@@ -580,19 +607,23 @@ impl FsWrite for LinuxFs {
         .map_err(|errno| sys_error(errno, "hard_link", new.as_path()))
     }
 
+    /// Clones the file.
     fn clone_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         copy::clone_file(src.as_path(), dst.as_path())
     }
 
+    /// Copies the file and returns the number of copied bytes.
     fn copy_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<u64> {
         copy::copy_file(src.as_path(), dst.as_path())
     }
 
+    /// Removes the file.
     fn remove_file(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         retry(|| rustix::fs::unlinkat(CWD, path.as_path(), AtFlags::empty()))
             .map_err(|errno| sys_error(errno, "remove_file", path.as_path()))
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         const OP: &str = "remove_dir";
         retry(|| rustix::fs::unlinkat(CWD, path.as_path(), AtFlags::REMOVEDIR)).map_err(|errno| {
@@ -603,6 +634,7 @@ impl FsWrite for LinuxFs {
         })
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -612,6 +644,7 @@ impl FsWrite for LinuxFs {
         remove::remove_tree(path.as_path(), parallelism)
     }
 
+    /// Creates the special node at the path.
     fn create_node(
         &self,
         _scope: &TxScope,
@@ -671,11 +704,13 @@ impl FsWrite for LinuxFs {
         })
     }
 
+    /// Creates the directory with the mode.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         retry(|| rustix::fs::mkdirat(CWD, path.as_path(), Mode::from_raw_mode(mode)))
             .map_err(|errno| sys_error(errno, "create_dir", path.as_path()))
     }
 
+    /// Creates the link to the target.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -695,6 +730,7 @@ impl FsWrite for LinuxFs {
             .map_err(|errno| sys_error(errno, OP, link.as_path()))
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         const OP: &str = "set_meta";
         let current = meta::stat_at(CWD, path.as_path(), Follow::NoFollow, OP, path.as_path())?;
@@ -712,6 +748,7 @@ impl FsWrite for LinuxFs {
         meta::set_meta(target, change, path.as_path())
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -742,6 +779,7 @@ impl FsWrite for LinuxFs {
         .apply(meta)
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         const OP: &str = "truncate";
         let fd = open(path.as_path(), OFlags::WRONLY | OFlags::NOFOLLOW, 0, OP)?;
@@ -749,12 +787,14 @@ impl FsWrite for LinuxFs {
             .map_err(|errno| sys_error(errno, OP, path.as_path()))
     }
 
+    /// Synchronizes the directory.
     fn sync_dir(&self, _scope: &TxScope, dir: &AbsPath) -> FsResult<()> {
         const OP: &str = "sync_dir";
         let fd = open(dir.as_path(), OFlags::RDONLY | OFlags::DIRECTORY, 0, OP)?;
         retry(|| rustix::fs::fsync(&fd)).map_err(|errno| sys_error(errno, OP, dir.as_path()))
     }
 
+    /// Synchronizes the files and the directories.
     fn sync_paths(&self, scope: &TxScope, files: &[AbsPath], dirs: &[AbsPath]) -> FsResult<()> {
         const OP: &str = "sync_paths";
         if files.len() + dirs.len() < SYNC_VOLUME_MIN {
@@ -772,7 +812,7 @@ impl FsWrite for LinuxFs {
             return dirs.iter().try_for_each(|dir| self.sync_dir(scope, dir));
         }
         // One flush per file system replaces one flush per file and per
-        // directory. `syncfs` writes every dirty page and commits the journal
+        // directory. `syncfs` writes every dirty page and commits the log
         // of the whole file system, which includes everything the individual
         // flushes would make durable, and reports write-back errors of any of
         // the files since Linux 5.8. Entries are grouped by device through
@@ -798,10 +838,12 @@ impl FsWrite for LinuxFs {
         Ok(())
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         self.lock_with(path, timeout, true)
     }
 
+    /// Locks the path exclusively when no other process holds it.
     fn lock_exclusive_without_holders(
         &self,
         path: &AbsPath,
@@ -810,6 +852,7 @@ impl FsWrite for LinuxFs {
         self.lock_with(path, timeout, false)
     }
 
+    /// Marks the path as hidden, which has no effect on this platform.
     fn mark_hidden(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         meta::stat_at(
             CWD,

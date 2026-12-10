@@ -6,7 +6,7 @@
 // Responsibility:   Client keys: private key files and the SSH agent.
 // Dependencies:     nurt_contracts, russh
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client keys: private key files and the SSH agent.
@@ -214,6 +214,7 @@ pub(crate) fn read_passphrase_file(path: &Path, home: &Path) -> Result<String> {
     Ok(text.lines().next().unwrap_or_default().to_owned())
 }
 
+/// Checks the permissions of the identity file.
 #[cfg(unix)]
 fn check_permissions(
     _path: &Path,
@@ -231,6 +232,7 @@ fn check_permissions(
     Ok(())
 }
 
+/// Skips the permission check on this platform.
 #[cfg(not(unix))]
 fn check_permissions(
     _path: &Path,
@@ -254,12 +256,14 @@ pub(crate) async fn connect_agent(
     connect_platform_agent(path).await
 }
 
+/// Connects to the agent of the platform.
 #[cfg(unix)]
 async fn connect_platform_agent(path: Option<&Path>) -> Option<Agent> {
     let client = AgentClient::connect_uds(path?).await.ok()?;
     Some(client.dynamic())
 }
 
+/// Connects to the agent over the named pipe.
 #[cfg(windows)]
 async fn connect_platform_agent(path: Option<&Path>) -> Option<Agent> {
     let pipe = path.map_or_else(
@@ -278,6 +282,7 @@ async fn connect_platform_agent(path: Option<&Path>) -> Option<Agent> {
         .map(AgentClient::dynamic)
 }
 
+/// Returns none because the agent is not available on this platform.
 #[cfg(not(any(unix, windows)))]
 async fn connect_platform_agent(_path: Option<&Path>) -> Option<Agent> {
     None

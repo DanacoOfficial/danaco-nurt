@@ -1,7 +1,7 @@
 ---
 command: undo
 group: core
-summary: Cofa operacje z kosza.
+summary: Cofa operacje z kosza, dopóki kosz przechowuje poprzednią treść (domyślnie 30 minut, nurt-trash.max_age).
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents undo.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # undo
@@ -28,6 +28,12 @@ undo [<id>] [name: value]...
 `undo` przywraca stan sprzed jednej lub kilku operacji zapisanych w
 koszu. Naprawia pomyłkę; nie zastępuje sprawdzenia wyniku operacji, zanim
 się na nim oprze.
+
+Operację można cofnąć, dopóki kosz ją przechowuje: domyślnie przez 30 minut od
+operacji (`nurt-trash.max_age`, zmienna `NURT_TRASH_MAX_AGE`); limit kroków,
+budżet rozmiaru i potrzeba wolnego miejsca mogą zakończyć to wcześniej.
+`history` pokazuje najwcześniejszy czas w `expires` dla każdej operacji, która
+jest jeszcze dostępna. Potem `undo` kończy się błędem `E_TRASH_EXPIRED`.
 
 Dokładnie jedna forma wybiera operacje:
 
@@ -87,7 +93,7 @@ operacji; zamiast tego o dalszym przebiegu decyduje `on_conflict`:
 | `force` | cofa mimo to; bieżąca zawartość każdego elementu jest zachowana w nowym wpisie kosza; różnice są wymienione w `forced`; zwolnione elementy są pomijane jak przy `partial`. W pliku tekstowym, który zmienił się po operacji, cofane są tylko zmiany operacji: wiersze zmienione przez operację wracają do poprzedniego tekstu, a każda późniejsza zmiana zostaje (trójstronne scalenie zawartości sprzed operacji, po niej i bieżącej). Gdy późniejsza zmiana dotyka wiersza zmienionego przez operację, plik jest binarny albo jego zawartość po operacji nie została zachowana (pliki powyżej 64 KiB i wpisy zapisane przed 0.1.5), cofnięcie kończy się błędem `E_LOG_CONFLICT`, wymienia wiersze w `overlaps` i niczego nie zmienia |
 | `restore` | jak `force`, ale przywraca cały plik do stanu sprzed operacji, więc późniejsze zmiany pliku są usuwane; plan i podgląd ostrzegają: `restores the whole file; removes later changes: N lines` |
 | `include_later` | cofa także, od najnowszej, późniejsze operacje, które zmieniły te same elementy, oraz ich późniejsze operacje, aż nie pozostanie żadna późniejsza zmiana; kończy się błędem `E_TRASH_EXPIRED`, gdy któraś z nich wygasła; z `to` zachowuje się jak `report`, ponieważ zakres jest już cofany od najnowszej |
-| `partial` | cofa pozostałe elementy operacji z elementami zwolnionymi dla miejsca i wymienia zwolnione elementy w `unavailable`; różnice są zgłaszane jak przy `report` |
+| `partial` | cofa pozostałe elementy operacji z elementami zwolnionymi dla miejsca i wymienia zwolnione elementy w `unavailable`; różnic `partial` nie rozstrzyga: cofnięcie kończy się błędem `E_LOG_CONFLICT` jak przy `report`, komunikat mówi, że `partial` dotyczy tylko zwolnionych elementów, a podgląd podaje to samo w `warnings`; różnice rozstrzygają `force`, `restore` albo `include_later` |
 | `abort` | kończy się błędem `E_LOG_CONFLICT` zgłaszającym tylko liczbę różnic albo błędem `E_LOG_PARTIAL` |
 
 Operacja jest w stanie `partial`, gdy niektóre jej elementy zostały zwolnione
@@ -111,7 +117,7 @@ jest cofane.
 | `since` | `int \| instant \| text` | brak | Operacja, znacznik lub czas, po którym operacje są cofane: z file zmiany tego pliku, w przeciwnym razie operacje bieżącej sesji; czas obowiązuje tylko z file. |
 | `paths` | `list<path>` | brak | Cofa tylko zmiany tych ścieżek w obrębie operacji. |
 | `all_sessions` | `bool` | `false` | Obejmuje operacje innych sesji; tylko z to. |
-| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików. |
+| `on_conflict` | `enum(report\|force\|restore\|include_later\|partial\|abort)` | `report` | Zachowanie, gdy późniejsze zmiany dotykają tych samych plików: report kończy się błędem E_LOG_CONFLICT albo E_LOG_PARTIAL (elementy zwolnione dla miejsca) i wymienia każdą różnicę; abort kończy się tak samo i zgłasza tylko liczbę różnic; force cofa mimo to, zachowując późniejsze zmiany tekstu, o ile nie dotykają wierszy operacji; restore przywraca cały plik do stanu sprzed operacji i usuwa późniejsze zmiany; include_later cofa także późniejsze operacje na tych samych elementach, od najnowszej; partial przywraca pozostałe elementy operacji ze zwolnionymi elementami i nie rozstrzyga różnic. |
 
 ## Wejście i wyjście {#input-and-output}
 
@@ -191,7 +197,7 @@ undo session: true preview: true
 | `E_INVALID_VALUE` | argumenty mieszają formy: więcej niż jedno z `id`, `to`, `file` i `session`, `since` jako czas bez `file`, `paths` bez `id`, puste `paths` albo `all_sessions` bez `to`; albo wywołanie formy sesji nie ma sesji | użyj jednej formy ze składni i ustaw opcję żądania `session` |
 | `E_NOT_FOUND` | `since` wskazuje znacznik, którego sesja nie ma | wylistuj znaczniki za pomocą `session.mark` |
 | `E_TRASH_EXPIRED` | operacja wyboru wygasła; nic się nie zmieniło; `expired` je wylicza | wybierz późniejsze operacje |
-| `E_LOG_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę. Przy `on_conflict: force` `overlaps` wymienia pliki, w których późniejsze zmiany dotykają zmian operacji (wiersze bieżącego pliku w `lines`) albo których nie da się scalić (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | użyj jednego z programów w `fix` albo `on_conflict: force`, `restore` lub `include_later` |
+| `E_LOG_CONFLICT` | elementy zmieniły się po operacji; nic się nie zmieniło; `conflicts` wylicza każdą różnicę ze skrótem oczekiwanym (`expected`) i skrótem bieżącego pliku (`actual`; `actual` jest puste tylko wtedy, gdy pod ścieżką nic nie istnieje albo nie jest to plik). Przy `on_conflict: force` `overlaps` wymienia pliki, w których późniejsze zmiany dotykają zmian operacji (wiersze bieżącego pliku w `lines`) albo których nie da się scalić (`reason`: `overlap`, `not_text`, `content_not_kept`, `several_operations`) | użyj jednego z programów w `fix` albo `on_conflict: force`, `restore` lub `include_later` |
 | `E_LOG_PARTIAL` | elementy operacji zostały zwolnione dla miejsca; nic się nie zmieniło | `on_conflict: partial` |
 | `E_TRASH_CORRUPT` | operacja nie przeszła kontroli integralności; jej dane są zachowane do ratowania | `nurt trash salvage` |
 | `E_UNSUPPORTED` | kosz nie może przywrócić elementu (jego poprzedni stan nie został zachowany albo jest to zmiana nazwy klucza dostawcy); nic się nie zmieniło | przywróć element z danych wymienionych przez `history N details: true` albo cofnij pozostałe elementy za pomocą `paths` |
@@ -200,7 +206,7 @@ undo session: true preview: true
 
 ## Powiązane {#related}
 
-`redo`, `history`, `session.mark`, `session.changes`, `trash.pin`, `log.status`, `help skill: "journal"`.
+`redo`, `history`, `session.mark`, `session.changes`, `trash.pin`, `log.status`, `help skill: "log"`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

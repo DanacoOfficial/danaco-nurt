@@ -6,7 +6,7 @@
 // Responsibility:   Syntax validation of changed text: the `validate` parameter of `write`, `replace`, `insert`, `edit` and `patch`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax validation of changed text: the `validate` parameter of `write`,
@@ -133,6 +133,7 @@ pub(crate) fn added_issues(
     })
 }
 
+/// Reports whether the issue is an error.
 fn is_error(issue: &SyntaxIssue) -> bool {
     matches!(issue.severity, IssueSeverity::Error)
 }
@@ -232,6 +233,7 @@ pub(crate) fn rejection(path: &AbsPath, found: &AddedIssues) -> Error {
     error
 }
 
+/// Formats the issue as a line of the report.
 fn issue_line(path: &AbsPath, checker: &str, issue: &SyntaxIssue) -> String {
     format!(
         "{}:{}:{} {} [{checker}]",
@@ -242,6 +244,7 @@ fn issue_line(path: &AbsPath, checker: &str, issue: &SyntaxIssue) -> String {
     )
 }
 
+/// Returns the location of the issue.
 fn issue_location(path: &AbsPath, issue: &SyntaxIssue) -> Location {
     Location {
         path: path.to_language_string(),
@@ -253,6 +256,7 @@ fn issue_location(path: &AbsPath, issue: &SyntaxIssue) -> Location {
     }
 }
 
+/// Returns the phrase that names the number of errors.
 fn error_count(count: usize) -> String {
     if count == 1 {
         "1 syntax error".to_owned()

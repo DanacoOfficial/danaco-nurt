@@ -6,7 +6,7 @@
 // Responsibility:   Enum types of the base class library and System.Enum.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Enum types: the value tables, the generic enum module and the static
@@ -338,6 +338,7 @@ pub(crate) struct EnumModule {
 }
 
 impl Module for EnumModule {
+    /// Returns the value of the static member with the name.
     fn static_get(&self, ty: &BclType, name: &str, _cx: &mut dyn CallContext) -> MemberResult {
         let wanted = fold_case(name);
         Ok(self
@@ -347,6 +348,7 @@ impl Module for EnumModule {
             .map(|(_, v)| enum_value(&ty.name, *v)))
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         ty: &BclType,
@@ -382,6 +384,7 @@ impl Module for EnumModule {
         }
     }
 
+    /// Calls the method with the name on the target.
     fn call(
         &self,
         ty: &BclType,
@@ -423,6 +426,7 @@ impl Module for EnumModule {
         }
     }
 
+    /// Returns the names and the values of the enumeration.
     fn enum_values(&self) -> Option<Vec<(String, i128)>> {
         Some(
             self.values
@@ -432,10 +436,12 @@ impl Module for EnumModule {
         )
     }
 
+    /// Returns whether the enumeration is a set of flags.
     fn is_flags(&self) -> bool {
         self.flags
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         let mut members: Vec<MemberInfo> = self
             .values
@@ -456,6 +462,7 @@ impl Module for EnumModule {
         members
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -472,10 +479,12 @@ impl Module for EnumModule {
     }
 }
 
+/// Builds the error that reports that the requested value was not found.
 fn not_found(text: &str) -> RuntimeError {
     RuntimeError::argument(format!("Requested value '{text}' was not found."))
 }
 
+/// Parses the text into a value of the enumeration.
 fn parse_text(values: Table, text: &str, ignore_case: bool) -> Option<i128> {
     let trimmed = text.trim();
     if trimmed.is_empty() {
@@ -502,6 +511,7 @@ fn parse_text(values: Table, text: &str, ignore_case: bool) -> Option<i128> {
 /// `System.Enum`: the static helpers that take an enum type.
 pub(crate) struct EnumBaseModule;
 
+/// Returns the names and the values of the enumeration of the type value.
 fn enum_table(ty: &Value) -> Option<Vec<(String, i128)>> {
     match ty {
         Value::Type(t) => t.enum_values(),
@@ -509,6 +519,7 @@ fn enum_table(ty: &Value) -> Option<Vec<(String, i128)>> {
     }
 }
 
+/// Returns the full name of the type value.
 fn type_name_of(ty: &Value) -> Option<String> {
     match ty {
         Value::Type(t) => Some(t.full_name().to_owned()),
@@ -516,11 +527,13 @@ fn type_name_of(ty: &Value) -> Option<String> {
     }
 }
 
+/// Builds the error that reports that the type is not an enumeration.
 fn not_an_enum() -> RuntimeError {
     RuntimeError::argument("Type provided must be an Enum. (Parameter 'enumType')")
 }
 
 impl Module for EnumBaseModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -604,6 +617,7 @@ impl Module for EnumBaseModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -636,6 +650,7 @@ impl Module for EnumBaseModule {
     }
 }
 
+/// Parses the text into a value using the given names and values.
 fn parse_owned(values: &[(String, i128)], text: &str, ignore_case: bool) -> Option<i128> {
     let trimmed = text.trim();
     if trimmed.is_empty() {

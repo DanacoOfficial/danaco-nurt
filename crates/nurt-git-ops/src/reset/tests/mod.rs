@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `git.reset`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `git.reset`.
@@ -15,18 +15,18 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, EffectStage, StageImpl, StageIn
 use nurt_contracts::value::Value;
 
 use super::testing::{
-    Fixture, Journal, RepoBuilder, blob_id, ctx, git_file, index_id, read, reflog_messages, rev,
+    Fixture, Log, RepoBuilder, blob_id, ctx, git_file, index_id, read, reflog_messages, rev,
     state, two_commits, write,
 };
 use super::*;
 
-fn reset(fx: &Fixture, journal: &Journal, revision: &str, mode: ResetMode) -> Result<ResetOutcome> {
+fn reset(fx: &Fixture, log: &Log, revision: &str, mode: ResetMode) -> Result<ResetOutcome> {
     let request = ResetRequest {
         revision: revision.to_owned(),
         mode,
     };
     let planned = plan_reset(fx.path(), &request, &ctx())?;
-    journal.run(fx.path(), |tx| planned.apply(tx))
+    log.run(fx.path(), |tx| planned.apply(tx))
 }
 
 fn hex_line(id: ObjectId) -> String {
@@ -36,10 +36,10 @@ fn hex_line(id: ObjectId) -> String {
 #[test]
 fn soft_reset_moves_only_the_branch() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let first = rev(&fx, "HEAD~1");
     let second = rev(&fx, "HEAD");
-    let outcome = reset(&fx, &journal, "HEAD~1", ResetMode::Soft).unwrap();
+    let outcome = reset(&fx, &log, "HEAD~1", ResetMode::Soft).unwrap();
     assert_eq!(git_file(&fx, "refs/heads/main"), Some(hex_line(first)));
     assert_eq!(git_file(&fx, "ORIG_HEAD"), Some(hex_line(second)));
     assert_eq!(index_id(&fx, "new.txt"), Some(blob_id("n2\n")));
@@ -54,8 +54,8 @@ fn soft_reset_moves_only_the_branch() {
 #[test]
 fn reflogs_of_branch_and_head_name_the_revision() {
     let fx = two_commits();
-    let journal = Journal::new();
-    reset(&fx, &journal, "HEAD~1", ResetMode::Mixed).unwrap();
+    let log = Log::new();
+    reset(&fx, &log, "HEAD~1", ResetMode::Mixed).unwrap();
     let expected = "reset: moving to HEAD~1".to_owned();
     assert_eq!(reflog_messages(&fx, "HEAD").last(), Some(&expected));
     assert_eq!(
@@ -70,9 +70,9 @@ fn reflogs_of_branch_and_head_name_the_revision() {
 #[test]
 fn reset_to_the_current_commit_logs_head_but_not_the_branch() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let branch_log = reflog_messages(&fx, "refs/heads/main");
-    reset(&fx, &journal, "HEAD", ResetMode::Hard).unwrap();
+    reset(&fx, &log, "HEAD", ResetMode::Hard).unwrap();
     assert_eq!(reflog_messages(&fx, "refs/heads/main"), branch_log);
     assert_eq!(
         reflog_messages(&fx, "HEAD").last().map(String::as_str),
@@ -83,8 +83,8 @@ fn reset_to_the_current_commit_logs_head_but_not_the_branch() {
 #[test]
 fn mixed_reset_replaces_the_index_and_keeps_the_working_tree() {
     let fx = two_commits();
-    let journal = Journal::new();
-    reset(&fx, &journal, "HEAD~1", ResetMode::Mixed).unwrap();
+    let log = Log::new();
+    reset(&fx, &log, "HEAD~1", ResetMode::Mixed).unwrap();
     assert_eq!(index_id(&fx, "new.txt"), None);
     assert_eq!(index_id(&fx, "a.txt"), Some(blob_id("a1\n")));
     assert_eq!(index_id(&fx, "b.txt"), Some(blob_id("b1\n")));
@@ -96,8 +96,8 @@ fn mixed_reset_replaces_the_index_and_keeps_the_working_tree() {
 #[test]
 fn hard_reset_brings_the_working_tree_to_the_revision() {
     let fx = two_commits();
-    let journal = Journal::new();
-    let outcome = reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
+    let log = Log::new();
+    let outcome = reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a1\n"));
     assert_eq!(read(&fx, "b.txt").as_deref(), Some("b1\n"));
     assert_eq!(read(&fx, "new.txt"), None);
@@ -109,10 +109,10 @@ fn hard_reset_brings_the_working_tree_to_the_revision() {
 #[test]
 fn hard_reset_keeps_untracked_files_and_drops_local_changes() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "untracked.txt", "u\n");
     write(&fx, "a.txt", "local\n");
-    reset(&fx, &journal, "HEAD", ResetMode::Hard).unwrap();
+    reset(&fx, &log, "HEAD", ResetMode::Hard).unwrap();
     assert_eq!(read(&fx, "untracked.txt").as_deref(), Some("u\n"));
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a2\n"));
 }
@@ -120,9 +120,9 @@ fn hard_reset_keeps_untracked_files_and_drops_local_changes() {
 #[test]
 fn hard_reset_overwrites_a_colliding_untracked_file() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, "b.txt", "local\n");
-    reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
+    reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
     assert_eq!(read(&fx, "b.txt").as_deref(), Some("b1\n"));
 }
 
@@ -134,18 +134,18 @@ fn hard_reset_removes_directories_left_empty() {
         .file("deep/er/x.txt", "x\n")
         .commit("second")
         .build();
-    let journal = Journal::new();
-    reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
+    let log = Log::new();
+    reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
     assert!(!fx.path().join("deep").exists());
 }
 
 #[test]
 fn moving_forward_is_not_a_history_rewrite() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let second = rev(&fx, "HEAD").to_hex().to_string();
-    reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
-    let outcome = reset(&fx, &journal, &second, ResetMode::Hard).unwrap();
+    reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
+    let outcome = reset(&fx, &log, &second, ResetMode::Hard).unwrap();
     assert!(!outcome.history_rewritten);
     assert_eq!(read(&fx, "new.txt").as_deref(), Some("n2\n"));
 }
@@ -153,14 +153,14 @@ fn moving_forward_is_not_a_history_rewrite() {
 #[test]
 fn reset_removes_the_state_files_of_a_merge() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     write(
         &fx,
         ".git/MERGE_HEAD",
         "1111111111111111111111111111111111111111\n",
     );
     write(&fx, ".git/MERGE_MSG", "Merge branch 'x'\n");
-    let outcome = reset(&fx, &journal, "HEAD", ResetMode::Mixed).unwrap();
+    let outcome = reset(&fx, &log, "HEAD", ResetMode::Mixed).unwrap();
     assert_eq!(outcome.state_removed, vec!["MERGE_HEAD", "MERGE_MSG"]);
     assert_eq!(git_file(&fx, "MERGE_HEAD"), None);
     assert_eq!(git_file(&fx, "MERGE_MSG"), None);
@@ -169,13 +169,13 @@ fn reset_removes_the_state_files_of_a_merge() {
 #[test]
 fn soft_reset_is_refused_during_a_merge() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     write(
         &fx,
         ".git/MERGE_HEAD",
         "1111111111111111111111111111111111111111\n",
     );
-    let err = reset(&fx, &journal, "HEAD~1", ResetMode::Soft).unwrap_err();
+    let err = reset(&fx, &log, "HEAD~1", ResetMode::Soft).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitInProgress);
     assert!(err.fix.iter().any(|fix| fix.contains("mode: mixed")));
 }
@@ -184,12 +184,12 @@ fn soft_reset_is_refused_during_a_merge() {
 fn undo_restores_every_mode_byte_for_byte() {
     for mode in [ResetMode::Soft, ResetMode::Mixed, ResetMode::Hard] {
         let fx = two_commits();
-        let journal = Journal::new();
+        let log = Log::new();
         write(&fx, "untracked.txt", "u\n");
         let before = state(&fx);
-        reset(&fx, &journal, "HEAD~1", mode).unwrap();
+        reset(&fx, &log, "HEAD~1", mode).unwrap();
         assert_ne!(state(&fx), before, "{mode:?} changed nothing");
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(state(&fx), before, "undo of {mode:?}");
     }
 }
@@ -197,16 +197,16 @@ fn undo_restores_every_mode_byte_for_byte() {
 #[test]
 fn an_existing_index_lock_is_refused() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     write(&fx, ".git/index.lock", "");
-    let err = reset(&fx, &journal, "HEAD~1", ResetMode::Mixed).unwrap_err();
+    let err = reset(&fx, &log, "HEAD~1", ResetMode::Mixed).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitLocked);
 }
 
 #[test]
 fn a_lock_created_after_the_plan_stops_the_reset() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let request = ResetRequest {
         revision: "HEAD~1".to_owned(),
         mode: ResetMode::Hard,
@@ -214,7 +214,7 @@ fn a_lock_created_after_the_plan_stops_the_reset() {
     let planned = plan_reset(fx.path(), &request, &ctx()).unwrap();
     write(&fx, ".git/refs/heads/main.lock", "");
     let before = state(&fx);
-    let err = journal.run(fx.path(), |tx| planned.apply(tx)).unwrap_err();
+    let err = log.run(fx.path(), |tx| planned.apply(tx)).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitLocked);
     assert_eq!(state(&fx), before);
 }
@@ -222,15 +222,15 @@ fn a_lock_created_after_the_plan_stops_the_reset() {
 #[test]
 fn an_unknown_revision_is_rejected() {
     let fx = two_commits();
-    let journal = Journal::new();
-    let err = reset(&fx, &journal, "no-such-branch", ResetMode::Hard).unwrap_err();
+    let log = Log::new();
+    let err = reset(&fx, &log, "no-such-branch", ResetMode::Hard).unwrap_err();
     assert_eq!(err.code, ErrorCode::GitRevision);
 }
 
 #[test]
 fn a_change_after_the_plan_rolls_the_reset_back() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let request = ResetRequest {
         revision: "HEAD~1".to_owned(),
         mode: ResetMode::Hard,
@@ -238,7 +238,7 @@ fn a_change_after_the_plan_rolls_the_reset_back() {
     let planned = plan_reset(fx.path(), &request, &ctx()).unwrap();
     write(&fx, "a.txt", "changed meanwhile\n");
     let before = state(&fx);
-    let err = journal.run(fx.path(), |tx| planned.apply(tx)).unwrap_err();
+    let err = log.run(fx.path(), |tx| planned.apply(tx)).unwrap_err();
     assert_eq!(err.code, ErrorCode::Stale);
     assert_eq!(state(&fx), before);
 }
@@ -246,11 +246,11 @@ fn a_change_after_the_plan_rolls_the_reset_back() {
 #[test]
 fn detached_head_is_moved_in_place() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let first = rev(&fx, "HEAD~1");
     let second = rev(&fx, "HEAD");
     write(&fx, ".git/HEAD", &hex_line(second));
-    let outcome = reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
+    let outcome = reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
     assert_eq!(git_file(&fx, "HEAD"), Some(hex_line(first)));
     assert_eq!(git_file(&fx, "refs/heads/main"), Some(hex_line(second)));
     assert_eq!(outcome.branch, None);
@@ -273,13 +273,13 @@ fn hard_reset_restores_the_executable_bit() {
         .file("run.sh", "echo\n")
         .commit("second")
         .build();
-    let journal = Journal::new();
+    let log = Log::new();
     std::fs::set_permissions(
         fx.path().join("run.sh"),
         std::fs::Permissions::from_mode(0o644),
     )
     .unwrap();
-    reset(&fx, &journal, "HEAD~1", ResetMode::Hard).unwrap();
+    reset(&fx, &log, "HEAD~1", ResetMode::Hard).unwrap();
     let mode = std::fs::metadata(fx.path().join("run.sh"))
         .unwrap()
         .permissions()
@@ -325,7 +325,7 @@ fn args(fx: &Fixture, revision: &str, mode: &str) -> BoundArgs {
 #[test]
 fn the_stage_plans_and_applies_a_reset_with_an_effect_record() {
     let fx = two_commits();
-    let journal = Journal::new();
+    let log = Log::new();
     let ctx = ctx();
     let command = ResetCommand;
     assert_eq!(command.descriptor().command, "git.reset");
@@ -334,7 +334,7 @@ fn the_stage_plans_and_applies_a_reset_with_an_effect_record() {
     let plan = command.plan(&args, StageInput::none(), &ctx).unwrap();
     assert!(plan.changes.len() >= 3);
     assert!(plan.bulk);
-    let outcome = journal
+    let outcome = log
         .run(fx.path(), |tx| command.apply(&args, plan, tx, &ctx))
         .unwrap();
     assert!(
@@ -345,7 +345,7 @@ fn the_stage_plans_and_applies_a_reset_with_an_effect_record() {
     );
     assert_eq!(read(&fx, "a.txt").as_deref(), Some("a1\n"));
     assert!(
-        journal
+        log
             .last_targets()
             .iter()
             .any(|path| path.ends_with("ORIG_HEAD"))

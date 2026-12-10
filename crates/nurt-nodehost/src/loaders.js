@@ -6,7 +6,7 @@
 // Responsibility:   The CommonJS loader of the node personality: Module, require, the module wrapper and the preload of -r.
 // Dependencies:     native object of the host (loaders.rs)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // The host evaluates this file as a function expression and calls it with
@@ -19,16 +19,19 @@
   'use strict';
 
   const ObjectDefineProperty = Object.defineProperty;
+  // Defines the hidden writable property of the target.
   const hidden = (target, name, value) => {
     ObjectDefineProperty(target, name, { value, writable: true, configurable: true, enumerable: false });
   };
 
+  // Builds the error of the type with the code and the message.
   function codeError(Type, code, message) {
     const error = new Type(message);
     ObjectDefineProperty(error, 'code', { value: code, writable: true, configurable: true, enumerable: true });
     return error;
   }
 
+  // Builds the error of the failed resolution.
   function resolveError(info) {
     const Type = info.errorKind === 'TypeError' ? TypeError : Error;
     const error = codeError(Type, info.code, info.message);
@@ -39,6 +42,7 @@
     return error;
   }
 
+  // Returns the stack of the requiring modules.
   function requireStack(parent) {
     const stack = [];
     for (let module = parent; module; module = module.parent) {
@@ -50,6 +54,7 @@
   let mainModule;
 
   class Module {
+    // Creates the module with the identifier and the parent.
     constructor(id = '', parent) {
       this.id = id;
       this.path = native.dirname(id);
@@ -62,6 +67,7 @@
       if (parent && Array.isArray(parent.children)) parent.children.push(this);
     }
 
+    // Loads the module of the identifier.
     require(id) {
       if (typeof id !== 'string') {
         throw codeError(TypeError, 'ERR_INVALID_ARG_TYPE',
@@ -73,6 +79,7 @@
       return Module._load(id, this, false);
     }
 
+    // Loads the file of the module.
     load(filename) {
       this.filename = filename;
       this.paths = native.nodeModulePaths(native.dirname(filename));
@@ -80,6 +87,7 @@
       this.loaded = true;
     }
 
+    // Compiles the content and runs it as the module.
     _compile(content, filename) {
       return runCompiled(this, native.compile(filename, content), filename);
     }
@@ -94,6 +102,7 @@
   Module.wrapper = ['(function (exports, require, module, __filename, __dirname) { ', '\n});'];
   Module._nodeModulePaths = (from) => native.nodeModulePaths(from);
 
+  // Finds the extension handler of the file name.
   function findExtension(filename) {
     const base = native.basename(filename);
     let index = base.indexOf('.', 1);
@@ -105,16 +114,19 @@
     return '.js';
   }
 
+  // Runs the compiled wrapper of the module.
   function runCompiled(module, wrapper, filename) {
     const dirname = native.dirname(filename);
     const exports = module.exports;
     return wrapper.call(exports, exports, makeRequire(module), module, filename, dirname);
   }
 
+  // Removes the byte order mark from the text.
   function stripBom(text) {
     return text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text;
   }
 
+  // Loads the script file as the module.
   Module._extensions['.js'] = function loadScript(module, filename) {
     const format = native.fileFormat(filename);
     if (format === 'module') {
@@ -147,6 +159,7 @@
     runCompiled(module, wrapper, filename);
   };
 
+  // Loads the JSON file as the module.
   Module._extensions['.json'] = function loadJson(module, filename) {
     const content = native.readFile(filename);
     try {
@@ -157,6 +170,7 @@
     }
   };
 
+  // Loads the native addon as the module.
   Module._extensions['.node'] = function loadAddon(module, filename) {
     if (typeof process.dlopen !== 'function') {
       throw codeError(Error, 'ERR_DLOPEN_FAILED', `Cannot load the native addon ${filename}: addons are not supported by this build`);
@@ -169,6 +183,7 @@
     timersExports[name] = globalThis[name];
   }
 
+  // Returns the built-in module of the identifier.
   function loadBuiltin(id) {
     switch (id) {
       case 'module': return Module;
@@ -182,6 +197,7 @@
     throw codeError(Error, 'ERR_BUILTIN_UNAVAILABLE', `The built-in module '${id}' is not available in this build`);
   }
 
+  // Resolves the request to the file name.
   function resolveFilename(request, parent, isMain, options, forResolve) {
     const paths = options && Array.isArray(options.paths) ? options.paths : undefined;
     const info = native.cjsResolve(request, parent ? parent.filename : undefined, requireStack(parent), isMain, paths, forResolve);
@@ -189,11 +205,13 @@
     return info;
   }
 
+  // Resolves the request to the file name for the module system.
   Module._resolveFilename = function resolveFilenameOf(request, parent, isMain, options) {
     const info = resolveFilename(request, parent, Boolean(isMain), options, true);
     return info.kind === 'builtin' ? request : info.value;
   };
 
+  // Loads the module of the request.
   Module._load = function load(request, parent, isMain) {
     const info = resolveFilename(request, parent, Boolean(isMain), undefined, false);
     if (info.kind === 'builtin') return loadBuiltin(info.value);
@@ -226,10 +244,13 @@
     return module.exports;
   };
 
+  // Builds the require function of the module.
   function makeRequire(module) {
+    // Loads the module of the identifier for the module.
     const require = function require(id) {
       return module.require(id);
     };
+    // Resolves the request to the file name.
     require.resolve = function resolve(request, options) {
       if (typeof request !== 'string') {
         throw codeError(TypeError, 'ERR_INVALID_ARG_TYPE',
@@ -237,6 +258,7 @@
       }
       return Module._resolveFilename(request, module, false, options);
     };
+    // Returns the lookup paths of the request.
     require.resolve.paths = function paths(request) {
       return native.lookupPaths(request, module.filename);
     };
@@ -246,6 +268,7 @@
     return require;
   }
 
+  // Creates the require function for the file name.
   Module.createRequire = function createRequire(filename) {
     let path = filename;
     if (typeof path === 'object' && path !== null && typeof path.href === 'string') path = path.href;
@@ -259,6 +282,7 @@
     return makeRequire(module);
   };
 
+  // Creates the parent module of the preloaded modules.
   function preloadParent() {
     const directory = native.cwdDirectory();
     const parent = new Module('internal/preload');
@@ -267,6 +291,7 @@
     return parent;
   }
 
+  // Prepares the module for the evaluation of the script text.
   function prepareEval(name) {
     const module = new Module(name);
     module.filename = `${native.cwdDirectory()}${name}`;
@@ -280,17 +305,21 @@
   }
 
   return {
+    // Runs the main file.
     runMain(filename) {
       Module._load(filename, undefined, true);
     },
+    // Preloads the module of the request.
     preload(request) {
       Module._load(request, preloadParent(), false);
     },
     prepareEval,
+    // Loads the file as the CommonJS module.
     loadCommonJs(filename) {
       return Module._load(filename, undefined, false);
     },
     requireBuiltin: loadBuiltin,
+    // Returns the names of the exports of the value.
     exportNames(value) {
       return value === null || (typeof value !== 'object' && typeof value !== 'function')
         ? [] : Object.keys(value);

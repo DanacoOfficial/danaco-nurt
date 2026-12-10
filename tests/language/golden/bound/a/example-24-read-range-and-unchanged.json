@@ -1,0 +1,409 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "read",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/srv/app/main.go"
+                  }
+                ]
+              },
+              "span": [
+                1,
+                6,
+                1,
+                24
+              ]
+            },
+            {
+              "name": "lines",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "last",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "around",
+              "value": {
+                "t": "regex",
+                "v": "func main",
+                "flags": ""
+              },
+              "span": [
+                1,
+                25,
+                1,
+                44
+              ]
+            },
+            {
+              "name": "context",
+              "value": {
+                "t": "int",
+                "v": 3
+              },
+              "span": [
+                1,
+                45,
+                1,
+                55
+              ]
+            },
+            {
+              "name": "symbol",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "section",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "cell",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "targets",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "key",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "depth",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "view",
+              "value": {
+                "t": "enum",
+                "v": "full"
+              },
+              "default": true
+            },
+            {
+              "name": "pages",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "mode",
+              "value": {
+                "t": "enum",
+                "v": "text"
+              },
+              "default": true
+            },
+            {
+              "name": "encoding",
+              "value": {
+                "t": "text",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "decompress",
+              "value": {
+                "t": "enum",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "unchanged_since",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "since",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "known",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "line_numbers",
+              "value": {
+                "t": "bool",
+                "v": true
+              },
+              "span": [
+                1,
+                56,
+                1,
+                74
+              ]
+            },
+            {
+              "name": "max_line",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            74
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          74
+        ]
+      },
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "read",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "list",
+                "items": [
+                  {
+                    "t": "path",
+                    "v": "/srv/app/main.go"
+                  }
+                ]
+              },
+              "span": [
+                2,
+                6,
+                2,
+                24
+              ]
+            },
+            {
+              "name": "lines",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "last",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "around",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "context",
+              "value": {
+                "t": "int",
+                "v": 3
+              },
+              "default": true
+            },
+            {
+              "name": "symbol",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "section",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "cell",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "targets",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "key",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "depth",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "view",
+              "value": {
+                "t": "enum",
+                "v": "full"
+              },
+              "default": true
+            },
+            {
+              "name": "pages",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "mode",
+              "value": {
+                "t": "enum",
+                "v": "text"
+              },
+              "default": true
+            },
+            {
+              "name": "encoding",
+              "value": {
+                "t": "text",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "decompress",
+              "value": {
+                "t": "enum",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "unchanged_since",
+              "value": {
+                "t": "text",
+                "v": "1a2b3c4d"
+              },
+              "span": [
+                2,
+                25,
+                2,
+                52
+              ]
+            },
+            {
+              "name": "since",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "known",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "line_numbers",
+              "value": {
+                "t": "bool",
+                "v": false
+              },
+              "default": true
+            },
+            {
+              "name": "max_line",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            2,
+            1,
+            2,
+            52
+          ]
+        },
+        "stages": [],
+        "span": [
+          2,
+          1,
+          2,
+          52
+        ]
+      }
+    ]
+  }
+}

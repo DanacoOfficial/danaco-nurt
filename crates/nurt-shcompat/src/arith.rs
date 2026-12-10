@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of shell arithmetic expressions.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of shell arithmetic expressions.
@@ -60,6 +60,7 @@ pub(crate) fn evaluate(env: &mut dyn ArithEnv, text: &str) -> Result<i64, String
     evaluate_at_depth(env, text, 0)
 }
 
+/// Evaluates the expression with the limit of the nesting depth.
 fn evaluate_at_depth(env: &mut dyn ArithEnv, text: &str, depth: usize) -> Result<i64, String> {
     if depth > MAX_DEPTH {
         let shown = text.trim();
@@ -118,6 +119,7 @@ struct Failure {
 }
 
 impl Failure {
+    /// Renders the rest of the expression from the failing token.
     fn render(&self, chars: &[char]) -> String {
         let rest: String = chars
             .get(self.token..)
@@ -152,24 +154,29 @@ const ASSIGNMENT_OPERATORS: [&str; 11] = [
 ];
 
 impl Evaluator<'_> {
+    /// Returns whether the parser reached the end of the expression.
     fn at_end(&self) -> bool {
         self.pos >= self.chars.len()
     }
 
+    /// Returns the current character without consuming it.
     fn peek(&self) -> Option<char> {
         self.chars.get(self.pos).copied()
     }
 
+    /// Returns the character at the offset without consuming it.
     fn peek_at(&self, offset: usize) -> Option<char> {
         self.chars.get(self.pos + offset).copied()
     }
 
+    /// Skips the blank characters.
     fn skip_blanks(&mut self) {
         while self.peek().is_some_and(char::is_whitespace) {
             self.pos += 1;
         }
     }
 
+    /// Builds the failure with the message at the current position.
     fn fail(&self, message: &str) -> Failure {
         Failure {
             message: message.to_owned(),
@@ -177,6 +184,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Builds the failure for the missing operand.
     fn operand_expected(&self) -> Failure {
         Failure {
             message: "arithmetic syntax error: operand expected".to_owned(),
@@ -184,6 +192,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Returns whether the remaining input starts with the text.
     fn starts_with(&self, text: &str) -> bool {
         text.chars()
             .enumerate()
@@ -207,6 +216,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Consumes the first matching operator of the candidates.
     fn match_op(&mut self, candidates: &[&'static str]) -> Option<&'static str> {
         self.skip_blanks();
         for &candidate in candidates {
@@ -219,6 +229,7 @@ impl Evaluator<'_> {
         None
     }
 
+    /// Parses the comma operator.
     fn comma(&mut self) -> Result<i64, Failure> {
         let mut value = self.assignment()?;
         while self.match_op(&[","]).is_some() {
@@ -273,6 +284,7 @@ impl Evaluator<'_> {
         Some((name, subscript, i))
     }
 
+    /// Parses the assignment operators.
     fn assignment(&mut self) -> Result<i64, Failure> {
         self.skip_blanks();
         let saved = self.pos;
@@ -293,6 +305,7 @@ impl Evaluator<'_> {
         self.conditional()
     }
 
+    /// Applies the assignment operator to the variable.
     fn apply_assignment(
         &mut self,
         name: &str,
@@ -320,6 +333,7 @@ impl Evaluator<'_> {
         Ok(value)
     }
 
+    /// Parses the conditional operator.
     fn conditional(&mut self) -> Result<i64, Failure> {
         let condition = self.logical_or()?;
         self.skip_blanks();
@@ -357,6 +371,7 @@ impl Evaluator<'_> {
         Ok(if take_first { first } else { second })
     }
 
+    /// Parses the logical or operator.
     fn logical_or(&mut self) -> Result<i64, Failure> {
         let mut left = self.logical_and()?;
         while self.match_op(&["||"]).is_some() {
@@ -372,6 +387,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the logical and operator.
     fn logical_and(&mut self) -> Result<i64, Failure> {
         let mut left = self.bit_or()?;
         while self.match_op(&["&&"]).is_some() {
@@ -387,6 +403,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the bitwise or operator.
     fn bit_or(&mut self) -> Result<i64, Failure> {
         let mut left = self.bit_xor()?;
         while self.match_op(&["|"]).is_some() {
@@ -395,6 +412,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the bitwise exclusive or operator.
     fn bit_xor(&mut self) -> Result<i64, Failure> {
         let mut left = self.bit_and()?;
         while self.match_op(&["^"]).is_some() {
@@ -403,6 +421,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the bitwise and operator.
     fn bit_and(&mut self) -> Result<i64, Failure> {
         let mut left = self.equality()?;
         while self.match_op(&["&"]).is_some() {
@@ -411,6 +430,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the equality operators.
     fn equality(&mut self) -> Result<i64, Failure> {
         let mut left = self.relational()?;
         while let Some(op) = self.match_op(&["==", "!="]) {
@@ -424,6 +444,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the relational operators.
     fn relational(&mut self) -> Result<i64, Failure> {
         let mut left = self.shift()?;
         while let Some(op) = self.match_op(&["<=", ">=", "<", ">"]) {
@@ -438,6 +459,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the shift operators.
     fn shift(&mut self) -> Result<i64, Failure> {
         let mut left = self.additive()?;
         while let Some(op) = self.match_op(&["<<", ">>"]) {
@@ -447,6 +469,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the additive operators.
     fn additive(&mut self) -> Result<i64, Failure> {
         let mut left = self.multiplicative()?;
         while let Some(op) = self.match_op(&["+", "-"]) {
@@ -456,6 +479,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the multiplicative operators.
     fn multiplicative(&mut self) -> Result<i64, Failure> {
         let mut left = self.power()?;
         while let Some(op) = self.match_op(&["*", "/", "%"]) {
@@ -465,6 +489,7 @@ impl Evaluator<'_> {
         Ok(left)
     }
 
+    /// Parses the power operator.
     fn power(&mut self) -> Result<i64, Failure> {
         let base = self.bang_tilde()?;
         if self.match_op(&["**"]).is_some() {
@@ -474,6 +499,7 @@ impl Evaluator<'_> {
         Ok(base)
     }
 
+    /// Parses the logical negation and the bitwise complement.
     fn bang_tilde(&mut self) -> Result<i64, Failure> {
         self.skip_blanks();
         match self.peek() {
@@ -489,6 +515,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Parses the unary operators and the increments.
     fn unary(&mut self) -> Result<i64, Failure> {
         self.skip_blanks();
         if self.starts_with("++") || self.starts_with("--") {
@@ -538,6 +565,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Stores the value in the variable.
     fn store(&mut self, name: &str, subscript: Option<&str>, value: i64) -> Result<(), Failure> {
         if self.skip > 0 {
             return Ok(());
@@ -550,6 +578,7 @@ impl Evaluator<'_> {
             })
     }
 
+    /// Reads the numeric value of the variable.
     fn read_variable(&mut self, name: &str, subscript: Option<&str>) -> Result<i64, Failure> {
         let text = self
             .env
@@ -575,6 +604,7 @@ impl Evaluator<'_> {
         })
     }
 
+    /// Parses the primary expression: a number, a variable or a group.
     fn primary(&mut self) -> Result<i64, Failure> {
         self.skip_blanks();
         self.operand_start = self.pos;
@@ -647,6 +677,7 @@ impl Evaluator<'_> {
         }
     }
 
+    /// Applies the binary operator to the operands.
     fn binary(&self, op: &str, left: i64, right: i64) -> Result<i64, Failure> {
         Ok(match op {
             "+" => left.wrapping_add(right),
@@ -733,6 +764,7 @@ fn parse_constant(text: &str) -> Result<i64, String> {
     Ok(value)
 }
 
+/// Returns the value of the digit in the radix.
 fn digit_value(c: char, radix: u32) -> Option<u32> {
     let value = match c {
         '0'..='9' => c as u32 - '0' as u32,
@@ -762,6 +794,7 @@ mod tests {
     }
 
     impl ArithEnv for Env {
+        /// Reads the variable for the tests.
         fn get_var(&mut self, name: &str, subscript: Option<&str>) -> Result<String, String> {
             let key = match subscript {
                 Some(sub) => format!("{name}[{sub}]"),
@@ -770,6 +803,7 @@ mod tests {
             Ok(self.vars.get(&key).cloned().unwrap_or_default())
         }
 
+        /// Writes the variable for the tests.
         fn set_var(
             &mut self,
             name: &str,
@@ -785,10 +819,12 @@ mod tests {
         }
     }
 
+    /// Evaluates the expression with the empty environment for the tests.
     fn eval(text: &str) -> Result<i64, String> {
         evaluate(&mut Env::default(), text)
     }
 
+    /// Covers the case: evaluates operators with bash precedence.
     #[test]
     fn evaluates_operators_with_bash_precedence() {
         assert_eq!(eval("1 + 2 * 3"), Ok(7));
@@ -803,6 +839,7 @@ mod tests {
         assert_eq!(eval("0 ? 2 : 3, 9"), Ok(9));
     }
 
+    /// Covers the case: reads all constant forms.
     #[test]
     fn reads_all_constant_forms() {
         assert_eq!(eval("0x1f + 010 + 2#101 + 36#z"), Ok(31 + 8 + 5 + 35));
@@ -814,6 +851,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: assigns and updates variables.
     #[test]
     fn assigns_and_updates_variables() {
         let mut env = Env::default();
@@ -824,6 +862,7 @@ mod tests {
         assert_eq!(evaluate(&mut env, "a == 9"), Ok(1));
     }
 
+    /// Covers the case: evaluates variables that hold expressions.
     #[test]
     fn evaluates_variables_that_hold_expressions() {
         let mut env = Env::default();
@@ -833,6 +872,7 @@ mod tests {
         assert_eq!(evaluate(&mut env, "unset_variable"), Ok(0));
     }
 
+    /// Covers the case: short circuit skips side effects and errors.
     #[test]
     fn short_circuit_skips_side_effects_and_errors() {
         let mut env = Env::default();
@@ -842,6 +882,7 @@ mod tests {
         assert_eq!(evaluate(&mut env, "1 ? 2 : 1 / 0"), Ok(2));
     }
 
+    /// Covers the case: reports errors in the wording of bash.
     #[test]
     fn reports_errors_in_the_wording_of_bash() {
         assert_eq!(
@@ -861,6 +902,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: wraps on overflow.
     #[test]
     fn wraps_on_overflow() {
         assert_eq!(eval("9223372036854775807 + 1"), Ok(i64::MIN));

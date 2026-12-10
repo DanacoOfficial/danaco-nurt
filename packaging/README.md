@@ -6,7 +6,7 @@
 <!-- Responsibility:   Overview of the package definitions and installers of Danaco Nurt and how to build and install each of them. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Packaging
@@ -126,7 +126,7 @@ The release directory then holds, for each Windows target:
 | `nurt-lib-<version>-<target>.zip` | library archive | yes |
 | `nurt-<version>-<target>-setup.exe` | setup wizard | yes |
 
-`checksums.txt` is written after every file exists, so the sums of the archives and of the setup files describe the files as they are published, and `checksums.txt.asc` signs all of them. With `--codesign` the script signs `nurt.exe` with Authenticode before the archive is packed and the setup file after it is built; the archive is never modified after its sum is computed. The manifests of winget, Scoop and Chocolatey keep the program archive (`.zip`) as their installer; `install.ps1` takes the same archive. The description of the steps, the switches, the journal and the signing is in `windows-installer/README.md`.
+`checksums.txt` is written after every file exists, so the sums of the archives and of the setup files describe the files as they are published, and `checksums.txt.asc` signs all of them. With `--codesign` the script signs `nurt.exe` with Authenticode before the archive is packed and the setup file after it is built; the archive is never modified after its sum is computed. The manifests of winget, Scoop and Chocolatey keep the program archive (`.zip`) as their installer; `install.ps1` takes the same archive. The description of the steps, the switches, the installation log and the signing is in `windows-installer/README.md`.
 
 ## Dependency check
 

@@ -6,7 +6,7 @@
 // Responsibility:   XML property lists on the lossless XML tree.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! XML property lists on the lossless XML tree.
@@ -107,6 +107,7 @@ pub(crate) fn build(text: &str, base: usize) -> Result<(DocTree, XmlSyntax), Err
     Ok((walk.builder.finish(), syntax))
 }
 
+/// Returns the range of the element.
 fn element_range(xml: &XmlTree, node: XmlNode) -> Result<Range<usize>, Error> {
     xml.element(node)
         .map(|element| element.span.clone())
@@ -118,6 +119,7 @@ fn element_range(xml: &XmlTree, node: XmlNode) -> Result<Range<usize>, Error> {
         })
 }
 
+/// Builds the parse error at the offset.
 fn parse_error(text: &str, offset: usize, message: &str) -> Error {
     doc_parse(&DocFormatId::PLIST, text.as_bytes(), Some(offset), message)
 }
@@ -130,6 +132,7 @@ struct Walk<'a> {
 }
 
 impl Walk<'_> {
+    /// Adds the element to the tree.
     fn add(
         &mut self,
         parent: Option<NodeId>,
@@ -186,6 +189,7 @@ impl Walk<'_> {
         }
     }
 
+    /// Adds the entries of the children to the tree.
     fn entries(&mut self, node: NodeId, children: &[XmlNode], depth: usize) -> Result<(), Error> {
         for pair in children.chunks(2) {
             let Some(&key) = pair.first() else {
@@ -224,6 +228,7 @@ impl Walk<'_> {
         Ok(text)
     }
 
+    /// Parses a scalar element.
     fn scalar(&self, name: &str, element: XmlNode, start: usize) -> Result<Value, Error> {
         let content = self.text_of(element)?;
         let trimmed = content.trim();
@@ -346,6 +351,7 @@ impl XmlSyntax {
         })
     }
 
+    /// Plans the addition of a member.
     fn add_member(
         &self,
         text: &str,
@@ -393,6 +399,7 @@ impl XmlSyntax {
 }
 
 impl TextSyntax for XmlSyntax {
+    /// Plans the replacement of the node.
     fn replace(
         &self,
         text: &str,
@@ -429,6 +436,7 @@ impl TextSyntax for XmlSyntax {
         Ok(Some(edit(span.start..span.end, &rendered)))
     }
 
+    /// Plans the insertion of a member.
     fn insert(
         &self,
         text: &str,
@@ -440,6 +448,7 @@ impl TextSyntax for XmlSyntax {
         self.add_member(text, tree, map, Some(name), value)
     }
 
+    /// Plans the appending of a member.
     fn append(
         &self,
         text: &str,
@@ -450,6 +459,7 @@ impl TextSyntax for XmlSyntax {
         self.add_member(text, tree, list, None, value)
     }
 
+    /// Returns the range that removing the node deletes.
     fn removal(&self, text: &str, tree: &DocTree, node: NodeId) -> Range<usize> {
         let span = tree[node].span;
         let next = next_sibling(tree, node).map(|next| tree[next].span.start);
@@ -457,6 +467,7 @@ impl TextSyntax for XmlSyntax {
     }
 }
 
+/// Creates the edit of the range with the text.
 fn edit(range: Range<usize>, text: &str) -> PlistEdit {
     PlistEdit {
         range,
@@ -501,6 +512,7 @@ fn scalar_content(value: &plist::Value) -> Option<String> {
     })
 }
 
+/// Returns the text of the real number.
 fn real_text(number: f64) -> String {
     if number.is_nan() {
         "nan".to_owned()
@@ -543,10 +555,12 @@ mod tests {
 
     const HEAD: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n";
 
+    /// Wraps the body into a property list document for the tests.
     fn document(body: &str) -> String {
         format!("{HEAD}<plist version=\"1.0\">\n{body}\n</plist>\n")
     }
 
+    /// Sets the value at the key and returns the new text for the tests.
     fn set(text: &str, key: &str, value: &Value, create: bool) -> String {
         let (tree, syntax) = build(text, 0).unwrap();
         let key = KeyPath::parse(key).unwrap();
@@ -554,6 +568,7 @@ mod tests {
         apply(text, &text_set(&syntax, text, &tree, &key, &ops).unwrap())
     }
 
+    /// Removes the key and returns the new text for the tests.
     fn remove(text: &str, key: &str) -> String {
         let (tree, syntax) = build(text, 0).unwrap();
         let key = KeyPath::parse(key).unwrap();
@@ -564,6 +579,7 @@ mod tests {
         )
     }
 
+    /// Applies the edits and returns the new text for the tests.
     fn apply(text: &str, edits: &[PlistEdit]) -> String {
         let mut out = text.as_bytes().to_vec();
         for edit in edits.iter().rev() {
@@ -572,12 +588,14 @@ mod tests {
         String::from_utf8(out).unwrap()
     }
 
+    /// Creates the sample document for the tests.
     fn sample() -> String {
         document(
             "<dict>\n\t<key>Name</key>\n\t<string>App &amp; Co</string>\n\t<key>Version</key>\n\t<integer>3</integer>\n\t<key>Scale</key>\n\t<real>1.5</real>\n\t<key>Tags</key>\n\t<array>\n\t\t<string>a</string>\n\t</array>\n\t<key>Empty</key>\n\t<dict/>\n</dict>",
         )
     }
 
+    /// Covers the case: reads values in property list terms.
     #[test]
     fn reads_values_in_property_list_terms() {
         let text = sample();
@@ -592,6 +610,7 @@ mod tests {
         assert_eq!(fields["Empty"], Value::Map(Fields::new()));
     }
 
+    /// Covers the case: scalars keep their tags and types change the element.
     #[test]
     fn scalars_keep_their_tags_and_types_change_the_element() {
         let text = sample();
@@ -618,6 +637,7 @@ mod tests {
         assert_eq!(set(&text, "Version", &Value::Int(3), false), text);
     }
 
+    /// Covers the case: new entries take sibling indentation.
     #[test]
     fn new_entries_take_sibling_indentation() {
         let text = sample();
@@ -635,6 +655,7 @@ mod tests {
         assert!(nested.contains("<dict>\n\t\t<key>k</key>\n\t\t<array>\n\t\t\t<integer>1</integer>\n\t\t</array>\n\t</dict>"), "{nested}");
     }
 
+    /// Covers the case: removing entries takes their lines.
     #[test]
     fn removing_entries_takes_their_lines() {
         let text = sample();
@@ -651,6 +672,7 @@ mod tests {
         assert!(removed.contains("<array>\n\t</array>"), "{removed}");
     }
 
+    /// Covers the case: rejects documents that are not property lists.
     #[test]
     fn rejects_documents_that_are_not_property_lists() {
         for body in [
@@ -678,6 +700,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: integers dates and data are decoded.
     #[test]
     fn integers_dates_and_data_are_decoded() {
         assert_eq!(parse_integer("0x1F"), Some(Value::Int(31)));
@@ -699,6 +722,7 @@ mod tests {
         assert_eq!(escape("a&b<c>"), "a&amp;b&lt;c&gt;");
     }
 
+    /// Covers the case: carriage returns are written as character references.
     #[test]
     fn carriage_returns_are_written_as_character_references() {
         assert_eq!(escape("a\r\nb"), "a&#13;\nb");

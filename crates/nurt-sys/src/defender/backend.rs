@@ -6,7 +6,7 @@
 // Responsibility:   The WMI provider of Microsoft Defender on the host of the program.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The provider `root\Microsoft\Windows\Defender` of the host, read and
@@ -33,11 +33,13 @@ impl<'a> WindowsDefender<'a> {
 }
 
 impl Provider for WindowsDefender<'_> {
+    /// Reads the properties of the class.
     fn read(&mut self, class: &str, properties: &[&str]) -> Result<Vec<CimObject>> {
         let properties: Vec<String> = properties.iter().map(|name| (*name).to_owned()).collect();
         read_instances(NAMESPACE, class, None, &properties, None, self.ctx)
     }
 
+    /// Calls the static method of the class.
     fn call_static(
         &mut self,
         class: &str,

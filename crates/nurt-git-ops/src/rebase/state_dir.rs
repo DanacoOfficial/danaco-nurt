@@ -6,7 +6,7 @@
 // Responsibility:   The state directory `rebase-merge/` of a rebase in progress.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The state directory `rebase-merge/` of a rebase in progress.
@@ -94,7 +94,7 @@ pub(super) struct RebaseState {
     pub(super) stopped: Option<ObjectId>,
     /// Content of `rewritten-list`.
     pub(super) rewritten: BString,
-    /// Every file of the directory with its content, for the journal.
+    /// Every file of the directory with its content, for the log.
     pub(super) files: BTreeMap<String, Vec<u8>>,
 }
 
@@ -311,6 +311,7 @@ pub(super) fn read(
     }))
 }
 
+/// Builds the error for the missing state file.
 fn missing(name: &str) -> nurt_contracts::error::Error {
     error::corrupt(
         &format!("invalid state directory {DIR}"),
@@ -318,6 +319,7 @@ fn missing(name: &str) -> nurt_contracts::error::Error {
     )
 }
 
+/// Parses the object identifier of the state file.
 fn parse_object(text: &str) -> Result<ObjectId> {
     ObjectId::from_hex(text.as_bytes())
         .map_err(|cause| error::corrupt(&format!("invalid object name `{text}` in {DIR}"), cause))

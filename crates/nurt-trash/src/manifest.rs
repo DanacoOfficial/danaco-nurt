@@ -6,7 +6,7 @@
 // Responsibility:   Entry manifest format.
 // Dependencies:     base64, nurt_contracts, nurt_fs, proptest, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entry manifest format.
@@ -55,8 +55,8 @@ use nurt_contracts::fs::{
     AbsPath, ContentHash, Durability, ExtendedMeta, FileId, FileKind, Follow, Fs, FsErrorKind,
     FsResult, FsWrite, RenameMode, TxScope, VolumeId,
 };
-use nurt_contracts::journal::{
-    AfterState, BeforeState, EntryState, ExemptWrite, JournalNotable, OpId, OpKind, PreserveMode,
+use nurt_contracts::log::{
+    AfterState, BeforeState, EntryState, ExemptWrite, LogNotable, OpId, OpKind, PreserveMode,
     SessionId, TargetAction, TargetIndex, TargetPath, UndoScope, UndoneCause,
 };
 use nurt_contracts::report::{Correction, Irreversible, IrreversibleEntry};
@@ -157,8 +157,8 @@ pub struct Manifest {
     pub irreversible: Vec<IrreversibleEntry>,
     /// Operation-level notable effects.
     #[serde(default)]
-    pub notable: Vec<JournalNotable>,
-    /// Writes exempt from the journal by design.
+    pub notable: Vec<LogNotable>,
+    /// Writes exempt from the log by design.
     #[serde(default)]
     pub exempt: Vec<ExemptWrite>,
     /// Limits in force at commit, for information only; retention evaluates
@@ -214,7 +214,7 @@ pub struct TargetRecord {
     pub irreversible: Option<Irreversible>,
     /// Unusual effects.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub notable: Vec<JournalNotable>,
+    pub notable: Vec<LogNotable>,
 }
 
 /// Role of a target record.
@@ -231,6 +231,7 @@ pub enum TargetRole {
 }
 
 impl TargetRole {
+    /// Returns whether the value is the whole variant.
     fn is_whole(&self) -> bool {
         *self == Self::Whole
     }
@@ -302,6 +303,7 @@ mod inline_hex {
         clippy::ref_option,
         reason = "serde passes the field by reference to `serialize_with`"
     )]
+    /// Serializes the optional bytes.
     pub(super) fn serialize<S: Serializer>(
         bytes: &Option<Vec<u8>>,
         serializer: S,
@@ -359,7 +361,7 @@ impl BeforeRecord {
         })
     }
 
-    /// State before in the form of the journal interface.
+    /// State before in the form of the log interface.
     #[must_use]
     pub fn to_state(&self) -> BeforeState {
         BeforeState {
@@ -390,6 +392,7 @@ mod file_id_text {
         clippy::ref_option,
         reason = "serde passes the field by reference to `serialize_with`"
     )]
+    /// Serializes the optional file identifier.
     pub(super) fn serialize<S: Serializer>(
         id: &Option<FileId>,
         serializer: S,
@@ -447,7 +450,7 @@ pub struct AfterRecord {
 }
 
 impl AfterRecord {
-    /// State after in the form of the journal interface.
+    /// State after in the form of the log interface.
     #[must_use]
     pub fn to_state(&self) -> AfterState {
         AfterState {
@@ -466,7 +469,7 @@ impl AfterRecord {
 pub struct PartRef {
     /// Volume of the part.
     pub vol: VolumeId,
-    /// Journal directory of the volume.
+    /// Trash directory of the volume.
     pub dir: AbsPath,
 }
 
@@ -509,6 +512,7 @@ pub struct Integrity {
 }
 
 impl Default for Integrity {
+    /// Returns the default integrity record.
     fn default() -> Self {
         Self {
             algo: DIGEST_ALGO.to_owned(),
@@ -674,7 +678,7 @@ fn unpack_value(packed: &Value, member: &str) -> Result<Value, FormatError> {
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::{EntryState, UndoneCause};
+/// use nurt_contracts::log::{EntryState, UndoneCause};
 /// use nurt_trash::manifest::StateRecord;
 ///
 /// let record = StateRecord::undone(UndoneCause::RolledBack);
@@ -792,6 +796,7 @@ impl StateRecord {
     }
 }
 
+/// Returns the serialized name of the value in the snake case.
 fn snake_name<T: Serialize>(value: &T) -> String {
     match serde_json::to_value(value) {
         Ok(serde_json::Value::String(name)) => name,
@@ -813,7 +818,7 @@ fn from_snake_name<T: for<'de> Deserialize<'de>>(word: Option<&str>) -> Option<T
 /// # Examples
 ///
 /// ```
-/// use nurt_contracts::journal::TargetIndex;
+/// use nurt_contracts::log::TargetIndex;
 /// use nurt_trash::manifest::{ItemState, Items};
 ///
 /// let items = Items {
@@ -1009,7 +1014,7 @@ pub fn read_manifest(fs: &dyn Fs, path: &AbsPath) -> Result<Manifest, ReadError>
 /// Reads a file of an entry. A file the process may not read is reported as
 /// [`FormatError::Unreadable`]: the entry is damaged for this account, and the
 /// callers that skip or mark a malformed entry treat it the same way instead
-/// of failing the whole journal.
+/// of failing the whole log.
 fn read_entry_file(fs: &dyn Fs, path: &AbsPath) -> Result<Vec<u8>, ReadError> {
     match read_bytes(fs, path) {
         Ok(bytes) => Ok(bytes),
@@ -1112,6 +1117,7 @@ pub(crate) mod tests {
     use super::*;
     use crate::store::test_support::Fixture;
 
+    /// Builds the absolute path for the test from the text.
     fn abs(path: &str) -> AbsPath {
         AbsPath::for_test(path)
     }
@@ -1203,6 +1209,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: manifest round trips through its serialized form.
     #[test]
     fn manifest_round_trips_through_its_serialized_form() {
         let mut manifest = sample();
@@ -1218,6 +1225,7 @@ pub(crate) mod tests {
         assert!(decoded.target(TargetIndex(0), TargetRole::Source).is_none());
     }
 
+    /// Covers the case: manifest digest matches the recorded vector.
     #[test]
     fn manifest_digest_matches_the_recorded_vector() {
         let mut manifest = sample();
@@ -1231,6 +1239,7 @@ pub(crate) mod tests {
         assert_eq!(digest.to_string(), expected);
     }
 
+    /// Covers the case: digest is independent of the recorded digest and covers the chain.
     #[test]
     fn digest_is_independent_of_the_recorded_digest_and_covers_the_chain() {
         let mut manifest = sample();
@@ -1240,6 +1249,7 @@ pub(crate) mod tests {
         assert_ne!(manifest.seal().unwrap(), first);
     }
 
+    /// Covers the case: sealed manifest passes integrity verification.
     #[test]
     fn sealed_manifest_passes_integrity_verification() {
         let mut manifest = sample();
@@ -1259,6 +1269,7 @@ pub(crate) mod tests {
         assert_eq!(manifest.integrity.manifest_sha256, Some(digest));
     }
 
+    /// Covers the case: rejects other format versions.
     #[test]
     fn rejects_other_format_versions() {
         let mut value = serde_json::to_value(sample()).unwrap();
@@ -1271,6 +1282,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: before and after records convert to interface states.
     #[test]
     fn before_and_after_records_convert_to_interface_states() {
         let target = &sample().targets[0];
@@ -1281,6 +1293,7 @@ pub(crate) mod tests {
         assert_eq!(after.size, Some(1131));
     }
 
+    /// Covers the case: state records round trip and reject garbage.
     #[test]
     fn state_records_round_trip_and_reject_garbage() {
         for record in [
@@ -1309,6 +1322,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: items detect damage by checksum.
     #[test]
     fn items_detect_damage_by_checksum() {
         let items = Items {
@@ -1331,6 +1345,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: index rows name the digest of the first part.
     #[test]
     fn index_rows_name_the_digest_of_the_first_part() {
         let row = IndexRow {
@@ -1361,6 +1376,7 @@ pub(crate) mod tests {
         assert_eq!(empty.digest(), None);
     }
 
+    /// Covers the case: append after a torn row drops the fragment.
     #[test]
     fn append_after_a_torn_row_drops_the_fragment() {
         let fixture = crate::store::test_support::Fixture::new();
@@ -1385,10 +1401,11 @@ pub(crate) mod tests {
         );
     }
 
+    /// Checks that errors have short messages and map to language codes.
     #[test]
     fn errors_have_short_messages_and_map_to_language_codes() {
         let corrupt: Error = ReadError::Format(FormatError::Checksum).into();
-        assert_eq!(corrupt.code(), ErrorCode::JournalCorrupt);
+        assert_eq!(corrupt.code(), ErrorCode::TrashCorrupt);
         let missing: Error =
             ReadError::Fs(FsError::new(FsErrorKind::NotFound, "open", None)).into();
         assert_eq!(missing.code(), ErrorCode::NotFound);
@@ -1417,6 +1434,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Builds the index row of the operation and the command.
     fn row_of(op: u64, command: &str) -> IndexRow {
         IndexRow {
             op: OpId(op),
@@ -1429,6 +1447,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: index rows with multibyte text and crlf line ends are read.
     #[test]
     fn index_rows_with_multibyte_text_and_crlf_line_ends_are_read() {
         let first = row_of(1, "zapisz-żółć");
@@ -1440,6 +1459,7 @@ pub(crate) mod tests {
         assert_eq!(parse_rows(&bytes).unwrap(), vec![first, second]);
     }
 
+    /// Covers the case: blank lines and a missing final line end are tolerated in the index.
     #[test]
     fn blank_lines_and_a_missing_final_line_end_are_tolerated_in_the_index() {
         let row = row_of(3, "write");
@@ -1454,6 +1474,7 @@ pub(crate) mod tests {
         assert!(parse_rows(b"\n").unwrap().is_empty());
     }
 
+    /// Covers the case: malformed complete index lines are decoding errors.
     #[test]
     fn malformed_complete_index_lines_are_decoding_errors() {
         for bytes in [&b"not json\n"[..], b"\xff\xfe\n", b"[]\n", b"{}\n"] {
@@ -1467,6 +1488,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: last index row names the last complete row.
     #[test]
     fn last_index_row_names_the_last_complete_row() {
         let fixture = Fixture::new();
@@ -1495,6 +1517,7 @@ pub(crate) mod tests {
         assert!(read_index(&fixture.fs, &empty).unwrap().is_empty());
     }
 
+    /// Covers the case: index readers report a malformed complete line.
     #[test]
     fn index_readers_report_a_malformed_complete_line() {
         let fixture = Fixture::new();
@@ -1510,6 +1533,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: state and item files round trip through atomic writes.
     #[test]
     fn state_and_item_files_round_trip_through_atomic_writes() {
         let fixture = Fixture::new();
@@ -1551,6 +1575,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: item files tolerate a missing final line end but not a carriage return.
     #[test]
     fn item_files_tolerate_a_missing_final_line_end_but_not_a_carriage_return() {
         let items = Items {
@@ -1569,6 +1594,7 @@ pub(crate) mod tests {
         assert_eq!(Items::decode(b""), Err(FormatError::Checksum));
     }
 
+    /// Covers the case: state files reject carriage returns blank words and multibyte names.
     #[test]
     fn state_files_reject_carriage_returns_blank_words_and_multibyte_names() {
         for garbage in [
@@ -1587,6 +1613,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: state files mark an entry undone after its commit.
     #[test]
     fn state_files_mark_an_entry_undone_after_its_commit() {
         let after = StateRecord::undone_after_commit(UndoneCause::ValidateFailed);
@@ -1606,6 +1633,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: manifests with other versions or wrong member types are rejected.
     #[test]
     fn manifests_with_other_versions_or_wrong_member_types_are_rejected() {
         assert_eq!(
@@ -1633,6 +1661,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: file identities keep every digit as decimal text.
     #[test]
     fn file_identities_keep_every_digit_as_decimal_text() {
         let mut before = sample().targets[0].before.clone();
@@ -1666,6 +1695,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: byte hashes match the published sha256 vectors.
     #[test]
     fn byte_hashes_match_the_published_sha256_vectors() {
         assert_eq!(
@@ -1678,6 +1708,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: tree listing covers files and directories with hashes.
     #[test]
     fn tree_listing_covers_files_and_directories_with_hashes() {
         use nurt_fs::mem::{MemFs, VolumeSpec};
@@ -1753,6 +1784,7 @@ pub(crate) mod tests {
         manifest
     }
 
+    /// Covers the case: packed manifest round trips and is much smaller.
     #[test]
     fn packed_manifest_round_trips_and_is_much_smaller() {
         let mut packed = packed_sample(2000);
@@ -1772,6 +1804,7 @@ pub(crate) mod tests {
         );
     }
 
+    /// Covers the case: the items of an undo entry are packed with the targets.
     #[test]
     fn the_items_of_an_undo_entry_are_packed_with_the_targets() {
         let mut manifest = packed_sample(1000);
@@ -1801,6 +1834,7 @@ pub(crate) mod tests {
         assert_eq!(Manifest::decode(&bytes).unwrap(), without);
     }
 
+    /// Covers the case: packed and plain forms have one digest and pass verification.
     #[test]
     fn packed_and_plain_forms_have_one_digest_and_pass_verification() {
         let mut packed = packed_sample(300);
@@ -1819,6 +1853,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: damaged packed targets are a decoding error.
     #[test]
     fn damaged_packed_targets_are_a_decoding_error() {
         let mut value = serde_json::to_value(packed_sample(3)).unwrap();
@@ -1844,6 +1879,7 @@ pub(crate) mod tests {
         ));
     }
 
+    /// Covers the case: inline content is hex and rebuilds plain metadata.
     #[test]
     fn inline_content_is_hex_and_rebuilds_plain_metadata() {
         let mut record = sample().targets.remove(0).before;
@@ -1863,6 +1899,7 @@ pub(crate) mod tests {
         assert!(!serde_json::to_string(&record).unwrap().contains("inline"));
     }
 
+    /// Covers the case: tree listing reads names that are not valid unicode by their bytes.
     #[cfg(unix)]
     #[test]
     fn tree_listing_reads_names_that_are_not_valid_unicode_by_their_bytes() {
@@ -1903,6 +1940,7 @@ pub(crate) mod tests {
     }
 
     proptest! {
+        /// Covers the case: decoding arbitrary bytes never panics.
         #[test]
         fn decoding_arbitrary_bytes_never_panics(bytes in proptest::collection::vec(any::<u8>(), 0..512)) {
             Manifest::decode(&bytes).ok();
@@ -1911,6 +1949,7 @@ pub(crate) mod tests {
             parse_rows(&bytes).ok();
         }
 
+        /// Covers the case: decoding mutated manifests never panics.
         #[test]
         fn decoding_mutated_manifests_never_panics(position in 0usize..2048, byte in any::<u8>()) {
             let mut bytes = sample().encode().unwrap();
@@ -1920,6 +1959,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Covers the case: an entry file of another user reads as a damaged entry.
     #[test]
     fn an_entry_file_of_another_user_reads_as_a_damaged_entry() {
         use nurt_contracts::fs::FsErrorKind;

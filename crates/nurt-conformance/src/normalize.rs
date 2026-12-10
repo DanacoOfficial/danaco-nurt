@@ -6,13 +6,13 @@
 // Responsibility:   Normalization of values that differ between runs of the same program.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Normalization of values that differ between runs of the same program.
 //!
 //! Members marked `"x-nurt-volatile": true` in a published schema, such as
-//! the journal entry number `op` of a report, and paths below the working
+//! the log entry number `op` of a report, and paths below the working
 //! directory of a case are rewritten before an expected value is compared
 //! with an actual one.
 
@@ -67,6 +67,7 @@ impl VolatilePaths {
     /// let paths = VolatilePaths::from_schema(&schema, "/report");
     /// assert_eq!(paths.patterns(), vec!["/report/op".to_owned()]);
     /// ```
+    /// The example shows the use of `from_schema`.
     #[must_use]
     pub fn from_schema(schema: &Value, prefix: &str) -> Self {
         let mut collector = Collector {
@@ -113,6 +114,7 @@ const COMBINATORS: [&str; 6] = ["allOf", "anyOf", "oneOf", "if", "then", "else"]
 const LOCAL_REFERENCE: &str = "#";
 
 impl<'a> Collector<'a> {
+    /// Walks the schema and records the paths.
     fn walk(&mut self, schema: &'a Value, path: &mut Vec<String>) {
         let Some(members) = schema.as_object() else {
             return;
@@ -150,12 +152,14 @@ impl<'a> Collector<'a> {
         }
     }
 
+    /// Walks a child schema of any member.
     fn walk_any(&mut self, child: &'a Value, path: &mut Vec<String>) {
         path.push(pointer::WILDCARD.to_owned());
         self.walk(child, path);
         path.pop();
     }
 
+    /// Follows a schema reference.
     fn follow(&mut self, reference: &str, path: &mut Vec<String>) {
         let Some(local) = reference.strip_prefix(LOCAL_REFERENCE) else {
             return;
@@ -186,6 +190,7 @@ impl<'a> Collector<'a> {
 /// rewrite_base(&mut value, "/tmp/case/work");
 /// assert_eq!(value, json!({"path": "${base}/src/a.go", "other": "/srv"}));
 /// ```
+/// The example shows the use of `rewrite_base`.
 pub fn rewrite_base(value: &mut Value, base: &str) {
     rewrite_path(value, base, BASE_PLACEHOLDER);
 }
@@ -212,6 +217,7 @@ pub fn rewrite_path(value: &mut Value, path: &str, placeholder: &str) {
 /// rewrite_occurrences(&mut value, "http://127.0.0.1:4000", "${http_base}");
 /// assert_eq!(value, json!({"url": "${http_base}/echo", "n": 1}));
 /// ```
+/// The example shows the use of `rewrite_occurrences`.
 pub fn rewrite_occurrences(value: &mut Value, text: &str, placeholder: &str) {
     if text.is_empty() {
         return;
@@ -223,6 +229,7 @@ pub fn rewrite_occurrences(value: &mut Value, text: &str, placeholder: &str) {
     });
 }
 
+/// Returns the forms in which the path may appear.
 fn path_forms(path: &str) -> Vec<String> {
     let trimmed = path.trim_end_matches(['/', '\\']);
     let mut forms = vec![trimmed.to_owned(), trimmed.replace('\\', "/")];
@@ -231,6 +238,7 @@ fn path_forms(path: &str) -> Vec<String> {
     forms
 }
 
+/// Rewrites the text values of the value.
 fn rewrite(value: &mut Value, change: &mut dyn FnMut(&str) -> Option<String>) {
     match value {
         Value::String(text) => {
@@ -246,6 +254,7 @@ fn rewrite(value: &mut Value, change: &mut dyn FnMut(&str) -> Option<String>) {
     }
 }
 
+/// Rewrites the text when it contains one of the forms.
 fn rewrite_text(text: &str, forms: &[String], placeholder: &str) -> Option<String> {
     forms.iter().find_map(|form| {
         let rest = text.strip_prefix(form.as_str())?;
@@ -259,6 +268,7 @@ mod tests {
     use super::*;
     use serde_json::json;
 
+    /// Covers the case: report schema marks the documented volatile members.
     #[test]
     fn report_schema_marks_the_documented_volatile_members() {
         let schema: Value = serde_json::from_str(nurt_contracts::schema::REPORT).unwrap();
@@ -271,6 +281,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: references wildcards and recursion are followed.
     #[test]
     fn references_wildcards_and_recursion_are_followed() {
         let schema = json!({
@@ -298,6 +309,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: apply replaces present values only.
     #[test]
     fn apply_replaces_present_values_only() {
         let mut paths = VolatilePaths::default();
@@ -313,6 +325,7 @@ mod tests {
         assert_eq!(absent, json!({"report": {}}));
     }
 
+    /// Covers the case: base is rewritten in native and slash form.
     #[test]
     fn base_is_rewritten_in_native_and_slash_form() {
         let mut value = json!([

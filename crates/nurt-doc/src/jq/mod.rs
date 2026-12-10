@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of `jq` filters on document values.
 // Dependencies:     convert, jaq_core, jaq_json, nurt_contracts, runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of `jq` filters on document values.
@@ -132,6 +132,7 @@ enum PathRun {
 /// expression.
 const PATH_REFUSAL: &str = "invalid path expression";
 
+/// Reports whether the error is the refusal of a path.
 fn is_path_refusal(error: &jaq_core::Error<Val>) -> bool {
     error.to_string().starts_with(PATH_REFUSAL)
 }
@@ -310,6 +311,7 @@ impl Query {
         PathRun::Done(outputs)
     }
 
+    /// Runs the filter on the input and returns the raw outputs.
     fn run_values(
         &self,
         input: Val,
@@ -337,6 +339,7 @@ impl Query {
 }
 
 impl fmt::Debug for Query {
+    /// Writes the debug form of the query.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Query")
             .field("expression", &self.expression)
@@ -349,6 +352,7 @@ pub(crate) fn value_of(val: &Val) -> Value {
     from_val(val)
 }
 
+/// Adds the output unless the limits of the context are exceeded.
 fn push_bounded(outputs: &mut Vec<RawOutput>, item: RawOutput, ctx: &ExecCtx) -> Result<()> {
     ctx.checkpoint()?;
     let max = ctx.limits().max_records;
@@ -362,6 +366,7 @@ fn push_bounded(outputs: &mut Vec<RawOutput>, item: RawOutput, ctx: &ExecCtx) ->
     Ok(())
 }
 
+/// Converts the exception of the engine to an outcome.
 fn outcome(exn: Exn<'_, Val>, runtime: &Runtime<'_>) -> Outcome {
     let exn = match exn.get_err() {
         Ok(error) => return Outcome::Failed(error),
@@ -382,6 +387,7 @@ fn outcome(exn: Exn<'_, Val>, runtime: &Runtime<'_>) -> Outcome {
     }
 }
 
+/// Builds the error of a halt with the code and the message.
 fn halt_error(code: i32, message: Option<String>) -> Error {
     let text = match message {
         Some(message) => format!("the filter stopped with exit code {code}: {message}"),
@@ -392,6 +398,7 @@ fn halt_error(code: i32, message: Option<String>) -> Error {
         .with_detail("exit_code", serde_json::Value::from(code))
 }
 
+/// Builds the error of a runtime failure.
 fn runtime_error(error: jaq_core::Error<Val>) -> Error {
     let message = error.to_string();
     let value = from_val(&error.into_val()).to_plain_json();
@@ -400,6 +407,7 @@ fn runtime_error(error: jaq_core::Error<Val>) -> Error {
         .with_detail("error", value)
 }
 
+/// Builds the output of the value with its path.
 fn output(input: &Value, value: &Val, path: Option<Vec<Val>>) -> QueryOutput {
     let Some(path) = path else {
         return QueryOutput {
@@ -418,6 +426,7 @@ fn output(input: &Value, value: &Val, path: Option<Vec<Val>>) -> QueryOutput {
     }
 }
 
+/// Converts a step of a path of the engine to a path step.
 fn path_step(step: &Val) -> PathStep {
     match step {
         Val::TStr(_) => PathStep::Key(key_text(step)),
@@ -429,6 +438,7 @@ fn path_step(step: &Val) -> PathStep {
     }
 }
 
+/// Returns the value at the steps of the path, if it exists.
 fn lookup<'v>(value: &'v Value, steps: &[PathStep]) -> Option<&'v Value> {
     steps
         .iter()
@@ -460,6 +470,7 @@ fn position(code: &str, part: &str) -> Option<(usize, usize, usize)> {
     Some((offset, line, column))
 }
 
+/// Builds an error located at the part of the code.
 fn located(code: &str, part: &str, problem: &str, what: &str) -> Error {
     let found: String = part.chars().take(MAX_FOUND_CHARS).collect();
     let mut error = Error::new(ErrorCode::Query, what.to_owned()).with_problem(problem);
@@ -476,6 +487,7 @@ fn located(code: &str, part: &str, problem: &str, what: &str) -> Error {
     error
 }
 
+/// Returns the description of the expected token of the lexer.
 fn lex_expected(expect: &lex::Expect<&str>) -> String {
     match expect {
         lex::Expect::Delim(open) => format!("a delimiter closing `{open}`"),
@@ -483,6 +495,7 @@ fn lex_expected(expect: &lex::Expect<&str>) -> String {
     }
 }
 
+/// Builds the error of a failed load of the code.
 fn load_error(code: &str, errors: jaq_core::load::Errors<&str, ()>) -> Error {
     let Some((_, error)) = errors.into_iter().next() else {
         return Error::new(ErrorCode::Query, "the filter does not parse");
@@ -516,6 +529,7 @@ fn load_error(code: &str, errors: jaq_core::load::Errors<&str, ()>) -> Error {
     }
 }
 
+/// Builds the error of a parse failure.
 fn parse_error(code: &str, expect: &parse::Expect<&str>, found: &str) -> Error {
     let what = if found.is_empty() {
         format!(
@@ -528,6 +542,7 @@ fn parse_error(code: &str, expect: &parse::Expect<&str>, found: &str) -> Error {
     located(code, found, "syntax", &what)
 }
 
+/// Builds the error of a compile failure.
 fn compile_error(code: &str, errors: jaq_core::compile::Errors<&str, ()>) -> Error {
     let first = errors
         .into_iter()
@@ -564,14 +579,17 @@ mod tests {
     struct FixedClock;
 
     impl Clock for FixedClock {
+        /// Returns the fixed wall time for the tests.
         fn now(&self) -> WallTime {
             WallTime::from_unix_nanos(NOW_SECONDS * NANOSECONDS_PER_SECOND)
         }
 
+        /// Returns the zero monotonic time for the tests.
         fn monotonic(&self) -> Duration {
             Duration::ZERO
         }
 
+        /// Returns the fixed clock stamp for the tests.
         fn stamp(&self) -> ClockStamp {
             ClockStamp {
                 wall: self.now(),
@@ -581,6 +599,7 @@ mod tests {
             }
         }
 
+        /// Returns immediately without sleeping.
         fn sleep(
             &self,
             _duration: Duration,
@@ -593,14 +612,17 @@ mod tests {
     struct FixedHost(HostInfo);
 
     impl Host for FixedHost {
+        /// Returns the information about the host.
         fn info(&self) -> &HostInfo {
             &self.0
         }
 
+        /// Returns the value of the environment variable, which is fixed for the tests.
         fn env_var(&self, name: &str) -> Option<OsString> {
             (name == "HOME").then(|| OsString::from("/home/user"))
         }
 
+        /// Returns the environment variables, which are fixed for the tests.
         fn env_vars(&self) -> Vec<(OsString, OsString)> {
             vec![(OsString::from("HOME"), OsString::from("/home/user"))]
         }
@@ -610,11 +632,13 @@ mod tests {
     struct Events(Mutex<Vec<Event>>);
 
     impl EventSink for Events {
+        /// Stores the event for the tests.
         fn emit(&self, event: Event) {
             self.0.lock().unwrap().push(event);
         }
     }
 
+    /// Builds the fixed host for the tests.
     fn host() -> Arc<FixedHost> {
         Arc::new(FixedHost(HostInfo {
             os: Os::Linux,
@@ -631,14 +655,17 @@ mod tests {
         }))
     }
 
+    /// Builds the execution context for the tests.
     fn ctx() -> ExecCtx {
         ExecCtx::builder(Arc::new(FixedClock), host()).build()
     }
 
+    /// Parses the JSON text as a value for the tests.
     fn json(text: &str) -> Value {
         Value::from_plain_json(serde_json::from_str(text).unwrap())
     }
 
+    /// Runs the filter on the input and returns the values for the tests.
     fn values(filter: &str, input: &str) -> Vec<Value> {
         let run = Query::compile(filter).unwrap().run(&json(input), &ctx());
         run.into_result()
@@ -648,10 +675,12 @@ mod tests {
             .collect()
     }
 
+    /// Builds a key step for the tests.
     fn key(name: &str) -> PathStep {
         PathStep::Key(name.to_owned())
     }
 
+    /// Covers the case: path filter reports paths.
     #[test]
     fn path_filter_reports_paths() {
         let input = json(r#"{"a": {"b": 1}, "l": [5, 6]}"#);
@@ -662,6 +691,7 @@ mod tests {
         assert_eq!(outputs[2].path, Some(vec![key("l"), PathStep::Index(1)]));
     }
 
+    /// Covers the case: computed values have no path.
     #[test]
     fn computed_values_have_no_path() {
         let outputs = Query::compile(".a + 1, {x: .a}")
@@ -679,6 +709,7 @@ mod tests {
         assert!(outputs[1].path.is_none());
     }
 
+    /// Covers the case: path results keep the typed input value.
     #[test]
     fn path_results_keep_the_typed_input_value() {
         let mut fields = Fields::new();
@@ -689,6 +720,7 @@ mod tests {
         assert_eq!(outputs.outputs[0].value, Value::Decimal("1.10".to_owned()));
     }
 
+    /// Covers the case: slices are reported as other steps.
     #[test]
     fn slices_are_reported_as_other_steps() {
         let outputs = Query::compile(".[1:2]")
@@ -698,6 +730,7 @@ mod tests {
         assert!(matches!(path[0], PathStep::Other(Value::Map(_))));
     }
 
+    /// Covers the case: syntax error reports position.
     #[test]
     fn syntax_error_reports_position() {
         let error = Query::compile(".a |\n  (]").unwrap_err();
@@ -711,12 +744,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: unterminated filter reports end.
     #[test]
     fn unterminated_filter_reports_end() {
         let error = Query::compile(".a | (").unwrap_err();
         assert_eq!(error.code, ErrorCode::Query);
     }
 
+    /// Covers the case: undefined filter and variable are named.
     #[test]
     fn undefined_filter_and_variable_are_named() {
         let error = Query::compile(".a | frobnicate(1)").unwrap_err();
@@ -731,6 +766,7 @@ mod tests {
         assert!(error.message.contains("variable"), "{}", error.message);
     }
 
+    /// Covers the case: modules are rejected.
     #[test]
     fn modules_are_rejected() {
         let error = Query::compile(r#"import "lib" as lib; ."#).unwrap_err();
@@ -738,6 +774,7 @@ mod tests {
         assert!(Query::compile("input").is_err());
     }
 
+    /// Covers the case: runtime error follows earlier results.
     #[test]
     fn runtime_error_follows_earlier_results() {
         let run = Query::compile(".[] | .a")
@@ -750,6 +787,7 @@ mod tests {
         assert!(error.message.contains("cannot index"), "{}", error.message);
     }
 
+    /// Covers the case: error value is kept in details.
     #[test]
     fn error_value_is_kept_in_details() {
         let run = Query::compile(r#"error({"reason": "bad"})"#)
@@ -759,6 +797,7 @@ mod tests {
         assert_eq!(error.details["error"], serde_json::json!({"reason": "bad"}));
     }
 
+    /// Covers the case: halt ends results and halt error fails.
     #[test]
     fn halt_ends_results_and_halt_error_fails() {
         assert_eq!(values("1, halt, 2", "null"), vec![Value::Int(1)]);
@@ -780,6 +819,7 @@ mod tests {
         assert!(error.message.contains("exit code 5"), "{}", error.message);
     }
 
+    /// Covers the case: environment and clock come from the context.
     #[test]
     fn environment_and_clock_come_from_the_context() {
         let home = Value::Text("/home/user".to_owned());
@@ -793,6 +833,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: generators follow jq.
     #[test]
     fn generators_follow_jq() {
         let expected: Vec<Value> = [2, 2, 2, 2].into_iter().map(Value::Int).collect();
@@ -821,6 +862,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: endless generator stops on cancellation.
     #[test]
     fn endless_generator_stops_on_cancellation() {
         let cancel = CancelToken::new();
@@ -842,6 +884,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: result count is limited.
     #[test]
     fn result_count_is_limited() {
         let limits = Limits {
@@ -863,6 +906,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: debug messages are emitted once.
     #[test]
     fn debug_messages_are_emitted_once() {
         let events = Arc::new(Events::default());
@@ -886,6 +930,7 @@ mod tests {
         assert_eq!(messages, ["[\"DEBUG:\",1]", "[\"DEBUG:\",2]", "1"]);
     }
 
+    /// Covers the case: range with non numeric bounds fails before any value.
     #[test]
     fn range_with_non_numeric_bounds_fails_before_any_value() {
         for filter in [
@@ -906,6 +951,7 @@ mod tests {
         assert_eq!(values("[range(2; 4)]", "null"), vec![json("[2, 3]")]);
     }
 
+    /// Covers the case: generator steps are limited by the record limit.
     #[test]
     fn generator_steps_are_limited_by_the_record_limit() {
         let limits = Limits {
@@ -929,6 +975,7 @@ mod tests {
         assert!(run.error.is_none());
     }
 
+    /// Covers the case: a string multiplied by a number follows jq.
     #[test]
     fn a_string_multiplied_by_a_number_follows_jq() {
         for (filter, expected) in [
@@ -945,6 +992,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: updates create and extend containers as jq does.
     #[test]
     fn updates_create_and_extend_containers_as_jq_does() {
         for (filter, expected) in [
@@ -965,6 +1013,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: an update past the end of a list counts against the size limit.
     #[test]
     fn an_update_past_the_end_of_a_list_counts_against_the_size_limit() {
         let ctx = repeat_limited_ctx(1000);
@@ -978,6 +1027,7 @@ mod tests {
         assert!(run.error.is_none());
     }
 
+    /// Covers the case: reading follows jq for fractions objects and null.
     #[test]
     fn reading_follows_jq_for_fractions_objects_and_null() {
         for (filter, expected) in [
@@ -994,6 +1044,7 @@ mod tests {
         assert!(run.error.is_some());
     }
 
+    /// Covers the case: base64 decoding follows jq.
     #[test]
     fn base64_decoding_follows_jq() {
         for (filter, expected) in [
@@ -1011,6 +1062,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: fromstream rebuilds the values of a stream.
     #[test]
     fn fromstream_rebuilds_the_values_of_a_stream() {
         assert_eq!(
@@ -1023,6 +1075,7 @@ mod tests {
         assert!(run.error.is_some());
     }
 
+    /// Builds a context with the limit of bytes for the tests.
     fn repeat_limited_ctx(max_bytes: u64) -> ExecCtx {
         let limits = Limits {
             max_file_bytes_text: max_bytes,
@@ -1033,6 +1086,7 @@ mod tests {
             .build()
     }
 
+    /// Covers the case: a string repeated beyond the size limit is an error even inside try.
     #[test]
     fn a_string_repeated_beyond_the_size_limit_is_an_error_even_inside_try() {
         let ctx = repeat_limited_ctx(1000);
@@ -1053,6 +1107,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a string repeated within the size limit is unchanged.
     #[test]
     fn a_string_repeated_within_the_size_limit_is_unchanged() {
         let ctx = repeat_limited_ctx(1000);
@@ -1071,6 +1126,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the repeat limit of one run does not reach the next.
     #[test]
     fn the_repeat_limit_of_one_run_does_not_reach_the_next() {
         let strict = repeat_limited_ctx(10);
@@ -1083,6 +1139,7 @@ mod tests {
         assert_eq!(run.into_result().unwrap()[0].value, Value::Int(100));
     }
 
+    /// Covers the case: runtime error of a path filter keeps the paths of earlier results.
     #[test]
     fn runtime_error_of_a_path_filter_keeps_the_paths_of_earlier_results() {
         let run = Query::compile(".[] | .a")
@@ -1095,6 +1152,7 @@ mod tests {
         assert!(run.error.is_some());
     }
 
+    /// Covers the case: non path filter is evaluated for its values.
     #[test]
     fn non_path_filter_is_evaluated_for_its_values() {
         let events = Arc::new(Events::default());
@@ -1109,6 +1167,7 @@ mod tests {
         assert_eq!(events.0.lock().unwrap().len(), 1);
     }
 
+    /// Covers the case: debug output shows the expression.
     #[test]
     fn debug_output_shows_the_expression() {
         let query = Query::compile(".").unwrap();

@@ -6,32 +6,57 @@
 <!-- Responsibility:   Documents Release scripts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-07 -->
+<!-- Version:          0.1.10, 2026-12-09 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Release scripts
 
 Scripts that build, check and verify a release. They run from any directory and locate the repository from their own path.
 
-The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after the full run of continuous integration and the full check (`full-check.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
+The order of a release, the branches and the rule that `main` equals the current release are described in [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md). A release is built from the head of the branch `release-X.Y.Z` after the full run of continuous integration and the full check (`run-all.sh`) pass for it, and the branch is merged into `main` only after the full check is green.
 
 | Script | Purpose |
 |---|---|
-| `full-check.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--allow-dirty] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
+| `release.sh <version> [--publish]` | The release command: preflight, version, full check and build at the same time, and with `--publish` the signed tag, the macOS archives, the signature of the checksums, the GitHub Release and the merge into `main`, in one run of 30 minutes. |
+| `full-check.sh [options of danaco-git-test]` | The full check of a release branch: one call of `danaco-git-test` with the scope `release`, which runs `tests/run-all.sh` in its area `shell-tests`. |
+| `tests/run-all.sh [--out <dir>] [--base <ref>] [--only <steps>] [--skip <steps>] [--scope full\|changed] [--allow-dirty] [--keep-logs] [--no-cache] [--list]` | Runs every check of the continuous integration workflow `ci.yml` and of the binding workflows on the head of a release branch, with a log per step, a summary and an exit code. |
 | `scenarios.sh <nurt> <results-dir>` | Repeats the functional scenarios T01–T21 and 2.11 against a built executable. |
-| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--no-windows] [--no-setup]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
+| `build-release.sh <version> <output-dir> [--sign <gnupg-home> <key-id>] [--codesign <p12-file> <password-file>] [--release] [--no-windows] [--no-setup] [--keep-output]` | Builds, packs, checksums and optionally signs the release archives and the Windows setup wizards. |
+| `measure_cycle.py [--out <file>] [--steps <steps>]` | Measures the time and the disk use of the compile, test and release build steps. |
 | `clean-linux-check.sh <archive.tar.gz>` | Runs a Linux archive in a container of a minimal image. |
 | `scenario_table.py <results-file>` | Renders the result lines of `scenarios.sh` as a table; used by `scenarios.sh`. |
 
-## full-check.sh
+## release.sh
 
 ```sh
-tools/release/full-check.sh --out /tmp/full-check-0.1.9
-tools/release/full-check.sh --only fmt,commits --base origin/main
-tools/release/full-check.sh --list
+tools/release/release.sh 0.1.10            # prepares: version, check, build; publishes nothing
+tools/release/release.sh 0.1.10 --publish  # and publishes
+```
+
+One command takes the branch `release-<version>` from the end of the work with the code to the published release, without a question. The goal is 30 minutes. It runs on the branch `release-<version>` with a clean work tree, in this order:
+
+1. **Preflight** (about a minute): the toolchain (`build-release.sh --preflight`), `CHANGELOG.md`, the free space of the disk, the signatures (the release key signs a probe file, the PKCS#12 file opens, the certificate has not expired) and the versions of the components. Every problem is in one message, before anything is built.
+2. **Version**: `bump_version.py` raises the version in every place, the patterns that record the version are regenerated (the five commands of the step `patterns`), and one signed commit `chore(release): prepare release <version>` holds the change.
+3. **Check and build**, at the same time and once (with `--publish` the release branch is pushed first, so that the commit has a place on the server for its status), from the warm build directory: `full-check.sh` and `build-release.sh <version> <output> --release --keep-output`. A step of the check that passed for the same git tree is not run again, so after a fix only the steps and the crates that the fix touches run. A failure prints the end of the log of the check or of the build and stops the command; the commit of the version stays.
+4. **Publish** (only with `--publish`): the head of the release branch must have the status `danaco/git-test` in the state `success`, otherwise the command stops before any tag; then the signed tag `v<version>` is pushed; the workflow `release.yml` builds the macOS archives, which the command downloads and adds to `checksums.txt`; `checksums.txt.asc` is signed with the release key of the server; the GitHub Release `v<version>` is created with every file and the notes of the section of the changelog; the release branch is merged into `main` with a pull request, without a new check of the same tree; the files of the release are downloaded and their sums and signature are verified. The check of step 3 posts its result as the commit status `danaco/git-test` of the head (`full-check.sh --post-status`), and the merge into `main` needs that status in the state `success` for the head of the release branch: the merge and the release rely on the result of the check and run none again. The protection of `release-*` and `main` on GitHub requires the same status context, a setting of the repository that the owner makes.
+
+The artifacts live in a temporary directory that the command removes at its end, also after an error or an interrupt. The summary shows the seconds of every step against the budget of the release (1800 s).
+
+## full-check.sh and tests/run-all.sh
+
+`tools/release/full-check.sh` is the full check of a release branch: it calls `danaco-git-test` with the scope `release` (`tools/verify/verify.py --scope release --mode block`). The general areas of the program check secrets, commits, headers, names, whitespace, the standard of the project and the rules of the code; its area `shell-tests` runs `tests/run-all.sh`, the steps that belong to Nurt, described below. The script `tests/run-all.sh` also runs alone, for the check of a change (`--scope changed`); the program gives it its scope in `NURT_CHECK_SCOPE`. The field `platforms` of `.github/git-test.json` names the machines of the check on other systems: `linux`, `windows-x64` and `windows-arm64`, which the variants `vm` and `github` of the program use (`tools/release/full-check.sh --variant vm`), instead of a manual check of the compatibility on a Windows machine; the variant `fast` runs on this server. The last five lines of its output are the disk use, the budget, the failed steps and the exit code, because the program shows the last five lines of the script.
+
+```sh
+tests/run-all.sh --scope changed --keep-logs --out /tmp/run-all-0.1.9
+tests/run-all.sh --only fmt,doc --base origin/main
+tests/run-all.sh --list
 ```
 
 The workflow `ci.yml` and the workflows of the bindings (`bindings-*.yml`), of the integrations and of the benchmark oracles run only on request (`workflow_dispatch`), once, at the release, on the head of `release-X.Y.Z` (`gh workflow run <file> --ref release-X.Y.Z`); a pull request, a push and a schedule do not start them, and the run goes in parallel with the release and does not hold it: a defect that its result shows is fixed by a new pull request. Pull requests, commits, branches and merges are verified locally by the Danaco program `danaco-git-test` (git hooks in `.githooks`, `tools/verify/verify.py`, `.github/verify.json`, `.github/verify-exceptions.tsv`; `danaco-git-test --level pre-push`). The full check repeats the checks of the full run, adds the refresh of the patterns and the checks of every binding, and runs them before the merge, on a clean tree of the head of `release-X.Y.Z` (`--allow-dirty` records a tree with changes and does not fail on it). The release is merged into `main` only after the full check is green: the summary has no `FAIL` and the exit code is 0. The rule is part of [docs/conventions/branches-and-releases.md](../../docs/conventions/branches-and-releases.md#the-full-check).
+
+Scope of the change. The default scope is the whole workspace. With `--scope changed` the script takes the files that differ from `--base` (`tools/release/cycle_scope.py crates` and `steps`), the crates that own them and every crate that depends on those (the graph of `cargo metadata`), and runs only the steps that the change needs, for these crates only. A change of `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `rustfmt.toml`, `clippy.toml`, `deny.toml` or `.cargo/config.toml` touches every crate. The steps `hygiene-content`, `hygiene-style` and `hygiene-headers` scan only the changed and the new files: the script copies them into a temporary directory and runs `tools/ci/repo-hygiene.sh` there with the allow list of the repository (the script scans the directory that it runs in when that is not a git work tree); the full scope scans the whole repository, which takes about nine minutes. A step that the change does not need is a `SKIP` with the reason `not needed for the change`. The scope `changed` serves the work with the code; the full scope runs once, on the pull request or in the release command.
+
+Result per tree. A step that passed is recorded under the hash of the git tree that was checked (`tools/release/cycle_result.py tree`: the content of the work tree, tracked and untracked files that git does not ignore, hashed with a temporary index, so a merge commit of the same content has the same hash), with the crates of its scope, in `$XDG_CACHE_HOME/danaco-nurt/check-results` (`~/.cache/danaco-nurt/check-results`; `NURT_CHECK_RESULTS_DIR` names another directory; the newest 200 trees stay). The next run for the same tree reports the step as `PASS` with the note `cached, passed in <n>s for this tree` and does not run it: the merge into `release-0.1.10`, the merge into `main` and the release of the same content repeat nothing, and after a fix only the steps and the crates that the difference touches run. A result of the whole workspace covers a result of some crates; a failed step is never recorded. The steps `head` and `commits` always run. `--no-cache` runs every step.
 
 The steps run in this order and all of them run even when one fails, so that one run lists every fault:
 
@@ -40,17 +65,16 @@ The steps run in this order and all of them run even when one fails, so that one
 | `head` | Commit, branch, versions of `rustc` and `cargo`; fails on a working tree with changes. |
 | `fmt` | `cargo fmt --all --check` |
 | `patterns` | Refreshes the patterns of the contracts (`NURT_BLESS=1 cargo test -p nurt-contracts`), of the bindings (`NURT_REGENERATE_GOLDEN=1`, test `bind_golden`), of the correction corpus (`NURT_REGENERATE_CORPUS=1`, `nurt-correct`), of the hashes (`NURT_BLESS=1`, test `hash_golden` of `nurt-syntax`) and of the tool definitions (`NURT_BLESS=1`, `nurt-tooldef`), and fails when any file changes. |
-| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` |
-| `build` | `cargo build --workspace --all-targets --locked` |
-| `test` | `cargo test --workspace --locked --no-fail-fast`; `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
-| `doctest` | `cargo test --workspace --doc --locked` |
+| `clippy` | `cargo clippy --workspace --all-targets --locked -- -D warnings` (`-p <crate>` for the crates of the scope `changed`) |
+| `build` | `cargo build --workspace --all-targets --locked` (the same scope rule) |
+| `test` | `cargo nextest run --workspace --locked --no-fail-fast` (the same scope rule; the runner starts every test, also every case of one test binary, in its own process and runs them in parallel, and stops a test after ten minutes, `.config/nextest.toml`); `NURT_REQUIRE_C_TOOLCHAIN=1` and `NURT_REQUIRE_MANDOC=1` are set when `clang` and `mandoc` are installed. |
+| `doctest` | `cargo test --workspace --doc --locked` (for the scope `changed`, the touched crates with a library) |
 | `differential` | The differential tests of `nurt-files` (Linux). |
-| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` |
+| `doc` | `cargo doc --workspace --no-deps --locked` with `RUSTDOCFLAGS=-D warnings` (the same scope rule) |
 | `docgen-repository` | `cargo test -p nurt-docgen --test repository` |
 | `deny`, `advisories` | `cargo deny check bans licenses sources` and `cargo deny check advisories` |
 | `hygiene-content`, `hygiene-style`, `hygiene-headers` | `tools/ci/repo-hygiene.sh --only content`, `--only style` and `--only headers` |
-| `commits` | `tools/ci/check-commits.sh <base>..HEAD` (`--base`, default `origin/main`) |
-| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/d1/corpus/migrate` and `tests/d5/corpus/code` and without the frozen copies under `tests/corpus/scripts` and the conformance cases under `crates/nurt-shcompat/tests/corpus` |
+| `shell-scripts` | ShellCheck of the tracked `*.sh` files, as in the job Shell scripts of `ci.yml`: without the test inputs under `tests/language/corpus/migrate` and `tests/documents/corpus/code` and without the frozen copies under `tests/corpus/scripts` and the conformance cases under `crates/nurt-shcompat/tests/corpus` |
 | `actionlint` | `actionlint` on the workflow files |
 | `release-tests` | `python3 -I -m unittest discover -s packaging/tests -p 'test_*.py'`: the release scripts, the Windows resources, the setup wizard, the manifests and this script |
 | `bindings-python-types`, `bindings-python-test`, `bindings-python-mypy`, `bindings-python-ruff` | `python3 tools/gen_types.py --check`, the unit tests, `mypy` and `ruff` of `bindings/python` (the checks of `bindings-python.yml`) |
@@ -60,9 +84,33 @@ The steps run in this order and all of them run even when one fails, so that one
 | `bindings-java` | The version and `mvn verify` of `bindings/java`, with the stub of `nurt-ffi` |
 | `generated-files` | Fails when `--check` is used by a generator in `tools`, in `.github/workflows` or in `bindings/*/tools` and the script does not name that generator (`KNOWN_CHECK_SCRIPTS`), so that a new generated file cannot be left out of the full check. |
 
-Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
+Each step writes `<step>.log` to the output directory (default `$TMPDIR/nurt-full-check-<commit>-<time>`; it must be absent or empty). The summary on the standard output holds the status and time of every step, the last 15 lines of the log of every failed step, the disk use before and after and the exit code; after it the script removes the output directory and the logs, also after an error or an interrupt, unless `--keep-logs` is given. `summary.txt` has one line per step with a tab between the fields: `PASS`, `FAIL` or `SKIP`, the step, the seconds and the reason (for `FAIL` the exit code and the log, for `SKIP` the missing tool). `exit-code.txt` holds the exit code of the script: 0 when no step failed, 1 when at least one did, and 2 for a usage error.
 
-A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. The environment of cargo (`CARGO_TARGET_DIR`, `RUSTUP_HOME`, `RUSTUP_TOOLCHAIN`) is taken from the caller.
+A step is skipped only when a tool that it needs is not installed (`cargo-deny`, `shellcheck`, `actionlint`, `mypy`, `ruff`, `node`, `go`, `dotnet`, `java`, `mvn`). The skip names the tool. A skipped step has not passed: install the tool and run the step again (`--only <step>`), or accept the skip when the merge is approved. `RUSTUP_HOME` and `RUSTUP_TOOLCHAIN` are taken from the caller.
+
+Build directory. `run-all.sh` builds in the directory that the cargo configuration names (`build.target-dir` of the closest `.cargo/config.toml` from the repository upwards; on the server of the project one directory for every checkout and worktree) and does not set `CARGO_TARGET_DIR`. A variable `CARGO_TARGET_DIR` or `CARGO_BUILD_TARGET_DIR` that names another directory stops the script with exit code 1, because the variable has precedence over the configuration and each checkout would build the dependencies again in a directory of its own. `tools/release/cycle_disk.py configured` prints the directory and `check-environment` runs the comparison; `tools/release/cycle-lib.sh` holds the shell functions that the scripts share.
+
+Free space of the disk. Before the first step `run-all.sh`, and before the first target `build-release.sh`, run `cycle_disk.py guard`: when the free space of the disk is below `NURT_MIN_FREE_GIB` (default 150 GiB) the build directory is pruned inside as described below, and when that frees too little the script stops with exit code 1 and the message instead of filling the disk. `run-all.sh` prints the free space and the size of the build directory before and after the run.
+
+Limit of the build directory. `NURT_TARGET_LIMIT_GIB` (default 150) is the size limit of the shared build directory. At its end `run-all.sh` runs `cycle_disk.py prune`, which removes artifacts inside the directory until it is within the limit, and never empties it: first the incremental caches (oldest first), then the profile directories of other targets, then the files of `deps`, `build` and `.fingerprint`, oldest first, so the outdated versions of the dependencies go before the current ones. A profile that another cargo process holds (the lock file `.cargo-lock` is locked) is skipped, so a build of another checkout is not disturbed. `cycle_disk.py prune --dry-run` lists what would go.
+
+Temporary files. The scripts remove what they create when they end: `run-all.sh` removes the build outputs that the steps of the bindings leave in `bindings/` and that git ignores (`git clean -fdX bindings`), and `build-release.sh` removes its work directory `<output>/.work`. The removal runs after a success, after an error, after an interrupt (`INT`) and after a termination (`TERM`) and is permanent, not to the trash (`cycle_remove_at_exit`, `cycle_call_at_exit` and `cycle_make_temp_dir` of `cycle-lib.sh`).
+
+Time budgets. The development cycle has budgets, and a run that exceeds one says so in its output (`budget <level>: <seconds>s of <budget>s, within the budget` or `OVER THE BUDGET by <seconds>s`):
+
+| Level | Budget | Kept by |
+|---|---|---|
+| Hook of a commit | 30 s | `danaco-git-test`, level `pre-commit` |
+| Check of a change (`run-all.sh --scope changed`) | 300 s | `run-all.sh` |
+| Full check (`full-check.sh`, `tests/run-all.sh`) | 900 s | `tests/run-all.sh` |
+| Build of the release (`build-release.sh`) | 1200 s | `build-release.sh` |
+| Check of the release (`full-check.sh`, `danaco-git-test` level `release`) | 1800 s | `danaco-git-test` |
+| Whole release | 1800 s | the release command |
+
+`tools/verify/verify.py` sets the budgets of the levels of `danaco-git-test` (30 s for a commit, 300 s for the push level, 900 s for the full level, 1800 s for the release level) in `DANACO_CODE_MCP_GIT_TEST_BUDGET_<LEVEL>_SECONDS` unless the caller sets them, so the hooks and `full-check.sh` report a run over its budget. The seconds of every step are in the summary of each script, so a step that takes the budget can be seen and cut. `measure_cycle.py` measures the compile, test and build steps with the disk use.
+
+
+Variant of the check. `full-check.sh --variant vm` runs the final check and the checks of the platforms of `.github/git-test.json` on machines of the broker of the virtual machines: the cache of the project `danaco-nurt` keeps the compiled dependencies between runs, so the compilation is incremental, and the session is closed and cleaned at its end, so nothing stays on the disk of the server; the artifacts of the release return from the machine only to the release command. The variant depends on the broker, which is outside this repository; until the broker holds the cache of the project, the check runs in the variant `fast` on this server, in the shared build directory with the limit and the removal of the leftovers described above.
 
 ## scenarios.sh
 
@@ -71,7 +119,7 @@ cargo build --release -p nurt-cli
 tools/release/scenarios.sh target/release/nurt /tmp/nurt-scenarios
 ```
 
-Each scenario runs in its own empty temporary directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. The temporary directories are created under `$TMPDIR` (the volume of that directory shares one journal, which scenario T01 relies on) and are removed at the end. The journal is inactive on a memory-backed volume, so a `$TMPDIR` on `tmpfs` or `ramfs` ends the script with exit code 2 before the first scenario; on such a system set `TMPDIR` to a directory on a disk volume.
+Each scenario runs in its own empty temporary directory with its own `HOME`, `XDG_STATE_HOME` and `XDG_CONFIG_HOME`. The temporary directories are created under `$TMPDIR` (the volume of that directory shares one trash, which scenario T01 relies on) and are removed at the end. The trash is inactive on a memory-backed volume, so a `$TMPDIR` on `tmpfs` or `ramfs` ends the script with exit code 2 before the first scenario; on such a system set `TMPDIR` to a directory on a disk volume.
 
 The results directory receives `results.tsv` (identifier, status, reason, separated by tabs), `table.txt` (the table printed at the end) and `<id>.log` (the output of every command of the scenario).
 
@@ -91,7 +139,7 @@ tools/release/build-release.sh 0.1.9 /tmp/release-0.1.9 --sign /path/to/gnupg-ho
 tools/release/build-release.sh 0.1.9 /tmp/release-0.1.9 --codesign /path/to/codesign.p12 /path/to/password-file
 ```
 
-Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
+Steps: build of `nurt-cli` with the profile `release` and of `nurt-ffi` with the profile `library` (`Cargo.toml`: `inherits = "release"`, `opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`; the panics keep unwinding because the panic boundary of the library relies on it) for the targets of the table below, so the library is under `target/<triple>/library`; `nurt-docgen man`, `completions` and `site`; `packaging/release/pack.py` for each target; for each Windows target the setup wizard (below); `checksums.txt`; with `--sign` a detached armored signature `checksums.txt.asc` and `gpg --verify`; then, for the target of the host only, `nurt version` and `nurt doctor` from the unpacked archive of the program and `examples/c/hello.c` built (flags from `pkg-config`) and run against the unpacked archive of the library. On an x86_64 Linux host with a glibc target the static musl library `libnurt.a` of `x86_64-unknown-linux-musl` is checked as well (`pkg-config --static`, `-static`, C compiler `$CC_x86_64_unknown_linux_musl` or `packaging/release/zig-cc-musl.sh`).
 
 | Target | Built | C compiler and linker |
 |---|---|---|
@@ -104,6 +152,8 @@ Steps: build of `nurt-cli` and `nurt-ffi` for the targets of the table below; `n
 ### Release and build
 
 A run with `--sign` or `--codesign` is a **release**. It builds the full set of six targets (Linux gnu and musl for x86_64 and aarch64, Windows for x86_64 and aarch64) and refuses `--no-windows`, `NURT_RELEASE_MUSL=0` and `NURT_RELEASE_AARCH64=0`: a release never leaves a target out. A run with neither option is a **build**: `auto` (the default of `NURT_RELEASE_MUSL` and `NURT_RELEASE_AARCH64`) builds the musl and aarch64 Linux targets when the environment allows it and logs `skipped target: ...` with the reason otherwise.
+
+Parallel build. The targets are built at the same time: the Linux targets in one process each, the Windows targets one after another in one more process (cargo-xwin fills its cache of the Windows SDK on the first use, which two processes must not do together). The final link of the program takes one core for minutes (`lto = "thin"`, `codegen-units = 1`), so the targets overlap there. After the parallel phase the script goes through the targets in order, finds each build up to date, and packs, signs and checks them in that order. The logs of the parallel builds are in the work directory; the last 20 lines of a failed build are printed. `NURT_RELEASE_PARALLEL=0` builds the targets one after another. The build of the release is built once per tag: the output directory that `--keep-output` leaves is what the release command publishes, and the macOS archives come from the workflow `release.yml`. When the build of the six targets exceeds the budget of 1200 s with a warm build directory, the summary says `OVER THE BUDGET` and the targets are built in a matrix of GitHub Actions without signing, as `release.yml` does for macOS, and signed on the server.
 
 Before anything is built, and before the output directory is created, the script checks everything that the targets of the run need and stops at once when something is missing. It lists every problem of the run and the commands that fix it, instead of failing after minutes in the build of one target:
 
@@ -120,19 +170,48 @@ The certificates of `--codesign` are checked first (see below), and the PKCS#12 
 
 ### The macOS archives
 
-The script does not build the archives of macOS (decision D6). The workflow `.github/workflows/release.yml` builds them on a macOS runner:
+The script does not build the archives of macOS. The workflow `.github/workflows/release.yml` builds them on a macOS runner and holds no secret:
 
-1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`.
-2. The files of the output directory of this script (the archives of Linux and Windows, the setup wizards, `checksums.txt`) are attached to the GitHub Release `v<version>`.
-3. The job `prepare` (`needs: macos`) downloads the archives and `checksums.txt` from the release, copies the four macOS archives from the artifacts into the same directory, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it again with the release key of the workflow (`checksums.txt.asc`) and uploads `checksums.txt`, `checksums.txt.asc` and the macOS archives to the release.
+1. The job `macos` builds `aarch64-apple-darwin` and `x86_64-apple-darwin` from the tag `v<version>` and packs `nurt-<version>-<target>.tar.gz` and `nurt-lib-<version>-<target>.tar.gz` with `packaging/release/pack.py`; they are the artifacts `macos-archive-<target>`, kept seven days.
+2. The release command (`tools/release/release.sh`) starts the workflow for the tag, downloads the four archives from the artifacts into the output directory of this script, replaces or adds their lines in `checksums.txt`, sorts it, verifies it with `sha256sum --check --strict`, signs it with the release key of the server (`checksums.txt.asc`) and uploads the archives, `checksums.txt` and `checksums.txt.asc` to the GitHub Release `v<version>`.
 
-So the `checksums.txt.asc` that this script writes with `--sign` covers the files of this script only; the file that the release publishes is the one that the job `prepare` signs after the macOS archives are added.
+The key of the release never leaves the server: the repository holds no secrets, and the workflow neither signs nor publishes. The channels of the package managers (apt repository, Homebrew tap, Scoop bucket, winget and Chocolatey), whose jobs needed secrets that the repository does not have and which never ran, are no longer in the workflow; the renderers of their manifests stay in `packaging/`.
+
+Signature of the macOS archives. The release v0.1.9 had no macOS archives, because the workflow never ran: its signing job needed a secret that the repository does not have. With the workflow that holds no secret, the release command adds the four macOS archives to every release (`aarch64-apple-darwin` and `x86_64-apple-darwin`, the program and the library). The shared library carries an ad hoc signature (`codesign --sign -`), which the install name of `libnurt.1.dylib` needs, and the archives are covered by `checksums.txt.asc`. A signature of the developer (Developer ID) and the notarization of Apple need a certificate of the Apple Developer Program, which the account does not hold, so a macOS that enforces Gatekeeper asks the user to allow the program once; the decision to enroll in the program belongs to Danaco Official.
+
+So the `checksums.txt.asc` that this script writes with `--release` covers the files of this script only; the file that the release publishes is the one that the release command signs after the macOS archives are added.
 
 For the targets built with zig the script sets `CC_<target>`, `AR_<target>` (`packaging/release/zig-ar.sh`, `zig ar`) and `CFLAGS_<target>=-fno-sanitize=undefined` and, for aarch64, `CARGO_TARGET_<TARGET>_LINKER`, unless the caller has set them; `ZIG` names the zig executable (`zig` by default). The wrappers drop the option `--target=...` of the `cc` crate and, for aarch64, the linker options `-Wl,--fix-cortex-a53-843419` and `-Wl,-O1`, which zig rejects or warns about.
 
 The layout has two archives per target: `nurt-<version>-<target>` with the executable and `nurt-lib-<version>-<target>` with the shared library (`libnurt.so.1`, `libnurt.1.dylib` or `nurt.dll`) and the header. On musl targets the library is static: the build passes `libnurt_ffi.a`, and the archive holds `libnurt.a`, `nurt.h` and a `nurt.pc` whose `Libs.private` lists the libraries of a static link. One call of `pack.py` with `--library` writes both archives. Both archives are listed in `checksums.txt`.
 
-The environment of the build (`CARGO_TARGET_DIR`, `RUSTUP_TOOLCHAIN`, `RUSTC_WRAPPER`) is taken from the caller. The output directory must be empty or absent. A key is never read from a default location: `--sign` requires an explicit GnuPG home.
+The environment of the build (`CARGO_TARGET_DIR`, `RUSTUP_TOOLCHAIN`, `RUSTC_WRAPPER`) is taken from the caller. The output directory must be empty or absent. `--release` reads the signing configuration of the account (below); `--sign` and `--codesign` still name the keys in the command and replace the pair of the file.
+
+### Who signs what
+
+A release is signed by three keys with three roles. The agent that runs the release does not look for a key and does not ask for one: the commits and tags use the key of the git configuration of the account, and `build-release.sh --release` finds the two other keys through the signing configuration below.
+
+| Role | Key | Where the command finds it |
+|---|---|---|
+| Commits and tags (`v<version>`) | the GnuPG key of the account, Danaco Official | the global git configuration of the account: `user.signingkey`, `commit.gpgsign` and `tag.gpgsign`; every commit and tag is signed without a command-line option |
+| `checksums.txt.asc` of the release | the GnuPG release key of Nurt | `GNUPGHOME` and `SIGNING_KEY_ID` of the signing configuration; the key signs without a question |
+| Authenticode signature of `nurt.exe` and of the setup wizards | the code signing certificate `CN=Danaco Holding Group Sp. z o.o.` | `CODESIGN_P12` and `CODESIGN_PASSWORD_FILE` of the signing configuration; `osslsigncode` signs |
+| The workflows of GitHub Actions | none | the repository holds no secrets: the key of the release stays on the server of the account, the workflows build and the release command signs |
+
+The preflight of the release signs a probe file with the release key, opens the PKCS#12 file with its password file and reads the expiry date of the certificate, so a missing or expired key stops the release before the build.
+
+### Signing configuration of the account
+
+`build-release.sh <version> <output-dir> --release` builds and signs a release without any key in the command. It reads the file `~/.config/danaco-nurt/release-signing.conf` (`NURT_RELEASE_SIGNING_CONFIG` names another file), which holds lines `KEY=VALUE` with paths and identifiers, never the content of a key; the script does not run the file as a shell script, and a key that it does not know is an error:
+
+| Key | Value | Used for |
+|---|---|---|
+| `GNUPGHOME` | the directory of the GnuPG home of the release key | `checksums.txt.asc` |
+| `SIGNING_KEY_ID` | the identifier of the release key | `checksums.txt.asc` |
+| `CODESIGN_P12` | the PKCS#12 file of the code signing certificate | Authenticode signature of `nurt.exe` and of the wizards |
+| `CODESIGN_PASSWORD_FILE` | the file that holds the password of the PKCS#12 file | Authenticode signature |
+
+A pair is used when both of its keys are given; a pair with one key is an error, and a file without any pair is an error. `--sign` and `--codesign` in the same command replace the pair of the file. A run with a signature is a release: it builds the six targets (see above).
 
 ### Setup wizard and Authenticode signature
 
@@ -171,6 +250,58 @@ The signature uses SHA-256, the name "Danaco Nurt" and the address of the projec
 
 To trust the signature on Windows, install the authority as administrator: `copy danaco-root-ca.pem danaco-root-ca.cer`, `certutil -addstore Root danaco-root-ca.cer` (or import it into "Trusted Root Certification Authorities"). Verification: `Get-AuthenticodeSignature .\nurt.exe` (status `Valid`) or `osslsigncode verify -CAfile packaging/release/danaco-root-ca.pem -in nurt.exe`. The releases 0.1.1 to 0.1.5 verify with `-CAfile packaging/release/danaco-nurt-codesign-0.1.1-0.1.5.pem`.
 
+### Summary and removal of the output of build-release.sh
+
+At its end `build-release.sh` prints on the standard error the summary of the run: the version and the exit code, the step that failed (the last message of the script) when the exit code is not 0, the seconds of every step (every `build <target>` and `pack <target>` message), the size of every file of the output directory, the content of `checksums.txt` (the sums of the artifacts) and the disk use. The standard error of the script is the log of the run, so the failing command is above the summary. After the summary the script removes the output directory permanently (not to the trash), also after an error, an interrupt or a termination, because the artifacts are read from the summary and published by the release command. `--keep-output` keeps the directory; the release command uses it until the artifacts are published and removes it itself.
+
+## size_budget.py
+
+```sh
+tools/release/size_budget.py archives DIR --version 0.1.10 [--require-all]
+tools/release/size_budget.py dependencies
+tools/release/size_budget.py snapshot
+```
+
+Keeps the size of a release and its dependencies inside the budget of `tools/release/size-budget.json`. `archives` compares the archives `nurt-<version>-<target>` and `nurt-lib-<version>-<target>` of a directory, and the files inside them that the budget names (`libnurt.so.1` of the gnu and Windows targets, `libnurt.a` of the musl targets), with the budget of their target, and prints a markdown table (size, baseline, budget, growth) that belongs in the description of a pull request that changes the size; `build-release.sh` runs it after the checksums and stops on an archive over the budget. `dependencies` counts the packages of the dependency tree (`cargo tree -p <crate> -e normal,build`, the lines without duplicates) of `nurt-ffi` and `nurt-cli` against the budget and checks that every direct external dependency of the workspace is in `baseline_dependencies` or in `added_dependencies` with a reason; it is the step `size-budget` of `tests/run-all.sh`. `snapshot` prints the direct external dependencies. The exit code is 0 inside the budget, 1 over it and 2 on a usage error.
+
+The budget is the baseline of the section below plus about 5%.
+
+### Raising a budget and adding a dependency
+
+A budget rises only in the pull request that states the growth (the table of `archives`) and the reason, and a new direct external dependency is added to `added_dependencies` with the reason in one sentence: what the code needs it for and why the code of the repository or a dependency that is already present does not do it. The step `size-budget` fails without the entry. The share of every dependency in the size of the library (`cargo bloat --crates`) is the item 8.10 and needs the program `cargo-bloat`. The packages that exist in several versions in `Cargo.lock`, and the dependents that keep the older versions, are listed in [`duplicate-packages.md`](duplicate-packages.md).
+
+## Baseline of the size of the release
+
+The sizes of the release 0.1.9 and of the dependency trees of the tree of 0.1.10 at the start of the release. A later release is compared with these values; the figures of 0.1.9 for the trees (636 packages of `nurt-ffi`, 703 of `nurt-cli`) were counted in another way and the figures here come from `cargo tree -p <crate> -e normal,build` with the lines counted once.
+
+| File | Baseline | Budget |
+|---|---|---|
+| `nurt-<version>-<target>` archive, every target | 50 to 55 MiB | 58 MiB |
+| `nurt-lib-<version>-<target>` archive, gnu and Windows | 35 to 38 MiB | 40 MiB |
+| `nurt-lib-<version>-<target>` archive, musl | 62 to 65 MiB | 68 MiB |
+| `libnurt.so.1` without symbols (`.text` 70 MB, `.rodata` 38 MB, 29 functions `nurt_*`) | 117.7 MiB | 124 MiB |
+| `libnurt.a` of a musl target | 304.5 MiB | 320 MiB |
+| Packages of the tree of `nurt-ffi` (with `wasmtime`, `gix`, `russh`, `rustls`) | 653 | 670 |
+| Packages of the tree of `nurt-cli` | 720 | 740 |
+
+The macOS archives are built on a macOS runner by `release.yml` and have no baseline yet; the first release that measures them adds their entries.
+
+## crate_sizes.py
+
+```sh
+tools/release/crate_sizes.py [--top N] [--out FILE]
+```
+
+Measures the share of every crate, own and external, in the `.text` section of the library `nurt-ffi` and of the executable `nurt` with `cargo bloat --crates` (the profile `library` for the library, `--release` for the executable), and prints a markdown table per target (the `--top` largest crates, 30 by default, and the sum of the others). It is the first step of the plan to shrink the library: the table says which dependencies (`wasmtime`, `gix`, `russh`, `rustls`) weigh most before any of them is removed or made optional. The run is a release build of two crates, so it belongs to the cycle that measures the size, not to a commit. The program `cargo-bloat` is not installed on the build server (the dependency Z4.2 of the list of the release 0.1.10); without it the script exits with 2 and says so, and the measurement of the item 8.10 is made when the program is installed. The table of the measurement goes into the description of the pull request and, with the date, into this section.
+
+## bump_version.py
+
+```sh
+tools/release/bump_version.py 0.1.9 0.1.10 [--date 2026-12-11] [--check]
+```
+
+Raises the version in every place that carries it, so that the release command does it and no agent does it by hand. The script goes through the files that git tracks and changes the old version by the rule of the kind of file: the `Version` field of every file header (the date of the header stays); `Cargo.toml` (the package version and the dependencies on paths of the repository, never the version of another dependency); `Cargo.lock` (the packages without a source, that is the packages of Nurt); `package-lock.json` (the package and its root entry); the other text files, such as the manifests of the bindings, the installer, the documentation and the scripts (the old version as a whole word, so `v0.1.9` and `10.1.9` stay); and `CHANGELOG.md` (the section `[Unreleased]` becomes the section of the new version with the date, a new empty `[Unreleased]` precedes it, and the link of the comparison is added). The files of test data (`tests`, `corpus`, `golden`, `fixtures`, `data`), `third_party`, `node_modules` and the website outside its headers are left out; the recorded values of the tests are regenerated by the step `patterns`, and the measured values of the website (the number of tests, the result of the differential tests, the scenarios of the clean Linux check) come from the measuring runs. The script prints the files that it changed. `--check` changes nothing and exits with 1 while the old version is found in a place that the rules change.
+
 ## clean-linux-check.sh
 
 ```sh
@@ -179,9 +310,42 @@ tools/release/clean-linux-check.sh /tmp/release-0.1.9/nurt-0.1.9-x86_64-unknown-
 
 The archive is mounted read-only into a container of `debian:stable-slim` (glibc archive) or `alpine:latest` (musl archive; checked as well when it lies next to the glibc archive). The container has no network. It unpacks the archive, runs `nurt version` and `nurt doctor`, overwrites a file, runs `undo` and compares the file with its original content. `NURT_CONTAINER_ENGINE` selects `docker` or `podman`; without it the first engine that answers `info` is used (rootless `podman` without subordinate user identifiers cannot unpack the images). The images must be present or pullable by the engine.
 
+## work_status.py
+
+```sh
+tools/release/work_status.py --list LIST.md --repo REPO --base COMMIT --ref origin/release-0.1.10 \
+    --agent 'Agent 1=WORKTREE=TRANSCRIPT' --agent 'Agent 2=WORKTREE=TRANSCRIPT'
+```
+
+Rewrites the state of a release work list shared by two agents. The list holds one six-column table between `<!-- work-status:start -->` and `<!-- work-status:end -->`: ID, state and title for each agent; a row with an empty ID and a bold title is a topic heading. An item is done (✅) when a commit in `COMMIT..REF` of the scanned references or of the agent worktree carries the trailer `Item: <ID>`; an ID followed by `(part)` does not make the item done; the open item that the newest JSONL transcript of the agent names last, or else its first open item, is in progress (🔄) while the transcript has a record from the last `--idle` minutes (default 10), paused (⏸) otherwise; a rejected item (❌) and an item waiting for a decision (⏳) keep their state. Three status rows show the last tool call of each agent, the number of done items and the uncommitted files of its worktree. `--check` prints the table instead of writing it; the file is written in place. The hook `.githooks/commit-msg` requires the trailer on the branches matched by `git config commit.itemBranches` and checks the IDs against `git config commit.itemList`; without `commit.itemBranches` the hook does nothing.
+
+## measure_cycle.py
+
+```sh
+tools/release/measure_cycle.py --out "$TMPDIR/cycle.tsv" [--steps compile,tests] [--touch crates/nurt-cli/src/main.rs]
+```
+
+Measures the steps of the development cycle one after another and writes one tab-separated line per measurement: step, seconds, size of the shared build directory in MiB, free space of the disk in MiB and a note. The steps are `compile` (`cargo build --workspace --all-targets --locked`; the note says `cold` when the build directory was empty), `compile-unchanged`, `compile-one-file` (after `--touch` set the modification time of one source file), `tests` (`cargo nextest run --workspace`), `doctests` and `release-build` (`build-release.sh`, one line per target and one for the whole run, unsigned, without the setup wizards). The release build writes to a temporary directory that the script removes before it ends, also after an error or an interrupt. The script uses the build directory of the project configuration and does not set `CARGO_TARGET_DIR`. Run it once before the changes of a topic and once after them, and compare the files.
+
+### Baseline of the previous release (`v0.1.9`)
+
+The values come from the full check of `v0.1.9` on 32 cores (`run-all.sh`, 2026-12-09) and from one run of `measure_cycle.py` on the same host while another build used the shared directory. The compile and test times of the whole workspace in one run of the tools are not known for a cold directory, and the time of the release build of each of the six targets is not known; the run that measures them is part of the acceptance of a topic that changes the cycle.
+
+| Measurement | Value |
+|---|---|
+| Full check, all steps | about 40 min |
+| `test` (`cargo test --workspace`, 736 test targets in sequence) | 1042 s, of which 954 s of test execution; the coverage suite of the cases of the log alone 327 s |
+| `hygiene-style`, `hygiene-content`, `hygiene-headers` | 275 s, 170 s, 98 s (543 s together, full scan of the repository) |
+| `bindings-python-test`, `build`, `patterns` | 215 s, 145 s, 102 s |
+| `compile`, build directory of 11.8 GiB at the start, nearly cold | 164 s |
+| `compile-unchanged` | 1.3 s |
+| `compile-one-file` (`crates/nurt-cli/src/main.rs`) | 3.4 s |
+| Build directory after `compile` | 83.7 GiB; one run of the full check in its own directory: 96.8 GiB (137267 files) |
+| Free space of `/danaco-nexus` | 345 GiB before and 275 GiB after the run |
+
 ## Tests
 
-`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tools/release/full-check.sh` run it together with the other packaging tests.
+`python3 -I -m unittest discover -s packaging/tests -p 'test_release_scripts.py'` tests the parsing of the scenario results and the argument handling of the scripts. `python3 -I -m unittest discover -s packaging/tests -p 'test_setup_release.py'` tests the options `--no-setup`, `--no-windows` and `--codesign`, the check of the version of the wizard and the order of the steps of `build-release.sh`. `python3 -I -m unittest discover -s packaging/tests -p 'test_windows_resources.py'` finds every Windows resource template of the repository (`*.rc.in`, `*.rc` and any file with a `VERSIONINFO` statement, so a template that moves or is added is checked without a change of the test) and requires `FileDescription` and `ProductName` to be `Danaco Nurt` and `CompanyName` to be `Danaco Holding Group Sp. z o.o.`; the descriptions "Danaco Nurt setup" and "Danaco Nurt command shell" of the release 0.1.5 fail it. The release workflow (`packaging.yml`, job `unit`) and `tests/run-all.sh` run it together with the other packaging tests.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

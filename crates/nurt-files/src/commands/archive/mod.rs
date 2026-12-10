@@ -6,7 +6,7 @@
 // Responsibility:   Stages of the archive commands: `archive.list`, `archive.extract` and `archive.create`.
 // Dependencies:     globset, nurt_archive, nurt_contracts, nurt_testkit, serde_json, unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stages of the archive commands: `archive.list`, `archive.extract` and
@@ -31,7 +31,7 @@ use globset::{GlobBuilder, GlobMatcher};
 use nurt_archive::list::{ArchiveError, Format, Member, MemberKind};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{ArchiveEntry, Change, Effect, EffectStatus, EntryType};
 use nurt_contracts::report::NotableEntry;
 use nurt_contracts::stage::{BoundArgs, ExecCtx, RecordStream, StageImpl, StageOutput};

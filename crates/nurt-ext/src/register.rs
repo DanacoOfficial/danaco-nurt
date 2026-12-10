@@ -6,7 +6,7 @@
 // Responsibility:   Registration of the commands of an extension.
 // Dependencies:     nurt_catalog, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registration of the commands of an extension.
@@ -41,6 +41,7 @@ pub fn core_names(registry: &Registry) -> BTreeSet<String> {
     groups.chain(commands).collect()
 }
 
+/// Converts the kinds of input and output into their specifications.
 fn io_list(kinds: &[String]) -> Result<Vec<IoSpec>> {
     kinds
         .iter()
@@ -77,7 +78,7 @@ pub fn stage_spec(manifest: &Manifest, entry: &StageEntry) -> Result<StageSpec> 
             Reversibility::Irreversible,
         )
     } else if entry.writes && entry.network {
-        // The writes are journaled; what the command sends over the network
+        // The writes are recorded; what the command sends over the network
         // cannot be undone.
         (
             Category::Change,
@@ -254,6 +255,7 @@ write = ["${project}"]
 network = ["example.org"]
 "#;
 
+    /// Covers the case: a command that writes and uses the network has an external effect.
     #[test]
     fn a_command_that_writes_and_uses_the_network_has_an_external_effect() {
         let extension = extension(NETWORK_MANIFEST);
@@ -267,11 +269,13 @@ network = ["example.org"]
     struct Idle;
 
     impl ExtRuntime for Idle {
+        /// Runs the stage that produces no output.
         fn run(&self, _call: GuestCall<'_>, _ctx: &ExecCtx) -> Result<GuestOutput> {
             Ok(GuestOutput::default())
         }
     }
 
+    /// Creates an installed extension from the manifest text for the tests.
     fn extension(text: &str) -> InstalledExt {
         InstalledExt {
             manifest: Manifest::parse(text).unwrap(),
@@ -279,6 +283,7 @@ network = ["example.org"]
         }
     }
 
+    /// Covers the case: specifications follow the stage entries.
     #[test]
     fn specifications_follow_the_stage_entries() {
         let extension = extension(MANIFEST);
@@ -298,6 +303,7 @@ network = ["example.org"]
         assert_eq!(group_summary(manifest), "Checks of acme files.");
     }
 
+    /// Covers the case: extensions register their commands and implementations.
     #[test]
     fn extensions_register_their_commands_and_implementations() {
         let mut registry = Registry::load_embedded().unwrap();
@@ -316,6 +322,7 @@ network = ["example.org"]
         assert_eq!(again.code(), ErrorCode::Catalog);
     }
 
+    /// Covers the case: unknown kinds are rejected before registration.
     #[test]
     fn unknown_kinds_are_rejected_before_registration() {
         let mut registry = Registry::load_embedded().unwrap();

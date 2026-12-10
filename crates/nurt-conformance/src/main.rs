@@ -6,7 +6,7 @@
 // Responsibility:   Command line of the conformance suite of Danaco Nurt.
 // Dependencies:     clap
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command line of the conformance suite of Danaco Nurt.
@@ -101,6 +101,7 @@ enum Command {
     },
 }
 
+/// Runs the command line and returns the exit code.
 fn main() -> ExitCode {
     let cli = Cli::parse();
     let outcome = match cli.command {
@@ -153,6 +154,7 @@ struct RunArgs {
     second_volume: Option<PathBuf>,
 }
 
+/// Runs the suite against the program.
 fn run(args: RunArgs) -> Result<ExitCode, Error> {
     let second_volume = args
         .second_volume
@@ -164,7 +166,7 @@ fn run(args: RunArgs) -> Result<ExitCode, Error> {
         .iter()
         .map(|name| {
             Kind::from_name(name).ok_or_else(|| {
-                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, journal, correction, parity or binding"))
+                Error::Invalid(format!("unknown kind {name:?}; use golden, bind, error, exec, log, correction, parity or binding"))
             })
         })
         .collect::<Result<Vec<_>, _>>()?;
@@ -192,6 +194,7 @@ fn run(args: RunArgs) -> Result<ExitCode, Error> {
     })
 }
 
+/// Serves the fake server.
 fn fake_serve(cases: Option<PathBuf>, deviation: Option<String>) -> Result<ExitCode, Error> {
     let cases = cases
         .or_else(|| std::env::var_os(CASES_ENV).map(PathBuf::from))

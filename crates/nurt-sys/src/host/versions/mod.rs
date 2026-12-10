@@ -6,7 +6,7 @@
 // Responsibility:   Versions of programs read from the metadata of their files.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Versions of programs read from the metadata of their files.
@@ -39,6 +39,7 @@ pub(crate) fn read_version(path: &Path) -> Option<String> {
         .or_else(|| elf::package_version(&bytes))
 }
 
+/// Reads the file up to the size limit.
 fn read_limited(path: &Path) -> Option<Vec<u8>> {
     let file = std::fs::File::open(path).ok()?;
     if file.metadata().ok()?.len() > MAX_FILE_BYTES {

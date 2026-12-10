@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents redo.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # redo
@@ -88,7 +88,7 @@ undo 43
 
 ## Powiązane {#related}
 
-`undo`, `history`, `help skill: "journal"`.
+`undo`, `history`, `help skill: "log"`.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

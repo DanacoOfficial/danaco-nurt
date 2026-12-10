@@ -6,7 +6,7 @@
 // Responsibility:   Task of the Windows Task Scheduler for mode `user`.
 // Dependencies:     com, nurt_contracts, windows
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Task of the Windows Task Scheduler for mode `user`.
@@ -82,6 +82,7 @@ mod com {
 
     use super::TaskDefinition;
 
+    /// Converts the COM error into an error.
     fn com_error(action: &str, error: &windows::core::Error) -> Error {
         Error::new(
             ErrorCode::Service,
@@ -89,6 +90,7 @@ mod com {
         )
     }
 
+    /// Converts the boolean into the COM boolean.
     fn flag(value: bool) -> VARIANT_BOOL {
         if value { VARIANT_TRUE } else { VARIANT_FALSE }
     }
@@ -99,6 +101,7 @@ mod com {
     }
 
     impl Apartment {
+        /// Initialises COM for the calling thread.
         fn enter() -> Result<Self, Error> {
             // SAFETY: initialises COM for the calling thread; balanced by
             // `CoUninitialize` in `drop` when it succeeded.
@@ -114,6 +117,7 @@ mod com {
     }
 
     impl Drop for Apartment {
+        /// Uninitialises COM when the guard is dropped.
         fn drop(&mut self) {
             if self.initialised {
                 // SAFETY: balances the successful `CoInitializeEx` above.
@@ -122,6 +126,7 @@ mod com {
         }
     }
 
+    /// Connects to the task service and opens the root folder.
     fn connect() -> Result<(ITaskService, ITaskFolder), Error> {
         // SAFETY: COM is initialised by the caller; the arguments are valid
         // for the duration of every call.
@@ -239,6 +244,7 @@ mod com {
 mod tests {
     use super::*;
 
+    /// Covers the case: install windows task definition fields.
     #[test]
     fn install_windows_task_definition_fields() {
         let task = definition(

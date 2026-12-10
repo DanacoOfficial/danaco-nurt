@@ -6,7 +6,7 @@
 // Responsibility:   Engine classes of the backend: native functions and host data objects.
 // Dependencies:     std, rquickjs (qjs), crate, crate::quickjs::state, crate::quickjs::scope
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Engine classes of the backend.
@@ -92,6 +92,7 @@ pub(crate) unsafe fn register_classes(rt: *mut JSRuntime, globals: &Globals) -> 
     true
 }
 
+/// Releases the host data of a function object when the engine finalises it.
 unsafe extern "C" fn function_finalizer(rt: *mut JSRuntime, val: JSValue) {
     // SAFETY: the engine passes a runtime created by this backend and an
     // object of the class; the payload was stored with `Box::into_raw`.
@@ -104,6 +105,7 @@ unsafe extern "C" fn function_finalizer(rt: *mut JSRuntime, val: JSValue) {
     }
 }
 
+/// Releases the host data of a host object when the engine finalises it.
 unsafe extern "C" fn host_finalizer(rt: *mut JSRuntime, val: JSValue) {
     // SAFETY: as for `function_finalizer`.
     unsafe {
@@ -121,6 +123,7 @@ unsafe extern "C" fn host_finalizer(rt: *mut JSRuntime, val: JSValue) {
     }
 }
 
+/// Calls the native function of the object with the arguments from the engine.
 unsafe extern "C" fn native_call(
     ctx: *mut JSContext,
     func_obj: JSValue,

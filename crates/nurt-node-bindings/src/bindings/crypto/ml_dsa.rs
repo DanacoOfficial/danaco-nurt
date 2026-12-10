@@ -6,7 +6,7 @@
 // Responsibility:   ML-DSA signatures and their verification with a context string of FIPS 204 through the EVP interface of AWS-LC.
 // Dependencies:     aws-lc-sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! ML-DSA signatures with a context string.
@@ -41,6 +41,7 @@ fn nid(level: u16) -> i32 {
 struct Key(*mut EVP_PKEY);
 
 impl Drop for Key {
+    /// Frees the key when the value is dropped.
     #[allow(unsafe_code, reason = "EVP_PKEY_free releases the key that EVP_PKEY_pqdsa_new_raw_* allocated")]
     fn drop(&mut self) {
         // SAFETY: the pointer is a key that this module allocated and owns, or
@@ -53,6 +54,7 @@ impl Drop for Key {
 struct Digest(*mut EVP_MD_CTX);
 
 impl Drop for Digest {
+    /// Frees the context when the value is dropped.
     #[allow(unsafe_code, reason = "EVP_MD_CTX_free releases the context that EVP_MD_CTX_new allocated")]
     fn drop(&mut self) {
         // SAFETY: the pointer is a context that this module allocated and owns,
@@ -192,6 +194,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a signature with a context verifies only with that context.
     #[test]
     fn a_signature_with_a_context_verifies_only_with_that_context() {
         for level in [44, 65, 87] {
@@ -205,6 +208,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: the empty context agrees with the safe interface.
     #[test]
     fn the_empty_context_agrees_with_the_safe_interface() {
         let signature = sign(65, &SEED, b"", b"message", length(65)).unwrap_or_default();
@@ -212,6 +216,7 @@ mod tests {
         assert!(verifier.verify(b"message", &signature).is_ok());
     }
 
+    /// Covers the case: a context of 255 bytes is accepted and a longer one is refused.
     #[test]
     fn a_context_of_255_bytes_is_accepted_and_a_longer_one_is_refused() {
         let longest = [1_u8; MAX_CONTEXT];
@@ -222,6 +227,7 @@ mod tests {
         assert!(!verify(44, &public(44), &longer, b"message", &signature));
     }
 
+    /// Covers the case: a wrong public key is refused.
     #[test]
     fn a_wrong_public_key_is_refused() {
         assert!(!verify(44, &[0_u8; 3], b"context", b"message", &[0_u8; 2420]));

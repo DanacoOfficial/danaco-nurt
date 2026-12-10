@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between document scalars and engine values.
 // Dependencies:     apply, compare, number, nurt_contracts, quote
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between document scalars and engine values.
@@ -67,6 +67,7 @@ pub enum Syntax {
 ///
 /// assert_eq!(value_type(&Value::Decimal("1e400".to_owned())), "number");
 /// ```
+/// The example shows the use of `value_type`.
 #[must_use]
 pub const fn value_type(value: &Value) -> &'static str {
     match value {
@@ -95,6 +96,7 @@ pub const fn value_type(value: &Value) -> &'static str {
 /// let size = Value::Size(Size::from_bytes(512));
 /// assert_eq!(to_document_value(size), Value::Int(512));
 /// ```
+/// The example shows the use of `to_document_value`.
 #[must_use]
 pub fn to_document_value(value: Value) -> Value {
     match value {
@@ -114,6 +116,7 @@ pub fn to_document_value(value: Value) -> Value {
     }
 }
 
+/// Converts the fields to the form of a document.
 fn document_fields(fields: Fields) -> Fields {
     fields
         .into_iter()
@@ -131,6 +134,7 @@ fn document_fields(fields: Fields) -> Fields {
 /// let nested = Value::List(vec![Value::List(vec![Value::Int(1)])]);
 /// assert_eq!(limit_depth(&nested, Some(1)), Value::List(vec![Value::List(Vec::new())]));
 /// ```
+/// The example shows the use of `limit_depth`.
 #[must_use]
 pub fn limit_depth(value: &Value, depth: Option<u32>) -> Value {
     let Some(depth) = depth else {

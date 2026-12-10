@@ -6,12 +6,12 @@
 // Responsibility:   The handlers `on_signal` run when a signal cancels the program, and `exec` ends the program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The handlers `on_signal` run when a signal cancels the program, and `exec`
 //! ends the program: the language front end, the planner, the executor and
-//! the journal over a real directory, with the cancellation that the command
+//! the log over a real directory, with the cancellation that the command
 //! line makes of a received signal.
 
 // Tests stop at the first unexpected value by unwrapping or panicking.
@@ -40,7 +40,7 @@ const READY: &str = "ready";
 
 /// The engine over `state`, with `project` declared as the project and a
 /// reserve of 1 MiB, so that a write there is neither a write in the home
-/// directory outside the project nor left without a journal, whatever the
+/// directory outside the project nor left without a log, whatever the
 /// place of the target directory of the build and the free space of its
 /// volume.
 fn engine(state: &Path, project: &Path) -> Engine {

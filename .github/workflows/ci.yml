@@ -6,7 +6,7 @@
 # Responsibility:   Runs the repository checks of a release, once on request: hygiene, formatting, clippy, tests on Linux and Windows, documentation, dependency policy, cross-target checks and the Linux acceptance of the Node.js host.
 # Dependencies:     tools/ci/repo-hygiene.sh, tools/ci/check-commits.sh, tests/acceptance/linux/prepare.sh, tests/acceptance/linux/node.sh
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-08
+# Version:          0.1.10, 2026-12-08
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 name: CI
@@ -85,14 +85,14 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      # The scripts under tests/d1/corpus/migrate and tests/d5/corpus/code are inputs of the
+      # The scripts under tests/language/corpus/migrate and tests/documents/corpus/code are inputs of the
       # migration and symbol tests and contain faulty shell code on purpose. The
       # scripts under tests/corpus/scripts are frozen copies of public scripts
       # and of the scripts of this repository, kept unchanged. The scripts under
       # crates/nurt-shcompat/tests/corpus are the conformance cases of the shell
       # compatibility tests and contain faulty shell code on purpose.
       - name: ShellCheck
-        run: git ls-files -z '*.sh' ':!tests/d1/corpus/migrate' ':!tests/d5/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' | xargs -0 --no-run-if-empty shellcheck --shell=bash
+        run: git ls-files -z '*.sh' ':!tests/language/corpus/migrate' ':!tests/documents/corpus/code' ':!tests/corpus/scripts' ':!crates/nurt-shcompat/tests/corpus' | xargs -0 --no-run-if-empty shellcheck --shell=bash
 
   # The job checks the syntax of the workflow files with actionlint.
   workflows:

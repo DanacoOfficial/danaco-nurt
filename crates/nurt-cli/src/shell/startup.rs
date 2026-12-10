@@ -6,7 +6,7 @@
 // Responsibility:   Startup files of the interactive shell: places and division into statements.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Startup files of the interactive shell.
@@ -72,6 +72,7 @@ pub fn system_dir(env: &dyn Fn(&str) -> Option<String>) -> Option<PathBuf> {
     Some(PathBuf::from("/etc/nurt"))
 }
 
+/// Returns the existing startup files.
 fn existing(name: &str, env: &dyn Fn(&str) -> Option<String>) -> Vec<PathBuf> {
     [system_dir(env), user_dir(env)]
         .into_iter()
@@ -127,6 +128,7 @@ pub fn append_user_init(
     Ok(path)
 }
 
+/// Creates the directory readable only by the owner.
 #[cfg(unix)]
 fn create_private_directory(directory: &std::path::Path) -> Result<(), String> {
     use std::os::unix::fs::DirBuilderExt;
@@ -138,12 +140,14 @@ fn create_private_directory(directory: &std::path::Path) -> Result<(), String> {
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))
 }
 
+/// Creates the directory.
 #[cfg(not(unix))]
 fn create_private_directory(directory: &std::path::Path) -> Result<(), String> {
     std::fs::create_dir_all(directory)
         .map_err(|error| format!("cannot create {}: {error}", directory.display()))
 }
 
+/// Opens the file for appending, readable only by the owner.
 #[cfg(unix)]
 fn open_private_append(path: &std::path::Path) -> Result<std::fs::File, String> {
     use std::os::unix::fs::OpenOptionsExt;
@@ -156,6 +160,7 @@ fn open_private_append(path: &std::path::Path) -> Result<std::fs::File, String> 
         .map_err(|error| format!("cannot open {}: {error}", path.display()))
 }
 
+/// Opens the file for appending.
 #[cfg(not(unix))]
 fn open_private_append(path: &std::path::Path) -> Result<std::fs::File, String> {
     std::fs::OpenOptions::new()
@@ -211,6 +216,7 @@ pub fn chunks(text: &str) -> Vec<Chunk> {
 mod tests {
     use super::*;
 
+    /// Covers the case: statements are divided at complete lines.
     #[test]
     fn statements_are_divided_at_complete_lines() {
         let text =
@@ -233,6 +239,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a function is one statement.
     #[test]
     fn a_function_is_one_statement() {
         let text = "define prompt() {\n    list \"/a\"\n}\nalias x = \"y\"\n";
@@ -242,6 +249,7 @@ mod tests {
         assert_eq!(found[1].line, 4);
     }
 
+    /// Covers the case: an unfinished statement is kept.
     #[test]
     fn an_unfinished_statement_is_kept() {
         let found = chunks("write \"/a\" text: \"open\nline");
@@ -249,6 +257,7 @@ mod tests {
         assert_eq!(found[0].line, 1);
     }
 
+    /// Covers the case: places follow the environment.
     #[test]
     fn places_follow_the_environment() {
         let env = |name: &str| match name {
@@ -266,6 +275,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: statements are appended to the file of the account.
     #[test]
     fn statements_are_appended_to_the_file_of_the_account() {
         let root = tempfile::tempdir().unwrap();
@@ -293,12 +303,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: the variable replaces the files.
     #[test]
     fn the_variable_replaces_the_files() {
         let env = |name: &str| (name == INIT_VARIABLE).then(|| "/tmp/one.nurt".to_owned());
         assert_eq!(init_files(&env), vec![PathBuf::from("/tmp/one.nurt")]);
     }
 
+    /// Covers the case: missing files are not listed.
     #[test]
     fn missing_files_are_not_listed() {
         let root = tempfile::tempdir().unwrap();

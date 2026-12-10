@@ -6,7 +6,7 @@
 <!-- Responsibility:   Reference of the `nurt` executable: invocation, interactive session and the protocol servers that it hosts. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # nurt
@@ -41,7 +41,7 @@ The shell removes the quotes of its own before it starts the program, so a text 
 | `--version` | flag | | Print the version with the build data, the copyright and the license. |
 | `-h`, `--help` | flag | | Print the usage. As the first argument after the name of a subcommand it prints the usage of that subcommand and ends with exit code 0, without running it. |
 
-The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
+The options of a program (`--variant`, `--preview`, `--approve`, `--trace`, `--answer`, `--json`, `--format`, `--limit`, `--cursor`, `--verbosity`, `--privilege`, `--as-user`) are accepted before the first word of a program, so `nurt --preview remove ...` equals `nurt exec --preview remove ...`. Words after the first word of a program belong to the program. The language has no options with a dash.
 
 ## Output and colour
 
@@ -117,7 +117,7 @@ Runs a program given as arguments.
 Syntax:
 
 ```
-nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N]
+nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N]
           [--cursor C] [--verbosity V] [--privilege P] [--as-user NAME] <program>
 ```
 
@@ -125,8 +125,9 @@ nurt exec [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format
 |---|---|---|---|
 | `--variant` | `a`, `b`, `c` | configured variant | Notation of the program text. |
 | `--preview` | flag | off | Compute the effect without applying it. |
-| `--approve` | flag | off | Approve a change that reaches `scope.approve_targets` or `scope.approve_bytes` over the whole program; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it and confirms itself with `E_CONFIRM`. |
+| `--approve` | flag | off | Approve a critical command or a run with elevated rights; without it the plan is returned and the error is `E_APPROVAL_REQUIRED`. Sets the call option `approve: true`; the command `erase` is not subject to it. |
 | `--trace` | flag | off | Write the trace of the execution into the result: a line for every statement, branch and iteration, with the line of the program (`spec/report.md`, section 2.3). Sets the call option `trace: true`; the equivalent of `set -x` and `Set-PSDebug -Trace 1`. |
+| `--answer` | flag | off | Put a short answer in sentences, with the program that was run, at the beginning of the text of the result (at most 300 characters). Sets the call option `answer: true`; a program given as a sentence in natural language gets the answer without this option. |
 | `--json` | flag | off | Same as `--format json`. |
 | `--format` | `text`, `json`, `markdown`, `compact` | `text` | Format of the result. |
 | `--limit` | integer 1 to 5000 | 50 | Records per page. |
@@ -150,7 +151,7 @@ nurt exec --preview remove "/tmp/build/old.log"
 Runs a program file with the values of its parameters. The file is one program: several statements, `when`, loops, `steps` and functions are allowed; several pipelines that change are written with `steps`. A first line starting with `#!` is ignored.
 
 ```text
-nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V]
+nurt run <file> [name: value | flag ...] [--variant a|b|c] [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V]
 nurt run <file> --help
 ```
 
@@ -184,7 +185,7 @@ Runs a script file. Each pipeline of the file is its own operation. A first line
 Syntax:
 
 ```
-nurt script <file | -> [--preview] [--approve] [--trace] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
+nurt script <file | -> [--preview] [--approve] [--trace] [--answer] [--json | --format F] [--limit N] [--verbosity V] [--privilege P] [--as-user NAME]
 ```
 
 The file `-` is the standard input. The options are those of `exec`.
@@ -462,7 +463,7 @@ nurt serve --stdio | --socket <path> [--framing ndjson|content-length] [--stub <
 | Parameter | Type | Default | Meaning |
 |---|---|---|---|
 | `--stdio` | flag | none | Serves one client on the standard input and output. |
-| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.9; connect with `--stdio`. |
+| `--socket <path>` | path | none | Reserved for a local socket transport. The option is recognised and ends with exit code 3 in release 0.1.10; connect with `--stdio`. |
 | `--framing` | `ndjson` or `content-length` | `ndjson` | Framing of the messages. |
 | `--stub <directory>` | path | none | Answers requests from recorded cases instead of the engine. Needs the `stub` feature; without it the command ends with exit code 3. |
 
@@ -517,8 +518,29 @@ Translates a shell script to a Nurt script.
 Syntax:
 
 ```
-nurt migrate <file.sh | file.ps1>
+nurt migrate <file.sh | file.ps1 | file.bat | file.cmd> [--language bash|powershell|cmd]
 ```
+
+The language of the script comes from the extension (`.sh` and `.bash` are bash, `.ps1` is PowerShell, `.bat` and `.cmd` are `cmd`) or from the `#!` line, or from `--language`.
+
+A batch file is divided into statements with the reader and the parser of `nurt-cmd`, the batch-file parser of Nurt; `nurt migrate` has no second parser of batch files. `rem` and `::` lines become comments of the program; labels, `goto`, `exit`, `if`, `for` and blocks in parentheses have no equivalent and are reported as statements without a translation. The rules of the statements have the identifiers `C01` and up:
+
+| Rule | Statement | Program |
+|---|---|---|
+| `C01` | `echo text` | `evaluate "text"` |
+| `C02` | `echo on`, `echo off`, `setlocal`, `endlocal` | no program |
+| `C03` | `cls`, `title`, `color`, `prompt`, `chcp` | no program, with an assumption |
+| `C04` | `mkdir`, `md` | `create <paths> type: directory` |
+| `C05` | `rmdir`, `rd` | `remove <paths> on_missing: error`; without `/s` with the assumption that the directory is empty |
+| `C06` | `copy` | `copy "a" to: "b" preserve: false`, or `into:` for a destination that ends with `\` |
+| `C07` | `move` | `move "a" to: "b"`, or `into:` |
+| `C08` | `del`, `erase` | `remove <paths>` |
+| `C09` | `ren`, `rename` | `move "a" to: "<directory of a>/<new name>"` |
+| `C10` | `type` | `read <paths>` |
+| `C11` | `echo text > file`, `echo text >> file` | `write "file" "text\n" mode: overwrite` or `mode: append` |
+| `C12` | `dir` | `list "path"`, or a `find` with `glob:` for a wildcard |
+
+A path is written with `/` in the program. A wildcard in the last part of a source path becomes a `find` with `glob:` that is piped into `copy`, `move` or `remove`. `&&` joins two statements; `&` joins them with the assumption that the script stops on the first error; `||` and `|` have no translation. A redirection that only discards output (`>nul`, `2>&1`) is left out with an assumption. A relative path is reported as `E_PATH_RELATIVE`, and `cd`, `chdir` and `pushd` with a literal directory make the report propose that directory as the invocation parameter `base`. A variable or a parameter of the batch file (`%x%`, `%1`, `!x!`) and every command without a rule are reported as `E_UNCORRECTABLE` with the reason.
 
 A statement without a translation stays in the program as a comment with its error code, its problem and its fix. The header of the program and the field `untranslated` of the report name the places of these statements (`line 7`, `lines 7, 12`). `nurt migrate` never proposes a shell (`bash`, `pwsh`) as the way to run what it could not translate.
 

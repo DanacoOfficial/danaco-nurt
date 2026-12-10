@@ -6,7 +6,7 @@
 // Responsibility:   The cmdlets of the ActiveDirectory module on the directory.* commands.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The cmdlets of the `ActiveDirectory` module on the commands
@@ -50,6 +50,7 @@ struct AdField {
     conv: Conv,
 }
 
+/// Builds the description of a directory field from the name, the attributes and the conversion.
 const fn af(name: &'static str, attributes: &'static [&'static str], conv: Conv) -> AdField {
     AdField {
         name,
@@ -208,6 +209,7 @@ enum Kind {
 }
 
 impl Kind {
+    /// Returns the lower case word of the kind of object.
     fn word(self) -> &'static str {
         match self {
             Kind::User => "user",
@@ -217,6 +219,7 @@ impl Kind {
         }
     }
 
+    /// Returns the fields of the kind of object.
     fn fields(self) -> &'static [AdField] {
         match self {
             Kind::User => USER_FIELDS,
@@ -226,6 +229,7 @@ impl Kind {
         }
     }
 
+    /// Returns the directory attributes that are requested for the kind of object.
     fn attributes(self) -> &'static [&'static str] {
         match self {
             Kind::User => USER_ATTRIBUTES,
@@ -235,6 +239,7 @@ impl Kind {
         }
     }
 
+    /// Returns the type names of the kind of object.
     fn type_names(self) -> &'static [&'static str] {
         match self {
             Kind::User => &[
@@ -541,6 +546,7 @@ fn attributes_of(record: &serde_json::Value) -> Option<&Attributes> {
         .or_else(|| record.as_object())
 }
 
+/// Returns the first text of the value.
 fn first_text(value: &serde_json::Value) -> String {
     match value {
         serde_json::Value::Array(items) => items
@@ -551,6 +557,7 @@ fn first_text(value: &serde_json::Value) -> String {
     }
 }
 
+/// Converts the attribute of the field to a value.
 fn convert(map: &Attributes, field: &AdField) -> Value {
     let Some(found) = attribute(map, field.attributes) else {
         return Value::Null;
@@ -709,6 +716,7 @@ fn with_connection(cx: &mut dyn CmdletContext, mut program: Prog) -> Prog {
     program
 }
 
+/// Builds the error for the invalid filter.
 fn filter_error(filter: &str, message: &str) -> RuntimeError {
     RuntimeError::new(
         "System.ArgumentException",
@@ -733,6 +741,7 @@ fn ldap_filter_of(cx: &mut dyn CmdletContext) -> Result<Option<String>, RuntimeE
     }
 }
 
+/// Builds the search program for the kind of object.
 fn search_program(
     cx: &mut dyn CmdletContext,
     kind: Kind,
@@ -784,6 +793,7 @@ fn search_program(
     Ok((program, requested, all))
 }
 
+/// Searches the directory objects of the kind and writes them to the output.
 fn get_objects(cx: &mut dyn CmdletContext, kind: Kind) -> Result<(), RuntimeError> {
     let (program, requested, all) = search_program(cx, kind)?;
     let result = execute(cx, "directory.find", &program.build(), false)?;
@@ -807,22 +817,27 @@ fn get_objects(cx: &mut dyn CmdletContext, kind: Kind) -> Result<(), RuntimeErro
     emit(cx, out)
 }
 
+/// Implements the Get-ADUser cmdlet.
 fn get_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     get_objects(cx, Kind::User)
 }
 
+/// Implements the Get-ADGroup cmdlet.
 fn get_ad_group(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     get_objects(cx, Kind::Group)
 }
 
+/// Implements the Get-ADComputer cmdlet.
 fn get_ad_computer(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     get_objects(cx, Kind::Computer)
 }
 
+/// Implements the Get-ADOrganizationalUnit cmdlet.
 fn get_ad_organizational_unit(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     get_objects(cx, Kind::Unit)
 }
 
+/// Implements the Get-ADGroupMember cmdlet.
 fn get_ad_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let identity =
         raw(cx, "Identity").ok_or_else(|| invalid_parameters("-Identity is required."))?;
@@ -897,6 +912,7 @@ fn named_attributes(cx: &mut dyn CmdletContext) -> Vec<(String, String)> {
     entries
 }
 
+/// Returns the entries of the table parameter.
 fn table_entries(cx: &mut dyn CmdletContext, name: &str) -> Vec<(String, String)> {
     let Some(Value::Hashtable(table)) = raw(cx, name) else {
         return Vec::new();
@@ -909,6 +925,7 @@ fn table_entries(cx: &mut dyn CmdletContext, name: &str) -> Vec<(String, String)
     entries
 }
 
+/// Returns the password parameter as text.
 fn password_value(cx: &mut dyn CmdletContext, name: &str) -> Result<Option<String>, RuntimeError> {
     let Some(value) = raw(cx, name) else {
         return Ok(None);
@@ -922,6 +939,7 @@ fn password_value(cx: &mut dyn CmdletContext, name: &str) -> Result<Option<Strin
     Ok(Some(text_value))
 }
 
+/// Implements the New-ADUser cmdlet.
 fn new_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let name = text(cx, "Name")
         .or_else(|| text(cx, "SamAccountName"))
@@ -961,6 +979,7 @@ fn new_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Set-ADUser cmdlet.
 fn set_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let identity_value =
         raw(cx, "Identity").ok_or_else(|| invalid_parameters("-Identity is required."))?;
@@ -1011,6 +1030,7 @@ fn set_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Implements the Remove-ADUser cmdlet.
 fn remove_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let identity_value =
         raw(cx, "Identity").ok_or_else(|| invalid_parameters("-Identity is required."))?;
@@ -1026,6 +1046,7 @@ fn remove_ad_user(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     Ok(())
 }
 
+/// Adds or removes the members of a group.
 fn group_members(
     cx: &mut dyn CmdletContext,
     action: &str,
@@ -1049,14 +1070,17 @@ fn group_members(
     Ok(())
 }
 
+/// Implements the Add-ADGroupMember cmdlet.
 fn add_ad_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     group_members(cx, "add", "Add-ADGroupMember")
 }
 
+/// Implements the Remove-ADGroupMember cmdlet.
 fn remove_ad_group_member(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     group_members(cx, "remove", "Remove-ADGroupMember")
 }
 
+/// Implements the Set-ADAccountPassword cmdlet.
 fn set_ad_account_password(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let identity_value =
         raw(cx, "Identity").ok_or_else(|| invalid_parameters("-Identity is required."))?;
@@ -1078,6 +1102,7 @@ fn set_ad_account_password(cx: &mut dyn CmdletContext) -> Result<(), RuntimeErro
     Ok(())
 }
 
+/// Runs an action on an account.
 fn account_action(
     cx: &mut dyn CmdletContext,
     action: &str,
@@ -1095,18 +1120,22 @@ fn account_action(
     Ok(())
 }
 
+/// Implements the Unlock-ADAccount cmdlet.
 fn unlock_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     account_action(cx, "unlock", "Unlock-ADAccount")
 }
 
+/// Implements the Enable-ADAccount cmdlet.
 fn enable_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     account_action(cx, "enable", "Enable-ADAccount")
 }
 
+/// Implements the Disable-ADAccount cmdlet.
 fn disable_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     account_action(cx, "disable", "Disable-ADAccount")
 }
 
+/// Implements the Search-ADAccount cmdlet.
 fn search_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let mut states: Vec<(&str, Option<&str>)> = Vec::new();
     if flag(cx, "AccountDisabled") {
@@ -1179,6 +1208,7 @@ fn search_ad_account(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, out)
 }
 
+/// Writes a single record that is built from the fields.
 fn single_record(
     cx: &mut dyn CmdletContext,
     command: &str,
@@ -1201,6 +1231,7 @@ fn single_record(
     emit(cx, out)
 }
 
+/// Implements the Get-ADDomain cmdlet.
 fn get_ad_domain(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     single_record(
         cx,
@@ -1210,6 +1241,7 @@ fn get_ad_domain(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     )
 }
 
+/// Implements the Get-ADForest cmdlet.
 fn get_ad_forest(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     single_record(
         cx,

@@ -6,15 +6,15 @@
 // Responsibility:   Test support for `git.reset` and `git.stash`.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support for `git.reset` and `git.stash`.
 //!
-//! [`Journal`] runs a transaction against the real file system and fails
+//! [`Log`] runs a transaction against the real file system and fails
 //! when anything below the test directory changed without being declared;
 //! the object store is exempt. Committed operations are undone byte for
-//! byte with [`Journal::undo_last`]. The remaining helpers build
+//! byte with [`Log::undo_last`]. The remaining helpers build
 //! repositories with staged and unstaged changes and read their state.
 
 use std::collections::BTreeMap;
@@ -25,9 +25,9 @@ use gix::bstr::{BStr, ByteSlice};
 use gix::hash::ObjectId;
 use gix::index::entry::{Flags, Mode, Stat};
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::stage::{ExecCtx, StageFrame};
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, assert_declared, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, assert_declared, tree_state};
 use nurt_git::testutil::{FixedClock, TestHost};
 pub(crate) use nurt_git::testutil::{Fixture, RepoBuilder};
 
@@ -55,15 +55,15 @@ pub(crate) fn ctx() -> ExecCtx {
         .build()
 }
 
-/// Journal for tests: runs a transaction on the real file system and
+/// Log for tests: runs a transaction on the real file system and
 /// checks that every change below the test directory was declared.
 #[derive(Debug, Default)]
-pub(crate) struct Journal {
-    inner: RecordingJournal,
+pub(crate) struct Log {
+    inner: RecordingLog,
 }
 
-impl Journal {
-    /// Empty journal.
+impl Log {
+    /// Empty log.
     pub(crate) fn new() -> Self {
         Self::default()
     }
@@ -117,12 +117,14 @@ pub(crate) fn state(fx: &Fixture) -> BTreeMap<PathBuf, Snapshot> {
     tree_state(fx.path())
 }
 
+/// Returns whether the file is executable.
 #[cfg(unix)]
 fn is_executable(path: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(path).is_ok_and(|meta| meta.permissions().mode() & 0o111 != 0)
 }
 
+/// Returns false because executability is not available on this platform.
 #[cfg(not(unix))]
 fn is_executable(_path: &Path) -> bool {
     false
@@ -149,6 +151,7 @@ pub(crate) fn remove(fx: &Fixture, rel: &str) {
     std::fs::remove_file(fx.path().join(rel)).expect("file removed");
 }
 
+/// Loads the index file of the fixture.
 fn load_index(fx: &Fixture) -> gix::index::File {
     let path = fx.git_dir().join("index");
     if !path.exists() {
@@ -159,6 +162,7 @@ fn load_index(fx: &Fixture) -> gix::index::File {
         .expect("index read")
 }
 
+/// Stores the index file of the fixture.
 fn store_index(fx: &Fixture, mut file: gix::index::File) {
     file.remove_tree();
     let mut out = Vec::new();
@@ -167,6 +171,7 @@ fn store_index(fx: &Fixture, mut file: gix::index::File) {
     std::fs::write(fx.git_dir().join("index"), out).expect("index written");
 }
 
+/// Returns the stat of the file.
 fn file_stat(path: &Path) -> Stat {
     gix::index::fs::Metadata::from_path_no_follow(path)
         .ok()

@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.diff. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.diff
@@ -91,6 +91,10 @@ relative. The identifier and the fingerprint of a hunk are not written; the
 verbosity `detailed`, the parameter `fields` and the JSON view give the records
 with all their fields. In Markdown the difference is a fenced block marked
 `diff`.
+
+The first line of a result that holds all the changes ends with a conclusion in one
+sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`. A result cut by `limit`
+has none.
 
 ## Parameters
 

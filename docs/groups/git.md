@@ -10,7 +10,7 @@ summary: Read and change Git repositories in process, without an external progra
 <!-- Responsibility:   Documents Group git. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Group git
@@ -37,8 +37,17 @@ stops below every directory listed in `GIT_CEILING_DIRECTORIES`.
 
 A repository owned by another account is opened only when `safe.directory`
 lists it, as in `git`; the error offers the entry to add. A repository that
-uses `extensions.refStorage=reftable` or an extension that is not
-implemented fails with `E_GIT_UNSUPPORTED` before anything is read.
+uses an extension that is not implemented, or a reference storage other than
+`files` and `reftable`, fails with `E_GIT_UNSUPPORTED` before anything is
+read. A repository with `extensions.refStorage=reftable` is read and written
+like one with files: the references and the logs live in the tables of
+`reftable/` (the format of Git, names of 20 bytes), a change of references is
+written as a new table, and tables of a similar size are merged. A linked
+working tree of such a repository is not supported. While a command runs, the
+repository is served through a temporary directory `nurt-reftable-*` inside
+the repository directory, which links the other entries of the repository
+directory (on Windows with symbolic links, which need the privilege to create
+them); the directory is removed when the command ends.
 `core.fsmonitor` is not used: the files are checked directly and the report
 notes `fsmonitor_ignored`.
 

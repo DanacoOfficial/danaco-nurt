@@ -6,7 +6,7 @@
 // Responsibility:   The `read` command: text of files with line selections, conditional reads, outlines, document keys and notebook cells.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `read` command: text of files with line selections, conditional
@@ -89,6 +89,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Read {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -97,6 +98,7 @@ impl StageImpl for Read {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
@@ -116,6 +118,7 @@ enum CacheRef<'a> {
 }
 
 impl CacheRef<'_> {
+    /// Returns the cache that the command uses.
     fn get(&self) -> &dyn ReadCache {
         match self {
             Self::Shared(cache) => cache.as_ref(),
@@ -127,6 +130,7 @@ impl CacheRef<'_> {
 type Targets<'a> = Box<dyn Iterator<Item = Result<Target>> + Send + 'a>;
 
 impl ReadStage for Read {
+    /// Runs the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -254,6 +258,7 @@ fn decompress_param(args: &BoundArgs) -> bool {
     )
 }
 
+/// Settings of a call shared by all its targets, read from the arguments.
 fn read_options(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReadOptions> {
     let depth = non_negative(args, DEPTH)?.map(|depth| u32::try_from(depth).unwrap_or(u32::MAX));
     Ok(ReadOptions {
@@ -267,11 +272,12 @@ fn read_options(args: &BoundArgs, ctx: &ExecCtx) -> Result<ReadOptions> {
             .text(UNCHANGED_SINCE)?
             .map(TagMatch::parse)
             .transpose()?,
-        since: args.text(SINCE)?.map(TagMatch::parse).transpose()?,
+        since: args.text(SINCE)?.map(TagMatch::parse_since).transpose()?,
         known: known_param(args, ctx)?,
     })
 }
 
+/// Returns the view given in the arguments.
 fn view_param(args: &BoundArgs) -> Result<View> {
     match args.value(VIEW) {
         None | Some(Value::Null) => Ok(View::Full),
@@ -290,6 +296,7 @@ fn view_param(args: &BoundArgs) -> Result<View> {
     }
 }
 
+/// Returns the non-negative number given in the argument.
 fn non_negative(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     match args.int(name)? {
         None => Ok(None),
@@ -302,6 +309,7 @@ fn non_negative(args: &BoundArgs, name: &str) -> Result<Option<u64>> {
     }
 }
 
+/// Returns the maximum line length given in the arguments.
 fn max_line_param(args: &BoundArgs) -> Result<Option<usize>> {
     match args.int(MAX_LINE)? {
         None => Ok(None),
@@ -313,6 +321,7 @@ fn max_line_param(args: &BoundArgs) -> Result<Option<usize>> {
     }
 }
 
+/// Returns the files and the tags that the caller already knows.
 fn known_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<(AbsPath, TagMatch)>> {
     match args.value(KNOWN) {
         None | Some(Value::Null) => Ok(Vec::new()),
@@ -327,6 +336,7 @@ fn known_param(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<(AbsPath, TagMatch
     }
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -374,6 +384,7 @@ fn source_targets(args: &BoundArgs, ctx: &ExecCtx, view: View) -> Result<Vec<Tar
     Ok(targets)
 }
 
+/// Maps the item of the arguments to a target.
 fn map_target(args: &BoundArgs, item: &Value, ctx: &ExecCtx) -> Result<Target> {
     let Value::Map(fields) = item else {
         return Err(type_error(args, TARGETS, "a list of maps"));
@@ -412,6 +423,7 @@ fn entry_target(
     }))
 }
 
+/// Checks that the view fits the selector.
 fn check_view(view: View, selector: &Selector) -> Result<()> {
     if view.combines_with(selector) {
         Ok(())
@@ -427,6 +439,10 @@ fn check_view(view: View, selector: &Selector) -> Result<()> {
 }
 
 #[cfg(test)]
+#[path = "tests/since_last.rs"]
+mod since_last;
+
+#[cfg(test)]
 mod tests {
     use std::time::Duration;
 
@@ -439,10 +455,12 @@ mod tests {
 
     use super::*;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Creates the context with a file for the tests.
     fn with_file(path: &str, content: &[u8]) -> (TestContext, AbsPath) {
         let test = TestContext::new();
         let path = abs(path);
@@ -450,6 +468,7 @@ mod tests {
         (test, path)
     }
 
+    /// Builds the arguments from the values for the tests.
     fn value_args(pairs: Vec<(&str, Value)>) -> BoundArgs {
         pairs
             .into_iter()
@@ -458,10 +477,12 @@ mod tests {
             })
     }
 
+    /// Creates a path value for the tests.
     fn path_value(path: &AbsPath) -> Value {
         Value::Path(path.to_language_string())
     }
 
+    /// Runs the stage with the context and the arguments for the tests.
     fn run_with(
         stage: &Read,
         ctx: &ExecCtx,
@@ -475,10 +496,12 @@ mod tests {
         }
     }
 
+    /// Runs the read command and returns its records for the tests.
     fn run(ctx: &ExecCtx, args: &BoundArgs) -> Result<Vec<Record>> {
         run_with(&Read::default(), ctx, args, StageInput::none())
     }
 
+    /// Converts the records into contents for the tests.
     fn contents(records: Vec<Record>) -> Vec<Content> {
         records
             .into_iter()
@@ -486,6 +509,7 @@ mod tests {
             .collect()
     }
 
+    /// Creates the files for the tests.
     fn files(test: &TestContext, list: &[(&str, &str)]) -> Vec<AbsPath> {
         list.iter()
             .map(|(path, content)| {
@@ -496,6 +520,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: descriptor names the source and entry forms.
     #[test]
     fn descriptor_names_the_source_and_entry_forms() {
         let descriptor = Read::default().descriptor();
@@ -506,6 +531,7 @@ mod tests {
         assert_eq!(stages().len(), 1);
     }
 
+    /// Covers the case: several paths are read in order with the call selector.
     #[test]
     fn several_paths_are_read_in_order_with_the_call_selector() {
         let test = TestContext::new();
@@ -520,6 +546,7 @@ mod tests {
         assert_eq!(read[0].path.as_str(), paths[0].to_language_string());
     }
 
+    /// Covers the case: targets carry their own selectors.
     #[test]
     fn targets_carry_their_own_selectors() {
         let test = TestContext::new();
@@ -549,6 +576,7 @@ mod tests {
         assert_eq!(read[1].text, "# B\ny\n");
     }
 
+    /// Covers the case: selectors of the call and of targets conflict.
     #[test]
     fn selectors_of_the_call_and_of_targets_conflict() {
         let (test, path) = with_file("/p/a.txt", "x\n".as_bytes());
@@ -564,6 +592,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a call without targets is rejected.
     #[test]
     fn a_call_without_targets_is_rejected() {
         let test = TestContext::new();
@@ -571,6 +600,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: whole file views reject selectors.
     #[test]
     fn whole_file_views_reject_selectors() {
         let (test, path) = with_file("/p/a.txt", b"x\n");
@@ -591,6 +621,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: entries are read and directories skipped.
     #[test]
     fn entries_are_read_and_directories_skipped() {
         let test = TestContext::new();
@@ -614,6 +645,7 @@ mod tests {
         assert_eq!(texts, ["a\n", "b\n"]);
     }
 
+    /// Covers the case: known files are left out.
     #[test]
     fn known_files_are_left_out() {
         let test = TestContext::new();
@@ -637,6 +669,7 @@ mod tests {
         assert_eq!(read[0].text, "b\n");
     }
 
+    /// Covers the case: since uses the cache of the stage.
     #[test]
     fn since_uses_the_cache_of_the_stage() {
         let (test, path) = with_file("/p/a.txt", b"one\ntwo\n");
@@ -656,6 +689,7 @@ mod tests {
         assert_eq!(fresh[0].text, "one\nTWO\n");
     }
 
+    /// Covers the case: a cache registered by the engine is shared.
     #[test]
     fn a_cache_registered_by_the_engine_is_shared() {
         let (test, path) = with_file("/p/a.txt", b"one\n");
@@ -674,6 +708,7 @@ mod tests {
         assert_eq!(hunks[0].lines, ["-zero", "+one"]);
     }
 
+    /// Covers the case: around with context and line numbers.
     #[test]
     fn around_with_context_and_line_numbers() {
         let text: String = (1..=30)
@@ -700,6 +735,7 @@ mod tests {
         assert_eq!(read[0].range, Some(Range::new(Some(11), Some(13)).unwrap()));
     }
 
+    /// Covers the case: missing files and unknown binary content fail and hex dumps them.
     #[test]
     fn missing_files_and_unknown_binary_content_fail_and_hex_dumps_them() {
         let (test, path) = with_file("/p/a.bin", b"\x00\x01\x02\x03\x00\x00");
@@ -724,6 +760,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parameter values are checked.
     #[test]
     fn parameter_values_are_checked() {
         let (test, path) = with_file("/p/a.txt", b"x\n");
@@ -747,6 +784,7 @@ mod tests {
         assert_eq!(error(VIEW, Value::Int(1)), ErrorCode::Type);
     }
 
+    /// Covers the case: signatures of binary formats are recognised before text.
     #[test]
     fn signatures_of_binary_formats_are_recognised_before_text() {
         let gzip = b"\x1f\x8b\x08\x00\x00\x00";
@@ -776,6 +814,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: decompress is off only for none.
     #[test]
     fn decompress_is_off_only_for_none() {
         let with = |value: Value| value_args(vec![(DECOMPRESS, value)]);
@@ -785,6 +824,7 @@ mod tests {
         assert!(!decompress_param(&with(Value::Text("none".to_owned()))));
     }
 
+    /// Covers the case: an ascii pdf signature is read as a document and a named encoding as text.
     #[test]
     fn an_ascii_pdf_signature_is_read_as_a_document_and_a_named_encoding_as_text() {
         let (test, path) = with_file("/p/a.pdf", b"%PDF-1.4\nnot a document\n");

@@ -6,7 +6,7 @@
 // Responsibility:   Hast plugin of the Sätteri Markdown processor that links the first mention of a term of the product in a document to the page that describes it, in the language of the document. Only running text is linked: a paragraph, a list item or a definition; text in a link or a linked card, in code and in a heading stays as it is, and a page does not link to itself.
 // Dependencies:     satteri, website.config.site, website.src.lib.markdown.hast-command-links (document marker)
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { defineHastPlugin } from 'satteri';
@@ -24,7 +24,7 @@ interface Term {
 
 const terms: readonly Term[] = [
   { path: '/product/effect-reports/', forms: { en: ['change reports', 'change report', 'report of its effects'], pl: ['raport zmian', 'raportu zmian', 'raportem zmian', 'raporcie zmian', 'raporty zmian', 'raportów zmian'] } },
-  { path: '/product/trash-and-undo/', forms: { en: ['journal'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
+  { path: '/product/trash-and-undo/', forms: { en: ['log'], pl: ['dziennikiem', 'dziennika', 'dzienniku', 'dziennik'] } },
   { path: '/product/commands/', forms: { en: ['command catalog'], pl: ['katalogiem poleceń', 'katalogu poleceń', 'katalog poleceń'] } },
   { path: '/product/ai-agents/', forms: { en: ['Model Context Protocol'], pl: ['Model Context Protocol'] } },
   { path: '/product/migration/', forms: { en: ['nurt migrate'], pl: ['nurt migrate'] } },
@@ -47,6 +47,7 @@ const terms: readonly Term[] = [
 const base = site.base === '/' ? '' : site.base.replace(/\/$/, '');
 const PROSE = new Set(['p', 'li', 'dd']);
 
+// Escapes the text for use in the regular expression.
 function escape(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -57,6 +58,7 @@ const patterns: Record<Locale, RegExp> = {
   pl: new RegExp(`(?<![\\p{L}\\p{N}-])(${terms.flatMap((term) => term.forms.pl).sort((a, b) => b.length - a.length).map(escape).join('|')})(?![\\p{L}\\p{N}-])`, 'giu'),
 };
 
+// Returns the term of the form for the locale.
 function termOf(form: string, locale: Locale): Term | undefined {
   const wanted = form.toLowerCase();
   return terms.find((term) => term.forms[locale].some((candidate) => candidate.toLowerCase() === wanted));
@@ -67,6 +69,7 @@ interface Origin {
   readonly path: string;
 }
 
+// Reads the origin of the document from its marker.
 function origin(source: string, fileURL: URL | undefined): Origin {
   const marker = /<!--nurt-document:(en|pl):([^>]*?)-->/.exec(source);
   if (marker) {
@@ -79,6 +82,7 @@ function origin(source: string, fileURL: URL | undefined): Origin {
 
 export const termLinks = defineHastPlugin({
   name: 'nurt-term-links',
+  // Links the terms in the text of the node.
   text(node, ctx) {
     const parent = ctx.parent(node);
     if (!parent || parent.type !== 'element' || !PROSE.has(parent.tagName) || insideLink(node, (current) => ctx.parent(current))) {
@@ -92,7 +96,7 @@ export const termLinks = defineHastPlugin({
     for (let match = pattern.exec(node.value); match; match = pattern.exec(node.value)) {
       const term = termOf(match[1], from.locale);
       const rest = node.value.slice(match.index + match[1].length);
-      // A term that closes its piece of text names what follows it (a file, a value), and a journal of changes is the changelog, not the journal of the product.
+      // A term that closes its piece of text names what follows it (a file, a value), and a log of changes is the changelog, not the log of the product.
       if (!term || linked.has(term.path) || term.path === from.path || from.path.startsWith(term.path) || rest.trim() === '' || /^ (zmian|of changes)/.test(rest)) {
         continue;
       }

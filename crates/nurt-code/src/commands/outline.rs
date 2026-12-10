@@ -6,7 +6,7 @@
 // Responsibility:   The `code.outline` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `code.outline` stage.
@@ -67,6 +67,7 @@ impl CodeOutline {
         }
     }
 
+    /// Builds the records of the outline of the file.
     fn outline(&self, ctx: &ExecCtx, path: &Path, depth: Option<u32>) -> Result<Vec<Record>> {
         let source = read_source(ctx, path)?;
         let etag = source.entity_tag();
@@ -114,6 +115,7 @@ fn language_name(registry: &Registry, path: &Path) -> String {
     )
 }
 
+/// Builds the error for the file without a language.
 fn no_language(path: &Path) -> Error {
     Error::new(
         ErrorCode::UnsupportedLanguage,
@@ -144,6 +146,7 @@ fn server_error(path: &Path, error: &SemanticError) -> Error {
     }
 }
 
+/// Returns the depth of the outline from the arguments.
 fn depth_arg(args: &BoundArgs) -> Result<Option<u32>> {
     let Some(depth) = args.int("depth")? else {
         return Ok(None);
@@ -156,6 +159,7 @@ fn depth_arg(args: &BoundArgs) -> Result<Option<u32>> {
     })
 }
 
+/// Returns the path of the file from the arguments.
 fn path_arg(args: &BoundArgs, ctx: &ExecCtx) -> Result<PathBuf> {
     let text = shared::path_arg(args, "path")?.ok_or_else(|| {
         Error::new(
@@ -167,6 +171,7 @@ fn path_arg(args: &BoundArgs, ctx: &ExecCtx) -> Result<PathBuf> {
 }
 
 impl StageImpl for CodeOutline {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -175,12 +180,14 @@ impl StageImpl for CodeOutline {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CodeOutline {
+    /// Executes the stage and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -201,6 +208,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: language of a file comes from the registry or the extension.
     #[test]
     fn language_of_a_file_comes_from_the_registry_or_the_extension() {
         let registry = Registry::builtin();
@@ -209,6 +217,7 @@ mod tests {
         assert_eq!(language_name(registry, Path::new("/p/Makefile")), "");
     }
 
+    /// Covers the case: negative depth is rejected.
     #[test]
     fn negative_depth_is_rejected() {
         let args = BoundArgs::new(COMMAND).with("depth", ArgValue::Value(Value::Int(-1)), false);

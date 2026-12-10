@@ -6,7 +6,7 @@
 // Responsibility:   Text functions: slices, removal of a prefix or a suffix, splitting, joining, padding, searching and the default value.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text functions: slices, removal of a prefix or a suffix, splitting,
@@ -75,6 +75,7 @@ fn url_encode(args: &Args) -> Result<Value> {
     Ok(Value::Text(encoded))
 }
 
+/// Returns the integer argument at the index or a type error.
 fn int_arg(function: &str, args: &Args, index: usize) -> Result<i64> {
     match args.get(index) {
         Value::Int(int) => Ok(*int),
@@ -86,6 +87,7 @@ fn int_arg(function: &str, args: &Args, index: usize) -> Result<i64> {
     }
 }
 
+/// Returns the text of the value, or none when it is null.
 fn text_or_null<'v>(function: &str, value: &'v Value) -> Result<Option<&'v str>> {
     match value {
         Value::Null => Ok(None),
@@ -106,6 +108,7 @@ fn substring(args: &Args) -> Result<Value> {
     map_text("substring", args.get(0), |text| slice(text, start, length))
 }
 
+/// Returns the part of the text that starts at the character index and has the optional length.
 fn slice(text: &str, start: i64, length: Option<i64>) -> String {
     let total = i64::try_from(text.chars().count()).unwrap_or(i64::MAX);
     let from = if start < 0 {
@@ -132,6 +135,7 @@ enum Pattern {
     Matching(regex::Regex),
 }
 
+/// Builds the pattern from the value of the argument.
 fn pattern_of(function: &str, value: &Value) -> Result<Pattern> {
     match value {
         Value::Regex(regex) => pattern::build_anchored(regex).map(Pattern::Matching),
@@ -326,6 +330,7 @@ fn split(args: &Args, ctx: &CallCtx<'_>) -> Result<Value> {
     ))
 }
 
+/// Splits the text at the separator into at most the given number of parts.
 fn split_at_text<'t>(text: &'t str, separator: &str, limit: usize) -> Vec<&'t str> {
     if !separator.is_empty() {
         return text.splitn(limit, separator).collect();
@@ -458,6 +463,7 @@ fn first_letter(function: &str, args: &Args, upper: bool) -> Result<Value> {
     map_text(function, args.get(0), |text| change_first(text, upper))
 }
 
+/// Changes the case of the first character of the text.
 fn change_first(text: &str, upper: bool) -> String {
     let mut chars = text.chars();
     let Some(first) = chars.next() else {

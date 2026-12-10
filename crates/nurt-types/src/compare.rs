@@ -6,7 +6,7 @@
 // Responsibility:   Equality and the total order of values.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Equality and the total order of values.
@@ -72,6 +72,7 @@ const EXPONENT_BIAS: i64 = 1_075;
 /// assert_eq!(compare(&Value::Null, &Value::Bool(false)), Ordering::Less);
 /// assert_eq!(compare(&Value::from("Z"), &Value::from("a")), Ordering::Less);
 /// ```
+/// The example shows the use of `compare`.
 #[must_use]
 pub fn compare(left: &Value, right: &Value) -> Ordering {
     let (left_rank, right_rank) = (rank(left), rank(right));
@@ -125,6 +126,7 @@ pub(crate) fn family_types(value: &Value) -> Vec<&'static str> {
 pub struct OrderedValue(pub Value);
 
 impl PartialEq for OrderedValue {
+    /// Reports whether the values are equal in the total order.
     fn eq(&self, other: &Self) -> bool {
         equal(&self.0, &other.0)
     }
@@ -133,23 +135,27 @@ impl PartialEq for OrderedValue {
 impl Eq for OrderedValue {}
 
 impl PartialOrd for OrderedValue {
+    /// Returns the order of the values.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for OrderedValue {
+    /// Returns the order of the values in the total order.
     fn cmp(&self, other: &Self) -> Ordering {
         compare(&self.0, &other.0)
     }
 }
 
 impl From<Value> for OrderedValue {
+    /// Wraps the value for ordering.
     fn from(value: Value) -> Self {
         Self(value)
     }
 }
 
+/// Returns the rank of the kind of value, used to order values of different kinds.
 const fn rank(value: &Value) -> u8 {
     match value {
         Value::Null => RANK_NULL,
@@ -173,6 +179,7 @@ const fn rank(value: &Value) -> u8 {
     }
 }
 
+/// Compares two values of the same family.
 fn compare_same_family(left: &Value, right: &Value) -> Ordering {
     match (left, right) {
         (Value::Bool(a), Value::Bool(b)) => a.cmp(b),
@@ -196,6 +203,7 @@ fn compare_same_family(left: &Value, right: &Value) -> Ordering {
     }
 }
 
+/// Compares scalar values, numbers by their numeric value.
 fn compare_scalars(left: &Value, right: &Value) -> Ordering {
     if let (Some(a), Some(b)) = (Number::of(left), Number::of(right)) {
         return compare_numbers(a, b);
@@ -206,6 +214,7 @@ fn compare_scalars(left: &Value, right: &Value) -> Ordering {
     }
 }
 
+/// Compares ranges by their bounds.
 fn compare_ranges(left: Range, right: Range) -> Ordering {
     let start = |range: Range| range.start().map_or((0, 0), |value| (1, value));
     let end = |range: Range| range.end().map_or((1, 0), |value| (0, value));
@@ -214,6 +223,7 @@ fn compare_ranges(left: Range, right: Range) -> Ordering {
         .then_with(|| end(left).cmp(&end(right)))
 }
 
+/// Compares lists item by item.
 fn compare_lists(left: &[Value], right: &[Value]) -> Ordering {
     left.iter()
         .zip(right)
@@ -222,6 +232,7 @@ fn compare_lists(left: &[Value], right: &[Value]) -> Ordering {
         .unwrap_or_else(|| left.len().cmp(&right.len()))
 }
 
+/// Compares records field by field.
 fn compare_fields(left: &Fields, right: &Fields) -> Ordering {
     left.iter()
         .zip(right)
@@ -243,6 +254,7 @@ enum Number<'a> {
 }
 
 impl<'a> Number<'a> {
+    /// Returns the number held by the value, if it is numeric.
     fn of(value: &'a Value) -> Option<Self> {
         match value {
             Value::Int(int) => Some(Self::Int(*int)),
@@ -253,6 +265,7 @@ impl<'a> Number<'a> {
     }
 }
 
+/// Compares two numbers by their numeric value.
 fn compare_numbers(left: Number<'_>, right: Number<'_>) -> Ordering {
     match (left, right) {
         (Number::Int(a), Number::Int(b)) => a.cmp(&b),
@@ -278,6 +291,7 @@ fn compare_int_float(int: i64, float: f64) -> Ordering {
         .then_with(|| whole.partial_cmp(&float).unwrap_or(Ordering::Equal))
 }
 
+/// Compares floats with a defined order for NaN values.
 fn compare_floats(left: f64, right: f64) -> Ordering {
     match (left.is_nan(), right.is_nan()) {
         (true, true) => Ordering::Equal,
@@ -307,6 +321,7 @@ struct Decimal {
 }
 
 impl Decimal {
+    /// Converts the number into its decimal form.
     fn of(number: Number<'_>) -> Option<Self> {
         match number {
             Number::Int(int) => Self::parse(&int.to_string()),
@@ -386,6 +401,7 @@ impl Decimal {
         })
     }
 
+    /// Returns the sign of the decimal as -1, 0 or 1.
     fn sign(&self) -> i8 {
         match (self.digits.is_empty(), self.negative) {
             (true, _) => 0,
@@ -396,12 +412,14 @@ impl Decimal {
 }
 
 impl PartialOrd for Decimal {
+    /// Returns the order of the decimals.
     fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
         Some(self.cmp(other))
     }
 }
 
 impl Ord for Decimal {
+    /// Compares the decimals by sign, magnitude and digits.
     fn cmp(&self, other: &Self) -> Ordering {
         let (left, right) = (self.sign(), other.sign());
         if left != right || left == 0 {

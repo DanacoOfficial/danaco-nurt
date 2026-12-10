@@ -6,7 +6,7 @@
 // Responsibility:   The `lsp` subcommand: the language server on the standard streams.
 // Dependencies:     nurt_bind, nurt_catalog, nurt_help, nurt_langserver
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `lsp` subcommand: the language server on the standard streams.
@@ -64,6 +64,7 @@ pub fn run(args: &[String]) -> Result<u8, CliError> {
 mod tests {
     use super::*;
 
+    /// Covers the case: the embedded catalog gives commands binding and help.
     #[test]
     fn the_embedded_catalog_gives_commands_binding_and_help() {
         let options = options().unwrap();
@@ -77,6 +78,7 @@ mod tests {
         assert!(options.help.is_some());
     }
 
+    /// Covers the case: any argument is a usage error naming it.
     #[test]
     fn any_argument_is_a_usage_error_naming_it() {
         for args in [
@@ -91,6 +93,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a session error becomes a failure with its message.
     #[test]
     fn a_session_error_becomes_a_failure_with_its_message() {
         assert_eq!(

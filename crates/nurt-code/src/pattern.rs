@@ -6,7 +6,7 @@
 // Responsibility:   Structural patterns with metavariables.
 // Dependencies:     ast_grep_core, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Structural patterns with metavariables.
@@ -116,26 +116,32 @@ struct PatternLanguage {
 }
 
 impl Language for PatternLanguage {
+    /// Substitutes the metavariables of the query with the placeholder.
     fn pre_process_pattern<'q>(&self, query: &'q str) -> Cow<'q, str> {
         substitute(query, self.expando, false)
     }
 
+    /// Returns the character that starts a metavariable.
     fn meta_var_char(&self) -> char {
         SIGIL
     }
 
+    /// Returns the placeholder character of the metavariables.
     fn expando_char(&self) -> char {
         self.expando
     }
 
+    /// Returns the identifier of the node kind.
     fn kind_to_id(&self, kind: &str) -> u16 {
         self.grammar.id_for_node_kind(kind, true)
     }
 
+    /// Returns the identifier of the field.
     fn field_to_id(&self, field: &str) -> Option<u16> {
         self.grammar.field_id_for_name(field).map(|id| id.get())
     }
 
+    /// Builds the pattern with the builder.
     fn build_pattern(
         &self,
         builder: &PatternBuilder<'_>,
@@ -145,6 +151,7 @@ impl Language for PatternLanguage {
 }
 
 impl LanguageExt for PatternLanguage {
+    /// Returns the grammar of the language.
     fn get_ts_language(&self) -> TSLanguage {
         self.grammar.clone()
     }
@@ -223,6 +230,7 @@ struct Wrapped {
 }
 
 impl Context {
+    /// Creates the wrapper of the pattern with the prefix, the suffix and the terminator.
     const fn new(
         prefix: &'static str,
         suffix: &'static str,
@@ -312,6 +320,7 @@ pub struct StructuralPattern {
 }
 
 impl fmt::Debug for StructuralPattern {
+    /// Writes the debug form of the pattern to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("StructuralPattern")
             .field("language", &self.language)
@@ -348,6 +357,7 @@ impl StructuralPattern {
     /// assert_eq!(error.code.as_str(), "E_PATTERN_SYNTAX");
     /// # Ok::<(), Box<dyn std::error::Error>>(())
     /// ```
+    /// The example shows the use of `compile`.
     pub fn compile(pattern: &str, language: &LanguageId, grammar: &TSLanguage) -> Result<Self> {
         if pattern.trim().is_empty() {
             return Err(pattern_error(
@@ -435,14 +445,17 @@ impl StructuralPattern {
 }
 
 impl SyntaxPattern for StructuralPattern {
+    /// Returns the language of the pattern.
     fn language(&self) -> &LanguageId {
         &self.language
     }
 
+    /// Returns the source of the pattern.
     fn source(&self) -> &str {
         &self.source
     }
 
+    /// Returns the names of the metavariables of the pattern.
     fn metavariables(&self) -> Vec<String> {
         self.metavariables
             .iter()
@@ -450,6 +463,7 @@ impl SyntaxPattern for StructuralPattern {
             .collect()
     }
 
+    /// Returns the pattern for downcasting.
     fn as_any(&self) -> &dyn Any {
         self
     }
@@ -530,6 +544,7 @@ fn hole_nodes(root: tree_sitter::Node<'_>, start: usize, end: usize) -> Vec<tree
     nodes
 }
 
+/// Returns the named children of the node within the range.
 fn named_children_within(
     node: tree_sitter::Node<'_>,
     start: usize,
@@ -601,6 +616,7 @@ fn bare_pattern(pattern: &str, language: &LanguageId, lang: &PatternLanguage) ->
     Ok(Pattern::from(node))
 }
 
+/// Captures the value of the metavariable.
 fn capture(
     env: &ast_grep_core::meta_var::MetaVarEnv<'_, PatternDoc>,
     var: &Metavariable,
@@ -710,6 +726,7 @@ fn first_error(node: tree_sitter::Node<'_>) -> Option<usize> {
     }
 }
 
+/// Collects the metavariables of the node.
 fn collect_metavariables(node: &PatternNode, out: &mut Vec<Metavariable>) {
     match node {
         PatternNode::MetaVar { meta_var } => {
@@ -759,6 +776,7 @@ fn pattern_error(language: &LanguageId, message: &str, pattern: &str, at: usize)
         .with_detail("language", serde_json::json!(language.as_str()))
 }
 
+/// Builds the internal error of the parser.
 fn internal_parse_error(language: &LanguageId, message: &str) -> Error {
     Error::new(
         ErrorCode::Internal,
@@ -786,6 +804,7 @@ fn internal_parse_error(language: &LanguageId, message: &str) -> Error {
 /// assert_eq!(node.captures.unwrap()["ARGS"], "1, 2");
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `node_record`.
 #[must_use]
 pub fn node_record(
     path: &str,
@@ -818,10 +837,12 @@ pub fn node_record(
 mod tests {
     use super::*;
 
+    /// Builds the language identifier of the name for the tests.
     fn id(name: &str) -> LanguageId {
         LanguageId::new(name).unwrap()
     }
 
+    /// Covers the case: substitution replaces only metavariable sigils.
     #[test]
     fn substitution_replaces_only_metavariable_sigils() {
         assert_eq!(substitute("$A + $b", MICRO_SIGN, false), "\u{b5}A + $b");
@@ -835,6 +856,7 @@ mod tests {
         assert_eq!(substitute("$A", SIGIL, false), "$A");
     }
 
+    /// Covers the case: variable form keeps the sigil of single metavariables.
     #[test]
     fn variable_form_keeps_the_sigil_of_single_metavariables() {
         assert_eq!(
@@ -843,6 +865,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sigil follows the identifier rules of the language.
     #[test]
     fn sigil_follows_the_identifier_rules_of_the_language() {
         assert_eq!(expando_for(&id("javascript")), SIGIL);
@@ -851,6 +874,7 @@ mod tests {
         assert_eq!(expando_for(&id("html")), HTML_SIGIL);
     }
 
+    /// Covers the case: contexts add the terminator only where it is missing.
     #[test]
     fn contexts_add_the_terminator_only_where_it_is_missing() {
         let contexts = Context::of(&id("rust"));
@@ -864,6 +888,7 @@ mod tests {
         assert!(Context::of(&id("python")).is_empty());
     }
 
+    /// Returns the position of the first error of the source.
     fn first_error_of(source: &str) -> Option<usize> {
         let mut parser = tree_sitter::Parser::new();
         parser
@@ -873,6 +898,7 @@ mod tests {
         first_error(tree.root_node())
     }
 
+    /// Covers the case: first error is the first error node in document order.
     #[test]
     fn first_error_is_the_first_error_node_in_document_order() {
         assert_eq!(first_error_of("{\"a\": 1}\n"), None);
@@ -880,12 +906,14 @@ mod tests {
         assert_eq!(first_error_of("[1, 2] ] ]\n"), Some(7));
     }
 
+    /// Covers the case: first error is found in deeply nested source without recursion.
     #[test]
     fn first_error_is_found_in_deeply_nested_source_without_recursion() {
         let source = format!("{}}}", "[".repeat(100_000));
         assert!(first_error_of(&source).is_some());
     }
 
+    /// Covers the case: error positions count lines and characters.
     #[test]
     fn error_positions_count_lines_and_characters() {
         let error = pattern_error(&id("rust"), "m", "a\nb\u{e9}c", 4);

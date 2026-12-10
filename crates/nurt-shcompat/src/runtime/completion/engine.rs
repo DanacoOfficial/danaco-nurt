@@ -6,7 +6,7 @@
 // Responsibility:   Completion of a line of the interactive shell: the words, the specification and the options.
 // Dependencies:     generate, shell, spec
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Completion of a line of the interactive shell: it splits the line into the
@@ -415,6 +415,7 @@ fn is_assignment(word: &str) -> bool {
 mod tests {
     use super::{command_start, split_words};
 
+    /// Covers the case: finds the start of the command.
     #[test]
     fn finds_the_start_of_the_command() {
         assert_eq!(command_start("echo a; ls -l"), 7);
@@ -422,6 +423,7 @@ mod tests {
         assert_eq!(command_start("a | b"), 3);
     }
 
+    /// Covers the case: splits words at the break characters.
     #[test]
     fn splits_words_at_the_break_characters() {
         let words: Vec<String> = split_words("cmd --opt=val 'a b'", " \t\n\"'@><=;|&(:")

@@ -6,7 +6,7 @@
 // Responsibility:   Finds the function line that a hunk header shows after its line ranges, and the boundaries of the function context.
 // Dependencies:     regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Function lines: the text after `@@` in a hunk header and the boundaries
@@ -108,6 +108,7 @@ impl FuncMatcher {
     }
 }
 
+/// Returns the function name found by the default rule in the line.
 fn default_rule(body: &[u8]) -> Option<Vec<u8>> {
     let first = *body.first()?;
     if !(first.is_ascii_alphabetic() || first == b'_' || first == b'$') {
@@ -117,6 +118,7 @@ fn default_rule(body: &[u8]) -> Option<Vec<u8>> {
     Some(trim_end(cut).to_vec())
 }
 
+/// Returns the function name found by the first matching pattern in the line.
 fn pattern_rule(patterns: &[Pattern], body: &[u8]) -> Option<Vec<u8>> {
     let body = body.strip_suffix(b"\r").unwrap_or(body);
     for pattern in patterns {
@@ -134,6 +136,7 @@ fn pattern_rule(patterns: &[Pattern], body: &[u8]) -> Option<Vec<u8>> {
     None
 }
 
+/// Returns the text without the trailing white space.
 fn trim_end(text: &[u8]) -> &[u8] {
     let end = text
         .iter()
@@ -171,6 +174,7 @@ pub fn builtin_patterns(driver: &str) -> Option<&'static str> {
 mod tests {
     use super::*;
 
+    /// Covers the case: default rule accepts letters underscore and dollar.
     #[test]
     fn default_rule_accepts_letters_underscore_and_dollar() {
         let rule = FuncMatcher::default_rule();
@@ -185,6 +189,7 @@ mod tests {
         assert!(!rule.is_function(b"\n"));
     }
 
+    /// Covers the case: default rule cuts text at eighty bytes.
     #[test]
     fn default_rule_cuts_text_at_eighty_bytes() {
         let long = format!("{}  tail\n", "a".repeat(79));
@@ -192,6 +197,7 @@ mod tests {
         assert_eq!(text, Some("a".repeat(79).into_bytes()));
     }
 
+    /// Covers the case: patterns report first group and honour negation.
     #[test]
     fn patterns_report_first_group_and_honour_negation() {
         let rule = FuncMatcher::from_patterns("!^skip\n^def (\\w+)", false).unwrap();
@@ -203,6 +209,7 @@ mod tests {
         assert!(!rule.is_function(b"other\n"));
     }
 
+    /// Covers the case: pattern text is cut before trailing white space is removed.
     #[test]
     fn pattern_text_is_cut_before_trailing_white_space_is_removed() {
         let rule = FuncMatcher::from_patterns("^(.*)$", false).unwrap();
@@ -213,12 +220,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects invalid pattern.
     #[test]
     fn rejects_invalid_pattern() {
         let error = FuncMatcher::from_patterns("^(open", false).unwrap_err();
         assert_eq!(error.pattern, "^(open");
     }
 
+    /// Covers the case: searches backward from start.
     #[test]
     fn searches_backward_from_start() {
         let lines: Vec<&[u8]> = vec![b"fn a\n", b"  x\n", b"fn b\n", b"  y\n"];
@@ -229,6 +238,7 @@ mod tests {
         assert_eq!(rule.find_backward(&[], 0), None);
     }
 
+    /// Covers the case: builtin drivers compile and match.
     #[test]
     fn builtin_drivers_compile_and_match() {
         for (driver, line) in [

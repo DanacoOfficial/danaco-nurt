@@ -6,7 +6,7 @@
 // Responsibility:   Translation of a whole script, statement by statement.
 // Dependencies:     nurt_contracts, nurt_correct
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of a whole script, statement by statement.
@@ -62,7 +62,7 @@ pub struct Migration {
     pub report: MigrationReport,
 }
 
-/// Translates a bash or PowerShell script into a program file with the
+/// Translates a bash, PowerShell or batch script into a program file with the
 /// embedded habit tables.
 ///
 /// Equivalent to [`migrate_with`] with a [`TableTranslator`] that uses the
@@ -84,6 +84,8 @@ pub struct Migration {
 /// assert!(migration.nurt.contains("\nremove \"/srv/app/build\"\n"));
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+///
+/// The migration of a script returns the script and the report of its statements.
 pub fn migrate(
     source: &str,
     language: ScriptLanguage,
@@ -136,6 +138,8 @@ pub fn migrate(
 /// assert!(migration.nurt.contains("# untranslated: E_UNCORRECTABLE: for f in *"));
 /// # Ok::<(), Error>(())
 /// ```
+///
+/// The language of the script selects the segmentation and the habit table.
 pub fn migrate_with(
     source: &str,
     language: ScriptLanguage,
@@ -151,13 +155,14 @@ pub fn migrate_with(
             let rewritten = rewrite_positionals(&normalized);
             (rewritten.text, rewritten.params)
         }
-        ScriptLanguage::PowerShell => (normalized, Vec::new()),
+        ScriptLanguage::PowerShell | ScriptLanguage::Cmd => (normalized, Vec::new()),
     };
     let segments = segment::segment(&normalized, language)?;
     let script = options.script.clone().unwrap_or_else(|| {
         let extension = match language {
             ScriptLanguage::Bash => "sh",
             ScriptLanguage::PowerShell => "ps1",
+            ScriptLanguage::Cmd => "bat",
         };
         format!("{DEFAULT_SCRIPT_STEM}.{extension}")
     });
@@ -244,6 +249,7 @@ impl Session<'_> {
         }
     }
 
+    /// Handles one segment of the script and records its outcome in the report.
     fn segment(&mut self, segment: &Segment) {
         let text = segment.text(self.source);
         let unit = Unit {
@@ -281,6 +287,7 @@ impl Session<'_> {
         }
     }
 
+    /// Translates one statement, as a whole or part by part when it consists of several commands.
     fn statement(&mut self, segment: &Segment, statement: &segment::Statement, unit: Unit<'_>) {
         let or_list = statement.joins.contains(&Join::Or);
         let [part] = statement.parts.as_slice() else {
@@ -334,6 +341,7 @@ impl Session<'_> {
         }
     }
 
+    /// Translates the statement text with the translator, passing the known variables and functions.
     fn translate(&self, statement: &str) -> Result<Translation, Error> {
         self.translator.translate(&TranslateRequest {
             language: self.language,
@@ -343,6 +351,7 @@ impl Session<'_> {
         })
     }
 
+    /// Adds the translated statement to the output script and to the report with the extra assumptions.
     fn accept(&mut self, unit: &Unit<'_>, translation: Translation, extra: Vec<String>) {
         let output = self.translator.print(&translation.tree);
         let mut script = self.let_statements.join("\n");
@@ -421,6 +430,7 @@ impl Session<'_> {
         }
     }
 
+    /// Records the variables that the statement assigns for the later statements.
     fn record_lets(
         &mut self,
         unit: &Unit<'_>,
@@ -453,6 +463,7 @@ impl Session<'_> {
         }
     }
 
+    /// Records the statement that cannot be translated, with the reason derived from the error.
     fn reject(&mut self, unit: &Unit<'_>, error: &Error) {
         let directory = unit.part.and_then(|part| part.directory.clone());
         let here_document = unit.part.is_some_and(|part| part.here_document);
@@ -473,6 +484,7 @@ impl Session<'_> {
         self.push(unit, item);
     }
 
+    /// Appends the item to the report and its lines to the output blocks.
     fn push(&mut self, unit: &Unit<'_>, item: Item) {
         self.blocks.push(Block {
             start_line: unit.start.line,
@@ -482,6 +494,7 @@ impl Session<'_> {
         self.report.items.push(item);
     }
 
+    /// Completes the migration and returns it.
     fn finish(mut self) -> Migration {
         let untranslated = self
             .report
@@ -516,6 +529,7 @@ fn sequence_assumption(statement: &segment::Statement, tree: &AstDocument) -> Ve
     }
 }
 
+/// Builds the report item of a statement from the error, with the fix and the candidate programs.
 fn error_item(unit: &Unit<'_>, status: Status, error: &Error) -> Item {
     let data = error.data();
     let mut item = Item::new(unit.start.line, unit.start.column, unit.text, status);
@@ -541,6 +555,7 @@ fn problem_text(message: &str, problem: Option<&str>) -> String {
     }
 }
 
+/// Reports whether the text consists of lower case letters, digits and underscores.
 fn is_identifier(text: &str) -> bool {
     !text.is_empty()
         && text
@@ -548,6 +563,7 @@ fn is_identifier(text: &str) -> bool {
             .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
 }
 
+/// Returns the text of the problem for a construct that has no equivalent.
 fn construct_problem(reason: Reason) -> &'static str {
     match reason {
         Reason::Loop => {

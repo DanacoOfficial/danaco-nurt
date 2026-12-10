@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of the conditional expression `[[ ... ]]`.
 // Dependencies:     expand, pattern, shell, testexpr
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Evaluation of the conditional expression `[[ ... ]]`.
@@ -64,6 +64,7 @@ impl Shell {
         }
     }
 
+    /// Evaluates the unary operator of the conditional expression.
     fn cond_unary(&mut self, op: &str, text: &str) -> bool {
         match op {
             "-z" => text.is_empty(),
@@ -119,6 +120,7 @@ impl Shell {
         self.state.get_var(text).is_some() || self.state.vars.is_set(text)
     }
 
+    /// Evaluates the binary operator of the conditional expression.
     fn cond_binary(
         &mut self,
         op: &str,
@@ -176,6 +178,7 @@ impl Shell {
         }
     }
 
+    /// Evaluates the regular expression match of the conditional expression.
     fn cond_regex(&mut self, lhs: &crate::ast::Word, rhs: &crate::ast::Word) -> Flow<i32> {
         let text = expand_word(self, lhs)?;
         let pattern = expand_regex(self, rhs)?;

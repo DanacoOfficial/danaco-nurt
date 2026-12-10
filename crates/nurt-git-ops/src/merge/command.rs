@@ -6,7 +6,7 @@
 // Responsibility:   The `git.merge` command: starting a merge, concluding a stopped merge and aborting it.
 // Dependencies:     bstr, gix_hash, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.merge` command: starting a merge, concluding a stopped merge
@@ -30,7 +30,7 @@ use bstr::{BString, ByteSlice};
 use gix_hash::ObjectId;
 use gix_index::entry::Stage;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{ExemptWrite, Expect, MutationTx};
+use nurt_contracts::log::{ExemptWrite, Expect, MutationTx};
 use nurt_contracts::record::{GitConflict, GitEffect, GitEffectState, GitInProgress};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::value::Path as RecordPath;
@@ -54,6 +54,7 @@ use super::trees::{
     ConflictStyle, Favor, MergeLabels, MergeOptions, io_error, merge_bases, merge_commits,
     revision_error, unrelated_error,
 };
+use crate::hint::{merge_program, other_branch};
 use crate::state::{self, OpState, StateFile, abs_path, id_content, merge_head_content, quote};
 
 /// Reflog message of `git merge --abort`, which runs `git reset --merge`.
@@ -85,6 +86,7 @@ impl MergeAction {
     /// assert_eq!(MergeAction::parse("abort"), Some(MergeAction::Abort));
     /// assert_eq!(MergeAction::parse("skip"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -130,6 +132,7 @@ impl FastForward {
     /// assert_eq!(FastForward::parse("never"), Some(FastForward::Never));
     /// assert_eq!(FastForward::parse("no"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(text: &str) -> Option<Self> {
         match text {
@@ -257,6 +260,7 @@ pub struct MergePlan {
 }
 
 impl MergePlan {
+    /// Creates the plan of the merge from the state and the head.
     fn new(state: GitEffectState, head: &Head) -> Self {
         Self {
             state,
@@ -383,6 +387,7 @@ impl MergeResult {
         )
     }
 
+    /// Returns the records of the conflicts.
     fn records(&self) -> Vec<GitConflict> {
         self.conflicts
             .iter()
@@ -448,6 +453,7 @@ struct Head {
     branch: Option<String>,
 }
 
+/// Reads the head of the repository.
 fn read_head(repo: &gix::Repository) -> Result<Head> {
     let branch = repo
         .head_name()
@@ -467,6 +473,7 @@ fn read_head(repo: &gix::Repository) -> Result<Head> {
     })
 }
 
+/// Returns the tree of the commit.
 fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
     repo.find_commit(commit)
         .map_err(revision_error("read a commit"))?
@@ -475,6 +482,7 @@ fn tree_of(repo: &gix::Repository, commit: ObjectId) -> Result<ObjectId> {
         .map_err(revision_error("read the tree of a commit"))
 }
 
+/// Builds an empty plan of the changes.
 fn empty_plan() -> ApplyPlan {
     ApplyPlan {
         entries: Vec::new(),
@@ -486,6 +494,7 @@ fn empty_plan() -> ApplyPlan {
     }
 }
 
+/// Builds the plan of writing the state file.
 fn write_state(file: StateFile, content: Vec<u8>) -> StateFilePlan {
     StateFilePlan {
         path: file.file_name().to_owned(),
@@ -494,16 +503,20 @@ fn write_state(file: StateFile, content: Vec<u8>) -> StateFilePlan {
     }
 }
 
+/// Returns the hexadecimal form of the object identifier.
 fn hex(id: ObjectId) -> String {
     id.to_hex().to_string()
 }
 
+/// Plans the start of a merge: the checks of the repository, the merge of
+/// the trees and the files that it changes; the refusal says what to change
+/// when a check fails.
 fn plan_start(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     let target = request
         .target
         .as_ref()
-        .ok_or_else(|| missing_branch(&request.repo))?;
+        .ok_or_else(|| missing_branch(&request.repo, other_branch(repo).as_deref()))?;
     refuse_in_progress(repo, &request.repo)?;
     refuse_unmerged(ctx, &request.repo)?;
     let head = read_head(repo)?;
@@ -537,6 +550,7 @@ fn plan_start(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePla
     plan_three_way(ctx, request, &sides)
 }
 
+/// Refuses to start when another operation is in progress.
 fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     match state::detect(repo.git_dir())? {
         None | Some(OpState::Bisect) => Ok(()),
@@ -544,6 +558,7 @@ fn refuse_in_progress(repo: &gix::Repository, label: &str) -> Result<()> {
     }
 }
 
+/// Refuses to start when the index has unmerged paths.
 fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
     let paths = ctx.unmerged_paths();
     if paths.is_empty() {
@@ -572,6 +587,7 @@ fn refuse_unmerged(ctx: &ApplyContext<'_>, label: &str) -> Result<()> {
         .with_next_step(format!("git.status {}", quote(label))))
 }
 
+/// Builds the error for the merge that is not a fast forward.
 fn not_fast_forward(label: &str, revision: &str) -> Error {
     Error::new(
         ErrorCode::GitNonFastForward,
@@ -589,6 +605,7 @@ fn not_fast_forward(label: &str, revision: &str) -> Error {
     .with_fix(format!("git.rebase {} onto: {}", quote(label), quote(revision)))
 }
 
+/// Adds the hints for the dirty paths to the error.
 fn with_dirty_fixes(error: Error, label: &str) -> Error {
     if error.code() != ErrorCode::GitDirty {
         return error;
@@ -608,6 +625,7 @@ fn plan_up_to_date(head: &Head, head_commit: ObjectId) -> MergePlan {
     plan
 }
 
+/// Plans the fast forward merge.
 fn plan_fast_forward(
     ctx: &ApplyContext<'_>,
     request: &MergeRequest,
@@ -708,6 +726,7 @@ fn plan_three_way(
     Ok(plan)
 }
 
+/// Writes the objects to the repository.
 fn persist_objects(repo: &gix::Repository, objects: &[(gix_object::Kind, Vec<u8>)]) -> Result<()> {
     for (kind, data) in objects {
         gix_object::Write::write_buf(repo, *kind, data)
@@ -716,6 +735,7 @@ fn persist_objects(repo: &gix::Repository, objects: &[(gix_object::Kind, Vec<u8>
     Ok(())
 }
 
+/// Plans the three way merge of the sides.
 fn plan_three_way_in(
     ctx: &ApplyContext<'_>,
     request: &MergeRequest,
@@ -791,6 +811,7 @@ fn plan_three_way_in(
     Ok(plan)
 }
 
+/// Builds the options of the merge.
 fn merge_options(
     repo: &gix::Repository,
     request: &MergeRequest,
@@ -806,6 +827,7 @@ fn merge_options(
     Ok(options)
 }
 
+/// Builds the message of the merge commit.
 fn commit_message(repo: &gix::Repository, request: &MergeRequest, sides: &Sides<'_>) -> String {
     match &request.message {
         Some(text) => clean_message(text, Cleanup::Whitespace, comment_char(repo)),
@@ -854,6 +876,7 @@ fn refuse_staged_changes(ctx: &ApplyContext<'_>, head_tree: ObjectId, label: &st
     Err(with_dirty_fixes(error, label))
 }
 
+/// Builds the map of the entries of the index.
 fn entry_map(index: &gix_index::State) -> BTreeMap<BString, (ObjectId, u32)> {
     index
         .entries()
@@ -900,6 +923,7 @@ fn conflict_index(
     }
 }
 
+/// Writes the commit with the tree and the parents.
 fn write_commit(
     repo: &gix::Repository,
     tree: ObjectId,
@@ -926,7 +950,9 @@ fn write_commit(
         .map_err(io_error("write the merge commit"))
 }
 
-fn no_merge_error(label: &str, action: MergeAction) -> Error {
+/// The refusal of `continue` or `abort` without a merge in progress, with the
+/// program that starts a merge of another branch of the repository.
+fn no_merge_error(label: &str, action: MergeAction, repo: &gix::Repository) -> Error {
     Error::new(
         ErrorCode::GitInProgress,
         format!(
@@ -935,10 +961,11 @@ fn no_merge_error(label: &str, action: MergeAction) -> Error {
         ),
     )
     .with_problem("no_merge_in_progress")
-    .with_fix(format!("git.merge {} branch: \"<name>\"", quote(label)))
+    .with_fix(merge_program(label, other_branch(repo).as_deref()))
     .with_next_step(format!("git.status {}", quote(label)))
 }
 
+/// Builds the error for the head without a commit.
 fn unborn_error() -> Error {
     Error::new(
         ErrorCode::GitRef,
@@ -947,10 +974,12 @@ fn unborn_error() -> Error {
     .with_problem("unborn_branch")
 }
 
+/// Plans the completion of a stopped merge: the commit that its resolved
+/// files give, or the refusal when no merge is in progress.
 fn plan_continue(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     let completion = prepare_completion(repo.git_dir(), ctx.index(), &request.repo)?
-        .ok_or_else(|| no_merge_error(&request.repo, MergeAction::Continue))?;
+        .ok_or_else(|| no_merge_error(&request.repo, MergeAction::Continue, repo))?;
     let head = read_head(repo)?;
     let head_commit = head.commit.ok_or_else(unborn_error)?;
     let message = completion.message(
@@ -1013,6 +1042,7 @@ fn index_tree(repo: &gix::Repository, index: &gix_index::State) -> Result<Object
         .map_err(io_error("write the tree of the index"))
 }
 
+/// Returns the kind of the tree entry for the index mode.
 fn tree_kind(mode: gix_index::entry::Mode) -> Option<gix_object::tree::EntryKind> {
     use gix_index::entry::Mode;
     use gix_object::tree::EntryKind;
@@ -1027,10 +1057,12 @@ fn tree_kind(mode: gix_index::entry::Mode) -> Option<gix_object::tree::EntryKind
     .map(|(_, kind)| kind)
 }
 
+/// Plans the abort of a stopped merge: the return of the files and the
+/// index to `HEAD`, or the refusal when no merge is in progress.
 fn plan_abort(ctx: &ApplyContext<'_>, request: &MergeRequest) -> Result<MergePlan> {
     let repo = ctx.repo();
     if state::read_merge_state(repo.git_dir())?.is_none() {
-        return Err(no_merge_error(&request.repo, MergeAction::Abort));
+        return Err(no_merge_error(&request.repo, MergeAction::Abort, repo));
     }
     let head = read_head(repo)?;
     let (Some(head_commit), Some(head_tree)) = (head.commit, head.tree) else {

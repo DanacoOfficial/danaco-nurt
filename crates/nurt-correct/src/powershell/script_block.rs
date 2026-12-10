@@ -6,7 +6,7 @@
 // Responsibility:   Script blocks of `Where-Object` and `ForEach-Object`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Script blocks of `Where-Object` and `ForEach-Object`.
@@ -162,12 +162,14 @@ pub(crate) fn where_condition(
     })
 }
 
+/// Consumes the next argument when take is set.
 fn consume<'a>(take: bool, args: &mut std::iter::Peekable<std::slice::Iter<'a, RawArg>>) {
     if take {
         let _ = args.next_if(|next| matches!(next, RawArg::Value(_)));
     }
 }
 
+/// Builds the error of an extra token.
 fn extra(session: &Session<'_>, start: usize, end: usize) -> Error {
     session.uncorrectable(
         "extra_argument",
@@ -178,6 +180,7 @@ fn extra(session: &Session<'_>, start: usize, end: usize) -> Error {
     )
 }
 
+/// Builds the error of an unsupported construct.
 fn unsupported(session: &Session<'_>, start: usize, end: usize) -> Error {
     session.uncorrectable(
         "script_block",
@@ -188,6 +191,7 @@ fn unsupported(session: &Session<'_>, start: usize, end: usize) -> Error {
     )
 }
 
+/// Builds the error of an unknown operator.
 fn unknown_operator(session: &Session<'_>, name: &str, start: usize, end: usize) -> Error {
     session.uncorrectable(
         "operator",
@@ -200,6 +204,7 @@ fn unknown_operator(session: &Session<'_>, name: &str, start: usize, end: usize)
     )
 }
 
+/// Builds a negation of the expression.
 fn not(expr: Expr) -> Expr {
     Expr::Un {
         op: UnOp::Not,
@@ -208,6 +213,7 @@ fn not(expr: Expr) -> Expr {
     }
 }
 
+/// Builds a binary expression.
 fn bin(op: BinOp, l: Expr, r: Expr, span: Span) -> Expr {
     Expr::Bin {
         op,
@@ -217,6 +223,7 @@ fn bin(op: BinOp, l: Expr, r: Expr, span: Span) -> Expr {
     }
 }
 
+/// Builds a call of the function.
 fn call(function: &str, arg: Expr, span: Span) -> Expr {
     Expr::Call {
         function: function.to_owned(),
@@ -262,6 +269,7 @@ impl<'r> Parser<'_, 'r> {
         Ok(())
     }
 
+    /// Builds the error of a script block that is too long.
     fn too_long(&self) -> Error {
         let (start, end) = self
             .tokens
@@ -270,6 +278,7 @@ impl<'r> Parser<'_, 'r> {
         unsupported(self.session, start, end)
     }
 
+    /// Returns the current parameter with its range, without consuming it.
     fn peek_param(&self) -> Option<(&str, usize, usize)> {
         match self.tokens.get(self.pos) {
             Some(Token {
@@ -282,6 +291,7 @@ impl<'r> Parser<'_, 'r> {
         }
     }
 
+    /// Consumes the keyword and reports whether it was there.
     fn take_keyword(&mut self, keyword: &str) -> bool {
         if self
             .peek_param()
@@ -293,6 +303,7 @@ impl<'r> Parser<'_, 'r> {
         false
     }
 
+    /// Parses a disjunction.
     fn or(&mut self) -> Result<Expr, Error> {
         let mut left = self.and()?;
         let mut terms = 1_usize;
@@ -312,6 +323,7 @@ impl<'r> Parser<'_, 'r> {
         Ok(left)
     }
 
+    /// Parses a conjunction.
     fn and(&mut self) -> Result<Expr, Error> {
         let mut left = self.negation()?;
         let mut terms = 1_usize;
@@ -331,6 +343,7 @@ impl<'r> Parser<'_, 'r> {
         Ok(left)
     }
 
+    /// Parses a negation.
     fn negation(&mut self) -> Result<Expr, Error> {
         let bang = matches!(self.tokens.get(self.pos), Some(Token { kind: TokenKind::Word(word), .. }) if word == "!");
         if bang || self.take_keyword("not") {
@@ -345,6 +358,7 @@ impl<'r> Parser<'_, 'r> {
         self.comparison()
     }
 
+    /// Parses a comparison.
     fn comparison(&mut self) -> Result<Expr, Error> {
         let left = self.primary()?;
         let operator = self
@@ -381,6 +395,7 @@ impl<'r> Parser<'_, 'r> {
         }
     }
 
+    /// Parses a primary operand.
     fn primary(&mut self) -> Result<Operand, Error> {
         let Some(token) = self.tokens.get(self.pos).cloned() else {
             let end = self.tokens.last().map_or(0, |token| token.end);
@@ -457,6 +472,7 @@ impl<'r> Parser<'_, 'r> {
         Ok(Operand::Value(value))
     }
 
+    /// Returns the index of the closing parenthesis that matches the opening one.
     fn matching_paren(&self) -> Option<usize> {
         let mut depth = 0_usize;
         for (index, token) in self.tokens.iter().enumerate().skip(self.pos) {
@@ -551,6 +567,7 @@ impl<'r> Parser<'_, 'r> {
         }
     }
 
+    /// Translates a comparison of the field.
     fn compare(
         &mut self,
         field: FieldRef<'_>,
@@ -615,6 +632,7 @@ impl<'r> Parser<'_, 'r> {
         Ok(if op.negate { not(expr) } else { expr })
     }
 
+    /// Returns the flags of the regular expression for the operator.
     fn flags(&self, op: &Operator) -> String {
         if op.fold == Some(Fold::Flag) {
             IGNORE_CASE_FLAG.to_owned()
@@ -623,6 +641,7 @@ impl<'r> Parser<'_, 'r> {
         }
     }
 
+    /// Builds the error of a literal that cannot be translated.
     fn literal_error(&self, value: &Value, message: &str) -> Error {
         self.session.uncorrectable(
             "comparison_value",
@@ -633,12 +652,14 @@ impl<'r> Parser<'_, 'r> {
         )
     }
 
+    /// Returns the text of the literal value.
     fn text_literal(&self, value: &Value) -> Result<String, Error> {
         value
             .plain_text()
             .ok_or_else(|| self.literal_error(value, "the pattern must be literal text"))
     }
 
+    /// Records an assumption once.
     fn assume(&mut self, text: &str) {
         if !self.assumptions.iter().any(|known| known == text) {
             self.assumptions.push(text.to_owned());
@@ -742,6 +763,7 @@ impl<'r> Parser<'_, 'r> {
         }
     }
 
+    /// Translates the text value of a comparison.
     fn text_value(
         &mut self,
         map: Option<&FieldMap>,
@@ -783,6 +805,7 @@ impl<'r> Parser<'_, 'r> {
         self.fold_text(op, written, span)
     }
 
+    /// Folds the case of the text under the operator.
     fn fold_text(
         &mut self,
         op: &Operator,

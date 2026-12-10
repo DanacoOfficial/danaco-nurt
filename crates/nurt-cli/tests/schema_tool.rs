@@ -6,7 +6,7 @@
 // Responsibility:   `nurt schema tool` against its documentation: the page of the tool definition for integrators and the reference of the command line.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `nurt schema tool` against its documentation: the page of the tool

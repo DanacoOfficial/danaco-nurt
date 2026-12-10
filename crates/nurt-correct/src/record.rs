@@ -6,7 +6,7 @@
 // Responsibility:   Correction records as shown in the effect report.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Correction records as shown in the effect report.
@@ -70,6 +70,7 @@ impl RuleFamily {
         }
     }
 
+    /// Returns the family of the rule that the letter denotes.
     fn from_letter(letter: char) -> Option<Self> {
         Self::ALL
             .into_iter()
@@ -156,6 +157,7 @@ impl RuleId {
 }
 
 impl fmt::Display for RuleId {
+    /// Writes the identifier of the rule.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}{:02}", self.family.letter(), self.number)
     }
@@ -166,6 +168,7 @@ impl fmt::Display for RuleId {
 pub struct InvalidRuleId(pub String);
 
 impl fmt::Display for InvalidRuleId {
+    /// Writes the description of the invalid identifier.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -180,6 +183,7 @@ impl std::error::Error for InvalidRuleId {}
 impl FromStr for RuleId {
     type Err = InvalidRuleId;
 
+    /// Parses the text as an identifier of a rule.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         let invalid = || InvalidRuleId(text.to_owned());
         if !report::Correction::is_rule_id(text) {
@@ -315,6 +319,7 @@ impl CorrectionKind {
 }
 
 impl fmt::Display for CorrectionKind {
+    /// Writes the name of the kind.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -325,6 +330,7 @@ impl fmt::Display for CorrectionKind {
 pub struct InvalidKind(pub String);
 
 impl fmt::Display for InvalidKind {
+    /// Writes the description of the unknown kind.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "unknown correction kind `{}`", self.0)
     }
@@ -335,6 +341,7 @@ impl std::error::Error for InvalidKind {}
 impl FromStr for CorrectionKind {
     type Err = InvalidKind;
 
+    /// Parses the text as a kind of correction.
     fn from_str(text: &str) -> Result<Self, Self::Err> {
         Self::ALL
             .into_iter()
@@ -423,6 +430,7 @@ impl Correction {
 }
 
 impl fmt::Display for Correction {
+    /// Writes the correction.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         if !self.id.is_empty() {
             write!(f, "{} ", self.id)?;
@@ -440,6 +448,7 @@ impl fmt::Display for Correction {
 }
 
 impl From<Correction> for report::Correction {
+    /// Converts the correction of the report to a record.
     fn from(correction: Correction) -> Self {
         Self {
             id: correction.id,
@@ -464,6 +473,7 @@ pub enum InvalidCorrection {
 }
 
 impl fmt::Display for InvalidCorrection {
+    /// Writes the description of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Rule(error) => error.fmt(f),
@@ -477,6 +487,7 @@ impl std::error::Error for InvalidCorrection {}
 impl TryFrom<report::Correction> for Correction {
     type Error = InvalidCorrection;
 
+    /// Converts the correction of the report to a record, when it is valid.
     fn try_from(correction: report::Correction) -> Result<Self, Self::Error> {
         let rule = correction.rule.parse().map_err(InvalidCorrection::Rule)?;
         let kind = correction
@@ -556,6 +567,7 @@ impl Log {
 mod tests {
     use super::*;
 
+    /// Builds a correction for the tests.
     fn sample() -> Correction {
         Correction::new(
             RuleId::T01,
@@ -566,6 +578,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: parses and prints rule identifiers.
     #[test]
     fn parses_and_prints_rule_identifiers() {
         for text in ["L01", "L24", "T09", "V04", "B40", "P42"] {
@@ -579,6 +592,7 @@ mod tests {
         assert_eq!(RuleId::V04.family(), RuleFamily::Value);
     }
 
+    /// Covers the case: rejects invalid rules with a hint.
     #[test]
     fn rejects_invalid_rules_with_a_hint() {
         let error = "X1".parse::<RuleId>().unwrap_err();
@@ -589,6 +603,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: round trips kinds.
     #[test]
     fn round_trips_kinds() {
         assert_eq!(
@@ -605,6 +620,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: prints report lines.
     #[test]
     fn prints_report_lines() {
         let line = sample().with_id(2).with_at(TextPosition {
@@ -620,6 +636,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts to and from the report.
     #[test]
     fn converts_to_and_from_the_report() {
         let correction = sample().with_id(1).with_at(TextPosition {
@@ -646,6 +663,7 @@ mod tests {
         assert!(error.to_string().contains("Z99"));
     }
 
+    /// Covers the case: numbers corrections in order.
     #[test]
     fn numbers_corrections_in_order() {
         let mut log = Log::new();

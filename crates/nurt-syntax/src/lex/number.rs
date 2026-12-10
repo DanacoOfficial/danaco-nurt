@@ -6,7 +6,7 @@
 // Responsibility:   [`MAX_SAFE_INTEGER`] as an unsigned value.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::borrow::Cow;
@@ -92,6 +92,7 @@ pub(crate) enum Numeric {
 }
 
 impl Numeric {
+    /// Returns the kind of the token of the numeral.
     const fn kind(self) -> TokenKind {
         match self {
             Self::Int(_) => TokenKind::Int,
@@ -118,18 +119,22 @@ struct Numeral {
 }
 
 impl Numeral {
+    /// Reports whether the numeral has a fraction.
     const fn has_fraction(&self) -> bool {
         self.end > self.int_end
     }
 
+    /// Returns the text of the numeral.
     fn text<'a>(&self, text: &'a str) -> &'a str {
         text.get(self.start..self.end).unwrap_or_default()
     }
 
+    /// Returns the integer digits of the numeral.
     fn int_digits<'a>(&self, text: &'a str) -> &'a str {
         text.get(self.start..self.int_end).unwrap_or_default()
     }
 
+    /// Returns the fraction digits of the numeral.
     fn fraction_digits<'a>(&self, text: &'a str) -> &'a str {
         if self.has_fraction() {
             text.get(self.int_end + 1..self.end).unwrap_or_default()
@@ -144,6 +149,7 @@ pub(crate) fn scan_number(text: &str, start: usize) -> Scanned {
     read(text, start).map(|token| Lexeme::new(token.end, token.value.kind()))
 }
 
+/// Reads the numeric token that starts at the offset.
 fn read(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>> {
     let bytes = text.as_bytes();
     if bytes.get(start) == Some(&b'0') {
@@ -180,6 +186,7 @@ fn read(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>> {
     Err(unknown_unit(text, numeral, unit_end))
 }
 
+/// Returns the end of the run of decimal digits.
 fn digits_end(bytes: &[u8], from: usize) -> usize {
     from + bytes
         .get(from..)
@@ -189,6 +196,7 @@ fn digits_end(bytes: &[u8], from: usize) -> usize {
         .count()
 }
 
+/// Returns the end of the run of hexadecimal digits.
 fn hex_digits_end(bytes: &[u8], from: usize) -> usize {
     from + bytes
         .get(from..)
@@ -198,6 +206,7 @@ fn hex_digits_end(bytes: &[u8], from: usize) -> usize {
         .count()
 }
 
+/// Returns the end of the run of letters.
 fn letters_end(bytes: &[u8], from: usize) -> usize {
     from + bytes
         .get(from..)
@@ -207,6 +216,7 @@ fn letters_end(bytes: &[u8], from: usize) -> usize {
         .count()
 }
 
+/// Returns the end of the run of word characters.
 fn word_end(bytes: &[u8], from: usize) -> usize {
     from + bytes
         .get(from..)
@@ -216,6 +226,7 @@ fn word_end(bytes: &[u8], from: usize) -> usize {
         .count()
 }
 
+/// Reports whether the byte at the index is a digit.
 fn is_digit_at(bytes: &[u8], index: usize) -> bool {
     bytes.get(index).is_some_and(u8::is_ascii_digit)
 }
@@ -227,6 +238,7 @@ fn fraction_end(bytes: &[u8], int_end: usize) -> Option<usize> {
         .then(|| digits_end(bytes, int_end + 1))
 }
 
+/// Returns the end of the exponent of a unit, if there is one.
 fn exponent_end(bytes: &[u8], unit: &str, unit_end: usize) -> Option<usize> {
     if unit != "e" && unit != "E" {
         return None;
@@ -238,6 +250,7 @@ fn exponent_end(bytes: &[u8], unit: &str, unit_end: usize) -> Option<usize> {
     is_digit_at(bytes, digits_start).then(|| digits_end(bytes, digits_start))
 }
 
+/// Returns the multiplier of the size unit.
 fn size_multiplier(unit: &str) -> Option<u64> {
     SIZE_UNITS
         .iter()
@@ -245,6 +258,7 @@ fn size_multiplier(unit: &str) -> Option<u64> {
         .map(|&(_, multiplier)| multiplier)
 }
 
+/// Returns the length of the duration unit.
 fn duration_length(unit: &str) -> Option<u64> {
     DURATION_UNITS
         .iter()
@@ -252,6 +266,7 @@ fn duration_length(unit: &str) -> Option<u64> {
         .map(|&(_, length)| length)
 }
 
+/// Returns the value of the digits in the radix.
 fn radix_value(digits: &str, radix: u32) -> Option<u64> {
     digits
         .chars()
@@ -264,10 +279,12 @@ fn radix_value(digits: &str, radix: u32) -> Option<u64> {
         })
 }
 
+/// Keeps the value only when it does not exceed the safe maximum.
 fn safe(value: Option<u64>) -> Option<u64> {
     value.filter(|&value| value <= MAX_SAFE)
 }
 
+/// Returns the digits without underscores.
 fn without_underscores(digits: &str) -> Cow<'_, str> {
     if digits.contains('_') {
         Cow::Owned(digits.replace('_', ""))
@@ -276,6 +293,7 @@ fn without_underscores(digits: &str) -> Cow<'_, str> {
     }
 }
 
+/// Builds the fault of a number that is too large.
 fn too_large(text: &str, start: usize, end: usize, what: &str) -> Fault {
     let found = text.get(start..end).unwrap_or_default();
     Fault::lexical(
@@ -286,6 +304,7 @@ fn too_large(text: &str, start: usize, end: usize, what: &str) -> Fault {
     )
 }
 
+/// Reads a plain number without a unit.
 fn plain(text: &str, numeral: Numeral) -> Result<NumericToken, Fault> {
     let end = numeral.end;
     if numeral.has_fraction() {
@@ -317,6 +336,7 @@ enum Scaled {
     TooLarge,
 }
 
+/// Scales the numeral by the multiplier.
 fn scale(text: &str, numeral: Numeral, multiplier: u64) -> Scaled {
     let Some(int) = safe(radix_value(numeral.int_digits(text), DECIMAL_RADIX)) else {
         return Scaled::TooLarge;
@@ -354,6 +374,7 @@ fn scale(text: &str, numeral: Numeral, multiplier: u64) -> Scaled {
         .map_or(Scaled::TooLarge, Scaled::Whole)
 }
 
+/// Reads a size literal with a unit.
 fn read_size(
     text: &str,
     numeral: Numeral,
@@ -398,6 +419,7 @@ fn read_size(
     }
 }
 
+/// Reads a duration literal.
 fn read_duration(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>> {
     let bytes = text.as_bytes();
     let mut index = start;
@@ -430,6 +452,7 @@ fn read_duration(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>
     }
 }
 
+/// Builds the fault of a bad part of a duration.
 fn duration_part_fault(text: &str, start: usize, unit: &str) -> Fault {
     let end = word_end(text.as_bytes(), start);
     let found = text.get(start..end).unwrap_or_default();
@@ -456,6 +479,7 @@ fn duration_part_fault(text: &str, start: usize, unit: &str) -> Fault {
     Fault::lexical(start..end, problem, message, "numbers")
 }
 
+/// Builds the rejection of a fractional duration.
 fn fractional_duration(text: &str, numeral: Numeral, unit_end: usize) -> Box<Rejected> {
     let bytes = text.as_bytes();
     let end = word_end(bytes, unit_end);
@@ -478,6 +502,7 @@ fn fractional_duration(text: &str, numeral: Numeral, unit_end: usize) -> Box<Rej
     recover_number(text, numeral, fault)
 }
 
+/// Builds the rejection of an unknown unit.
 fn unknown_unit(text: &str, numeral: Numeral, unit_end: usize) -> Box<Rejected> {
     let bytes = text.as_bytes();
     let end = word_end(bytes, unit_end);
@@ -529,6 +554,7 @@ fn recover_number(text: &str, numeral: Numeral, fault: Fault) -> Box<Rejected> {
     }
 }
 
+/// Builds the fault of a bad exponent.
 fn exponent(text: &str, start: usize, exponent_end: usize) -> Fault {
     let end = word_end(text.as_bytes(), exponent_end);
     let found = text.get(start..end).unwrap_or_default();
@@ -546,6 +572,7 @@ fn exponent(text: &str, start: usize, exponent_end: usize) -> Fault {
     .with_optional_fix(fix)
 }
 
+/// Reads a hexadecimal literal.
 fn read_hex(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>> {
     let bytes = text.as_bytes();
     let digits_start = start + 2;
@@ -583,6 +610,7 @@ fn read_hex(text: &str, start: usize) -> Result<NumericToken, Box<Rejected>> {
     }
 }
 
+/// Builds the rejection of a hexadecimal literal with letters.
 fn hex_letters(text: &str, start: usize, end: usize, value: Option<u64>) -> Box<Rejected> {
     let bytes = text.as_bytes();
     let unit_end = letters_end(bytes, end);
@@ -621,6 +649,7 @@ fn hex_letters(text: &str, start: usize, end: usize, value: Option<u64>) -> Box<
     }
 }
 
+/// Builds the fault of an upper case hexadecimal prefix.
 fn upper_hex_prefix(text: &str, start: usize) -> Fault {
     let end = word_end(text.as_bytes(), start);
     let found = text.get(start..end).unwrap_or_default();
@@ -675,6 +704,7 @@ pub(crate) fn format_duration(milliseconds: u64) -> String {
     text
 }
 
+/// Builds the error of a text that is not a literal.
 fn not_literal(src: &str, what: &str) -> LexError {
     Fault::lexical(
         0..src.len(),
@@ -685,6 +715,7 @@ fn not_literal(src: &str, what: &str) -> LexError {
     .into_standalone(src)
 }
 
+/// Reads the whole source as a single numeric literal.
 fn read_whole(src: &str, what: &str) -> Result<Numeric, LexError> {
     if !src.as_bytes().first().is_some_and(u8::is_ascii_digit) {
         return Err(not_literal(src, what));
@@ -715,6 +746,7 @@ fn read_whole(src: &str, what: &str) -> Result<Numeric, LexError> {
 /// assert!(parse_int("9007199254740992").is_err());
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `parse_int`.
 pub fn parse_int(src: &str) -> Result<Expr, LexError> {
     match read_whole(src, "integer")? {
         Numeric::Int(value) => i64::try_from(value)
@@ -741,6 +773,7 @@ pub fn parse_int(src: &str) -> Result<Expr, LexError> {
 /// assert!(parse_number("1e5").is_err());
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `parse_number`.
 pub fn parse_number(src: &str) -> Result<Expr, LexError> {
     match read_whole(src, "number")? {
         Numeric::Number(v) => Ok(Expr::Num { v, span: None }),
@@ -763,6 +796,7 @@ pub fn parse_number(src: &str) -> Result<Expr, LexError> {
 /// assert_eq!(parse_size("1.5kb")?, Expr::Size { v: 1_500, span: None });
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `parse_size`.
 pub fn parse_size(src: &str) -> Result<Expr, LexError> {
     size_bytes(src).map(|v| Expr::Size { v, span: None })
 }
@@ -785,6 +819,7 @@ pub fn parse_size(src: &str) -> Result<Expr, LexError> {
 /// assert!(size_bytes("0.5b").is_err());
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `size_bytes`.
 pub fn size_bytes(src: &str) -> Result<u64, LexError> {
     match read_whole(src, "size")? {
         Numeric::Size(value) => Ok(value),
@@ -807,6 +842,7 @@ pub fn size_bytes(src: &str) -> Result<u64, LexError> {
 /// assert_eq!(parse_duration("250ms")?, Expr::Dur { v: 250, span: None });
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `parse_duration`.
 pub fn parse_duration(src: &str) -> Result<Expr, LexError> {
     duration_ms(src).map(|v| Expr::Dur { v, span: None })
 }
@@ -827,6 +863,7 @@ pub fn parse_duration(src: &str) -> Result<Expr, LexError> {
 /// assert!(duration_ms("1.5h").is_err());
 /// # Ok::<(), nurt_syntax::lex::LexError>(())
 /// ```
+/// The example shows the use of `duration_ms`.
 pub fn duration_ms(src: &str) -> Result<u64, LexError> {
     match read_whole(src, "duration")? {
         Numeric::Duration(value) => Ok(value),
@@ -838,6 +875,7 @@ pub fn duration_ms(src: &str) -> Result<u64, LexError> {
 mod tests {
     use super::{Numeric, format_decimal, format_duration, read};
 
+    /// Returns the numeric value of the source, if it is a literal.
     fn value(src: &str) -> Option<Numeric> {
         read(src, 0)
             .ok()
@@ -845,6 +883,7 @@ mod tests {
             .map(|token| token.value)
     }
 
+    /// Covers the case: distinguishes minutes milliseconds and megabytes.
     #[test]
     fn distinguishes_minutes_milliseconds_and_megabytes() {
         assert_eq!(value("5m"), Some(Numeric::Duration(300_000)));
@@ -852,6 +891,7 @@ mod tests {
         assert_eq!(value("5mb"), Some(Numeric::Size(5_000_000)));
     }
 
+    /// Covers the case: computes sizes exactly.
     #[test]
     fn computes_sizes_exactly() {
         assert_eq!(value("1.5gib"), Some(Numeric::Size(1_610_612_736)));
@@ -863,6 +903,7 @@ mod tests {
         assert_eq!(value("0.0001kb"), None);
     }
 
+    /// Covers the case: formats durations canonically.
     #[test]
     fn formats_durations_canonically() {
         assert_eq!(format_duration(0), "0s");
@@ -871,6 +912,7 @@ mod tests {
         assert_eq!(format_duration(1_001), "1s1ms");
     }
 
+    /// Covers the case: formats decimals without exponent.
     #[test]
     fn formats_decimals_without_exponent() {
         assert_eq!(format_decimal(100_000.0).as_deref(), Some("100000"));

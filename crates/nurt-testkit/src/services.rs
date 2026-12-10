@@ -6,7 +6,7 @@
 // Responsibility:   Test doubles of the services of the execution context: empty answers, unsupported-input errors and answers given by the test.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service doubles.
@@ -64,6 +64,7 @@ use nurt_contracts::value::Record;
 use crate::clock::VirtualClock;
 use crate::vfs::VirtualFs;
 
+/// Locks the mutex and recovers from poisoning.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
@@ -72,6 +73,7 @@ fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UnsupportedDocService;
 
+/// Builds the error of a document format that is not supported.
 fn unsupported_format(format: &DocFormatId) -> Error {
     Error::new(
         ErrorCode::Unsupported,
@@ -80,14 +82,17 @@ fn unsupported_format(format: &DocFormatId) -> Error {
 }
 
 impl DocService for UnsupportedDocService {
+    /// Returns no formats.
     fn formats(&self) -> Vec<DocFormatInfo> {
         Vec::new()
     }
 
+    /// Detects no format.
     fn detect_format(&self, _path: Option<&Path>, _bytes: &[u8]) -> Option<DocFormatId> {
         None
     }
 
+    /// Reports that the format is not supported.
     fn read_keys(
         &self,
         _bytes: &[u8],
@@ -98,10 +103,12 @@ impl DocService for UnsupportedDocService {
         Err(unsupported_format(format))
     }
 
+    /// Reports that the format is not supported.
     fn check_syntax(&self, _bytes: &[u8], format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
         Err(unsupported_format(format))
     }
 
+    /// Reports that the format is not supported.
     fn serialize_records(
         &self,
         _records: &[Record],
@@ -116,6 +123,7 @@ impl DocService for UnsupportedDocService {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UnsupportedCodeService;
 
+/// Builds the error of a language that is not supported.
 fn unsupported_language(language: &str) -> Error {
     Error::new(
         ErrorCode::UnsupportedLanguage,
@@ -124,14 +132,17 @@ fn unsupported_language(language: &str) -> Error {
 }
 
 impl CodeService for UnsupportedCodeService {
+    /// Returns no languages.
     fn languages(&self) -> Vec<LanguageInfo> {
         Vec::new()
     }
 
+    /// Detects no language.
     fn language_of(&self, _path: Option<&Path>, _bytes: &[u8]) -> Option<LanguageId> {
         None
     }
 
+    /// Reports that the language is not supported.
     fn outline(
         &self,
         _bytes: &[u8],
@@ -141,6 +152,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn find_symbol(
         &self,
         _bytes: &[u8],
@@ -150,6 +162,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn enclosing(
         &self,
         _bytes: &[u8],
@@ -159,14 +172,17 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn classify_spans(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn check_syntax(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn compile_pattern(
         &self,
         _pattern: &str,
@@ -175,6 +191,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn syntax_search(
         &self,
         _bytes: &[u8],
@@ -183,6 +200,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(pattern.language().as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn render_template(&self, _found: &SyntaxMatch, _template: &str) -> Result<String> {
         Err(Error::new(
             ErrorCode::UnsupportedLanguage,
@@ -190,6 +208,7 @@ impl CodeService for UnsupportedCodeService {
         ))
     }
 
+    /// Reports that the language is not supported.
     fn references(
         &self,
         _bytes: &[u8],
@@ -199,6 +218,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn function_metrics(
         &self,
         _bytes: &[u8],
@@ -207,6 +227,7 @@ impl CodeService for UnsupportedCodeService {
         Err(unsupported_language(language.as_str()))
     }
 
+    /// Reports that the language is not supported.
     fn tokens(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxToken>> {
         Err(unsupported_language(language.as_str()))
     }
@@ -216,6 +237,7 @@ impl CodeService for UnsupportedCodeService {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct UnavailableProcessHost;
 
+/// Builds the error of a program that is missing.
 fn missing_program(program: &str) -> Error {
     Error::new(
         ErrorCode::ExternalMissing,
@@ -224,14 +246,17 @@ fn missing_program(program: &str) -> Error {
 }
 
 impl ProcessHost for UnavailableProcessHost {
+    /// Reports that the program is missing.
     fn resolve_program(&self, program: &str, _cwd: &Path) -> Result<PathBuf> {
         Err(missing_program(program))
     }
 
+    /// Reports that the program is missing.
     fn run_program(&self, spec: &ProgramSpec, _cancel: &CancelToken) -> Result<ProgramOutcome> {
         Err(missing_program(&spec.program))
     }
 
+    /// Reports that the program is missing.
     fn spawn_service(&self, spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         Err(missing_program(&spec.program))
     }
@@ -242,6 +267,7 @@ impl ProcessHost for UnavailableProcessHost {
 pub struct EmptyFileList;
 
 impl FileListService for EmptyFileList {
+    /// Returns an empty walk.
     fn walk<'a>(&'a self, _spec: &WalkSpec) -> Result<WalkIter<'a>> {
         Ok(Box::new(std::iter::empty()))
     }
@@ -256,6 +282,7 @@ impl FileListService for EmptyFileList {
 /// assert!(services.doc().is_some_and(|doc| doc.formats().is_empty()));
 /// assert!(services.file_list().is_some());
 /// ```
+/// The example shows the use of `test_services`.
 #[must_use]
 pub fn test_services() -> Services {
     Services::new()
@@ -303,6 +330,7 @@ pub enum ScriptedChange {
 }
 
 impl ScriptedChange {
+    /// Returns the path of the change.
     fn path(&self) -> &AbsPath {
         match self {
             Self::Write { path, .. } | Self::Remove { path } => path,
@@ -395,6 +423,7 @@ impl ProgramScript {
         self.output(at, OutputStream::Stderr, bytes)
     }
 
+    /// Adds an output of the stream at the time to the script.
     fn output(mut self, at: Duration, stream: OutputStream, bytes: impl Into<Vec<u8>>) -> Self {
         self.output.push(ScriptedOutput {
             at,
@@ -452,12 +481,14 @@ impl ProgramScript {
         self
     }
 
+    /// Returns the path that the program resolves to.
     fn resolved_path(&self) -> PathBuf {
         self.path
             .clone()
             .unwrap_or_else(|| Path::new(DEFAULT_PROGRAM_DIR).join(&self.program))
     }
 
+    /// Reports whether the script matches the program and the arguments.
     fn matches(&self, program: &str, args: Option<&[String]>) -> bool {
         self.program == program
             && match (&self.args, args) {
@@ -466,6 +497,7 @@ impl ProgramScript {
             }
     }
 
+    /// Returns the exit of the scripted child.
     fn exit(&self) -> ChildExit {
         ChildExit {
             exit_code: self.exit_code,
@@ -474,6 +506,11 @@ impl ProgramScript {
     }
 }
 
+/// Applies the scripted writes and removals to the virtual file system `fs`, and does nothing when there is none.
+///
+/// # Errors
+///
+/// Returns the error of the first change that the file system rejects.
 fn apply_changes(fs: Option<&VirtualFs>, changes: &[ScriptedChange]) -> Result<()> {
     let Some(fs) = fs else {
         return Ok(());
@@ -483,7 +520,7 @@ fn apply_changes(fs: Option<&VirtualFs>, changes: &[ScriptedChange]) -> Result<(
             ScriptedChange::Write { path, content } => fs.write_file(path, content),
             ScriptedChange::Remove { path } => fs.remove_entry(path),
         };
-        result.map_err(|error| crate::journal::fs_error_to_error(&error))?;
+        result.map_err(|error| crate::log::fs_error_to_error(&error))?;
     }
     Ok(())
 }
@@ -596,6 +633,7 @@ impl ScriptedProcessHost {
             .unwrap_or_default()
     }
 
+    /// Takes the script of the program.
     fn take_script(&self, program: &str, args: Option<&[String]>) -> Result<ProgramScript> {
         let mut state = lock(&self.state);
         let index = state
@@ -615,10 +653,12 @@ impl ScriptedProcessHost {
     }
 }
 
+/// Converts the duration to milliseconds.
 fn duration_ms(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
+/// Cuts the bytes to the limit and reports whether they were cut.
 fn bounded(mut bytes: Vec<u8>, limit: Option<u64>) -> (Vec<u8>, bool) {
     match limit.and_then(|limit| usize::try_from(limit).ok()) {
         Some(limit) if bytes.len() > limit => {
@@ -630,6 +670,7 @@ fn bounded(mut bytes: Vec<u8>, limit: Option<u64>) -> (Vec<u8>, bool) {
 }
 
 impl ProcessHost for ScriptedProcessHost {
+    /// Resolves the program from the scripts.
     fn resolve_program(&self, program: &str, _cwd: &Path) -> Result<PathBuf> {
         let state = lock(&self.state);
         state
@@ -640,6 +681,7 @@ impl ProcessHost for ScriptedProcessHost {
             .ok_or_else(|| missing_program(program))
     }
 
+    /// Runs the program according to its script.
     fn run_program(&self, spec: &ProgramSpec, cancel: &CancelToken) -> Result<ProgramOutcome> {
         let script = self.take_script(&spec.program, Some(&spec.args))?;
         lock(&self.state).runs.push(spec.clone());
@@ -688,6 +730,7 @@ impl ProcessHost for ScriptedProcessHost {
         Ok(outcome)
     }
 
+    /// Starts the scripted service.
     fn spawn_service(&self, spec: &ServiceSpawnSpec) -> Result<Box<dyn ServiceChild>> {
         let script = self.take_script(&spec.program, Some(&spec.args))?;
         let pid = self.next_pid.fetch_add(1, Ordering::Relaxed);
@@ -733,11 +776,13 @@ impl ProcessHost for ScriptedProcessHost {
 struct SharedWriter(Arc<Mutex<Vec<u8>>>);
 
 impl Write for SharedWriter {
+    /// Appends the bytes to the shared buffer.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         lock(&self.0).extend_from_slice(buf);
         Ok(buf.len())
     }
 
+    /// Does nothing, because the buffer is in memory.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
@@ -757,6 +802,7 @@ struct TimedReader {
 }
 
 impl Read for TimedReader {
+    /// Reads the scripted output until the child is killed.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.killed.load(Ordering::Acquire) || buf.is_empty() {
             return Ok(0);
@@ -799,10 +845,12 @@ struct ScriptedChild {
 }
 
 impl ScriptedChild {
+    /// Returns the time that has passed since the start.
     fn elapsed(&self) -> Duration {
         self.clock.monotonic().saturating_sub(self.start)
     }
 
+    /// Returns the exit of the child, applying its changes first.
     fn exited(&mut self) -> Result<ChildExit> {
         if !self.changes_applied {
             self.changes_applied = true;
@@ -812,6 +860,7 @@ impl ScriptedChild {
     }
 }
 
+/// Returns the exit of a child that was killed.
 fn killed_exit() -> ChildExit {
     ChildExit {
         exit_code: None,
@@ -820,26 +869,32 @@ fn killed_exit() -> ChildExit {
 }
 
 impl ServiceChild for ScriptedChild {
+    /// Returns the identifier of the process.
     fn pid(&self) -> u32 {
         self.pid
     }
 
+    /// Returns the time at which the child started.
     fn started(&self) -> WallTime {
         self.started
     }
 
+    /// Takes the standard input of the child.
     fn take_stdin(&mut self) -> Option<Box<dyn Write + Send>> {
         self.stdin.take()
     }
 
+    /// Takes the standard output of the child.
     fn take_stdout(&mut self) -> Option<Box<dyn Read + Send>> {
         self.stdout.take()
     }
 
+    /// Takes the standard error of the child.
     fn take_stderr(&mut self) -> Option<Box<dyn Read + Send>> {
         self.stderr.take()
     }
 
+    /// Returns the exit of the child if it has ended.
     fn try_wait(&mut self) -> Result<Option<ChildExit>> {
         if self.killed.load(Ordering::Acquire) {
             return Ok(Some(killed_exit()));
@@ -850,6 +905,7 @@ impl ServiceChild for ScriptedChild {
         Ok(None)
     }
 
+    /// Waits for the exit of the child up to the timeout.
     fn wait_timeout(&mut self, timeout: Duration) -> Result<Option<ChildExit>> {
         if self.killed.load(Ordering::Acquire) {
             return Ok(Some(killed_exit()));
@@ -863,6 +919,7 @@ impl ServiceChild for ScriptedChild {
         Ok(None)
     }
 
+    /// Kills the child and its descendants.
     fn kill_tree(&mut self) -> Result<()> {
         self.killed.store(true, Ordering::Release);
         Ok(())
@@ -940,6 +997,7 @@ impl StaticDocService {
         self
     }
 
+    /// Checks that the format is supported.
     fn require(&self, format: &DocFormatId) -> Result<()> {
         if self.formats.iter().any(|known| &known.id == format) {
             Ok(())
@@ -963,6 +1021,7 @@ fn position_after(text: &str) -> TextPosition {
     }
 }
 
+/// Builds the syntax issue of a JSON error.
 fn json_issue(bytes: &[u8], error: &serde_json::Error) -> SyntaxIssue {
     let text = String::from_utf8_lossy(bytes);
     let mut offset = 0_usize;
@@ -991,10 +1050,12 @@ fn json_issue(bytes: &[u8], error: &serde_json::Error) -> SyntaxIssue {
 }
 
 impl DocService for StaticDocService {
+    /// Returns the supported formats.
     fn formats(&self) -> Vec<DocFormatInfo> {
         self.formats.clone()
     }
 
+    /// Detects the format by the path or by the bytes.
     fn detect_format(&self, path: Option<&Path>, bytes: &[u8]) -> Option<DocFormatId> {
         let extension = path
             .and_then(Path::extension)
@@ -1013,6 +1074,7 @@ impl DocService for StaticDocService {
         json.then_some(DocFormatId::JSON)
     }
 
+    /// Reads the keys of the document.
     fn read_keys(
         &self,
         _bytes: &[u8],
@@ -1030,6 +1092,7 @@ impl DocService for StaticDocService {
             .unwrap_or_default())
     }
 
+    /// Checks the syntax of the document.
     fn check_syntax(&self, bytes: &[u8], format: &DocFormatId) -> Result<Vec<SyntaxIssue>> {
         self.require(format)?;
         if let Some((_, _, issues)) = self
@@ -1047,6 +1110,7 @@ impl DocService for StaticDocService {
         Ok(Vec::new())
     }
 
+    /// Serializes the records in the format.
     fn serialize_records(
         &self,
         records: &[Record],
@@ -1080,14 +1144,17 @@ pub struct StaticPattern {
 }
 
 impl SyntaxPattern for StaticPattern {
+    /// Returns the language of the pattern.
     fn language(&self) -> &LanguageId {
         &self.language
     }
 
+    /// Returns the source of the pattern.
     fn source(&self) -> &str {
         &self.source
     }
 
+    /// Returns the names of the metavariables of the pattern.
     fn metavariables(&self) -> Vec<String> {
         let mut names = Vec::new();
         let mut rest = self.source.as_str();
@@ -1104,6 +1171,7 @@ impl SyntaxPattern for StaticPattern {
         names
     }
 
+    /// Returns the pattern as a dynamic value.
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -1166,6 +1234,7 @@ impl StaticCodeService {
         self
     }
 
+    /// Returns the data of the language, creating it when needed.
     fn entry(&mut self, language: &LanguageId) -> &mut LanguageData {
         self.data.entry(language.clone()).or_default()
     }
@@ -1233,6 +1302,7 @@ impl StaticCodeService {
         self
     }
 
+    /// Returns the data of the language, or an error when it is not supported.
     fn data(&self, language: &LanguageId) -> Result<&LanguageData> {
         if self.languages.iter().any(|known| &known.id == language) {
             self.data
@@ -1244,6 +1314,7 @@ impl StaticCodeService {
     }
 }
 
+/// Returns the qualified name of the symbol.
 fn qualified(symbol: &SymbolInfo) -> String {
     match &symbol.container {
         Some(container) => format!("{container}.{}", symbol.name),
@@ -1252,10 +1323,12 @@ fn qualified(symbol: &SymbolInfo) -> String {
 }
 
 impl CodeService for StaticCodeService {
+    /// Returns the supported languages.
     fn languages(&self) -> Vec<LanguageInfo> {
         self.languages.clone()
     }
 
+    /// Detects the language by the path.
     fn language_of(&self, path: Option<&Path>, _bytes: &[u8]) -> Option<LanguageId> {
         let extension = path?.extension()?.to_str()?.to_ascii_lowercase();
         self.languages
@@ -1264,6 +1337,7 @@ impl CodeService for StaticCodeService {
             .map(|language| language.id.clone())
     }
 
+    /// Returns the outline of the language data.
     fn outline(
         &self,
         _bytes: &[u8],
@@ -1279,6 +1353,7 @@ impl CodeService for StaticCodeService {
             .collect())
     }
 
+    /// Finds the symbols of the language data.
     fn find_symbol(
         &self,
         _bytes: &[u8],
@@ -1294,6 +1369,7 @@ impl CodeService for StaticCodeService {
             .collect())
     }
 
+    /// Returns the symbol that encloses the position.
     fn enclosing(
         &self,
         _bytes: &[u8],
@@ -1309,14 +1385,17 @@ impl CodeService for StaticCodeService {
             .cloned())
     }
 
+    /// Classifies the spans of the language data.
     fn classify_spans(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<ClassifiedSpan>> {
         Ok(self.data(language)?.spans.clone())
     }
 
+    /// Checks the syntax using the language data.
     fn check_syntax(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxIssue>> {
         Ok(self.data(language)?.issues.clone())
     }
 
+    /// Compiles the pattern for the language.
     fn compile_pattern(
         &self,
         pattern: &str,
@@ -1335,6 +1414,7 @@ impl CodeService for StaticCodeService {
         }))
     }
 
+    /// Searches the source with the pattern.
     fn syntax_search(
         &self,
         _bytes: &[u8],
@@ -1348,6 +1428,7 @@ impl CodeService for StaticCodeService {
             .unwrap_or_default())
     }
 
+    /// Renders the template for the match.
     fn render_template(&self, found: &SyntaxMatch, template: &str) -> Result<String> {
         let mut captures: Vec<_> = found.captures.iter().collect();
         captures.sort_by_key(|capture| std::cmp::Reverse(capture.name.len()));
@@ -1372,6 +1453,7 @@ impl CodeService for StaticCodeService {
         Ok(out)
     }
 
+    /// Returns the references of the language data.
     fn references(
         &self,
         _bytes: &[u8],
@@ -1386,6 +1468,7 @@ impl CodeService for StaticCodeService {
             .unwrap_or_default())
     }
 
+    /// Returns the function metrics of the language data.
     fn function_metrics(
         &self,
         _bytes: &[u8],
@@ -1394,6 +1477,7 @@ impl CodeService for StaticCodeService {
         Ok(self.data(language)?.metrics.clone())
     }
 
+    /// Returns the tokens of the language data.
     fn tokens(&self, _bytes: &[u8], language: &LanguageId) -> Result<Vec<SyntaxToken>> {
         Ok(self.data(language)?.tokens.clone())
     }
@@ -1424,6 +1508,7 @@ pub struct StaticGitQuery {
     history: Vec<FileHistoryStat>,
 }
 
+/// Converts the items into a list of strings.
 fn strings<I, S>(items: I) -> Vec<String>
 where
     I: IntoIterator<Item = S>,
@@ -1492,10 +1577,12 @@ impl StaticGitQuery {
 }
 
 impl GitQueryService for StaticGitQuery {
+    /// Returns the root of the repository.
     fn repo_root(&self, path: &Path) -> Result<Option<PathBuf>> {
         Ok(self.root.clone().filter(|root| path.starts_with(root)))
     }
 
+    /// Returns the status of the paths.
     fn status(&self, _root: &Path, paths: &[String]) -> Result<Vec<GitPathStatus>> {
         Ok(self
             .statuses
@@ -1512,20 +1599,24 @@ impl GitQueryService for StaticGitQuery {
             .collect())
     }
 
+    /// Returns the changed files.
     fn changed_files(&self, _root: &Path, _against: Option<&str>) -> Result<Vec<String>> {
         Ok(self.changed.clone())
     }
 
+    /// Returns the tracked files.
     fn tracked_files(&self, _root: &Path) -> Result<Vec<String>> {
         Ok(self.tracked.clone())
     }
 
+    /// Reports whether the path is ignored.
     fn is_ignored(&self, _root: &Path, path: &str) -> Result<bool> {
         Ok(self.ignored.iter().any(|ignored| {
             ignored == path || (ignored.ends_with('/') && path.starts_with(ignored.as_str()))
         }))
     }
 
+    /// Returns the history of the file.
     fn file_history(
         &self,
         _root: &Path,
@@ -1565,6 +1656,7 @@ const UTF8_LABEL: &str = "utf-8";
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Utf8TextCodec;
 
+/// Detects the line ending of the text.
 fn line_ending(text: &[u8]) -> LineEnding {
     let mut seen = [false; 3];
     let mut index = 0;
@@ -1589,6 +1681,7 @@ fn line_ending(text: &[u8]) -> LineEnding {
     }
 }
 
+/// Builds the error of a text that is not UTF-8.
 fn not_utf8(label: &str) -> Error {
     Error::new(
         ErrorCode::Encoding,
@@ -1597,6 +1690,7 @@ fn not_utf8(label: &str) -> Error {
 }
 
 impl TextCodecService for Utf8TextCodec {
+    /// Detects the encoding of the bytes.
     fn detect(&self, bytes: &[u8]) -> TextDetection {
         let (bom, body) = match bytes.strip_prefix(&UTF8_BOM) {
             Some(body) => (true, body),
@@ -1619,6 +1713,7 @@ impl TextCodecService for Utf8TextCodec {
         }
     }
 
+    /// Decodes the bytes in the encoding.
     fn decode(&self, bytes: &[u8], encoding: &TextEncoding) -> Result<String> {
         if encoding.label != UTF8_LABEL {
             return Err(not_utf8(&encoding.label));
@@ -1632,6 +1727,7 @@ impl TextCodecService for Utf8TextCodec {
         })
     }
 
+    /// Encodes the text in the encoding.
     fn encode(&self, text: &str, encoding: &TextEncoding) -> Result<Vec<u8>> {
         if encoding.label != UTF8_LABEL {
             return Err(not_utf8(&encoding.label));
@@ -1667,6 +1763,7 @@ impl StaticFileHolders {
 }
 
 impl FileHolderService for StaticFileHolders {
+    /// Returns the holders of the path.
     fn holders(&self, path: &Path) -> Result<Vec<FileHolder>> {
         Ok(self.holders.get(path).cloned().unwrap_or_default())
     }
@@ -1677,322 +1774,14 @@ impl FileHolderService for StaticFileHolders {
 pub struct StaticReviewRules(pub Vec<ReviewRule>);
 
 impl ReviewRuleProvider for StaticReviewRules {
+    /// Returns the rules of the review.
     fn rules(&self) -> Vec<ReviewRule> {
         self.0.clone()
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use std::io::{Read, Write};
-    use std::path::Path;
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use nurt_contracts::env::Clock;
-    use nurt_contracts::error::ErrorCode;
-    use nurt_contracts::services::{
-        CodeService, DocFormatId, DocService, FileListService, GitChange, GitPathStatus,
-        GitQueryService, LanguageId, LanguageInfo, ProcessHost, ProgramSpec, SerializeOptions,
-        ServiceSpawnSpec, SyntaxCapture, SyntaxMatch, TextCodecService, TextEncoding, TextPosition,
-        TextSpan, WalkSpec,
-    };
-    use nurt_contracts::stage::{CancelReason, CancelToken};
-
-    use super::{
-        EmptyFileList, KILL_SIGNAL, ProgramScript, ScriptedProcessHost, StaticCodeService,
-        StaticDocService, StaticGitQuery, UnavailableProcessHost, UnsupportedCodeService,
-        UnsupportedDocService, Utf8TextCodec,
-    };
-    use crate::clock::VirtualClock;
-    use crate::vfs::{VirtualFs, test_path};
-
-    fn spawn_spec(program: &str) -> ServiceSpawnSpec {
-        ServiceSpawnSpec {
-            program: program.to_owned(),
-            args: Vec::new(),
-            cwd: "/".into(),
-            env: Vec::new(),
-            inherit_env: true,
-            temp_dir: None,
-        }
-    }
-
-    #[test]
-    fn document_service_detects_nothing() {
-        assert!(UnsupportedDocService.formats().is_empty());
-        assert_eq!(UnsupportedDocService.detect_format(None, b"{}"), None);
-    }
-
-    #[test]
-    fn code_service_detects_nothing() {
-        assert!(UnsupportedCodeService.languages().is_empty());
-        assert_eq!(
-            UnsupportedCodeService.language_of(Some(Path::new("main.rs")), b"fn main() {}"),
-            None
-        );
-    }
-
-    #[test]
-    fn process_host_reports_missing_programs() {
-        let error = UnavailableProcessHost
-            .resolve_program("git", Path::new("/"))
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::ExternalMissing);
-    }
-
-    #[test]
-    fn file_list_is_empty() {
-        let entries = EmptyFileList.walk(&WalkSpec::new("/")).unwrap();
-        assert_eq!(entries.count(), 0);
-    }
-
-    #[test]
-    fn scripted_run_is_cut_by_the_time_limit() {
-        let clock = Arc::new(VirtualClock::new());
-        let host = ScriptedProcessHost::new(clock.clone());
-        host.script(
-            ProgramScript::new("sleep")
-                .stdout(Duration::from_secs(1), "early\n")
-                .stdout(Duration::from_secs(9), "late\n")
-                .runs_for(Duration::from_secs(10)),
-        );
-        let mut spec = ProgramSpec::new("sleep", vec!["10".to_owned()], "/");
-        spec.timeout_ms = Some(2_000);
-        let outcome = host.run_program(&spec, &CancelToken::new()).unwrap();
-        assert!(outcome.timed_out);
-        assert_eq!(outcome.exit_code, None);
-        assert_eq!(outcome.stdout, b"early\n");
-        assert_eq!(clock.monotonic(), Duration::from_secs(2));
-    }
-
-    #[test]
-    fn scripted_run_applies_file_changes_and_limits_output() {
-        let clock = Arc::new(VirtualClock::new());
-        let fs = Arc::new(VirtualFs::new(clock.clone()));
-        let removed = test_path("/project/old.txt").unwrap();
-        let written = test_path("/project/out/new.txt").unwrap();
-        fs.write_file(&removed, b"x").unwrap();
-        let host = ScriptedProcessHost::new(clock).with_fs(fs.clone());
-        host.script(
-            ProgramScript::new("gen")
-                .with_args(["all"])
-                .stderr(Duration::ZERO, "warning: long text\n")
-                .writes(written.clone(), "made")
-                .removes(removed.clone())
-                .exits_with(3)
-                .once(),
-        );
-        let mut spec = ProgramSpec::new("gen", vec!["all".to_owned()], "/project");
-        spec.detect_changes = true;
-        spec.output_limit = Some(7);
-        let outcome = host.run_program(&spec, &CancelToken::new()).unwrap();
-        assert_eq!(outcome.exit_code, Some(3));
-        assert_eq!(outcome.stderr, b"warning");
-        assert!(outcome.stderr_truncated);
-        assert_eq!(outcome.changed_paths.len(), 2);
-        assert_eq!(fs.read_file(&written).unwrap(), b"made");
-        assert!(!fs.exists(&removed));
-        let again = host.run_program(&spec, &CancelToken::new()).unwrap_err();
-        assert_eq!(again.code(), ErrorCode::ExternalMissing);
-    }
-
-    #[test]
-    fn scripted_run_respects_arguments_and_cancellation() {
-        let host = ScriptedProcessHost::new(Arc::new(VirtualClock::new()));
-        host.script(
-            ProgramScript::new("git")
-                .with_args(["status"])
-                .at_path("/opt/git"),
-        );
-        assert_eq!(
-            host.resolve_program("git", Path::new("/")).unwrap(),
-            Path::new("/opt/git")
-        );
-        let other = ProgramSpec::new("git", vec!["log".to_owned()], "/");
-        assert!(host.run_program(&other, &CancelToken::new()).is_err());
-        let cancel = CancelToken::new();
-        cancel.cancel(CancelReason::Requested);
-        let spec = ProgramSpec::new("git", vec!["status".to_owned()], "/");
-        assert!(host.run_program(&spec, &cancel).unwrap().cancelled);
-    }
-
-    #[test]
-    fn scripted_child_streams_output_over_time() {
-        let clock = Arc::new(VirtualClock::new());
-        let host = ScriptedProcessHost::new(clock.clone());
-        host.script(
-            ProgramScript::new("server")
-                .stdout(Duration::from_secs(2), "ready\n")
-                .stdout(Duration::from_secs(5), "done\n")
-                .runs_for(Duration::from_secs(6))
-                .exits_with(0),
-        );
-        let mut child = host.spawn_service(&spawn_spec("server")).unwrap();
-        let pid = child.pid();
-        child.take_stdin().unwrap().write_all(b"ping").unwrap();
-        assert_eq!(host.stdin_of(pid), b"ping");
-        assert_eq!(child.try_wait().unwrap(), None);
-        let mut stdout = child.take_stdout().unwrap();
-        let mut buffer = [0_u8; 64];
-        let count = stdout.read(&mut buffer).unwrap();
-        assert_eq!(&buffer[..count], b"ready\n");
-        assert_eq!(clock.monotonic(), Duration::from_secs(2));
-        assert_eq!(child.wait_timeout(Duration::from_secs(1)).unwrap(), None);
-        let exit = child
-            .wait_timeout(Duration::from_secs(10))
-            .unwrap()
-            .unwrap();
-        assert_eq!(exit.exit_code, Some(0));
-        assert_eq!(clock.monotonic(), Duration::from_secs(6));
-        let mut rest = String::new();
-        stdout.read_to_string(&mut rest).unwrap();
-        assert_eq!(rest, "done\n");
-        assert_eq!(host.spawned().len(), 1);
-    }
-
-    #[test]
-    fn scripted_child_stops_on_kill() {
-        let host = ScriptedProcessHost::new(Arc::new(VirtualClock::new()));
-        host.script(
-            ProgramScript::new("lsp")
-                .stdout(Duration::from_secs(1), "x")
-                .runs_for(Duration::from_secs(100)),
-        );
-        let mut child = host.spawn_service(&spawn_spec("lsp")).unwrap();
-        let mut stdout = child.take_stdout().unwrap();
-        child.kill_tree().unwrap();
-        let exit = child.try_wait().unwrap().unwrap();
-        assert_eq!(exit.signal, Some(KILL_SIGNAL));
-        assert_eq!(stdout.read(&mut [0_u8; 4]).unwrap(), 0);
-        assert!(child.take_stdout().is_none());
-    }
-
-    #[test]
-    fn static_documents_serve_registered_and_built_in_answers() {
-        let key = nurt_contracts::keypath::KeyPath::parse("a").unwrap();
-        let doc = StaticDocService::json().with_items(DocFormatId::JSON, &key, Vec::new());
-        assert_eq!(
-            doc.detect_format(Some(Path::new("x.JSON")), b"not json"),
-            Some(DocFormatId::JSON)
-        );
-        assert_eq!(doc.detect_format(None, b"not json"), None);
-        let issues = doc
-            .check_syntax(b"{\n  \"a\": }", &DocFormatId::JSON)
-            .unwrap();
-        assert_eq!(issues[0].span.start.line, 2);
-        assert!(
-            doc.check_syntax(b"[1]", &DocFormatId::JSON)
-                .unwrap()
-                .is_empty()
-        );
-        let bytes = doc
-            .serialize_records(&[], &DocFormatId::JSON, &SerializeOptions::default())
-            .unwrap();
-        assert_eq!(bytes, b"[]");
-        let error = doc
-            .read_keys(b"", &DocFormatId::YAML, &key, None)
-            .unwrap_err();
-        assert_eq!(error.code(), ErrorCode::Unsupported);
-    }
-
-    #[test]
-    fn static_code_renders_templates_and_rejects_unknown_languages() {
-        let rust = LanguageId::new("rust").unwrap();
-        let span = TextSpan {
-            bytes: nurt_contracts::services::ByteRange::new(0, 3),
-            start: TextPosition { line: 1, column: 1 },
-            end: TextPosition { line: 1, column: 4 },
-        };
-        let found = SyntaxMatch {
-            span,
-            node_kind: "call".to_owned(),
-            text: "f(a, b, c)".to_owned(),
-            captures: vec![
-                SyntaxCapture {
-                    name: "X".to_owned(),
-                    spans: vec![span],
-                    text: "a".to_owned(),
-                },
-                SyntaxCapture {
-                    name: "XS".to_owned(),
-                    spans: vec![span],
-                    text: "b, c".to_owned(),
-                },
-            ],
-        };
-        let code = StaticCodeService::new()
-            .with_language(LanguageInfo {
-                id: rust.clone(),
-                name: "Rust".to_owned(),
-                extensions: vec!["rs".to_owned()],
-                grammar_version: None,
-            })
-            .with_matches(&rust, "f($X, $$$XS)", vec![found.clone()]);
-        let pattern = code.compile_pattern("f($X, $$$XS)", &rust).unwrap();
-        assert_eq!(code.syntax_search(b"", pattern.as_ref()).unwrap().len(), 1);
-        assert_eq!(
-            code.render_template(&found, "g($$$XS, $X)").unwrap(),
-            "g(b, c, a)"
-        );
-        let mut literal = found.clone();
-        literal.captures[1].text = "$X".to_owned();
-        assert_eq!(
-            code.render_template(&literal, "g($$$XS, $X)").unwrap(),
-            "g($X, a)",
-            "the text of a capture is not scanned for further captures"
-        );
-        let python = LanguageId::new("python").unwrap();
-        assert_eq!(
-            code.outline(b"", &python, None).unwrap_err().code(),
-            ErrorCode::UnsupportedLanguage
-        );
-        assert_eq!(
-            code.compile_pattern(" ", &rust).unwrap_err().code(),
-            ErrorCode::PatternSyntax
-        );
-    }
-
-    #[test]
-    fn static_git_lists_changed_status_only_by_default() {
-        let status = |path: &str, worktree| GitPathStatus {
-            path: path.to_owned(),
-            index: GitChange::Unmodified,
-            worktree,
-            original_path: None,
-        };
-        let git = StaticGitQuery::new("/repo").with_status(vec![
-            status("a", GitChange::Modified),
-            status("b", GitChange::Unmodified),
-        ]);
-        let root = Path::new("/repo");
-        assert_eq!(git.status(root, &[]).unwrap().len(), 1);
-        assert_eq!(git.status(root, &["b".to_owned()]).unwrap().len(), 1);
-    }
-
-    #[test]
-    fn text_codec_rejects_other_encodings() {
-        let latin = TextEncoding {
-            label: "windows-1252".to_owned(),
-            bom: false,
-        };
-        assert_eq!(
-            Utf8TextCodec.decode(b"a", &latin).unwrap_err().code(),
-            ErrorCode::Encoding
-        );
-        assert_eq!(
-            Utf8TextCodec
-                .decode(&[0xFF], &TextEncoding::utf8())
-                .unwrap_err()
-                .code(),
-            ErrorCode::Encoding
-        );
-        assert_eq!(
-            Utf8TextCodec.detect(b"a\nb\r\n").line_ending,
-            nurt_contracts::services::LineEnding::Mixed
-        );
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

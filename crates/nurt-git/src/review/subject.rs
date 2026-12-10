@@ -6,7 +6,7 @@
 // Responsibility:   Rules of the subject line of a commit message.
 // Dependencies:     nurt_contracts, regex
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Rules of the subject line of a commit message.
@@ -89,6 +89,7 @@ pub struct MessageFinding {
 }
 
 impl MessageFinding {
+    /// Creates a warning for the rule at the line.
     fn warning(rule: &'static str, line: u64, message: String) -> Self {
         Self {
             rule,
@@ -98,6 +99,7 @@ impl MessageFinding {
         }
     }
 
+    /// Creates an error for the rule at the line.
     fn error(rule: &'static str, line: u64, message: String) -> Self {
         Self {
             rule,
@@ -144,6 +146,7 @@ impl MessageFinding {
 /// assert_eq!(rules, ["conventional_header", "subject_period", "subject_mood"]);
 /// assert!(check_message("fix(parser): accept empty input", 72, true).is_empty());
 /// ```
+/// The example shows the use of `check_message`.
 #[must_use]
 pub fn check_message(message: &str, subject_max: usize, conventional: bool) -> Vec<MessageFinding> {
     let lines: Vec<&str> = message
@@ -238,6 +241,7 @@ fn conventional_rules<'a>(subject: &'a str, findings: &mut Vec<MessageFinding>) 
 mod tests {
     use super::*;
 
+    /// Returns the rules that the message violates.
     fn rules(message: &str, conventional: bool) -> Vec<&'static str> {
         check_message(message, SUBJECT_MAX, conventional)
             .into_iter()
@@ -245,12 +249,14 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: accepts a conventional header with scope and body.
     #[test]
     fn accepts_a_conventional_header_with_scope_and_body() {
         assert!(rules("feat(parser): add numbers\n\nBody text.\n", true).is_empty());
         assert!(rules("fix(io)!: reject empty paths", true).is_empty());
     }
 
+    /// Covers the case: rejects a subject that is not a conventional header.
     #[test]
     fn rejects_a_subject_that_is_not_a_conventional_header() {
         let findings = check_message("add numbers", SUBJECT_MAX, true);
@@ -258,6 +264,7 @@ mod tests {
         assert_eq!(findings[0].severity, FindingSeverity::Error);
     }
 
+    /// Covers the case: warns about a header without scope and an upper case description.
     #[test]
     fn warns_about_a_header_without_scope_and_an_upper_case_description() {
         assert_eq!(
@@ -266,11 +273,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: plain subjects may start with an upper case letter.
     #[test]
     fn plain_subjects_may_start_with_an_upper_case_letter() {
         assert!(rules("Add numbers to the parser", false).is_empty());
     }
 
+    /// Covers the case: measures the subject in characters against the limit.
     #[test]
     fn measures_the_subject_in_characters_against_the_limit() {
         let subject = format!("fix(core): {}", "\u{17c}".repeat(30));
@@ -280,6 +289,7 @@ mod tests {
         assert!(findings[0].message.contains("41 characters"));
     }
 
+    /// Covers the case: reports a final full stop and a missing blank line.
     #[test]
     fn reports_a_final_full_stop_and_a_missing_blank_line() {
         let findings = check_message("fix(core): handle input.\nmore text", SUBJECT_MAX, true);
@@ -290,12 +300,14 @@ mod tests {
         assert_eq!(found, [("subject_period", 1), ("blank_line", 2)]);
     }
 
+    /// Covers the case: reports a first word in the past tense.
     #[test]
     fn reports_a_first_word_in_the_past_tense() {
         assert_eq!(rules("fix(core): fixed the parser", true), ["subject_mood"]);
         assert_eq!(rules("Updates the docs", false), ["subject_mood"]);
     }
 
+    /// Covers the case: skips leading blank lines and reports an empty message.
     #[test]
     fn skips_leading_blank_lines_and_reports_an_empty_message() {
         assert!(rules("\n\nfix(core): handle input", true).is_empty());
@@ -304,6 +316,7 @@ mod tests {
         assert_eq!(findings[0].severity, FindingSeverity::Error);
     }
 
+    /// Covers the case: message findings point at the repository root.
     #[test]
     fn message_findings_point_at_the_repository_root() {
         let finding = check_message("Added.", SUBJECT_MAX, false)

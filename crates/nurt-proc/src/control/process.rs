@@ -6,7 +6,7 @@
 // Responsibility:   Signals to single processes of the system, as the `stop`, `suspend` and `resume` commands send them to `process` records.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Signals to single processes of the system, as the `stop`, `suspend` and
@@ -52,6 +52,7 @@ pub enum StopEnd {
 }
 
 impl ProcessRef {
+    /// Opens the target process that was started.
     fn open(self) -> Result<Target> {
         let started = WallTime::from_unix_nanos(i128::from(self.started.as_unix_nanos()));
         Target::open(self.pid, started)
@@ -123,6 +124,7 @@ fn ignore_ended(result: Result<()>) -> Result<()> {
     }
 }
 
+/// Ends the target within the limit and returns the result.
 fn end_within(target: &Target, limit: Duration, cancel: &CancelToken, pid: u64) -> Result<()> {
     if wait_for_end(target, limit, cancel)? {
         return Ok(());

@@ -6,7 +6,7 @@
 // Responsibility:   The `git.pull` stage: checks in the plan step, transfer and integration in one transaction in the apply step.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.pull` stage: checks in the plan step, transfer and integration
@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use gix::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{Effect, EffectStatus, GitEffect, GitRefStatus};
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -76,6 +76,7 @@ impl GitPull {
 }
 
 impl std::fmt::Debug for GitPull {
+    /// Writes the debug form of the stage to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("GitPull")
             .field("rebase", &self.rebase.is_some())
@@ -97,14 +98,17 @@ struct PullPlan {
     call: PullCall,
 }
 
+/// Returns the path with the forward slashes.
 fn display_path(path: &Path) -> String {
     path.to_string_lossy().replace('\\', "/")
 }
 
+/// Builds the internal error with the message.
 fn internal(message: &str) -> Error {
     Error::new(ErrorCode::Internal, message).with_stage(Stage::Apply)
 }
 
+/// Refuses to pull when an operation is unfinished.
 fn check_unfinished(repo: &Repo, call: &PullCall) -> Result<()> {
     let unmerged = repo.unmerged_paths()?;
     if !unmerged.is_empty() {
@@ -134,6 +138,7 @@ fn check_clean(repo: &Repo, head: &HeadState, call: &PullCall) -> Result<()> {
     Ok(())
 }
 
+/// Returns the modes that fix the configuration key.
 fn config_fixes(key: &str) -> &'static [PullMode] {
     if key == "pull.ff" {
         &[PullMode::FastForwardOnly]
@@ -159,6 +164,7 @@ fn upstream_tracking(repo: &Repo, target: &Target) -> Option<String> {
     tracking_ref(&refspecs, &source)
 }
 
+/// Returns the label of the strategy.
 fn strategy_label(strategy: &Strategy) -> &'static str {
     match (strategy.ff, strategy.rebase) {
         (Some(FfPolicy::Only), _) => PullMode::FastForwardOnly.as_str(),
@@ -168,6 +174,7 @@ fn strategy_label(strategy: &Strategy) -> &'static str {
 }
 
 impl PullPlan {
+    /// Reads the call of the pull from the parameters.
     fn read(params: &PullParams, ctx: &ExecCtx) -> Result<Self> {
         let repo = probe::open(&params.repo, ctx)?;
         let head = repo.head()?;
@@ -211,6 +218,7 @@ impl PullPlan {
         })
     }
 
+    /// Builds the preview of the pull.
     fn preview(&self) -> Record {
         let git = GitEffect {
             repo: value::Path::new(display_path(&self.root)),
@@ -228,6 +236,7 @@ impl PullPlan {
         })
     }
 
+    /// Builds the marker of the irreversible transfer.
     fn transfer_marker(&self, count: Option<u64>) -> IrreversibleEntry {
         IrreversibleEntry {
             reason: Irreversible::RemoteRefUpdated,
@@ -238,6 +247,7 @@ impl PullPlan {
         }
     }
 
+    /// Builds the error for the missing candidates.
     fn no_candidates(&self) -> Error {
         if !self.target.refspecs.is_empty() {
             return errors::no_merge_candidates(&self.call, &self.target.refspecs);
@@ -257,6 +267,7 @@ impl PullPlan {
         }
     }
 
+    /// Builds the error for the refusal.
     fn refusal(&self, refusal: Refusal) -> Error {
         match refusal {
             Refusal::Diverged => errors::diverged(&self.call),
@@ -268,6 +279,7 @@ impl PullPlan {
     }
 }
 
+/// Returns the relation of the head to the fetched commits.
 fn relation(repo: &Repo, head: Option<ObjectId>, theirs: &[ObjectId]) -> Result<Relation> {
     let Some(head) = head else {
         return Ok(Relation {
@@ -311,6 +323,7 @@ fn rebase_upstream(repo: &Repo, plan: &PullPlan, onto: ObjectId) -> Result<Objec
 }
 
 impl GitPull {
+    /// Integrates the fetched commits according to the plan.
     fn integrate(
         &self,
         plan: &PullPlan,
@@ -337,6 +350,7 @@ impl GitPull {
         }
     }
 
+    /// Merges the fetched commits.
     fn merge(
         &self,
         plan: &PullPlan,
@@ -367,6 +381,7 @@ impl GitPull {
         integrate::merge(repo.git(), &input, tx, ctx)
     }
 
+    /// Rebases the branch on the fetched commits.
     fn rebase(
         &self,
         plan: &PullPlan,
@@ -409,6 +424,7 @@ fn transfer_unchanged(fetched: &FetchOutcome) -> bool {
             .all(|update| update.status == GitRefStatus::UpToDate)
 }
 
+/// Builds the outcome of the pull.
 fn outcome<'a>(plan: &PullPlan, fetched: FetchOutcome, local: LocalOutcome) -> EffectOutcome<'a> {
     let unchanged = transfer_unchanged(&fetched);
     let irreversible = if unchanged {
@@ -465,6 +481,7 @@ fn outcome<'a>(plan: &PullPlan, fetched: FetchOutcome, local: LocalOutcome) -> E
 }
 
 impl StageImpl for GitPull {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -473,12 +490,14 @@ impl StageImpl for GitPull {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for GitPull {
+    /// Plans the pull for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -497,6 +516,7 @@ impl EffectStage for GitPull {
         Ok(effect.with_state(plan))
     }
 
+    /// Applies the planned pull.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,

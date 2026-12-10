@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('zlib') binding: deflate, inflate, gzip and gunzip engines, CRC-32 and the zlib constants.
 // Dependencies:     nurt_js, flate2, crc32fast, crate::environment, crate::registry
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `zlib` binding.
@@ -237,6 +237,7 @@ pub fn register(scope: &mut dyn Scope, environment: &Environment, exports: Value
     Ok(())
 }
 
+/// Returns the bytes of the given buffer value.
 fn data_bytes(scope: &mut dyn Scope, value: Value) -> JsResult<Vec<u8>> {
     if matches!(scope.kind(value), ValueKind::String) {
         return Ok(scope.to_rust_string(value)?.into_bytes());
@@ -309,6 +310,7 @@ const GZIP_HEADER: [u8; 10] = [
 ];
 
 impl Machine {
+    /// Creates a compression machine for the given mode and level.
     pub(crate) fn new(mode: u32, level: i32, reject_garbage: bool) -> Machine {
         let level = if (0..=9).contains(&level) {
             num_traits::AsPrimitive::<u32>::as_(level)
@@ -365,6 +367,7 @@ impl Machine {
         }
     }
 
+    /// Copies the pending output into the output buffer and advances the produced count.
     fn drain_pending(&mut self, output: &mut [u8], produced: &mut usize) {
         while let Some(slot) = output.get_mut(*produced) {
             let Some(byte) = self.pending.pop_front() else {
@@ -657,6 +660,7 @@ struct ZlibState {
     reject_garbage: RefCell<bool>,
 }
 
+/// Returns the compression state wrapped in the given value.
 fn state_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ZlibState>> {
     scope
         .wrapped(value)?
@@ -664,6 +668,7 @@ fn state_of(scope: &mut dyn Scope, value: Value) -> JsResult<Rc<ZlibState>> {
         .ok_or_else(|| crate::errors::invalid_this("Zlib"))
 }
 
+/// Constructs a compression handle for the mode given as the first argument.
 fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let mode = call.arg(scope, 0);
     let mode = num_traits::AsPrimitive::<u32>::as_(scope.to_number(mode)?);
@@ -688,6 +693,7 @@ fn construct(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(call.this)
 }
 
+/// Initializes the compression state from the arguments of the call.
 fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let level = call.arg(scope, 1);
@@ -706,6 +712,7 @@ fn init(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(true))
 }
 
+/// Resets the compression state.
 fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let level = *state.level.borrow();
@@ -714,6 +721,7 @@ fn reset(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Closes the compression handle and releases its state.
 fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     state.machine.borrow_mut().take();
@@ -726,6 +734,7 @@ fn close(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns the number at the given position of the arguments as an index.
 fn index(scope: &mut dyn Scope, call: &CallInfo<'_>, position: usize) -> JsResult<usize> {
     let value = call.arg(scope, position);
     Ok(num_traits::AsPrimitive::<usize>::as_(
@@ -733,6 +742,7 @@ fn index(scope: &mut dyn Scope, call: &CallInfo<'_>, position: usize) -> JsResul
     ))
 }
 
+/// Reports the error with the given message and code to the handle.
 fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) -> JsResult<()> {
     let callback = scope.get_named(this, "onerror")?;
     if scope.is_callable(callback) {
@@ -748,6 +758,7 @@ fn report_error(scope: &mut dyn Scope, this: Value, message: &str, code: i32) ->
     Ok(())
 }
 
+/// Processes the input chunk given in the arguments, synchronously or asynchronously.
 fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsResult<Value> {
     let state = state_of(scope, call.this)?;
     let flush = call.arg(scope, 0);
@@ -835,6 +846,7 @@ fn write(scope: &mut dyn Scope, call: &CallInfo<'_>, asynchronous: bool) -> JsRe
 mod tests {
     use super::*;
 
+    /// Feeds the whole input to the machine and returns the produced output.
     fn run_all(machine: &mut Machine, input: &[u8]) -> Vec<u8> {
         let mut out = Vec::new();
         let mut offset = 0;
@@ -850,6 +862,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: every mode round trips.
     #[test]
     fn every_mode_round_trips() {
         let text = b"Nurt runs Node.js programs. ".repeat(40);
@@ -866,6 +879,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: gzip output has the header and reads with flate2.
     #[test]
     fn gzip_output_has_the_header_and_reads_with_flate2() {
         let packed = run_all(&mut Machine::new(GZIP, 6, false), b"hello");
@@ -876,6 +890,7 @@ mod tests {
         assert_eq!(text, "hello");
     }
 
+    /// Covers the case: corrupt input is a data error.
     #[test]
     fn corrupt_input_is_a_data_error() {
         let result =
@@ -883,6 +898,7 @@ mod tests {
         assert_eq!(result.unwrap_err().1, Z_DATA_ERROR);
     }
 
+    /// Covers the case: crc32c matches the check value.
     #[test]
     fn crc32c_matches_the_check_value() {
         assert_eq!(crc32c(0, b"123456789"), 0xe306_9283);

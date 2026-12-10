@@ -6,7 +6,7 @@
 // Responsibility:   The `git.init` command.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.init` command.
@@ -28,7 +28,7 @@ mod tests;
 use std::path::{Path, PathBuf};
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, MutationTx, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::stage::ExecCtx;
 
 use crate::fetch::{abs_path, error_io};
@@ -68,6 +68,7 @@ impl InitRequest {
     /// assert!(!request.bare);
     /// assert_eq!(request.initial_branch, None);
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(path: impl Into<PathBuf>) -> Self {
         Self {

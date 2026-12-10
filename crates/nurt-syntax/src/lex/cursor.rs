@@ -6,7 +6,7 @@
 // Responsibility:   Line and column of a byte offset; both start at 1 and columns count Unicode scalar values.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 /// Line and column of a byte offset; both start at 1 and columns count
@@ -49,6 +49,7 @@ impl Cursor {
     }
 }
 
+/// Counts the Unicode scalars of the bytes.
 fn count_scalars(bytes: &[u8]) -> u32 {
     if bytes.is_ascii() {
         return saturate(bytes.len());
@@ -56,10 +57,12 @@ fn count_scalars(bytes: &[u8]) -> u32 {
     saturate(bytes.iter().filter(|&&byte| !is_continuation(byte)).count())
 }
 
+/// Reports whether the byte continues a UTF-8 sequence.
 const fn is_continuation(byte: u8) -> bool {
     byte & 0b1100_0000 == 0b1000_0000
 }
 
+/// Converts the count to a 32-bit number, saturating at the maximum.
 fn saturate(count: usize) -> u32 {
     u32::try_from(count).unwrap_or(u32::MAX)
 }
@@ -68,6 +71,7 @@ fn saturate(count: usize) -> u32 {
 mod tests {
     use super::Cursor;
 
+    /// Covers the case: counts scalar values and lines.
     #[test]
     fn counts_scalar_values_and_lines() {
         let cursor = Cursor::START.after("a\u{1F600}e\u{301}");

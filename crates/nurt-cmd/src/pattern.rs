@@ -6,7 +6,7 @@
 // Responsibility:   Wildcard matching of file names with the rules of cmd.exe.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Wildcard matching of file names with the rules of cmd.exe.
@@ -278,6 +278,7 @@ mod tests {
         ("*.", "Makefile", Some("MAKEFILE"), true),
     ];
 
+    /// Covers the case: table cases match.
     #[test]
     fn table_cases_match() {
         assert!(CASES.len() >= 60, "the table has {} cases", CASES.len());
@@ -290,6 +291,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: matching does not depend on the direction of case.
     #[test]
     fn matching_does_not_depend_on_the_direction_of_case() {
         assert!(matches("README.MD", "readme.md", None));
@@ -297,6 +299,7 @@ mod tests {
         assert!(matches("ReadMe.Md", "rEaDmE.mD", None));
     }
 
+    /// Covers the case: many stars against a long name finish.
     #[test]
     fn many_stars_against_a_long_name_finish() {
         let name = "a".repeat(2000);
@@ -304,6 +307,7 @@ mod tests {
         assert!(!matches("*a*a*a*b", &name, None));
     }
 
+    /// Covers the case: has wildcards detects star and question mark.
     #[test]
     fn has_wildcards_detects_star_and_question_mark() {
         assert!(has_wildcards("*"));
@@ -314,6 +318,7 @@ mod tests {
         assert!(!has_wildcards("[a]+(b)"));
     }
 
+    /// Covers the case: split without directory.
     #[test]
     fn split_without_directory() {
         assert_eq!(split_dir_and_pattern("*.txt"), ("", "*.txt"));
@@ -321,6 +326,7 @@ mod tests {
         assert_eq!(split_dir_and_pattern("1:x"), ("", "1:x"));
     }
 
+    /// Covers the case: split keeps the last separator in the directory.
     #[test]
     fn split_keeps_the_last_separator_in_the_directory() {
         assert_eq!(
@@ -337,6 +343,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: split handles drive designators.
     #[test]
     fn split_handles_drive_designators() {
         assert_eq!(split_dir_and_pattern("C:x*"), ("C:", "x*"));
@@ -346,6 +353,7 @@ mod tests {
         assert_eq!(split_dir_and_pattern("dir\\"), ("dir\\", ""));
     }
 
+    /// Covers the case: split parts join to the path.
     #[test]
     fn split_parts_join_to_the_path() {
         for path in [

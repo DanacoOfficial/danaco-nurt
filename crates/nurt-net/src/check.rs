@@ -6,7 +6,7 @@
 // Responsibility:   Network targets reported before execution.
 // Dependencies:     indexmap, nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network targets reported before execution.
@@ -54,6 +54,7 @@ pub struct AddressClass {
 /// assert_eq!(class.embedded.unwrap().1, "loopback");
 /// assert_eq!(classify("203.0.113.7".parse().unwrap()).class, "documentation");
 /// ```
+/// The example shows the use of `classify`.
 #[must_use]
 pub fn classify(ip: IpAddr) -> AddressClass {
     match ip {
@@ -65,11 +66,13 @@ pub fn classify(ip: IpAddr) -> AddressClass {
     }
 }
 
+/// Returns whether the address belongs to the IPv4 network.
 fn in_v4(ip: Ipv4Addr, network: [u8; 4], prefix: u32) -> bool {
     let mask = u32::MAX.checked_shl(32 - prefix).unwrap_or(0);
     u32::from(ip) & mask == u32::from(Ipv4Addr::from(network)) & mask
 }
 
+/// Returns the class of the IPv4 address.
 fn classify_v4(ip: Ipv4Addr) -> &'static str {
     const TABLE: &[([u8; 4], u32, &str)] = &[
         ([0, 0, 0, 0], 32, "unspecified"),
@@ -99,16 +102,19 @@ fn classify_v4(ip: Ipv4Addr) -> &'static str {
         .map_or("public", |(_, _, class)| class)
 }
 
+/// Returns whether the address belongs to the IPv6 network.
 fn in_v6(ip: Ipv6Addr, network: [u16; 8], prefix: u32) -> bool {
     let mask = u128::MAX.checked_shl(128 - prefix).unwrap_or(0);
     u128::from(ip) & mask == u128::from(Ipv6Addr::from(network)) & mask
 }
 
+/// Returns the IPv4 address held in the low bits of the IPv6 address.
 fn low_v4(ip: Ipv6Addr) -> Ipv4Addr {
     let [.., a, b, c, d] = ip.octets();
     Ipv4Addr::new(a, b, c, d)
 }
 
+/// Builds the class of the address with the embedded IPv4 address.
 fn embed(class: &'static str, ip: Ipv4Addr) -> AddressClass {
     AddressClass {
         class,
@@ -124,6 +130,7 @@ fn local_nat64_v4(ip: Ipv6Addr) -> Ipv4Addr {
     Ipv4Addr::new(octets[6], octets[7], octets[9], octets[10])
 }
 
+/// Returns the class of the IPv6 address.
 fn classify_v6(ip: Ipv6Addr) -> AddressClass {
     if in_v6(ip, [0, 0, 0, 0, 0, 0xffff, 0, 0], 96) {
         return embed("ipv4_mapped", low_v4(ip));
@@ -321,6 +328,7 @@ pub fn describe(
     })
 }
 
+/// Adds the fields of the address of the target to the entry.
 fn address_fields(entry: &mut IndexMap<String, Value>, target: &Target) {
     let text = |value: &str| Value::Text(value.to_owned());
     let input = if target.has_userinfo() {
@@ -342,6 +350,7 @@ fn address_fields(entry: &mut IndexMap<String, Value>, target: &Target) {
     entry.insert("dynamic".to_owned(), Value::Bool(false));
 }
 
+/// Returns the addresses of the target.
 fn addresses(
     target: &Target,
     pins: &Pins,
@@ -363,6 +372,7 @@ fn addresses(
     }
 }
 
+/// Builds the value that describes the address.
 fn address_value(ip: IpAddr) -> Value {
     let class = classify(ip);
     let mut map = IndexMap::new();

@@ -6,7 +6,7 @@
 // Responsibility:   Five-field cron expressions.
 // Dependencies:     croner, jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Five-field cron expressions.
@@ -195,6 +195,7 @@ impl CronSpec {
         None
     }
 
+    /// Reports whether the date matches the months and days of the expression.
     fn date_matches(&self, date: Date) -> bool {
         let month_ok = self.months & (1 << date.month()) != 0;
         let day_ok = self.days & (1 << date.day()) != 0;
@@ -208,6 +209,7 @@ impl CronSpec {
         month_ok && day_matches
     }
 
+    /// Returns the first instant on the date after the given one, if any.
     fn first_on(&self, zone: &TimeZone, date: Date, after: Instant) -> Option<Instant> {
         for hour in set_bits(u64::from(self.hours)) {
             for minute in set_bits(self.minutes) {
@@ -246,6 +248,7 @@ fn resolve(zone: &TimeZone, civil: DateTime) -> Option<Instant> {
     Some(time::instant(zoned.timestamp()))
 }
 
+/// Expands a shortcut such as `@daily` to its five fields.
 fn expand_shortcut(text: &str) -> Result<String, Error> {
     if !text.starts_with('@') {
         return Ok(text.to_owned());
@@ -286,6 +289,7 @@ fn croner_fields(fields: &[&str]) -> String {
         .join(" ")
 }
 
+/// Checks the field against the rule.
 fn check_field(field: &str, rule: &FieldRule) -> Result<(), Error> {
     for part in field.split(',') {
         let (range, step) = match part.split_once('/') {
@@ -323,6 +327,7 @@ fn check_field(field: &str, rule: &FieldRule) -> Result<(), Error> {
     Ok(())
 }
 
+/// Parses the value of the field by the rule.
 fn value(text: &str, rule: &FieldRule) -> Result<u16, Error> {
     let lower = text.to_ascii_lowercase();
     if let Some(position) = rule.names.iter().position(|name| *name == lower) {
@@ -354,6 +359,7 @@ fn value(text: &str, rule: &FieldRule) -> Result<u16, Error> {
     Ok(number)
 }
 
+/// Returns the set of the values as a bit mask.
 fn bits(values: &[u16]) -> u64 {
     values
         .iter()
@@ -365,6 +371,7 @@ fn narrow<T: TryFrom<u64> + Default>(bits: u64) -> T {
     T::try_from(bits).unwrap_or_default()
 }
 
+/// Returns the numbers of the bits that are set.
 fn set_bits(bits: u64) -> impl Iterator<Item = u32> {
     (0..u64::BITS).filter(move |bit| bits & (1 << bit) != 0)
 }

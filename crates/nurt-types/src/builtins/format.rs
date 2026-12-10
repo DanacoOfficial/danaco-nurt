@@ -6,7 +6,7 @@
 // Responsibility:   Values written as text: `to_text` and `format` with its templates.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Values written as text: `to_text` and `format` with its templates.
@@ -81,6 +81,7 @@ fn format_text(args: &Args) -> Result<Value> {
     render(template, values).map(Value::Text)
 }
 
+/// Renders the template with the values.
 fn render(template: &str, values: &[Value]) -> Result<String> {
     let mut out = String::new();
     let mut next = 0_usize;
@@ -161,6 +162,7 @@ struct Layout {
 }
 
 impl Layout {
+    /// Parses the format specification.
     fn parse(spec: &str) -> Result<Self> {
         let chars: Vec<char> = spec.chars().collect();
         let mut at = 0;
@@ -211,6 +213,7 @@ impl Layout {
     }
 }
 
+/// Reports whether the character is an alignment marker.
 fn is_align(c: char) -> bool {
     matches!(c, '<' | '>' | '^')
 }
@@ -267,6 +270,7 @@ fn layout_body(value: &Value, layout: &Layout) -> Result<String> {
     }
 }
 
+/// Formats the integer in the base given by the kind.
 fn in_base(int: i64, kind: char) -> String {
     let magnitude = int.unsigned_abs();
     let digits = match kind {

@@ -6,7 +6,7 @@
 // Responsibility:   Entity tags: text form, observed state of targets and `E_STALE`.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Entity tags: text form, observed state of targets and `E_STALE`.
@@ -19,7 +19,7 @@
 //!
 //! An effect stage observes every target in the plan step ([`observe`]),
 //! checks `if_match` against the observation ([`check_if_match`]) and
-//! declares the target with [`Observed::expectation`]; the journal repeats the
+//! declares the target with [`Observed::expectation`]; the log repeats the
 //! check atomically with the change and fails with `E_STALE` when the target
 //! changed in between.
 
@@ -27,7 +27,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, ContentHash, Etag, EtagExpectation, FileKind, FileMeta, Follow, Fs, FsErrorKind,
 };
-use nurt_contracts::journal::Expect;
+use nurt_contracts::log::Expect;
 use serde_json::Value as Json;
 
 /// Text form of an entity tag.
@@ -48,6 +48,7 @@ use serde_json::Value as Json;
 /// assert_eq!(parse_etag("ff-10-1-2-0")?, tag);
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `etag_text`.
 #[must_use]
 pub fn etag_text(etag: &Etag) -> String {
     etag.to_text()
@@ -72,6 +73,7 @@ pub fn parse_expectation(text: &str) -> Result<EtagExpectation> {
     EtagExpectation::parse(text).ok_or_else(|| syntax_error(text))
 }
 
+/// Builds the error of an entity tag that cannot be parsed.
 fn syntax_error(text: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -121,7 +123,7 @@ impl Observed {
         }
     }
 
-    /// State the journal checks immediately before the change:
+    /// State the log checks immediately before the change:
     /// [`Expect::Absent`] for a missing target, otherwise
     /// [`Expect::Etag`] with the observed tag.
     #[must_use]
@@ -134,7 +136,7 @@ impl Observed {
 }
 
 /// Observes a target without following a link in its last component, as the
-/// journal does when it checks [`Expect::Etag`].
+/// log does when it checks [`Expect::Etag`].
 ///
 /// # Errors
 ///
@@ -244,8 +246,9 @@ pub fn check_expectation_hashed(
     expected: Option<&EtagExpectation>,
 ) -> Result<()> {
     let hashed;
-    let observed = match (observed, expected.and_then(EtagExpectation::hash)) {
-        (Observed::Present(meta, None), Some(_)) if meta.kind == FileKind::File => {
+    let needs_hash = expected.is_some_and(EtagExpectation::needs_hash);
+    let observed = match (observed, needs_hash) {
+        (Observed::Present(meta, None), true) if meta.kind == FileKind::File => {
             hashed = Observed::Present(meta.clone(), Some(fs.content_hash(path)?));
             &hashed
         }

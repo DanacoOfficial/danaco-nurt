@@ -6,7 +6,7 @@
 // Responsibility:   Clock and host interfaces.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Clock and host interfaces.
@@ -107,7 +107,7 @@ pub struct BootId(pub String);
 
 /// Readings of all clocks taken at one moment.
 ///
-/// Used by the journal to evaluate the age of entries across suspend,
+/// Used by the log to evaluate the age of entries across suspend,
 /// hibernation, reboots and wall-clock changes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ClockStamp {
@@ -240,6 +240,7 @@ pub trait Host: Send + Sync {
 mod tests {
     use super::*;
 
+    /// Covers the case: saturating since clamps negative and huge differences.
     #[test]
     fn saturating_since_clamps_negative_and_huge_differences() {
         let early = WallTime::from_unix_nanos(i128::MIN);
@@ -254,6 +255,7 @@ mod tests {
         assert_eq!(WallTime::UNIX_EPOCH.saturating_since(later), Duration::ZERO);
     }
 
+    /// Covers the case: saturating add stops at the largest instant.
     #[test]
     fn saturating_add_stops_at_the_largest_instant() {
         let near = WallTime::from_unix_nanos(i128::MAX - 1);

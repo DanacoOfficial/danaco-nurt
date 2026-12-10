@@ -6,7 +6,7 @@
 // Responsibility:   Checks that the Polish pages are a translation of the English pages: the same set of files, the same front matter fields that must agree, the same structure (headings, code blocks, components) and the right language prefix in internal links.
 // Dependencies:     node:fs, yaml
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -17,6 +17,7 @@ import { parse } from 'yaml';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const pagesRoot = join(root, 'src/content/pages');
 
+// Returns the files of the directory tree.
 function files(directory) {
   return readdirSync(directory).flatMap((name) => {
     const path = join(directory, name);
@@ -24,6 +25,7 @@ function files(directory) {
   });
 }
 
+// Reads the front matter and the body of the file.
 function read(path) {
   const text = readFileSync(path, 'utf8');
   const match = /^---\n([\s\S]*?)\n---\n/.exec(text);

@@ -3,19 +3,19 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::commands::pin
-// Responsibility:   Stage of the `trash.pin` command: protects journal entries from expiry by steps, age and size, or releases that protection.
+// Responsibility:   Stage of the `trash.pin` command: protects log entries from expiry by steps, age and size, or releases that protection.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Stage of the `trash.pin` command: protects journal entries from expiry
+//! Stage of the `trash.pin` command: protects log entries from expiry
 //! by steps, age and size, or releases that protection.
 
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, OpId, PinOutcome, PinRequest};
+use nurt_contracts::log::{MutationTx, OpId, PinOutcome, PinRequest};
 use nurt_contracts::record::{EffectStatus, OperationState};
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::stage::{
@@ -101,7 +101,7 @@ fn none_available(parsed: &PinArgs, not_available: &[OpId]) -> Error {
         .join(", ");
     let done = if parsed.release { "released" } else { "pinned" };
     Error::new(
-        ErrorCode::JournalNoop,
+        ErrorCode::LogNoop,
         format!(
             "no entry was {done}: entry {numbers} does not exist, expired, was undone or belongs to another account; list the entries with `history`"
         ),
@@ -114,21 +114,25 @@ fn none_available(parsed: &PinArgs, not_available: &[OpId]) -> Error {
 pub(super) struct Pin;
 
 impl StageImpl for Pin {
+    /// Returns the descriptor of the pin stage.
     fn descriptor(&self) -> StageDescriptor {
         super::source(NAME)
     }
 
+    /// Checks the arguments statically and returns the static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         parse(args)?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Pin {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -200,10 +204,12 @@ mod tests {
     use super::super::testing::{Env, apply, call};
     use super::*;
 
+    /// Converts the identifiers into a list value.
     fn ids(list: &[i64]) -> Value {
         Value::List(list.iter().map(|id| Value::Int(*id)).collect())
     }
 
+    /// Covers the case: pins available entries and reports the others.
     #[test]
     fn pins_available_entries_and_reports_the_others() {
         let env = Env::new();
@@ -227,17 +233,19 @@ mod tests {
         assert!(!env.pinned(1));
     }
 
+    /// Checks that the tested code refuses a call whose entries are all unavailable.
     #[test]
     fn refuses_a_call_whose_entries_are_all_unavailable() {
         let env = Env::new();
         let ctx = env.ctx(NAME);
         let error = apply(&env, &Pin, &call(NAME, &[("id", ids(&[8, 9]))]), &ctx).unwrap_err();
-        assert_eq!(error.code, ErrorCode::JournalNoop);
+        assert_eq!(error.code, ErrorCode::LogNoop);
         assert_eq!(error.problem.as_deref(), Some("entries_not_available"));
         assert!(error.message.contains("8, 9"), "{}", error.message);
         assert!(!env.pinned(8));
     }
 
+    /// Covers the case: needs at least one entry.
     #[test]
     fn needs_at_least_one_entry() {
         let error = parse(&call(NAME, &[])).unwrap_err();
@@ -252,6 +260,7 @@ mod tests {
         assert_eq!(parse(&zero).unwrap_err().code, ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: rejects entry numbers below one and values that are not numbers.
     #[test]
     fn rejects_entry_numbers_below_one_and_values_that_are_not_numbers() {
         for id in [
@@ -272,6 +281,7 @@ mod tests {
         assert_eq!(largest.ids, [OpId(u64::try_from(i64::MAX).unwrap())]);
     }
 
+    /// Covers the case: rejects negative and mistyped pin durations.
     #[test]
     fn rejects_negative_and_mistyped_pin_durations() {
         let negative = value::Duration::from_millis(-1000);
@@ -286,6 +296,7 @@ mod tests {
         assert_eq!(none.until, None);
     }
 
+    /// Covers the case: the plan only announces the effect.
     #[test]
     fn the_plan_only_announces_the_effect() {
         use super::super::testing::plan;
@@ -298,6 +309,7 @@ mod tests {
         assert!(planned.irreversible.is_empty());
     }
 
+    /// Covers the case: reads the pin duration.
     #[test]
     fn reads_the_pin_duration() {
         let hour = value::Duration::from_millis(3_600_000);

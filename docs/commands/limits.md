@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Reference of the `limits` command: list the limits and the file mode creation mask that a program started by the console inherits. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # limits

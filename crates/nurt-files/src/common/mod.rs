@@ -6,7 +6,7 @@
 // Responsibility:   Building blocks shared by the stages of the file, content, archive and notebook commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Building blocks shared by the stages of the file, content, archive and
@@ -19,6 +19,7 @@
 //! | [`etag`] | text form of entity tags, observed state of targets and `E_STALE` |
 //! | [`entry`] | `entry` records from file metadata |
 //! | [`text`] | text files read for a change and written back in their original form |
+//! | [`text_diff`] | difference of the text of a file, written into its `change` record |
 //! | [`notable`] | notable entries of the effect report |
 //! | [`mutation`] | target declarations, file operations and `change` records |
 //!
@@ -28,7 +29,7 @@
 //! effect stage observes every target in the plan step
 //! ([`etag::observe`]), declares it with the observed state as its
 //! expectation ([`etag::Observed::expectation`]) and applies its change
-//! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the journal
+//! ([`mutation::apply_changes`], [`text::write_text_preserving`]); the log
 //! checks the expectation atomically with the change.
 
 pub mod access;
@@ -41,6 +42,7 @@ pub mod params;
 pub mod path;
 pub mod protect;
 pub mod text;
+pub mod text_diff;
 
 #[cfg(test)]
 #[path = "fixture_test.rs"]

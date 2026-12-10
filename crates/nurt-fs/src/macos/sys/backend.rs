@@ -6,7 +6,7 @@
 // Responsibility:   [`MacosFs`]: the file system interface on macOS.
 // Dependencies:     nurt_contracts, rustix, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! [`MacosFs`]: the file system interface on macOS.
@@ -91,6 +91,7 @@ impl MacosFs {
         Self::default()
     }
 
+    /// Opens the path with the flags and the mode for the operation.
     fn open(path: &Path, flags: OFlags, mode: u32, op: &str) -> FsResult<File> {
         let mode = permission_mode(mode);
         retry(|| rustix::fs::openat(CWD, path, flags, mode))
@@ -98,6 +99,7 @@ impl MacosFs {
             .map_err(|errno| sys_error(errno, ErrnoContext::Plain, op, path))
     }
 
+    /// Builds the write handle for the file.
     fn write_handle(file: File, path: AbsPath) -> Box<dyn WriteHandle> {
         Box::new(MacosWriteHandle::new(file, path))
     }
@@ -110,10 +112,12 @@ fn permission_mode(bits: u32) -> Mode {
     Mode::from_bits_truncate((bits & 0o7777).try_into().unwrap_or_default())
 }
 
+/// Returns the function that converts the error number into the error of the operation.
 fn plain<'a>(op: &'static str, path: &'a AbsPath) -> impl Fn(Errno) -> FsError + 'a {
     move |errno| sys_error(errno, ErrnoContext::Plain, op, path.as_path())
 }
 
+/// Returns the file kind of the standard file type.
 fn std_kind(kind: std::fs::FileType) -> FileKind {
     if kind.is_dir() {
         FileKind::Directory
@@ -127,10 +131,12 @@ fn std_kind(kind: std::fs::FileType) -> FileKind {
 }
 
 impl Fs for MacosFs {
+    /// Returns the metadata of the path.
     fn metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<FileMeta> {
         stat_path(path.as_path(), follow, "metadata").map(|stat| file_meta(&stat))
     }
 
+    /// Returns the special node at the path when it is one.
     fn special_node(&self, path: &AbsPath) -> FsResult<Option<SpecialNode>> {
         let stat = stat_path(path.as_path(), Follow::NoFollow, "special_node")?;
         let numbers = (
@@ -151,10 +157,12 @@ impl Fs for MacosFs {
         })
     }
 
+    /// Returns the extended metadata of the path.
     fn extended_metadata(&self, path: &AbsPath, follow: Follow) -> FsResult<ExtendedMeta> {
         read_extended(path.as_path(), follow)
     }
 
+    /// Opens the file at the path for reading.
     fn open_read(&self, path: &AbsPath) -> FsResult<Box<dyn ReadHandle>> {
         const OP: &str = "open_read";
         let file = Self::open(path.as_path(), OFlags::RDONLY | OFlags::CLOEXEC, 0, OP)?;
@@ -169,6 +177,7 @@ impl Fs for MacosFs {
         Ok(Box::new(MacosReadHandle::new(file, path.clone())))
     }
 
+    /// Reports that streams are not supported on this platform.
     fn open_stream_read(&self, path: &AbsPath, _stream: &str) -> FsResult<Box<dyn ReadHandle>> {
         Err(FsError::new(
             FsErrorKind::Unsupported,
@@ -177,6 +186,7 @@ impl Fs for MacosFs {
         ))
     }
 
+    /// Returns the entries of the directory.
     fn read_dir<'a>(
         &'a self,
         path: &AbsPath,
@@ -195,6 +205,7 @@ impl Fs for MacosFs {
         })))
     }
 
+    /// Returns the target of the link.
     fn read_link(&self, path: &AbsPath) -> FsResult<PathBuf> {
         read_link(path.as_path())
     }
@@ -208,6 +219,7 @@ impl Fs for MacosFs {
         AbsPath::new(real)
     }
 
+    /// Returns the content hash of the file.
     fn content_hash(&self, path: &AbsPath) -> FsResult<ContentHash> {
         let mut reader = self.open_read(path)?;
         let mut hasher = Sha256::new();
@@ -224,14 +236,17 @@ impl Fs for MacosFs {
         Ok(ContentHash(hasher.finalize().into()))
     }
 
+    /// Returns the information about the volume of the path.
     fn volume(&self, path: &AbsPath) -> FsResult<VolumeInfo> {
         describe(path)
     }
 
+    /// Returns the space of the volume.
     fn space(&self, volume: &VolumeId) -> FsResult<SpaceInfo> {
         space(volume)
     }
 
+    /// Returns the key of the path, which depends on the case sensitivity of the volume.
     fn path_key(&self, path: &AbsPath) -> FsResult<PathKey> {
         let case_sensitive = case_sensitive_at(path, "path_key")?;
         Ok(path_key(Os::Macos, case_sensitive, path.as_path()))
@@ -244,6 +259,7 @@ impl Fs for MacosFs {
         stat_path(path.as_path(), Follow::NoFollow, "holders").map(|_| Vec::new())
     }
 
+    /// Returns whether the directory is writable.
     fn can_write_dir(&self, dir: &AbsPath) -> FsResult<bool> {
         const OP: &str = "can_write_dir";
         let stat = stat_path(dir.as_path(), Follow::Follow, OP)?;
@@ -266,12 +282,14 @@ impl Fs for MacosFs {
         }
     }
 
-    fn journal_owner(&self) -> Option<u32> {
+    /// Returns the effective user id of the process as the owner of the log.
+    fn log_owner(&self) -> Option<u32> {
         Some(rustix::process::geteuid().as_raw())
     }
 }
 
 impl FsWrite for MacosFs {
+    /// Creates a temporary file in the directory.
     fn create_temp_in(
         &self,
         _scope: &TxScope,
@@ -294,6 +312,7 @@ impl FsWrite for MacosFs {
         Err(FsError::new(FsErrorKind::Exists, OP, Some(dir.as_path())))
     }
 
+    /// Creates a new file at the path.
     fn create_new(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let flags =
             OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
@@ -301,12 +320,14 @@ impl FsWrite for MacosFs {
         Ok(Self::write_handle(file, path.clone()))
     }
 
+    /// Opens the file for writing in place.
     fn open_in_place(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<Box<dyn WriteHandle>> {
         let flags = OFlags::WRONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         let file = Self::open(path.as_path(), flags, 0, "open_in_place")?;
         Ok(Self::write_handle(file, path.clone()))
     }
 
+    /// Reports that streams are not supported on this platform.
     fn open_stream_write(
         &self,
         _scope: &TxScope,
@@ -320,6 +341,7 @@ impl FsWrite for MacosFs {
         ))
     }
 
+    /// Renames the path.
     fn rename(
         &self,
         _scope: &TxScope,
@@ -337,12 +359,14 @@ impl FsWrite for MacosFs {
         result.map_err(|errno| sys_error(errno, ErrnoContext::Plain, "rename", from))
     }
 
+    /// Exchanges the two paths.
     fn exchange(&self, _scope: &TxScope, a: &AbsPath, b: &AbsPath) -> FsResult<()> {
         let (a, b) = (a.as_path(), b.as_path());
         retry(|| rustix::fs::renameat_with(CWD, a, CWD, b, RenameFlags::EXCHANGE))
             .map_err(|errno| sys_error(errno, ErrnoContext::Exchange, "exchange", a))
     }
 
+    /// Replaces the target with the new file and keeps a backup.
     fn replace_with_backup(
         &self,
         _scope: &TxScope,
@@ -357,6 +381,7 @@ impl FsWrite for MacosFs {
         ))
     }
 
+    /// Creates a hard link.
     fn hard_link(&self, _scope: &TxScope, existing: &AbsPath, new: &AbsPath) -> FsResult<()> {
         retry(|| {
             rustix::fs::linkat(
@@ -370,6 +395,7 @@ impl FsWrite for MacosFs {
         .map_err(plain("hard_link", new))
     }
 
+    /// Clones the file.
     fn clone_file(&self, _scope: &TxScope, src: &AbsPath, dst: &AbsPath) -> FsResult<()> {
         const OP: &str = "clone_file";
         let (src_c, dst_c) = (c_path(src.as_path(), OP)?, c_path(dst.as_path(), OP)?);
@@ -451,6 +477,7 @@ impl FsWrite for MacosFs {
         }
     }
 
+    /// Removes the directory.
     fn remove_dir(&self, _scope: &TxScope, path: &AbsPath) -> FsResult<()> {
         retry(|| rustix::fs::unlinkat(CWD, path.as_path(), AtFlags::REMOVEDIR)).map_err(|errno| {
             match errno {
@@ -465,6 +492,7 @@ impl FsWrite for MacosFs {
         })
     }
 
+    /// Removes the tree.
     fn remove_tree(
         &self,
         _scope: &TxScope,
@@ -474,6 +502,7 @@ impl FsWrite for MacosFs {
         tree::remove_tree(path, parallelism)
     }
 
+    /// Creates the special node at the path.
     fn create_node(
         &self,
         _scope: &TxScope,
@@ -552,11 +581,13 @@ impl FsWrite for MacosFs {
         Ok(())
     }
 
+    /// Creates the directory with the mode.
     fn create_dir(&self, _scope: &TxScope, path: &AbsPath, mode: u32) -> FsResult<()> {
         let mode = permission_mode(mode);
         retry(|| rustix::fs::mkdirat(CWD, path.as_path(), mode)).map_err(plain("create_dir", path))
     }
 
+    /// Creates the link to the target.
     fn create_link(
         &self,
         _scope: &TxScope,
@@ -575,6 +606,7 @@ impl FsWrite for MacosFs {
         retry(|| rustix::fs::symlinkat(target, CWD, link.as_path())).map_err(plain(OP, link))
     }
 
+    /// Changes the metadata of the path.
     fn set_meta(&self, _scope: &TxScope, path: &AbsPath, change: &MetaChange) -> FsResult<()> {
         match open_for_meta(path.as_path(), "set_meta") {
             Ok(file) => apply_change(&file, change, path.as_path()),
@@ -583,6 +615,7 @@ impl FsWrite for MacosFs {
         }
     }
 
+    /// Restores the metadata of the path.
     fn restore_meta(
         &self,
         _scope: &TxScope,
@@ -596,6 +629,7 @@ impl FsWrite for MacosFs {
         }
     }
 
+    /// Truncates the file to the length.
     fn truncate(&self, _scope: &TxScope, path: &AbsPath, length: u64) -> FsResult<()> {
         const OP: &str = "truncate";
         let file = Self::open(
@@ -615,6 +649,7 @@ impl FsWrite for MacosFs {
         full_sync(&file, nurt_contracts::fs::Durability::Full, dir)
     }
 
+    /// Locks the path exclusively.
     fn lock_exclusive(&self, path: &AbsPath, timeout: Duration) -> FsResult<Box<dyn FileLock>> {
         const OP: &str = "lock_exclusive";
         let flags = OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC;

@@ -6,7 +6,7 @@
 // Responsibility:   The key types Ed448, X448, DSA, DH, ML-DSA and ML-KEM of the crypto binding: their formats, signatures, key agreement, key encapsulation and generation.
 // Dependencies:     nurt_js, num-bigint, ed448-goldilocks, dsa, aws-lc-rs, ml-kem, crate::bindings::crypto
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Further asymmetric key types.
@@ -100,6 +100,7 @@ pub(crate) enum OtherKey {
     },
 }
 
+/// Builds the error of an unsupported operation.
 fn unsupported() -> Thrown {
     keys::ossl_error(
         "ERR_OSSL_UNSUPPORTED",
@@ -107,6 +108,7 @@ fn unsupported() -> Thrown {
     )
 }
 
+/// Builds the error of a failed operation.
 fn operation_failed() -> Thrown {
     keys::ossl_error(
         "ERR_OSSL_EVP_OPERATION_NOT_SUPPORTED_FOR_THIS_KEYTYPE",
@@ -114,6 +116,7 @@ fn operation_failed() -> Thrown {
     )
 }
 
+/// Builds the error of an invalid JSON Web Key of the kind.
 fn invalid_jwk(kind: &str) -> Thrown {
     errors::node_error(
         ErrorKind::TypeError,
@@ -122,6 +125,7 @@ fn invalid_jwk(kind: &str) -> Thrown {
     )
 }
 
+/// Returns the random bytes of the length.
 fn random(length: usize) -> JsResult<Vec<u8>> {
     let mut out = vec![0_u8; length];
     getrandom::fill(&mut out).map_err(|_| {
@@ -134,16 +138,19 @@ fn random(length: usize) -> JsResult<Vec<u8>> {
     Ok(out)
 }
 
+/// Returns a random number below the limit.
 fn random_below(limit: &BigUint) -> BigUint {
     let length = num_traits::AsPrimitive::<usize>::as_(limit.bits()).div_ceil(8) + 8;
     let bytes = random(length).unwrap_or_else(|_| vec![7; length]);
     BigUint::from_bytes_be(&bytes) % limit
 }
 
+/// Returns the DER of the unsigned integer.
 fn integer(value: &BigUint) -> Vec<u8> {
     der::unsigned(&value.to_bytes_be())
 }
 
+/// Returns the level of the ML-DSA algorithm with the name.
 fn ml_dsa_level(name: &str) -> Option<u16> {
     match name.to_ascii_lowercase().as_str() {
         "ml-dsa-44" => Some(44),
@@ -153,6 +160,7 @@ fn ml_dsa_level(name: &str) -> Option<u16> {
     }
 }
 
+/// Returns the level of the ML-KEM algorithm with the name.
 fn ml_kem_level(name: &str) -> Option<u16> {
     match name.to_ascii_lowercase().as_str() {
         "ml-kem-512" => Some(512),
@@ -174,6 +182,7 @@ pub(crate) fn ed448_from_seed(seed: &[u8]) -> JsResult<OtherKey> {
     })
 }
 
+/// Builds the Ed448 public key from the bytes.
 fn ed448_public(bytes: &[u8]) -> JsResult<OtherKey> {
     let point: [u8; 57] = bytes.try_into().map_err(|_| unsupported())?;
     ed448_goldilocks::VerifyingKey::from_bytes(&point).map_err(|_| unsupported())?;
@@ -218,6 +227,7 @@ pub(crate) fn x448_from_secret(secret: &[u8]) -> JsResult<OtherKey> {
 
 // The functions of ML-DSA follow.
 
+/// Returns the ML-DSA signing algorithm of the level.
 fn ml_dsa_signing(level: u16) -> &'static aws_lc_rs::signature::PqdsaSigningAlgorithm {
     use aws_lc_rs::signature::{ML_DSA_44_SIGNING, ML_DSA_65_SIGNING, ML_DSA_87_SIGNING};
     match level {
@@ -227,6 +237,7 @@ fn ml_dsa_signing(level: u16) -> &'static aws_lc_rs::signature::PqdsaSigningAlgo
     }
 }
 
+/// Returns the ML-DSA verifying algorithm of the level.
 fn ml_dsa_verifying(level: u16) -> &'static aws_lc_rs::signature::PqdsaVerificationAlgorithm {
     use aws_lc_rs::signature::{ML_DSA_44, ML_DSA_65, ML_DSA_87};
     match level {
@@ -236,6 +247,7 @@ fn ml_dsa_verifying(level: u16) -> &'static aws_lc_rs::signature::PqdsaVerificat
     }
 }
 
+/// Builds the ML-DSA key pair of the level from the seed.
 fn ml_dsa_pair(level: u16, seed: &[u8]) -> JsResult<aws_lc_rs::signature::PqdsaKeyPair> {
     aws_lc_rs::signature::PqdsaKeyPair::from_seed(ml_dsa_signing(level), seed)
         .map_err(|_| unsupported())
@@ -253,6 +265,7 @@ pub(crate) fn ml_dsa_from_seed(level: u16, seed: &[u8]) -> JsResult<OtherKey> {
     })
 }
 
+/// Returns the length of the ML-DSA public key of the level.
 fn ml_dsa_public_length(level: u16) -> usize {
     match level {
         44 => 1312,
@@ -298,6 +311,7 @@ pub(crate) fn ml_kem_from_seed(level: u16, seed: &[u8]) -> JsResult<OtherKey> {
     })
 }
 
+/// Builds the ML-KEM public key of the level from the bytes.
 fn ml_kem_public(level: u16, bytes: &[u8]) -> JsResult<OtherKey> {
     on_kem!(level, K => {
         let key = ml_kem::Key::<ml_kem::EncapsulationKey<K>>::try_from(bytes).map_err(|_| unsupported())?;
@@ -331,6 +345,7 @@ fn lattice_seed(bytes: &[u8], length: usize) -> JsResult<Vec<u8>> {
 
 // The functions of DSA and DH follow.
 
+/// Returns the components of the DSA parameters, if they are valid.
 fn dsa_components(p: &BigUint, q: &BigUint, g: &BigUint) -> Option<dsa::Components> {
     dsa::Components::from_components_unchecked(
         dsa::BoxedUint::from_be_slice_vartime(&p.to_bytes_be()),
@@ -340,6 +355,7 @@ fn dsa_components(p: &BigUint, q: &BigUint, g: &BigUint) -> Option<dsa::Componen
     .ok()
 }
 
+/// Builds the DSA verifying key from the parameters.
 fn dsa_verifying_key(
     p: &BigUint,
     q: &BigUint,
@@ -377,6 +393,7 @@ fn parse_dh_params(content: &[u8]) -> JsResult<(BigUint, BigUint)> {
     parse().map_err(|_| unsupported())
 }
 
+/// Returns the only integer of the DER bytes.
 fn single_integer(bytes: &[u8]) -> JsResult<BigUint> {
     let mut reader = Reader::new(bytes);
     let value = reader.unsigned().map_err(|_| unsupported())?;
@@ -1025,6 +1042,7 @@ pub(crate) fn verify(
     }
 }
 
+/// Builds the error of an invalid digest.
 fn invalid_digest() -> Thrown {
     keys::ossl_error(
         "ERR_OSSL_INVALID_DIGEST",
@@ -1251,6 +1269,7 @@ pub(crate) fn dh_group(name: &str) -> Option<(BigUint, BigUint)> {
 mod tests {
     use super::*;
 
+    /// Covers the case: x448 matches rfc 7748.
     #[test]
     fn x448_matches_rfc_7748() {
         let scalar = keys::hex_decode("9a8f4925d1519f5775cf46b04b5800d4ee9ee8bae8bc5565d498c28dd9c9baf574a9419744897391006382a6f127ab1d9ac2d8c0a598726b").unwrap_or_default();
@@ -1263,6 +1282,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ed448 signs the rfc 8032 blank message.
     #[test]
     fn ed448_signs_the_rfc_8032_blank_message() {
         let seed = keys::hex_decode("6c82a562cb808d10d632be89c8513ebf6c929f34ddfa8c9f63c9960ef6e348a3528c8a3fcc2f044e39a3fc5b94492f8f032e7549a20098f95b").unwrap_or_default();
@@ -1285,6 +1305,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: dh agrees in a named group.
     #[test]
     fn dh_agrees_in_a_named_group() {
         let (p, g) = dh_group("modp14").unwrap_or_default();
@@ -1299,6 +1320,7 @@ mod tests {
         assert_eq!(one, two);
     }
 
+    /// Covers the case: ml kem round trips.
     #[test]
     fn ml_kem_round_trips() {
         let key = generate_named("ml-kem-768").and_then(Result::ok);
@@ -1309,6 +1331,7 @@ mod tests {
         assert_eq!(decapsulate(&key, &ciphertext).ok(), Some(shared));
     }
 
+    /// Covers the case: ml dsa signs and verifies.
     #[test]
     fn ml_dsa_signs_and_verifies() {
         let Some(Ok(key)) = generate_named("ml-dsa-44") else {
@@ -1325,6 +1348,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: ml dsa signs and verifies with a context.
     #[test]
     fn ml_dsa_signs_and_verifies_with_a_context() {
         let Some(Ok(key)) = generate_named("ml-dsa-65") else {

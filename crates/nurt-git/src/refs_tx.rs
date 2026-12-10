@@ -6,7 +6,7 @@
 // Responsibility:   Reference transactions with reflog entries written through a mutation transaction.
 // Dependencies:     bstr, gix_ref, nurt_contracts, reflog
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reference transactions with reflog entries written through a mutation transaction.
@@ -14,13 +14,13 @@
 //! A [`RefTx`] collects reference edits, [`RefTx::prepare`] reads the current
 //! state of the repository and plans every file change, and
 //! [`PreparedRefTx::apply`] performs the plan through a
-//! [`MutationTx`], so that every change is journaled and undoable.
+//! [`MutationTx`], so that every change is recorded and undoable.
 //!
 //! The file layout is the layout of the files back end of Git:
 //!
 //! * every written file (a loose reference, `HEAD`, `packed-refs`) is one
 //!   `modify` target whose expected previous content is checked by the
-//!   journal atomically with the switch, so a change made after
+//!   log atomically with the switch, so a change made after
 //!   [`RefTx::prepare`] fails with `E_STALE`; a deleted loose reference is
 //!   one `delete` target with the same check;
 //! * the lock file `<file>.lock` of a running Git process fails the
@@ -41,8 +41,8 @@ mod plan;
 mod read;
 mod reflog;
 #[cfg(test)]
-#[path = "refs_tx/journal_test.rs"]
-pub(crate) mod test_journal;
+#[path = "refs_tx/log_test.rs"]
+pub(crate) mod test_log;
 #[cfg(test)]
 mod tests;
 
@@ -52,7 +52,7 @@ use bstr::{BStr, BString, ByteSlice};
 use gix_ref::{FullName, FullNameRef, Target};
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{MutationTx, TargetSpec};
+use nurt_contracts::log::{MutationTx, TargetSpec};
 
 pub use gix_ref::transaction::PreviousValue;
 pub use reflog::{format_reflog_entry, normalize_reflog_message};
@@ -89,6 +89,7 @@ impl LogAllRefUpdates {
     /// assert_eq!(LogAllRefUpdates::parse("2"), Some(LogAllRefUpdates::Standard));
     /// assert_eq!(LogAllRefUpdates::parse("sometimes"), None);
     /// ```
+    /// The example shows the use of `parse`.
     #[must_use]
     pub fn parse(value: &str) -> Option<Self> {
         let value = value.trim().to_ascii_lowercase();
@@ -353,6 +354,7 @@ impl RefEdit {
         )
     }
 
+    /// Creates the edit with the given name, operation, expectation and message.
     fn with_op(name: FullName, op: EditOp, expected: PreviousValue, message: BString) -> Self {
         Self {
             name,
@@ -427,7 +429,7 @@ pub struct RefOutcome {
 ///
 /// ```no_run
 /// use gix_ref::{FullName, Target};
-/// use nurt_contracts::journal::MutationTx;
+/// use nurt_contracts::log::MutationTx;
 /// use nurt_git::refs_tx::{PreviousValue, RefEdit, RefLayout, RefTx};
 ///
 /// fn create_branch(

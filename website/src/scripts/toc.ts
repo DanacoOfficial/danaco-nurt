@@ -6,7 +6,7 @@
 // Responsibility:   Marks the table of contents entry of the heading that is in view while the page is read.
 // Dependencies:     none.
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 const links = Array.from(document.querySelectorAll<HTMLAnchorElement>('.toc a[href^="#"]'));
@@ -14,6 +14,7 @@ const targets = links
   .map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))))
   .filter((element): element is HTMLElement => element !== null);
 
+// Marks the link of the section with the identifier.
 function mark(id: string | null): void {
   for (const link of links) {
     if (id !== null && decodeURIComponent(link.hash.slice(1)) === id) {

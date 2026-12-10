@@ -6,7 +6,7 @@
 // Responsibility:   Execution of plans.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_plan, nurt_testkit, rayon, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of plans.
@@ -19,7 +19,7 @@ use std::time::Duration;
 use nurt_contracts::bound::{BoundParam, Phase};
 use nurt_contracts::env::Clock;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{MutationTx, RollbackReason};
+use nurt_contracts::log::{MutationTx, RollbackReason};
 use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportPart, ReportStatus};
 use nurt_contracts::stage::{
     BoundArgs, CancelToken, EffectPlan, Event, ExecCtx, ExecFinished, ExecStarted, ExecStep,
@@ -66,14 +66,14 @@ const EFFECT_OK: &str = "ok";
 /// use nurt_contracts::report::ReportStatus;
 /// use nurt_exec::{ExecEnv, Executor};
 /// use nurt_plan::Plan;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, journal::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopLog, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
 /// let env = ExecEnv::new(
 ///     Arc::new(Registry::load_embedded()?),
 ///     fs.clone(),
-///     Arc::new(NoopJournal::new(fs)),
+///     Arc::new(NoopLog::new(fs)),
 ///     clock,
 ///     Arc::new(TestHost::linux()),
 /// );
@@ -105,7 +105,7 @@ impl Executor {
     /// The statements run in program order. A named result is computed once
     /// and kept as a snapshot for every later reference. Every operation runs
     /// its pipeline: the stages before the effect as a lazy stream, the
-    /// effect stage in a plan and an apply step with one journal transaction,
+    /// effect stage in a plan and an apply step with one log transaction,
     /// the stages after the effect on the records of the effect, and
     /// `verify`, whose failure rolls the committed operation back. With the
     /// request option `preview` an operation stops after the plan of its
@@ -157,12 +157,14 @@ struct Stages {
 }
 
 impl Stages {
+    /// Returns the arguments of the stage at the index.
     fn args_at(&self, index: usize) -> Result<&BoundArgs> {
         self.args
             .get(index)
             .ok_or_else(|| internal(format!("no arguments for stage {index}")))
     }
 
+    /// Returns the context of the stage at the index.
     fn ctx_at(&self, index: usize) -> Result<&ExecCtx> {
         self.ctxs
             .get(index)
@@ -170,6 +172,7 @@ impl Stages {
     }
 }
 
+/// Returns the planned stage at the index.
 fn stage_at(stages: &[PlannedStage], index: usize) -> Result<&PlannedStage> {
     stages
         .get(index)
@@ -183,6 +186,7 @@ struct StepClock<'c> {
 }
 
 impl<'c> StepClock<'c> {
+    /// Creates the timer that uses the clock.
     fn new(clock: &'c dyn Clock) -> Self {
         Self {
             clock,
@@ -190,6 +194,7 @@ impl<'c> StepClock<'c> {
         }
     }
 
+    /// Runs the work and records the time it took for the step.
     fn time<T>(&mut self, step: ExecStep, work: impl FnOnce() -> T) -> T {
         let start = self.clock.monotonic();
         let result = work();
@@ -221,6 +226,7 @@ struct TraceLog {
 }
 
 impl TraceLog {
+    /// Creates the preview state; the flag marks the base pipeline.
     fn new(base: bool) -> Self {
         Self {
             base,
@@ -232,6 +238,7 @@ impl TraceLog {
         }
     }
 
+    /// Creates the state in which the output is muted.
     fn muted() -> Self {
         Self {
             muted: true,
@@ -375,7 +382,7 @@ struct RunState {
     deferred: Option<Error>,
     /// Handle of the last entry committed by an iteration of a loop that is
     /// not atomic.
-    handle: Option<nurt_contracts::journal::OpHandle>,
+    handle: Option<nurt_contracts::log::OpHandle>,
     /// Value given by the `return` that ended the running function.
     returned: Option<Value>,
 }
@@ -414,6 +421,7 @@ struct Execution<'e> {
 struct Nested<'a>(&'a AtomicU32);
 
 impl<'a> Nested<'a> {
+    /// Increments the counter and returns the guard that decrements it on drop.
     fn enter(counter: &'a AtomicU32) -> Self {
         counter.fetch_add(1, Ordering::SeqCst);
         Self(counter)
@@ -421,18 +429,23 @@ impl<'a> Nested<'a> {
 }
 
 impl Drop for Nested<'_> {
+    /// Decrements the counter.
     fn drop(&mut self) {
         self.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
 impl<'e> Execution<'e> {
+    /// Prepares the executor for the plan in the environment.
     fn prepare(plan: &'e Plan, env: &'e ExecEnv) -> Result<Self> {
         let binding = Arc::new(match env.seed {
             Some(seed) => ExprBinding::with_seed(seed),
             None => ExprBinding::new(),
         });
         binding.start_facts(Arc::clone(&env.host), Arc::clone(&env.clock));
+        for (name, value) in &env.values {
+            binding.define(name.clone(), value.clone());
+        }
         for (name, expr) in &env.params {
             let value = binding
                 .evaluate(expr, None, env.clock.as_ref())
@@ -485,6 +498,7 @@ impl<'e> Execution<'e> {
         clippy::too_many_arguments,
         reason = "the parts of an executor are independent"
     )]
+    /// Builds the executor from the prepared parts.
     fn build(
         plan: &'e Plan,
         env: &'e ExecEnv,
@@ -526,10 +540,16 @@ impl<'e> Execution<'e> {
         )
     }
 
+    /// Builds an executor of `plan` in `env` that stops on `cancel`, resolving the timeout and the limits and creating the execution context and the runner of the subpipelines.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the environment cannot resolve its timeout.
     #[allow(
         clippy::too_many_arguments,
         reason = "the parts of one execution are given once"
     )]
+    /// Builds the executor with the cancellation token.
     fn build_with_cancel(
         plan: &'e Plan,
         env: &'e ExecEnv,
@@ -564,8 +584,8 @@ impl<'e> Execution<'e> {
             .pipelines(Arc::new(runner))
             .services(Arc::clone(&env.services))
             .extensions(extensions);
-        if let Some(journal) = &env.journal {
-            builder = builder.journal(Arc::clone(journal));
+        if let Some(log) = &env.log {
+            builder = builder.log(Arc::clone(log));
         }
         if let Some(timeout) = timeout {
             builder = builder.timeout(timeout);
@@ -707,6 +727,7 @@ impl<'e> Execution<'e> {
         self.plan.statements.len()
     }
 
+    /// Returns the source of the program for the nested calls.
     fn program(&self) -> ProgramSource<'_> {
         ProgramSource {
             registry: &self.env.registry,
@@ -716,10 +737,12 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Returns the limit of records of the run.
     fn max_records(&self) -> u64 {
         self.ctx.limits().max_records
     }
 
+    /// Prepares the implementations and the arguments of the stages.
     fn stages(&self, stages: &[PlannedStage]) -> Result<Stages> {
         let args = stages
             .iter()
@@ -751,6 +774,7 @@ impl<'e> Execution<'e> {
         })
     }
 
+    /// Returns the input of the head of the pipeline.
     fn head(&self, pipeline: &PipelinePlan) -> Result<StageInput<'static>> {
         match &pipeline.head {
             Some(reference) => {
@@ -763,6 +787,7 @@ impl<'e> Execution<'e> {
         }
     }
 
+    /// Returns the implementation of the stage at the index.
     fn implementation<'a>(
         &self,
         state: &'a Stages,
@@ -838,6 +863,7 @@ impl<'e> Execution<'e> {
         Ok(input)
     }
 
+    /// Returns the snapshot of the pipeline as a value.
     fn snapshot(&self, pipeline: &PipelinePlan) -> Result<Value> {
         let state = self.stages(&pipeline.stages)?;
         let input = self.head(pipeline)?;
@@ -847,10 +873,12 @@ impl<'e> Execution<'e> {
         Ok(data.to_value())
     }
 
+    /// Runs the operation and returns its outcome.
     fn operation(&self, operation: &OperationPlan) -> OperationOutcome {
         self.operation_of(operation.index, &operation.pipeline)
     }
 
+    /// Runs the operation of the pipeline with the index and returns its outcome.
     fn operation_of(&self, index: u32, pipeline: &PipelinePlan) -> OperationOutcome {
         let mut outcome = OperationOutcome::new(index);
         let mut clock = StepClock::new(self.ctx.clock());
@@ -862,6 +890,94 @@ impl<'e> Execution<'e> {
         outcome
     }
 
+    /// Writes the applied effect into the report and returns the error where it stopped: an effect that changed the world and stopped, for example a merge on conflicts, is committed and listed in the report, so `undo` reverts it, and the error tells where it stopped.
+    fn record_stop(
+        &self,
+        report: &mut EffectReport,
+        applied: &mut AppliedEffect,
+        planned: Vec<nurt_contracts::record::Change>,
+    ) -> Option<Error> {
+        record_applied(
+            report,
+            applied.handle.clone(),
+            applied,
+            planned,
+            self.ctx.options().diff_context(),
+        );
+        applied.stopped.take()
+    }
+
+    /// Runs the stages of a pipeline that has no effect stage and keeps the collected result in the outcome, or the error of the read.
+    fn drive_read(
+        &self,
+        stages: &[PlannedStage],
+        state: &Stages,
+        input: StageInput<'static>,
+        outcome: &mut OperationOutcome,
+        clock: &mut StepClock<'_>,
+    ) {
+        let collected = clock.time(ExecStep::Read, || {
+            self.chain(stages, state, 0..stages.len(), input)
+                .and_then(|output| ResultData::collect(output, self.max_records()))
+                .map_err(|error| at_step(error, ExecStep::Read))
+        });
+        match collected {
+            Ok(result) => outcome.result = result,
+            Err(error) => outcome.fail(error),
+        }
+    }
+
+    /// Decides whether a planned effect goes on to be applied. A preview, a plan that needs an approval (returned like a preview, with the error that tells how to approve it), a cancelled run and a failed `verify` stop the operation here and leave the report in the outcome. Returns the report when the effect is applied.
+    fn gate_effect(
+        &self,
+        stages: &[PlannedStage],
+        effect_stage: &PlannedStage,
+        effect_args: &nurt_contracts::stage::BoundArgs,
+        plan: &mut EffectPlan,
+        outcome: &mut OperationOutcome,
+    ) -> Option<EffectReport> {
+        limit_context(&mut plan.changes, self.ctx.options().diff_context());
+        let report = EffectReport::planned(effect_stage.command(), plan);
+        if self.preview || stage_previews(effect_args) {
+            outcome.status = ReportStatus::Planned;
+            outcome.result = ResultData::from_records(std::mem::take(&mut plan.preview));
+            outcome.effect = Some(report);
+            return None;
+        }
+        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, plan) {
+            outcome.status = ReportStatus::Planned;
+            outcome.result = ResultData::from_records(std::mem::take(&mut plan.preview));
+            outcome.effect = Some(report);
+            outcome.error = Some(at_step(error, ExecStep::Plan));
+            return None;
+        }
+        if let Err(error) = self.ctx.checkpoint() {
+            outcome.effect = Some(report);
+            outcome.fail(at_step(error, ExecStep::Plan));
+            return None;
+        }
+        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
+            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
+        {
+            outcome.effect = Some(report);
+            outcome.fail(error);
+            return None;
+        }
+        Some(report)
+    }
+
+    /// Binds the stages of a pipeline and prepares the input that its head gives.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when a stage cannot be bound or the head cannot be evaluated.
+    fn bind_stages_and_head(&self, pipeline: &PipelinePlan) -> Result<(Stages, StageInput<'static>)> {
+        let state = self.stages(&pipeline.stages)?;
+        let input = self.head(pipeline)?;
+        Ok((state, input))
+    }
+
+    /// Runs the stages of a pipeline into the outcome: the read-only run, or the plan, the gates, the apply and the steps after the effect, in the order of the report.
     fn drive(
         &self,
         pipeline: &PipelinePlan,
@@ -869,23 +985,12 @@ impl<'e> Execution<'e> {
         clock: &mut StepClock<'_>,
     ) {
         let stages = &pipeline.stages;
-        let prepared = self
-            .stages(stages)
-            .and_then(|state| Ok((state, self.head(pipeline)?)));
-        let (state, input) = match prepared {
+        let (state, input) = match self.bind_stages_and_head(pipeline) {
             Ok(prepared) => prepared,
             Err(error) => return outcome.fail(error),
         };
         let Some(effect_index) = stages.iter().position(PlannedStage::is_effect) else {
-            let collected = clock.time(ExecStep::Read, || {
-                self.chain(stages, &state, 0..stages.len(), input)
-                    .and_then(|output| ResultData::collect(output, self.max_records()))
-                    .map_err(|error| at_step(error, ExecStep::Read))
-            });
-            match collected {
-                Ok(result) => outcome.result = result,
-                Err(error) => outcome.fail(error),
-            }
+            self.drive_read(stages, &state, input, outcome, clock);
             return;
         };
         let planned = clock.time(ExecStep::Plan, || {
@@ -901,33 +1006,11 @@ impl<'e> Execution<'e> {
         else {
             return outcome.fail(internal(format!("no state for stage {effect_index}")));
         };
-        limit_context(&mut plan.changes, self.ctx.options().diff_context());
-        let mut report = EffectReport::planned(effect_stage.command(), &plan);
-        if self.preview || stage_previews(effect_args) {
-            outcome.status = ReportStatus::Planned;
-            outcome.result = ResultData::from_records(plan.preview);
-            outcome.effect = Some(report);
+        let Some(mut report) =
+            self.gate_effect(stages, effect_stage, effect_args, &mut plan, outcome)
+        else {
             return;
-        }
-        if let Some(error) = approval::required(&self.ctx, &self.approvals, effect_stage, &plan) {
-            // The plan is returned like a preview, with the error that tells
-            // how to approve it; nothing changes.
-            outcome.status = ReportStatus::Planned;
-            outcome.result = ResultData::from_records(plan.preview);
-            outcome.effect = Some(report);
-            outcome.error = Some(at_step(error, ExecStep::Plan));
-            return;
-        }
-        if let Err(error) = self.ctx.checkpoint() {
-            outcome.effect = Some(report);
-            return outcome.fail(at_step(error, ExecStep::Plan));
-        }
-        if let Some(verify) = stages.iter().find(|stage| stage.phase() == Phase::Verify)
-            && let Err(error) = self.verify_gate_of(&verify.stage, &plan.changes)
-        {
-            outcome.effect = Some(report);
-            return outcome.fail(error);
-        }
+        };
         let planned_changes = plan.changes.clone();
         let applied = clock.time(ExecStep::Apply, || {
             self.apply(pipeline, effect_stage, &effect, &state, effect_index, plan)
@@ -939,18 +1022,7 @@ impl<'e> Execution<'e> {
                 return outcome.fail(error);
             }
         };
-        record_applied(
-            &mut report,
-            applied.handle.clone(),
-            &applied,
-            planned_changes,
-            self.ctx.options().diff_context(),
-        );
-        if let Some(error) = applied.stopped.take() {
-            // The effect changed the world and stopped, for example a merge
-            // on conflicts: the operation is committed and listed in the
-            // report, so `undo` reverts it, and the error tells where it
-            // stopped.
+        if let Some(error) = self.record_stop(&mut report, &mut applied, planned_changes) {
             outcome.effect = Some(report);
             return outcome.fail(error);
         }
@@ -965,6 +1037,7 @@ impl<'e> Execution<'e> {
         );
     }
 
+    /// Plans the effect of the changing stage.
     fn plan_effect(
         &self,
         stages: &[PlannedStage],
@@ -990,6 +1063,11 @@ impl<'e> Execution<'e> {
         .map_err(|error| at_step(error, ExecStep::Plan))
     }
 
+    /// Applies the effect of one stage, inside the shared transaction when there is one and otherwise through a new request to the log, and returns the applied effect.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error when the stage needs a log and the environment has none, or when the effect fails.
     fn apply(
         &self,
         pipeline: &PipelinePlan,
@@ -1009,7 +1087,7 @@ impl<'e> Execution<'e> {
                 return apply_effect_in(effect, state.args_at(index)?, plan, tx.as_mut(), &ctx);
             }
         }
-        let journal = self.env.journal.as_deref().ok_or_else(|| {
+        let log = self.env.log.as_deref().ok_or_else(|| {
             Error::new(
                 ErrorCode::StageFailed,
                 format!("`{}` needs the trash to change the world", stage.command()),
@@ -1029,7 +1107,7 @@ impl<'e> Execution<'e> {
             ..stage.frame()
         });
         let request = program.begin_request(stage.command(), document, &ctx, bulk, budget);
-        apply_effect(effect, state.args_at(index)?, plan, journal, request, &ctx)
+        apply_effect(effect, state.args_at(index)?, plan, log, request, &ctx)
     }
 
     /// Runs the stages after the effect (`5a`) and `verify` (`6`).
@@ -1037,6 +1115,7 @@ impl<'e> Execution<'e> {
         clippy::too_many_arguments,
         reason = "the step continues the state of one operation"
     )]
+    /// Runs the stages that follow the effect.
     fn after_effect(
         &self,
         stages: &[PlannedStage],
@@ -1116,12 +1195,12 @@ impl<'e> Execution<'e> {
             outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
-        let Some(journal) = self.env.journal.as_deref() else {
+        let Some(log) = self.env.log.as_deref() else {
             outcome.status = ReportStatus::RolledBack;
             outcome.error = Some(with_difference(rolled_back(check, &[]), difference));
             return;
         };
-        match journal.rollback_committed(op, RollbackReason::VerifyFailed) {
+        match log.rollback_committed(op, RollbackReason::VerifyFailed) {
             Ok(undo) => {
                 if !undo.unavailable.is_empty() {
                     let mut partial = NotableEntry::new(Notable::RollbackPartial);
@@ -1146,7 +1225,7 @@ impl<'e> Execution<'e> {
                         ErrorCode::RollbackFailed,
                         "the verification failed and the effect could not be rolled back",
                     )
-                    .with_detail("journal", json!(failure.code().as_str()))
+                    .with_detail("trash", json!(failure.code().as_str()))
                 };
                 outcome.status = ReportStatus::Partial;
                 outcome.error = Some(
@@ -1187,6 +1266,7 @@ fn input_limit(stages: &[PlannedStage], index: usize) -> Option<u64> {
         .and_then(|stage| stage.demand.limit)
 }
 
+/// Returns the thread pool for the number of threads, if one is needed.
 fn thread_pool(env: &ExecEnv, threads: u32) -> Option<Arc<ThreadPool>> {
     if threads <= 1 {
         return None;
@@ -1201,9 +1281,10 @@ fn thread_pool(env: &ExecEnv, threads: u32) -> Option<Arc<ThreadPool>> {
         .map(Arc::new)
 }
 
+/// Records the outcome of an applied effect in `report`: the changes with the context limited to `diff_context`, the notable entries, the irreversible marks, the detached flag and the handle.
 fn record_applied(
     report: &mut EffectReport,
-    handle: Option<nurt_contracts::journal::OpHandle>,
+    handle: Option<nurt_contracts::log::OpHandle>,
     applied: &AppliedEffect,
     planned: Vec<nurt_contracts::record::Change>,
     diff_context: u32,
@@ -1226,6 +1307,7 @@ fn record_applied(
     report.handle = handle;
 }
 
+/// Builds the error of a check that failed after the changes were restored.
 fn rolled_back(check: Error, restored: &[String]) -> Error {
     Error::new(
         ErrorCode::RolledBack,
@@ -1236,6 +1318,7 @@ fn rolled_back(check: Error, restored: &[String]) -> Error {
     .with_cause(check)
 }
 
+/// Reports whether any record describes a running job.
 fn has_running_job(records: &[Record]) -> bool {
     records.iter().any(|record| {
         record.kind == RecordKind::Job

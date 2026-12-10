@@ -6,7 +6,7 @@
 // Responsibility:   Content of `FETCH_HEAD` and the address shown in it.
 // Dependencies:     gix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of `FETCH_HEAD` and the address shown in it.
@@ -121,6 +121,7 @@ fn note(remote_name: &str) -> String {
 /// ```text
 /// assert_eq!(display_url("https://u:p@example.com/app.git/"), "https://example.com/app");
 /// ```
+/// The example shows the use of `display_url`.
 pub(crate) fn display_url(url: &str) -> String {
     let anonymous = anonymize(url);
     let trimmed = anonymous.trim_end_matches('/');
@@ -174,10 +175,12 @@ pub(crate) fn scrub(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Builds the object identifier from the repeated byte.
     fn id(byte: u8) -> ObjectId {
         ObjectId::from_bytes_or_panic(&[byte; 20])
     }
 
+    /// Builds the entry with the given name, specification and identifier byte.
     fn entry(name: &str, spec: Option<usize>, byte: u8) -> Entry {
         Entry {
             id: id(byte),
@@ -187,6 +190,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: display url drops credentials slash and git suffix.
     #[test]
     fn display_url_drops_credentials_slash_and_git_suffix() {
         assert_eq!(
@@ -198,6 +202,7 @@ mod tests {
         assert_eq!(display_url("git@host:org/r.git"), "host:org/r");
     }
 
+    /// Covers the case: scrub removes credentials inside text.
     #[test]
     fn scrub_removes_credentials_inside_text() {
         assert_eq!(
@@ -207,6 +212,7 @@ mod tests {
         assert_eq!(scrub("plain text"), "plain text");
     }
 
+    /// Covers the case: merge heads follow branch configuration.
     #[test]
     fn merge_heads_follow_branch_configuration() {
         let mut entries = vec![
@@ -231,6 +237,7 @@ mod tests {
         assert_eq!(merged[0].remote_ref, "refs/heads/main");
     }
 
+    /// Covers the case: explicit refspecs merge every head but tags.
     #[test]
     fn explicit_refspecs_merge_every_head_but_tags() {
         let mut entries = vec![
@@ -242,6 +249,7 @@ mod tests {
         assert!(!entries[1].merge);
     }
 
+    /// Covers the case: first exact refspec is merged without configuration.
     #[test]
     fn first_exact_refspec_is_merged_without_configuration() {
         let mut entries = vec![entry("HEAD", Some(0), 1)];
@@ -253,6 +261,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: notes describe reference kinds.
     #[test]
     fn notes_describe_reference_kinds() {
         assert_eq!(note("refs/remotes/o/x"), "remote-tracking branch 'o/x' of ");

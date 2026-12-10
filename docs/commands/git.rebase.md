@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.rebase. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.rebase
@@ -78,7 +78,8 @@ and the working tree must have no unstaged changes. When the index equals
 index and the working tree, and replays the remaining commits.
 
 `action: abort` returns the working tree, the index and `HEAD` to the state
-before the rebase and removes the state files.
+before the rebase and removes the state files; the result has the state
+`aborted`.
 
 The replayed commits, and the commit of `action: continue`, are signed as
 `git.commit` signs: with `sign: true`, or with `sign: auto` (the default) when

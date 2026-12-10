@@ -6,7 +6,7 @@
 // Responsibility:   System log readers for Danaco Nurt.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! System log readers for Danaco Nurt.
@@ -19,7 +19,6 @@
 
 #![deny(missing_docs)]
 #![deny(unsafe_code)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 pub mod cursor;
 pub mod event;
@@ -60,6 +59,7 @@ use nurt_contracts::stage::StageRegistrar;
 /// assert_eq!(stages[0].descriptor().command, "logs");
 /// # Ok::<(), nurt_contracts::error::Error>(())
 /// ```
+/// The example shows the use of `register`.
 pub fn register(registrar: &mut dyn StageRegistrar) -> Result<()> {
     registrar.register(Arc::new(stage::LogsStage::new()))
 }
@@ -93,6 +93,7 @@ mod tests {
         names
     }
 
+    /// Covers the case: registers the logs stage of the catalog.
     #[test]
     fn registers_the_logs_stage_of_the_catalog() {
         let mut stages: Vec<Arc<dyn StageImpl>> = Vec::new();

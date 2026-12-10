@@ -6,7 +6,7 @@
 // Responsibility:   Merging of a chain of `run` stages into one `run` with the parameter `pipe`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Merging of a chain of `run` stages into one `run` with the parameter
@@ -183,6 +183,7 @@ pub(crate) fn merge_chain(pipeline: &Pipeline) -> Option<Pipeline> {
 mod tests {
     use super::*;
 
+    /// Creates a text expression.
     fn text(value: &str) -> Expr {
         Expr::Text {
             v: value.to_owned(),
@@ -190,6 +191,7 @@ mod tests {
         }
     }
 
+    /// Creates the argument of a command.
     fn command(words: &[&str]) -> Arg {
         Arg {
             name: None,
@@ -201,6 +203,7 @@ mod tests {
         }
     }
 
+    /// Creates a named argument.
     fn named(name: &str, value: Expr) -> Arg {
         Arg {
             name: Some(name.to_owned()),
@@ -209,6 +212,7 @@ mod tests {
         }
     }
 
+    /// Creates a stage with the arguments.
     fn stage(name: &str, args: Vec<Arg>) -> Stage {
         Stage {
             name: name.to_owned(),
@@ -217,6 +221,7 @@ mod tests {
         }
     }
 
+    /// Creates the argument that reads standard input.
     fn reads_stdin() -> Arg {
         named(
             INPUT,
@@ -227,6 +232,7 @@ mod tests {
         )
     }
 
+    /// Creates a pipeline from the head and the stages.
     fn pipeline(head: Stage, stages: Vec<Stage>) -> Pipeline {
         Pipeline {
             head: Head::Stage(head),
@@ -235,6 +241,7 @@ mod tests {
         }
     }
 
+    /// Returns the items of the pipe of the stage.
     fn pipe_items(stage: &Stage) -> Vec<Expr> {
         let arg = stage
             .args
@@ -247,6 +254,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a chain of runs becomes one run with pipe.
     #[test]
     fn a_chain_of_runs_becomes_one_run_with_pipe() {
         let chain = pipeline(
@@ -273,6 +281,7 @@ mod tests {
         assert_eq!(keys, ["command", "cwd"]);
     }
 
+    /// Covers the case: parameters of the whole pipe move to the first run.
     #[test]
     fn parameters_of_the_whole_pipe_move_to_the_first_run() {
         let chain = pipeline(
@@ -304,6 +313,7 @@ mod tests {
         assert_eq!(keys, ["command", "cwd"]);
     }
 
+    /// Covers the case: a run without input stdin stays a stage.
     #[test]
     fn a_run_without_input_stdin_stays_a_stage() {
         let separate = pipeline(
@@ -313,6 +323,7 @@ mod tests {
         assert!(merge_chain(&separate).is_none());
     }
 
+    /// Covers the case: a run after another command reads the records.
     #[test]
     fn a_run_after_another_command_reads_the_records() {
         let records = pipeline(
@@ -322,6 +333,7 @@ mod tests {
         assert!(merge_chain(&records).is_none());
     }
 
+    /// Covers the case: programs after a run of records join that run.
     #[test]
     fn programs_after_a_run_of_records_join_that_run() {
         let records = pipeline(

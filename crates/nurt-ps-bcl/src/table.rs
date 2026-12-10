@@ -6,7 +6,7 @@
 // Responsibility:   The table of emulated types.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The table of emulated types: one row per full name.
@@ -58,6 +58,7 @@ use crate::sys::{ConsoleModule, EnvironmentModule, GcModule, OperatingSystemModu
 use crate::text::{EncodingModule, StringBuilderModule, Utf8EncodingModule};
 use crate::xml::XmlModule;
 
+/// Builds the table entry from its description.
 const fn row(
     name: &'static str,
     kind: TypeKind,
@@ -74,10 +75,12 @@ const fn row(
     }
 }
 
+/// Builds the entry of a class.
 const fn class(name: &'static str, module: &'static dyn Module) -> Entry {
     row(name, TypeKind::Class, "System.Object", &[], module)
 }
 
+/// Builds the entry of a class with the interfaces.
 const fn class_with(
     name: &'static str,
     interfaces: &'static [&'static str],
@@ -86,6 +89,7 @@ const fn class_with(
     row(name, TypeKind::Class, "System.Object", interfaces, module)
 }
 
+/// Builds the entry of a value type with the interfaces.
 const fn value_type(
     name: &'static str,
     interfaces: &'static [&'static str],
@@ -100,10 +104,12 @@ const fn value_type(
     )
 }
 
+/// Builds the entry of an interface.
 const fn interface(name: &'static str, module: &'static dyn Module) -> Entry {
     row(name, TypeKind::Interface, "", &[], module)
 }
 
+/// Builds the entry of an enumeration.
 const fn enumeration(name: &'static str, module: &'static dyn Module) -> Entry {
     row(name, TypeKind::Enum, "System.Enum", &[], module)
 }
@@ -131,14 +137,17 @@ const TRANSFORM: &[&str] = &[
     "System.IDisposable",
 ];
 
+/// Builds the entry of a hash algorithm class.
 const fn hash_row(name: &'static str, module: &'static dyn Module) -> Entry {
     row(name, TypeKind::Class, HASH_BASE, STREAM, module)
 }
 
+/// Builds the entry of an XML class.
 const fn xml_row(name: &'static str) -> Entry {
     row(name, TypeKind::Class, XML_BASE, &[], &XmlModule)
 }
 
+/// Builds the entry of an HTTP class.
 const fn http_row(name: &'static str, module: &'static dyn Module) -> Entry {
     row(
         name,

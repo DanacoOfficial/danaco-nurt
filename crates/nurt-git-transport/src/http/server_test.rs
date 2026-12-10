@@ -6,7 +6,7 @@
 // Responsibility:   Minimal HTTP/1.1 server on the loopback interface for tests of the backend: every connection is answered by a handler and then closed.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Minimal HTTP/1.1 server on the loopback interface for tests of the
@@ -25,6 +25,7 @@ pub(crate) struct Request {
 }
 
 impl Request {
+    /// Returns the value of the header of the request.
     pub(crate) fn header(&self, name: &str) -> Option<String> {
         self.headers
             .iter()
@@ -41,12 +42,14 @@ pub(crate) struct Reply {
 }
 
 impl Reply {
+    /// Builds the successful reply with the content type and the body.
     pub(crate) fn ok(content_type: &str, body: impl Into<Vec<u8>>) -> Self {
         Self::status(200)
             .with_header("Content-Type", content_type)
             .with_body(body)
     }
 
+    /// Builds the reply with the status.
     pub(crate) fn status(status: u16) -> Self {
         Self {
             status,
@@ -55,11 +58,13 @@ impl Reply {
         }
     }
 
+    /// Returns the reply with the added header.
     pub(crate) fn with_header(mut self, name: &str, value: &str) -> Self {
         self.headers.push((name.to_owned(), value.to_owned()));
         self
     }
 
+    /// Returns the reply with the body.
     pub(crate) fn with_body(mut self, body: impl Into<Vec<u8>>) -> Self {
         self.body = body.into();
         self
@@ -74,6 +79,7 @@ pub(crate) struct TestServer {
 }
 
 impl TestServer {
+    /// Starts the test server with the handler.
     pub(crate) fn start(handler: impl Fn(&Request) -> Reply + Send + Sync + 'static) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").expect("loopback port");
         let port = listener.local_addr().expect("bound address").port();
@@ -87,6 +93,7 @@ impl TestServer {
         Self { port }
     }
 
+    /// Returns the URL of the path on the test server.
     pub(crate) fn url(&self, path: &str) -> String {
         format!("http://127.0.0.1:{}{path}", self.port)
     }
@@ -100,6 +107,7 @@ impl TestServer {
     }
 }
 
+/// Serves the connection with the handler.
 fn serve(stream: TcpStream, handler: &Handler) {
     let mut reader = BufReader::new(stream.try_clone().expect("cloned stream"));
     let Some(request) = read_request(&mut reader) else {
@@ -120,6 +128,7 @@ fn serve(stream: TcpStream, handler: &Handler) {
     stream.write_all(&reply.body).ok();
 }
 
+/// Reads the request from the reader.
 fn read_request(reader: &mut impl BufRead) -> Option<Request> {
     let mut line = String::new();
     reader.read_line(&mut line).ok()?;

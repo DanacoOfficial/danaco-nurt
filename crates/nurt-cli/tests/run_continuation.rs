@@ -6,7 +6,7 @@
 // Responsibility:   End-to-end tests of the continuation of shortened results.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! End-to-end tests of the continuation of shortened results: the field
@@ -739,7 +739,7 @@ fn next_after_the_last_part_gives_remaining_zero_and_no_hint() {
 }
 
 #[test]
-fn a_continuation_of_another_session_is_refused_and_next_leaves_no_journal_entry() {
+fn a_continuation_of_another_session_is_refused_and_next_leaves_no_log_entry() {
     let home = tempfile::tempdir().unwrap();
     let dir = files(home.path(), 130);
     nurt_page(home.path(), &format!(r#"list "{dir}""#));

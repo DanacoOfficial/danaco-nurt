@@ -6,7 +6,7 @@
 // Responsibility:   Log store over systemd journal files.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Log store over systemd journal files.
@@ -103,6 +103,7 @@ impl JournaldStore {
 }
 
 impl LogStore for JournaldStore {
+    /// Queries the journals.
     fn query<'a>(&'a self, query: &'a LogQuery) -> Result<LogStream<'a>, Error> {
         let discovery = match &self.files {
             Some(files) => discover::from_paths(files),
@@ -146,6 +147,7 @@ pub fn query_bytes<'a>(
     Ok(finish(merge, shared))
 }
 
+/// Finishes the stream of the merged entries.
 fn finish<'a>(merge: Merge<'a, JournalItem>, shared: Arc<Shared<'a>>) -> LogStream<'a> {
     let notices = shared.notices.clone();
     let limit = shared.query.limit;
@@ -162,6 +164,7 @@ fn finish<'a>(merge: Merge<'a, JournalItem>, shared: Arc<Shared<'a>>) -> LogStre
     LogStream::new(events, notices, limit)
 }
 
+/// Selects the journal files to read.
 fn select(discovery: Discovery, shared: &Shared<'_>) -> Result<Vec<Candidate>, Error> {
     let Discovery {
         candidates,
@@ -209,6 +212,7 @@ fn select(discovery: Discovery, shared: &Shared<'_>) -> Result<Vec<Candidate>, E
         .collect())
 }
 
+/// Opens the journal at the path.
 fn open_path<'a>(
     path: PathBuf,
     shared: Arc<Shared<'a>>,
@@ -223,6 +227,7 @@ fn open_path<'a>(
     }
 }
 
+/// Converts microseconds into an instant.
 fn micros_to_instant(micros: u64) -> Instant {
     let micros = i64::try_from(micros).unwrap_or(i64::MAX);
     Instant::from_unix_nanos(micros.saturating_mul(NANOS_PER_MICRO))
@@ -251,6 +256,7 @@ struct Shared<'a> {
 }
 
 impl<'a> Shared<'a> {
+    /// Creates the shared state of the query.
     fn new(query: &'a LogQuery, limits: &LogLimits) -> Result<Self, Error> {
         if let Some(cursor) = &query.cursor
             && !matches!(cursor, Cursor::Journal { .. })
@@ -279,6 +285,7 @@ impl<'a> Shared<'a> {
         })
     }
 
+    /// Returns the size of the cache in bytes.
     fn cache_bytes(&self) -> u64 {
         let files = u64::try_from(self.limits.max_open_files.max(1)).unwrap_or(u64::MAX);
         self.limits.read_cache_bytes / files
@@ -301,6 +308,7 @@ impl<'a> Shared<'a> {
         self.notices.add(notice);
     }
 
+    /// Reports whether the file may contain matching entries.
     fn may_contain(&self, header: &Header) -> bool {
         if header.n_entries == 0
             || self
@@ -320,6 +328,7 @@ impl<'a> Shared<'a> {
         }
     }
 
+    /// Suggests the nearest names when none matched.
     fn suggest(&self, unit: bool, names: impl IntoIterator<Item = String>) {
         let (wanted, target) = if unit {
             (self.unit.as_ref(), &self.unit_suggestions)
@@ -337,6 +346,7 @@ impl<'a> Shared<'a> {
         }
     }
 
+    /// Reports the names that matched nothing.
     fn report_unknown_names(&self) {
         let checks = [
             (self.unit.is_some(), &self.unit_seen, &self.unit_suggestions),
@@ -391,10 +401,12 @@ impl MergeItem for JournalItem {
             .then_with(|| self.offset.cmp(&other.offset))
     }
 
+    /// Returns the time of the entry.
     fn time(&self) -> Instant {
         self.event.time
     }
 
+    /// Returns the key that identifies the entry.
     fn key(&self) -> Option<Self::Key> {
         Some((self.seqnum_id, self.seqnum, self.xor_hash))
     }
@@ -431,6 +443,7 @@ struct Plan {
 }
 
 impl<'a> FileStream<'a> {
+    /// Opens the journal source.
     fn open(
         source: Source,
         path: String,
@@ -463,6 +476,7 @@ impl<'a> FileStream<'a> {
         stream.into_iter().flatten()
     }
 
+    /// Plans the reading of the file.
     fn plan(file: &mut JournalFile, shared: &Shared<'_>) -> Result<Option<Plan>, Fault> {
         let mut excluded = HashSet::new();
         for priority in shared.query.max_priority().saturating_add(1)..=PRIORITY_DEBUG {
@@ -530,6 +544,7 @@ impl<'a> FileStream<'a> {
         }))
     }
 
+    /// Returns the offset of the next entry.
     fn next_offset(&mut self) -> Result<Option<u64>, Fault> {
         let limit = self.file.limit();
         for lead in &mut self.leads {
@@ -552,6 +567,7 @@ impl<'a> FileStream<'a> {
         Ok(newest)
     }
 
+    /// Reports whether the entry matches the items of the query.
     fn admits_items(&self, entry: &EntryObject) -> bool {
         let meets = |set: &Option<HashSet<u64>>| {
             set.as_ref()
@@ -562,6 +578,7 @@ impl<'a> FileStream<'a> {
             && meets(&self.source_set)
     }
 
+    /// Reports whether the position of the entry is within the range.
     fn admits_position(&self, entry: &EntryObject) -> bool {
         if self
             .shared
@@ -596,6 +613,7 @@ impl<'a> FileStream<'a> {
         Ok((fields, dropped))
     }
 
+    /// Reads one step and returns the entry, if any.
     fn step(&mut self) -> Result<Option<JournalItem>, Fault> {
         loop {
             let Some(offset) = self.next_offset()? else {
@@ -649,6 +667,7 @@ impl<'a> FileStream<'a> {
 impl Iterator for FileStream<'_> {
     type Item = Result<JournalItem, Error>;
 
+    /// Returns the next entry.
     fn next(&mut self) -> Option<Self::Item> {
         if self.done {
             return None;
@@ -668,6 +687,7 @@ impl Iterator for FileStream<'_> {
     }
 }
 
+/// Returns the values of the field with their text.
 fn values(file: &mut JournalFile, name: &str) -> Result<Vec<(DataObject, String)>, Fault> {
     Ok(file
         .field_data(name.as_bytes(), NAME_VALUE_BYTES)?
@@ -679,6 +699,7 @@ fn values(file: &mut JournalFile, name: &str) -> Result<Vec<(DataObject, String)
         .collect())
 }
 
+/// Returns the condition of the unit.
 fn unit_condition(
     file: &mut JournalFile,
     shared: &Shared<'_>,
@@ -713,6 +734,7 @@ fn unit_condition(
     Ok(datas)
 }
 
+/// Returns the condition of the source.
 fn source_condition(
     file: &mut JournalFile,
     shared: &Shared<'_>,
@@ -759,6 +781,7 @@ fn source_condition(
 mod tests {
     use super::*;
 
+    /// Covers the case: converts time bounds to whole microseconds.
     #[test]
     fn converts_time_bounds_to_whole_microseconds() {
         assert_eq!(ceil_micros(Instant::from_unix_nanos(-5)), 0);
@@ -767,6 +790,7 @@ mod tests {
         assert_eq!(micros_to_instant(u64::MAX).as_unix_nanos(), i64::MAX);
     }
 
+    /// Covers the case: rejects cursor of another store.
     #[test]
     fn rejects_cursor_of_another_store() {
         let query = LogQuery {
@@ -780,6 +804,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: a file is reported as skipped once with the first cause.
     #[test]
     fn a_file_is_reported_as_skipped_once_with_the_first_cause() {
         let query = LogQuery::default();
@@ -794,6 +819,7 @@ mod tests {
         assert_eq!(notices[1].detail.as_deref(), Some("corrupt"));
     }
 
+    /// Covers the case: empty input ends with skip notice.
     #[test]
     fn empty_input_ends_with_skip_notice() {
         let query = LogQuery::default();

@@ -6,7 +6,7 @@
 // Responsibility:   The plan of a changing directory command: operations, recorded states and the application of the operations.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The plan of a changing directory command: operations, recorded states and
@@ -14,7 +14,7 @@
 //!
 //! A command reads the directory, decides which operations are needed and
 //! returns a [`Plan`]; a preview shows the plan, an execution applies it
-//! with [`apply`]. The plan also carries the states that the journal records
+//! with [`apply`]. The plan also carries the states that the log records
 //! (`before` and `after` of every target), from which [`crate::undo`] derives
 //! the program that undoes the change.
 
@@ -114,7 +114,7 @@ impl State {
 pub struct Plan {
     /// Operations, applied in order.
     pub operations: Vec<Operation>,
-    /// States that the journal records.
+    /// States that the log records.
     pub states: Vec<State>,
     /// The reason when the change cannot be undone.
     pub irreversible: Option<String>,
@@ -171,6 +171,7 @@ pub fn apply(directory: &mut dyn Directory, plan: &Plan) -> Result<()> {
 /// );
 /// assert_eq!(text, r#"{"dn":"CN=a,DC=b","attributes":{"mail":["a@b"],"title":null}}"#);
 /// ```
+/// The example shows the use of `attributes_state`.
 #[must_use]
 pub fn attributes_state(dn: &str, attributes: &[(String, Option<Vec<String>>)]) -> String {
     let mut map = serde_json::Map::new();
@@ -193,6 +194,7 @@ pub fn attributes_state(dn: &str, attributes: &[(String, Option<Vec<String>>)]) 
 ///
 /// assert_eq!(object_target("CN=a,DC=b"), "directory:CN=a,DC=b");
 /// ```
+/// The example shows the use of `object_target`.
 #[must_use]
 pub fn object_target(dn: &str) -> String {
     format!("{TARGET_PREFIX}{dn}")
@@ -205,6 +207,7 @@ mod tests {
     use crate::model::Entry;
     use nurt_contracts::error::ErrorCode;
 
+    /// Covers the case: operations describe themselves.
     #[test]
     fn operations_describe_themselves() {
         let add = Operation::Add {
@@ -220,6 +223,7 @@ mod tests {
         assert_eq!(moved.describe(), "move CN=a,DC=b to CN=c,OU=d,DC=b");
     }
 
+    /// Covers the case: a failure after a first operation says the change was applied.
     #[test]
     fn a_failure_after_a_first_operation_says_the_change_was_applied() {
         let mut directory = MemoryDirectory::new("DC=b");
@@ -249,6 +253,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the state document keeps the order of the attributes.
     #[test]
     fn the_state_document_keeps_the_order_of_the_attributes() {
         let text = attributes_state(

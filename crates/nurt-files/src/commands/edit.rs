@@ -6,7 +6,7 @@
 // Responsibility:   The `edit` command, and the planning and writing of text changes shared with `replace` and `insert`.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `edit` command, and the planning and writing of text changes shared
@@ -29,15 +29,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{Mutation, MutationTx, TargetSpec};
-use nurt_contracts::record::{self, Change, Effect, EffectStatus};
+use nurt_contracts::log::{Mutation, MutationTx, TargetSpec};
+use nurt_contracts::record::{Change, Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{self, Fields, Range, Record, Value};
-use nurt_text::diff::unified_diff;
 use nurt_text::edit_plan::{
     self, EditError, EditOptions, InsertChange, Pattern, Position, ReplaceChange,
 };
@@ -51,8 +50,9 @@ use crate::common::etag::{Observed, check_expectation, parse_etag, stale_error};
 use crate::common::mutation::applied_change;
 use crate::common::notable::{at_path, preserved_text};
 use crate::common::params::{self, EncodingParam, IfMatch};
-use crate::common::path::{path_arg_for_change, path_field};
+use crate::common::path::path_arg_for_change;
 use crate::common::text::{TextFile, encode_preserving, read_text, text_change};
+use crate::common::text_diff::TextDiff;
 
 const COMMAND: &str = "edit";
 const PATH: &str = "path";
@@ -92,9 +92,6 @@ const WHITESPACE_VALUES: [&str; 4] = ["exact", "trailing", "indent", "normalize"
 const POSITION_VALUES: [&str; 4] = ["before", "after", "start", "end"];
 const ON_MISSING_VALUES: [&str; 2] = ["skip", "error"];
 
-/// Lines of context around every hunk of the difference of a change.
-const DIFF_CONTEXT: usize = 3;
-
 /// The `edit` command.
 pub(crate) struct Edit;
 
@@ -104,6 +101,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for Edit {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -112,6 +110,7 @@ impl StageImpl for Edit {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         if args.value(CHANGES).is_some() {
             changes_param(args, range_param(args, EXPECT)?)?;
@@ -123,12 +122,14 @@ impl StageImpl for Edit {
         Ok(info)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Edit {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -173,6 +174,7 @@ impl EffectStage for Edit {
         effect_plan(ctx, COMMAND, validate, vec![edit], notable)
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -215,6 +217,7 @@ fn changes_param(args: &BoundArgs, expect: Option<Range>) -> Result<Vec<edit_pla
         .collect()
 }
 
+/// Builds a change from the map at the index.
 fn change_from_map(
     index: usize,
     map: &Fields,
@@ -227,10 +230,7 @@ fn change_from_map(
         .filter(|key| map.contains_key(*key))
         .collect();
     let [kind] = kinds.as_slice() else {
-        return Err(invalid_value(
-            CHANGES,
-            format!("change {number} needs exactly one of `replace`, `insert` and `delete_lines`"),
-        ));
+        return Err(change_kind_error(number, map));
     };
     let allowed: &[&str] = match *kind {
         REPLACE => &REPLACE_KEYS,
@@ -248,74 +248,109 @@ fn change_from_map(
         .with_found(unknown.clone())
         .with_expected(serde_json::json!(allowed)));
     }
+    match *kind {
+        REPLACE => replace_change(number, map, expect, command_on_missing),
+        INSERT => insert_change(number, map),
+        _ => delete_lines_change(number, map),
+    }
+}
+
+/// The change of a `replace` entry of `changes`: the pattern, the text and the optional occurrence, expectation, whitespace and missing-match handling of the entry; an entry without an expectation expects one match, or none when a missing match is skipped.
+///
+/// # Errors
+///
+/// Returns the error of the first value of the entry that has the wrong type or is missing.
+fn replace_change(
+    number: usize,
+    map: &Fields,
+    expect: Option<Range>,
+    command_on_missing: OnMissing,
+) -> Result<edit_plan::Change> {
     let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
     let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
-    match *kind {
-        REPLACE => {
-            let pattern = match entry(REPLACE) {
-                Some(Value::Text(text)) => Pattern::Literal(text.clone()),
-                Some(Value::Regex(regex)) => regex_pattern(regex, true, false)?,
-                _ => {
-                    return Err(type_error(
-                        COMMAND,
-                        &key_name(REPLACE),
-                        "a text or a regular expression",
-                    ));
-                }
-            };
-            let with = match entry(WITH) {
-                Some(Value::Text(text)) => text.clone(),
-                Some(_) => return Err(type_error(COMMAND, &key_name(WITH), "a text")),
-                None => {
-                    return Err(missing_param(COMMAND, &key_name(WITH)));
-                }
-            };
-            let mut change = ReplaceChange::new(pattern, with);
-            change.occurrence = occurrence_value(&key_name(OCCURRENCE), entry(OCCURRENCE))?;
-            change.expect = range_value(&key_name(EXPECT), entry(EXPECT))?.or(expect);
-            change.whitespace = entry(WHITESPACE)
-                .map(|value| whitespace_value(&key_name(WHITESPACE), value))
-                .transpose()?;
-            change.on_missing = entry(params::ON_MISSING)
-                .map(|value| on_missing_value(&key_name(params::ON_MISSING), value))
-                .transpose()?;
-            if change.expect.is_none() && change.occurrence.is_none() {
-                let skipping = matches!(
-                    change.on_missing.unwrap_or(command_on_missing),
-                    OnMissing::Skip
-                );
-                change.expect = Range::new(Some(i64::from(!skipping)), Some(1)).ok();
-            }
-            change.whole_word = match entry(WHOLE_WORD) {
-                None => false,
-                Some(Value::Bool(flag)) => *flag,
-                Some(_) => return Err(type_error(COMMAND, &key_name(WHOLE_WORD), "a bool")),
-            };
-            Ok(edit_plan::Change::Replace(change))
+    let pattern = match entry(REPLACE) {
+        Some(Value::Text(text)) => Pattern::Literal(text.clone()),
+        Some(Value::Regex(regex)) => regex_pattern(regex, true, false)?,
+        Some(Value::Map(inner)) if synonym_renames(inner, REPLACE).is_some() => {
+            return Err(change_kind_error(number, map));
         }
-        INSERT => {
-            let Some(Value::Text(text)) = entry(INSERT) else {
-                return Err(type_error(COMMAND, &key_name(INSERT), "a text"));
-            };
-            let line = match entry(LINE) {
-                None => None,
-                Some(Value::Int(line)) => Some(*line),
-                Some(_) => return Err(type_error(COMMAND, &key_name(LINE), "an int")),
-            };
-            let position = entry(POSITION)
-                .map(|value| position_value(&key_name(POSITION), value))
-                .transpose()?
-                .unwrap_or_default();
-            Ok(edit_plan::Change::Insert(InsertChange {
-                text: text.clone(),
-                line,
-                position,
-            }))
+        _ => {
+            return Err(type_error(
+                COMMAND,
+                &key_name(REPLACE),
+                "a text or a regular expression",
+            ));
         }
-        _ => range_value(&key_name(DELETE_LINES), entry(DELETE_LINES))?
-            .map(edit_plan::Change::DeleteLines)
-            .ok_or_else(|| type_error(COMMAND, &key_name(DELETE_LINES), "a range of lines")),
+    };
+    let with = match entry(WITH) {
+        Some(Value::Text(text)) => text.clone(),
+        Some(_) => return Err(type_error(COMMAND, &key_name(WITH), "a text")),
+        None => {
+            return Err(missing_param(COMMAND, &key_name(WITH)));
+        }
+    };
+    let mut change = ReplaceChange::new(pattern, with);
+    change.occurrence = occurrence_value(&key_name(OCCURRENCE), entry(OCCURRENCE))?;
+    change.expect = range_value(&key_name(EXPECT), entry(EXPECT))?.or(expect);
+    change.whitespace = entry(WHITESPACE)
+        .map(|value| whitespace_value(&key_name(WHITESPACE), value))
+        .transpose()?;
+    change.on_missing = entry(params::ON_MISSING)
+        .map(|value| on_missing_value(&key_name(params::ON_MISSING), value))
+        .transpose()?;
+    if change.expect.is_none() && change.occurrence.is_none() {
+        let skipping = matches!(
+            change.on_missing.unwrap_or(command_on_missing),
+            OnMissing::Skip
+        );
+        change.expect = Range::new(Some(i64::from(!skipping)), Some(1)).ok();
     }
+    change.whole_word = match entry(WHOLE_WORD) {
+        None => false,
+        Some(Value::Bool(flag)) => *flag,
+        Some(_) => return Err(type_error(COMMAND, &key_name(WHOLE_WORD), "a bool")),
+    };
+    Ok(edit_plan::Change::Replace(change))
+}
+
+/// The change of an `insert` entry of `changes`: the text, the optional line and the position.
+///
+/// # Errors
+///
+/// Returns the error of the first value of the entry that has the wrong type.
+fn insert_change(number: usize, map: &Fields) -> Result<edit_plan::Change> {
+    let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
+    let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
+    let Some(Value::Text(text)) = entry(INSERT) else {
+        return Err(type_error(COMMAND, &key_name(INSERT), "a text"));
+    };
+    let line = match entry(LINE) {
+        None => None,
+        Some(Value::Int(line)) => Some(*line),
+        Some(_) => return Err(type_error(COMMAND, &key_name(LINE), "an int")),
+    };
+    let position = entry(POSITION)
+        .map(|value| position_value(&key_name(POSITION), value))
+        .transpose()?
+        .unwrap_or_default();
+    Ok(edit_plan::Change::Insert(InsertChange {
+        text: text.clone(),
+        line,
+        position,
+    }))
+}
+
+/// The change of a `delete_lines` entry of `changes`: the range of the lines.
+///
+/// # Errors
+///
+/// Returns the error of the range when it is missing or is not a range of lines.
+fn delete_lines_change(number: usize, map: &Fields) -> Result<edit_plan::Change> {
+    let entry = |key: &str| map.get(key).filter(|value| !value.is_null());
+    let key_name = |key: &str| format!("{CHANGES}[{number}].{key}");
+    range_value(&key_name(DELETE_LINES), entry(DELETE_LINES))?
+        .map(edit_plan::Change::DeleteLines)
+        .ok_or_else(|| type_error(COMMAND, &key_name(DELETE_LINES), "a range of lines"))
 }
 
 /// A text file read for a change and its new text.
@@ -389,34 +424,16 @@ pub(crate) fn effect_plan(
     }))
 }
 
+/// Builds the planned `change` record of one edited file: the text details
+/// of the file, the number of replacements and the difference of the text.
 fn planned_text_change(edit: &FileEdit, bytes: &[u8], max_hunks: usize) -> Change {
-    let hunks = unified_diff(&edit.file.text, &edit.text, DIFF_CONTEXT, false);
-    let (added, removed) = hunks.iter().fold((0, 0), |(added, removed), hunk| {
-        let (plus, minus) = hunk.counts();
-        (added + plus, removed + minus)
-    });
-    let path = path_field(&edit.file.path);
-    let diff = hunks
-        .iter()
-        .take(max_hunks)
-        .map(|hunk| record::Hunk {
-            path: path.clone(),
-            old_start: count_u64(hunk.old_start),
-            old_len: count_u64(hunk.old_len),
-            new_start: count_u64(hunk.new_start),
-            new_len: count_u64(hunk.new_len),
-            lines: hunk.prefixed_lines(),
-            header: hunk.header.clone(),
-            ..record::Hunk::default()
-        })
-        .collect();
-    Change {
+    let mut change = Change {
         replacements: edit.replacements,
-        added: Some(count_u64(added)),
-        removed: Some(count_u64(removed)),
-        diff: Some(diff),
         ..text_change(&edit.file, bytes)
-    }
+    };
+    TextDiff::between(&edit.file.path, &edit.file.text, &edit.text, max_hunks)
+        .write_into(&mut change);
+    change
 }
 
 /// Writes the edits of a plan made by [`effect_plan`] and checks the result.
@@ -446,7 +463,7 @@ pub(crate) fn apply_edits<'a>(
     let mut changes = Vec::with_capacity(planned.edits.len());
     if !planned.edits.is_empty() {
         // The new text is known before the first byte is written, so a rejected
-        // edit leaves the files as they are even without the journal.
+        // edit leaves the files as they are even without the log.
         for edit in &planned.edits {
             validate::check_change(
                 ctx,
@@ -473,13 +490,13 @@ pub(crate) fn apply_edits<'a>(
             ctx.checkpoint()?;
             let bytes = encode_preserving(&edit.text, &edit.file)?;
             let applied = tx.apply(kept.index, Mutation::WriteBytes(bytes))?;
-            let journal = applied_change(target, kept, &applied);
+            let log = applied_change(target, kept, &applied);
             changes.push(Change {
-                size_after: journal.size_after.or(planned_change.size_after),
-                hash_before: journal.hash_before,
-                hash_after: journal.hash_after,
-                store: journal.store,
-                irreversible: journal.irreversible,
+                size_after: log.size_after.or(planned_change.size_after),
+                hash_before: log.hash_before,
+                hash_after: log.hash_after,
+                store: log.store,
+                irreversible: log.irreversible,
                 ..planned_change
             });
         }
@@ -585,6 +602,7 @@ pub(crate) fn regex_pattern(
     }
 }
 
+/// Builds the error of an invalid regular expression.
 fn regex_error(regex: &value::Regex, message: &str) -> Error {
     let reason = message
         .lines()
@@ -612,6 +630,7 @@ pub(crate) fn whitespace_param(args: &BoundArgs) -> Result<Whitespace> {
     }
 }
 
+/// Returns the whitespace mode given in the argument.
 fn whitespace_value(name: &str, value: &Value) -> Result<Whitespace> {
     let text = choice_text(name, value)?;
     Whitespace::from_name(text).ok_or_else(|| unknown_value(name, text, &WHITESPACE_VALUES))
@@ -634,6 +653,7 @@ pub(crate) fn on_missing_param(args: &BoundArgs) -> Result<OnMissing> {
     })
 }
 
+/// Returns the mode of missing matches given in the argument.
 fn on_missing_value(name: &str, value: &Value) -> Result<OnMissing> {
     let text = choice_text(name, value)?;
     OnMissing::from_name(text).ok_or_else(|| unknown_value(name, text, &ON_MISSING_VALUES))
@@ -652,11 +672,13 @@ pub(crate) fn position_param(args: &BoundArgs) -> Result<Position> {
     }
 }
 
+/// Returns the position given in the argument.
 fn position_value(name: &str, value: &Value) -> Result<Position> {
     let text = choice_text(name, value)?;
     Position::from_name(text).ok_or_else(|| unknown_value(name, text, &POSITION_VALUES))
 }
 
+/// Returns the text of an enumeration argument.
 fn choice_text<'a>(name: &str, value: &'a Value) -> Result<&'a str> {
     match value {
         Value::Enum(text) | Value::Text(text) => Ok(text.as_str()),
@@ -676,6 +698,7 @@ pub(crate) fn range_param(args: &BoundArgs, name: &str) -> Result<Option<Range>>
     range_value(name, args.value(name))
 }
 
+/// Returns the range given in the argument.
 fn range_value(name: &str, value: Option<&Value>) -> Result<Option<Range>> {
     match value {
         None | Some(Value::Null) => Ok(None),
@@ -698,6 +721,7 @@ pub(crate) fn occurrence_param(args: &BoundArgs) -> Result<Option<NonZeroUsize>>
     occurrence_value(OCCURRENCE, args.value(OCCURRENCE))
 }
 
+/// Returns the occurrence given in the argument.
 fn occurrence_value(name: &str, value: Option<&Value>) -> Result<Option<NonZeroUsize>> {
     match value {
         None | Some(Value::Null) => Ok(None),
@@ -818,10 +842,12 @@ pub(crate) fn template_error(error: &TemplateError) -> Error {
     )
 }
 
+/// Adds the details of the template error to the error.
 fn with_template_details(error: Error, source: &TemplateError) -> Error {
     error.with_detail("column", Json::from(source.column()))
 }
 
+/// Adds the excerpt and the details of the match error to the error.
 fn with_match_details(error: Error, source: &MatchError) -> Error {
     let (excerpts, expected, found): (&[Excerpt], Option<String>, Option<usize>) = match source {
         MatchError::NoMatch { nearest } => (nearest, None, Some(0)),
@@ -869,6 +895,54 @@ pub(crate) fn missing_param(command: &str, name: &str) -> Error {
         ErrorCode::MissingParam,
         format!("`{command}` needs a value for `{name}`"),
     )
+}
+
+/// Keys that other tools use for the parts of a replacement, each with the
+/// key of `edit`.
+const REPLACE_SYNONYMS: [(&str, &str); 2] = [("old", REPLACE), ("new", WITH)];
+
+/// The renames of the keys of `REPLACE_SYNONYMS` that `map` has, as an object
+/// of the key found and the key of `edit`; a key under the entry `outer` of
+/// the change is written `outer.key`. `None` when `map` has none of them.
+fn synonym_renames(map: &Fields, outer: &str) -> Option<Json> {
+    let renames: serde_json::Map<String, Json> = REPLACE_SYNONYMS
+        .iter()
+        .filter(|(found, _)| map.contains_key(*found))
+        .map(|(found, key)| {
+            let path = if outer.is_empty() {
+                (*found).to_owned()
+            } else {
+                format!("{outer}.{found}")
+            };
+            (path, Json::from(*key))
+        })
+        .collect();
+    (!renames.is_empty()).then_some(Json::Object(renames))
+}
+
+/// `E_INVALID_VALUE` for change `number` that has none or several of the
+/// kinds. A change written with `old` and `new`, at the top or under
+/// `replace`, gets the renames of its keys in `expected`, from which the
+/// engine builds the program with the keys of `edit` in `fix`.
+fn change_kind_error(number: usize, map: &Fields) -> Error {
+    let renames = match map.get(REPLACE) {
+        Some(Value::Map(inner)) => synonym_renames(inner, REPLACE),
+        _ => synonym_renames(map, ""),
+    };
+    let Some(renames) = renames else {
+        return invalid_value(
+            CHANGES,
+            format!("change {number} needs exactly one of `replace`, `insert` and `delete_lines`"),
+        );
+    };
+    invalid_value(
+        CHANGES,
+        format!(
+            "change {number} names the old and the new text with `old` and `new`; `edit` takes `{{replace: \"old\", with: \"new\"}}`"
+        ),
+    )
+    .with_found("old")
+    .with_expected(renames)
 }
 
 /// `E_INVALID_VALUE` for a parameter whose value cannot be used.
@@ -923,21 +997,23 @@ pub(crate) mod fixture {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::RegexFlags;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::{begin_request, racy_time_ns};
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
 
     use super::*;
     use crate::commands::edit::fixture::with_file;
     use crate::common::etag::etag_text;
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Creates a map value from the entries for the tests.
     fn map(entries: &[(&str, Value)]) -> Value {
         Value::Map(
             entries
@@ -947,6 +1023,7 @@ mod tests {
         )
     }
 
+    /// Builds the arguments of the edit command for the tests.
     fn args(path: &AbsPath, changes: Vec<Value>) -> BoundArgs {
         BoundArgs::new(COMMAND)
             .with(
@@ -957,15 +1034,17 @@ mod tests {
             .with(CHANGES, ArgValue::Value(Value::List(changes)), false)
     }
 
+    /// Plans and applies the edit in a log transaction and returns the changes it made.
     fn run(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
         let ctx = test.ctx();
         let plan = Edit.plan(args, StageInput::none(), &ctx)?;
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Edit.apply(args, plan, tx.as_mut(), &ctx)?;
         tx.commit()?;
         Ok(outcome.changes)
     }
 
+    /// Covers the case: changes are read from maps.
     #[test]
     fn changes_are_read_from_maps() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1011,6 +1090,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: malformed changes are rejected.
     #[test]
     fn malformed_changes_are_rejected() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1081,6 +1161,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: edit applies every change against the text before the edit.
     #[test]
     fn edit_applies_every_change_against_the_text_before_the_edit() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\nfour\n");
@@ -1111,6 +1192,7 @@ mod tests {
         assert!(changes[0].hash_after.is_some());
     }
 
+    /// Checks that overlapping changes change nothing.
     #[test]
     fn overlapping_changes_change_nothing() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\nthree\n");
@@ -1132,13 +1214,14 @@ mod tests {
         assert!(error.message.contains("overlap"));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"one\ntwo\nthree\n");
         assert!(
-            test.journal()
+            test.log()
                 .calls()
                 .iter()
-                .all(|call| !matches!(call, JournalCall::Preserve { .. }))
+                .all(|call| !matches!(call, LogCall::Preserve { .. }))
         );
     }
 
+    /// Checks that lines and occurrences outside the file are out of range.
     #[test]
     fn lines_and_occurrences_outside_the_file_are_out_of_range() {
         let (test, path) = with_file("/data/a.txt", b"one\ntwo\n");
@@ -1175,13 +1258,14 @@ mod tests {
         assert_eq!(line.actual, Some(Json::from(9)));
         assert_eq!(test.fs().read_file(&path).unwrap(), b"one\ntwo\n");
         assert!(
-            test.journal()
+            test.log()
                 .calls()
                 .iter()
-                .all(|call| !matches!(call, JournalCall::Preserve { .. }))
+                .all(|call| !matches!(call, LogCall::Preserve { .. }))
         );
     }
 
+    /// Covers the case: the expect of the command applies to every replacement.
     #[test]
     fn the_expect_of_the_command_applies_to_every_replacement() {
         let (test, path) = with_file("/data/a.txt", b"a a\nb\n");
@@ -1200,6 +1284,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a a\nb\n");
     }
 
+    /// Covers the case: unchanged text writes nothing.
     #[test]
     fn unchanged_text_writes_nothing() {
         let (test, path) = with_file("/data/a.txt", b"same\n");
@@ -1224,6 +1309,7 @@ mod tests {
         assert_eq!(plan.notable[0].detail.as_deref(), Some("change 1"));
     }
 
+    /// Covers the case: a replacement without expect requires exactly one match.
     #[test]
     fn a_replacement_without_expect_requires_exactly_one_match() {
         let (test, path) = with_file("/data/a.txt", b"a a\nb\n");
@@ -1280,6 +1366,7 @@ mod tests {
         assert_eq!(plan.changes[0].replacements, Some(1));
     }
 
+    /// Covers the case: the default requires exactly one match and skip is opt in.
     #[test]
     fn the_default_requires_exactly_one_match_and_skip_is_opt_in() {
         let (test, path) = with_file("/data/a.txt", b"a\nb\n");
@@ -1319,6 +1406,7 @@ mod tests {
         assert!(error.fix.is_empty());
     }
 
+    /// Checks that a same size rewrite between the read and the apply fails with stale.
     #[test]
     fn a_same_size_rewrite_between_the_read_and_the_apply_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1332,12 +1420,13 @@ mod tests {
         let plan = Edit.plan(&given, StageInput::none(), &ctx).unwrap();
         test.fs().write_file(&path, b"foo\n").unwrap();
         test.fs().set_modified(&path, racy).unwrap();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let error = Edit.apply(&given, plan, tx.as_mut(), &ctx).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Stale);
         assert_eq!(test.fs().read_file(&path).unwrap(), b"foo\n");
     }
 
+    /// Covers the case: an etag text without a hash is still accepted.
     #[test]
     fn an_etag_text_without_a_hash_is_still_accepted() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1356,6 +1445,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"new\n");
     }
 
+    /// Covers the case: if match with another tag fails with stale.
     #[test]
     fn if_match_with_another_tag_fails_with_stale() {
         let (test, path) = with_file("/data/a.txt", b"old\n");
@@ -1387,6 +1477,7 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"new\n");
     }
 
+    /// Covers the case: record etags are checked against the file.
     #[test]
     fn record_etags_are_checked_against_the_file() {
         let (test, path) = with_file("/data/a.txt", b"x\n");
@@ -1407,6 +1498,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regular expressions use the backtracking engine when needed.
     #[test]
     fn regular_expressions_use_the_backtracking_engine_when_needed() {
         let linear = value::Regex::new(r"(\w+)=\d", "").unwrap();
@@ -1433,6 +1525,7 @@ mod tests {
         assert!(compiled.is_match("x\r\nABC\r\n"));
     }
 
+    /// Covers the case: scalar parameters have catalog defaults.
     #[test]
     fn scalar_parameters_have_catalog_defaults() {
         let empty = BoundArgs::new(COMMAND);
@@ -1465,6 +1558,7 @@ mod tests {
         assert_eq!(position_param(&given).unwrap(), Position::End);
     }
 
+    /// Covers the case: match errors carry samples and counts.
     #[test]
     fn match_errors_carry_samples_and_counts() {
         let path = crate::commands::edit::fixture::abs("/data/a.txt");
@@ -1500,6 +1594,7 @@ mod tests {
         assert_eq!(beyond.actual, Some(Json::from(2)));
     }
 
+    /// Covers the case: edit keeps the byte order mark and crlf around multibyte text.
     #[test]
     fn edit_keeps_the_byte_order_mark_and_crlf_around_multibyte_text() {
         let (test, path) = with_file(
@@ -1517,6 +1612,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regular expression changes expand groups.
     #[test]
     fn regular_expression_changes_expand_groups() {
         let (test, path) = with_file("/data/a.txt", b"a=1\n");
@@ -1531,13 +1627,14 @@ mod tests {
         assert_eq!(test.fs().read_file(&path).unwrap(), b"a=2\n");
     }
 
+    /// Checks that binary files fail with binary before any change.
     #[test]
     fn binary_files_fail_with_binary_before_any_change() {
         let (test, path) = with_file("/data/a.bin", b"\x7fELF\x00\x01\x02\x00");
         let change = map(&[(REPLACE, text("a")), (WITH, text("b"))]);
         let error = run(&test, &args(&path, vec![change])).unwrap_err();
         assert_eq!(error.code(), ErrorCode::Binary);
-        assert!(test.journal().calls().is_empty());
+        assert!(test.log().calls().is_empty());
     }
 }
 

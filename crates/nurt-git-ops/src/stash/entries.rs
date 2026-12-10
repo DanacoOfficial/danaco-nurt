@@ -6,7 +6,7 @@
 // Responsibility:   The list of stash entries: `refs/stash` and its reflog.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The list of stash entries: `refs/stash` and its reflog.
@@ -62,6 +62,7 @@ impl ReflogEntry {
         after_mail.split(' ').next()?.parse().ok()
     }
 
+    /// Returns the line of the entry in the reflog format.
     fn to_line(&self) -> Vec<u8> {
         let mut line = Vec::with_capacity(self.rest.len() + 2 * 41 + 1);
         line.extend_from_slice(self.old.to_hex().to_string().as_bytes());
@@ -347,6 +348,7 @@ pub enum StashFileChange {
     Untracked,
 }
 
+/// Adds the differences between the two index states to the output.
 fn differences(old: &State, new: &State, out: &mut Vec<StashFile>) {
     for entry in new.entries() {
         let path = entry.path(new);

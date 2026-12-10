@@ -6,7 +6,7 @@
 // Responsibility:   Aliases of the interactive shell: declaration, listing and expansion.
 // Dependencies:     scan
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Aliases of the interactive shell.
@@ -116,6 +116,7 @@ impl Aliases {
         self.expand_chain(line, &mut Vec::new())
     }
 
+    /// Expands the aliases of the text in the chain.
     fn expand_chain(&self, text: &str, seen: &mut Vec<String>) -> String {
         let starts = stage_starts(text);
         let mut result = String::with_capacity(text.len());
@@ -130,6 +131,7 @@ impl Aliases {
         result
     }
 
+    /// Expands the alias of the stage.
     fn expand_stage(&self, stage: &str, seen: &mut Vec<String>) -> String {
         let body = stage.trim_start();
         let lead = &stage[..stage.len() - body.len()];
@@ -155,6 +157,7 @@ impl Aliases {
 mod tests {
     use super::*;
 
+    /// Builds the table of the default aliases.
     fn table() -> Aliases {
         let mut aliases = Aliases::new();
         aliases.define("ll", "list -l").unwrap();
@@ -162,6 +165,7 @@ mod tests {
         aliases
     }
 
+    /// Covers the case: first word of every stage is replaced.
     #[test]
     fn first_word_of_every_stage_is_replaced() {
         let aliases = table();
@@ -173,6 +177,7 @@ mod tests {
         assert_eq!(aliases.expand("  gs"), "  git.status");
     }
 
+    /// Covers the case: only the first word and only outside text is replaced.
     #[test]
     fn only_the_first_word_and_only_outside_text_is_replaced() {
         let aliases = table();
@@ -184,6 +189,7 @@ mod tests {
         assert_eq!(aliases.expand("llx"), "llx");
     }
 
+    /// Covers the case: an alias of its own name expands once.
     #[test]
     fn an_alias_of_its_own_name_expands_once() {
         let mut aliases = Aliases::new();
@@ -191,6 +197,7 @@ mod tests {
         assert_eq!(aliases.expand("list \"/x\""), "list -a \"/x\"");
     }
 
+    /// Covers the case: aliases chain to other aliases.
     #[test]
     fn aliases_chain_to_other_aliases() {
         let mut aliases = table();
@@ -198,6 +205,7 @@ mod tests {
         assert_eq!(aliases.expand("la"), "list -l -a");
     }
 
+    /// Covers the case: cycles end.
     #[test]
     fn cycles_end() {
         let mut aliases = Aliases::new();
@@ -206,6 +214,7 @@ mod tests {
         assert_eq!(aliases.expand("a x"), "a x");
     }
 
+    /// Covers the case: invalid declarations are refused.
     #[test]
     fn invalid_declarations_are_refused() {
         let mut aliases = Aliases::new();
@@ -216,6 +225,7 @@ mod tests {
         assert!(aliases.is_empty());
     }
 
+    /// Covers the case: listing reads back as the same table.
     #[test]
     fn listing_reads_back_as_the_same_table() {
         let mut aliases = table();

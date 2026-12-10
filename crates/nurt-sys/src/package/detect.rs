@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the package managers of a system.
 // Dependencies:     nurt_contracts, nurt_programs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the package managers of a system.
@@ -96,6 +96,7 @@ mod tests {
     /// The same profile below a test root.
     const PROFILE_DIR: &str = "c/Users/user";
 
+    /// Builds a directory tree of the paths for the tests.
     fn tree(paths: &[String]) -> tempfile::TempDir {
         let dir = tempfile::tempdir().expect("temporary directory");
         for path in paths {
@@ -110,10 +111,12 @@ mod tests {
         dir
     }
 
+    /// Converts the items to owned paths for the tests.
     fn paths(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: detect manager from sysroot markers.
     #[test]
     fn detect_manager_from_sysroot_markers() {
         let cases: [(&[&str], PackageManager); 4] = [
@@ -134,6 +137,7 @@ mod tests {
         assert!(detect_managers(&HostEnv::new(Os::Linux).with_root(dir.path())).is_empty());
     }
 
+    /// Covers the case: detect multiple managers reports each.
     #[test]
     fn detect_multiple_managers_reports_each() {
         let dir = tree(&paths(&["var/lib/dpkg/status", "srv/homebrew/Cellar/"]));
@@ -146,6 +150,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: detect macos and windows managers.
     #[test]
     fn detect_macos_and_windows_managers() {
         let dir = tree(&paths(&["opt/homebrew/Cellar/"]));

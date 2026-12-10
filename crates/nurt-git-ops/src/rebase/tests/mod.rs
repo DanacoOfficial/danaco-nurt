@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-git-ops::rebase::tests
-// Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording journal that can undo each action.
+// Responsibility:   Tests of the `git.rebase` actions against repositories in temporary directories, with a recording log that can undo each action.
 // Dependencies:     bstr, gix, gix_index, gix_object, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `git.rebase` actions against repositories in temporary
-//! directories, with a recording journal that can undo each action.
+//! directories, with a recording log that can undo each action.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -20,12 +20,12 @@ use gix::ObjectId;
 use gix_index::entry::Stage;
 use gix_object::tree::EntryKind;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{GitEffectState, GitInProgress};
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, Value};
-use nurt_git::apply::testjournal::{RecordingJournal, Snapshot, tree_state};
+use nurt_git::apply::testlog::{RecordingLog, Snapshot, tree_state};
 use nurt_git::apply::{ApplyContext, apply_plan, plan_new_tree};
 use nurt_git::repo::GitRepo;
 use nurt_git::resolve::{self, Choice, ResolveRequest, Side};
@@ -57,7 +57,7 @@ fn committer() -> gix::actor::Signature {
 struct Repo {
     dir: tempfile::TempDir,
     repo: gix::Repository,
-    journal: RecordingJournal,
+    log: RecordingLog,
     files: BTreeMap<String, String>,
     /// The files of the base commit.
     base: &'static [(&'static str, &'static str)],
@@ -71,7 +71,7 @@ impl Repo {
         Self {
             dir,
             repo,
-            journal: RecordingJournal::new(),
+            log: RecordingLog::new(),
             files: base
                 .iter()
                 .map(|(path, text)| ((*path).to_owned(), (*text).to_owned()))
@@ -214,7 +214,7 @@ impl Repo {
         let tree = self.tree_of(commit);
         let ctx = ApplyContext::open(self.gix()).expect("context");
         let plan = plan_new_tree(&ctx, &tree).expect("checkout plan");
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         apply_plan(&mut tx, &ctx, plan).expect("checkout");
         Box::new(tx).commit().expect("commit");
     }
@@ -311,7 +311,7 @@ impl Repo {
         let fresh = nurt_git::testutil::open_isolated(self.root()).expect("reopen");
         let ctx = ApplyContext::open(&fresh)?;
         let plan = plan_rebase(&ctx, request)?;
-        let mut tx = self.journal.begin();
+        let mut tx = self.log.begin();
         let result = apply_rebase(&mut tx, &ctx, plan)?;
         Box::new(tx).commit()?;
         Ok(result)
@@ -407,7 +407,7 @@ fn linear_rebase_writes_the_logs_of_git_and_undoes_byte_for_byte() {
         repo.log("logs/refs/heads/topic"),
         vec![format!("rebase (finish): refs/heads/topic onto {main}")]
     );
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
 }
 
@@ -498,7 +498,7 @@ fn conflict_stops_with_a_detached_head_and_conflict_stages() {
         repo.stages("f.txt"),
         vec![Stage::Base, Stage::Ours, Stage::Theirs]
     );
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
 }
 
@@ -599,7 +599,7 @@ fn continue_commits_the_resolution_and_finishes() {
             "rebase (finish): returning to refs/heads/topic".to_owned(),
         ]
     );
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
 }
 
@@ -618,7 +618,7 @@ fn two_hunks() -> Repo {
 }
 
 /// Settles `f.txt` of the stopped rebase through `git.resolve`, in one
-/// journal operation.
+/// log operation.
 fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
     let git = GitRepo::open(repo.root(), &nurt_git::testutil::test_ctx()).expect("repository");
     let request = ResolveRequest {
@@ -630,7 +630,7 @@ fn resolve_f(repo: &Repo, take: Option<Side>, choices: &[(u64, Side)]) {
             .collect(),
     };
     let plan = resolve::plan(&git, &request).expect("plan");
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     plan.apply(&git, &mut tx).expect("apply");
     Box::new(tx).commit().expect("commit");
 }
@@ -663,7 +663,7 @@ fn undo_of_a_resolution_restores_the_markers_of_a_stopped_rebase() {
     let marked = repo.read("f.txt");
     resolve_f(&repo, Some(Side::Theirs), &[]);
     assert_eq!(repo.read("f.txt"), "t1\n2\n3\n4\n5\n6\n7\n8\nt9\n");
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
     assert_eq!(repo.read("f.txt"), marked);
     assert_eq!(
@@ -716,7 +716,7 @@ fn skip_drops_the_stopped_commit() {
             .all(|stage| *stage == Stage::Unconflicted)
     );
     assert!(!repo.has_git("REBASE_HEAD"));
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
 }
 
@@ -727,6 +727,7 @@ fn abort_returns_to_the_original_branch() {
     repo.run(&repo.start("main")).expect("stop");
     let before = repo.state();
     let result = repo.run(&repo.request(RebaseAction::Abort)).expect("abort");
+    assert_eq!(result.summary.state, GitEffectState::Aborted);
     assert_eq!(result.summary.head_after, Some(orig));
     assert_eq!(repo.read_git("HEAD"), "ref: refs/heads/topic\n");
     assert_eq!(repo.read("f.txt"), "1\ntopic\n3\n");
@@ -738,7 +739,7 @@ fn abort_returns_to_the_original_branch() {
         repo.log("logs/HEAD").last().map(String::as_str),
         Some("rebase (abort): returning to refs/heads/topic")
     );
-    repo.journal.undo_last();
+    repo.log.undo_last();
     assert_eq!(repo.state(), before);
 }
 
@@ -1007,7 +1008,7 @@ fn run_stage(repo: &Repo, extra: &[(&str, &str)]) -> Result<Vec<Record>> {
     let stage = RebaseCommand;
     let effect = stage.as_effect().expect("effect stage");
     let plan = effect.plan(&args, StageInput::none(), &ctx)?;
-    let mut tx = repo.journal.begin();
+    let mut tx = repo.log.begin();
     let outcome = match effect.apply(&args, plan, &mut tx, &ctx) {
         Ok(outcome) => outcome,
         Err(error) => {

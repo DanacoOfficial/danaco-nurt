@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of a program file on the command line.
 // Dependencies:     nurt_contracts, nurt_core, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of a program file on the command line.
@@ -150,10 +150,12 @@ mod tests {
 
     use super::*;
 
+    /// Converts the items to owned strings.
     fn words(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Builds the parameter with the name, the type and the default.
     fn param(name: &str, ty: &str, default: Option<Expr>) -> Param {
         Param {
             name: name.to_owned(),
@@ -163,17 +165,20 @@ mod tests {
         }
     }
 
+    /// Builds the document that declares the parameters.
     fn document(params: Vec<Param>) -> AstDocument {
         AstDocument::new(Program {
             statements: vec![Statement::Params(Params { params, span: None })],
         })
     }
 
+    /// Covers the case: no words give no values.
     #[test]
     fn no_words_give_no_values() {
         assert_eq!(from_words(&[]).unwrap(), None);
     }
 
+    /// Covers the case: a name with a colon takes the next word and a bare name is true.
     #[test]
     fn a_name_with_a_colon_takes_the_next_word_and_a_bare_name_is_true() {
         let values = from_words(&words(&["dir:", "/srv/app", "days:7", "dry"]))
@@ -185,18 +190,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: false is written out.
     #[test]
     fn false_is_written_out() {
         let values = from_words(&words(&["dry:", "false"])).unwrap().unwrap();
         assert_eq!(values["dry"], json!("false"));
     }
 
+    /// Covers the case: a drive path is a value not a name.
     #[test]
     fn a_drive_path_is_a_value_not_a_name() {
         let error = from_words(&words(&["C:/proj"])).unwrap_err();
         assert!(matches!(error, CliError::Usage(_)));
     }
 
+    /// Covers the case: a missing value and a repeated name are usage errors.
     #[test]
     fn a_missing_value_and_a_repeated_name_are_usage_errors() {
         assert!(matches!(
@@ -213,6 +221,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: help prints the usage and the declaration.
     #[test]
     fn help_prints_the_usage_and_the_declaration() {
         let days = Expr::Int { v: 30, span: None };
@@ -238,6 +247,7 @@ mod tests {
         assert!(text.contains("  dry: bool = false"));
     }
 
+    /// Covers the case: a required flag is written by its name.
     #[test]
     fn a_required_flag_is_written_by_its_name() {
         let text = help(
@@ -248,6 +258,7 @@ mod tests {
         assert!(text.contains("Usage: nurt run a.nurt force\n"));
     }
 
+    /// Covers the case: help of a file without parameters says so.
     #[test]
     fn help_of_a_file_without_parameters_says_so() {
         let plain = AstDocument::new(Program {

@@ -6,7 +6,7 @@
 // Responsibility:   Foreign calls without bindings in `rustix`, with their safety conditions.
 // Dependencies:     core_foundation
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Foreign calls without bindings in `rustix`, with their safety conditions.
@@ -69,6 +69,7 @@ unsafe extern "C" {
 struct AclObject(NonNull<c_void>);
 
 impl AclObject {
+    /// Wraps the raw access control list pointer when it is not null.
     fn new(raw: *mut c_void) -> io::Result<Self> {
         NonNull::new(raw)
             .map(Self)
@@ -77,6 +78,7 @@ impl AclObject {
 }
 
 impl Drop for AclObject {
+    /// Frees the access control list.
     fn drop(&mut self) {
         // SAFETY: the pointer was returned by the ACL library, is non-null and
         // is released exactly once, here.
@@ -86,6 +88,7 @@ impl Drop for AclObject {
     }
 }
 
+/// Returns the text of the access control list.
 fn acl_text(acl: &AclObject) -> io::Result<Option<Vec<u8>>> {
     let mut length: isize = 0;
     // SAFETY: `acl` is a valid `acl_t`; `length` is a valid out pointer. The
@@ -97,6 +100,7 @@ fn acl_text(acl: &AclObject) -> io::Result<Option<Vec<u8>>> {
     Ok(acl_from_system_text(bytes))
 }
 
+/// Converts the raw access control list into its text.
 fn read_acl_result(raw: AclT) -> io::Result<Option<Vec<u8>>> {
     match AclObject::new(raw) {
         Ok(acl) => acl_text(&acl),
@@ -295,6 +299,7 @@ pub(super) enum VolumeKey {
 }
 
 impl VolumeKey {
+    /// Returns the string key of the volume property.
     fn cf_key(self) -> CFStringRef {
         // SAFETY: the keys are immutable string constants exported by Core
         // Foundation; reading them has no side effects.
@@ -311,10 +316,12 @@ impl VolumeKey {
 }
 
 impl VolumeUrl {
+    /// Creates the volume handle for the mount point.
     pub(super) fn new(mount: &Path) -> Option<Self> {
         CFURL::from_path(mount, true).map(Self)
     }
 
+    /// Returns the volume property with the key.
     fn property(&self, key: VolumeKey) -> Option<CFType> {
         let mut value: CFTypeRef = ptr::null();
         // SAFETY: the URL and the key are valid Core Foundation objects for
@@ -348,6 +355,7 @@ impl VolumeUrl {
     }
 }
 
+/// Converts the result of the system call into a result.
 fn check(result: c_int) -> io::Result<()> {
     if result == 0 {
         Ok(())

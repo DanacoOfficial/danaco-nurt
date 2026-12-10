@@ -6,7 +6,7 @@
 // Responsibility:   Wiring of the generator: the address and base of the deployment, the integrations, the sitemap with the date of the last change of each page, the Markdown pipeline with the Nurt grammar and the build output.
 // Dependencies:     astro, @astrojs/mdx, @astrojs/sitemap, @astrojs/markdown-satteri, website.config.site, website.config.i18n
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,6 +26,7 @@ const outsideSitemap = new Set(['/search/', '/pl/search/']);
 const errorPage = /^\/(pl\/)?404(\/|\.html|$)/;
 const distDirectory = fileURLToPath(new URL('./dist/', import.meta.url));
 
+// Returns the path of the page relative to the base of the site.
 function sitePath(page: string): string {
   const pathname = new URL(page).pathname;
   return `/${pathname.slice(site.base.length)}`.replace(/\/{2,}/g, '/');

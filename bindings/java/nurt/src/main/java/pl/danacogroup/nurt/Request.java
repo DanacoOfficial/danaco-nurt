@@ -6,7 +6,7 @@
 // Responsibility:   Source file bindings/java/nurt/src/main/java/pl/danacogroup/nurt/Request.java.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 package pl.danacogroup.nurt;
@@ -414,6 +414,18 @@ public final class Request {
      */
     public Request asUser(String account) {
         return option("as_user", account);
+    }
+
+    /**
+     * Opens the text of the result with a short answer in sentences, in the
+     * language of the call; without this option the answer is given for a
+     * command written as a sentence in natural language and for no other.
+     *
+     * @param answer whether the text of the result starts with an answer
+     * @return this request
+     */
+    public Request answer(boolean answer) {
+        return option("answer", answer);
     }
 
     /**

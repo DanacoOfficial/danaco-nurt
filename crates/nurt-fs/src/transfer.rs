@@ -6,7 +6,7 @@
 // Responsibility:   Metadata transfer onto a file that has received new content.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Metadata transfer onto a file that has received new content.
@@ -62,6 +62,7 @@ use nurt_contracts::fs::{ExtendedMeta, FileMeta};
 /// assert_eq!(prepared.basic.modified_ns, 2);
 /// assert_eq!(prepared.basic.mode, 0o640);
 /// ```
+/// The example shows the use of `for_content_change`.
 #[must_use]
 pub fn for_content_change(previous: &ExtendedMeta, written: &FileMeta) -> ExtendedMeta {
     let mut meta = previous.clone();
@@ -76,6 +77,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the metadata of a regular file from the given times and mode.
     fn file(mode: u32, modified_ns: i64, accessed_ns: Option<i64>) -> FileMeta {
         FileMeta {
             kind: FileKind::File,
@@ -97,6 +99,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: takes the times of the written file and keeps everything else.
     #[test]
     fn takes_the_times_of_the_written_file_and_keeps_everything_else() {
         let previous = ExtendedMeta {

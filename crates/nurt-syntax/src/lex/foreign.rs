@@ -6,7 +6,7 @@
 // Responsibility:   Typographic quotation marks accepted in place of `"` by the correction.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::error::Fault;
@@ -205,6 +205,7 @@ pub(crate) fn snake_case(word: &str) -> String {
 mod tests {
     use super::{bare_path_end, is_extra_whitespace, snake_case};
 
+    /// Covers the case: converts words to snake case.
     #[test]
     fn converts_words_to_snake_case() {
         assert_eq!(snake_case("Find"), "find");
@@ -213,6 +214,7 @@ mod tests {
         assert_eq!(snake_case("open_Files"), "open_files");
     }
 
+    /// Covers the case: ends bare paths at delimiters.
     #[test]
     fn ends_bare_paths_at_delimiters() {
         assert_eq!(bare_path_end("/srv/app glob", 0), 8);
@@ -220,6 +222,7 @@ mod tests {
         assert_eq!(bare_path_end("/a|>b", 0), 2);
     }
 
+    /// Covers the case: classifies extra whitespace.
     #[test]
     fn classifies_extra_whitespace() {
         assert!(is_extra_whitespace('\u{A0}'));

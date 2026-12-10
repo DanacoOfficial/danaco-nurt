@@ -6,7 +6,7 @@
 // Responsibility:   Character-level reading of phase 2 of cmd.exe: carets, quotes and words.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Character-level reading of phase 2 of `cmd.exe`: carets, quotes and
@@ -212,6 +212,7 @@ impl Lexer {
 /// assert_eq!(strip_carets("\"a^&b\""), "\"a^&b\"");
 /// assert_eq!(strip_carets("end^"), "end");
 /// ```
+/// The example shows the use of `strip_carets`.
 #[must_use]
 pub fn strip_carets(text: &str) -> String {
     let mut lexer = Lexer::new(text);

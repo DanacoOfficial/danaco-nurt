@@ -6,7 +6,7 @@
 // Responsibility:   Requests, plans and calls of the Microsoft Defender commands against a WMI provider.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The requests of the Defender commands, their plans and the calls of the
@@ -68,6 +68,7 @@ pub(crate) trait Provider {
     ) -> Result<i64>;
 }
 
+/// Builds the error of an invalid argument.
 fn invalid(message: impl Into<String>) -> Error {
     Error::new(ErrorCode::InvalidValue, message)
 }
@@ -294,7 +295,7 @@ pub(crate) enum Action {
 /// The plan of a changing command.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct Plan {
-    /// The target that the report and the journal record.
+    /// The target that the report and the log record.
     pub(crate) target: String,
     /// The state before.
     pub(crate) before: Option<String>,
@@ -498,6 +499,7 @@ pub(crate) mod tests {
     }
 
     impl Provider for FakeProvider {
+        /// Returns the prepared objects of the class for the tests.
         fn read(&mut self, class: &str, _properties: &[&str]) -> Result<Vec<CimObject>> {
             Ok(self
                 .objects
@@ -507,6 +509,7 @@ pub(crate) mod tests {
                 .collect())
         }
 
+        /// Records the static call and returns the prepared reply for the tests.
         fn call_static(
             &mut self,
             class: &str,
@@ -520,6 +523,7 @@ pub(crate) mod tests {
         }
     }
 
+    /// Builds an object of the preferences for the tests.
     fn preference(paths: &[&str]) -> CimObject {
         let mut object = CimObject {
             class: "MSFT_MpPreference".to_owned(),
@@ -538,6 +542,7 @@ pub(crate) mod tests {
         object
     }
 
+    /// Covers the case: an exclusion that is absent is added.
     #[test]
     fn an_exclusion_that_is_absent_is_added() {
         let mut provider = FakeProvider {
@@ -556,6 +561,7 @@ pub(crate) mod tests {
         assert_eq!(provider.calls, vec!["MSFT_MpPreference.Add(ExclusionPath)"]);
     }
 
+    /// Covers the case: an exclusion that is present is unchanged when added.
     #[test]
     fn an_exclusion_that_is_present_is_unchanged_when_added() {
         let mut provider = FakeProvider {
@@ -572,6 +578,7 @@ pub(crate) mod tests {
         assert!(plan.action.is_none());
     }
 
+    /// Covers the case: a custom scan needs a path and others take none.
     #[test]
     fn a_custom_scan_needs_a_path_and_others_take_none() {
         assert!(plan_scan(ScanKind::Custom, None).is_err());
@@ -582,6 +589,7 @@ pub(crate) mod tests {
         assert_eq!(provider.calls, vec!["MSFT_MpScan.Start(ScanType,ScanPath)"]);
     }
 
+    /// Covers the case: a return value other than zero fails.
     #[test]
     fn a_return_value_other_than_zero_fails() {
         let mut provider = FakeProvider {

@@ -6,7 +6,7 @@
 // Responsibility:   Per-runtime state shared by the bindings: process configuration, loop, exit state, binding cache.
 // Dependencies:     std, nurt_js, crate::loop_api
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Per-runtime state shared by the bindings.
@@ -99,6 +99,7 @@ pub struct NodeFlags {
 }
 
 impl Default for NodeFlags {
+    /// Returns the default Node flags.
     fn default() -> NodeFlags {
         NodeFlags {
             unhandled_rejections: UnhandledRejections::Throw,

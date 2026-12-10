@@ -6,7 +6,7 @@
 // Responsibility:   Trusted certificates and TLS settings.
 // Dependencies:     nurt_contracts, ureq
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Trusted certificates and TLS settings.
@@ -36,6 +36,7 @@ pub(crate) fn load_roots(ca_file: Option<&Path>) -> Result<RootCerts> {
     Ok(RootCerts::new_with_certs(&certs))
 }
 
+/// Reads the certificates of the file of the certification authority.
 fn read_ca_file(path: &Path) -> Result<Vec<Certificate<'static>>> {
     let invalid = |reason: String| {
         Error::new(
@@ -71,6 +72,7 @@ pub(crate) fn tls_config(roots: &RootCerts, verify: bool) -> TlsConfig {
 mod tests {
     use super::*;
 
+    /// Covers the case: rejects missing and empty certificate files.
     #[test]
     fn rejects_missing_and_empty_certificate_files() {
         let dir = tempfile::tempdir().unwrap();

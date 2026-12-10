@@ -10,7 +10,7 @@ order: 15
 <!-- Responsibility:   Documents the npm and npx personalities of Nurt. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 # Packages (npm and npx)
 
@@ -92,7 +92,7 @@ included, are one operation of the log, and `nurt undo` restores the
 files the command changed, such as `package.json` and `package-lock.json`. The
 output of npm appears when the command ends. `--global`, `--dry-run` and the
 commands that only read run without the trash. The
-variable `NURT_NPM_JOURNAL=off` turns the trash off; on memory-backed volumes
+variable `NURT_NPM_TRASH=off` turns the trash off; on memory-backed volumes
 such as `tmpfs` the previous content is kept in the trash of the volume of the
 state directory of the account, so `nurt undo` works there too.
 

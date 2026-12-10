@@ -6,7 +6,7 @@
 // Responsibility:   Sessions that bind programs to the catalog of the workspace: diagnostics of golden programs, fields of input records and help on hover.
 // Dependencies:     lsp_support, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sessions that bind programs to the catalog of the workspace: diagnostics
@@ -31,7 +31,7 @@ const URI: &str = "file:///work/program.nurt";
 const SPEC_GOLDEN: &str = "spec/golden/ast";
 
 /// Golden program files of the language in variant A.
-const LANGUAGE_GOLDEN: &str = "tests/d1/golden/ast/a";
+const LANGUAGE_GOLDEN: &str = "tests/language/golden/ast/a";
 
 /// Number of values of one encoded semantic token.
 const TOKEN_FIELDS: usize = 5;

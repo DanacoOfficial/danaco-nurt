@@ -6,7 +6,7 @@
 // Responsibility:   The CLIXML serialization format of PowerShell: writer, reader and the small XML parser behind it.
 // Dependencies:     nurt_ps_runtime, rust_decimal, num_bigint
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The CLIXML serialization format of PowerShell (`Export-Clixml`,
@@ -157,12 +157,14 @@ struct Writer<'a> {
 }
 
 impl Writer<'_> {
+    /// Writes the indentation of the level.
     fn indent(&mut self, level: usize) {
         for _ in 0..level {
             self.out.push_str("  ");
         }
     }
 
+    /// Returns the name attribute text of the element.
     fn name_attribute(name: Option<&str>) -> String {
         match name {
             Some(name) => format!(" N=\"{}\"", xml_escape(name)),
@@ -170,6 +172,7 @@ impl Writer<'_> {
         }
     }
 
+    /// Writes an element with the text content.
     fn simple(&mut self, tag: &str, name: Option<&str>, text: &str, level: usize) {
         self.indent(level);
         let attribute = Writer::name_attribute(name);
@@ -177,6 +180,7 @@ impl Writer<'_> {
             .push_str(&format!("<{tag}{attribute}>{text}</{tag}>\n"));
     }
 
+    /// Writes the type names of the object or refers to the earlier definition.
     fn type_names(&mut self, names: &[String], level: usize) {
         let key = names.join("|");
         self.indent(level);
@@ -194,6 +198,7 @@ impl Writer<'_> {
         self.out.push_str("</TN>\n");
     }
 
+    /// Writes the opening of the object element.
     fn open_object(&mut self, name: Option<&str>, names: &[String], level: usize) {
         let id = self.next_ref;
         self.next_ref += 1;
@@ -204,11 +209,13 @@ impl Writer<'_> {
         self.type_names(names, level + 1);
     }
 
+    /// Writes the closing of the object element.
     fn close_object(&mut self, level: usize) {
         self.indent(level);
         self.out.push_str("</Obj>\n");
     }
 
+    /// Writes the value as an element.
     fn value(&mut self, value: &Value, name: Option<&str>, level: usize, depth: usize) {
         match value {
             Value::Null | Value::AutomationNull => {
@@ -403,6 +410,7 @@ pub(crate) struct Node {
 }
 
 impl Node {
+    /// Returns the value of the attribute with the name.
     fn attribute(&self, name: &str) -> Option<&str> {
         self.attributes
             .iter()
@@ -411,6 +419,7 @@ impl Node {
     }
 }
 
+/// Decodes the XML entities of the text.
 fn decode_entities(text: &str) -> String {
     if !text.contains('&') {
         return text.to_owned();
@@ -460,6 +469,7 @@ fn decode_entities(text: &str) -> String {
     out
 }
 
+/// Builds the XML error with the message.
 fn xml_error(message: &str) -> RuntimeError {
     RuntimeError::new("System.Xml.XmlException", message)
         .with_id("XmlException")
@@ -548,6 +558,7 @@ pub(crate) fn parse_xml(text: &str) -> Result<Node, RuntimeError> {
     root.ok_or_else(|| xml_error("The document has no root element."))
 }
 
+/// Returns the position of the end of the tag.
 fn find_tag_end(text: &str) -> Option<usize> {
     let mut quote: Option<char> = None;
     for (index, character) in text.char_indices() {
@@ -569,6 +580,7 @@ fn find_tag_end(text: &str) -> Option<usize> {
     None
 }
 
+/// Parses the start tag into a node.
 fn parse_start_tag(inside: &str) -> Result<Node, RuntimeError> {
     let trimmed = inside.trim();
     let name_end = trimmed
@@ -600,6 +612,7 @@ fn parse_start_tag(inside: &str) -> Result<Node, RuntimeError> {
     Ok(node)
 }
 
+/// Parses the duration text into ticks.
 fn parse_duration(text: &str) -> Option<i64> {
     let body = text.strip_prefix('P')?;
     let (date_part, time_part) = match body.split_once('T') {
@@ -644,6 +657,7 @@ struct Reader {
     types: HashMap<String, Vec<String>>,
 }
 
+/// Builds the error for the invalid number of the tag.
 fn bad_number(tag: &str, text: &str) -> RuntimeError {
     xml_error(&format!(
         "The value '{text}' of the element <{tag}> is not valid."
@@ -651,6 +665,7 @@ fn bad_number(tag: &str, text: &str) -> RuntimeError {
 }
 
 impl Reader {
+    /// Returns the type names of the node.
     fn type_list(&mut self, node: &Node) -> Vec<String> {
         for child in &node.children {
             match child.name.as_str() {
@@ -679,10 +694,12 @@ impl Reader {
         Vec::new()
     }
 
+    /// Returns the name attribute of the node.
     fn named(node: &Node) -> Option<String> {
         node.attribute("N").map(str::to_owned)
     }
 
+    /// Parses the node as a value.
     fn value(&mut self, node: &Node) -> Result<Value, RuntimeError> {
         let text = clixml_decode(&node.text);
         let value = match node.name.as_str() {
@@ -742,6 +759,7 @@ impl Reader {
         Ok(value)
     }
 
+    /// Parses the node as an object with its properties.
     fn object(&mut self, node: &Node) -> Result<Value, RuntimeError> {
         let names = self.type_list(node);
         let mut result: Option<Value> = None;

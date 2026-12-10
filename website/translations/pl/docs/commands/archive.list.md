@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents archive.list.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # archive.list
@@ -28,7 +28,9 @@ archive.list <path> [name: value]...
 `archive.list` tworzy jeden rekord `archive_entry` dla każdego składnika
 archiwum `path`, w kolejności archiwum. Format jest rozpoznawany na podstawie
 zawartości pliku, a nie jego nazwy: zip (w tym jar, whl i apk), tar, tar
-skompresowany za pomocą gzip, zstd, xz, bzip2 lub lz4 oraz 7z.
+skompresowany za pomocą gzip, zstd, xz, bzip2 lub lz4 oraz 7z. Każdy z tych
+formatów jest wbudowany w każdą wersję Nurta; żadna wersja nie pozostawia
+formatu bez obsługi, a błędem pliku w innym formacie jest `E_FORMAT`.
 
 Każdy rekord zawiera: archiwum, ścieżkę składnika z separatorami `/`, nazwę,
 typ (`file`, `directory`, `link` lub `other`), rozmiar po rozpakowaniu,

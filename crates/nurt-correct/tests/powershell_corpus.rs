@@ -6,13 +6,13 @@
 // Responsibility:   The PowerShell correction corpus and the consistency of the PowerShell translation table with the command catalog.
 // Dependencies:     nurt_contracts, nurt_syntax, serde_json, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell correction corpus and the consistency of the PowerShell
 //! translation table with the command catalog.
 //!
-//! Every case of the corpus directory `tests/d1/correction/powershell` of
+//! Every case of the corpus directory `tests/language/correction/powershell` of
 //! the workspace is translated in a live call and compared with its expected
 //! reaction. All differences of one run are reported together.
 
@@ -70,7 +70,7 @@ fn workspace() -> PathBuf {
 }
 
 fn corpus_files() -> Loaded<Vec<PathBuf>> {
-    let root = workspace().join("tests/d1/correction/powershell");
+    let root = workspace().join("tests/language/correction/powershell");
     let mut files = Vec::new();
     for directory in [root.clone(), root.join("adversarial")] {
         for entry in std::fs::read_dir(&directory)? {

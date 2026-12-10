@@ -6,7 +6,7 @@
 // Responsibility:   Creation of zip, tar and 7z archives from a list of inputs.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Creation of zip, tar and 7z archives from a list of inputs.
@@ -99,6 +99,7 @@ impl Input {
         self
     }
 
+    /// Creates the input for the path and kind.
     fn new(path: String, kind: InputKind) -> Self {
         Self {
             path,
@@ -163,6 +164,7 @@ impl CreateOptions {
 /// let archive = create(Vec::new(), &options, inputs, |_| Ok(Box::new(&b"x"[..]))).unwrap();
 /// assert!(!archive.is_empty());
 /// ```
+/// The example shows the use of `create`.
 pub fn create<'r, W, F>(
     out: W,
     options: &CreateOptions,
@@ -286,6 +288,7 @@ struct SevenZSink<W> {
 }
 
 impl<W: Write> Sink<W> for SevenZSink<W> {
+    /// Adds the input with its content to the 7z archive.
     fn add(&mut self, input: &Input, content: &mut dyn Read) -> Result<(), ArchiveError> {
         let metadata = Metadata {
             modified: input.modified.and_then(Instant::to_system_time),
@@ -299,6 +302,7 @@ impl<W: Write> Sink<W> for SevenZSink<W> {
         result.map_err(|error| seven_z_write_error(error, self.limit))
     }
 
+    /// Finishes the 7z archive and returns the writer.
     fn finish(self) -> Result<W, ArchiveError> {
         let buffer = self
             .creator
@@ -317,6 +321,7 @@ struct BoundedBuffer {
 }
 
 impl Write for BoundedBuffer {
+    /// Writes the bytes unless the limit of the buffer would be exceeded.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         let end = self.cursor.position().saturating_add(buf.len() as u64);
         if end > self.limit {
@@ -325,12 +330,14 @@ impl Write for BoundedBuffer {
         self.cursor.write(buf)
     }
 
+    /// Reports success because the buffer holds no pending writes.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }
 }
 
 impl Seek for BoundedBuffer {
+    /// Moves the position within the buffer.
     fn seek(&mut self, position: SeekFrom) -> io::Result<u64> {
         self.cursor.seek(position)
     }
@@ -344,6 +351,7 @@ struct BufferFull {
 }
 
 impl fmt::Display for BufferFull {
+    /// Writes the message of the exceeded memory limit.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             formatter,
@@ -355,6 +363,7 @@ impl fmt::Display for BufferFull {
 
 impl std::error::Error for BufferFull {}
 
+/// Normalises the paths of the inputs.
 fn normalise(inputs: Vec<Input>) -> Result<Vec<Input>, ArchiveError> {
     let mut normalised = Vec::with_capacity(inputs.len());
     for mut input in inputs {
@@ -391,25 +400,30 @@ trait Sink<W> {
 }
 
 impl<W: Write> Sink<W> for ZipSink<W> {
+    /// Adds the input with its content to the ZIP archive.
     fn add(&mut self, input: &Input, content: &mut dyn Read) -> Result<(), ArchiveError> {
         ZipSink::add(self, input, content)
     }
 
+    /// Finishes the ZIP archive and returns the writer.
     fn finish(self) -> Result<W, ArchiveError> {
         ZipSink::finish(self)
     }
 }
 
 impl<W: Write> Sink<W> for TarSink<W> {
+    /// Adds the input with its content to the tar archive.
     fn add(&mut self, input: &Input, content: &mut dyn Read) -> Result<(), ArchiveError> {
         Ok(TarSink::add(self, input, content)?)
     }
 
+    /// Finishes the tar archive and returns the writer.
     fn finish(self) -> Result<W, ArchiveError> {
         Ok(TarSink::finish(self)?)
     }
 }
 
+/// Writes every input as a member of the sink, opening its content with the opener.
 fn write_members<'r, W, S, F>(
     mut sink: S,
     inputs: &[Input],
@@ -448,6 +462,7 @@ pub(crate) struct ExactReader<R> {
 }
 
 impl<R: Read> ExactReader<R> {
+    /// Creates the reader for the declared size.
     pub(crate) fn new(inner: R, size: u64) -> Self {
         Self {
             inner,
@@ -457,11 +472,13 @@ impl<R: Read> ExactReader<R> {
         }
     }
 
+    /// Records the mismatch and returns the error.
     fn fail(&mut self, detail: &'static str) -> io::Error {
         self.mismatch = Some(detail);
         io::Error::new(io::ErrorKind::InvalidData, detail)
     }
 
+    /// Reads from the inner reader and records a failure.
     fn read_inner(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.inner
             .read(buf)
@@ -470,6 +487,7 @@ impl<R: Read> ExactReader<R> {
 }
 
 impl<R: Read> Read for ExactReader<R> {
+    /// Reads at most the remaining declared bytes and records a mismatch.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         if self.remaining == 0 {
             let mut probe = [0_u8; 1];
@@ -498,10 +516,12 @@ mod tests {
     use super::*;
     use crate::codec::Algorithm;
 
+    /// Returns a reader over the text for the tests.
     fn content(text: &'static str) -> io::Result<Box<dyn Read>> {
         Ok(Box::new(text.as_bytes()))
     }
 
+    /// Covers the case: rejects unsafe input paths.
     #[test]
     fn rejects_unsafe_input_paths() {
         for (path, violation) in [
@@ -525,6 +545,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects duplicate paths after normalisation.
     #[test]
     fn rejects_duplicate_paths_after_normalisation() {
         let error = create(
@@ -537,6 +558,7 @@ mod tests {
         assert!(matches!(error, ArchiveError::DuplicatePath { path } if path == "a/b"));
     }
 
+    /// Covers the case: reports files that changed size.
     #[test]
     fn reports_files_that_changed_size() {
         for (size, text) in [(5, "abc"), (2, "abc")] {
@@ -557,6 +579,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects zip level outside range.
     #[test]
     fn rejects_zip_level_outside_range() {
         let options = CreateOptions {
@@ -567,6 +590,7 @@ mod tests {
         assert!(matches!(error, ArchiveError::InvalidLevel { max: 9, .. }));
     }
 
+    /// Covers the case: rejects seven z level outside range.
     #[test]
     fn rejects_seven_z_level_outside_range() {
         let options = CreateOptions {
@@ -584,6 +608,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: seven z content above the memory limit is refused before reading.
     #[test]
     fn seven_z_content_above_the_memory_limit_is_refused_before_reading() {
         let mut opened = false;
@@ -610,6 +635,7 @@ mod tests {
         assert!(!opened);
     }
 
+    /// Covers the case: seven z archive outgrowing the buffer fails with limit.
     #[test]
     fn seven_z_archive_outgrowing_the_buffer_fails_with_limit() {
         let error = write_seven_z(
@@ -633,6 +659,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: seven z reports files that changed size.
     #[test]
     fn seven_z_reports_files_that_changed_size() {
         for (size, text) in [(5, "abc"), (2, "abc")] {
@@ -650,6 +677,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: seven z output is reproducible.
     #[test]
     fn seven_z_output_is_reproducible() {
         let inputs = vec![
@@ -666,6 +694,7 @@ mod tests {
         assert_eq!(first, second);
     }
 
+    /// Covers the case: output does not depend on input order.
     #[test]
     fn output_does_not_depend_on_input_order() {
         let inputs = vec![

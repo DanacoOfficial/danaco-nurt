@@ -6,7 +6,7 @@
 // Responsibility:   Durations of earlier passed runs, kept in the state directory, and the estimate taken from them.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Durations of earlier passed runs, kept in the state directory, and the
@@ -85,6 +85,7 @@ struct History {
 }
 
 impl Default for History {
+    /// Creates the empty history.
     fn default() -> Self {
         Self {
             format: FORMAT,
@@ -102,10 +103,12 @@ pub(crate) struct Expectation {
     pub(crate) tests: Option<u64>,
 }
 
+/// Returns the path of the history file.
 fn path(ctx: &ExecCtx) -> Option<PathBuf> {
     Some(ctx.state_dir()?.join(DIRECTORY).join(FILE_NAME))
 }
 
+/// Loads the history from the path.
 fn load(path: &Path) -> History {
     let loaded = fs::read(path)
         .ok()
@@ -185,6 +188,7 @@ pub(crate) fn record(ctx: &ExecCtx, key: &Key, took: Duration, tests: Option<u64
     write(&path, &history);
 }
 
+/// Writes the history to the path.
 fn write(path: &Path, history: &History) {
     let Some(directory) = path.parent() else {
         return;
@@ -206,10 +210,12 @@ mod tests {
     use super::*;
     use crate::stage::test::support::ctx;
 
+    /// Creates the key of the tool for the tests.
     fn key(tool: &str) -> Key {
         Key::new("test.run", tool, "/home/user/app")
     }
 
+    /// Covers the case: the median of an odd and an even number of runs.
     #[test]
     fn the_median_of_an_odd_and_an_even_number_of_runs() {
         assert_eq!(median(&[]), None);
@@ -220,6 +226,7 @@ mod tests {
         assert_eq!(median(&[u64::MAX, u64::MAX]), Some(u64::MAX));
     }
 
+    /// Covers the case: a key without passed runs has no estimate.
     #[test]
     fn a_key_without_passed_runs_has_no_estimate() {
         let dir = tempfile::tempdir().unwrap();
@@ -227,6 +234,7 @@ mod tests {
         assert_eq!(expect(&ctx, &key("cargo")), Expectation::default());
     }
 
+    /// Covers the case: the estimate is the median of the last runs only.
     #[test]
     fn the_estimate_is_the_median_of_the_last_runs_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -240,6 +248,7 @@ mod tests {
         assert_eq!(expected.tests, Some(50));
     }
 
+    /// Covers the case: keys are independent and the oldest key is dropped.
     #[test]
     fn keys_are_independent_and_the_oldest_key_is_dropped() {
         let dir = tempfile::tempdir().unwrap();
@@ -256,6 +265,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: the file holds numbers and names only.
     #[test]
     fn the_file_holds_numbers_and_names_only() {
         let dir = tempfile::tempdir().unwrap();
@@ -269,6 +279,7 @@ mod tests {
         assert_eq!(value["entries"][0].as_object().unwrap().len(), 5);
     }
 
+    /// Covers the case: an unreadable file is an empty history.
     #[test]
     fn an_unreadable_file_is_an_empty_history() {
         let dir = tempfile::tempdir().unwrap();

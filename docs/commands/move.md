@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Reference of the `move` command: move files and directories. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # move
@@ -51,9 +51,13 @@ itself.
 
 `on_conflict` decides what happens to an existing file or link at the
 destination: `overwrite` replaces it, `skip` keeps it and leaves the source
-in place, `error` fails before anything changes. An existing directory is
+in place, `error` (the default, as in `copy` and `rename`) fails before
+anything changes. An existing directory is
 never replaced. A directory cannot move into itself, and a source inside
 another source of the same call is rejected.
+
+The trash keeps the content that `overwrite` replaces for a limited time; the
+time is given by `help undo`.
 
 An entry record with `etag` must still have that entity tag; a changed entry
 fails with `E_STALE` before anything changes. Empty input moves nothing and
@@ -74,7 +78,7 @@ reports `nothing_matched`.
 | `from` | `list<path>` | required | Files and directories to move in the source form. |
 | `to` | `path` | one of `destination` | Target path; an existing directory receives the entry. |
 | `into` | `path` | one of `destination` | Target directory, created when missing. |
-| `on_conflict` | `enum(overwrite\|skip\|error)` | `overwrite` | Behaviour when the target file exists. |
+| `on_conflict` | `enum(overwrite\|skip\|error)` | `error` | Behaviour when the target file exists. |
 
 ## Input and output
 

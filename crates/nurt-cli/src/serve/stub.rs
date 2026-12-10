@@ -6,7 +6,7 @@
 // Responsibility:   Answers from the recorded cases of the library stub.
 // Dependencies:     nurt_contracts, nurt_ffi, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Answers from the recorded cases of the library stub.
@@ -66,6 +66,7 @@ impl StubBackend {
         Catalog::load(dir).map(|catalog| Self { catalog })
     }
 
+    /// Returns the case that answers the function for the input.
     fn answer(&self, function: Function, input: Value) -> Result<&Case, RpcError> {
         let input = normalize_input(function, input).map_err(RpcError::invalid_params)?;
         let case = self.catalog.lookup(function, &input).ok_or_else(|| {
@@ -95,10 +96,12 @@ impl StubBackend {
         Ok(case)
     }
 
+    /// Returns the first value of the answer.
     fn first(&self, function: Function, input: Value) -> Result<Value, RpcError> {
         self.answer(function, input).map(|case| output(case, 0))
     }
 
+    /// Runs the request of the stub.
     fn run(&self, request: &Request, context: &CallContext<'_>) -> Result<Value, RpcError> {
         let case = self.answer(Function::Run, call::to_json(request)?)?;
         let mut sequence = Sequence::new(context.events);
@@ -140,6 +143,7 @@ impl StubBackend {
 }
 
 impl Backend for StubBackend {
+    /// Returns the summary of the stub.
     fn summary(&self) -> Summary {
         Summary {
             version: env!("CARGO_PKG_VERSION").to_owned(),
@@ -149,6 +153,7 @@ impl Backend for StubBackend {
         }
     }
 
+    /// Handles the call of the stub.
     fn call(&self, call: Call, context: &CallContext<'_>) -> Result<Value, RpcError> {
         match call {
             Call::Run(request) => self.run(&request, context),
@@ -214,10 +219,12 @@ struct Sequence<'a> {
 }
 
 impl<'a> Sequence<'a> {
+    /// Creates the emitter of the events.
     fn new(events: &'a Events) -> Self {
         Self { events, seq: 0 }
     }
 
+    /// Emits the event with the next number.
     fn emit(&mut self, event: Event) {
         self.seq += 1;
         self.events.send(&DeliveredEvent {
@@ -229,6 +236,7 @@ impl<'a> Sequence<'a> {
     }
 }
 
+/// Returns the current time.
 fn now() -> Instant {
     let nanos = SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -251,6 +259,7 @@ fn optional(params: Value) -> Value {
     }
 }
 
+/// Returns the status of the report of the response.
 fn report_status(response: &Value) -> ReportStatus {
     response
         .pointer("/report/status")
@@ -259,6 +268,7 @@ fn report_status(response: &Value) -> ReportStatus {
         .unwrap_or(ReportStatus::Failed)
 }
 
+/// Builds the response of the cancelled case.
 fn cancelled_response(case: &Case) -> Result<Value, RpcError> {
     let kind = case
         .output
@@ -277,6 +287,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: optional parameters become null.
     #[test]
     fn optional_parameters_become_null() {
         assert_eq!(optional(json!({})), Value::Null);
@@ -286,6 +297,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: report status defaults to failed.
     #[test]
     fn report_status_defaults_to_failed() {
         assert_eq!(
@@ -295,11 +307,13 @@ mod tests {
         assert_eq!(report_status(&json!({})), ReportStatus::Failed);
     }
 
+    /// Covers the case: current time is after the epoch.
     #[test]
     fn current_time_is_after_the_epoch() {
         assert!(now() > Instant::UNIX_EPOCH);
     }
 
+    /// Covers the case: a missing case directory is reported.
     #[test]
     fn a_missing_case_directory_is_reported() {
         let error = StubBackend::load(Path::new("/nonexistent/stub/cases"))

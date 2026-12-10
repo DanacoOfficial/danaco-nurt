@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('trace_events') binding: tracing with every category disabled.
 // Dependencies:     nurt_js, crate::environment
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `trace_events` binding.
@@ -47,18 +47,22 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Accepts the call and returns undefined without any effect.
 fn ignore(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Accepts the call on a member and returns undefined without any effect.
 fn ignore_member(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.undefined())
 }
 
+/// Returns false.
 fn answer_false(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Ok(scope.boolean(false))
 }
 
+/// Returns the buffer that holds the state of the trace categories.
 fn category_buffer(scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     let buffer = scope.new_array_buffer(1)?;
     scope.new_typed_array(TypedArrayKind::Uint8, buffer, 0, 1)

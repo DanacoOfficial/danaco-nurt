@@ -6,7 +6,7 @@
 // Responsibility:   Standard handles 0 to 9 of the interpreter as shared readers and writers.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Standard handles 0 to 9 of the interpreter.
@@ -46,6 +46,7 @@ enum Slot {
 }
 
 impl Slot {
+    /// Returns the name of the kind of the handle.
     fn describe(&self) -> &'static str {
         match self {
             Self::Closed => "closed",
@@ -76,6 +77,7 @@ pub struct Io {
 }
 
 impl fmt::Debug for Io {
+    /// Writes the debug description of the handles.
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let kinds: Vec<&str> = self.slots.iter().map(Slot::describe).collect();
         formatter
@@ -382,11 +384,13 @@ impl SharedBuffer {
 }
 
 impl Write for SharedBuffer {
+    /// Appends the buffer to the shared bytes.
     fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
         lock(&self.bytes).extend_from_slice(buffer);
         Ok(buffer.len())
     }
 
+    /// Does nothing, because the bytes are kept in memory.
     fn flush(&mut self) -> io::Result<()> {
         Ok(())
     }

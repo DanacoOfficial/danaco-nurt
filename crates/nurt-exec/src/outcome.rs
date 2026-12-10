@@ -6,7 +6,7 @@
 // Responsibility:   Result of an execution, in contract types.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Result of an execution, in contract types.
@@ -15,9 +15,9 @@ use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::FileKind;
-use nurt_contracts::journal::{OpHandle, UndoOutcome};
+use nurt_contracts::log::{OpHandle, UndoOutcome};
 use nurt_contracts::record::Change;
-use nurt_contracts::report::{IrreversibleEntry, NotableEntry, ReportStatus};
+use nurt_contracts::report::{IrreversibleEntry, Notable, NotableEntry, ReportStatus};
 use nurt_contracts::stage::{
     EffectPlan, ExecStep, RecordStream, RenderHint, StageData, StageInput, StageOutput, StreamOrder,
 };
@@ -68,6 +68,7 @@ pub struct Outcome {
 }
 
 impl Outcome {
+    /// Creates the report of a run that started at the moment.
     pub(crate) fn new(started: Instant) -> Self {
         Self {
             status: ReportStatus::Ok,
@@ -82,11 +83,13 @@ impl Outcome {
         }
     }
 
+    /// Marks the report as failed with the error.
     pub(crate) fn fail(&mut self, error: Error) {
         self.status = ReportStatus::Failed;
         self.error = Some(error);
     }
 
+    /// Adds the outcome of an operation to the report.
     pub(crate) fn push(&mut self, operation: OperationOutcome) {
         self.status = operation.status;
         self.error.clone_from(&operation.error);
@@ -143,6 +146,7 @@ pub struct ConstructOutcome {
 }
 
 impl OperationOutcome {
+    /// Creates the outcome of the operation with the index.
     pub(crate) fn new(index: u32) -> Self {
         Self {
             index,
@@ -156,7 +160,12 @@ impl OperationOutcome {
         }
     }
 
+    /// Fails the operation. The effect that was not applied loses the notes of
+    /// the plan that state a finished effect.
     pub(crate) fn fail(&mut self, error: Error) {
+        if let Some(effect) = self.effect.as_mut().filter(|effect| !effect.applied) {
+            effect.drop_finished_effect_notes();
+        }
         self.status = ReportStatus::Failed;
         self.error = Some(error);
     }
@@ -212,6 +221,7 @@ fn collect_records(stream: RecordStream<'_>, max: u64) -> Result<Vec<Record>> {
     Ok(records)
 }
 
+/// Adds the records read so far to the error.
 fn with_partial_read(error: Error, records: &[Record]) -> Error {
     if error.code() != ErrorCode::StageFailed || error.details.contains_key(PARTIAL_READ) {
         return error;
@@ -325,8 +335,8 @@ impl ResultData {
 pub struct ChangeFacts {
     /// The change as listed in the report.
     pub change: Change,
-    /// Kind of the entry concerned, from the journal; `None` when the
-    /// journal did not report the target (preview, targets outside the file
+    /// Kind of the entry concerned, from the log; `None` when the
+    /// log did not report the target (preview, targets outside the file
     /// system).
     pub entry: Option<FileKind>,
     /// The change replaced an existing entry: a target declared as a
@@ -352,7 +362,7 @@ pub struct EffectReport {
     pub changes: Vec<ChangeFacts>,
     /// Unusual effects reported by the effect stage.
     pub notable: Vec<NotableEntry>,
-    /// Irreversible effects reported by the effect stage, the journal and
+    /// Irreversible effects reported by the effect stage, the log and
     /// the rollback.
     pub irreversible: Vec<IrreversibleEntry>,
     /// Records shown by a preview for effects without file targets.
@@ -361,13 +371,14 @@ pub struct EffectReport {
     pub bulk: bool,
     /// The effect continues in the background.
     pub detached: bool,
-    /// Handle of the committed journal operation.
+    /// Handle of the committed log operation.
     pub handle: Option<OpHandle>,
     /// Result of the rollback after a failed verification.
     pub rollback: Option<UndoOutcome>,
 }
 
 impl EffectReport {
+    /// Creates the outcome of the command from the plan of its effect.
     pub(crate) fn planned(command: &str, plan: &EffectPlan) -> Self {
         Self {
             command: command.to_owned(),
@@ -383,6 +394,19 @@ impl EffectReport {
         }
     }
 
+    /// Leaves out the notes of the plan that state a finished effect
+    /// (`overwrote_existing`, `file_emptied`, `size_shrunk`) from the report of
+    /// an effect that was not applied: nothing was replaced, emptied or shrunk.
+    pub(crate) fn drop_finished_effect_notes(&mut self) {
+        self.notable.retain(|entry| {
+            !matches!(
+                entry.code,
+                Notable::OverwroteExisting | Notable::FileEmptied | Notable::SizeShrunk
+            )
+        });
+    }
+
+    /// Adds the irreversible entries to the outcome.
     pub(crate) fn add_irreversible(&mut self, entries: &[IrreversibleEntry]) {
         for entry in entries {
             if !self.irreversible.contains(entry) {

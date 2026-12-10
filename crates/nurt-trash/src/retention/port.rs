@@ -3,13 +3,13 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::retention::port
-// Responsibility:   Access of retention to the journal store.
+// Responsibility:   Access of retention to the log store.
 // Dependencies:     nurt_contracts, nurt_fs
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
-//! Access of retention to the journal store.
+//! Access of retention to the log store.
 //!
 //! Retention decides which entries expire and records tombstones; the store
 //! owns the directory layout, the entry state files and the operation index.
@@ -19,13 +19,13 @@ use nurt_contracts::config::ConfigLayer;
 use nurt_contracts::env::{ClockStamp, WallTime};
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::{AbsPath, FileLock};
-use nurt_contracts::journal::{EntryState, ExpiryReason, InactiveReason, OpId, OpKind};
+use nurt_contracts::log::{EntryState, ExpiryReason, InactiveReason, OpId, OpKind};
 use nurt_contracts::report::Irreversible;
 use nurt_fs::failpoint::FailPoint;
 
 use super::age::EntryTimeBasis;
 
-/// A volume that has, or could have, a journal.
+/// A volume that has, or could have, a log.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct VolumeFacts {
     /// Mount point.
@@ -33,9 +33,9 @@ pub(crate) struct VolumeFacts {
     /// Capacity in bytes (the account quota when smaller).
     pub(crate) capacity: u64,
     /// Free bytes available to the account (`F`), without the bytes held by
-    /// the journal.
+    /// the log.
     pub(crate) free: u64,
-    /// Why the journal is off on the volume; `None` when it is on.
+    /// Why the log is off on the volume; `None` when it is on.
     pub(crate) inactive: Option<InactiveReason>,
 }
 
@@ -85,9 +85,9 @@ pub(crate) enum StepKind {
     /// and the undo entry created after a failed verification; one step.
     Operation,
     /// An undo or redo requested by the user; one step unless
-    /// `journal.count_undo_as_op` is false.
+    /// `nurt-log.count_undo_as_op` is false.
     Undo,
-    /// Journal maintenance that does not count (`trash.limits` with user
+    /// Log maintenance that does not count (`trash.limits` with user
     /// scope).
     NotCounted,
 }
@@ -104,13 +104,13 @@ pub(crate) struct StepMark {
 /// Directory a retention file belongs to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Area<'a> {
-    /// Journal directory of the volume with this mount point.
-    Journal(&'a AbsPath),
+    /// Trash directory of the volume with this mount point.
+    Log(&'a AbsPath),
     /// State directory of the account.
     State,
 }
 
-/// Journal store as seen by retention.
+/// Log store as seen by retention.
 ///
 /// File names are relative to the area and use `/` as the separator.
 pub(crate) trait RetentionStore {
@@ -123,14 +123,14 @@ pub(crate) trait RetentionStore {
     /// Current clock readings.
     fn clock(&self) -> ClockStamp;
 
-    /// Volumes known to the journal, ordered by mount point.
+    /// Volumes known to the log, ordered by mount point.
     ///
     /// # Errors
     ///
     /// Returns `E_IO` when the volume registry cannot be read.
     fn volumes(&self) -> Result<Vec<VolumeFacts>>;
 
-    /// Volume containing `path`, including a volume whose journal does not
+    /// Volume containing `path`, including a volume whose log does not
     /// exist yet; `None` when the path is on no known volume. The default
     /// implementation knows no such volume.
     ///
@@ -145,7 +145,7 @@ pub(crate) trait RetentionStore {
     ///
     /// # Errors
     ///
-    /// Returns `E_IO` when the journal directory cannot be read.
+    /// Returns `E_IO` when the trash directory cannot be read.
     fn entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>>;
 
     /// Entry parts of a volume as an expiry review needs them. A review
@@ -156,7 +156,7 @@ pub(crate) trait RetentionStore {
     ///
     /// # Errors
     ///
-    /// Returns `E_IO` when the journal directory cannot be read.
+    /// Returns `E_IO` when the trash directory cannot be read.
     fn review_entries(&self, volume: &AbsPath) -> Result<Vec<EntryFacts>> {
         self.entries(volume)
     }
@@ -176,7 +176,7 @@ pub(crate) trait RetentionStore {
     /// Returns `E_IO` when the operation index cannot be read.
     fn steps(&self) -> Result<Vec<StepMark>>;
 
-    /// Takes the lock of entry `op` in the journal of `volume`
+    /// Takes the lock of entry `op` in the log of `volume`
     /// (`lock/<N>.lock`); released on drop.
     ///
     /// # Errors
@@ -184,15 +184,15 @@ pub(crate) trait RetentionStore {
     /// Returns `E_IO` when the lock cannot be taken in time.
     fn lock_entry(&self, volume: &AbsPath, op: OpId) -> Result<Box<dyn FileLock>>;
 
-    /// Removes the lock files of the journal of `volume` that belong to no
+    /// Removes the lock files of the log of `volume` that belong to no
     /// entry and that no process holds, examining at most `limit` of them.
     /// Returns the number of files removed. The default implementation keeps
     /// no lock files and removes none.
     ///
     /// # Errors
     ///
-    /// Returns `E_NOT_FOUND` for a volume without an active journal and
-    /// `E_IO` when a journal directory cannot be listed.
+    /// Returns `E_NOT_FOUND` for a volume without an active log and
+    /// `E_IO` when a trash directory cannot be listed.
     fn discard_orphan_locks(&self, _volume: &AbsPath, _limit: usize) -> Result<usize> {
         Ok(0)
     }

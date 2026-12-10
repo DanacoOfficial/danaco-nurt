@@ -945,6 +945,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
 
 [[package]]
+name = "cms"
+version = "0.3.0-rc.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d089eddc8a5c984d82fcf1427367a6fa0d019d5af04b6e3197e86c8989533b8d"
+dependencies = [
+ "const-oid",
+ "der",
+ "spki",
+ "x509-cert",
+]
+
+[[package]]
 name = "cobs"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1016,20 +1028,20 @@ checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
 
 [[package]]
 name = "const-random"
-version = "0.1.18"
+version = "0.1.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87e00182fe74b066627d63b85fd550ac2998d4b0bd86bfed477a0ae4c7c71359"
+checksum = "283432edbea3d47caa78d988ca3a51fa4501329eb9f7fd5593cbbc48c0b5032c"
 dependencies = [
  "const-random-macro",
 ]
 
 [[package]]
 name = "const-random-macro"
-version = "0.1.16"
+version = "0.1.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f9d839f2a20b0aee515dc581a6172f2321f96cab76c1a38a4c584a194955390e"
+checksum = "eaa5f452d6b9de4b59cb50c098a4f1eac22ebc8a24d51fc858758f5620c3cf32"
 dependencies = [
- "getrandom 0.2.17",
+ "getrandom 0.4.3",
  "once_cell",
  "tiny-keccak",
 ]
@@ -1672,6 +1684,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6a996a108feb8b427a6e12fcf6af4aa83409b79d72c15337d7741368131ee004"
 dependencies = [
  "const-oid",
+ "der_derive",
+ "flagset",
  "pem-rfc7468",
  "zeroize",
 ]
@@ -1688,6 +1702,17 @@ dependencies = [
  "num-bigint 0.4.8",
  "num-traits",
  "rusticata-macros",
+]
+
+[[package]]
+name = "der_derive"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59600e2c2d636fde9b65e99cc6445ac770c63d3628195ff39932b8d6d7409903"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -2168,6 +2193,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0ce7134b9999ecaf8bcd65542e436736ef32ddca1b3e06094cb6ec5755203b80"
 
 [[package]]
+name = "flagset"
+version = "0.4.7"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b7ac824320a75a52197e8f2d787f6a38b6718bb6897a35142d749af3c0e8f4fe"
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2203,12 +2234,6 @@ name = "fnv"
 version = "1.0.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3f9eec918d3f24069decb9af1554cad7c880e2da24a9afd88aca000531ab82c1"
-
-[[package]]
-name = "foldhash"
-version = "0.1.5"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d9c4f5dac5e15c24eb999c26181a6ca40b39fe946cbe4c263c7209467bc83af2"
 
 [[package]]
 name = "foldhash"
@@ -3571,7 +3596,7 @@ checksum = "841d1cc9bed7f9236f321df977030373f4a4163ae1a7dbfe1a51a2c1a51d9100"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
 ]
 
 [[package]]
@@ -3582,7 +3607,7 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 dependencies = [
  "allocator-api2",
  "equivalent",
- "foldhash 0.2.0",
+ "foldhash",
  "serde",
  "serde_core",
 ]
@@ -4174,7 +4199,7 @@ version = "2.0.3"
 dependencies = [
  "bstr",
  "bytes",
- "foldhash 0.1.5",
+ "foldhash",
  "hifijson",
  "indexmap",
  "jaq-core",
@@ -5303,7 +5328,7 @@ dependencies = [
 
 [[package]]
 name = "nurt"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-cli",
  "nurt-contracts",
@@ -5315,7 +5340,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-archive"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bzip2",
  "flate2",
@@ -5332,7 +5357,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-bench"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "clap",
@@ -5354,7 +5379,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-bind"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "globset",
  "hex",
@@ -5373,7 +5398,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-catalog"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hex",
  "nurt-contracts",
@@ -5387,7 +5412,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-cli"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ciborium",
  "comfy-table",
@@ -5427,7 +5452,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-cmd"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "codepage",
  "encoding_rs",
@@ -5444,7 +5469,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-code"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ast-grep-core",
  "globset",
@@ -5486,7 +5511,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-conformance"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "axum",
  "base64 0.23.1",
@@ -5508,7 +5533,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-contracts"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ciborium",
  "hex",
@@ -5525,7 +5550,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-core"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "jsonschema",
  "nurt-bind",
@@ -5569,7 +5594,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-correct"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hex",
  "jiff 1.0.2",
@@ -5589,7 +5614,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-crashfs"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
  "nurt-contracts",
@@ -5606,7 +5631,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-directory"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "indexmap",
  "ldap3",
@@ -5618,7 +5643,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-doc"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "csv",
  "encoding_rs",
@@ -5630,6 +5655,7 @@ dependencies = [
  "num-traits",
  "nurt-contracts",
  "nurt-testkit",
+ "nurt-text",
  "plist",
  "proptest",
  "quick-xml",
@@ -5645,7 +5671,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-docgen"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "clap",
  "clap_complete",
@@ -5660,13 +5686,12 @@ dependencies = [
 
 [[package]]
 name = "nurt-exec"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
  "nurt-catalog",
  "nurt-contracts",
  "nurt-plan",
- "nurt-report",
  "nurt-testkit",
  "nurt-types",
  "rayon",
@@ -5676,7 +5701,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ext"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "flate2",
  "hex",
@@ -5697,7 +5722,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ffi"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "jsonschema",
  "nurt-catalog",
@@ -5713,7 +5738,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-files"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "encoding_rs",
  "fancy-regex",
@@ -5742,7 +5767,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-fs"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "core-foundation 0.10.1",
  "flate2",
@@ -5766,9 +5791,11 @@ dependencies = [
 
 [[package]]
 name = "nurt-git"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bstr",
+ "crc32fast",
+ "flate2",
  "gix",
  "gix-actor",
  "gix-attributes",
@@ -5804,7 +5831,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-difftest"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "gix",
  "hex",
@@ -5826,7 +5853,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-ops"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bstr",
  "gix",
@@ -5858,7 +5885,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-git-transport"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "bstr",
@@ -5897,7 +5924,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-help"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-catalog",
  "nurt-contracts",
@@ -5908,14 +5935,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-interp-host"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "windows-sys 0.61.2",
 ]
 
 [[package]]
 name = "nurt-js"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
  "rquickjs",
@@ -5924,7 +5951,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-js-test262"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-js",
  "serde",
@@ -5935,7 +5962,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-langserver"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "lsp-server",
  "lsp-types",
@@ -5951,7 +5978,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-log"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "crc32fast",
  "nurt-contracts",
@@ -5961,7 +5988,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-lspclient"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "crossbeam-channel",
  "lsp-types",
@@ -5979,7 +6006,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-mcp"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "axum",
  "nurt-contracts",
@@ -5996,9 +6023,10 @@ dependencies = [
 
 [[package]]
 name = "nurt-migrate"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-bind",
+ "nurt-cmd",
  "nurt-contracts",
  "nurt-correct",
  "nurt-syntax",
@@ -6010,7 +6038,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-napi"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libloading 0.9.1",
  "num-traits",
@@ -6020,7 +6048,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-net"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "blake3",
@@ -6055,7 +6083,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "napi",
  "napi-build",
@@ -6068,7 +6096,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-bindings"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "aes",
  "argon2",
@@ -6078,7 +6106,6 @@ dependencies = [
  "bytes",
  "chacha20",
  "crc32fast",
- "crypto-bigint",
  "ctrlc",
  "curve25519-dalek",
  "dsa",
@@ -6103,6 +6130,7 @@ dependencies = [
  "nurt-js",
  "nurt-node-lib",
  "nurt-testkit",
+ "p12-keystore",
  "p256",
  "p384",
  "p521",
@@ -6117,7 +6145,6 @@ dependencies = [
  "sha2 0.11.1",
  "signal-hook",
  "tempfile",
- "thiserror",
  "tokio",
  "url",
  "wasmtime",
@@ -6127,14 +6154,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-lib"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-js",
 ]
 
 [[package]]
 name = "nurt-node-resolve"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
  "percent-encoding",
@@ -6144,7 +6171,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-node-typescript"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "serde_json",
  "swc_common",
@@ -6153,7 +6180,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-nodehost"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libc",
  "num-traits",
@@ -6168,7 +6195,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-notebook"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
  "nurt-contracts",
@@ -6180,7 +6207,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-npm"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "flate2",
@@ -6206,14 +6233,13 @@ dependencies = [
  "euclid",
  "log",
  "lopdf",
- "postscript",
  "type1-encoding-parser",
  "unicode-normalization",
 ]
 
 [[package]]
 name = "nurt-plan"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -6226,7 +6252,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-proc"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "chardetng",
  "encoding_rs",
@@ -6252,7 +6278,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-programs"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bzip2",
  "chardetng",
@@ -6284,7 +6310,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "crossterm",
@@ -6299,7 +6325,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-bcl"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "aes",
  "base64 0.23.1",
@@ -6327,7 +6353,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-cmdlets"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "fancy-regex",
  "getrandom 0.4.3",
@@ -6338,6 +6364,7 @@ dependencies = [
  "nurt-core",
  "nurt-ps-cmdlets",
  "nurt-ps-runtime",
+ "nurt-remote",
  "parking_lot 0.12.5",
  "regex",
  "rust_decimal",
@@ -6347,7 +6374,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-modules"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-ps-runtime",
  "tempfile",
@@ -6355,7 +6382,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-pester"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "nurt-ps-runtime",
  "tempfile",
@@ -6364,7 +6391,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-runtime"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "fancy-regex",
  "indexmap",
@@ -6378,14 +6405,14 @@ dependencies = [
 
 [[package]]
 name = "nurt-ps-syntax"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "num-traits",
 ]
 
 [[package]]
 name = "nurt-remote"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "md-5",
@@ -6397,7 +6424,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-report"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ciborium",
  "jsonschema",
@@ -6412,7 +6439,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-sched"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "croner",
  "hex",
@@ -6428,7 +6455,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-service"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "fs4",
  "jiff 1.0.2",
@@ -6448,7 +6475,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-shcompat"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "libc",
  "nix 0.32.0",
@@ -6461,7 +6488,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-space"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "crc32fast",
  "nurt-contracts",
@@ -6476,7 +6503,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-syntax"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "ciborium",
  "hex",
@@ -6493,7 +6520,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-sys"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "bzip2",
  "core-foundation 0.10.1",
@@ -6531,7 +6558,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-syslog"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "globset",
  "indexmap",
@@ -6557,7 +6584,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-testkit"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "jiff 1.0.2",
@@ -6571,7 +6598,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-text"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "aho-corasick",
  "blake3",
@@ -6597,7 +6624,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-tooldef"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "jsonschema",
  "nurt-contracts",
@@ -6607,7 +6634,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-trash"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "base64 0.23.1",
  "crc32fast",
@@ -6632,7 +6659,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-types"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "fastrand",
  "jiff 1.0.2",
@@ -6647,7 +6674,7 @@ dependencies = [
 
 [[package]]
 name = "nurt-verify"
-version = "0.1.9"
+version = "0.1.10"
 dependencies = [
  "hex",
  "ignore",
@@ -6721,17 +6748,6 @@ checksum = "33fafba39597d6dc1fb709123dfa8289d39406734be322956a69f0931c73bb15"
 dependencies = [
  "libc",
  "objc2-core-foundation",
-]
-
-[[package]]
-name = "objc2-open-directory"
-version = "0.3.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bb82bed227edf5201dfedf072bba4015a33d3d4a98519837295a90f0a23f676d"
-dependencies = [
- "objc2",
- "objc2-core-foundation",
- "objc2-foundation",
 ]
 
 [[package]]
@@ -6838,6 +6854,29 @@ name = "outref"
 version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1a80800c0488c3a21695ea981a54918fbb37abf04f4d0720c453632255e2ff0e"
+
+[[package]]
+name = "p12-keystore"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eea566db3bb59e13f5476a86f540a1538b11311f644014e6a3d96307420c9bc4"
+dependencies = [
+ "cbc",
+ "cms",
+ "der",
+ "des",
+ "hex",
+ "hmac",
+ "pkcs12",
+ "pkcs5",
+ "pkcs8",
+ "rand 0.10.4",
+ "rc2",
+ "sha1 0.11.0",
+ "sha2 0.11.1",
+ "thiserror",
+ "x509-parser",
+]
 
 [[package]]
 name = "p256"
@@ -7083,6 +7122,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "pkcs12"
+version = "0.2.0-rc.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9fd993500a1de8a428a2e6cc9a2ec942c99a801a88d58a24fb986c5ad3b767ca"
+dependencies = [
+ "cms",
+ "const-oid",
+ "der",
+ "digest 0.11.3",
+ "spki",
+ "x509-cert",
+ "zeroize",
+]
+
+[[package]]
 name = "pkcs5"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7095,6 +7149,7 @@ dependencies = [
  "pbkdf2",
  "rand_core 0.10.1",
  "scrypt",
+ "sha1 0.11.0",
  "sha2 0.11.1",
  "spki",
 ]
@@ -7198,12 +7253,6 @@ dependencies = [
  "embedded-io 0.6.1",
  "serde",
 ]
-
-[[package]]
-name = "postscript"
-version = "0.14.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "78451badbdaebaf17f053fd9152b3ffb33b516104eacb45e7864aaa9c712f306"
 
 [[package]]
 name = "potential_utf"
@@ -7544,6 +7593,15 @@ checksum = "22e18b0f0062d30d4230b2e85ff77fdfe4326feb054b9783a3460d8435c8ab91"
 dependencies = [
  "crossbeam-deque",
  "crossbeam-utils",
+]
+
+[[package]]
+name = "rc2"
+version = "0.9.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ceda21af1ae61033b63175653a1af86cae399d79cd03ca80ba347eb3a6c4a7fe"
+dependencies = [
+ "cipher",
 ]
 
 [[package]]
@@ -8323,7 +8381,7 @@ version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
- "foldhash 0.2.0",
+ "foldhash",
  "indexmap",
  "itoa",
  "memchr",
@@ -9190,7 +9248,6 @@ dependencies = [
  "ntapi",
  "objc2-core-foundation",
  "objc2-io-kit",
- "objc2-open-directory",
  "windows 0.62.2",
 ]
 
@@ -11014,6 +11071,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "05f360fc0b24296329c78fda852a1e9ae82de9cf7b27dae4b7f62f118f77b9ed"
 dependencies = [
  "tap",
+]
+
+[[package]]
+name = "x509-cert"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e9f58ad685a2945c7c063f5d69b5c27105d75bb85c740380d8fc64e79a098417"
+dependencies = [
+ "const-oid",
+ "der",
+ "spki",
 ]
 
 [[package]]

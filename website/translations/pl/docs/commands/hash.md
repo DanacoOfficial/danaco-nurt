@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents hash.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # hash
@@ -32,9 +32,9 @@ rekordu `entry`, w postaci `<algorithm>:<hex>`, na przykład
 jako osiem cyfr szesnastkowych w kolejności bajtów big-endian, tak jak w
 `cksum -a crc32b` i `7z h`.
 
-W postaci źródłowej `hash` zwraca jeden rekord `entry` na ścieżkę, w kolejności
-ścieżek. Dowiązanie jest haszowane według zawartości swojego celu, a jego rekord
-opisuje samo dowiązanie. Katalog lub inny wpis, który nie jest zwykłym plikiem,
+W postaci źródłowej `hash` zwraca jeden rekord na ścieżkę, w kolejności ścieżek,
+wyłącznie z polami `path` i `hash`. Dowiązanie jest haszowane według zawartości
+swojego celu, a jego `path` wskazuje samo dowiązanie. Katalog lub inny wpis, który nie jest zwykłym plikiem,
 kończy się błędem `E_INVALID_VALUE`.
 
 W postaci etapu `hash` ustawia pole `hash` każdego wejściowego rekordu `entry`

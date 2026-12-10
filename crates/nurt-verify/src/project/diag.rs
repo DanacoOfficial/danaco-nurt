@@ -6,7 +6,7 @@
 // Responsibility:   Diagnostics of the steps of a project check: parsing of build output, text and comparison keys.
 // Dependencies:     regex, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Diagnostics of the steps of a project check.
@@ -125,6 +125,7 @@ impl Parser {
         found
     }
 
+    /// Parses the line of the output with the parser of the tool.
     fn parse_line(self, line: &str) -> Option<Diagnostic> {
         match self {
             Self::Rustc => rustc_line(line),
@@ -137,6 +138,7 @@ impl Parser {
     }
 }
 
+/// Compiles the pattern and fails the program when it is invalid.
 fn compile(pattern: &str) -> Regex {
     match Regex::new(pattern) {
         Ok(regex) => regex,
@@ -164,10 +166,12 @@ static TSC: LazyLock<Regex> = LazyLock::new(|| {
     )
 });
 
+/// Removes the colour codes and the trailing blanks of the line.
 fn strip_colors(line: &str) -> String {
     COLORS.replace_all(line, "").trim_end().to_owned()
 }
 
+/// Returns the number captured under the name or zero.
 fn number(captures: &regex::Captures<'_>, name: &str) -> u64 {
     captures
         .name(name)
@@ -175,6 +179,7 @@ fn number(captures: &regex::Captures<'_>, name: &str) -> u64 {
         .unwrap_or(0)
 }
 
+/// Returns the severity of the word.
 fn severity(word: &str) -> Severity {
     if word == "warning" {
         Severity::Warning
@@ -183,10 +188,12 @@ fn severity(word: &str) -> Severity {
     }
 }
 
+/// Returns the file name without the leading current directory.
 fn file_of(text: &str) -> String {
     text.strip_prefix("./").unwrap_or(text).to_owned()
 }
 
+/// Parses the line of the output of the Rust compiler.
 fn rustc_line(line: &str) -> Option<Diagnostic> {
     let captures = RUSTC.captures(line)?;
     Some(Diagnostic {
@@ -199,6 +206,7 @@ fn rustc_line(line: &str) -> Option<Diagnostic> {
     })
 }
 
+/// Parses the line of the output of the Go compiler.
 fn go_line(line: &str) -> Option<Diagnostic> {
     let captures = GO.captures(line)?;
     Some(Diagnostic {
@@ -211,6 +219,7 @@ fn go_line(line: &str) -> Option<Diagnostic> {
     })
 }
 
+/// Parses the line of the output of the TypeScript compiler.
 fn tsc_line(line: &str) -> Option<Diagnostic> {
     let captures = TSC.captures(line)?;
     Some(Diagnostic {
@@ -280,119 +289,7 @@ pub(crate) fn compare(earlier: &[String], now: &[String]) -> Difference {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn diagnostic(file: &str, line: u64, code: Option<&str>, message: &str) -> Diagnostic {
-        Diagnostic {
-            file: file.to_owned(),
-            line,
-            column: 5,
-            code: code.map(str::to_owned),
-            message: message.to_owned(),
-            severity: Severity::Error,
-        }
-    }
-
-    #[test]
-    fn rustc_short_lines_give_position_code_and_message() {
-        let output = "src/a.rs:12:5: error[E0308]: mismatched types\n\
-                      src/b.rs:40:9: warning: unused variable: `x`\n\
-                      error: could not compile `p` (lib) due to 1 previous error\n";
-        let found = Parser::Rustc.parse(output);
-        assert_eq!(found.len(), 2);
-        assert_eq!(found[0].text(), "src/a.rs:12:5  E0308  mismatched types");
-        assert_eq!(found[1].severity, Severity::Warning);
-        assert_eq!(found[1].code, None);
-        assert_eq!(counts(&found), (1, 1));
-    }
-
-    #[test]
-    fn go_lines_lose_the_leading_dot_and_may_lack_a_column() {
-        let output = "# example.com/p\n./main.go:7:2: undefined: x\nutil.go:3: missing return\n";
-        let found = Parser::Go.parse(output);
-        assert_eq!(found.len(), 2);
-        assert_eq!(found[0].file, "main.go");
-        assert_eq!(found[0].column, 2);
-        assert_eq!(found[1].line, 3);
-        assert_eq!(found[1].column, 0);
-    }
-
-    #[test]
-    fn tsc_lines_give_the_code() {
-        let output = "src/a.ts(12,5): error TS2322: Type 'string' is not assignable.\n";
-        let found = Parser::Tsc.parse(output);
-        assert_eq!(found.len(), 1);
-        assert_eq!(found[0].code.as_deref(), Some("TS2322"));
-        assert_eq!(found[0].line, 12);
-    }
-
-    #[test]
-    fn generic_reads_every_form_and_colors_are_ignored() {
-        let output = "\u{1b}[31msrc/a.rs:1:1: error: boom\u{1b}[0m\nmain.go:2:3: bad\n";
-        assert_eq!(Parser::Generic.parse(output).len(), 2);
-        assert_eq!(Parser::from_name("generic"), Some(Parser::Generic));
-        assert_eq!(Parser::from_name("unknown"), None);
-    }
-
-    #[test]
-    fn a_repeated_diagnostic_is_reported_once() {
-        let output = "src/a.rs:1:1: error: boom\nsrc/a.rs:1:1: error: boom\n";
-        assert_eq!(Parser::Rustc.parse(output).len(), 1);
-    }
-
-    #[test]
-    fn the_key_ignores_the_position() {
-        let before = diagnostic("src/a.rs", 12, Some("E0308"), "mismatched types");
-        let moved = diagnostic("src/a.rs", 30, Some("E0308"), "mismatched types");
-        assert_eq!(before.key(), moved.key());
-        assert_ne!(
-            before.key(),
-            diagnostic("src/b.rs", 12, Some("E0308"), "mismatched types").key()
-        );
-    }
-
-    #[test]
-    fn comparison_counts_new_and_fixed_diagnostics() {
-        let kept = diagnostic("src/a.rs", 12, Some("E0308"), "mismatched types");
-        let added = diagnostic("src/b.rs", 40, Some("E0425"), "cannot find value");
-        let gone = diagnostic("src/c.rs", 1, None, "old");
-        let earlier = vec![kept.key(), gone.key()];
-        let moved = Diagnostic {
-            line: 99,
-            ..kept.clone()
-        };
-        let difference = compare(&earlier, &[moved.key(), added.key()]);
-        assert_eq!(difference, Difference { new: 1, fixed: 1 });
-        assert_eq!(compare(&[], &[kept.key()]), Difference { new: 1, fixed: 0 });
-    }
-
-    #[test]
-    fn a_key_reported_twice_counts_twice() {
-        let one = diagnostic("src/a.rs", 1, None, "same");
-        let earlier = vec![one.key(), one.key()];
-        let difference = compare(&earlier, &[one.key()]);
-        assert_eq!(difference, Difference { new: 0, fixed: 1 });
-    }
-
-    #[test]
-    fn information_findings_are_not_diagnostics() {
-        let info = Finding {
-            severity: FindingSeverity::Info,
-            ..Finding::default()
-        };
-        assert!(from_finding(&info).is_none());
-        let warning = Finding {
-            severity: FindingSeverity::Warning,
-            message: "w".to_owned(),
-            ..Finding::default()
-        };
-        assert_eq!(
-            from_finding(&warning).map(|found| found.severity),
-            Some(Severity::Warning)
-        );
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

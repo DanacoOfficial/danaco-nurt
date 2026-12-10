@@ -6,7 +6,7 @@
 // Responsibility:   Pages of results and their cursors.
 // Dependencies:     nurt_contracts, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Pages of results and their cursors.
@@ -247,10 +247,12 @@ impl CursorStore {
         }
     }
 
+    /// Locks the results kept in memory.
     fn lock(&self) -> MutexGuard<'_, HashMap<String, Arc<StoredResult>>> {
         self.memory.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// Loads the stored result of the entry.
     fn load(&self, entry: &str) -> Option<Arc<StoredResult>> {
         if let Some(stored) = self.lock().get(entry) {
             return Some(Arc::clone(stored));
@@ -265,6 +267,7 @@ impl CursorStore {
         Some(stored)
     }
 
+    /// Builds the identifier of a new entry.
     fn entry_id(&self, program: &str, now: WallTime) -> String {
         let seed = format!(
             "{program}:{}:{}:{}",
@@ -275,6 +278,7 @@ impl CursorStore {
         sha256_hex(seed.as_bytes())[..ENTRY_DIGITS].to_owned()
     }
 
+    /// Builds the error of an unknown cursor.
     fn unknown(&self, cursor: &str, fix: Option<String>) -> Error {
         let ttl =
             DurationSetting::from_millis(u64::try_from(self.ttl.as_millis()).unwrap_or(u64::MAX));
@@ -292,16 +296,19 @@ impl CursorStore {
     }
 }
 
+/// Builds the error of a malformed cursor.
 fn malformed(cursor: &str) -> Error {
     Error::new(ErrorCode::Arg, format!("malformed cursor `{cursor}`"))
         .with_found(cursor)
         .with_problem("copy the cursor from `next_cursor` of an earlier response")
 }
 
+/// Converts the limit to the size of a page.
 fn page_size(limit: u32) -> usize {
     usize::try_from(limit).unwrap_or(usize::MAX).max(1)
 }
 
+/// Counts the items of the report.
 fn item_count(report: &Report) -> usize {
     let rows = report
         .records
@@ -310,11 +317,13 @@ fn item_count(report: &Report) -> usize {
     rows.max(report.changes.len())
 }
 
+/// Builds the text of the cursor.
 fn cursor_text(program: &str, entry: &str, offset: usize) -> String {
     let prefix = program.get(..PROGRAM_DIGITS).unwrap_or(program);
     format!("{CURSOR_PREFIX}{prefix}-{entry}-{offset}")
 }
 
+/// Parses the text of the cursor.
 fn parse_cursor(cursor: &str) -> Option<Cursor<'_>> {
     let mut parts = cursor.strip_prefix(CURSOR_PREFIX)?.split('-');
     let program = parts.next()?;
@@ -360,6 +369,7 @@ fn slice(full: &Report, offset: usize, limit: usize) -> (Report, Option<usize>) 
     (page, (end < total).then_some(end))
 }
 
+/// Returns the items between the start and the end.
 fn window<T: Clone>(items: &[T], start: usize, end: usize) -> Vec<T> {
     let end = end.min(items.len());
     items

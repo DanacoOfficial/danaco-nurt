@@ -6,7 +6,7 @@
 // Responsibility:   Planning of a commit: the content selected for the tree, the parents, the identities, the message settings and the checks that run before any change.
 // Dependencies:     bstr, gix, gix_ref, nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of a commit: the content selected for the tree, the parents, the
@@ -293,6 +293,7 @@ pub(crate) fn state_token(repo: &GitRepo) -> Result<String> {
     ))
 }
 
+/// Checks that the state of the repository equals the expected token.
 fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     let actual = state_token(repo)?;
     if actual == expected.trim() {
@@ -307,6 +308,7 @@ fn check_state(repo: &GitRepo, expected: &str) -> Result<()> {
     .with_next_step(format!("git.status {}", quote_path(repo.root()))))
 }
 
+/// Checks that the options of the request can be combined.
 fn check_combination(repo: &GitRepo, request: &CommitRequest, merging: bool) -> Result<()> {
     if matches!(request.selection, Selection::All | Selection::Paths(_)) {
         access::require_workdir(repo)?;
@@ -351,10 +353,12 @@ struct Amended {
     author: gix::actor::Signature,
 }
 
+/// Builds the error that reports a failure to read the given object.
 fn read_error(what: &str, error: impl std::fmt::Display) -> Error {
     access::lib_error(what, error)
 }
 
+/// Returns the identifier of the tree of the commit.
 fn commit_tree(repo: &GitRepo, id: ObjectId) -> Result<ObjectId> {
     repo.gix()
         .find_commit(id)
@@ -364,6 +368,7 @@ fn commit_tree(repo: &GitRepo, id: ObjectId) -> Result<ObjectId> {
         .map_err(|error| read_error(&format!("read the tree of commit {id}"), error))
 }
 
+/// Returns the commit that the amend replaces.
 fn amended_commit(repo: &GitRepo, head: Option<ObjectId>) -> Result<Amended> {
     let id = head.ok_or_else(|| {
         Error::new(
@@ -399,6 +404,7 @@ fn amended_commit(repo: &GitRepo, head: Option<ObjectId>) -> Result<Amended> {
     })
 }
 
+/// Returns the parents and the files of the merge in progress.
 fn merge_state(repo: &GitRepo) -> Result<(Vec<ObjectId>, Vec<MergeFile>)> {
     let head_file = repo.git_dir().join(MERGE_FILES[0]);
     let content = match std::fs::read(&head_file) {
@@ -446,6 +452,7 @@ struct Selected {
     excluded: u64,
 }
 
+/// Selects the paths that the request commits.
 fn select(
     repo: &GitRepo,
     request: &CommitRequest,
@@ -536,6 +543,7 @@ fn revert_excluded(
     Ok(excluded)
 }
 
+/// Returns whether the path has a conflict in the index.
 fn has_conflict(state: &gix::index::State, path: &BStr) -> bool {
     state.entry_range(path).is_some_and(|range| {
         state
@@ -558,6 +566,7 @@ struct Observed {
     gitlink: bool,
 }
 
+/// Observes the state of the working tree entries that the commit may include.
 fn observe(
     repo: &GitRepo,
     worktree: &mut Worktree<'_>,
@@ -588,6 +597,7 @@ fn observe(
     })
 }
 
+/// Writes the data as a blob and returns its identifier.
 fn write_blob(repo: &GitRepo, data: &[u8]) -> Result<ObjectId> {
     repo.gix()
         .write_blob(data)
@@ -692,6 +702,7 @@ fn is_below(path: &BStr, prefix: &BStr) -> bool {
         || (path.starts_with(prefix.as_bytes()) && path.get(prefix.len()) == Some(&b'/'))
 }
 
+/// Returns the hook directory and records notes about the hooks.
 fn hook_dir(
     repo: &GitRepo,
     request: &CommitRequest,
@@ -725,6 +736,7 @@ fn hook_dir(
     Some(dir)
 }
 
+/// Builds the notes that describe the state of the repository.
 fn state_notes(
     repo: &GitRepo,
     detached: bool,
@@ -761,12 +773,14 @@ fn state_notes(
     notes
 }
 
+/// Returns the message cleanup mode from the configuration.
 fn cleanup_mode(repo: &GitRepo) -> Result<Cleanup> {
     Cleanup::from_config(repo.config_string("commit.cleanup").as_deref()).map_err(|error| {
         Error::new(ErrorCode::Config, error.to_string()).with_problem("invalid_value")
     })
 }
 
+/// Returns the comment character from the configuration.
 fn comment_char(repo: &GitRepo) -> char {
     repo.config_string("core.commentChar")
         .or_else(|| repo.config_string("core.commentString"))
@@ -775,6 +789,7 @@ fn comment_char(repo: &GitRepo) -> char {
         .unwrap_or(DEFAULT_COMMENT)
 }
 
+/// Returns the commit message encoding from the configuration.
 fn commit_encoding(repo: &GitRepo) -> Option<BString> {
     repo.config_string("i18n.commitEncoding")
         .map(|value| value.trim().to_owned())
@@ -786,10 +801,12 @@ fn commit_encoding(repo: &GitRepo) -> Option<BString> {
         .map(BString::from)
 }
 
+/// Returns the path as text.
 fn display(path: &std::path::Path) -> String {
     path.display().to_string()
 }
 
+/// Returns the changes that the prepared commit contains.
 fn planned_changes(repo: &GitRepo, prepared: &Prepared) -> Vec<Change> {
     let mut changes = Vec::new();
     if prepared.index.is_some() {

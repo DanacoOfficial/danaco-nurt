@@ -6,7 +6,7 @@
 // Responsibility:   Planning extraction and streaming member content.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning extraction and streaming member content.
@@ -57,6 +57,7 @@ pub struct Limits {
 }
 
 impl Default for Limits {
+    /// Returns the default limits.
     fn default() -> Self {
         Self {
             max_size: DEFAULT_MAX_SIZE,
@@ -67,6 +68,7 @@ impl Default for Limits {
 }
 
 impl Limits {
+    /// Checks the total size and the ratio against the limits.
     fn check(&self, total: u64, archive_size: u64) -> Result<(), ArchiveError> {
         if total > self.max_size {
             return Err(ArchiveError::Limit {
@@ -144,8 +146,7 @@ pub struct ExtractPlan {
 ///
 /// # Errors
 ///
-/// * [`ArchiveError::Format`] or [`ArchiveError::Unsupported`] when the
-///   archive cannot be read;
+/// * [`ArchiveError::Format`] when the archive cannot be read;
 /// * [`ArchiveError::Encrypted`] when a selected regular file is
 ///   encrypted;
 /// * [`ArchiveError::Limit`] when the declared sizes exceed `limits`;
@@ -170,6 +171,7 @@ pub struct ExtractPlan {
 /// assert_eq!(plan.entries.len(), 1);
 /// assert_eq!(plan.rejected[0].violation, Violation::LinkOutside);
 /// ```
+/// The example shows the use of `plan`.
 pub fn plan<R: Read + Seek + Send>(
     mut reader: R,
     rules: Rules<'_>,
@@ -295,6 +297,7 @@ pub fn plan<R: Read + Seek + Send>(
 /// .unwrap();
 /// assert_eq!(text, "hello");
 /// ```
+/// The example shows the use of `stream`.
 pub fn stream<R, F>(reader: R, plan: &ExtractPlan, mut sink: F) -> Result<(), ArchiveError>
 where
     R: Read + Seek + Send,

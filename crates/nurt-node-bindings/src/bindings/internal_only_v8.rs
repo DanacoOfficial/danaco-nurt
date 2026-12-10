@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('internal_only_v8') binding: object queries, unavailable on this platform.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `internal_only_v8` binding.
@@ -27,6 +27,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Reports that the function is unavailable.
 fn unavailable(_scope: &mut dyn Scope, _call: &CallInfo<'_>) -> JsResult<Value> {
     Err(errors::feature_unavailable_on_platform("v8.queryObjects"))
 }

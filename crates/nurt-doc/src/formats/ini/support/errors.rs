@@ -6,7 +6,7 @@
 // Responsibility:   Errors raised by the document formats.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Errors raised by the document formats.
@@ -70,6 +70,7 @@ pub(crate) fn key_conflict(message: &str, found: &str, candidates: &[String]) ->
 mod tests {
     use super::*;
 
+    /// Covers the case: parse errors carry the position.
     #[test]
     fn parse_errors_carry_the_position() {
         let error = parse_error("ini", "expected `]`", "a=1\n[b\n", 4);
@@ -79,6 +80,7 @@ mod tests {
         assert!(error.message.contains("line 2"));
     }
 
+    /// Covers the case: key errors list at most eight candidates.
     #[test]
     fn key_errors_list_at_most_eight_candidates() {
         let candidates: Vec<String> = (0..10).map(|i| format!("k[{i}]")).collect();

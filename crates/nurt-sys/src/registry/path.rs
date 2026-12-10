@@ -6,7 +6,7 @@
 // Responsibility:   Syntax of `registry:` paths and their mapping to provider keys.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax of `registry:` paths and their mapping to provider keys.
@@ -106,6 +106,7 @@ impl Hive {
     /// assert_eq!(Hive::from_name("HKCU"), Some(Hive::CurrentUser));
     /// assert_eq!(Hive::from_name("HKEY_PERFORMANCE_DATA"), None);
     /// ```
+    /// The example shows the use of `from_name`.
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|hive| {
             name.eq_ignore_ascii_case(hive.short_name())
@@ -115,6 +116,7 @@ impl Hive {
 }
 
 impl fmt::Display for Hive {
+    /// Writes the short name of the hive.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.short_name())
     }
@@ -248,6 +250,7 @@ impl KeyPath {
         self.provider_key(Some(name.to_owned()))
     }
 
+    /// Builds the provider key of the path with the value.
     fn provider_key(&self, value: Option<String>) -> ProviderKey {
         let mut segments = Vec::with_capacity(self.keys.len() + 1);
         segments.push(self.hive.short_name().to_owned());
@@ -261,6 +264,7 @@ impl KeyPath {
 }
 
 impl fmt::Display for KeyPath {
+    /// Writes the text of the path.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.to_language_string())
     }
@@ -427,6 +431,7 @@ impl RegistryPath {
 }
 
 impl fmt::Display for RegistryPath {
+    /// Writes the text of the error.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let key = KeyPath::new(self.hive, self.segments.clone());
         if self.default_value {
@@ -468,6 +473,7 @@ pub enum PathError {
 /// assert_eq!(escape_segment("application/json"), "application%2Fjson");
 /// assert_eq!(escape_segment("100%"), "100%25");
 /// ```
+/// The example shows the use of `escape_segment`.
 pub fn escape_segment(name: &str) -> String {
     let mut escaped = String::with_capacity(name.len());
     for character in name.chars() {
@@ -480,6 +486,7 @@ pub fn escape_segment(name: &str) -> String {
     escaped
 }
 
+/// Removes the escapes of the segment.
 fn unescape_segment(segment: &str) -> Result<String, PathError> {
     if segment.is_empty() {
         return Err(PathError::EmptySegment);
@@ -503,6 +510,7 @@ fn unescape_segment(segment: &str) -> Result<String, PathError> {
     Ok(name)
 }
 
+/// Removes the prefix of the text, ignoring case.
 fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> {
     let head = text.get(..prefix.len())?;
     head.eq_ignore_ascii_case(prefix)
@@ -514,6 +522,7 @@ fn strip_prefix_ignore_case<'a>(text: &'a str, prefix: &str) -> Option<&'a str> 
 mod tests {
     use super::*;
 
+    /// Covers the case: registry path parse roots aliases case insensitive.
     #[test]
     fn registry_path_parse_roots_aliases_case_insensitive() {
         let cases = [
@@ -548,6 +557,7 @@ mod tests {
         assert_eq!(RegistryPath::parse("registry:/"), Err(PathError::Empty));
     }
 
+    /// Covers the case: registry path default value addressing.
     #[test]
     fn registry_path_default_value_addressing() {
         let path = RegistryPath::parse("registry:/HKCU/Software/Example/(Default)").unwrap();
@@ -570,6 +580,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: root path reads as key only.
     #[test]
     fn root_path_reads_as_key_only() {
         let path = RegistryPath::parse("registry:/HKLM/").unwrap();
@@ -579,6 +590,7 @@ mod tests {
         assert_eq!(path.as_key().unwrap().parent(), None);
     }
 
+    /// Covers the case: escaped separator round trips.
     #[test]
     fn escaped_separator_round_trips() {
         let path =
@@ -604,6 +616,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a backslash is accepted only in the name of a value.
     #[test]
     fn a_backslash_is_accepted_only_in_the_name_of_a_value() {
         assert_eq!(
@@ -631,6 +644,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: key path relations ignore case.
     #[test]
     fn key_path_relations_ignore_case() {
         let key = KeyPath::new(Hive::CurrentUser, vec!["Software".into(), "Ä".into()]);
@@ -646,6 +660,7 @@ mod tests {
         assert_eq!(key.to_string(), "registry:/HKCU/Software/Ä");
     }
 
+    /// Covers the case: provider key of another scheme is rejected.
     #[test]
     fn provider_key_of_another_scheme_is_rejected() {
         let mut key = KeyPath::root(Hive::Users).to_provider_key();

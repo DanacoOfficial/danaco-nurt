@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the `registry:` provider on the registry of a running Windows system.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the `registry:` provider on the registry of a running Windows
@@ -28,17 +28,17 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use nurt_contracts::fs::{
     Provider, ProviderKey, ProviderSnapshot, ProviderValue, ProviderWrite, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 use nurt_contracts::record::RegistryView;
 use nurt_sys::registry::RegistryProvider;
 use nurt_sys::registry::path::{KeyPath, RegistryPath};
 
 #[allow(
     clippy::disallowed_methods,
-    reason = "the tests act as the journal, which owns transaction scopes"
+    reason = "the tests act as the log, which owns transaction scopes"
 )]
 fn scope() -> TxScope {
-    TxScope::new_for_journal(OpId(1), ScopePurpose::Operation)
+    TxScope::new_for_log(OpId(1), ScopePurpose::Operation)
 }
 
 /// Unique test key below `HKCU\Software\NurtTest`, removed on drop.

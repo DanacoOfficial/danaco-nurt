@@ -6,7 +6,7 @@
 // Responsibility:   XML names and namespaces.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! XML names and namespaces.
@@ -70,6 +70,7 @@ pub(crate) fn is_name_char(c: char) -> bool {
 /// assert!(!is_valid_name("2nd"));
 /// assert!(!is_valid_name("a b"));
 /// ```
+/// The example shows the use of `is_valid_name`.
 pub fn is_valid_name(name: &str) -> bool {
     let mut chars = name.chars();
     chars.next().is_some_and(is_name_start_char) && chars.all(is_name_char)
@@ -85,6 +86,7 @@ pub fn is_valid_name(name: &str) -> bool {
 /// assert_eq!(split_qname("pom:project"), (Some("pom"), "project"));
 /// assert_eq!(split_qname("project"), (None, "project"));
 /// ```
+/// The example shows the use of `split_qname`.
 pub fn split_qname(name: &str) -> (Option<&str>, &str) {
     match name.split_once(':') {
         Some((prefix, local)) if !prefix.is_empty() && !local.is_empty() => (Some(prefix), local),
@@ -138,6 +140,7 @@ impl XmlTree {
     /// assert_eq!(tree.lookup_namespace(b, None), None);
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `lookup_namespace`.
     pub fn lookup_namespace(&self, element: NodeId, prefix: Option<&str>) -> Option<String> {
         match prefix {
             Some("xml") => return Some(XML_NAMESPACE.to_owned()),
@@ -179,6 +182,7 @@ impl XmlTree {
     /// assert_eq!(tree.namespace(tree.root()).as_deref(), Some("urn:pom"));
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `namespace`.
     pub fn namespace(&self, element: NodeId) -> Option<String> {
         let (prefix, _) = split_qname(self.name(element));
         self.lookup_namespace(element, prefix)
@@ -298,6 +302,7 @@ impl XmlTree {
 mod tests {
     use super::*;
 
+    /// Covers the case: clark notation splits namespace and local name.
     #[test]
     fn clark_notation_splits_namespace_and_local_name() {
         let name = parse_clark("{urn:x}item").unwrap();
@@ -307,6 +312,7 @@ mod tests {
         assert!(parse_clark("item").is_none());
     }
 
+    /// Covers the case: namespace declarations are recognized.
     #[test]
     fn namespace_declarations_are_recognized() {
         assert_eq!(declared_prefix("xmlns"), Some(None));
@@ -314,6 +320,7 @@ mod tests {
         assert_eq!(declared_prefix("xmlnsx"), None);
     }
 
+    /// Covers the case: qualified name without local part is unprefixed.
     #[test]
     fn qualified_name_without_local_part_is_unprefixed() {
         assert_eq!(split_qname(":a"), (None, ":a"));

@@ -1,0 +1,111 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "code.references",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "path",
+                "v": "/srv/app/src/a.go"
+              },
+              "span": [
+                1,
+                17,
+                1,
+                36
+              ]
+            },
+            {
+              "name": "line",
+              "value": {
+                "t": "int",
+                "v": 12
+              },
+              "span": [
+                1,
+                37,
+                1,
+                45
+              ]
+            },
+            {
+              "name": "column",
+              "value": {
+                "t": "int",
+                "v": 6
+              },
+              "span": [
+                1,
+                46,
+                1,
+                55
+              ]
+            },
+            {
+              "name": "symbol",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            },
+            {
+              "name": "include_definition",
+              "value": {
+                "t": "bool",
+                "v": true
+              },
+              "default": true
+            },
+            {
+              "name": "scope",
+              "value": {
+                "t": "enum",
+                "v": "project"
+              },
+              "default": true
+            },
+            {
+              "name": "language",
+              "value": {
+                "t": "text",
+                "v": "auto"
+              },
+              "default": true
+            },
+            {
+              "name": "root",
+              "value": {
+                "t": "null"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            55
+          ]
+        },
+        "stages": [],
+        "span": [
+          1,
+          1,
+          1,
+          55
+        ]
+      }
+    ]
+  }
+}

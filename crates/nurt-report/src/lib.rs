@@ -6,7 +6,7 @@
 // Responsibility:   Effect report of Danaco Nurt.
 // Dependencies:     options, render, shape
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect report of Danaco Nurt.
@@ -29,12 +29,14 @@ pub mod rules;
 mod check;
 mod columns;
 mod compact;
+mod conclusion;
 mod facts;
 mod fold;
 mod headline;
 mod lines;
 mod markdown;
 mod options;
+mod page_kinds;
 mod render;
 mod session;
 mod shape;

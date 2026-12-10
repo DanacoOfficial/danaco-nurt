@@ -6,7 +6,7 @@
 // Responsibility:   `registry:` paths in the file commands.
 // Dependencies:     globset, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `registry:` paths in the file commands.
@@ -17,7 +17,7 @@
 //! in the extensions of the execution context; where none is registered the
 //! registry does not exist and a `registry:` path is rejected with
 //! `E_OS_ONLY`. Reading returns the records of the provider. Every change is
-//! declared to the journal as a target of a provider key, so that it is
+//! declared to the log as a target of a provider key, so that it is
 //! preserved and undone like the change of a file: a removal is a `delete`
 //! target, a copy a `create` target that receives [`Mutation::ProviderCopy`],
 //! and a move a copy followed by the removal of the source in the same
@@ -35,7 +35,7 @@ use nurt_contracts::fs::{
     FsError, FsErrorKind, RegistryAccess, RegistryKind, RegistryNode, RegistryNodeKind,
     RegistryTarget,
 };
-use nurt_contracts::journal::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
+use nurt_contracts::log::{Expect, Mutation, TargetAction, TargetPath, TargetSpec};
 use nurt_contracts::record::Entry;
 use nurt_contracts::stage::{BoundArgs, ExecCtx, RecordStream, StageInput, StageOutput};
 use nurt_contracts::value::{Path, Record, RecordKind, Value};
@@ -107,6 +107,7 @@ pub(crate) fn path_texts(args: &BoundArgs, name: &str) -> Result<Option<Vec<Stri
     Err(mixed_error(args.command()))
 }
 
+/// Builds the error of mixed registry and file paths.
 fn mixed_error(command: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -114,6 +115,7 @@ fn mixed_error(command: &str) -> Error {
     )
 }
 
+/// Builds the error of a path that exists only on one system.
 fn os_only(text: &str) -> Error {
     Error::new(
         ErrorCode::OsOnly,
@@ -122,6 +124,7 @@ fn os_only(text: &str) -> Error {
     .with_found(text)
 }
 
+/// Builds the error of a registry that is not available.
 fn unavailable(ctx: &ExecCtx, text: &str) -> Error {
     if ctx.host().info().os == Os::Windows {
         Error::new(
@@ -256,6 +259,7 @@ pub(crate) fn listing<'a>(
     ))
 }
 
+/// Reports whether the node matches the kind filter.
 fn kind_matches(kind: KindFilter, node: &RegistryNode) -> bool {
     match kind {
         KindFilter::File => node.kind == RegistryNodeKind::Value,
@@ -265,6 +269,7 @@ fn kind_matches(kind: KindFilter, node: &RegistryNode) -> bool {
     }
 }
 
+/// Builds the matchers of the globs.
 fn matchers(globs: &[String]) -> Result<Vec<GlobMatcher>> {
     globs
         .iter()
@@ -284,6 +289,7 @@ fn matchers(globs: &[String]) -> Result<Vec<GlobMatcher>> {
         .collect()
 }
 
+/// Reports whether the name of the node matches any matcher.
 fn name_matches(matchers: &[GlobMatcher], node: &RegistryNode) -> bool {
     matchers.is_empty()
         || matchers
@@ -370,10 +376,12 @@ pub(crate) fn plan_removals(
     Ok(removals)
 }
 
+/// Reports whether the target is the root of the registry.
 fn is_root(target: &RegistryTarget) -> bool {
     target.kind == RegistryKind::Key && target.key.segments.len() == 1
 }
 
+/// Builds the error of an operation on the root.
 fn root_error(operation: &str, text: &str) -> Error {
     FsError::new(
         FsErrorKind::PermissionDenied,
@@ -438,6 +446,7 @@ fn registry_destination(args: &BoundArgs) -> Option<Destination> {
         })
 }
 
+/// Builds the pair of the sources and the destination.
 fn pair(
     args: &BoundArgs,
     sources: Option<Vec<String>>,
@@ -634,12 +643,14 @@ pub(crate) mod testing {
             extensions
         }
 
+        /// Returns the registry text of the path.
         fn text(path: &str) -> Result<String> {
             path.strip_prefix("registry:/")
                 .map(|rest| rest.trim_end_matches('/').to_owned())
                 .ok_or_else(|| Error::new(ErrorCode::InvalidValue, "not a registry path"))
         }
 
+        /// Builds the provider key of the registry text.
         fn key_key(text: &str) -> ProviderKey {
             ProviderKey {
                 scheme: ProviderScheme("registry".to_owned()),
@@ -650,6 +661,7 @@ pub(crate) mod testing {
     }
 
     impl RegistryAccess for MemRegistry {
+        /// Reads the value of the path.
         fn read_value(&self, path: &str) -> Result<Record> {
             let text = Self::text(path)?;
             if self.keys.lock().unwrap().contains_key(&text.to_lowercase()) {
@@ -671,6 +683,7 @@ pub(crate) mod testing {
             }))
         }
 
+        /// Describes the path as a record.
         fn describe(&self, path: &str) -> Result<Option<Record>> {
             let text = Self::text(path)?;
             if self.keys.lock().unwrap().contains_key(&text.to_lowercase()) {
@@ -689,6 +702,7 @@ pub(crate) mod testing {
             }
         }
 
+        /// Walks the registry below the path.
         fn walk(&self, path: &str, max_depth: Option<u32>) -> Result<Vec<RegistryNode>> {
             let text = Self::text(path)?.to_lowercase();
             if !self.keys.lock().unwrap().contains_key(&text) {
@@ -738,6 +752,7 @@ pub(crate) mod testing {
             Ok(nodes)
         }
 
+        /// Locates the target of the path.
         fn locate(&self, path: &str) -> Result<RegistryTarget> {
             let text = Self::text(path)?;
             if self.keys.lock().unwrap().contains_key(&text.to_lowercase()) {
@@ -760,6 +775,7 @@ pub(crate) mod testing {
             ))
         }
 
+        /// Returns the address of the path as a target of the kind.
         fn address(&self, path: &str, kind: RegistryKind) -> Result<RegistryTarget> {
             let text = Self::text(path)?;
             let mut key = Self::key_key(&text);

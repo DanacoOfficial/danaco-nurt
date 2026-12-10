@@ -6,7 +6,7 @@
 // Responsibility:   Conformance checks of the file system interface.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conformance checks of the file system interface.
@@ -47,7 +47,7 @@ use nurt_contracts::fs::{
     AbsPath, Durability, FileKind, Follow, FsErrorKind, FsResult, FsWrite, LinkKind, MetaChange,
     RenameMode, ScopePurpose, TxScope,
 };
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 use crate::hash::sha256;
 
@@ -130,6 +130,7 @@ impl ContractReport {
 }
 
 impl fmt::Display for ContractReport {
+    /// Writes the summary of the passed and failed checks.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
@@ -155,6 +156,7 @@ pub struct CheckArea<'a> {
 }
 
 impl fmt::Debug for CheckArea<'_> {
+    /// Writes the debug description of the check area.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CheckArea")
             .field("dir", &self.dir)
@@ -196,6 +198,7 @@ pub const CHECKS: &[(&str, CheckFn)] = &[
     ("exclusive_locks", |area| finish(exclusive_locks(area))),
 ];
 
+/// Converts the result of a check into its outcome.
 fn finish(result: Step<()>) -> CheckOutcome {
     match result {
         Ok(()) => CheckOutcome::Passed,
@@ -203,16 +206,19 @@ fn finish(result: Step<()>) -> CheckOutcome {
     }
 }
 
+/// Builds the stop of a check that failed with the message.
 fn failed(message: impl Into<String>) -> Stop {
     CheckOutcome::Failed {
         message: message.into(),
     }
 }
 
+/// Adds the description of the operation to the error of the result.
 fn op<T>(what: &str, result: FsResult<T>) -> Step<T> {
     result.map_err(|error| failed(format!("{what} failed: {error}")))
 }
 
+/// Stops the check with the message when the condition does not hold.
 fn ensure(condition: bool, message: impl FnOnce() -> String) -> Step<()> {
     if condition {
         Ok(())
@@ -221,6 +227,7 @@ fn ensure(condition: bool, message: impl FnOnce() -> String) -> Step<()> {
     }
 }
 
+/// Checks that the result failed with the expected kind of error.
 fn expect_kind<T>(what: &str, result: FsResult<T>, kind: FsErrorKind) -> Step<()> {
     match result {
         Ok(_) => Err(failed(format!(
@@ -237,14 +244,17 @@ fn expect_kind<T>(what: &str, result: FsResult<T>, kind: FsErrorKind) -> Step<()
 }
 
 impl CheckArea<'_> {
+    /// Returns the path of the name in the area.
     fn path(&self, name: &str) -> Step<AbsPath> {
         op(&format!("joining `{name}`"), self.dir.join_name(name))
     }
 
+    /// Returns the path of the child of the directory.
     fn child(&self, dir: &AbsPath, name: &str) -> Step<AbsPath> {
         op(&format!("joining `{name}`"), dir.join_name(name))
     }
 
+    /// Creates a new file with the content.
     fn write_new(&self, path: &AbsPath, content: &[u8]) -> Step<()> {
         let mut handle = op(
             &format!("create_new {path}"),
@@ -256,6 +266,7 @@ impl CheckArea<'_> {
         op(&format!("sync {path}"), handle.sync(Durability::Data))
     }
 
+    /// Reads the whole content of the file.
     fn read(&self, path: &AbsPath) -> Step<Vec<u8>> {
         let mut handle = op(&format!("open_read {path}"), self.fs.open_read(path))?;
         let mut content = Vec::new();
@@ -265,6 +276,7 @@ impl CheckArea<'_> {
         Ok(content)
     }
 
+    /// Creates the directory.
     fn mkdir(&self, path: &AbsPath) -> Step<()> {
         op(
             &format!("create_dir {path}"),
@@ -272,6 +284,7 @@ impl CheckArea<'_> {
         )
     }
 
+    /// Returns the kind of the file at the path.
     fn kind(&self, path: &AbsPath, follow: Follow) -> Step<FileKind> {
         op(
             &format!("metadata {path}"),
@@ -279,6 +292,7 @@ impl CheckArea<'_> {
         )
     }
 
+    /// Returns the sorted names of the entries of the directory.
     fn names(&self, dir: &AbsPath) -> Step<Vec<String>> {
         let entries = op(&format!("read_dir {dir}"), self.fs.read_dir(dir))?;
         let mut names = Vec::new();
@@ -290,6 +304,7 @@ impl CheckArea<'_> {
         Ok(names)
     }
 
+    /// Creates the link of the kind to the target.
     fn link(&self, target: &AbsPath, link: &AbsPath, kind: LinkKind) -> Step<()> {
         match self
             .fs
@@ -311,6 +326,7 @@ impl CheckArea<'_> {
     }
 }
 
+/// Checks that written files read back unchanged.
 fn files_round_trip(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("a.txt")?;
     area.write_new(&file, CONTENT)?;
@@ -343,6 +359,7 @@ fn files_round_trip(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks that creating a new file fails when the file exists.
 fn create_new_refuses_existing(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("lock")?;
     area.write_new(&file, CONTENT)?;
@@ -357,6 +374,7 @@ fn create_new_refuses_existing(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks that missing entries are reported correctly.
 fn missing_entries(area: &CheckArea<'_>) -> Step<()> {
     let missing = area.path("missing")?;
     let file = area.path("file")?;
@@ -400,6 +418,7 @@ fn missing_entries(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks the creation, listing and removal of directories.
 fn directories(area: &CheckArea<'_>) -> Step<()> {
     let sub = area.path("sub")?;
     area.mkdir(&sub)?;
@@ -449,6 +468,7 @@ fn directories(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks the removal of a file.
 fn remove_file(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("gone")?;
     area.write_new(&file, CONTENT)?;
@@ -472,6 +492,7 @@ fn remove_file(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks the renaming of files.
 fn rename(area: &CheckArea<'_>) -> Step<()> {
     let first = area.path("first")?;
     let second = area.path("second")?;
@@ -517,6 +538,7 @@ fn rename(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks the creation and the use of temporary files.
 fn temporary_files(area: &CheckArea<'_>) -> Step<()> {
     let mut first = op(
         "create_temp_in",
@@ -548,6 +570,7 @@ fn temporary_files(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks writing a file in place.
 fn in_place_writes(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("data")?;
     area.write_new(&file, CONTENT)?;
@@ -585,6 +608,7 @@ fn in_place_writes(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks copying a file.
 fn copy_file(area: &CheckArea<'_>) -> Step<()> {
     let source = area.path("source")?;
     let copy = area.path("copy")?;
@@ -608,6 +632,7 @@ fn copy_file(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks symbolic links.
 fn symbolic_links(area: &CheckArea<'_>) -> Step<()> {
     let target = area.path("target")?;
     let link = area.path("link")?;
@@ -656,6 +681,7 @@ fn symbolic_links(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks hard links.
 fn hard_links(area: &CheckArea<'_>) -> Step<()> {
     let first = area.path("first")?;
     let second = area.path("second")?;
@@ -701,6 +727,7 @@ fn hard_links(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks the setting of the modification time.
 fn modification_time(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("dated")?;
     area.write_new(&file, CONTENT)?;
@@ -753,6 +780,7 @@ fn content_changes_date_the_file(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks the information about the volume.
 fn volumes(area: &CheckArea<'_>) -> Step<()> {
     let file = area.path("file")?;
     let other = area.path("other")?;
@@ -798,6 +826,7 @@ fn volumes(area: &CheckArea<'_>) -> Step<()> {
     )
 }
 
+/// Checks the removal of a directory tree.
 fn remove_tree(area: &CheckArea<'_>) -> Step<()> {
     let keep = area.path("keep")?;
     let kept = area.child(&keep, "kept")?;
@@ -841,6 +870,7 @@ fn remove_tree(area: &CheckArea<'_>) -> Step<()> {
     })
 }
 
+/// Checks exclusive locks.
 fn exclusive_locks(area: &CheckArea<'_>) -> Step<()> {
     let path = area.path("lock")?;
     let held = op("lock_exclusive", area.fs.lock_exclusive(&path, LOCK_WAIT))?;
@@ -867,6 +897,7 @@ pub struct FsContract<'a> {
 }
 
 impl fmt::Debug for FsContract<'_> {
+    /// Writes the debug description of the contract.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FsContract")
             .field("root", &self.root)
@@ -883,13 +914,13 @@ impl<'a> FsContract<'a> {
         Self { fs, root, scope }
     }
 
-    /// Scope for a run outside a journal, belonging to the operation 0.
-    // The checks stand in for the journal, the only holder of scopes in
+    /// Scope for a run outside a log, belonging to the operation 0.
+    // The checks stand in for the log, the only holder of scopes in
     // production, so they create the scope with the reserved constructor.
     #[allow(clippy::disallowed_methods)]
     #[must_use]
     pub fn scope() -> TxScope {
-        TxScope::new_for_journal(OpId(0), ScopePurpose::Operation)
+        TxScope::new_for_log(OpId(0), ScopePurpose::Operation)
     }
 
     /// Runs every check of [`CHECKS`], each in a new subdirectory of the
@@ -917,6 +948,7 @@ impl<'a> FsContract<'a> {
             .map(|(name, check)| self.run_one(name, *check))
     }
 
+    /// Runs one check in a fresh directory and returns its outcome.
     fn run_one(&self, name: &str, check: CheckFn) -> CheckOutcome {
         let dir = match self.root.join_name(name) {
             Ok(dir) => dir,
@@ -961,6 +993,7 @@ mod tests {
     use crate::clock::VirtualClock;
     use crate::vfs::{VirtualFs, test_path};
 
+    /// Covers the case: check area exposes its directory file system and scope.
     #[test]
     fn check_area_exposes_its_directory_file_system_and_scope() {
         let fs = VirtualFs::new(Arc::new(VirtualClock::new()));

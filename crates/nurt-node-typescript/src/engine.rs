@@ -6,7 +6,7 @@
 // Responsibility:   Runs the SWC strip-only transform and collects its diagnostics.
 // Dependencies:     swc_common, swc_ts_fast_strip
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Glue between `swc_ts_fast_strip` and the error model of this crate.
@@ -65,6 +65,7 @@ struct Collector {
 }
 
 impl Emitter for Collector {
+    /// Records the diagnostic of the compiler in the shared list in order of emission.
     fn emit(&mut self, builder: &mut DiagnosticBuilder<'_>) {
         let diagnostic = &**builder;
         let code = match &diagnostic.code {
@@ -100,6 +101,7 @@ impl Emitter for Collector {
         }
     }
 
+    /// Returns no diagnostics, because the collected ones are read from the shared list.
     fn take_diagnostics(&mut self) -> Vec<String> {
         Vec::new()
     }

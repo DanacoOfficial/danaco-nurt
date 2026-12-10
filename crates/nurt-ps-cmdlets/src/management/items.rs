@@ -6,7 +6,7 @@
 // Responsibility:   Get-ChildItem, Get-Item, Test-Path, Copy-Item, Move-Item, Remove-Item, Rename-Item, New-Item, Clear-Item and Invoke-Item.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The item cmdlets of the providers. File system items go through the
@@ -334,10 +334,12 @@ pub(crate) fn registry_key_object(record: &serde_json::Value) -> Value {
     )
 }
 
+/// Returns whether the record describes a container.
 fn is_container(record: &serde_json::Value) -> bool {
     jstr(record, "type").as_deref() == Some("directory")
 }
 
+/// Returns whether the type of the record matches the arguments.
 fn type_matches(record: &serde_json::Value, args: &Args) -> bool {
     let directory = is_container(record);
     let want_dir = args.flag("Directory");
@@ -357,6 +359,7 @@ fn type_matches(record: &serde_json::Value, args: &Args) -> bool {
     true
 }
 
+/// Writes the entry of the record to the output.
 fn emit_entry(
     cx: &mut dyn CmdletContext,
     record: &serde_json::Value,
@@ -375,6 +378,7 @@ fn emit_entry(
     cx.write_object(entry_object(platform, record))
 }
 
+/// Implements the Get-ChildItem cmdlet.
 fn get_child_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let iis = iis_paths(cx, args);
     if !iis.is_empty() {
@@ -430,6 +434,7 @@ fn get_child_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args)
     clippy::too_many_arguments,
     reason = "the call passes every part of the request as its own argument"
 )]
+/// Writes the children of the directory to the output.
 fn children_of_directory(
     cx: &mut dyn CmdletContext,
     args: &Args,
@@ -489,6 +494,7 @@ fn children_of_directory(
     Ok(())
 }
 
+/// Returns the registry path of the target.
 fn registry_path_of(target: &Target) -> String {
     crate::providers::registry_nurt_path(&crate::providers::PsPath {
         provider: ProviderKind::Registry,
@@ -498,6 +504,7 @@ fn registry_path_of(target: &Target) -> String {
     })
 }
 
+/// Writes the child keys of the registry target to the output.
 fn registry_children(
     cx: &mut dyn CmdletContext,
     target: &Target,
@@ -534,6 +541,7 @@ fn registry_children(
     Ok(())
 }
 
+/// Implements the Get-Item cmdlet.
 fn get_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let iis = iis_paths(cx, args);
     if !iis.is_empty() {
@@ -596,10 +604,12 @@ fn get_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
     Ok(())
 }
 
+/// Returns whether the text is a valid path.
 fn valid_path(text: &str) -> bool {
     !text.trim().is_empty() && !text.contains('\0')
 }
 
+/// Implements the Test-Path cmdlet.
 fn test_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let (texts, literal) = crate::management::common::path_texts(cx, args);
     if args.flag("IsValid") {
@@ -701,6 +711,7 @@ fn test_path_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
 
 // ---------------------------------------------------------------- copy, move, remove, rename
 
+/// Returns the sources that match the filters.
 fn filtered_sources(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<Target>, RuntimeError> {
     let include = args.texts(cx, "Include");
     let exclude = args.texts(cx, "Exclude");
@@ -721,6 +732,7 @@ fn filtered_sources(cx: &mut dyn CmdletContext, args: &Args) -> Result<Vec<Targe
     Ok(kept)
 }
 
+/// Returns the destination of the transfer.
 fn destination_of(cx: &mut dyn CmdletContext, args: &Args) -> Result<Option<String>, RuntimeError> {
     let Some(text) = args.text(cx, "Destination") else {
         return Ok(None);
@@ -735,6 +747,7 @@ fn destination_of(cx: &mut dyn CmdletContext, args: &Args) -> Result<Option<Stri
     Ok(Some(parsed.path))
 }
 
+/// Transfers the items with the command.
 fn transfer(cx: &mut dyn CmdletContext, args: &Args, command: &str, action: &str) -> Run {
     let sources: Vec<Target> = filtered_sources(cx, args)?
         .into_iter()
@@ -782,6 +795,7 @@ fn transfer(cx: &mut dyn CmdletContext, args: &Args, command: &str, action: &str
     Ok(())
 }
 
+/// Implements the Copy-Item cmdlet.
 fn copy_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if crate::admin::remote::copy_item_session(cx)? {
         return Ok(());
@@ -789,10 +803,12 @@ fn copy_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
     transfer(cx, args, "copy", "Copy File")
 }
 
+/// Implements the Move-Item cmdlet.
 fn move_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     transfer(cx, args, "move", "Move File")
 }
 
+/// Implements the Remove-Item cmdlet.
 fn remove_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let sources = filtered_sources(cx, args)?;
     let recurse = args.flag("Recurse");
@@ -849,6 +865,7 @@ fn remove_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
     Ok(())
 }
 
+/// Implements the Rename-Item cmdlet.
 fn rename_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let Some(new_name) = args.text(cx, "NewName") else {
         return Ok(());
@@ -900,6 +917,7 @@ fn rename_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) ->
 
 // ---------------------------------------------------------------- New-Item
 
+/// Returns the text of the value joined with the separator.
 fn value_text(cx: &mut dyn CmdletContext, value: &Value) -> String {
     let separator = crate::support::newline(cx.platform());
     let mut parts: Vec<String> = Vec::new();
@@ -915,6 +933,7 @@ fn value_text(cx: &mut dyn CmdletContext, value: &Value) -> String {
     }
 }
 
+/// Implements the New-Item cmdlet.
 fn new_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let item_type = args
         .text(cx, "ItemType")
@@ -1031,6 +1050,7 @@ fn new_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Ru
     Ok(())
 }
 
+/// Implements the Clear-Item cmdlet.
 fn clear_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     for target in filtered_sources(cx, args)? {
         match target.provider {
@@ -1059,6 +1079,7 @@ fn clear_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     Ok(())
 }
 
+/// Implements the Invoke-Item cmdlet.
 fn invoke_item_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let platform = cx.platform();
     for target in filtered_sources(cx, args)? {

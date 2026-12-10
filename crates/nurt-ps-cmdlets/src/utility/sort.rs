@@ -6,7 +6,7 @@
 // Responsibility:   Implements the Sort-Object cmdlet: ordering of pipeline objects by properties, with the switches for direction, case and uniqueness.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Sort-Object`.
@@ -75,6 +75,7 @@ pub(crate) struct SortKey {
     pub(crate) descending: Option<bool>,
 }
 
+/// Returns the flag of the property definition.
 fn flag_of(table: &nurt_ps_runtime::PsHashtable, names: &[&str]) -> Option<bool> {
     for name in names {
         if let Some(value) = table.get_str(name) {
@@ -143,6 +144,7 @@ pub(crate) fn key_values(
     Ok(values)
 }
 
+/// Finishes the Sort-Object cmdlet.
 fn sort_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let case_sensitive = args.flag("CaseSensitive");
     let descending_all = args.flag("Descending");

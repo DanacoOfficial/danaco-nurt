@@ -6,7 +6,7 @@
 // Responsibility:   Desktop entries of Linux applications.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Desktop entries of Linux applications.
@@ -134,6 +134,7 @@ impl DesktopEntry {
     }
 }
 
+/// Removes the escapes of the value.
 fn unescape(value: &str) -> String {
     let mut out = String::with_capacity(value.len());
     let mut chars = value.chars();
@@ -184,6 +185,7 @@ pub fn exec_command(exec: &str) -> Option<String> {
         .cloned()
 }
 
+/// Splits the Exec line into arguments.
 fn split_exec(exec: &str) -> Vec<String> {
     let mut arguments = Vec::new();
     let mut current = String::new();
@@ -228,6 +230,7 @@ impl DesktopSource {
 }
 
 impl Default for DesktopSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
@@ -260,19 +263,23 @@ pub fn application_dirs(env: &HostEnv) -> Vec<PathBuf> {
 }
 
 impl ProgramSource for DesktopSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::App
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         env.os() == nurt_contracts::env::Os::Linux
             && application_dirs(env).iter().any(|dir| is_dir(env, dir))
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let mut builder =
             FingerprintBuilder::new(env).text("languages", &env.languages().join(","));
@@ -282,6 +289,7 @@ impl ProgramSource for DesktopSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         let mut data = SourceData::default();
         let mut seen: HashSet<String> = HashSet::new();

@@ -6,7 +6,7 @@
 // Responsibility:   The authorizer of every connection.
 // Dependencies:     rusqlite
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The authorizer of every connection.
@@ -17,7 +17,7 @@
 //! outside the database and the function `load_extension`; each refusal is
 //! recorded, so that the failure of the statement reports its reason instead
 //! of the generic `not authorized` of SQLite. A connection opened for
-//! writing allows all of them: the call changes files, and the journal
+//! writing allows all of them: the call changes files, and the log
 //! preserves them before the change.
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -52,7 +52,7 @@ pub(super) struct Policy {
 }
 
 /// Actions that a connection opened for writing performed and whose effect
-/// the journal cannot undo.
+/// the log cannot undo.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
 pub(super) struct Effects {
     /// A statement called `load_extension`.
@@ -79,6 +79,7 @@ impl Effects {
 }
 
 impl Policy {
+    /// Creates the guard of the statement.
     fn new(writing: bool) -> Self {
         Self {
             writing,
@@ -117,6 +118,7 @@ impl Policy {
             .clone()
     }
 
+    /// Records the action that the statement requests.
     fn record(&self, action: &AuthAction<'_>) {
         let mut effects = self.effects.lock().unwrap_or_else(PoisonError::into_inner);
         match action {
@@ -141,6 +143,7 @@ impl Policy {
         }
     }
 
+    /// Authorizes or denies the action of the statement.
     fn authorize(&self, action: &AuthAction<'_>) -> Authorization {
         match self.denial_of(action) {
             Some(denial) => {
@@ -151,6 +154,7 @@ impl Policy {
         }
     }
 
+    /// Returns the denial of the action, if the guard refuses it.
     fn denial_of(&self, action: &AuthAction<'_>) -> Option<Denial> {
         if self.writing {
             self.record(action);
@@ -177,10 +181,12 @@ impl Policy {
 mod tests {
     use super::*;
 
+    /// Decides the action under the policy and returns the denial, if any.
     fn decide(policy: &Policy, action: AuthAction<'_>) -> (Authorization, Option<Denial>) {
         (policy.authorize(&action), policy.take_denial())
     }
 
+    /// Covers the case: refuses attach and detach.
     #[test]
     fn refuses_attach_and_detach() {
         let policy = Policy::new(false);
@@ -204,6 +210,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: refuses directory pragmas in any case.
     #[test]
     fn refuses_directory_pragmas_in_any_case() {
         let policy = Policy::new(false);
@@ -225,6 +232,7 @@ mod tests {
         assert_eq!(decide(&policy, allowed), (Authorization::Allow, None));
     }
 
+    /// Covers the case: refuses extension loading only.
     #[test]
     fn refuses_extension_loading_only() {
         let policy = Policy::new(false);
@@ -241,6 +249,7 @@ mod tests {
         assert_eq!(decide(&policy, upper), (Authorization::Allow, None));
     }
 
+    /// Covers the case: records extension calls and process pragmas while writing.
     #[test]
     fn records_extension_calls_and_process_pragmas_while_writing() {
         let policy = Policy::new(true);
@@ -266,6 +275,7 @@ mod tests {
         assert_eq!(effects.process_pragmas, ["temp_store_directory"]);
     }
 
+    /// Covers the case: allows every action while writing.
     #[test]
     fn allows_every_action_while_writing() {
         let policy = Policy::new(true);

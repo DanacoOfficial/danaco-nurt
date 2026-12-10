@@ -5,7 +5,7 @@ section: product
 order: 8
 eyebrow: Product
 lead: "Editing many files, refactoring, Git, administration, documents, scheduled tasks and search: each scenario with a ready-made, verified program."
-updated: 2026-11-28
+updated: 2026-12-10
 related: [product/commands, product/trash-and-undo, product/effect-reports, product/migration]
 keywords: [cookbook, guides, refactoring, git, administration, schedules, search]
 ---
@@ -104,6 +104,65 @@ find "/srv/app" |> sort size order: desc |> first 10
 ```
 
 The programs above only read data. Reading a further page never re-executes a modifying program. Further programs are provided in the [cookbook: searching and reading](/docs/cookbook/search-and-read/).
+
+## Ready-made programs
+
+The directory [`examples/nurt`](https://github.com/DanacoOfficial/danaco-nurt/tree/main/examples/nurt) of the repository holds complete programs to copy and adapt. Each one starts with `params { … }`, so the values are given on the command line, for example `nurt run clean-old-logs.nurt dir: "/var/log/app" days: 30 dry`; every program is bound by the tests of each build.
+
+Remove the log files older than a number of days; with `dry` the result only lists them, and the removed files stay in the trash:
+
+```nurt
+params {
+    dir: path
+    days: int = 14
+    dry: bool = false
+}
+find @dir glob: "**/*.log" |> filter modified < ago(@days * 1d) |> remove preview: @dry
+```
+
+Compress the old log files of one directory:
+
+```nurt
+params {
+    dir: path
+    days: int = 7
+}
+find @dir glob: "*.log" depth: 1 |> filter modified < ago(@days * 1d) |> compress
+```
+
+Replace a text in every Go file of a project and keep the change only when the build succeeds:
+
+```nurt
+params {
+    project: path
+    old: text
+    new: text
+}
+search @old @project glob: "**/*.go" mode: literal
+|> replace @new
+|> verify (run ["go", "build", "./..."] cwd: @project |> assert exit_code: 0)
+```
+
+List the largest files of a directory tree; the program only reads:
+
+```nurt
+params {
+    dir: path
+    min: size = 100mb
+    count: int = 20
+}
+find @dir glob: "**" type: file |> filter size > @min |> sort size order: desc |> first @count |> select path size modified
+```
+
+Pack the `src` directory of a project into a Zstandard tar archive:
+
+```nurt
+params {
+    project: path
+    archive: path
+}
+find @project glob: "src/**" type: file |> archive.create @archive format: tar_zst base: @project
+```
 
 <CardGrid columns={2}>
   <Card title="Trash and rollback" icon="undo-2" href="/product/trash-and-undo/">

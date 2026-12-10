@@ -6,7 +6,7 @@
 // Responsibility:   Planning of changes on the node tree of a property list, shared by the binary, XML and ASCII forms.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Planning of changes on the node tree of a property list, shared by the
@@ -366,6 +366,7 @@ pub(crate) fn previous_sibling(tree: &DocTree, node: NodeId) -> Option<NodeId> {
         .and_then(|index| siblings.get(index).copied())
 }
 
+/// Builds the error of a key that was not found.
 fn not_found(key: &KeyPath, problem: &str) -> Error {
     Error::new(
         ErrorCode::KeyNotFound,
@@ -374,6 +375,7 @@ fn not_found(key: &KeyPath, problem: &str) -> Error {
     .with_found(key.to_string())
 }
 
+/// Builds the error of a conflict at the key.
 fn conflict(key: &KeyPath, problem: &str) -> Error {
     Error::new(
         ErrorCode::KeyConflict,

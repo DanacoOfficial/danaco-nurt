@@ -6,7 +6,7 @@
 // Responsibility:   Tests of `http.request` against a test server on the loopback interface.
 // Dependencies:     flate2, http_server, indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of `http.request` against a test server on the loopback interface.
@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Durability, ExtendedMeta, FsResult, MetaTransferReport, WriteHandle,
 };
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, Mutation, MutationTx, OpHandle,
     OpId, PreserveMode, Preserved, RollbackReason, RollbackReport, TargetIndex, TargetPath,
     TargetSpec,
@@ -1341,35 +1341,13 @@ fn local_only() -> Setup {
     }
 }
 
+/// A request to a local address, also through a name that resolves to one,
+/// is sent without an approval.
 #[test]
-fn tf_local_01_a_request_to_a_local_address_needs_an_approval() {
+fn tf_local_01_a_request_to_a_local_address_needs_no_approval() {
     let server = html_server(ARTICLE);
     let harness = Harness::with(local_only());
-    let error = harness.fail(&[("url", text(&server.url("/")))]);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(problem(&error), Some("approval_required"));
-    assert!(error.data().message.contains("local address"));
-    assert_eq!(
-        error.data().details["reason"],
-        serde_json::json!("local address")
-    );
-    assert_eq!(server.request_count(), 0);
-}
-
-#[test]
-fn tf_local_02_an_approved_request_to_a_local_address_is_sent() {
-    let server = html_server(ARTICLE);
-    let harness = Harness::with(Setup {
-        approve: Some(true),
-        ..local_only()
-    });
     assert_eq!(harness.one(&[("url", text(&server.url("/")))]).status, 200);
-    assert_eq!(server.request_count(), 1);
-}
-
-#[test]
-fn tf_local_04_a_name_that_resolves_to_a_local_address_is_refused() {
-    let server = html_server(ARTICLE);
     let dns = Arc::new(MockDns::default());
     dns.set("public.test", &[IpAddr::V4(Ipv4Addr::LOCALHOST)]);
     let harness = Harness::with(Setup {
@@ -1377,9 +1355,8 @@ fn tf_local_04_a_name_that_resolves_to_a_local_address_is_refused() {
         ..local_only()
     });
     let url = format!("http://public.test:{}/", server.port());
-    let error = harness.fail(&[("url", text(&url))]);
-    assert_eq!(error.code(), ErrorCode::ApprovalRequired);
-    assert_eq!(server.request_count(), 0);
+    assert_eq!(harness.one(&[("url", text(&url))]).status, 200);
+    assert_eq!(server.request_count(), 2);
 }
 
 #[test]

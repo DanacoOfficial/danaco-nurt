@@ -6,7 +6,7 @@
 // Responsibility:   Elevation backends: the programs that run `nurt elevated-exec` with the rights of the administrator.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Elevation backends: the programs that run `nurt elevated-exec` with the
@@ -101,6 +101,7 @@ impl Backend {
 }
 
 impl fmt::Display for Backend {
+    /// Writes the textual form of the value to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -451,10 +452,12 @@ pub fn run_backend(
 
 #[cfg(unix)]
 mod imp {
+    /// Returns whether the process runs as the administrator.
     pub(super) fn is_administrator() -> bool {
         rustix::process::geteuid().is_root()
     }
 
+    /// Returns the effective user and group identifiers.
     pub(super) fn effective_ids() -> Option<(u32, u32)> {
         Some((
             rustix::process::geteuid().as_raw(),
@@ -462,6 +465,7 @@ mod imp {
         ))
     }
 
+    /// Sets the account environment variables of the effective user.
     pub(super) fn set_account_variables() {
         let Ok(Some(user)) = nix::unistd::User::from_uid(nix::unistd::geteuid()) else {
             return;
@@ -489,10 +493,12 @@ mod imp {
 
     pub(super) fn set_account_variables() {}
 
+    /// Returns none because identifiers are not available on this platform.
     pub(super) fn effective_ids() -> Option<(u32, u32)> {
         None
     }
 
+    /// Returns whether the process token has administrator rights.
     pub(super) fn is_administrator() -> bool {
         let mut token: HANDLE = ptr::null_mut();
         // SAFETY: the pseudo handle of the current process needs no closing;
@@ -524,10 +530,12 @@ mod imp {
 mod tests {
     use super::*;
 
+    /// Joins the words of the command line into text.
     fn text(line: Option<Vec<String>>) -> String {
         line.expect("a command line").join(" ")
     }
 
+    /// Covers the case: names round trip.
     #[test]
     fn names_round_trip() {
         for backend in Backend::ALL {
@@ -536,6 +544,7 @@ mod tests {
         assert_eq!(Backend::from_name("su"), None);
     }
 
+    /// Covers the case: default order depends on the system.
     #[test]
     fn default_order_depends_on_the_system() {
         let names = |system| -> Vec<&'static str> {
@@ -552,6 +561,7 @@ mod tests {
         assert_eq!(names(System::Windows), ["self", "broker"]);
     }
 
+    /// Covers the case: configured names are parsed in order.
     #[test]
     fn configured_names_are_parsed_in_order() {
         let names = vec!["doas".to_owned(), "self".to_owned()];
@@ -565,6 +575,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sudo line has no shell and never asks.
     #[test]
     fn sudo_line_has_no_shell_and_never_asks() {
         let line = command_line(
@@ -586,6 +597,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: doas and run0 lines.
     #[test]
     fn doas_and_run0_lines() {
         let doas = command_line(
@@ -608,6 +620,7 @@ mod tests {
         assert!(command_line(Backend::Broker, Path::new("x"), Path::new("y"), None).is_none());
     }
 
+    /// Covers the case: failures are classified.
     #[test]
     fn failures_are_classified() {
         assert_eq!(
@@ -636,6 +649,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: backend environment keeps only the allowed variables.
     #[test]
     fn backend_environment_keeps_only_the_allowed_variables() {
         let vars = [
@@ -654,6 +668,7 @@ mod tests {
         assert_eq!(kept[0].1, FIXED_PATH);
     }
 
+    /// Covers the case: reasons have stable codes.
     #[test]
     fn reasons_have_stable_codes() {
         assert_eq!(Refusal::NotInstalled.code(), "not_installed");
@@ -661,6 +676,7 @@ mod tests {
         assert_eq!(Refusal::Denied.message(), "denied");
     }
 
+    /// Covers the case: broker is not installed in this release.
     #[test]
     fn broker_is_not_installed_in_this_release() {
         let result = run_backend(
@@ -674,6 +690,7 @@ mod tests {
         assert_eq!(result, Err(Refusal::NotInstalled));
     }
 
+    /// Covers the case: missing program is not installed.
     #[test]
     fn missing_program_is_not_installed() {
         let empty = std::ffi::OsString::new();
@@ -688,6 +705,7 @@ mod tests {
         assert_eq!(result, Err(Refusal::NotInstalled));
     }
 
+    /// Covers the case: administrator matches the effective user.
     #[test]
     fn administrator_matches_the_effective_user() {
         #[cfg(unix)]

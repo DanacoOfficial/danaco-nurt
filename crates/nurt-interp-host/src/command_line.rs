@@ -6,7 +6,7 @@
 // Responsibility:   Removal of argv[0] from a Windows command line by the rules of CommandLineToArgvW.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Removal of the program name from a Windows command line.
@@ -126,42 +126,50 @@ pub fn strip_first_word(rest: &std::ffi::OsStr) -> std::ffi::OsString {
 mod tests {
     use super::*;
 
+    /// Returns the command line without the program name, converting through UTF-16.
     fn strip(text: &str) -> String {
         let units: Vec<u16> = text.encode_utf16().collect();
         String::from_utf16_lossy(strip_program_name(&units))
     }
 
+    /// Covers the case: plain name ends at the first space.
     #[test]
     fn plain_name_ends_at_the_first_space() {
         assert_eq!(strip("cmd.exe /c echo hi"), "/c echo hi");
     }
 
+    /// Covers the case: plain name ends at the first tab.
     #[test]
     fn plain_name_ends_at_the_first_tab() {
         assert_eq!(strip("cmd.exe\t/c"), "/c");
     }
 
+    /// Covers the case: quoted name may hold spaces.
     #[test]
     fn quoted_name_may_hold_spaces() {
         assert_eq!(strip(r#""C:\Program Files\Nurt\cmd.exe" /c dir"#), "/c dir");
     }
 
+    /// Covers the case: backslashes in a quoted name are literal.
     #[test]
     fn backslashes_in_a_quoted_name_are_literal() {
         assert_eq!(strip(r#""C:\dir\" a b"#), "a b");
     }
 
+    /// Covers the case: name alone gives empty rest.
     #[test]
     fn name_alone_gives_empty_rest() {
         assert_eq!(strip("cmd.exe"), "");
         assert_eq!(strip(r#""C:\Program Files\cmd.exe""#), "");
     }
 
+    /// Covers the case: empty command line gives empty rest.
     #[test]
     fn empty_command_line_gives_empty_rest() {
         assert_eq!(strip(""), "");
     }
 
+    /// Covers the case: unterminated quote swallows the line.
     #[test]
     fn unterminated_quote_swallows_the_line() {
         assert_eq!(strip(r#""C:\Program Files\cmd.exe /c"#), "");
@@ -172,17 +180,20 @@ mod tests {
         assert_eq!(strip("nurt   \t  a  \"b c\"  "), "a  \"b c\"  ");
     }
 
+    /// Covers the case: quote directly followed by text keeps the text.
     #[test]
     fn quote_directly_followed_by_text_keeps_the_text() {
         assert_eq!(strip(r#""nurt"x y"#), "x y");
     }
 
+    /// Returns the command line without the program path, where `existing` is the only name that exists as a file.
     fn strip_path(text: &str, existing: &str) -> String {
         let units: Vec<u16> = text.encode_utf16().collect();
         let existing: Vec<u16> = existing.encode_utf16().collect();
         String::from_utf16_lossy(strip_program_path(&units, &|name| name == existing))
     }
 
+    /// Covers the case: unquoted path with spaces ends after the existing file.
     #[test]
     fn unquoted_path_with_spaces_ends_after_the_existing_file() {
         assert_eq!(
@@ -194,6 +205,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unquoted path without an existing file ends at the first space.
     #[test]
     fn unquoted_path_without_an_existing_file_ends_at_the_first_space() {
         assert_eq!(
@@ -202,6 +214,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quoted path is not probed.
     #[test]
     fn quoted_path_is_not_probed() {
         assert_eq!(
@@ -210,6 +223,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: non ascii text is preserved.
     #[test]
     fn non_ascii_text_is_preserved() {
         assert_eq!(

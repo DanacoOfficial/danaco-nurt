@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents network.ping.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # network.ping
@@ -27,7 +27,8 @@ network.ping <host> [name: value]...
 
 `network.ping` wysyła `count` żądań echo ICMP do `host`, w odstępach jednej
 sekundy, i zwraca jeden rekord `ping_result` z liczbą odpowiedzi oraz czasami
-odpowiedzi. Nazwa hosta jest rozwiązywana przez resolver systemu
+odpowiedzi. Pola `rtt_min`, `rtt_avg`, `rtt_max` i `rtt_stddev` są w milisekundach,
+zaokrąglone do 0,1 ms. Nazwa hosta jest rozwiązywana przez resolver systemu
 operacyjnego, który odczytuje także plik hosts; używany jest pierwszy adres.
 Adres jest używany tak, jak podano, IPv4 lub IPv6.
 

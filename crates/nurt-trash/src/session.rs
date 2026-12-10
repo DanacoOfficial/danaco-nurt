@@ -3,15 +3,15 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-trash::session
-// Responsibility:   Marks of a session and the net changes of its files, computed from the journal entries.
+// Responsibility:   Marks of a session and the net changes of its files, computed from the log entries.
 // Dependencies:     nurt_contracts, serde, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Marks of a session and the net changes of its files.
 //!
-//! A mark names a point of the journal of a session: the newest operation
+//! A mark names a point of the log of a session: the newest operation
 //! number at the time the mark was set. The operations with a greater number
 //! form the task that the mark opens. Marks are kept in one small file per
 //! session in the state directory (`session-marks/<hash>.json`); they take no
@@ -24,14 +24,14 @@
 //! what happened in between does not matter, so a file that was changed and
 //! changed back is not listed. A file that was moved is listed once, with its
 //! source. A file whose current state differs from the one the last entry of
-//! the session left was changed outside the journal and is marked `external`.
+//! the session left was changed outside the log and is marked `external`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use nurt_contracts::env::WallTime;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ContentHash, FileKind, FsErrorKind};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     AfterState, BeforeState, EntryState, MarkOutcome, MarkRequest, OpId, OpState, PreserveMode,
     SessionChange, SessionChangeKind, SessionChanges, SessionChangesQuery, SessionId, SessionMark,
     SessionReason, SessionReasonKind, TargetAction, TargetIndex, TargetPath,
@@ -40,12 +40,12 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::conflict::{Observed, observe_fs};
-use crate::history::{EntrySource, JournalEntry, record_index, stored_parts};
+use crate::history::{EntrySource, LogEntry, record_index, stored_parts};
 use crate::manifest::{self, TargetRole};
 use crate::retention::ctx::CtxStore;
 use crate::retention::expiry::resolve_config;
 use crate::retention::port::{Area, RetentionStore};
-use crate::store::JournalCtx;
+use crate::store::LogCtx;
 
 /// Directory of the mark files in the state directory.
 const MARKS_DIR: &str = "session-marks";
@@ -82,6 +82,7 @@ fn marks_file(session: &SessionId) -> String {
     format!("{MARKS_DIR}/{}{MARKS_SUFFIX}", hex::encode(digest))
 }
 
+/// Reads the marks file of the session when it exists.
 fn read_marks(store: &dyn RetentionStore, session: &SessionId) -> Result<Option<MarksFile>> {
     let Some(content) = store.read_file(Area::State, &marks_file(session))? else {
         return Ok(None);
@@ -91,6 +92,7 @@ fn read_marks(store: &dyn RetentionStore, session: &SessionId) -> Result<Option<
         .filter(|file| file.v == MARKS_VERSION && &file.session == session))
 }
 
+/// Writes the marks file, removing it when it holds no marks.
 fn write_marks(store: &dyn RetentionStore, file: &MarksFile) -> Result<()> {
     if file.marks.is_empty() {
         return store.remove_file(Area::State, &marks_file(&file.session));
@@ -110,7 +112,7 @@ fn write_marks(store: &dyn RetentionStore, file: &MarksFile) -> Result<()> {
 /// Marks of a session, ordered by name.
 ///
 /// Fails with `E_IO` when the mark file cannot be read.
-pub(crate) fn session_marks(ctx: &JournalCtx, session: &SessionId) -> Result<Vec<SessionMark>> {
+pub(crate) fn session_marks(ctx: &LogCtx, session: &SessionId) -> Result<Vec<SessionMark>> {
     let store = CtxStore(ctx);
     let mut marks = read_marks(&store, session)?
         .map(|file| file.marks)
@@ -119,6 +121,7 @@ pub(crate) fn session_marks(ctx: &JournalCtx, session: &SessionId) -> Result<Vec
     Ok(marks)
 }
 
+/// Builds the error that reports an invalid name.
 fn invalid_name(reason: &str) -> Error {
     Error::new(
         ErrorCode::InvalidValue,
@@ -148,7 +151,7 @@ fn check_name(name: &str) -> Result<()> {
 }
 
 /// Number of the newest entry of the account; 0 when there is none.
-fn newest_op(ctx: &JournalCtx) -> Result<OpId> {
+fn newest_op(ctx: &LogCtx) -> Result<OpId> {
     Ok(ctx.entry_ids()?.into_iter().max().unwrap_or(OpId(0)))
 }
 
@@ -158,7 +161,7 @@ fn newest_op(ctx: &JournalCtx) -> Result<OpId> {
 /// session that already has [`MAX_MARKS`] marks, with `E_NOT_FOUND` when a
 /// mark to remove does not exist and with `E_IO` when the marks cannot be
 /// read or written.
-pub(crate) fn mark_session(ctx: &JournalCtx, request: &MarkRequest) -> Result<MarkOutcome> {
+pub(crate) fn mark_session(ctx: &LogCtx, request: &MarkRequest) -> Result<MarkOutcome> {
     check_name(&request.name)?;
     let store = CtxStore(ctx);
     let now = ctx.clock.stamp().wall;
@@ -250,7 +253,7 @@ struct Track {
     last: AfterState,
 }
 
-/// Content of a file as the journal can give it.
+/// Content of a file as the log can give it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Content {
     /// The file did not exist.
@@ -264,6 +267,7 @@ enum Content {
 }
 
 impl Content {
+    /// Returns the bytes held by the content when it has bytes.
     fn bytes(self) -> Option<Vec<u8>> {
         match self {
             Self::Bytes(bytes) => Some(bytes),
@@ -288,10 +292,12 @@ struct Net {
     external: bool,
 }
 
+/// Returns the state after the change for an absent file.
 fn absent_after() -> AfterState {
     AfterState::default()
 }
 
+/// Records the event of the path in the tracks.
 fn record_event(
     tracks: &mut BTreeMap<AbsPath, Track>,
     path: &AbsPath,
@@ -311,10 +317,10 @@ fn record_event(
 /// Entries of the session newer than `after`, oldest first, and the entries
 /// of the range that no longer hold their data.
 fn session_entries(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     session: &SessionId,
     after: Option<OpId>,
-) -> Result<(Vec<JournalEntry>, Vec<OpId>)> {
+) -> Result<(Vec<LogEntry>, Vec<OpId>)> {
     let mut ids = ctx.entry_ids()?;
     ids.sort_unstable();
     ids.dedup();
@@ -343,9 +349,7 @@ fn session_entries(
 
 /// Tracks of the file system paths the entries touched, built from their
 /// events oldest first, and the source of each move by destination.
-fn track_entries(
-    entries: &[JournalEntry],
-) -> (BTreeMap<AbsPath, Track>, BTreeMap<AbsPath, AbsPath>) {
+fn track_entries(entries: &[LogEntry]) -> (BTreeMap<AbsPath, Track>, BTreeMap<AbsPath, AbsPath>) {
     let mut tracks = BTreeMap::new();
     let mut moves = BTreeMap::new();
     for entry in entries {
@@ -387,12 +391,13 @@ fn track_entries(
     (tracks, moves)
 }
 
+/// Returns whether the kind is a regular file.
 fn is_file(kind: Option<FileKind>) -> bool {
     kind == Some(FileKind::File)
 }
 
 /// Content preserved for the first event of a path.
-fn preserved_content(ctx: &JournalCtx, first: &First) -> Result<Content> {
+fn preserved_content(ctx: &LogCtx, first: &First) -> Result<Content> {
     let (parts, _) = stored_parts(ctx, first.op)?;
     let records = record_index(&parts);
     let Some((entry, record)) = records.get(&first.index) else {
@@ -423,7 +428,7 @@ fn preserved_content(ctx: &JournalCtx, first: &First) -> Result<Content> {
 }
 
 /// Current content of a file.
-fn current_content(ctx: &JournalCtx, path: &AbsPath, current: &Observed) -> Result<Content> {
+fn current_content(ctx: &LogCtx, path: &AbsPath, current: &Observed) -> Result<Content> {
     if !current.exists {
         return Ok(Content::Absent);
     }
@@ -445,7 +450,7 @@ fn current_content(ctx: &JournalCtx, path: &AbsPath, current: &Observed) -> Resu
 /// An append keeps only the length and the hash of the previous content; the
 /// previous content is the prefix of the current one when the file was not
 /// changed since.
-fn first_content(ctx: &JournalCtx, track: &Track, current: &Content) -> Result<Content> {
+fn first_content(ctx: &LogCtx, track: &Track, current: &Content) -> Result<Content> {
     let before = &track.first.before;
     if !before.exists {
         return Ok(Content::Absent);
@@ -480,6 +485,7 @@ fn first_content(ctx: &JournalCtx, track: &Track, current: &Content) -> Result<C
     }
 }
 
+/// Returns the content hash of the bytes.
 fn hash_of(bytes: &[u8]) -> ContentHash {
     ContentHash(Sha256::digest(bytes).into())
 }
@@ -498,7 +504,7 @@ fn left_by_session(last: &AfterState, now: &Observed) -> bool {
     }
 }
 
-/// Whether the journal keeps the previous content of a file in a form that
+/// Whether the log keeps the previous content of a file in a form that
 /// can be read back for the given mode of preservation.
 fn mode_keeps_content(mode: PreserveMode) -> bool {
     matches!(
@@ -513,10 +519,54 @@ fn mode_keeps_content(mode: PreserveMode) -> bool {
     )
 }
 
+/// The content that a path had before the session, as far as it is known.
+fn content_before(
+    ctx: &LogCtx,
+    track: &Track,
+    with_content: bool,
+    current_bytes: &Content,
+) -> Result<Content> {
+    let before = &track.first.before;
+    if !before.exists {
+        Ok(Content::Absent)
+    } else if !is_file(before.kind) {
+        Ok(Content::Unknown)
+    } else if with_content || before.hash.is_none() {
+        first_content(ctx, track, current_bytes)
+    } else {
+        Ok(Content::Unknown)
+    }
+}
+
+/// The kind of the net change of a path, `None` when the path is the same as
+/// before: it does not exist in either state, or its kind, content and mode
+/// are unchanged.
+fn change_kind(
+    before: &BeforeState,
+    current: &Observed,
+    same_content: bool,
+) -> Option<SessionChangeKind> {
+    match (before.exists, current.exists) {
+        (false, false) => None,
+        (false, true) => Some(SessionChangeKind::Create),
+        (true, false) => Some(SessionChangeKind::Delete),
+        (true, true) => {
+            let same_kind = before.kind == current.kind;
+            let same_mode =
+                before.mode.is_none() || current.mode.is_none() || before.mode == current.mode;
+            if same_kind && same_content && same_mode {
+                None
+            } else {
+                Some(SessionChangeKind::Modify)
+            }
+        }
+    }
+}
+
 /// Net change of one path and its current content; `None` when the path is
 /// the same as before.
 fn net_of(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     path: &AbsPath,
     track: &Track,
     with_content: bool,
@@ -529,15 +579,7 @@ fn net_of(
     } else {
         Content::Unknown
     };
-    let before_content = if !before.exists {
-        Content::Absent
-    } else if !is_file(before.kind) {
-        Content::Unknown
-    } else if with_content || before.hash.is_none() {
-        first_content(ctx, track, &current_bytes)?
-    } else {
-        Content::Unknown
-    };
+    let before_content = content_before(ctx, track, with_content, &current_bytes)?;
     let kept = if with_content {
         before_content != Content::Unknown
     } else {
@@ -549,20 +591,9 @@ fn net_of(
     });
     let directory =
         current.kind == Some(FileKind::Directory) || before.kind == Some(FileKind::Directory);
-    let kind = match (before.exists, current.exists) {
-        (false, false) => return Ok(None),
-        (false, true) => SessionChangeKind::Create,
-        (true, false) => SessionChangeKind::Delete,
-        (true, true) => {
-            let same_kind = before.kind == current.kind;
-            let same_content = directory || (hash_before.is_some() && hash_before == current.hash);
-            let same_mode =
-                before.mode.is_none() || current.mode.is_none() || before.mode == current.mode;
-            if same_kind && same_content && same_mode {
-                return Ok(None);
-            }
-            SessionChangeKind::Modify
-        }
+    let same_content = directory || (hash_before.is_some() && hash_before == current.hash);
+    let Some(kind) = change_kind(before, &current, same_content) else {
+        return Ok(None);
     };
     let net = Net {
         kind,
@@ -580,6 +611,7 @@ fn net_of(
     Ok(Some((net, current_bytes)))
 }
 
+/// Returns the bytes of the content when the content is requested.
 fn limit_content(content: Content, with_content: bool) -> Option<Vec<u8>> {
     if with_content { content.bytes() } else { None }
 }
@@ -644,7 +676,7 @@ fn collect_reasons(node: &serde_json::Value, op: OpId, found: &mut Vec<SessionRe
 ///
 /// Fails with `E_IO` when an entry cannot be read.
 pub(crate) fn session_reasons(
-    ctx: &JournalCtx,
+    ctx: &LogCtx,
     session: &SessionId,
     after: Option<OpId>,
 ) -> Result<Vec<SessionReason>> {
@@ -663,10 +695,7 @@ pub(crate) fn session_reasons(
 ///
 /// Fails with `E_IO` when an entry, a preserved content or a file cannot be
 /// read.
-pub(crate) fn session_changes(
-    ctx: &JournalCtx,
-    query: &SessionChangesQuery,
-) -> Result<SessionChanges> {
+pub(crate) fn session_changes(ctx: &LogCtx, query: &SessionChangesQuery) -> Result<SessionChanges> {
     let (entries, expired) = session_entries(ctx, &query.session, query.after)?;
     summarize(
         ctx,
@@ -685,11 +714,7 @@ pub(crate) fn session_changes(
 ///
 /// Fails with `E_IO` when the entry, a preserved content or a file cannot be
 /// read.
-pub(crate) fn entry_changes(
-    ctx: &JournalCtx,
-    op: OpId,
-    with_content: bool,
-) -> Result<SessionChanges> {
+pub(crate) fn entry_changes(ctx: &LogCtx, op: OpId, with_content: bool) -> Result<SessionChanges> {
     let mut entries = Vec::new();
     let mut expired = Vec::new();
     if let Some(entry) = ctx.load(op)? {
@@ -702,21 +727,12 @@ pub(crate) fn entry_changes(
     summarize(ctx, entries, expired, None, with_content)
 }
 
-fn summarize(
-    ctx: &JournalCtx,
-    entries: Vec<JournalEntry>,
-    expired: Vec<OpId>,
-    scope: Option<&AbsPath>,
-    with_content: bool,
-) -> Result<SessionChanges> {
-    let (tracks, moves) = track_entries(&entries);
-    let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
-    for (path, track) in &tracks {
-        if let Some(net) = net_of(ctx, path, track, with_content)? {
-            nets.insert(path.clone(), net);
-        }
-    }
-    for (destination, source) in &moves {
+/// Joins a delete and a create of the same content into a rename: for every
+/// move whose destination was created and whose source was deleted, the source
+/// is removed from `nets` and the destination becomes a rename that carries the
+/// operations and the content before of the source.
+fn join_moves(nets: &mut BTreeMap<AbsPath, (Net, Content)>, moves: &BTreeMap<AbsPath, AbsPath>) {
+    for (destination, source) in moves {
         let created = nets
             .get(destination)
             .is_some_and(|(net, _)| net.kind == SessionChangeKind::Create);
@@ -730,7 +746,7 @@ fn summarize(
             continue;
         };
         if let Some((net, current)) = nets.get_mut(destination) {
-            // A move keeps the content in place, so the journal holds no copy
+            // A move keeps the content in place, so the log holds no copy
             // of it; when nothing touched the file after the move, its
             // content now is its content before.
             let moved_only = net.ops.len() == 1 && !net.external;
@@ -751,6 +767,28 @@ fn summarize(
             }
         }
     }
+}
+
+/// Summarizes the net changes of the session `entries` into files: combines the changes of each path, joins a delete and a create of the same content into a rename, keeps only the paths in `scope` when one is given, and returns them sorted by path with the operations and the expired entries.
+///
+/// # Errors
+///
+/// Returns the error of reading the content of a changed path.
+fn summarize(
+    ctx: &LogCtx,
+    entries: Vec<LogEntry>,
+    expired: Vec<OpId>,
+    scope: Option<&AbsPath>,
+    with_content: bool,
+) -> Result<SessionChanges> {
+    let (tracks, moves) = track_entries(&entries);
+    let mut nets: BTreeMap<AbsPath, (Net, Content)> = BTreeMap::new();
+    for (path, track) in &tracks {
+        if let Some(net) = net_of(ctx, path, track, with_content)? {
+            nets.insert(path.clone(), net);
+        }
+    }
+    join_moves(&mut nets, &moves);
     let mut files = Vec::with_capacity(nets.len());
     for (path, (net, current_bytes)) in nets {
         let in_scope = scope.is_none_or(|wanted| {
@@ -793,6 +831,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the JSON value of the stage with the name and the arguments.
     fn stage(name: &str, args: &[(&str, &str, bool)]) -> serde_json::Value {
         let args: Vec<serde_json::Value> = args
             .iter()
@@ -807,6 +846,7 @@ mod tests {
         json!({"t": "stage", "name": name, "args": args})
     }
 
+    /// Covers the case: reads the label the description and the commit message of a program.
     #[test]
     fn reads_the_label_the_description_and_the_commit_message_of_a_program() {
         let program = json!({
@@ -841,6 +881,7 @@ mod tests {
         assert!(found.iter().all(|reason| reason.op == OpId(7)));
     }
 
+    /// Covers the case: a default an empty text and other commands state no reason.
     #[test]
     fn a_default_an_empty_text_and_other_commands_state_no_reason() {
         let program = json!([
@@ -853,6 +894,7 @@ mod tests {
         assert!(found.is_empty(), "{found:?}");
     }
 
+    /// Covers the case: a reason stated twice in one program is listed once.
     #[test]
     fn a_reason_stated_twice_in_one_program_is_listed_once() {
         let program = json!([

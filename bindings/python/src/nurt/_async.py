@@ -6,7 +6,7 @@
 # Responsibility:   Script _async.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Client for :mod:`asyncio`.
@@ -40,6 +40,7 @@ class AsyncExecution(AbstractAsyncContextManager["AsyncExecution"]):
     """
 
     def __init__(self, loop: asyncio.AbstractEventLoop, on_event: Optional[EventCallback]) -> None:
+        """Creates the execution bound to the loop with the optional callback of events."""
         self._loop = loop
         self._on_event = on_event
         self._events: "asyncio.Queue[Any]" = asyncio.Queue()
@@ -55,18 +56,21 @@ class AsyncExecution(AbstractAsyncContextManager["AsyncExecution"]):
         self._post(self._events.put_nowait, _END)
 
     def _post(self, function: Callable[..., None], *args: Any) -> None:
+        """Posts the function to the loop from any thread."""
         try:
             self._loop.call_soon_threadsafe(function, *args)
         except RuntimeError:
             return
 
     def _deliver(self, event: Dict[str, Any]) -> None:
+        """Delivers the event to the callback or to the queue."""
         if self._on_event is None:
             self._events.put_nowait(event)
         else:
             self._on_event(event)
 
     def _live(self) -> Execution:
+        """Returns the started execution or raises the error."""
         if self._execution is None:
             raise NurtError("NURT_E_ARG", "the execution was not started")
         return self._execution
@@ -84,11 +88,13 @@ class AsyncExecution(AbstractAsyncContextManager["AsyncExecution"]):
         await _in_executor(self._live().close)
 
     def __aiter__(self) -> AsyncIterator[Dict[str, Any]]:
+        """Returns the asynchronous iterator of the events."""
         if self._on_event is not None:
             raise TypeError("events of this execution are delivered to on_event")
         return self._iterate()
 
     async def _iterate(self) -> AsyncIterator[Dict[str, Any]]:
+        """Yields the events until the execution ends."""
         while True:
             event = await self._events.get()
             if event is _END:
@@ -116,6 +122,7 @@ class AsyncNurt(AbstractAsyncContextManager["AsyncNurt"]):
         session: Optional[str] = None,
         language: str = "en",
     ) -> None:
+        """Creates the asynchronous client."""
         self._nurt = Nurt(backend, executable, library, config, session, language)
 
     @property

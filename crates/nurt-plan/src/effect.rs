@@ -6,7 +6,7 @@
 // Responsibility:   Effect class and reversibility of stages, pipelines and plans.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Effect class and reversibility of stages, pipelines and plans.
@@ -51,6 +51,7 @@ impl EffectClass {
         reversibility: Reversibility::Read,
     };
 
+    /// Joins the effect and the reversibility to the summary.
     pub(crate) fn join(self, effect: EffectKind, reversibility: Reversibility) -> Self {
         Self {
             effect: if effect_rank(effect) > effect_rank(self.effect) {
@@ -138,6 +139,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the specification of a command with the effect and the reversibility for the tests.
     fn spec(effect: EffectKind, reversibility: Reversibility) -> StageSpec {
         StageSpec {
             name: "http.request".to_owned(),
@@ -166,6 +168,7 @@ mod tests {
         }
     }
 
+    /// Builds a stage with the effect, the phase and the arguments for the tests.
     fn stage(effect: EffectKind, phase: Phase, args: Vec<BoundArg>) -> BoundStage {
         BoundStage {
             name: "http.request".to_owned(),
@@ -177,6 +180,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: join keeps strongest effect and weakest reversibility.
     #[test]
     fn join_keeps_strongest_effect_and_weakest_reversibility() {
         let class = EffectClass::READ
@@ -194,6 +198,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reading stage is read.
     #[test]
     fn reading_stage_is_read() {
         let spec = spec(EffectKind::Read, Reversibility::Read);
@@ -201,6 +206,7 @@ mod tests {
         assert_eq!(stage_reversibility(&stage, &spec), Reversibility::Read);
     }
 
+    /// Covers the case: selected action gives its reversibility.
     #[test]
     fn selected_action_gives_its_reversibility() {
         let spec = spec(EffectKind::Read, Reversibility::Read);
@@ -217,6 +223,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: command reversibility applies to its own effect.
     #[test]
     fn command_reversibility_applies_to_its_own_effect() {
         let spec = spec(EffectKind::Local, Reversibility::ReversibleIfPreserved);
@@ -227,6 +234,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unknown effect falls back to effect default.
     #[test]
     fn unknown_effect_falls_back_to_effect_default() {
         let spec = spec(EffectKind::Read, Reversibility::Read);
@@ -247,6 +255,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: given parameter selects action of its name.
     #[test]
     fn given_parameter_selects_action_of_its_name() {
         let mut spec = spec(EffectKind::Read, Reversibility::Read);

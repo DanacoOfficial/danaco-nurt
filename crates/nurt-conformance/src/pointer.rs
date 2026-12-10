@@ -6,7 +6,7 @@
 // Responsibility:   JSON pointers (RFC 6901), pointer patterns and placeholders of case files.
 // Dependencies:     serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! JSON pointers (RFC 6901), pointer patterns and placeholders of case files.
@@ -129,6 +129,7 @@ pub(crate) fn find_matches(value: &Value, pattern: &[String]) -> Vec<String> {
     found
 }
 
+/// Collects the values that match the pattern.
 fn collect_matches(
     value: &Value,
     pattern: &[String],
@@ -239,6 +240,7 @@ pub(crate) fn substitute(
     }
 }
 
+/// Substitutes the placeholders of the text.
 fn substitute_text(text: &str, bindings: &dyn Bindings) -> Result<Value, PlaceholderError> {
     if !text.contains(OPEN) {
         return Ok(Value::String(text.to_owned()));
@@ -264,11 +266,13 @@ fn substitute_text(text: &str, bindings: &dyn Bindings) -> Result<Value, Placeho
     Ok(Value::String(out))
 }
 
+/// Returns the name when the text is a single placeholder.
 fn whole_placeholder(text: &str) -> Option<&str> {
     let inner = text.strip_prefix(OPEN)?.strip_suffix(CLOSE)?;
     (!inner.contains(CLOSE) && !inner.contains(OPEN)).then_some(inner)
 }
 
+/// Resolves the placeholder by name.
 fn resolve(name: &str, bindings: &dyn Bindings) -> Result<Value, PlaceholderError> {
     if variable::ALL.contains(&name) {
         return bindings

@@ -6,7 +6,7 @@
 // Responsibility:   Command pages (`docs/commands/<command>.md`): parsing, composition and checks.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Command pages (`docs/commands/<command>.md`): parsing, composition and checks.
@@ -89,6 +89,7 @@ impl CommandPage {
     }
 }
 
+/// Parses the front matter into a map.
 fn parse_front(front: &str) -> BTreeMap<String, String> {
     front
         .lines()
@@ -152,6 +153,7 @@ pub fn parse_page(source: &str, name: &str) -> Result<CommandPage> {
     Ok(page)
 }
 
+/// Tracks whether the line opens or closes a fenced block.
 fn track_fence(line: &str, fence: &mut Option<String>) {
     let trimmed = line.trim_start();
     let marker: String = trimmed.chars().take_while(|c| *c == '`').collect();
@@ -177,10 +179,12 @@ pub fn load_page(path: &Path) -> Result<CommandPage> {
     parse_page(&source, &path.display().to_string())
 }
 
+/// Collapses the whitespace of the text.
 fn squash(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Wraps the text in a fenced block.
 fn fenced(text: &str) -> String {
     format!("```text\n{}\n```\n", text.trim_end())
 }
@@ -204,6 +208,7 @@ pub fn generated(spec: &StageSpec, heading: &str, page: Option<&CommandPage>) ->
     }
 }
 
+/// Returns the notes that follow the generated text.
 fn notes_after<'a>(body: &'a str, generated: &str) -> &'a str {
     let wanted = squash(generated);
     let mut end = 0;
@@ -220,6 +225,7 @@ fn notes_after<'a>(body: &'a str, generated: &str) -> &'a str {
     ""
 }
 
+/// Returns the text with the notes of the existing page appended.
 fn with_notes(heading: &str, text: String, existing: &str) -> String {
     let notes = if heading == "Parameters" {
         notes_after_table(existing)
@@ -255,6 +261,7 @@ pub fn compose(spec: &StageSpec, page: Option<&CommandPage>) -> String {
     out
 }
 
+/// Returns the notes that follow the table.
 fn notes_after_table(body: &str) -> String {
     let mut lines = body
         .lines()
@@ -275,6 +282,7 @@ pub struct PageIssue {
     pub message: String,
 }
 
+/// Returns the tokens that are enclosed in backticks.
 fn backtick_tokens(text: &str) -> Vec<&str> {
     text.split('`').skip(1).step_by(2).collect()
 }
@@ -339,6 +347,7 @@ pub fn check_page(catalog: &Catalog, spec: &StageSpec, page: &CommandPage) -> Ve
     issues
 }
 
+/// Checks the rows of parameters of the page against the specification.
 fn check_parameter_rows(spec: &StageSpec, page: &CommandPage, report: &mut dyn FnMut(String)) {
     let Some(body) = page.section("Parameters") else {
         return;
@@ -361,6 +370,7 @@ fn check_parameter_rows(spec: &StageSpec, page: &CommandPage, report: &mut dyn F
     }
 }
 
+/// Checks the examples of the page.
 fn check_examples(page: &CommandPage, report: &mut dyn FnMut(String)) {
     let body = page.section("Examples").unwrap_or_default();
     let examples = extract(&parse(body));
@@ -379,6 +389,7 @@ fn check_examples(page: &CommandPage, report: &mut dyn FnMut(String)) {
     }
 }
 
+/// Checks the mentions of the catalog in the page.
 fn check_mentions(
     catalog: &Catalog,
     spec: &StageSpec,
@@ -420,6 +431,7 @@ mod tests {
     use super::*;
     use crate::catalog::fixtures::catalog;
 
+    /// Returns the text of a page used by the tests.
     fn page_text(catalog: &Catalog) -> String {
         let spec = catalog.command("find").expect("fixture command");
         let mut text = String::from(
@@ -441,6 +453,7 @@ mod tests {
         text
     }
 
+    /// Covers the case: parses front matter and sections.
     #[test]
     fn parses_front_matter_and_sections() {
         let catalog = catalog();
@@ -454,11 +467,13 @@ mod tests {
         );
     }
 
+    /// Covers the case: page without front matter is an error.
     #[test]
     fn page_without_front_matter_is_an_error() {
         assert!(parse_page("# find\n", "find.md").is_err());
     }
 
+    /// Covers the case: heading inside code fence is not a section.
     #[test]
     fn heading_inside_code_fence_is_not_a_section() {
         let source = "---\ncommand: x\n---\n# x\n\n## A\n\n```text\n## B\n```\n";
@@ -466,6 +481,7 @@ mod tests {
         assert_eq!(page.sections.len(), 1);
     }
 
+    /// Covers the case: generated page passes all checks.
     #[test]
     fn generated_page_passes_all_checks() {
         let catalog = catalog();
@@ -474,6 +490,7 @@ mod tests {
         assert_eq!(check_page(&catalog, spec, &page), Vec::new());
     }
 
+    /// Covers the case: reports front matter and table differences.
     #[test]
     fn reports_front_matter_and_table_differences() {
         let catalog = catalog();
@@ -493,6 +510,7 @@ mod tests {
         assert!(messages.iter().any(|m| m.contains("table of parameters")));
     }
 
+    /// Covers the case: reports missing sections and few examples.
     #[test]
     fn reports_missing_sections_and_few_examples() {
         let catalog = catalog();
@@ -511,6 +529,7 @@ mod tests {
         assert!(messages.iter().any(|m| m.contains("0 examples")));
     }
 
+    /// Covers the case: reports unknown parameter in backticks.
     #[test]
     fn reports_unknown_parameter_in_backticks() {
         let catalog = catalog();
@@ -527,6 +546,7 @@ mod tests {
         assert!(messages.iter().any(|m| m.contains("nothing")));
     }
 
+    /// Covers the case: compose keeps notes after generated text.
     #[test]
     fn compose_keeps_notes_after_generated_text() {
         let catalog = catalog();
@@ -539,6 +559,7 @@ mod tests {
         assert!(composed.contains("## Examples"));
     }
 
+    /// Covers the case: compose without page uses summary.
     #[test]
     fn compose_without_page_uses_summary() {
         let catalog = catalog();

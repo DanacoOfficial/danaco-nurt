@@ -6,7 +6,7 @@
 // Responsibility:   Semantic analysis of the code group backed by the server pool.
 // Dependencies:     lsp_types, nurt_code, nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Semantic analysis of the code group backed by the server pool.
@@ -108,6 +108,7 @@ impl LspProvider {
         self.pool.stop(None)
     }
 
+    /// Returns the session of the server for the scope.
     fn session<'a>(
         &'a self,
         ctx: &'a ExecCtx,
@@ -165,6 +166,7 @@ impl LspProvider {
         })
     }
 
+    /// Runs the request that needs a position in a document.
     fn positional(
         &self,
         ctx: &ExecCtx,
@@ -238,16 +240,19 @@ struct Session<'a> {
 }
 
 impl Session<'_> {
+    /// Returns the token of cancellation of the request.
     fn cancel(&self) -> &CancelToken {
         self.ctx.cancel()
     }
 
+    /// Returns the time left until the deadline.
     fn remaining(&self) -> Duration {
         self.deadline
             .saturating_duration_since(Instant::now())
             .max(REQUEST_MIN)
     }
 
+    /// Checks that the server supports the capability, otherwise reports the unsupported method.
     fn require(&self, capability: &str, method: &str) -> SemanticResult<()> {
         if self.server.supports(capability, method) {
             return Ok(());
@@ -262,6 +267,7 @@ impl Session<'_> {
         .with_server(self.server.name()))
     }
 
+    /// Returns the text of the file, or `None` when it is too large or unreadable.
     fn text(&self, path: &Path) -> Option<String> {
         let max = self.provider.pool.settings().file_bytes_max;
         self.texts
@@ -296,6 +302,7 @@ impl Session<'_> {
         Ok(())
     }
 
+    /// Converts the path to a URI.
     fn uri(&self, path: &Path) -> SemanticResult<String> {
         path_to_uri(path).ok_or_else(|| {
             SemanticError::new(
@@ -305,6 +312,7 @@ impl Session<'_> {
         })
     }
 
+    /// Builds the position parameters of the request.
     fn position_params(&self, at: &DocumentPosition) -> SemanticResult<Value> {
         let text = self.text(&at.path);
         Ok(json!({
@@ -313,6 +321,7 @@ impl Session<'_> {
         }))
     }
 
+    /// Converts the location to the range of the protocol.
     fn range_value(&self, location: &Location) -> Value {
         let text = self.text(&location.path);
         json!({
@@ -321,6 +330,7 @@ impl Session<'_> {
         })
     }
 
+    /// Converts the range of the protocol to a location in the file.
     fn location(&self, path: PathBuf, range: &Value) -> Option<Location> {
         let text = self.text(&path);
         let start = from_lsp(text.as_deref(), range.get("start")?, self.unit)?;
@@ -331,6 +341,7 @@ impl Session<'_> {
         Some(Location { path, start, end })
     }
 
+    /// Reads the location from the item of a response.
     fn location_of(&self, item: &Value) -> Option<Location> {
         let uri = item
             .get("uri")
@@ -370,6 +381,7 @@ impl Session<'_> {
         found
     }
 
+    /// Sends the request and waits for the answer until the deadline, retrying while the server loads.
     fn ask(&self, method: &str, params: &Value) -> SemanticResult<Value> {
         let patience = Instant::now() + WARM_WAIT;
         let mut answer = self.attempt(method, params)?;
@@ -404,6 +416,7 @@ impl Session<'_> {
         }
     }
 
+    /// Builds the error for a server that is still loading.
     fn loading_error(&self) -> SemanticError {
         if self.cancel().is_cancelled() {
             return SemanticError::new(SemanticErrorKind::Cancelled, "the request was cancelled");
@@ -418,6 +431,7 @@ impl Session<'_> {
         .with_server(self.server.name())
     }
 
+    /// Makes one attempt of the request.
     fn attempt(&self, method: &str, params: &Value) -> SemanticResult<Answer> {
         let progress = self.server.progress();
         let loads = progress.loads();
@@ -443,6 +457,7 @@ impl Session<'_> {
         }
     }
 
+    /// Reports the progress of the loading of the server.
     fn note_loading(&self) {
         let note = self.server.progress().last_note().unwrap_or_default();
         let message = format!("{} is loading the project {note}", self.server.name());
@@ -486,6 +501,7 @@ impl Session<'_> {
         }
     }
 
+    /// Converts the symbol of the response to a semantic symbol.
     fn symbol(
         &self,
         item: &Value,
@@ -544,6 +560,7 @@ impl Session<'_> {
         })
     }
 
+    /// Flattens the symbols with their children.
     fn flatten(
         &self,
         items: &[Value],
@@ -567,6 +584,7 @@ impl Session<'_> {
         }
     }
 
+    /// Converts the diagnostic to a semantic diagnostic.
     fn diagnostic(&self, path: &Path, item: &Diagnostic) -> SemanticDiagnostic {
         let range = serde_json::to_value(item.range).unwrap_or(Value::Null);
         let fallback = Location {
@@ -601,6 +619,7 @@ impl Session<'_> {
         }
     }
 
+    /// Waits for the diagnostics published for the file.
     fn published(&self, path: &Path, timeout: Duration) -> SemanticResult<Option<Vec<Diagnostic>>> {
         let uri = self.uri(path)?;
         let version = self.server.document_version(path).unwrap_or(0);
@@ -616,6 +635,7 @@ impl Session<'_> {
             .wait(&uri, version, &wait, || progress.busy()))
     }
 
+    /// Converts the item of the call hierarchy to an edge.
     fn call_edge(
         &self,
         call: &Value,
@@ -649,6 +669,7 @@ impl Session<'_> {
 }
 
 impl SemanticProvider for LspProvider {
+    /// Searches the symbols of the workspace.
     fn workspace_symbols(
         &self,
         ctx: &ExecCtx,
@@ -666,6 +687,7 @@ impl SemanticProvider for LspProvider {
             .collect())
     }
 
+    /// Lists the symbols of the document.
     fn document_symbols(
         &self,
         ctx: &ExecCtx,
@@ -684,6 +706,7 @@ impl SemanticProvider for LspProvider {
         Ok(symbols)
     }
 
+    /// Finds the definition of the symbol at the position.
     fn definition(
         &self,
         ctx: &ExecCtx,
@@ -699,6 +722,7 @@ impl SemanticProvider for LspProvider {
         )
     }
 
+    /// Finds the references of the symbol at the position.
     fn references(
         &self,
         ctx: &ExecCtx,
@@ -721,6 +745,7 @@ impl SemanticProvider for LspProvider {
         Ok(session.locations(&answer))
     }
 
+    /// Returns the hover information at the position.
     fn hover(
         &self,
         ctx: &ExecCtx,
@@ -745,6 +770,7 @@ impl SemanticProvider for LspProvider {
         }))
     }
 
+    /// Finds the implementations of the symbol at the position.
     fn implementations(
         &self,
         ctx: &ExecCtx,
@@ -760,6 +786,7 @@ impl SemanticProvider for LspProvider {
         )
     }
 
+    /// Finds the definition of the type of the symbol at the position.
     fn type_definition(
         &self,
         ctx: &ExecCtx,
@@ -775,6 +802,7 @@ impl SemanticProvider for LspProvider {
         )
     }
 
+    /// Returns the calls to or from the symbol at the position.
     fn call_hierarchy(
         &self,
         ctx: &ExecCtx,
@@ -818,6 +846,7 @@ impl SemanticProvider for LspProvider {
         Ok(edges)
     }
 
+    /// Lists the code actions for the position or the range.
     fn code_actions(
         &self,
         ctx: &ExecCtx,
@@ -852,6 +881,7 @@ impl SemanticProvider for LspProvider {
             .collect())
     }
 
+    /// Returns the diagnostics of the file.
     fn diagnostics(
         &self,
         ctx: &ExecCtx,
@@ -883,6 +913,7 @@ impl SemanticProvider for LspProvider {
             .collect())
     }
 
+    /// Computes the changes that rename the symbol at the position.
     fn rename(
         &self,
         ctx: &ExecCtx,
@@ -903,6 +934,7 @@ impl SemanticProvider for LspProvider {
         workspace_change(&answer, session.unit, &text_of)
     }
 
+    /// Returns the status of the servers, optionally for one language.
     fn server_status(&self, ctx: &ExecCtx, language: Option<&LanguageId>) -> Vec<ServerStatus> {
         let settings = self.pool.settings();
         let languages: Vec<String> = match language {
@@ -950,6 +982,7 @@ impl SemanticProvider for LspProvider {
 }
 
 impl Session<'_> {
+    /// Builds the error for diagnostics requested while the server is loading.
     fn loading_error_for_diagnostics(&self) -> SemanticError {
         if self.cancel().is_cancelled() {
             return SemanticError::new(SemanticErrorKind::Cancelled, "the request was cancelled");
@@ -974,6 +1007,7 @@ fn shares_server(settings: &ClientSettings, language: &str, served: &[String]) -
         .any(|other| settings.command(other) == command)
 }
 
+/// Converts the code action of the response to a semantic code action.
 fn code_action(
     item: &Value,
     unit: PositionUnit,
@@ -1007,6 +1041,7 @@ fn code_action(
     })
 }
 
+/// Reports whether the value is null, empty or an empty collection.
 fn is_empty(value: &Value) -> bool {
     match value {
         Value::Null => true,
@@ -1016,6 +1051,7 @@ fn is_empty(value: &Value) -> bool {
     }
 }
 
+/// Replaces runs of white space with a single space.
 fn collapse_whitespace(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
@@ -1046,6 +1082,7 @@ pub fn hover_text(contents: &Value) -> String {
     }
 }
 
+/// Converts the severity of the protocol to the diagnostic severity.
 fn severity(severity: Option<LspSeverity>) -> DiagnosticSeverity {
     match severity {
         Some(LspSeverity::WARNING) => DiagnosticSeverity::Warning,
@@ -1077,6 +1114,7 @@ pub fn symbol_kind(kind: u64) -> SymbolKind {
     }
 }
 
+/// Returns the text of the line, counted from one.
 fn line_text(text: &str, line: u32) -> Option<&str> {
     let index = usize::try_from(line.checked_sub(1)?).ok()?;
     crate::rename::split_lines(text)
@@ -1085,6 +1123,7 @@ fn line_text(text: &str, line: u32) -> Option<&str> {
         .map(|line| line.strip_suffix('\r').unwrap_or(line))
 }
 
+/// Returns the width of the character in the unit of positions.
 fn width(character: char, unit: PositionUnit) -> u32 {
     let units = match unit {
         PositionUnit::Utf8 => character.len_utf8(),
@@ -1181,6 +1220,7 @@ pub fn word_at(text: &str, position: TextPosition) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: emptiness covers every kind of json value.
     #[test]
     fn emptiness_covers_every_kind_of_json_value() {
         assert!(is_empty(&Value::Null));
@@ -1191,6 +1231,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: lines are split at line feeds or else at carriage returns.
     #[test]
     fn lines_are_split_at_line_feeds_or_else_at_carriage_returns() {
         assert_eq!(line_text("one\rtwo\rthree", 2), Some("two"));
@@ -1200,12 +1241,14 @@ mod tests {
         assert_eq!(line_text("one", 2), None);
     }
 
+    /// Covers the case: runs of white space collapse to one space.
     #[test]
     fn runs_of_white_space_collapse_to_one_space() {
         assert_eq!(collapse_whitespace(" a \n b\t c "), "a b c");
         assert_eq!(collapse_whitespace(""), "");
     }
 
+    /// Covers the case: severity defaults to error.
     #[test]
     fn severity_defaults_to_error() {
         assert_eq!(severity(None), DiagnosticSeverity::Error);
@@ -1220,6 +1263,7 @@ mod tests {
         assert_eq!(severity(Some(LspSeverity::HINT)), DiagnosticSeverity::Hint);
     }
 
+    /// Covers the case: code actions carry their command kind and preference.
     #[test]
     fn code_actions_carry_their_command_kind_and_preference() {
         let no_text = |_: &Path| None;
@@ -1240,6 +1284,7 @@ mod tests {
         assert!(code_action(&json!({"command": "c"}), PositionUnit::Utf16, &no_text).is_none());
     }
 
+    /// Covers the case: an action with an edit that cannot be converted is left out.
     #[test]
     fn an_action_with_an_edit_that_cannot_be_converted_is_left_out() {
         let no_text = |_: &Path| None;
@@ -1249,6 +1294,7 @@ mod tests {
         assert!(code_action(&action, PositionUnit::Utf16, &no_text).is_none());
     }
 
+    /// Covers the case: lines are found without their carriage returns.
     #[test]
     fn lines_are_found_without_their_carriage_returns() {
         assert_eq!(line_text("a\r\nb", 1), Some("a"));
@@ -1257,6 +1303,7 @@ mod tests {
         assert_eq!(line_text("a", 0), None);
     }
 
+    /// Covers the case: character widths follow the position unit.
     #[test]
     fn character_widths_follow_the_position_unit() {
         assert_eq!(width('\u{e9}', PositionUnit::Utf8), 2);
@@ -1265,6 +1312,7 @@ mod tests {
         assert_eq!(width('\u{1f600}', PositionUnit::Utf32), 1);
     }
 
+    /// Covers the case: positions after a surrogate pair convert in both directions.
     #[test]
     fn positions_after_a_surrogate_pair_convert_in_both_directions() {
         let text = "\u{1f600}x\r\ny\n";
@@ -1292,6 +1340,7 @@ mod tests {
         assert!(from_lsp(Some(text), &negative, PositionUnit::Utf16).is_none());
     }
 
+    /// Covers the case: a character beyond the end of the line is the end of the line.
     #[test]
     fn a_character_beyond_the_end_of_the_line_is_the_end_of_the_line() {
         let end = TextPosition { line: 1, column: 3 };
@@ -1308,6 +1357,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: identifiers may contain dollar signs and non ascii letters.
     #[test]
     fn identifiers_may_contain_dollar_signs_and_non_ascii_letters() {
         assert_eq!(
@@ -1325,6 +1375,7 @@ mod tests {
         assert_eq!(word_at("a", TextPosition { line: 1, column: 0 }), None);
     }
 
+    /// Covers the case: nested hover contents are joined without empty parts.
     #[test]
     fn nested_hover_contents_are_joined_without_empty_parts() {
         assert_eq!(hover_text(&json!([["a"], "", "b"])), "a\n\nb");
@@ -1335,6 +1386,7 @@ mod tests {
         assert_eq!(hover_text(&json!(3)), "");
     }
 
+    /// Covers the case: a timeout is reported as timed out.
     #[test]
     fn a_timeout_is_reported_as_timed_out() {
         let error = semantic_error(LspError::Timeout {

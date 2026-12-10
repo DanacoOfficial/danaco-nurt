@@ -6,7 +6,7 @@
 // Responsibility:   Outlines of source files and lookup of symbols by qualified name.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Outlines of source files and lookup of symbols by qualified name.
@@ -44,6 +44,7 @@ use crate::symbols::symbols_of;
 /// assert_eq!(outline(Registry::builtin(), source, &python, None)?.len(), 2);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `outline`.
 pub fn outline(
     registry: &Registry,
     source: &[u8],
@@ -88,6 +89,7 @@ pub fn limit_depth(symbols: Vec<SymbolInfo>, depth: Option<u32>) -> Vec<SymbolIn
 /// assert_eq!(find(Registry::builtin(), source, &python, "B.run")?[0].span.start.line, 4);
 /// # Ok::<(), Box<dyn std::error::Error>>(())
 /// ```
+/// The example shows the use of `find`.
 pub fn find(
     registry: &Registry,
     source: &[u8],
@@ -136,6 +138,7 @@ fn matches_name(symbol: &SymbolInfo, wanted: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns the symbols of a sample Rust source for the tests.
     fn rust_symbols() -> Vec<SymbolInfo> {
         let source = b"mod net {\n    pub struct Client;\n    impl Client {\n        pub fn send(&self) {}\n    }\n}\nfn send() {}\n";
         symbols_of(
@@ -146,6 +149,7 @@ mod tests {
         .unwrap()
     }
 
+    /// Covers the case: qualified name selects the symbol of one container.
     #[test]
     fn qualified_name_selects_the_symbol_of_one_container() {
         let symbols = rust_symbols();
@@ -159,6 +163,7 @@ mod tests {
         assert!(find_in(&symbols, "Server.send").is_empty());
     }
 
+    /// Covers the case: depth limit keeps outer symbols.
     #[test]
     fn depth_limit_keeps_outer_symbols() {
         let symbols = rust_symbols();
@@ -168,6 +173,7 @@ mod tests {
         assert_eq!(limit_depth(symbols.clone(), None).len(), symbols.len());
     }
 
+    /// Covers the case: unknown language is rejected.
     #[test]
     fn unknown_language_is_rejected() {
         let error = outline(

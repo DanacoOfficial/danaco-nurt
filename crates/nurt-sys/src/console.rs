@@ -6,7 +6,7 @@
 // Responsibility:   The console of the running process.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The console of the running process.
@@ -71,6 +71,7 @@ pub fn is_private() -> bool {
     private_console()
 }
 
+/// Reports whether the process owns its console.
 #[cfg(windows)]
 fn private_console() -> bool {
     use windows_sys::Win32::System::Console::GetConsoleProcessList;
@@ -83,6 +84,7 @@ fn private_console() -> bool {
     count == 1
 }
 
+/// Reports that the process does not own a console.
 #[cfg(not(windows))]
 fn private_console() -> bool {
     false
@@ -98,6 +100,7 @@ fn output_code_page() -> u32 {
     unsafe { GetConsoleOutputCP() }
 }
 
+/// Returns no code page of the output.
 #[cfg(not(windows))]
 fn output_code_page() -> u32 {
     0
@@ -151,6 +154,7 @@ fn enable_on(stream: u32) -> bool {
     }
 }
 
+/// Reports whether the console supports virtual terminal sequences.
 #[cfg(windows)]
 fn virtual_terminal() -> bool {
     use windows_sys::Win32::System::Console::{STD_ERROR_HANDLE, STD_OUTPUT_HANDLE};
@@ -160,6 +164,7 @@ fn virtual_terminal() -> bool {
     output || error
 }
 
+/// Reports whether the console has virtual terminal processing enabled.
 #[cfg(windows)]
 fn virtual_terminal_state() -> bool {
     use windows_sys::Win32::System::Console::{
@@ -170,11 +175,13 @@ fn virtual_terminal_state() -> bool {
         .is_some_and(|(_, mode)| mode & ENABLE_VIRTUAL_TERMINAL_PROCESSING != 0)
 }
 
+/// Reports that virtual terminal sequences are not supported.
 #[cfg(not(windows))]
 fn virtual_terminal() -> bool {
     false
 }
 
+/// Reports that virtual terminal processing is not enabled.
 #[cfg(not(windows))]
 fn virtual_terminal_state() -> bool {
     false
@@ -184,6 +191,7 @@ fn virtual_terminal_state() -> bool {
 mod tests {
     use super::*;
 
+    /// Covers the case: only code page 65001 is utf8.
     #[test]
     fn only_code_page_65001_is_utf8() {
         assert!(is_utf8_code_page(65001));
@@ -192,12 +200,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: a system other than windows has no console code page.
     #[cfg(not(windows))]
     #[test]
     fn a_system_other_than_windows_has_no_console_code_page() {
         assert!(!output_is_utf8());
     }
 
+    /// Covers the case: a system other than windows has no virtual terminal to turn on.
     #[cfg(not(windows))]
     #[test]
     fn a_system_other_than_windows_has_no_virtual_terminal_to_turn_on() {
@@ -205,6 +215,7 @@ mod tests {
         assert!(!virtual_terminal_is_on());
     }
 
+    /// Covers the case: a system other than windows has no private console.
     #[cfg(not(windows))]
     #[test]
     fn a_system_other_than_windows_has_no_private_console() {

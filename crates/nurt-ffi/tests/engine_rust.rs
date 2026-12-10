@@ -6,13 +6,14 @@
 // Responsibility:   Exported functions called through their Rust declarations on the engine of `nurt-core`, in a build without the feature `stub`.
 // Dependencies:     nurt_contracts, serde_json, tempfile
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Exported functions called through their Rust declarations on the engine
-//! of `nurt-core`, in a build without the feature `stub`. The engine has no
-//! language front end in this crate, so programs end with language errors,
-//! which the tests expect in the JSON results.
+//! of `nurt-core`, in a build without the feature `stub`. The engine has the
+//! language front end of the executable and no file system, so a program that
+//! reads files ends with the language error `E_UNSUPPORTED`, which the tests
+//! expect in the JSON results.
 
 #![cfg(not(feature = "stub"))]
 #![allow(
@@ -50,7 +51,7 @@ const TWO_INPUTS: &CStr = cr#"{"nurt":"1.0","program":"find \"/srv/app\"","curso
 const RELATIVE_SAVE: &CStr =
     cr#"{"nurt":"1.0","program":"find \"/srv/app\"","options":{"save_to":"out.json"}}"#;
 const PROGRAM: &CStr = cr#"find "/srv/app""#;
-const AST: &CStr = cr#"{"nurt":"1.0","program":{"statements":[]}}"#;
+const AST: &CStr = cr#"{"nurt":"1.2","program":{"statements":[{"t":"pipeline","head":{"t":"stage","name":"find","args":[{"value":{"t":"text","v":"/srv/app","span":[1,6,1,16]},"span":[1,6,1,16]}],"span":[1,1,1,16]},"stages":[],"span":[1,1,1,16]}]}}"#;
 const EXTENSION: &CStr = c"/opt/nurt/ext/sample/nurt-ext.toml";
 
 /// Output buffer released when it goes out of scope.
@@ -361,7 +362,7 @@ fn cancelled_or_closed_executions_end_with_a_consistent_result() {
 }
 
 #[test]
-fn documents_of_the_language_front_end_carry_its_errors() {
+fn documents_of_the_language_front_end_carry_its_results() {
     let engine = Open::new();
     let e = engine.engine;
     let (mut first, mut second) = (Buf::new(), Buf::new());
@@ -377,27 +378,32 @@ fn documents_of_the_language_front_end_carry_its_errors() {
             ),
             NurtStatus::Ok
         );
-        assert_eq!(first.text(), "null");
-        assert_eq!(second.json()["error"]["code"], "E_UNSUPPORTED");
+        assert_eq!(
+            first.json()["program"]["statements"][0]["head"]["name"],
+            "find"
+        );
+        assert_eq!(second.json(), json!({"diagnostics": []}));
         assert_eq!(
             nurt_check(e, READ.as_ptr(), first.ptr(), second.ptr()),
             NurtStatus::Ok
         );
-        assert_eq!(first.text(), "null");
+        assert_eq!(first.json()["format"], "nurt-check/1");
+        assert_eq!(first.json()["effect"], "read");
         assert_eq!(second.json()["diagnostics"], json!([]));
-        assert_eq!(second.json()["error"]["code"], "E_UNSUPPORTED");
+        assert!(second.json().get("error").is_none());
         assert_eq!(
             nurt_correct(e, PROGRAM.as_ptr(), NURT_VARIANT_A, first.ptr()),
             NurtStatus::Ok
         );
         assert_eq!(nurt_catalog(e, ptr::null(), second.ptr()), NurtStatus::Ok);
     }
-    assert_eq!(first.json()["error"]["code"], "E_UNSUPPORTED");
+    assert_eq!(first.json()["program"], PROGRAM.to_str().unwrap());
+    assert_eq!(first.json()["corrections"], json!([]));
     assert!(second.json().get("error").is_none());
 }
 
 #[test]
-fn documents_of_the_journal_and_the_session_carry_their_errors() {
+fn documents_of_the_log_and_the_session_carry_their_errors() {
     let engine = Open::new();
     let e = engine.engine;
     let mut out = Buf::new();
@@ -440,25 +446,45 @@ fn documents_of_the_journal_and_the_session_carry_their_errors() {
 }
 
 #[test]
-fn text_results_fail_with_the_status_of_the_language_error() {
+fn text_results_come_from_the_front_end_and_the_extension_host_is_missing() {
     let engine = Open::new();
     let e = engine.engine;
-    let mut out = Buf::new();
+    let (mut tree, mut diagnostics, mut out) = (Buf::new(), Buf::new(), Buf::new());
+    // SAFETY: A live engine, static strings and valid buffers.
+    unsafe {
+        assert_eq!(
+            nurt_parse(
+                e,
+                PROGRAM.as_ptr(),
+                NURT_VARIANT_A,
+                tree.ptr(),
+                diagnostics.ptr()
+            ),
+            NurtStatus::Ok
+        );
+        let tree_text = CString::new(tree.text()).unwrap();
+        assert_eq!(
+            nurt_print(e, tree_text.as_ptr(), NURT_VARIANT_A, out.ptr()),
+            NurtStatus::Ok
+        );
+    }
+    assert_eq!(out.text(), format!("{}\n", PROGRAM.to_str().unwrap()));
     // SAFETY: A live engine, static strings and a valid buffer.
     let statuses = unsafe {
         [
-            nurt_print(e, AST.as_ptr(), NURT_VARIANT_A, out.ptr()),
             nurt_describe(
                 e,
                 cr#"{"layer":"core","language":"en"}"#.as_ptr(),
                 out.ptr(),
             ),
             nurt_help(e, c"find".as_ptr(), out.ptr()),
-            nurt_ext_load(e, EXTENSION.as_ptr()),
         ]
     };
-    assert!(statuses.iter().all(|status| *status == NurtStatus::Arg));
-    assert!(out.0.is_empty());
+    assert!(statuses.iter().all(|status| *status == NurtStatus::Ok));
+    assert!(out.text().starts_with("find"));
+    // SAFETY: A live engine and a static path of an extension manifest.
+    let status = unsafe { nurt_ext_load(e, EXTENSION.as_ptr()) };
+    assert_eq!(status, NurtStatus::Arg);
     assert_eq!(last_error()["detail"]["error"]["code"], "E_UNSUPPORTED");
     // SAFETY: A live engine, a JSON array instead of a tree and a valid buffer.
     let status = unsafe { nurt_print(e, c"[1]".as_ptr(), NURT_VARIANT_A, out.ptr()) };

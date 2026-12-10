@@ -6,7 +6,7 @@
 // Responsibility:   `http.serve` and `ws.connect` against the catalog: the parameters of the entries, the static check, the plan and a call that serves a file.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `http.serve` and `ws.connect` against the catalog: the parameters of the
@@ -28,7 +28,7 @@ use std::time::Duration;
 use nurt_contracts::bound::{BoundArg, BoundExpr, BoundHead, BoundPipeline, BoundStage, Phase};
 use nurt_contracts::config::Config;
 use nurt_contracts::error::{ErrorCode, Result};
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::report::Irreversible;
 use nurt_contracts::spec::StageSpec;
@@ -377,7 +377,7 @@ fn a_call_serves_a_request_and_reports_the_irreversible_effect() {
             answer
         })
     };
-    let mut tx = context.journal().begin(begin_request("http.serve"));
+    let mut tx = context.log().begin(begin_request("http.serve"));
     let outcome = HttpServe
         .as_effect()
         .unwrap()

@@ -6,7 +6,7 @@
 // Responsibility:   Definitions found by name, their body, and the closest names.
 // Dependencies:     nurt_contracts, tree_sitter
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Definitions found by name, shared by `code.read` and `code.edit`.
@@ -76,6 +76,7 @@ impl Wanted {
     /// shapes::area -> container shapes, name area
     /// push        ->  no container, name push
     /// ```
+    /// The example shows the use of `parse`.
     pub(crate) fn parse(name: &str) -> Self {
         let name = name.trim().replace("::", ".");
         match name.rsplit_once('.') {
@@ -128,6 +129,7 @@ pub(crate) fn qualified_name(info: &SymbolInfo) -> String {
 /// assert_eq!(edit_distance("kitten", "sitting"), 3);
 /// assert_eq!(edit_distance("push", "push"), 0);
 /// ```
+/// The example shows the use of `edit_distance`.
 #[must_use]
 pub fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
@@ -255,6 +257,7 @@ pub(crate) fn container_body_parts(
     None
 }
 
+/// Returns the parts of the body of the node.
 fn parts_of(parsed: &ParsedSource<'_>, body: Node<'_>) -> BodyParts {
     BodyParts {
         start: body.start_byte(),
@@ -268,6 +271,7 @@ fn parts_of(parsed: &ParsedSource<'_>, body: Node<'_>) -> BodyParts {
 mod tests {
     use super::*;
 
+    /// Covers the case: qualified names split at the last separator.
     #[test]
     fn qualified_names_split_at_the_last_separator() {
         let wanted = Wanted::parse("shapes::Circle::area");
@@ -277,6 +281,7 @@ mod tests {
         assert_eq!(Wanted::parse(".push").simple, ".push");
     }
 
+    /// Covers the case: the edit distance counts insertions deletions and substitutions.
     #[test]
     fn the_edit_distance_counts_insertions_deletions_and_substitutions() {
         assert_eq!(edit_distance("", "abc"), 3);

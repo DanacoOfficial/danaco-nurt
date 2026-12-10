@@ -6,7 +6,7 @@
 // Responsibility:   Get-WinEvent and Get-EventLog on the logs command.
 // Dependencies:     nurt_ps_runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `Get-WinEvent` and `Get-EventLog` on the command `logs`.
@@ -99,6 +99,7 @@ pub(crate) fn register(registry: &mut CommandRegistry, platform: Platform) {
     add_all(registry, platform, defs);
 }
 
+/// Returns the word of the event level number.
 fn level_word(number: i64) -> &'static str {
     match number {
         1 => "critical",
@@ -109,6 +110,7 @@ fn level_word(number: i64) -> &'static str {
     }
 }
 
+/// Returns the text of the instant value.
 fn instant_text(cx: &mut dyn CmdletContext, value: &Value) -> String {
     match value {
         Value::DateTime(date) => iso_time(*date),
@@ -128,6 +130,7 @@ struct Selection {
     limit: Option<i64>,
 }
 
+/// Returns the values of the key in the hashtable.
 fn table_values(table: &Value, key: &str) -> Vec<Value> {
     match table {
         Value::Hashtable(map) => map
@@ -138,6 +141,7 @@ fn table_values(table: &Value, key: &str) -> Vec<Value> {
     }
 }
 
+/// Builds the selection of events from the parameters of the cmdlet.
 fn win_event_selection(cx: &mut dyn CmdletContext) -> Selection {
     let mut selection = Selection {
         log_names: list(cx, "LogName"),
@@ -241,6 +245,7 @@ fn read_events(
     Ok(out)
 }
 
+/// Implements the Get-WinEvent cmdlet.
 fn get_win_event(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let selection = win_event_selection(cx);
     let events = read_events(cx, &selection)?;
@@ -257,6 +262,7 @@ fn get_win_event(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     emit(cx, objects)
 }
 
+/// Implements the Get-EventLog cmdlet.
 fn get_event_log(cx: &mut dyn CmdletContext) -> Result<(), RuntimeError> {
     let entry_types = list(cx, "EntryType");
     let mut selection = Selection {

@@ -6,7 +6,7 @@
 // Responsibility:   Reparse data of symbolic links and junctions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reparse data of symbolic links and junctions.
@@ -48,24 +48,29 @@ pub struct LinkTarget {
     pub relative: bool,
 }
 
+/// Encodes the text as a sequence of UTF-16 code units.
 fn wide(text: &str) -> Vec<u16> {
     text.encode_utf16().collect()
 }
 
+/// Converts UTF-16 code units to bytes in little-endian order.
 fn units_to_bytes(units: &[u16]) -> impl Iterator<Item = u8> + '_ {
     units.iter().flat_map(|unit| unit.to_le_bytes())
 }
 
+/// Reads a little-endian 16-bit value at the offset.
 fn read_u16(bytes: &[u8], at: usize) -> Option<u16> {
     let array: [u8; 2] = bytes.get(at..at + 2)?.try_into().ok()?;
     Some(u16::from_le_bytes(array))
 }
 
+/// Reads a little-endian 32-bit value at the offset.
 fn read_u32(bytes: &[u8], at: usize) -> Option<u32> {
     let array: [u8; 4] = bytes.get(at..at + 4)?.try_into().ok()?;
     Some(u32::from_le_bytes(array))
 }
 
+/// Returns the name units that the offset field of the buffer points to.
 fn name_at(bytes: &[u8], buffer: usize, offset_field: usize) -> Option<Vec<u16>> {
     let offset = usize::from(read_u16(bytes, offset_field)?);
     let len = usize::from(read_u16(bytes, offset_field + 2)?);
@@ -193,6 +198,7 @@ pub fn parse_link(data: &[u8]) -> Option<LinkTarget> {
 mod tests {
     use super::*;
 
+    /// Converts the UTF-16 code units to text.
     fn text(units: &[u16]) -> String {
         String::from_utf16_lossy(units)
     }
@@ -216,6 +222,7 @@ mod tests {
         out
     }
 
+    /// Covers the case: builds and reads junction data.
     #[test]
     fn builds_and_reads_junction_data() {
         let data = junction_data(&wide(r"C:\target\dir")).unwrap();
@@ -232,6 +239,7 @@ mod tests {
         assert!(!link.relative);
     }
 
+    /// Covers the case: accepts verbatim and volume targets for junctions.
     #[test]
     fn accepts_verbatim_and_volume_targets_for_junctions() {
         let data = junction_data(&wide("\\\\?\\C:\\t\0")).unwrap();
@@ -241,6 +249,7 @@ mod tests {
         assert_eq!(text(&parse_link(&data).unwrap().target), volume);
     }
 
+    /// Covers the case: rejects junction targets that are not local absolute paths.
     #[test]
     fn rejects_junction_targets_that_are_not_local_absolute_paths() {
         for target in [r"relative\dir", r"\\server\share\dir", r"\dir", ""] {
@@ -250,6 +259,7 @@ mod tests {
         assert_eq!(junction_data(&wide(&long)), None);
     }
 
+    /// Covers the case: reads symbolic link print name.
     #[test]
     fn reads_symbolic_link_print_name() {
         let data = symlink_data(r"\??\C:\target", r"C:\target", 0);
@@ -259,6 +269,7 @@ mod tests {
         assert!(!link.relative);
     }
 
+    /// Covers the case: reads relative symbolic links.
     #[test]
     fn reads_relative_symbolic_links() {
         let data = symlink_data(r"..\sibling", "", SYMLINK_FLAG_RELATIVE);
@@ -267,6 +278,7 @@ mod tests {
         assert_eq!(text(&link.target), r"..\sibling");
     }
 
+    /// Covers the case: converts substitute names without print name.
     #[test]
     fn converts_substitute_names_without_print_name() {
         let cases = [
@@ -281,6 +293,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: rejects other tags and malformed data.
     #[test]
     fn rejects_other_tags_and_malformed_data() {
         let mut other = symlink_data(r"\??\C:\t", "", 0);

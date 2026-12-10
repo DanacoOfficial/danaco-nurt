@@ -6,7 +6,7 @@
 // Responsibility:   Stage implementation of `git.restore`.
 // Dependencies:     bstr, nurt_contracts, nurt_git, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Stage implementation of `git.restore`.
@@ -15,7 +15,7 @@ use std::path::{Component, Path, PathBuf};
 
 use bstr::BString;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::record::{GitEffect, GitEffectState};
 use nurt_contracts::stage::{
     BoundArgs, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -50,6 +50,7 @@ struct Planned {
 }
 
 impl StageImpl for RestoreCommand {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -58,12 +59,14 @@ impl StageImpl for RestoreCommand {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for RestoreCommand {
+    /// Plans the restore for the input.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -104,6 +107,7 @@ impl EffectStage for RestoreCommand {
         }))
     }
 
+    /// Applies the planned restore.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -148,6 +152,7 @@ impl EffectStage for RestoreCommand {
     }
 }
 
+/// Builds the restore request from the arguments.
 fn request_of(args: &BoundArgs, root: &Path) -> Result<RestoreRequest> {
     let paths = args::list(args, "paths")?
         .iter()
@@ -198,6 +203,7 @@ fn relative_path(root: &Path, path: &str) -> Result<BString> {
     })
 }
 
+/// Checks that the state of the repository matches the expected token.
 fn check_state(root: &Path, expected: &str) -> Result<()> {
     if state_token(root)? == expected {
         return Ok(());

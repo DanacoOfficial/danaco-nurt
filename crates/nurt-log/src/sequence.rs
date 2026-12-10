@@ -6,7 +6,7 @@
 // Responsibility:   Content of the sequence file of the command log.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Content of the sequence file of the command log.
@@ -15,7 +15,7 @@
 //! little-endian bytes followed by the CRC-32 of those bytes in little-endian
 //! order.
 
-use nurt_contracts::journal::OpId;
+use nurt_contracts::log::OpId;
 
 /// Length of the sequence file.
 const SEQ_LEN: usize = 12;
@@ -46,10 +46,11 @@ pub fn decode(bytes: &[u8]) -> Option<OpId> {
 
 #[cfg(test)]
 mod tests {
-    use nurt_contracts::journal::OpId;
+    use nurt_contracts::log::OpId;
 
     use super::{decode, encode};
 
+    /// Covers the case: a number survives encoding and decoding.
     #[test]
     fn a_number_survives_encoding_and_decoding() {
         for number in [0, 1, 255, 1 << 40, u64::MAX] {
@@ -57,6 +58,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a damaged or short file names no number.
     #[test]
     fn a_damaged_or_short_file_names_no_number() {
         let mut bytes = encode(OpId(7));

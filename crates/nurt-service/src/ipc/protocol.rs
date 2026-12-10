@@ -6,7 +6,7 @@
 // Responsibility:   Control protocol of the service, version 1.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control protocol of the service, version 1.
@@ -72,6 +72,7 @@ pub const OP_SUBSCRIBE: &str = "subscribe";
 /// assert_eq!(module_of("ping"), None);
 /// assert_eq!(module_of(".run"), None);
 /// ```
+/// The example shows the use of `module_of`.
 #[must_use]
 pub fn module_of(op: &str) -> Option<&str> {
     op.split_once(['.', '/'])
@@ -129,6 +130,7 @@ pub struct ProtocolError {
 /// let error = parse_request(br#"{"v":2,"id":4,"op":"ping"}"#).unwrap_err();
 /// assert_eq!(error.error["code"], "unsupported_version");
 /// ```
+/// The example shows the use of `parse_request`.
 pub fn parse_request(line: &[u8]) -> Result<Request, Box<ProtocolError>> {
     let Ok(Value::Object(mut object)) = serde_json::from_slice::<Value>(line) else {
         return Err(bad_request(Value::Null, "the line is not a JSON object"));
@@ -164,6 +166,7 @@ pub fn parse_request(line: &[u8]) -> Result<Request, Box<ProtocolError>> {
     Ok(Request { id, op, body })
 }
 
+/// Creates the error of a bad request.
 fn bad_request(id: Value, message: &str) -> Box<ProtocolError> {
     Box::new(ProtocolError {
         id,
@@ -216,6 +219,7 @@ pub fn event_line(event: &str, data: &Value) -> Vec<u8> {
     to_line(&json!({ "v": PROTOCOL_VERSION, "event": event, "data": data }))
 }
 
+/// Converts the value into a line terminated by a newline.
 fn to_line(value: &Value) -> Vec<u8> {
     let mut line = value.to_string().into_bytes();
     line.push(b'\n');
@@ -247,6 +251,7 @@ pub enum LineRead {
 /// assert_eq!(read_line(&mut input, 16).unwrap(), LineRead::Line(b"{\"v\":1}".to_vec()));
 /// assert_eq!(read_line(&mut input, 3).unwrap(), LineRead::TooLong);
 /// ```
+/// The example shows the use of `read_line`.
 pub fn read_line<R: BufRead + ?Sized>(reader: &mut R, max: usize) -> io::Result<LineRead> {
     let mut line = Vec::new();
     loop {

@@ -6,7 +6,7 @@
 // Responsibility:   Waiting for a duration.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Waiting for a duration.
@@ -16,13 +16,13 @@
 //! cancellation and by the time limit of the program, so it never holds a
 //! cancelled program for longer than the clock needs to observe the signal.
 //!
-//! The command has no effect on the world: it opens no journal operation and
+//! The command has no effect on the world: it opens no log operation and
 //! reports no changes. The time spent waiting is reported as a progress event.
 
 use std::time::Duration;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
     StageDescriptor, StageImpl, StageInput, StageOutput, StaticInfo,
@@ -94,6 +94,7 @@ impl Sleep {
 ///     nurt_sys::sleep::wait(ctx, Duration::from_millis(500)).map(|_| ())
 /// }
 /// ```
+/// The example shows the use of `wait`.
 pub fn wait(ctx: &ExecCtx, duration: ValueDuration) -> Result<Duration> {
     let requested = to_std(duration, ctx)?;
     let started = ctx.clock().monotonic();
@@ -112,6 +113,7 @@ pub fn wait(ctx: &ExecCtx, duration: ValueDuration) -> Result<Duration> {
     }
 }
 
+/// Converts the duration to a standard duration.
 fn to_std(duration: ValueDuration, ctx: &ExecCtx) -> Result<Duration> {
     let Some(requested) = duration.to_std() else {
         return Err(Error::new(
@@ -130,10 +132,12 @@ fn to_std(duration: ValueDuration, ctx: &ExecCtx) -> Result<Duration> {
     Ok(requested)
 }
 
+/// Returns the milliseconds of the duration as a JSON value.
 fn millis_json(duration: Duration) -> serde_json::Value {
     serde_json::Value::from(u64::try_from(duration.as_millis()).unwrap_or(u64::MAX))
 }
 
+/// Returns the requested duration of the arguments.
 fn requested(args: &BoundArgs) -> Result<ValueDuration> {
     match args.value(PARAM_DURATION) {
         Some(Value::Duration(duration)) => Ok(*duration),
@@ -144,6 +148,7 @@ fn requested(args: &BoundArgs) -> Result<ValueDuration> {
     }
 }
 
+/// Reports the elapsed time of the sleep.
 fn report_elapsed(ctx: &ExecCtx, requested: ValueDuration, elapsed: Duration) {
     let done = u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX);
     let total = u64::try_from(requested.as_millis()).ok();
@@ -151,6 +156,7 @@ fn report_elapsed(ctx: &ExecCtx, requested: ValueDuration, elapsed: Duration) {
 }
 
 impl StageImpl for Sleep {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -159,6 +165,7 @@ impl StageImpl for Sleep {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let duration = requested(args)?;
         if duration.is_negative() {
@@ -177,16 +184,19 @@ impl StageImpl for Sleep {
         Ok(info)
     }
 
+    /// Returns the command as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the command as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for Sleep {
+    /// Runs the command as a read stage.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -201,6 +211,7 @@ impl ReadStage for Sleep {
 }
 
 impl EffectStage for Sleep {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -211,6 +222,7 @@ impl EffectStage for Sleep {
         Ok(EffectPlan::new())
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,

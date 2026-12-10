@@ -6,7 +6,7 @@
 // Responsibility:   Space figures of a macOS volume.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Space figures of a macOS volume.
@@ -82,6 +82,7 @@ pub struct QuotaFigures {
 /// assert_eq!(info.available, 409_600);
 /// assert_eq!(info.purgeable_system, Some(590_400));
 /// ```
+/// The example shows the use of `space_info`.
 #[must_use]
 pub fn space_info(figures: &SpaceFigures) -> SpaceInfo {
     let total = figures
@@ -118,6 +119,7 @@ pub fn space_info(figures: &SpaceFigures) -> SpaceInfo {
 ///
 /// assert_eq!(quota_command(Q_GETQUOTA, USRQUOTA), 0x30000);
 /// ```
+/// The example shows the use of `quota_command`.
 #[must_use]
 pub fn quota_command(command: i32, quota_type: i32) -> i32 {
     (command << SUBCMDSHIFT) | (quota_type & SUBCMDMASK)
@@ -129,6 +131,7 @@ mod tests {
 
     const BLOCK: u64 = 4096;
 
+    /// Builds the space figures that the file system statistics provide.
     fn statfs_only(blocks: u64, available: u64) -> SpaceFigures {
         SpaceFigures {
             block_size: BLOCK,
@@ -138,6 +141,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: falls back to statfs without capacity keys.
     #[test]
     fn falls_back_to_statfs_without_capacity_keys() {
         let info = space_info(&statfs_only(1_000, 250));
@@ -147,6 +151,7 @@ mod tests {
         assert_eq!(info.purgeable_system, None);
     }
 
+    /// Covers the case: prefers capacity keys over statfs.
     #[test]
     fn prefers_capacity_keys_over_statfs() {
         let figures = SpaceFigures {
@@ -159,6 +164,7 @@ mod tests {
         assert_eq!(info.available, 1_200_000);
     }
 
+    /// Covers the case: reports purgeable as important minus available.
     #[test]
     fn reports_purgeable_as_important_minus_available() {
         let figures = SpaceFigures {
@@ -171,6 +177,7 @@ mod tests {
         assert_eq!(info.available, 10_000);
     }
 
+    /// Covers the case: never reports negative purgeable space.
     #[test]
     fn never_reports_negative_purgeable_space() {
         let figures = SpaceFigures {
@@ -181,6 +188,7 @@ mod tests {
         assert_eq!(space_info(&figures).purgeable_system, Some(0));
     }
 
+    /// Covers the case: caps available and total by enforced quota.
     #[test]
     fn caps_available_and_total_by_enforced_quota() {
         let figures = SpaceFigures {
@@ -197,6 +205,7 @@ mod tests {
         assert_eq!(info.total, 100 * BLOCK);
     }
 
+    /// Covers the case: ignores quota without hard limit.
     #[test]
     fn ignores_quota_without_hard_limit() {
         let figures = SpaceFigures {
@@ -213,6 +222,7 @@ mod tests {
         assert_eq!(info.total, 1_000 * BLOCK);
     }
 
+    /// Covers the case: reports exhausted quota as zero remaining.
     #[test]
     fn reports_exhausted_quota_as_zero_remaining() {
         let figures = SpaceFigures {
@@ -227,6 +237,7 @@ mod tests {
         assert_eq!(info.available, 0);
     }
 
+    /// Covers the case: saturates block products.
     #[test]
     fn saturates_block_products() {
         let info = space_info(&SpaceFigures {
@@ -239,6 +250,7 @@ mod tests {
         assert_eq!(info.available, u64::MAX);
     }
 
+    /// Covers the case: builds quota command word.
     #[test]
     fn builds_quota_command_word() {
         assert_eq!(quota_command(Q_GETQUOTA, USRQUOTA), 0x0003_0000);

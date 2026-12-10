@@ -6,7 +6,7 @@
 // Responsibility:   The commands `environment.set` and `environment.unset`: persistent variables of the account and of the machine.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The commands `environment.set` and `environment.unset`: persistent
@@ -19,7 +19,7 @@
 //! | Linux | line `export NAME='value'` of `~/.profile` | line `NAME="value"` of `/etc/environment` |
 //! | macOS | line `export NAME='value'` of `~/.zshenv` | not available |
 //!
-//! Every change is one target of the journal, so `undo` restores the file or
+//! Every change is one target of the log, so `undo` restores the file or
 //! the registry value. On Windows the registry provider announces the change
 //! to the running programs with `WM_SETTINGCHANGE`. A variable of the running
 //! session is set with `session env:`, which these commands do not touch.
@@ -27,7 +27,7 @@
 use nurt_contracts::env::Os;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, ProviderKey, ProviderValue};
-use nurt_contracts::journal::{
+use nurt_contracts::log::{
     Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::{Change, ChangeAction, EffectStatus, EnvironmentScope};
@@ -87,6 +87,7 @@ impl EnvironmentChange {
         Self { remove: true }
     }
 
+    /// Returns the name of the command of the change.
     fn command(self) -> &'static str {
         if self.remove { UNSET } else { SET }
     }
@@ -128,6 +129,7 @@ struct Planned {
     after: Option<String>,
 }
 
+/// Builds the request from the arguments.
 fn request(args: &BoundArgs, remove: bool) -> Result<Request> {
     let command = if remove { UNSET } else { SET };
     let name = args
@@ -196,6 +198,7 @@ fn request(args: &BoundArgs, remove: bool) -> Result<Request> {
     })
 }
 
+/// Returns the text in double quotes.
 fn quoted(text: &str) -> String {
     format!("\"{}\"", text.replace('\\', "\\\\").replace('"', "\\\""))
 }
@@ -254,6 +257,7 @@ fn place_of(request: &Request, os: Os, home: &std::path::Path, command: &str) ->
     }
 }
 
+/// Reports whether the name is an identifier.
 fn is_identifier(name: &str) -> bool {
     let mut chars = name.chars();
     chars
@@ -329,6 +333,7 @@ fn current_in_file(old: &str, style: FileStyle, name: &str) -> Option<String> {
 }
 
 impl StageImpl for EnvironmentChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command().to_owned(),
@@ -337,6 +342,7 @@ impl StageImpl for EnvironmentChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let wanted = request(args, self.remove)?;
         let info = ctx.host().info();
@@ -344,12 +350,14 @@ impl StageImpl for EnvironmentChange {
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for EnvironmentChange {
+    /// Plans the change of the variable.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -370,6 +378,7 @@ impl EffectStage for EnvironmentChange {
         })
     }
 
+    /// Applies the planned change of the variable.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -530,6 +539,7 @@ impl EnvironmentChange {
 mod tests {
     use super::{FileStyle, declares, edited, is_identifier, render};
 
+    /// Covers the case: environment set edits the profile.
     #[test]
     fn environment_set_edits_the_profile() {
         let old = "# profile\nexport PATH=\"$PATH:/opt/bin\"\n";
@@ -545,6 +555,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: environment unset removes every line of the variable.
     #[test]
     fn environment_unset_removes_every_line_of_the_variable() {
         let old = "export A=1\nB=2\nexport  A='3'\nexport AB=4\n";
@@ -553,12 +564,14 @@ mod tests {
         assert_eq!(edited(&new, FileStyle::Profile, "A", None).unwrap(), new);
     }
 
+    /// Covers the case: environment set quotes a single quote of the value.
     #[test]
     fn environment_set_quotes_a_single_quote_of_the_value() {
         let new = edited("", FileStyle::Profile, "NOTE", Some("it's")).unwrap();
         assert_eq!(new, "export NOTE='it'\\''s'\n");
     }
 
+    /// Covers the case: environment set writes the machine file in the pam format.
     #[test]
     fn environment_set_writes_the_machine_file_in_the_pam_format() {
         let old = "PATH=\"/usr/bin\"\nLANG=en_US.UTF-8\n";
@@ -568,6 +581,7 @@ mod tests {
         assert!(render(FileStyle::Machine, "X", "a\nb").is_err());
     }
 
+    /// Covers the case: a name is matched whole.
     #[test]
     fn a_name_is_matched_whole() {
         assert!(declares("export CI=1", FileStyle::Profile, "CI"));
@@ -577,6 +591,7 @@ mod tests {
         assert!(!declares("export CI=1", FileStyle::Machine, "CI"));
     }
 
+    /// Covers the case: names of shell variables are identifiers.
     #[test]
     fn names_of_shell_variables_are_identifiers() {
         assert!(is_identifier("CI"));

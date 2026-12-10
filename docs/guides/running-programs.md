@@ -1,7 +1,7 @@
 ---
 name: running-programs
 description: Running external programs, waiting for them, reading their output and recording their changes.
-commands: [run, jobs, stop, retry, assert, sleep]
+commands: [run, jobs, stop, retry, assert, sleep, project.check]
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->
@@ -11,7 +11,7 @@ commands: [run, jobs, stop, retry, assert, sleep]
 <!-- Responsibility:   Guide: running external programs, waiting for them, reading their output and recording their changes. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # running-programs
@@ -45,9 +45,30 @@ run ["npm", "run", "build"] cwd: "/srv/app" show: errors tail: 40
 
 A program that exits with a non-zero code is not an error of `run`: the code is a field of the result. `assert exit_code: 0` turns an unexpected code into `E_ASSERT`, and `E_TIMEOUT` reports a program stopped by its limit.
 
+## A chain of dependent tasks
+
+A goal made of dependent steps (build, then test, then the first cause of a failure) is one command that runs in the background and returns one result; the steps after a failed step do not run.
+
+`project.check` is the chain of a project. It formats, builds, lints and tests in this order and stops at the first failed step (`stop_on: first_failure`, the default). The result is one `check_run` verdict: the outcome of every step, the first diagnostics of the failed step with file, line and message, the program that repeats that step (`rerun`) and, in `not_run`, the steps that did not run with the reason (`tool_missing`, `no_framework`, `after_failure`). `commands` replaces a step with a command of the call. When the steps do not end within `wait` (120 s by default), the rest of the check continues as one background job: the MCP server announces its end with the notification of the job (`mcp.notify_jobs`), and `jobs "<id>" view: result` returns the same verdict.
+
+```nurt
+project.check path: "/srv/app" steps: [build, test]
+```
+
+`steps` is the chain of any programs. It runs the steps in order and stops at the first step that fails; the earlier changes of the files are undone and the error names the failed step and carries the command, the exit code, the first errors that a known tool wrote (`diagnostics`) and the last lines of the output. A script (`script: true`) also stops at the first pipeline that fails and names the pipelines that did not run.
+
+```nurt
+steps {
+  run ["cargo", "build"] cwd: "/srv/app" |> assert exit_code: 0
+  run ["cargo", "test"] cwd: "/srv/app" |> assert exit_code: 0
+}
+```
+
 ## Detecting changes
 
 Files that a program changes are detected only in the paths named by `watch`; the default is the working directory of the program. `track_changes` selects `scan`, `events`, `auto` or `none`. A change made by a program is recorded in the trash, and when its previous state could not be kept it is marked irreversible.
+
+`watch` observes directories: the change tracker compares the watched directories before and after the program. When the call may use the system facility for it, the tracker also learns which process wrote each file, and leaves out a change that only processes outside the process tree of the program wrote. The facility is fanotify on Linux (the capability `CAP_SYS_ADMIN`), an event trace of the file and process providers on Windows (administrator rights) and `fs_usage` on macOS (root). A write by a process that cannot be recognised stays attributed to the program. Without the rights, no process is attributed: a file that another process changes in a watched directory while the program runs, for example a build started elsewhere, is reported as a change of the run, and the note `detection_scope` says so. Only a change that the trash records with an operation of another session, committed while the program ran, is left out and counted in `other_sessions`. When the watched directory is shared (the temporary directory of the system or a directory in which other sessions changed files), the report carries `changes_scope: shared` and the note `detection_scope`; narrow `watch` to the directory that the program changes.
 
 ```nurt
 run ["./build.sh"] cwd: "/srv/app" watch: ["/srv/app/dist"] track_changes: scan

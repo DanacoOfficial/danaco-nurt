@@ -6,7 +6,7 @@
 // Responsibility:   Holds the unit tests of the module next to it, so that the source file stays short (text).
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::*;
@@ -46,6 +46,7 @@ fn usage_names_every_option_of_a_program() {
         "--variant",
         "--preview",
         "--approve",
+        "--answer",
         "--json",
         "--format",
         "--limit",

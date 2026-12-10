@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Recipes `nurt-recipes/1`. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Receptury `nurt-recipes/1` {#recipes-nurt-recipes1}
@@ -75,7 +75,7 @@ przeszukiwany jest tylko ten plik. Receptura konta, którą ukrywa receptura pro
 o tej samej nazwie, jest wymieniana z `shadowed: true` i osiągana przez
 `scope: account`. `E_NOT_FOUND` wymienia istniejące nazwy.
 
-## 4. Kosz {#4-journal}
+## 4. Kosz {#4-trash}
 
 `save` i `remove` są operacjami kosza na jednym pliku: `save` tworzy plik (wraz
 z brakującymi katalogami) lub zastępuje jego zawartość, `remove` zastępuje

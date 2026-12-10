@@ -6,7 +6,7 @@
 // Responsibility:   Registered format `properties`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registered format `properties`.
@@ -53,10 +53,12 @@ const SNIFF_LINES: usize = 64;
 pub struct PropertiesFormat;
 
 impl DocFormat for PropertiesFormat {
+    /// Returns the identifier of the format.
     fn id(&self) -> DocFormatId {
         DocFormatId::PROPERTIES
     }
 
+    /// Returns the file extensions of the format.
     fn extensions(&self) -> &[&'static str] {
         &EXTENSIONS
     }
@@ -83,10 +85,12 @@ impl DocFormat for PropertiesFormat {
         }
     }
 
+    /// Returns the kind of the input of the format.
     fn input(&self) -> InputKind {
         InputKind::Bytes
     }
 
+    /// Opens the content as a document of the format.
     fn open(&self, content: Vec<u8>, _options: &DocOptions) -> Result<Box<dyn DocHandle>> {
         Ok(Box::new(KeyValueHandle::new(PropertiesDocument::parse(
             &content,
@@ -101,6 +105,7 @@ struct Offsets {
 }
 
 impl Offsets {
+    /// Builds the offsets of the document.
     fn of(document: &PropertiesDocument) -> Self {
         let text = &document.text;
         match document.encoding {
@@ -132,6 +137,7 @@ impl Offsets {
         }
     }
 
+    /// Converts the character offset into a byte offset.
     fn at(&self, offset: usize) -> usize {
         let local = self
             .chars
@@ -141,20 +147,24 @@ impl Offsets {
         local + self.shift
     }
 
+    /// Converts the range into a span.
     fn span(&self, range: &std::ops::Range<usize>) -> Span {
         Span::new(self.at(range.start), self.at(range.end))
     }
 }
 
 impl Backend for PropertiesDocument {
+    /// Returns the format of the document.
     fn format(&self) -> DocFormatId {
         DocFormatId::PROPERTIES
     }
 
+    /// Returns the text of the document as bytes.
     fn bytes(&self) -> Vec<u8> {
         Self::bytes(self)
     }
 
+    /// Builds the tree of the document for the bytes.
     fn tree(&self, bytes: &[u8]) -> DocTree {
         let offsets = Offsets::of(self);
         let whole = Span::new(0, bytes.len());
@@ -163,26 +173,32 @@ impl Backend for PropertiesDocument {
         })
     }
 
+    /// Returns the semantics of the format.
     fn semantics(&self) -> &'static dyn FormatSemantics {
         &SEMANTICS
     }
 
+    /// Sets the value at the key and returns the number of changes.
     fn set(&mut self, key: &KeyPath, value: &Value, create: bool) -> Result<usize> {
         Self::set(self, key, value, create)
     }
 
+    /// Removes the value at the key and returns the number of changes.
     fn remove(&mut self, key: &KeyPath) -> Result<usize> {
         Self::remove(self, key)
     }
 
+    /// Returns the values that a reference parser reads from the bytes.
     fn reference(&self, bytes: &[u8]) -> Result<Vec<Value>> {
         reparsed(Self::parse_with(bytes, self.encoding))
     }
 
+    /// Reports that the values of the format are texts.
     fn text_values(&self) -> bool {
         true
     }
 
+    /// Returns the spans that removing the key deletes.
     fn removal_spans(&self, key: &KeyPath) -> Vec<Span> {
         let Some(name) = flat_key(key).ok().and_then(|flat| single_name(&flat)) else {
             return Vec::new();
@@ -248,16 +264,19 @@ mod tests {
 
     const CREATE: SetOptions = SetOptions { create: true };
 
+    /// Opens the bytes as a document for the tests.
     fn open(bytes: &[u8]) -> Box<dyn DocHandle> {
         PropertiesFormat
             .open(bytes.to_vec(), &DocOptions::default())
             .unwrap()
     }
 
+    /// Parses the key path for the tests.
     fn key(text: &str) -> KeyPath {
         KeyPath::parse(text).unwrap()
     }
 
+    /// Covers the case: spans are offsets in the file.
     #[test]
     fn spans_are_offsets_in_the_file() {
         let handle = open(b"a=\xe9\xe9\nb=2\n");
@@ -269,6 +288,7 @@ mod tests {
         assert_eq!(bom.tree()[found[0].node].value_span.start, 5);
     }
 
+    /// Covers the case: keeps the encoding of the file when setting.
     #[test]
     fn keeps_the_encoding_of_the_file_when_setting() {
         let mut handle = open(b"name=caf\xe9\nport=1\n");
@@ -280,6 +300,7 @@ mod tests {
         assert_eq!(handle.text(), b"name=caf\xe9\nport=2\nserver.host=x\n");
     }
 
+    /// Covers the case: removes every occurrence of a repeated key.
     #[test]
     fn removes_every_occurrence_of_a_repeated_key() {
         let mut handle = open(b"a=1\n# b\nb=2\na=3\n");
@@ -291,6 +312,7 @@ mod tests {
         assert_eq!(handle.text(), b"# b\nb=2\n");
     }
 
+    /// Covers the case: sniffs key lines without sections.
     #[test]
     fn sniffs_key_lines_without_sections() {
         assert_eq!(PropertiesFormat.sniff(b"! c\na=1\n"), Confidence::Low);

@@ -2,7 +2,7 @@
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 # https://github.com/DanacoOfficial | support@danaco-group.pl
 # User configuration of a developer: another notation, Polish messages, a
-# longer journal history, an additional environment variable for programs and
+# longer log history, an additional environment variable for programs and
 # a different Python language server.
 
 [syntax]
@@ -12,9 +12,11 @@ variant = "b"
 language = "pl"
 color = "always"
 
-[journal]
-max_ops = 100
+[nurt-trash]
 max_age = "24h"
+
+[nurt-log]
+max_ops = 100
 
 [run]
 timeout = "5m"

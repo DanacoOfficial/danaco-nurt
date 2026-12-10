@@ -6,7 +6,7 @@
 // Responsibility:   The command line of pwsh and powershell.exe.
 // Dependencies:     std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The command line of the `pwsh` personality.
@@ -79,6 +79,7 @@ pub(crate) struct Options {
 }
 
 impl Default for Options {
+    /// Returns the options of an interactive session that loads the profile and shows the logo.
     fn default() -> Self {
         Options {
             source: Source::Interactive,

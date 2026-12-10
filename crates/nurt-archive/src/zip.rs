@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing zip archives.
 // Dependencies:     nurt_contracts, zip
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing zip archives.
@@ -63,6 +63,7 @@ pub(crate) fn visit<R: Read + Seek>(
     Ok(())
 }
 
+/// Reads the member at the index.
 fn read_member<R: Read + Seek>(
     archive: &mut ZipArchive<R>,
     index: usize,
@@ -129,6 +130,7 @@ enum ZipBody<'a, R: Read> {
 }
 
 impl<R: Read + Seek> Body for ZipBody<'_, R> {
+    /// Opens the content of the member.
     fn open(&mut self) -> Result<&mut dyn Read, ArchiveError> {
         match std::mem::replace(self, Self::Unavailable) {
             Self::Closed(archive, index) => {
@@ -147,6 +149,7 @@ impl<R: Read + Seek> Body for ZipBody<'_, R> {
     }
 }
 
+/// Converts the error of reading into an archive error.
 fn read_error(error: ZipError) -> ArchiveError {
     match error {
         ZipError::Io(error) => ArchiveError::from_read(Format::Zip, error),
@@ -158,6 +161,7 @@ fn read_error(error: ZipError) -> ArchiveError {
     }
 }
 
+/// Converts the error of writing into an archive error.
 fn write_error(error: ZipError) -> ArchiveError {
     match error {
         ZipError::Io(error) => ArchiveError::Io(error),
@@ -222,6 +226,7 @@ impl<W: Write> ZipSink<W> {
         }
     }
 
+    /// Returns the options of the entry for the input.
     fn options(&self, input: &Input) -> Result<FullFileOptions<'static, 'static>, ZipError> {
         let size = match input.kind {
             InputKind::File { size } => size,
@@ -252,10 +257,12 @@ impl<W: Write> ZipSink<W> {
     }
 }
 
+/// Returns the Unix time of the instant in whole seconds.
 fn unix_seconds(instant: Instant) -> i64 {
     instant.as_unix_nanos().div_euclid(NANOSECONDS_PER_SECOND)
 }
 
+/// Converts the DOS date and time into an instant.
 fn dos_to_instant(time: DateTime) -> Option<Instant> {
     if !time.is_valid() {
         return None;

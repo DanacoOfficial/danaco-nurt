@@ -6,7 +6,7 @@
 // Responsibility:   In-process systemd manager served over a peer-to-peer D-Bus connection.
 // Dependencies:     zbus
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! In-process systemd manager served over a peer-to-peer D-Bus connection.
@@ -40,6 +40,7 @@ pub(super) struct Plan {
 }
 
 impl Plan {
+    /// Builds a unit that is running after the number of lookups.
     pub(super) fn running_after(lookups: u32) -> Self {
         Self {
             lookups,
@@ -49,6 +50,7 @@ impl Plan {
         }
     }
 
+    /// Builds a unit that fails after the number of lookups.
     pub(super) fn failed_after(lookups: u32) -> Self {
         Self {
             lookups,
@@ -93,21 +95,25 @@ impl MockUnit {
         }
     }
 
+    /// Returns the unit with the state of its file set.
     pub(super) fn with_file_state(mut self, state: Option<&'static str>) -> Self {
         self.file_state = state;
         self
     }
 
+    /// Returns the unit marked as not loaded.
     pub(super) fn not_loaded(mut self) -> Self {
         self.loaded = false;
         self
     }
 
+    /// Returns the unit with the plan of the start set.
     pub(super) fn with_start(mut self, plan: Plan) -> Self {
         self.start = plan;
         self
     }
 
+    /// Returns the path of the fragment of the unit.
     fn fragment_path(&self) -> String {
         if self.file_state.is_some() {
             format!("/etc/systemd/system/{}", self.id)
@@ -131,6 +137,7 @@ pub(super) struct MockState {
 
 pub(super) type Shared = Arc<Mutex<MockState>>;
 
+/// Returns the locked state of the mock.
 fn lock(state: &Shared) -> MutexGuard<'_, MockState> {
     state.lock().unwrap()
 }
@@ -148,6 +155,7 @@ pub(super) fn object_path(id: &str) -> String {
     path
 }
 
+/// Converts the path to an owned object path.
 fn owned_path(path: &str) -> OwnedObjectPath {
     OwnedObjectPath::try_from(path.to_owned()).unwrap()
 }
@@ -187,10 +195,12 @@ struct Manager {
 }
 
 impl Manager {
+    /// Records the call of the mock.
     fn record(&self, call: String) {
         lock(&self.state).calls.lock().unwrap().push(call);
     }
 
+    /// Returns the rows of the units of the mock.
     fn rows(&self) -> Vec<UnitRow> {
         lock(&self.state)
             .units
@@ -213,6 +223,7 @@ impl Manager {
             .collect()
     }
 
+    /// Returns the unit files of the mock.
     fn files(&self) -> Vec<(String, String)> {
         lock(&self.state)
             .units
@@ -250,6 +261,7 @@ impl Manager {
         Ok(owned_path(&object_path(name)))
     }
 
+    /// Applies the change of the method to the unit.
     fn change(
         &self,
         method: &str,
@@ -272,6 +284,7 @@ impl Manager {
         Ok(())
     }
 
+    /// Queues the start job of the unit.
     fn queue_start(&self, method: &str, name: &str) -> Result<OwnedObjectPath, MockError> {
         self.change(method, name, |unit| {
             unit.active = "activating";
@@ -284,11 +297,13 @@ impl Manager {
 
 #[interface(name = "org.freedesktop.systemd1.Manager")]
 impl Manager {
+    /// Lists the units of the mock.
     fn list_units(&self) -> Vec<UnitRow> {
         self.record("ListUnits".to_owned());
         self.rows()
     }
 
+    /// Lists the units of the mock that match the patterns.
     fn list_units_by_patterns(
         &self,
         _states: Vec<String>,
@@ -301,11 +316,13 @@ impl Manager {
         Ok(self.rows())
     }
 
+    /// Lists the unit files of the mock.
     fn list_unit_files(&self) -> Vec<(String, String)> {
         self.record("ListUnitFiles".to_owned());
         self.files()
     }
 
+    /// Lists the unit files of the mock that match the patterns.
     fn list_unit_files_by_patterns(
         &self,
         _states: Vec<String>,
@@ -320,22 +337,27 @@ impl Manager {
         Ok(self.files())
     }
 
+    /// Returns the object path of the unit, if it is loaded.
     fn get_unit(&self, name: String) -> Result<OwnedObjectPath, MockError> {
         self.lookup(&name, false)
     }
 
+    /// Loads the unit and returns its object path.
     fn load_unit(&self, name: String) -> Result<OwnedObjectPath, MockError> {
         self.lookup(&name, true)
     }
 
+    /// Queues the start of the unit.
     fn start_unit(&self, name: String, _mode: String) -> Result<OwnedObjectPath, MockError> {
         self.queue_start("StartUnit", &name)
     }
 
+    /// Queues the restart of the unit.
     fn restart_unit(&self, name: String, _mode: String) -> Result<OwnedObjectPath, MockError> {
         self.queue_start("RestartUnit", &name)
     }
 
+    /// Queues the stop of the unit.
     fn stop_unit(&self, name: String, _mode: String) -> Result<OwnedObjectPath, MockError> {
         self.change("StopUnit", &name, |unit| {
             unit.active = "inactive";
@@ -344,6 +366,7 @@ impl Manager {
         Ok(owned_path(JOB_PATH))
     }
 
+    /// Enables the unit files.
     fn enable_unit_files(
         &self,
         files: Vec<String>,
@@ -357,6 +380,7 @@ impl Manager {
         Ok((true, Vec::new()))
     }
 
+    /// Disables the unit files.
     fn disable_unit_files(
         &self,
         files: Vec<String>,
@@ -369,6 +393,7 @@ impl Manager {
         Ok(Vec::new())
     }
 
+    /// Records the reload of the manager.
     fn reload(&self) {
         self.record("Reload".to_owned());
     }
@@ -381,6 +406,7 @@ struct UnitObject {
 }
 
 impl UnitObject {
+    /// Reads the unit with the function, or returns the value for a missing unit.
     fn read<T>(&self, missing: T, read: impl FnOnce(&MockUnit) -> T) -> T {
         let state = lock(&self.state);
         match self
@@ -396,31 +422,37 @@ impl UnitObject {
 
 #[interface(name = "org.freedesktop.systemd1.Unit")]
 impl UnitObject {
+    /// Returns the identifier of the unit.
     #[zbus(property)]
     fn id(&self) -> String {
         self.read(String::new(), |unit| unit.id.clone())
     }
 
+    /// Returns the description of the unit.
     #[zbus(property)]
     fn description(&self) -> String {
         self.read(String::new(), |unit| unit.description.clone())
     }
 
+    /// Returns the load state of the unit.
     #[zbus(property)]
     fn load_state(&self) -> String {
         self.read("not-found".to_owned(), |_| "loaded".to_owned())
     }
 
+    /// Returns the active state of the unit.
     #[zbus(property)]
     fn active_state(&self) -> String {
         self.read("inactive".to_owned(), |unit| unit.active.to_owned())
     }
 
+    /// Returns the sub state of the unit.
     #[zbus(property)]
     fn sub_state(&self) -> String {
         self.read("dead".to_owned(), |unit| unit.sub.to_owned())
     }
 
+    /// Returns the state of the file of the unit.
     #[zbus(property)]
     fn unit_file_state(&self) -> String {
         self.read(String::new(), |unit| {
@@ -428,11 +460,13 @@ impl UnitObject {
         })
     }
 
+    /// Returns the path of the fragment of the unit.
     #[zbus(property)]
     fn fragment_path(&self) -> String {
         self.read(String::new(), MockUnit::fragment_path)
     }
 
+    /// Returns the pending job of the unit.
     #[zbus(property)]
     fn job(&self) -> (u32, OwnedObjectPath) {
         self.read((0, owned_path(NO_JOB_PATH)), |unit| {
@@ -452,6 +486,7 @@ struct ServiceObject {
 }
 
 impl ServiceObject {
+    /// Reads the unit with the function, or returns the default value.
     fn read<T: Default>(&self, read: impl FnOnce(&MockUnit) -> T) -> T {
         lock(&self.state)
             .units
@@ -464,21 +499,25 @@ impl ServiceObject {
 
 #[interface(name = "org.freedesktop.systemd1.Service")]
 impl ServiceObject {
+    /// Returns the identifier of the main process.
     #[zbus(property, name = "MainPID")]
     fn main_pid(&self) -> u32 {
         self.read(|unit| unit.main_pid)
     }
 
+    /// Returns the user of the service.
     #[zbus(property)]
     fn user(&self) -> String {
         self.read(|unit| unit.user.clone())
     }
 
+    /// Returns the result of the service.
     #[zbus(property)]
     fn result(&self) -> String {
         self.read(|unit| unit.result.to_owned())
     }
 
+    /// Returns the exit status of the main process.
     #[zbus(property)]
     fn exec_main_status(&self) -> i32 {
         self.read(|unit| if unit.result == "success" { 0 } else { 1 })

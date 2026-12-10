@@ -6,7 +6,7 @@
 // Responsibility:   Order, implicit conversions and arithmetic of values.
 // Dependencies:     nurt_contracts, proptest
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Order, implicit conversions and arithmetic of values.

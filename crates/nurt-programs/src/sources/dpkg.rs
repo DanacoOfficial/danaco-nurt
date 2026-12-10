@@ -6,7 +6,7 @@
 // Responsibility:   Debian package database.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Debian package database.
@@ -180,25 +180,30 @@ impl DpkgSource {
 }
 
 impl Default for DpkgSource {
+    /// Creates the default value.
     fn default() -> Self {
         Self::new()
     }
 }
 
 impl ProgramSource for DpkgSource {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Package
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         let dir = Path::new(DPKG_DIR);
         exists(env, &dir.join(STATUS_FILE)) || exists(env, &dir.join(STATUS_DIR))
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let dir = Path::new(DPKG_DIR);
         let mut builder = FingerprintBuilder::new(env)
@@ -212,6 +217,7 @@ impl ProgramSource for DpkgSource {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         read_with_deadline(env, deadline, &self.id)
     }
@@ -227,6 +233,7 @@ pub fn read_packages(env: &HostEnv) -> Result<SourceData, SourceError> {
     read_with_deadline(env, &Deadline::none(), &SourceId::new(SourceId::DPKG))
 }
 
+/// Reads the status file within the deadline.
 fn read_with_deadline(
     env: &HostEnv,
     deadline: &Deadline<'_>,
@@ -256,6 +263,7 @@ fn read_with_deadline(
     Ok(data)
 }
 
+/// Reads the status file and collects the packages.
 fn read_status(
     env: &HostEnv,
     id: &SourceId,
@@ -329,6 +337,7 @@ pub fn list_executables(list: &str) -> Vec<String> {
         .collect()
 }
 
+/// Builds the program of the file owned by the package.
 fn program_of(
     file: &str,
     package: &RawPackage,
@@ -415,6 +424,7 @@ fn read_translations(
     out
 }
 
+/// Applies the translated descriptions to the package.
 fn apply_translations(
     package: &mut RawPackage,
     translations: &HashMap<String, Vec<(String, String)>>,
@@ -450,6 +460,7 @@ Package: removed\n\
 Status: deinstall ok config-files\n\
 Description: gone\n";
 
+    /// Covers the case: dpkg status parse multiline.
     #[test]
     fn dpkg_status_parse_multiline() {
         let stanzas = parse_stanzas(STATUS);
@@ -466,6 +477,7 @@ Description: gone\n";
         assert!(package_from_stanza(&stanzas[1]).is_none());
     }
 
+    /// Covers the case: status values.
     #[test]
     fn status_values() {
         assert!(is_installed("install ok installed"));
@@ -474,12 +486,14 @@ Description: gone\n";
         assert!(!is_installed(""));
     }
 
+    /// Covers the case: list keeps only binary directories.
     #[test]
     fn list_keeps_only_binary_directories() {
         let list = "/.\n/usr\n/usr/bin\n/usr/bin/ls\n/usr/lib/x/ls\n/bin/cat\n/usr/share/man/man1/ls.1.gz\n";
         assert_eq!(list_executables(list), vec!["/usr/bin/ls", "/bin/cat"]);
     }
 
+    /// Creates the package with the name and the architecture for the tests.
     fn package_named(name: &str, architecture: Option<&str>) -> RawPackage {
         RawPackage {
             name: name.to_owned(),
@@ -488,6 +502,7 @@ Description: gone\n";
         }
     }
 
+    /// Covers the case: file list is not read outside the info directory.
     #[test]
     fn file_list_is_not_read_outside_the_info_directory() {
         let dir = tempfile::tempdir().unwrap();
@@ -504,6 +519,7 @@ Description: gone\n";
         assert!(executables(&env, &package_named("tool", Some("../other"))).is_empty());
     }
 
+    /// Covers the case: continuation without field is ignored.
     #[test]
     fn continuation_without_field_is_ignored() {
         let stanzas = parse_stanzas(" orphan\nPackage: a\nnot a field\n");

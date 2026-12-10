@@ -6,7 +6,7 @@
 // Responsibility:   Tests of the fetch and rebase adapters against repositories in temporary directories; the remote of the fetch is a second local repository.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Tests of the fetch and rebase adapters against repositories in temporary
@@ -16,7 +16,7 @@ use std::fs;
 
 use gix::ObjectId;
 use nurt_contracts::error::ErrorCode;
-use nurt_git::apply::testjournal::RecordingJournal;
+use nurt_git::apply::testlog::RecordingLog;
 use nurt_git::repo::GitRepo;
 use nurt_git::testutil::test_ctx;
 
@@ -104,8 +104,8 @@ fn rebase_request(pair: &Pair, kind: RebaseKind) -> RebaseRequest {
 }
 
 fn rebase(pair: &Pair, kind: RebaseKind) -> std::result::Result<LocalOutcome, RebaseError> {
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let fetched = PlanFetch
         .fetch(&pair.repo(), &fetch_request("origin"), &mut tx, &test_ctx())
         .unwrap();
@@ -123,8 +123,8 @@ fn rebase(pair: &Pair, kind: RebaseKind) -> std::result::Result<LocalOutcome, Re
 #[test]
 fn fetch_plans_the_tracking_update_and_fetch_head() {
     let pair = Pair::new(LOCAL);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let outcome = PlanFetch
         .fetch(&pair.repo(), &fetch_request("origin"), &mut tx, &test_ctx())
         .unwrap();
@@ -168,8 +168,8 @@ fn fetch_plans_the_tracking_update_and_fetch_head() {
 #[test]
 fn fetch_rejects_an_unknown_remote() {
     let pair = Pair::new(LOCAL);
-    let journal = RecordingJournal::new();
-    let mut tx = journal.begin();
+    let log = RecordingLog::new();
+    let mut tx = log.begin();
     let error = PlanFetch
         .fetch(
             &pair.repo(),

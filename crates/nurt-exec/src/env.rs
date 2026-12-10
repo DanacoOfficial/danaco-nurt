@@ -6,7 +6,7 @@
 // Responsibility:   Environment of one execution.
 // Dependencies:     nurt_catalog, nurt_contracts, nurt_testkit, nurt_types, rayon
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Environment of one execution.
@@ -22,7 +22,7 @@ use nurt_contracts::env::{Clock, Host};
 use nurt_contracts::envelope::{DEFAULT_TIMEOUT, RequestOptions};
 use nurt_contracts::error::{Error, ErrorCode, Result, Stage};
 use nurt_contracts::fs::Fs;
-use nurt_contracts::journal::JournalStore;
+use nurt_contracts::log::LogStore;
 use nurt_contracts::services::Services;
 use nurt_contracts::stage::{CancelToken, DiscardEvents, EventSink, Extensions, Limits};
 use rayon::ThreadPool;
@@ -31,7 +31,7 @@ use rayon::ThreadPool;
 type ExtensionInstaller = Arc<dyn Fn(&mut Extensions) + Send + Sync>;
 
 /// Everything an execution may use: the registry of commands, the world
-/// (file system, journal, clock, host, services), the request (configuration,
+/// (file system, log, clock, host, services), the request (configuration,
 /// options, cancellation, time limit) and the receiver of events.
 ///
 /// The stage contexts of the execution are built from this environment with
@@ -45,14 +45,14 @@ type ExtensionInstaller = Arc<dyn Fn(&mut Extensions) + Send + Sync>;
 /// use std::time::Duration;
 /// use nurt_catalog::Registry;
 /// use nurt_exec::ExecEnv;
-/// use nurt_testkit::{clock::VirtualClock, host::TestHost, journal::NoopJournal, vfs::VirtualFs};
+/// use nurt_testkit::{clock::VirtualClock, host::TestHost, log::NoopLog, vfs::VirtualFs};
 ///
 /// let clock = Arc::new(VirtualClock::new());
 /// let fs = Arc::new(VirtualFs::new(clock.clone()));
 /// let env = ExecEnv::new(
 ///     Arc::new(Registry::load_embedded()?),
 ///     fs.clone(),
-///     Arc::new(NoopJournal::new(fs)),
+///     Arc::new(NoopLog::new(fs)),
 ///     clock,
 ///     Arc::new(TestHost::linux()),
 /// )
@@ -66,9 +66,9 @@ pub struct ExecEnv {
     pub registry: Arc<Registry>,
     /// Read-only file system.
     pub fs: Arc<dyn Fs>,
-    /// Operation journal; the only path for changes. Absent in an
+    /// Operation log; the only path for changes. Absent in an
     /// environment for programs that only read.
-    pub journal: Option<Arc<dyn JournalStore>>,
+    pub log: Option<Arc<dyn LogStore>>,
     /// Clock.
     pub clock: Arc<dyn Clock>,
     /// Host facts.
@@ -96,6 +96,10 @@ pub struct ExecEnv {
     /// Values of the parameters of the script, in declaration order, bound
     /// before the run.
     pub params: Vec<(String, nurt_contracts::bound::BoundExpr)>,
+    /// Named results given to the program before it runs, such as the facts
+    /// of the session; a parameter of the script of the same name replaces
+    /// the value.
+    pub values: Vec<(String, nurt_contracts::value::Value)>,
     /// Seed of `random()` and `uuid()`; entropy of the process when absent.
     pub seed: Option<u64>,
     extensions: Vec<ExtensionInstaller>,
@@ -109,14 +113,14 @@ impl ExecEnv {
     pub fn new(
         registry: Arc<Registry>,
         fs: Arc<dyn Fs>,
-        journal: Arc<dyn JournalStore>,
+        log: Arc<dyn LogStore>,
         clock: Arc<dyn Clock>,
         host: Arc<dyn Host>,
     ) -> Self {
-        Self::build(registry, fs, Some(journal), clock, host)
+        Self::build(registry, fs, Some(log), clock, host)
     }
 
-    /// An environment without a journal, for programs that only read.
+    /// An environment without a log, for programs that only read.
     ///
     /// An effect stage fails with `E_STAGE_FAILED` at the apply step; a
     /// preview, which ends after the plan of the effect, runs.
@@ -130,17 +134,18 @@ impl ExecEnv {
         Self::build(registry, fs, None, clock, host)
     }
 
+    /// Builds an environment from the given parts, with the default configuration, options and services, a new cancellation token and no timeout.
     fn build(
         registry: Arc<Registry>,
         fs: Arc<dyn Fs>,
-        journal: Option<Arc<dyn JournalStore>>,
+        log: Option<Arc<dyn LogStore>>,
         clock: Arc<dyn Clock>,
         host: Arc<dyn Host>,
     ) -> Self {
         Self {
             registry,
             fs,
-            journal,
+            log,
             clock,
             host,
             config: Arc::default(),
@@ -153,6 +158,7 @@ impl ExecEnv {
             pool: None,
             ast_hash: None,
             params: Vec::new(),
+            values: Vec::new(),
             seed: None,
             extensions: Vec::new(),
         }
@@ -252,6 +258,13 @@ impl ExecEnv {
         self
     }
 
+    /// Sets the named results given to the program before it runs.
+    #[must_use]
+    pub fn with_values(mut self, values: Vec<(String, nurt_contracts::value::Value)>) -> Self {
+        self.values = values;
+        self
+    }
+
     /// Sets the seed of `random()` and `uuid()`.
     #[must_use]
     pub fn with_seed(mut self, seed: u64) -> Self {
@@ -304,6 +317,7 @@ impl ExecEnv {
 }
 
 impl fmt::Debug for ExecEnv {
+    /// Writes the debug description of the environment.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ExecEnv")
             .field("registry", &self.registry.len())

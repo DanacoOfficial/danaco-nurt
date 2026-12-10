@@ -6,7 +6,7 @@
 // Responsibility:   The `sql` stage.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `sql` stage.
@@ -14,7 +14,7 @@
 use std::path::PathBuf;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::sql_text::changes_database;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, ReadStage,
@@ -31,7 +31,7 @@ const COMMAND: &str = "sql";
 ///
 /// A call whose statements only read opens the database read-only. A call
 /// with a statement that changes something, or with `write: true`, is an
-/// effect: the operation journal preserves the database file and its
+/// effect: the operation log preserves the database file and its
 /// `-wal`, `-shm` and `-journal` files first, the statements run in one
 /// transaction, and `write` is only an explicit form. `write: false` keeps
 /// the call read-only, and a statement that changes the database then fails
@@ -51,6 +51,7 @@ const COMMAND: &str = "sql";
 pub struct SqlStage;
 
 impl StageImpl for SqlStage {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -84,10 +85,12 @@ impl StageImpl for SqlStage {
         })
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -181,6 +184,7 @@ impl EffectStage for SqlStage {
     }
 }
 
+/// Builds the request from the arguments.
 fn request(args: &BoundArgs, ctx: &ExecCtx) -> Result<SqlRequest> {
     let display = path_arg(args)?;
     let query = query_arg(args)?;
@@ -206,6 +210,7 @@ fn base_dir(ctx: &ExecCtx) -> Option<PathBuf> {
         .map(PathBuf::from)
 }
 
+/// Returns the path given in the arguments.
 fn path_arg(args: &BoundArgs) -> Result<String> {
     match args.require("path")? {
         Value::Path(path) | Value::Text(path) => Ok(path.clone()),
@@ -213,6 +218,7 @@ fn path_arg(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the query given in the arguments.
 fn query_arg(args: &BoundArgs) -> Result<String> {
     match args.require("query")? {
         Value::Text(query) => Ok(query.clone()),
@@ -220,6 +226,7 @@ fn query_arg(args: &BoundArgs) -> Result<String> {
     }
 }
 
+/// Returns the parameters given in the arguments.
 fn params_arg(args: &BoundArgs) -> Result<SqlParams> {
     match args.value("params") {
         None | Some(Value::Null) => Ok(SqlParams::List(Vec::new())),
@@ -234,6 +241,7 @@ fn write_arg(args: &BoundArgs) -> Result<Option<bool>> {
     args.bool("write")
 }
 
+/// Builds the error of an argument of a wrong type.
 fn type_error(name: &str, expected: &str, found: &Value) -> Error {
     Error::new(
         ErrorCode::Type,

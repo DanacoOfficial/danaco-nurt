@@ -6,7 +6,7 @@
 // Responsibility:   Reading of trees and commits and writing of replayed commits.
 // Dependencies:     bstr, gix, gix_object, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading of trees and commits and writing of replayed commits.
@@ -252,6 +252,7 @@ pub(super) fn diff_trees(
     Ok(out)
 }
 
+/// Adds the differences between the two trees to the output.
 fn diff_into(
     repo: &gix::Repository,
     old: Option<ObjectId>,
@@ -275,6 +276,7 @@ fn diff_into(
     Ok(())
 }
 
+/// Adds the difference between the two entries to the output.
 fn diff_entry(
     repo: &gix::Repository,
     before: Option<&Entry>,
@@ -309,6 +311,7 @@ fn diff_entry(
     Ok(())
 }
 
+/// Builds the leaf of the entry.
 fn leaf(entry: &Entry) -> Leaf {
     Leaf {
         mode: entry.mode,
@@ -325,24 +328,28 @@ pub(super) fn mode_text(mode: EntryMode) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: first line stops at the first line break.
     #[test]
     fn first_line_stops_at_the_first_line_break() {
         assert_eq!(first_line(BStr::new("subj  \n\nbody\n")), "subj  ");
         assert_eq!(first_line(BStr::new("no newline")), "no newline");
     }
 
+    /// Covers the case: oneline joins the first paragraph.
     #[test]
     fn oneline_joins_the_first_paragraph() {
         assert_eq!(oneline(BStr::new("one\ntwo \n\nbody\n")), "one two");
         assert_eq!(oneline(BStr::new("\n\nlate subject\n")), "late subject");
     }
 
+    /// Covers the case: join omits the separator at the root.
     #[test]
     fn join_omits_the_separator_at_the_root() {
         assert_eq!(join(BStr::new(""), BStr::new("a")), "a");
         assert_eq!(join(BStr::new("d"), BStr::new("a")), "d/a");
     }
 
+    /// Covers the case: mode text has six octal digits.
     #[test]
     fn mode_text_has_six_octal_digits() {
         let blob = EntryMode::from(gix_object::tree::EntryKind::Blob);

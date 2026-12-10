@@ -6,7 +6,7 @@
 // Responsibility:   Frozen contracts of Danaco Nurt.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Frozen contracts of Danaco Nurt.
@@ -29,7 +29,7 @@
 //! | [`env`](mod@env) | clock and host interfaces |
 //! | [`report`] | effect report `nurt-report/1` |
 //! | [`envelope`] | request envelope `nurt-request/1` and response |
-//! | [`journal`] | journal store, mutation transactions and admission |
+//! | [`log`] | log store, mutation transactions and admission |
 //! | [`continuation`] | continuation of shortened results: the field `continuation`, the sink of the stages and the resume interface |
 //! | [`sql_text`] | lexical reading of SQL text: statement boundaries and the kind of each statement |
 //! | [`fs`] | file system interface |
@@ -39,6 +39,7 @@
 //! | [`schema`] | published JSON schemas |
 //! | [`product`] | product name, canonical description and version, help and banner texts |
 //! | [`protect`] | the protected paths that no command removes, moves or overwrites as a whole |
+//! | [`reproducible`] | the directories that a build recreates and that `remove` deletes without a copy in the trash |
 
 #![deny(missing_docs)]
 #![forbid(unsafe_code)]
@@ -52,12 +53,13 @@ pub mod env;
 pub mod envelope;
 pub mod error;
 pub mod fs;
-pub mod journal;
+pub mod log;
 pub mod keypath;
 pub mod kinds;
 pub mod product;
 pub mod protect;
 pub mod record;
+pub mod reproducible;
 pub mod report;
 pub mod schema;
 pub mod services;

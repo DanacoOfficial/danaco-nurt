@@ -6,7 +6,7 @@
 // Responsibility:   Modifiers of argument and loop-variable references: %~fdpnxsatz and %~$PATH:.
 // Dependencies:     env
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modifiers of argument and loop-variable references: `%~fdpnxsatz1`
@@ -81,6 +81,7 @@ const ATTRIBUTE_LETTERS: [(u32, char); 9] = [
 /// assert_eq!(attribute_string(ATTRIBUTE_ARCHIVE), "--a------");
 /// assert_eq!(attribute_string(ATTRIBUTE_ARCHIVE | ATTRIBUTE_READONLY), "-ra------");
 /// ```
+/// The example shows the use of `attribute_string`.
 #[must_use]
 pub fn attribute_string(attributes: u32) -> String {
     ATTRIBUTE_LETTERS
@@ -182,6 +183,7 @@ impl Modifiers {
         *self == Self::default()
     }
 
+    /// Builds the modifiers from the letters and the search list.
     fn from_letters(letters: &[char], search: Option<String>) -> Self {
         let mut modifiers = Self {
             search,
@@ -203,6 +205,7 @@ impl Modifiers {
         modifiers
     }
 
+    /// Reports whether the modifiers select a part of the name.
     fn has_name_part(&self) -> bool {
         self.drive || self.path || self.name || self.extension
     }
@@ -219,6 +222,7 @@ pub struct Reference {
     pub length: usize,
 }
 
+/// Reports whether the character is a modifier letter.
 fn is_modifier_letter(c: char) -> bool {
     matches!(
         c.to_ascii_lowercase(),
@@ -244,6 +248,7 @@ fn is_modifier_letter(c: char) -> bool {
 /// assert_eq!((reference.target, reference.length), ('0', 3));
 /// assert!(parse_reference("q1", &|c| c.is_ascii_digit()).is_none());
 /// ```
+/// The example shows the use of `parse_reference`.
 #[must_use]
 pub fn parse_reference(text: &str, is_target: &dyn Fn(char) -> bool) -> Option<Reference> {
     let chars: Vec<char> = text.chars().collect();
@@ -307,6 +312,7 @@ fn parse_search_reference(
 /// let text = apply_modifiers("\"a b\"", &quotes_only, &paths, &Environment::new(), &NoDynamicVariables);
 /// assert_eq!(text, "a b");
 /// ```
+/// The example shows the use of `apply_modifiers`.
 #[must_use]
 pub fn apply_modifiers(
     value: &str,
@@ -445,6 +451,7 @@ pub struct PathPieces<'a> {
 /// assert_eq!(pieces.name, "file.tar");
 /// assert_eq!(pieces.extension, ".gz");
 /// ```
+/// The example shows the use of `split_path`.
 #[must_use]
 pub fn split_path(path: &str) -> PathPieces<'_> {
     let (drive, rest) = split_drive(path);
@@ -499,6 +506,7 @@ fn split_drive(path: &str) -> (&str, &str) {
 /// assert_eq!(qualify_path("\\x", "D:\\work", &none), "D:\\x");
 /// assert_eq!(qualify_path("E:y", "C:\\work", &none), "E:\\y");
 /// ```
+/// The example shows the use of `qualify_path`.
 #[must_use]
 pub fn qualify_path(
     path: &str,

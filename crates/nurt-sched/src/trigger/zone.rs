@@ -6,7 +6,7 @@
 // Responsibility:   Time zones of schedules.
 // Dependencies:     jiff, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Time zones of schedules.
@@ -46,6 +46,7 @@ pub(crate) fn get(name: &str) -> Result<TimeZone, Error> {
     TimeZone::get(name).map_err(|_| unknown(name))
 }
 
+/// Builds the error for an unknown time zone with suggestions.
 fn unknown(name: &str) -> Error {
     let mut error = invalid(format!(
         "unknown time zone `{name}`; give an IANA name such as `Europe/Warsaw` or `UTC`"
@@ -62,6 +63,7 @@ fn unknown(name: &str) -> Error {
     error
 }
 
+/// Returns the names of the zones that resemble the name.
 fn candidates(name: &str) -> Vec<String> {
     let wanted = name.to_ascii_lowercase();
     let mut scored: Vec<(usize, String)> = tz::db()
@@ -82,6 +84,7 @@ fn candidates(name: &str) -> Vec<String> {
         .collect()
 }
 
+/// Returns the edit distance between the two texts.
 fn edit_distance(a: &str, b: &str) -> usize {
     let b: Vec<char> = b.chars().collect();
     let mut previous: Vec<usize> = (0..=b.len()).collect();

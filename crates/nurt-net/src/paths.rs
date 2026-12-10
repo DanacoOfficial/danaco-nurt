@@ -6,7 +6,7 @@
 // Responsibility:   Paths of the arguments of the network commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-06
+// Version:          0.1.10, 2026-12-06
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Paths of the arguments of the network commands.

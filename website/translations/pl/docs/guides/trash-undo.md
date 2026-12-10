@@ -11,12 +11,12 @@ commands: [history, undo, redo, log.status, trash.space, trash.limits, trash.pin
 <!-- Responsibility:   Guide: repairing a mistake with the trash: history, undo, redo, limits and space. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # kosz i cofnięcie {#trash-undo}
 
-## Kosz {#the-journal}
+## Kosz {#the-trash}
 
 Każda zmiana plików, wartości dostawców lub stanu repozytorium jest rejestrowana wraz z poprzednim stanem. `history` wyświetla operacje, od najnowszej, wraz z ich stanem: `available`, `partial`, `expired` lub `undone`. `limit`, `since`, `before` i `path` zawężają listę.
 

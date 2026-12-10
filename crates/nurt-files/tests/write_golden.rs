@@ -6,7 +6,7 @@
 // Responsibility:   Examples of `docs/commands/write.md`, run on the virtual file system, and the validation of written text.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/write.md`, run on the virtual file system,
@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::{AbsPath, Follow, Fs};
-use nurt_contracts::journal::{JournalStore, RollbackReason};
+use nurt_contracts::log::{LogStore, RollbackReason};
 use nurt_contracts::keypath::KeyPath;
 use nurt_contracts::record::{Change, ChangeAction, LineEnding};
 use nurt_contracts::report::Notable;
@@ -34,7 +34,7 @@ use nurt_contracts::stage::{ArgValue, BoundArgs, StageImpl, StageInput};
 use nurt_contracts::value::{Fields, Record, Size, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 const COMMAND: &str = "write";
@@ -77,7 +77,7 @@ fn run(test: &TestContext, args: &BoundArgs) -> Result<Run> {
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
     let notable = plan.notable.iter().map(|entry| entry.code).collect();
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     let changes = effect.apply(args, plan, tx.as_mut(), &ctx)?.changes;
     support_report::assert_changes_valid(args.command(), &changes);
     tx.commit()?;
@@ -91,17 +91,17 @@ fn app() -> TestContext {
 }
 
 fn assert_every_change_declared(test: &TestContext) {
-    let calls = test.journal().calls();
+    let calls = test.log().calls();
     let declared: usize = calls
         .iter()
         .map(|call| match call {
-            JournalCall::Preserve { targets, .. } => targets.len(),
+            LogCall::Preserve { targets, .. } => targets.len(),
             _ => 0,
         })
         .sum();
     let applied = calls
         .iter()
-        .filter(|call| matches!(call, JournalCall::Apply { ok: true, .. }))
+        .filter(|call| matches!(call, LogCall::Apply { ok: true, .. }))
         .count();
     assert!(declared > 0);
     assert_eq!(declared, applied);
@@ -136,6 +136,25 @@ fn creates_a_file_with_multiline_content() {
     )
     .unwrap_err();
     assert_eq!(again.code(), ErrorCode::Exists);
+}
+
+/// A write over an existing file shows the difference of the text in the
+/// change, as `edit` does.
+#[test]
+fn an_overwrite_shows_the_difference_of_the_text() {
+    let test = app();
+    let path = abs("/home/user/app/config.txt");
+    test.fs().write_file(&path, b"a=1\nb=2\nc=3\n").unwrap();
+    let written = run(
+        &test,
+        &write_args("/home/user/app/config.txt", "a=1\nb=5\nc=3\n", "overwrite"),
+    )
+    .unwrap();
+    let change = &written.changes[0];
+    assert_eq!((change.added, change.removed), (Some(1), Some(1)));
+    let hunks = change.diff.as_ref().expect("the change carries the difference");
+    assert_eq!(hunks.len(), 1);
+    assert_eq!(hunks[0].lines, [" a=1", "-b=2", "+b=5", " c=3"]);
 }
 
 #[test]
@@ -268,7 +287,7 @@ fn a_stale_etag_changes_nothing() {
     let error = run(&test, &args).unwrap_err();
     assert_eq!(error.code(), ErrorCode::Stale);
     assert_eq!(test.fs().read_file(&notes).unwrap(), b"edited elsewhere\n");
-    assert!(test.journal().calls().is_empty());
+    assert!(test.log().calls().is_empty());
 }
 
 /// Document service that knows `.json` files and reports one syntax error
@@ -338,7 +357,7 @@ fn run_checked(test: &TestContext, args: &BoundArgs) -> Result<Vec<Change>> {
     let ctx = test.ctx();
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(COMMAND));
+    let mut tx = test.log().begin(begin_request(COMMAND));
     match effect.apply(args, plan, tx.as_mut(), &ctx) {
         Ok(outcome) => {
             let changes = outcome.changes;
@@ -375,9 +394,9 @@ fn a_new_syntax_error_rolls_the_write_back() {
     );
     // The new content is checked before the first change: nothing is
     // declared or written, so the file keeps its content.
-    assert!(!test.journal().calls().iter().any(|call| matches!(
+    assert!(!test.log().calls().iter().any(|call| matches!(
         call,
-        JournalCall::Preserve { .. } | JournalCall::Apply { .. }
+        LogCall::Preserve { .. } | LogCall::Apply { .. }
     )));
     assert_eq!(test.fs().read_file(&config).unwrap(), b"{\"port\": 80}\n");
 }

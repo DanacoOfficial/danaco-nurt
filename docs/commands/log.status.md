@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents log.status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # log.status
@@ -42,9 +42,9 @@ whichever scope is given.
 The effective limits are resolved from seven configuration levels, in
 increasing precedence: built-in defaults, the system file, the user file, the
 project file `.nurt.toml` (only for a trusted project), the file named by
-`NURT_CONFIG`, the `NURT_JOURNAL_*` environment variables and run-time
+`NURT_CONFIG`, the `NURT_TRASH_*` and `NURT_LOG_MAX_OPS` environment variables and run-time
 settings of `trash.limits`. Every limit is reported with the level that set
-it. A protection floor (`journal.floor.max_ops`, `journal.floor.max_age`)
+it. A protection floor (`nurt-log.floor.max_ops`, `nurt-trash.floor.max_age`)
 raises lower values from any level; a raised limit has the source `floor`.
 
 | Field | Meaning |
@@ -56,7 +56,7 @@ raises lower values from any level; a raised limit has the source `floor`.
 | `bytes_expiring` | logical bytes of the entries that are being released |
 | `bytes_reclaimable` | the part of `bytes` that reclaim for space may release now: the entries that can be undone, partial entries and undone entries |
 | `entries_in_active_sessions` | entries that the limits `steps` and `age` do not expire yet, because the session that made them has not ended |
-| `session_idle` | time without an operation after which a session has ended (`journal.session_idle`) |
+| `session_idle` | time without an operation after which a session has ended (`nurt-log.session_idle`) |
 | `limits` | the limits `steps`, `age` and `size`, each with `name`, `value`, `source`, `scope` and `floor` |
 | `volume` | mount point of the volume |
 | `oldest` | commit time of the oldest entry that can be undone |

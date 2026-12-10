@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents trash.limits.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # trash.limits
@@ -34,16 +34,16 @@ Wpis wygasa, gdy przekroczony zostanie dowolny z trzech limitów:
 
 | Limit | Klucz | Znaczenie |
 |---|---|---|
-| `steps` | `journal.max_ops` | wpis `n` wygasa, gdy liczba późniejszych operacji zmieniających osiągnie limit; operacja zbiorcza, cofnięcie i ponowienie liczą się jako jedna operacja każde |
-| `age` | `journal.max_age` | wpis wygasa, gdy jego wiek osiągnie limit; wiek jest mierzony przez `journal.age_clock` |
-| `size` | `journal.max_size` | gdy bajty przechowywane na woluminie przekroczą budżet, najstarsze wpisy wygasają, aż przechowywane bajty się zmieszczą |
+| `steps` | `nurt-log.max_ops` | wpis `n` wygasa, gdy liczba późniejszych operacji zmieniających osiągnie limit; operacja zbiorcza, cofnięcie i ponowienie liczą się jako jedna operacja każde |
+| `age` | `nurt-trash.max_age` | wpis wygasa, gdy jego wiek osiągnie limit; wiek jest mierzony przez `nurt-trash.age_clock` |
+| `size` | `nurt-trash.max_size` | gdy bajty przechowywane na woluminie przekroczą budżet, najstarsze wpisy wygasają, aż przechowywane bajty się zmieszczą |
 
 `unlimited` wyłącza limit. Wolne miejsce dla użytkownika jest w każdym
 przypadku chronione: kosz nigdy nie przechowuje danych poniżej rezerwy
 miejsca woluminu.
 
 Limit kroków i limit wieku nie powodują wygasania wpisów sesji, która się nie
-zakończyła: sesja się zakończyła, gdy przez `journal.session_idle` (domyślnie 4
+zakończyła: sesja się zakończyła, gdy przez `nurt-log.session_idle` (domyślnie 4
 godziny) nie wykonała żadnej operacji, a do tego czasu wszystkie jej wpisy
 pozostają możliwe do cofnięcia niezależnie od liczby i wieku, także po obniżeniu
 `steps` lub `age`. Budżet rozmiaru i potrzeba wolnego miejsca dotyczą każdego
@@ -54,11 +54,11 @@ jest zgłaszany zwykłym znacznikiem `irreversible`. Wpisy bez sesji nie należ�
 Każdy limit jest rozstrzygany osobno z siedmiu poziomów, w rosnącej kolejności
 pierwszeństwa: wartości domyślne wbudowane, plik systemowy, plik użytkownika,
 plik projektu `.nurt.toml` (tylko dla zaufanego projektu), plik wskazany przez
-`NURT_CONFIG`, zmienne środowiskowe `NURT_JOURNAL_*` oraz ustawienia czasu
-wykonania wprowadzone tym poleceniem. `journal.volume."<mount>".*` ma
+`NURT_CONFIG`, zmienne środowiskowe `NURT_TRASH_*` i `NURT_LOG_MAX_OPS` oraz ustawienia czasu
+wykonania wprowadzone tym poleceniem. `nurt-trash.volume."<mount>".*` ma
 pierwszeństwo przed kluczem ogólnym tego samego poziomu.
 
-Dolny próg ochrony, `journal.floor.max_ops` i `journal.floor.max_age`, ustawia
+Dolny próg ochrony, `nurt-log.floor.max_ops` i `nurt-trash.floor.max_age`, ustawia
 administrator w pliku systemowym albo aplikacja osadzająca. Niższa wartość z
 dowolnego poziomu, w tym z tego polecenia, jest podnoszona do progu i
 raportowana jako `raised_to_floor`. Wartości z pliku projektu są podnoszone do
@@ -70,8 +70,8 @@ już wygasły. Ze wspólnym parametrem `preview: true` polecenie raportuje
 obowiązujące limity i wpisy, które by wygasły, i niczego nie zmienia.
 
 `scope: session` zachowuje limity do końca sesji żądania albo do upływu
-`session.ttl` bez wywołań sesji. `scope: user` zapisuje sekcję `[journal]` pliku
-konfiguracji użytkownika, albo tabelę `[journal.volume."<mount>"]` z `volume`,
+`session.ttl` bez wywołań sesji. `scope: user` zapisuje sekcje `[nurt-log]` (limit kroków) i `[nurt-trash]` (limit wieku, budżet rozmiaru) pliku
+konfiguracji użytkownika, albo tabelę `[nurt-trash.volume."<mount>"]` z `volume`,
 zachowując jego komentarze i układ. Brakujące katalogi pliku są tworzone. Zmiana
 jest zapisywana jako wpis kosza rodzaju `trash.limits`, który nie liczy
 się jako krok; `undo` tego wpisu przywraca poprzednią zawartość pliku.

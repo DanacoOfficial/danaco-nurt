@@ -6,7 +6,7 @@
 // Responsibility:   The interactive session (`nurt repl`).
 // Dependencies:     crossterm, nurt_contracts, nurt_core, reedline, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The interactive session (`nurt repl`).
@@ -140,6 +140,7 @@ impl<'a> PlainLines<'a> {
 }
 
 impl LineSource for PlainLines<'_> {
+    /// Reads a line of the input.
     fn read_line(&mut self) -> Input {
         let mut line = String::new();
         match self.input.read_line(&mut line) {
@@ -152,10 +153,12 @@ impl LineSource for PlainLines<'_> {
         }
     }
 
+    /// Returns the failure of the input.
     fn failure(&self) -> Option<String> {
         self.failure.clone()
     }
 
+    /// Returns the label of the input failure.
     fn failure_label(&self) -> &'static str {
         "the input cannot be read"
     }
@@ -212,6 +215,7 @@ struct Suggestions {
 }
 
 impl Suggestions {
+    /// Creates the completer of the vocabulary.
     fn new(vocabulary: Vocabulary) -> Self {
         Self {
             vocabulary,
@@ -271,6 +275,7 @@ impl Suggestions {
 }
 
 impl reedline::Completer for Suggestions {
+    /// Returns the completions of the line at the position.
     fn complete(&mut self, line: &str, pos: usize) -> CompletionResult {
         let (start, found) = self.candidates(line, pos);
         let suggestions: Vec<Suggestion> = found
@@ -290,6 +295,7 @@ impl reedline::Completer for Suggestions {
 struct Coloured(Vocabulary, Theme);
 
 impl Highlighter for Coloured {
+    /// Returns the highlighted form of the line.
     fn highlight(&self, line: &str, _cursor: usize) -> StyledText {
         let mut styled = StyledText::new();
         for (kind, part) in self.0.tokens(line) {
@@ -320,6 +326,7 @@ pub struct PromptView {
 struct Completeness;
 
 impl Validator for Completeness {
+    /// Validates whether the line is complete.
     fn validate(&self, line: &str) -> ValidationResult {
         if scan::balance(line).is_incomplete() {
             ValidationResult::Incomplete
@@ -423,6 +430,7 @@ impl EditorLines {
         }
     }
 
+    /// Builds the line editor with the vocabulary and the history.
     fn build(vocabulary: &Vocabulary, history: Option<Box<FileBackedHistory>>) -> Self {
         let theme = Theme::detect();
         let edit_file = std::env::temp_dir().join(format!("nurt-edit-{}.nurt", std::process::id()));
@@ -457,6 +465,7 @@ impl EditorLines {
 }
 
 impl LineSource for EditorLines {
+    /// Reads a line with the line editor.
     fn read_line(&mut self) -> Input {
         match self.editor.read_line(&self.prompt) {
             Ok(Signal::Success(line)) => Input::Line(line),
@@ -469,10 +478,12 @@ impl LineSource for EditorLines {
         }
     }
 
+    /// Returns the failure of the line editor.
     fn failure(&self) -> Option<String> {
         self.failure.clone()
     }
 
+    /// Shows the base directory when it changed.
     fn show_base(&mut self, base: Option<&str>) {
         if self.shown_base.as_deref() == base {
             return;
@@ -484,10 +495,12 @@ impl LineSource for EditorLines {
         );
     }
 
+    /// Sets the view of the prompt.
     fn show_prompt(&mut self, view: &PromptView) {
         self.prompt.view = view.clone();
     }
 
+    /// Applies the settings to the line editor.
     fn configure(&mut self, settings: &EditorSettings) {
         let editor = std::mem::replace(&mut self.editor, Reedline::create());
         self.editor = editor
@@ -522,7 +535,7 @@ struct Job {
 /// The base directory is the directory against which the session resolves
 /// the relative paths of the programs typed in it: every program runs with it
 /// as the call parameter `base`. It is a state of the session only; the
-/// language has no current directory, and the journal records absolute paths.
+/// language has no current directory, and the log records absolute paths.
 pub struct Session<'a> {
     engine: &'a Engine,
     style: Palette,
@@ -581,6 +594,7 @@ fn resolve_base(base: Option<&Path>, target: &Path) -> Result<PathBuf, String> {
     }
 }
 
+/// Splits the line into the first word and the rest.
 fn split_word(line: &str) -> (&str, &str) {
     match line.split_once(char::is_whitespace) {
         Some((word, rest)) => (word, rest.trim()),
@@ -1028,6 +1042,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Reads the lines of the source and runs them.
     fn read_lines(
         &mut self,
         lines: &mut dyn LineSource,
@@ -1133,6 +1148,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Runs the line.
     fn run_line(
         &mut self,
         line: &str,
@@ -1177,6 +1193,7 @@ impl<'a> Session<'a> {
         self.after_program(err)
     }
 
+    /// Returns whether the line defines a function.
     fn defines_function(&self, line: &str) -> bool {
         line.trim_start()
             .strip_prefix("define")
@@ -1203,6 +1220,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Applies the built-in command of the session.
     fn apply_word(
         &mut self,
         command: Command,
@@ -1246,6 +1264,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Starts the program and returns its handle.
     fn start(&self, program: &str) -> ExecHandle {
         self.interrupt.take();
         tty::set_foreign_job_numbers(self.jobs.iter().map(|job| job.id).collect());
@@ -1309,6 +1328,7 @@ impl<'a> Session<'a> {
         PromptView { left, right }
     }
 
+    /// Returns the facts that the prompt shows.
     fn prompt_facts(&self) -> prompt::PromptFacts {
         let seconds = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
@@ -1570,6 +1590,7 @@ impl<'a> Session<'a> {
         Ok(Flow::Continue)
     }
 
+    /// Finishes the execution and writes the result.
     fn finish(&mut self, handle: &ExecHandle, out: &mut dyn Write) -> io::Result<()> {
         let response = loop {
             if self.interrupt.take() {
@@ -1585,6 +1606,7 @@ impl<'a> Session<'a> {
         Ok(())
     }
 
+    /// Writes the help of the topic.
     fn help(&self, topic: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
         if topic.is_empty() {
             return writeln!(out, "{}", text::help_intro());
@@ -1595,6 +1617,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Lists the background jobs.
     fn list_jobs(&self, out: &mut dyn Write) -> io::Result<()> {
         for job in &self.jobs {
             let state = if job.handle.is_finished() {
@@ -1653,6 +1676,7 @@ impl<'a> Session<'a> {
             .then_some(Some(number))
     }
 
+    /// Starts the program as a background job.
     fn background(
         &mut self,
         program: &str,
@@ -1707,6 +1731,7 @@ impl<'a> Session<'a> {
             .ok_or_else(|| "no such job".to_owned())
     }
 
+    /// Brings the job to the foreground.
     fn foreground(
         &mut self,
         argument: &str,
@@ -1743,6 +1768,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Cancels the job.
     fn kill(&mut self, argument: &str, out: &mut dyn Write, err: &mut dyn Write) -> io::Result<()> {
         let argument = argument.strip_prefix('%').unwrap_or(argument);
         if let Some(number) = self.terminal_target(argument) {
@@ -1761,6 +1787,7 @@ impl<'a> Session<'a> {
         }
     }
 
+    /// Cancels all background jobs.
     fn cancel_all(&mut self) {
         for job in self.jobs.drain(..) {
             job.handle.cancel();
@@ -1779,6 +1806,7 @@ struct ShellPrompt {
 }
 
 impl Prompt for ShellPrompt {
+    /// Renders the left part of the prompt.
     fn render_prompt_left(&self) -> std::borrow::Cow<'_, str> {
         match &self.view.left {
             Some(left) => std::borrow::Cow::Borrowed(left),
@@ -1786,6 +1814,7 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the right part of the prompt.
     fn render_prompt_right(&self) -> std::borrow::Cow<'_, str> {
         match &self.view.right {
             Some(right) => std::borrow::Cow::Borrowed(right),
@@ -1793,6 +1822,7 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the indicator of the prompt.
     fn render_prompt_indicator(&self, edit_mode: PromptEditMode) -> std::borrow::Cow<'_, str> {
         match &self.view.left {
             Some(_) => std::borrow::Cow::Borrowed(""),
@@ -1800,10 +1830,12 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Renders the indicator of the continuation lines.
     fn render_prompt_multiline_indicator(&self) -> std::borrow::Cow<'_, str> {
         self.inner.render_prompt_multiline_indicator()
     }
 
+    /// Renders the indicator of the history search.
     fn render_prompt_history_search_indicator(
         &self,
         history_search: PromptHistorySearch,
@@ -1812,6 +1844,7 @@ impl Prompt for ShellPrompt {
             .render_prompt_history_search_indicator(history_search)
     }
 
+    /// Returns the color of the prompt.
     fn get_prompt_color(&self) -> Color {
         match self.view.left {
             Some(_) => Color::Default,
@@ -1819,15 +1852,16 @@ impl Prompt for ShellPrompt {
         }
     }
 
+    /// Returns the color of the indicator.
     fn get_indicator_color(&self) -> Color {
         self.theme.silver()
     }
 }
 
-/// Number of causes of a journal problem written below the banner.
+/// Number of causes of a log problem written below the banner.
 const SHOWN_CAUSES: usize = 5;
 
-/// Causes that the journal recorded for the entries it could not recover,
+/// Causes that the log recorded for the entries it could not recover,
 /// the first [`SHOWN_CAUSES`] of them without repetitions.
 pub(crate) fn recovery_causes(problem: &nurt_contracts::error::Error) -> Vec<String> {
     let mut causes: Vec<String> = problem
@@ -1865,6 +1899,102 @@ pub fn run(args: &[String], io: &mut Io<'_>, source: &dyn EngineSource) -> Resul
     run_shell(false, io, source)
 }
 
+/// Prints the banner of an interactive session.
+fn print_banner(context: &Context, out: &mut dyn Write) -> Result<(), CliError> {
+    writeln!(
+        out,
+        "{}",
+        banner::session_banner(
+            text::VERSION,
+            &|name| std::env::var(name).ok(),
+            context.out_style.is_enabled(),
+            Theme::detect(),
+        )
+    )?;
+    Ok(())
+}
+
+/// Marks `session` as interactive, with the colours of the output style and the prompt that the configuration sets.
+fn interactive<'a>(session: Session<'a>, context: &Context) -> Session<'a> {
+    let mut session = session
+        .with_interactive(true)
+        .with_colour(context.out_style.is_enabled());
+    session
+        .shell_mut()
+        .set_configured_prompt(context.engine.config().session.prompt.as_deref());
+    session
+}
+
+/// Tells the person at once that the trash did not start, so that nothing a change replaces is kept until it starts again, with the causes and the command that lists the entries to repair.
+fn warn_trash_problem(context: &Context, err: &mut dyn Write) {
+    if let Some(problem) = context.engine.log_problem() {
+        writeln!(
+            err,
+            "nurt: the trash did not start, so changes cannot be undone: {problem}"
+        )
+        .ok();
+        for cause in recovery_causes(problem) {
+            writeln!(err, "nurt: cause: {cause}").ok();
+        }
+        writeln!(
+            err,
+            "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
+        )
+        .ok();
+    }
+}
+
+/// The line editor of an interactive session with the history file of the state directory; without it, or when the file cannot be opened, the history is lost on exit.
+fn history_editor(context: &Context, vocabulary: &Vocabulary, err: &mut dyn Write) -> EditorLines {
+    match context.engine.state_dir() {
+        Some(state) => EditorLines::new(vocabulary, state.root().join(HISTORY_FILE))
+            .unwrap_or_else(|problem| {
+                writeln!(err, "nurt: the history is not saved: {problem}").ok();
+                EditorLines::without_history(vocabulary)
+            }),
+        None => EditorLines::without_history(vocabulary),
+    }
+}
+
+/// Loads the saved history of the state directory into the shell of `session`.
+fn load_history(context: &Context, session: &mut Session<'_>) {
+    if let Some(state) = context.engine.state_dir()
+        && let Ok(saved) = std::fs::read_to_string(state.root().join(HISTORY_FILE))
+    {
+        session.shell_mut().history = History::from_file_text(&saved);
+    }
+}
+
+/// Runs the startup files of the account in `session`: the profile files of a login shell, then the files of the interactive shell.
+///
+/// # Errors
+///
+/// Returns the reason a startup file cannot be run or the output cannot be written.
+fn run_startup_files(
+    session: &mut Session<'_>,
+    context: &Context,
+    source: &dyn EngineSource,
+    login: bool,
+    out: &mut dyn Write,
+    err: &mut dyn Write,
+) -> Result<(), CliError> {
+    let state_root = context
+        .engine
+        .state_dir()
+        .map(|state| state.root().to_path_buf());
+    let home = source.host().info().home.clone();
+    let owner = trust::account_uid(&[state_root.as_deref(), Some(home.as_path())]);
+    let environment = |name: &str| std::env::var(name).ok();
+    let mut files = if login {
+        startup::profile_files(&environment)
+    } else {
+        Vec::new()
+    };
+    files.extend(startup::init_files(&environment));
+    session.run_startup(&files, owner, out, err)?;
+    Ok(())
+}
+
 /// Runs the interactive session as the shell of an account.
 ///
 /// With `login` set, a session on a terminal reads the profile files before
@@ -1896,77 +2026,21 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
         writeln!(err, "nurt: {note}").ok();
     }
     if banner_for(*terminal).is_some() {
-        writeln!(
-            out,
-            "{}",
-            banner::session_banner(
-                text::VERSION,
-                &|name| std::env::var(name).ok(),
-                context.out_style.is_enabled(),
-                Theme::detect(),
-            )
-        )?;
+        print_banner(&context, &mut **out)?;
         if let Err(problem) = interrupt.install_handler() {
             writeln!(err, "nurt: Ctrl-C does not cancel programs: {problem}").ok();
         }
         // Programs that need a terminal get the terminal of the user, and a
         // program that stops becomes a job of the session.
         let _terminal = tty::enter_interactive_session(true);
-        if let Some(problem) = context.engine.journal_problem() {
-            // The session runs, but nothing a change replaces is kept until
-            // the journal starts again, so the person is told at once.
-            writeln!(
-                err,
-                "nurt: the trash did not start, so changes cannot be undone: {problem}"
-            )
-            .ok();
-            for cause in recovery_causes(problem) {
-                writeln!(err, "nurt: cause: {cause}").ok();
-            }
-            writeln!(
-                err,
-                "nurt: `nurt trash salvage <volume>` lists the entries that need repair"
-            )
-            .ok();
-        }
+        warn_trash_problem(&context, &mut **err);
         let vocabulary = Vocabulary::from_engine(&context.engine);
-        let editor = match context.engine.state_dir() {
-            Some(state) => EditorLines::new(&vocabulary, state.root().join(HISTORY_FILE))
-                .unwrap_or_else(|problem| {
-                    // The session continues; the history is lost on exit.
-                    writeln!(err, "nurt: the history is not saved: {problem}").ok();
-                    EditorLines::without_history(&vocabulary)
-                }),
-            None => EditorLines::without_history(&vocabulary),
-        };
-        let mut editor = editor
+        let mut editor = history_editor(&context, &vocabulary, &mut **err)
             .with_colour(context.out_style.is_enabled())
             .with_completion(session.shell().completion.clone());
-        session = session
-            .with_interactive(true)
-            .with_colour(context.out_style.is_enabled());
-        session
-            .shell_mut()
-            .set_configured_prompt(context.engine.config().session.prompt.as_deref());
-        if let Some(state) = context.engine.state_dir()
-            && let Ok(saved) = std::fs::read_to_string(state.root().join(HISTORY_FILE))
-        {
-            session.shell_mut().history = History::from_file_text(&saved);
-        }
-        let state_root = context
-            .engine
-            .state_dir()
-            .map(|state| state.root().to_path_buf());
-        let home = source.host().info().home.clone();
-        let owner = trust::account_uid(&[state_root.as_deref(), Some(home.as_path())]);
-        let environment = |name: &str| std::env::var(name).ok();
-        let mut files = if login {
-            startup::profile_files(&environment)
-        } else {
-            Vec::new()
-        };
-        files.extend(startup::init_files(&environment));
-        session.run_startup(&files, owner, *out, *err)?;
+        session = interactive(session, &context);
+        load_history(&context, &mut session);
+        run_startup_files(&mut session, &context, source, login, &mut **out, &mut **err)?;
         if session.shell_mut().take_editor_change() {
             editor.configure(&session.shell().editor_settings());
         }
@@ -1988,217 +2062,7 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
 }
 
 #[cfg(test)]
-mod tests {
-    use serde_json::json;
-
-    use super::*;
-
-    fn vocabulary() -> Vocabulary {
-        Vocabulary::from_documents(&[json!({
-            "format": "nurt-catalog-result/1",
-            "commands": [{"name": "find", "params": [{"name": "path"}]}]
-        })])
-    }
-
-    #[test]
-    fn interrupt_is_taken_once() {
-        let interrupt = Interrupt::new();
-        assert!(!interrupt.take());
-        interrupt.raise();
-        assert!(interrupt.is_raised());
-        assert!(interrupt.take());
-        assert!(!interrupt.is_raised());
-        assert!(!interrupt.take());
-    }
-
-    #[test]
-    fn interrupt_clones_share_the_event() {
-        let interrupt = Interrupt::new();
-        interrupt.clone().raise();
-        assert!(interrupt.take());
-    }
-
-    #[test]
-    fn causes_of_a_journal_problem_are_listed_once_and_bounded() {
-        use nurt_contracts::error::{Error, ErrorCode};
-        let problem = Error::new(ErrorCode::Io, "entries could not be recovered")
-            .with_detail("causes", json!(["a", "a", "b", "c", "d", "e", "f"]));
-        assert_eq!(recovery_causes(&problem), ["a", "b", "c", "d", "e"]);
-        let plain = Error::new(ErrorCode::Io, "the trash directory cannot be read");
-        assert!(recovery_causes(&plain).is_empty());
-    }
-
-    #[test]
-    fn the_prompt_names_the_base_directory_of_the_session() {
-        assert_eq!(prompt_text(None), "nurt");
-        assert_eq!(prompt_text(Some("/srv/app")), "nurt /srv/app");
-    }
-
-    #[test]
-    fn a_base_directory_is_resolved_without_dot_segments() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().canonicalize().unwrap();
-        std::fs::create_dir_all(root.join("a/b")).unwrap();
-        std::fs::write(root.join("file"), b"x").unwrap();
-        assert_eq!(
-            resolve_base(Some(&root), Path::new("a/./b/..")),
-            Ok(root.join("a"))
-        );
-        assert_eq!(resolve_base(None, &root.join("a/b")), Ok(root.join("a/b")));
-        assert!(
-            resolve_base(Some(&root), Path::new("file"))
-                .unwrap_err()
-                .ends_with("is not a directory")
-        );
-        assert!(
-            resolve_base(None, Path::new("a"))
-                .unwrap_err()
-                .contains("the session has no base directory")
-        );
-    }
-
-    #[test]
-    fn a_file_is_translated_by_its_extension() {
-        assert_eq!(source_dialect(Path::new("/a/init.nurt")), None);
-        assert_eq!(source_dialect(Path::new("/a/INIT.NURT")), None);
-        assert_eq!(
-            source_dialect(Path::new("/a/profile.ps1")),
-            Some(Dialect::PowerShell)
-        );
-        assert_eq!(source_dialect(Path::new("/a/.bashrc")), Some(Dialect::Bash));
-        assert_eq!(
-            source_dialect(Path::new("/a/setup.sh")),
-            Some(Dialect::Bash)
-        );
-    }
-
-    #[test]
-    fn a_habit_is_a_session_statement_that_changes_the_line() {
-        assert_eq!(
-            habit("set -o vi").map(|found| found.text),
-            Some("edit_mode vi".to_owned())
-        );
-        assert_eq!(habit("history 5"), None);
-        assert_eq!(habit("fc -l -n 1 1"), None);
-        assert_eq!(habit("edit_mode vi"), None);
-        assert_eq!(habit("list \"/srv\""), None);
-    }
-
-    #[test]
-    fn the_prompt_function_gets_the_facts_it_declares() {
-        let facts = prompt::PromptFacts {
-            dir: "/srv".to_owned(),
-            code: 3,
-            jobs: 2,
-            ..prompt::PromptFacts::default()
-        };
-        assert_eq!(prompt_argument("code", &facts).as_deref(), Some("code: 3"));
-        assert_eq!(
-            prompt_argument("dir", &facts).as_deref(),
-            Some("dir: \"/srv\"")
-        );
-        assert_eq!(prompt_argument("jobs", &facts).as_deref(), Some("jobs: 2"));
-        assert_eq!(prompt_argument("other", &facts), None);
-    }
-
-    #[test]
-    fn fc_designators_are_numbers_offsets_and_prefixes() {
-        let entries: Vec<String> = ["list \"/a\"", "git.status", "remove \"/b\""]
-            .iter()
-            .map(|entry| (*entry).to_owned())
-            .collect();
-        assert_eq!(fc_designator(&entries, "2"), Ok(1));
-        assert_eq!(fc_designator(&entries, "-1"), Ok(2));
-        assert_eq!(fc_designator(&entries, "git"), Ok(1));
-        assert!(fc_designator(&entries, "9").is_err());
-        assert!(fc_designator(&entries, "zzz").is_err());
-        let list = FcArgs {
-            list: true,
-            ..FcArgs::default()
-        };
-        assert_eq!(fc_range(&entries, &list), Ok((0, 2)));
-        assert_eq!(fc_range(&entries, &FcArgs::default()), Ok((2, 2)));
-        assert!(fc_range(&[], &list).is_err());
-        let listing = fc_listing(&entries, 0, 1, &FcArgs::default());
-        assert_eq!(listing, "    1\tlist \"/a\"\n    2\tgit.status");
-    }
-
-    #[test]
-    fn a_line_is_split_at_its_first_white_space() {
-        assert_eq!(split_word("find \"/srv\""), ("find", "\"/srv\""));
-        assert_eq!(split_word("exit"), ("exit", ""));
-        assert_eq!(split_word("fg   3 "), ("fg", "3"));
-        assert_eq!(split_word("bg\tfind \"/srv\""), ("bg", "find \"/srv\""));
-        assert_eq!(split_word("pom\u{f3}c  \u{15b}"), ("pom\u{f3}c", "\u{15b}"));
-        assert_eq!(split_word(""), ("", ""));
-    }
-
-    #[test]
-    fn plain_lines_keep_blank_lines_and_strip_only_line_endings() {
-        let mut input: &[u8] = b"  a \r\n\n\xc5\x82\r";
-        let mut lines = PlainLines::new(&mut input);
-        assert_eq!(lines.read_line(), Input::Line("  a ".to_owned()));
-        assert_eq!(lines.read_line(), Input::Line(String::new()));
-        assert_eq!(lines.read_line(), Input::Line("\u{142}".to_owned()));
-        assert_eq!(lines.read_line(), Input::End);
-        assert_eq!(lines.failure(), None);
-    }
-
-    #[test]
-    fn plain_lines_report_input_that_cannot_be_read() {
-        let mut input: &[u8] = b"ok\n\xff\xfe\n";
-        let mut lines = PlainLines::new(&mut input);
-        assert_eq!(lines.read_line(), Input::Line("ok".to_owned()));
-        assert_eq!(lines.read_line(), Input::End);
-        assert!(lines.failure().is_some());
-        assert_eq!(lines.failure_label(), "the input cannot be read");
-    }
-
-    #[test]
-    fn interrupt_is_not_raised_when_created_and_cannot_be_taken_twice() {
-        let interrupt = Interrupt::default();
-        assert!(!interrupt.is_raised());
-        interrupt.raise();
-        interrupt.raise();
-        assert!(interrupt.take());
-        assert!(!interrupt.take());
-    }
-
-    #[test]
-    fn handler_is_installed_once_per_process() {
-        let interrupt = Interrupt::new();
-        assert!(interrupt.install_handler().is_ok());
-        assert!(interrupt.install_handler().is_err());
-    }
-
-    #[test]
-    fn completer_replaces_the_word_before_the_cursor() {
-        let mut completer = Suggestions::new(vocabulary());
-        let found = reedline::Completer::complete(&mut completer, "fi", 2);
-        let values: Vec<String> = found
-            .suggestions()
-            .iter()
-            .map(|s| s.value.clone())
-            .collect();
-        assert_eq!(values, vec!["find".to_owned()]);
-    }
-
-    #[test]
-    fn highlighter_styles_every_part_of_the_line() {
-        let highlighter = Coloured(vocabulary(), Theme::new(true));
-        let styled = highlighter.highlight("find path: \"/srv\" | find", 0);
-        assert_eq!(styled.raw_string(), "find path: \"/srv\" | find");
-        assert!(styled.buffer.len() > 4);
-    }
-
-    #[test]
-    fn editor_is_created_with_and_without_a_history_file() {
-        let temp = tempfile::tempdir().unwrap();
-        assert!(EditorLines::new(&vocabulary(), temp.path().join(HISTORY_FILE)).is_ok());
-        _ = EditorLines::without_history(&vocabulary());
-        assert!(EditorLines::new(&vocabulary(), temp.path().to_path_buf()).is_err());
-    }
-}
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

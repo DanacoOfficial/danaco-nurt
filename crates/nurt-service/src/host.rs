@@ -6,7 +6,7 @@
 // Responsibility:   The service process: instance lock, control channel, heartbeat and module supervision.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The service process: instance lock, control channel, heartbeat and module
@@ -43,6 +43,7 @@ pub trait ConfigSource: Send + Sync {
 }
 
 impl ConfigSource for Config {
+    /// Returns a copy of the configuration.
     fn load(&self) -> Result<Config, Error> {
         Ok(self.clone())
     }
@@ -142,6 +143,7 @@ impl ServiceSetup {
 }
 
 impl fmt::Debug for ServiceSetup {
+    /// Writes the debug form of the service setup.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ServiceSetup")
             .field("paths", &self.paths)
@@ -175,6 +177,7 @@ pub fn run(setup: ServiceSetup, modules: Vec<Arc<dyn ServiceModule>>) -> Result<
     serve(setup, modules)
 }
 
+/// Runs the service with the modules until it is stopped.
 pub(crate) fn serve(
     setup: ServiceSetup,
     modules: Vec<Arc<dyn ServiceModule>>,
@@ -213,6 +216,7 @@ pub(crate) fn serve(
     outcome
 }
 
+/// Runs the service while it holds the lock.
 fn serve_locked(
     setup: &ServiceSetup,
     modules: Vec<Arc<dyn ServiceModule>>,
@@ -305,6 +309,7 @@ fn thread_error(name: &str, error: &std::io::Error) -> Error {
     )
 }
 
+/// Starts the thread that writes the heartbeat.
 fn spawn_heartbeat(
     setup: &ServiceSetup,
     core: &Arc<HostCore>,
@@ -324,10 +329,12 @@ fn spawn_heartbeat(
         .spawn(move || writer.run(&*clock, interval, &stop, || core.module_states()))
 }
 
+/// Converts the input and output error into an error.
 fn io_error(error: std::io::Error) -> Error {
     Error::new(ErrorCode::Io, error.to_string())
 }
 
+/// Creates the error of a service that is already running.
 fn already_running(paths: &ServicePaths) -> Error {
     let pid = heartbeat::read(&paths.heartbeat_file())
         .ok()
@@ -356,6 +363,7 @@ struct HostCore {
 }
 
 impl HostCore {
+    /// Returns the states of the modules.
     fn module_states(&self) -> BTreeMap<String, ModuleState> {
         self.supervisors
             .iter()
@@ -363,6 +371,7 @@ impl HostCore {
             .collect()
     }
 
+    /// Returns the supervisor of the module, if hosted.
     fn supervisor(&self, name: &str) -> Option<&Arc<Supervisor>> {
         self.supervisors
             .iter()
@@ -371,10 +380,12 @@ impl HostCore {
 }
 
 impl Control for HostCore {
+    /// Answers a ping with the process identifier.
     fn ping(&self) -> Value {
         json!({ "pid": self.pid })
     }
 
+    /// Returns the status of the service and its modules.
     fn status(&self) -> Value {
         let modules: Map<String, Value> = self
             .supervisors
@@ -391,6 +402,7 @@ impl Control for HostCore {
         })
     }
 
+    /// Reloads the configuration and passes it to the modules.
     fn reload(&self) -> Result<Value, Error> {
         let config = match &self.source {
             Some(source) => Arc::new(source.load()?),
@@ -412,10 +424,12 @@ impl Control for HostCore {
         Ok(json!({ "modules": modules }))
     }
 
+    /// Reports whether the service hosts the module.
     fn hosts(&self, module: &str) -> bool {
         self.supervisor(module).is_some()
     }
 
+    /// Routes the request to the module.
     fn module_request(&self, module: &str, request: ModuleRequest) -> Result<Value, RouteError> {
         let Some(supervisor) = self.supervisor(module) else {
             return Err(RouteError::Unavailable(format!(
@@ -431,6 +445,7 @@ impl Control for HostCore {
         })
     }
 
+    /// Informs the modules that the client has closed.
     fn client_closed(&self, client: &str) {
         for supervisor in &self.supervisors {
             supervisor.client_closed(client);

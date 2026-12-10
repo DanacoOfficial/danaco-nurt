@@ -6,7 +6,7 @@
 // Responsibility:   The schedule module of the background service.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The schedule module of the background service.
@@ -54,7 +54,7 @@ const ACK_STATES: [RunState; 5] = [
 /// The module reads the definitions written by the schedule commands, keeps
 /// the run state in `state.json` and executes actions on their own threads.
 /// It re-reads the definitions after `schedule.changed` and whenever the
-/// definition files change, so an undo through the journal takes effect
+/// definition files change, so an undo through the log takes effect
 /// without a notification.
 ///
 /// ```
@@ -107,6 +107,7 @@ struct Core {
 }
 
 impl std::fmt::Debug for Core {
+    /// Writes the core for debugging.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Core")
             .field("store", &self.store)
@@ -135,11 +136,13 @@ struct Job {
     ack_timeout: Duration,
 }
 
+/// Locks the state and recovers it when another thread panicked while holding the lock.
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 impl Default for ScheduleModule {
+    /// Creates the module with `new`.
     fn default() -> Self {
         Self::new()
     }
@@ -163,10 +166,12 @@ impl ScheduleModule {
 }
 
 impl ServiceModule for ScheduleModule {
+    /// Returns the name of the module.
     fn name(&self) -> &str {
         SCHEDULE_MODULE
     }
 
+    /// Starts the module with the context of the service.
     fn start(&self, ctx: ServiceCtx) -> Result<()> {
         let stop = ctx.stop.child();
         *lock(&self.shared.stop) = Some(stop.clone());
@@ -186,16 +191,19 @@ impl ServiceModule for ScheduleModule {
         Ok(())
     }
 
+    /// Stops the module by cancelling its token.
     fn stop(&self) {
         if let Some(stop) = lock(&self.shared.stop).as_ref() {
             stop.cancel(CancelReason::Shutdown);
         }
     }
 
+    /// Returns the health of the module.
     fn health(&self) -> ModuleHealth {
         lock(&self.shared.health).clone()
     }
 
+    /// Reloads the schedules from the configuration.
     fn reload(&self, config: &Config) -> Result<()> {
         let mut guard = lock(&self.shared.core);
         if let Some(core) = guard.as_mut() {
@@ -209,6 +217,7 @@ impl ServiceModule for ScheduleModule {
         Ok(())
     }
 
+    /// Handles the request by its operation.
     fn request(&self, request: ModuleRequest) -> Result<Json> {
         match request.op.as_str() {
             "schedule.changed" => self.changed(),
@@ -224,6 +233,7 @@ impl ServiceModule for ScheduleModule {
         }
     }
 
+    /// Forgets the actions registered by the client.
     fn client_closed(&self, client: &str) {
         lock(&self.shared.remote).retain(|_, owner| owner != client);
         lock(&self.shared.acks).retain(|_, pending| pending.client != client);
@@ -231,6 +241,7 @@ impl ServiceModule for ScheduleModule {
 }
 
 impl ScheduleModule {
+    /// Handles the notice that the schedules changed.
     fn changed(&self) -> Result<Json> {
         let count = self.shared.with_core(|shared, core| {
             let count = shared.reload(core)?;
@@ -241,6 +252,7 @@ impl ScheduleModule {
         Ok(json!({ "schedules": count }))
     }
 
+    /// Runs the schedule named in the request.
     fn run(&self, body: &Json) -> Result<Json> {
         let id = required_text(body, "id")?;
         let trigger = match body.get("trigger").and_then(Json::as_str) {
@@ -273,6 +285,7 @@ impl ScheduleModule {
         Ok(json!({ "run": record, "output": output }))
     }
 
+    /// Stops the runs of the schedule named in the request.
     fn stop_runs(&self, body: &Json) -> Result<Json> {
         let id = required_text(body, "id")?;
         let stopped = self.shared.with_core(|shared, core| {
@@ -288,6 +301,7 @@ impl ScheduleModule {
         Ok(json!({ "stopped": stopped }))
     }
 
+    /// Returns the status of the module.
     fn status(&self) -> Result<Json> {
         let kinds: Vec<String> = lock(&self.shared.remote).keys().cloned().collect();
         self.shared.with_core(|_, core| {
@@ -299,6 +313,7 @@ impl ScheduleModule {
         })
     }
 
+    /// Registers the kinds of actions of the client.
     fn register(&self, request: &ModuleRequest) -> Result<Json> {
         let client = request
             .client
@@ -309,6 +324,7 @@ impl ScheduleModule {
         Ok(json!({ "kind": kind }))
     }
 
+    /// Handles the acknowledgement of a run by the client.
     fn ack(&self, request: &ModuleRequest) -> Result<Json> {
         let body = &request.body;
         let token = required_text(body, "token")?;
@@ -356,6 +372,7 @@ impl ScheduleModule {
 }
 
 impl Shared {
+    /// Opens the store and starts the core.
     fn open(shared: &Arc<Self>, ctx: ServiceCtx) -> Result<()> {
         let store = Store::new(&ctx.state_dir);
         let (state, problem) = match store.read_state() {
@@ -392,6 +409,7 @@ impl Shared {
         Ok(())
     }
 
+    /// Closes the core and cancels its tokens.
     fn close(&self) {
         if let Some(mut core) = lock(&self.core).take() {
             for token in core.tokens.values() {
@@ -403,6 +421,7 @@ impl Shared {
         *lock(&self.health) = ModuleHealth::Stopped;
     }
 
+    /// Runs the work on the open core.
     fn with_core<T>(
         self: &Arc<Self>,
         work: impl FnOnce(&Arc<Self>, &mut Core) -> Result<T>,
@@ -414,6 +433,7 @@ impl Shared {
         work(self, core)
     }
 
+    /// Advances the scheduler and returns the time to wait.
     fn step(shared: &Arc<Self>) -> Duration {
         let mut guard = lock(&shared.core);
         let Some(core) = guard.as_mut() else {
@@ -434,6 +454,7 @@ impl Shared {
         wait_until(core.scheduler.next_wake(), now)
     }
 
+    /// Reloads the schedules of the store into the core.
     fn reload(&self, core: &mut Core) -> Result<usize> {
         core.fingerprint = core.store.fingerprint();
         let definitions = core.store.load_definitions()?;
@@ -459,6 +480,7 @@ impl Shared {
         Ok(core.scheduler.len())
     }
 
+    /// Starts the work of the launch.
     fn dispatch(shared: &Arc<Self>, core: &mut Core, launch: Launch) {
         let run = launch.id();
         let cancel = core.ctx.stop.child();
@@ -492,6 +514,7 @@ impl Shared {
         }
     }
 
+    /// Chooses the work of the launch, a pipeline or a remote action.
     fn work_for(&self, core: &mut Core, launch: &Launch) -> Work {
         let kind = launch.definition.action_kind.as_str();
         if kind == PIPELINE_KIND {
@@ -524,6 +547,7 @@ impl Shared {
         }
     }
 
+    /// Completes the run with its outcome and output.
     fn complete(self: &Arc<Self>, run: &str, outcome: &Outcome, output: Vec<Json>) {
         let mut guard = lock(&self.core);
         let Some(core) = guard.as_mut() else {
@@ -562,6 +586,7 @@ impl Shared {
         lock(&self.acks).retain(|token, _| !token.starts_with(&prefix));
     }
 
+    /// Publishes the events of the scheduler.
     fn publish(&self, core: &mut Core) {
         for event in core.scheduler.take_events() {
             let (name, data) = match event {
@@ -592,6 +617,7 @@ impl Shared {
         self.persist(core);
     }
 
+    /// Saves the state of the scheduler when it changed.
     fn persist(&self, core: &mut Core) {
         if core.scheduler.take_dirty()
             && let Err(error) = core.store.write_state(core.scheduler.state())
@@ -602,6 +628,7 @@ impl Shared {
         }
     }
 
+    /// Wakes the loop of the module.
     fn wake(&self) {
         if let Some(wake) = lock(&self.wake).as_ref() {
             wake.cancel(CancelReason::Requested);
@@ -610,10 +637,12 @@ impl Shared {
 }
 
 impl Core {
+    /// Returns the current instant.
     fn now(&self) -> Instant {
         instant_from_wall(self.ctx.clock.now())
     }
 
+    /// Reports whether the kind of action is run by a client.
     fn is_remote(&self, kind: &str) -> bool {
         kind != PIPELINE_KIND
             && self
@@ -624,6 +653,7 @@ impl Core {
 }
 
 impl Job {
+    /// Executes the work and returns the outcome with its output.
     fn execute(self) -> (Outcome, Vec<Json>) {
         match &self.work {
             Work::Pipeline => self.run_pipeline(),
@@ -659,6 +689,7 @@ impl Job {
         }
     }
 
+    /// Runs the action through the client and waits for its acknowledgement.
     fn run_remote(&self, token: &str, client: &str, receiver: &Receiver<Ack>) -> Outcome {
         self.ctx.events.publish(ModuleEvent {
             event: "schedule.fired".to_owned(),
@@ -682,6 +713,7 @@ impl Job {
         }
     }
 
+    /// Runs the pipeline of the definition.
     fn run_pipeline(&self) -> (Outcome, Vec<Json>) {
         let definition = &self.launch.definition;
         let lock = match self.store.try_run_lock(&definition.id) {
@@ -710,6 +742,7 @@ impl Job {
         }
     }
 
+    /// Runs the pipeline and returns its records.
     fn pipeline_output(&self) -> Result<Vec<nurt_contracts::value::Record>> {
         let definition = &self.launch.definition;
         let pipeline = definition
@@ -752,6 +785,7 @@ fn wait_until(next: Option<Instant>, now: Instant) -> Duration {
     }
 }
 
+/// Builds the data of the event of a fired run.
 fn fired_data(launch: &Launch, token: Option<&str>) -> Json {
     let mut data = json!({
         "id": launch.schedule,
@@ -771,6 +805,7 @@ fn fired_data(launch: &Launch, token: Option<&str>) -> Json {
     data
 }
 
+/// Returns the text member of the body or an error naming it.
 fn required_text(body: &Json, name: &str) -> Result<String> {
     body.get(name)
         .and_then(Json::as_str)
@@ -787,10 +822,12 @@ fn required_text(body: &Json, name: &str) -> Result<String> {
 mod tests {
     use super::*;
 
+    /// Converts the Unix nanoseconds to an instant.
     fn instant(nanos: i64) -> Instant {
         Instant::from_unix_nanos(nanos)
     }
 
+    /// Registers the pending acknowledgement for the tests.
     fn pending(module: &ScheduleModule, token: &str, client: &str) -> Receiver<Ack> {
         let (sender, receiver) = mpsc::channel();
         lock(&module.shared.acks).insert(
@@ -803,6 +840,7 @@ mod tests {
         receiver
     }
 
+    /// Builds the request of an acknowledgement for the tests.
     fn ack(token: &str, client: Option<&str>) -> ModuleRequest {
         let request = ModuleRequest::new("schedule/ack", json!({ "token": token }));
         match client {
@@ -811,6 +849,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a due run time does not make the module spin.
     #[test]
     fn a_due_run_time_does_not_make_the_module_spin() {
         let now = instant(1_000_000_000);
@@ -818,6 +857,7 @@ mod tests {
         assert_eq!(wait_until(Some(instant(0)), now), DUE_POLL);
     }
 
+    /// Covers the case: the wait is the time to the next run at most one poll.
     #[test]
     fn the_wait_is_the_time_to_the_next_run_at_most_one_poll() {
         let now = instant(0);
@@ -829,6 +869,7 @@ mod tests {
         assert_eq!(wait_until(None, now), POLL);
     }
 
+    /// Covers the case: only the client of a run acknowledges it.
     #[test]
     fn only_the_client_of_a_run_acknowledges_it() {
         let module = ScheduleModule::new();
@@ -840,6 +881,7 @@ mod tests {
         assert_eq!(receiver.try_recv().unwrap().state, RunState::Ok);
     }
 
+    /// Covers the case: an ended run forgets only its own acknowledgements.
     #[test]
     fn an_ended_run_forgets_only_its_own_acknowledgements() {
         let module = ScheduleModule::new();
@@ -851,6 +893,7 @@ mod tests {
         assert_eq!(remaining, ["s1#10:4", "s2#1:5"]);
     }
 
+    /// Covers the case: an unknown token is not found.
     #[test]
     fn an_unknown_token_is_not_found() {
         let module = ScheduleModule::new();
@@ -862,6 +905,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: a closed client loses its registrations.
     #[test]
     fn a_closed_client_loses_its_registrations() {
         let module = ScheduleModule::new();
@@ -872,6 +916,7 @@ mod tests {
         assert!(lock(&module.shared.remote).is_empty());
     }
 
+    /// Covers the case: unknown operations are unsupported.
     #[test]
     fn unknown_operations_are_unsupported() {
         let module = ScheduleModule::new();

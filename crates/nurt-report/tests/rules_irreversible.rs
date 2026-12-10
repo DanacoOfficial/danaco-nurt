@@ -6,7 +6,7 @@
 // Responsibility:   Collection and merging of irreversibility reasons.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Collection and merging of irreversibility reasons.
@@ -126,7 +126,7 @@ fn duplicate_entries_are_merged_and_counts_added() {
 }
 
 #[test]
-fn an_entry_of_a_change_and_the_journal_entry_of_the_same_target_are_one() {
+fn an_entry_of_a_change_and_the_log_entry_of_the_same_target_are_one() {
     let changes = [change(
         "/srv/app/a.pyc",
         Some(Irreversible::PreviousContentNotKept),

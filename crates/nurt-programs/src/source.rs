@@ -6,7 +6,7 @@
 // Responsibility:   Interface of program information providers and the host environment they read.
 // Dependencies:     nurt_contracts, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface of program information providers and the host environment they read.
@@ -95,12 +95,14 @@ impl SourceId {
 }
 
 impl fmt::Display for SourceId {
+    /// Writes the text of the identifier.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(&self.0)
     }
 }
 
 impl From<&str> for SourceId {
+    /// Creates the identifier from the text.
     fn from(id: &str) -> Self {
         Self::new(id)
     }
@@ -295,6 +297,7 @@ impl SourceWarning {
 }
 
 impl From<SourceError> for SourceWarning {
+    /// Converts the source error into an error.
     fn from(error: SourceError) -> Self {
         let code = if error.kind == SourceErrorKind::Timeout {
             WarningCode::IndexPartial
@@ -364,6 +367,7 @@ impl<'a> Deadline<'a> {
 }
 
 impl fmt::Debug for Deadline<'_> {
+    /// Writes the debug description of the deadline.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("Deadline")
             .field("bounded", &self.clock.is_some())
@@ -547,11 +551,13 @@ impl MemoryRegistry {
         }
     }
 
+    /// Returns the registry key of the memory registry.
     fn key(&self, hive: RegistryHive, view: RegistryView, key: &str) -> Option<&MemoryKey> {
         self.keys.get(&(hive, view, normalize_key(key)))
     }
 }
 
+/// Normalizes the registry key path.
 fn normalize_key(key: &str) -> String {
     key.split('\\')
         .filter(|part| !part.is_empty())
@@ -573,6 +579,7 @@ fn system_registry() -> Option<Arc<dyn RegistryReader>> {
 }
 
 impl RegistryReader for MemoryRegistry {
+    /// Returns the subkeys of the key.
     fn subkeys(
         &self,
         hive: RegistryHive,
@@ -594,6 +601,7 @@ impl RegistryReader for MemoryRegistry {
         Ok(Some(names))
     }
 
+    /// Returns the values of the key.
     fn values(
         &self,
         hive: RegistryHive,
@@ -603,6 +611,7 @@ impl RegistryReader for MemoryRegistry {
         Ok(self.key(hive, view, key).map(|entry| entry.values.clone()))
     }
 
+    /// Returns the time of the last write of the key.
     fn last_write(
         &self,
         hive: RegistryHive,
@@ -934,6 +943,7 @@ impl HostEnv {
         out
     }
 
+    /// Returns the key of the variable name for this system.
     fn var_key(&self, name: &str) -> String {
         if self.os == Os::Windows {
             name.to_ascii_uppercase()
@@ -944,6 +954,7 @@ impl HostEnv {
 }
 
 impl fmt::Debug for HostEnv {
+    /// Writes the debug description of the environment.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("HostEnv")
             .field("os", &self.os)
@@ -1072,6 +1083,7 @@ impl<'a> FingerprintBuilder<'a> {
         Fingerprint(hex::encode(self.hasher.finalize()))
     }
 
+    /// Adds the item to the hash.
     fn item(&mut self, bytes: &[u8]) {
         self.hasher.update((bytes.len() as u64).to_le_bytes());
         self.hasher.update(bytes);
@@ -1079,6 +1091,7 @@ impl<'a> FingerprintBuilder<'a> {
 }
 
 impl fmt::Debug for FingerprintBuilder<'_> {
+    /// Writes the debug description of the fingerprint.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("FingerprintBuilder").finish_non_exhaustive()
     }
@@ -1108,6 +1121,7 @@ fn entry_hash(name: &OsStr, meta: &std::fs::Metadata) -> u64 {
     hash
 }
 
+/// Converts the time to nanoseconds.
 fn nanos(time: Option<SystemTime>) -> u128 {
     time.and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |since| since.as_nanos())
@@ -1310,6 +1324,7 @@ impl SourceRegistry {
 }
 
 impl fmt::Debug for SourceRegistry {
+    /// Writes the debug description of the list.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_list()
             .entries(self.sources.iter().map(|source| source.id().as_str()))
@@ -1323,6 +1338,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: path dirs keep other directories when one name is not unicode.
     #[test]
     fn path_dirs_keep_other_directories_when_one_name_is_not_unicode() {
         let list = OsString::from_vec(b"/usr/bin:/opt/\xff:/bin".to_vec());
@@ -1333,6 +1349,7 @@ mod tests {
         assert_eq!(dirs.len(), 3);
     }
 
+    /// Covers the case: quotes are removed from path items on windows only.
     #[test]
     fn quotes_are_removed_from_path_items_on_windows_only() {
         let windows = HostEnv::new(Os::Windows);
@@ -1351,6 +1368,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: path extensions come from pathext in upper case.
     #[test]
     fn path_extensions_come_from_pathext_in_upper_case() {
         let defaults = HostEnv::new(Os::Windows);
@@ -1360,6 +1378,7 @@ mod tests {
         assert!(HostEnv::new(Os::Linux).path_extensions().is_empty());
     }
 
+    /// Covers the case: command name strips only executable extensions on windows.
     #[test]
     fn command_name_strips_only_executable_extensions_on_windows() {
         let windows = HostEnv::new(Os::Windows);
@@ -1375,6 +1394,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sys path stays below the root and maps drive letters.
     #[test]
     fn sys_path_stays_below_the_root_and_maps_drive_letters() {
         let linux = HostEnv::new(Os::Linux).with_root("/r");
@@ -1399,6 +1419,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: absolute paths follow the notation of the host.
     #[test]
     fn absolute_paths_follow_the_notation_of_the_host() {
         let windows = HostEnv::new(Os::Windows);
@@ -1413,6 +1434,7 @@ mod tests {
         assert!(!linux.is_absolute(Path::new("bin")));
     }
 
+    /// Covers the case: locale language accepts two or three letters only.
     #[test]
     fn locale_language_accepts_two_or_three_letters_only() {
         assert_eq!(locale_language("pl_PL.UTF-8").as_deref(), Some("pl"));
@@ -1423,6 +1445,7 @@ mod tests {
         assert_eq!(locale_language(""), None);
     }
 
+    /// Covers the case: catalog ids are derived from the last path component.
     #[test]
     fn catalog_ids_are_derived_from_the_last_path_component() {
         assert_eq!(catalog_id_from_path("/opt/Media Tools/"), "media-tools");
@@ -1434,6 +1457,7 @@ mod tests {
         assert_eq!(catalog_id_from_path("/x/\u{142}\u{f3}d\u{17a}"), "d");
     }
 
+    /// Covers the case: path dirs of windows ignore case and trailing separator.
     #[test]
     fn path_dirs_of_windows_ignore_case_and_trailing_separator() {
         let list = "C:\\Windows\\System32;c:\\WINDOWS\\system32\\;;relative\\bin;D:\\Tools";

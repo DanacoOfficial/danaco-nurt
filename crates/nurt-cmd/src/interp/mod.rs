@@ -6,7 +6,7 @@
 // Responsibility:   Execution of batch files and cmd command lines: frames, operators, redirections and ERRORLEVEL.
 // Dependencies:     builtins, env, expand, limits, parse, reader
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of batch files and `cmd` command lines.
@@ -192,6 +192,7 @@ pub trait CommandLauncher: Send + Sync {
 struct NotFoundLauncher;
 
 impl CommandLauncher for NotFoundLauncher {
+    /// Reports that the launcher cannot start any program.
     fn launch(
         &self,
         _interpreter: &mut Interpreter,
@@ -392,6 +393,7 @@ impl Interpreter {
         self.run_one_line(line, true)
     }
 
+    /// Runs one line and returns its result.
     fn run_one_line(&mut self, line: &str, interactive: bool) -> RunResult {
         self.on_large_stack(move |interpreter| {
             if interpreter.frames.is_empty() {

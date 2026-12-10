@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.status. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-11-27 -->
+<!-- Version:          0.1.10, 2026-11-27 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.status
@@ -121,7 +121,7 @@ git.status "/home/user/repo" untracked: no |> filter kind == "conflict"
 |---|---|---|
 | `E_GIT_NOT_REPOSITORY` | The path is not inside a repository, or the repository is bare (problem `bare_repository`). | Give the path of a working tree |
 | `E_INVALID_VALUE` | `untracked` is not `normal`, `all` or `no`, or `limit` is outside 1 to 5000. | Use a listed value |
-| `E_GIT_UNSUPPORTED` | The repository uses a format that is not implemented, such as `reftable`. | Use a repository with the files reference backend |
+| `E_GIT_UNSUPPORTED` | The repository uses a format that is not implemented, such as an unknown extension. | Use a repository with the files reference backend |
 | `E_STAGE_FAILED` | The index, an object or a file cannot be read (problem `read_failed`). | Restore the missing objects of the repository |
 
 ## Related

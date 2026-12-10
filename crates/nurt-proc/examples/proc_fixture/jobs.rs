@@ -6,7 +6,7 @@
 // Responsibility:   Modes for the tests of background jobs.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Modes for the tests of background jobs and of repeated runs.
@@ -32,6 +32,7 @@ pub(crate) fn run(mode: &str, args: &[String]) -> Option<ExitCode> {
     }
 }
 
+/// Fails until the counter file reaches the requested number of attempts.
 fn flaky(args: &[String]) -> Option<ExitCode> {
     let counter = args.first()?;
     let failures: u32 = args.get(1)?.parse().ok()?;

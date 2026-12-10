@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -19,6 +19,504 @@ The language, the syntax tree, the command catalog and the C interface carry
 their own version numbers, described in the specification.
 
 ## [Unreleased]
+
+## [0.1.10] - 2026-12-10
+
+### Added
+
+- PowerShell: `Invoke-Command`, `New-PSSession` and `Enter-PSSession` with
+  `-ComputerName` (item 17.2) use the PowerShell remoting protocol over WS-Management, as
+  PowerShell does, instead of SSH: HTTPS (port 5986 unless `-Port` says another);
+  with `-Credential` the account is proved with NTLM, or with a user name and
+  password for `-Authentication Basic`, and without `-Credential` (or with
+  `-Authentication Kerberos`) the Kerberos ticket of the user is used, through the
+  program `curl` of the system, which reads the ticket (`kinit` on Linux and
+  macOS, the logon on Windows). `-HostName` and `-SSHTransport` keep SSH. A
+  session keeps its transport, the output of a script comes back as the text of
+  its objects, each command and each line of `Enter-PSSession` runs in a runspace
+  pool of its own, and plain HTTP (port 5985) and CredSSP stay
+  `E_PSRP_UNSUPPORTED`. A `workflow` and a `configuration` run (see the entries
+  above) instead of being rejected.
+- On Linux, `run` learns the process that wrote each file of the watched
+  directories (fanotify; it needs `CAP_SYS_ADMIN`), on Windows (administrator
+  rights) it does so with an event trace of the file and process providers, and on
+  macOS (root) with `fs_usage`; a change that only processes outside the process
+  tree of the program wrote, such as a build started elsewhere, is left out. A
+  write by a process that cannot be recognised stays attributed to the program.
+  Without the right nothing changes: the changes are found by the comparison, and
+  the note `detection_scope` says that the changes of other processes are not told
+  apart.
+- Node.js: the missing parts of the TLS, IPC and performance layers are in:
+  handles sent over the IPC channel of a child process (`child.send(message,
+  handle)`), the `ALPNCallback` of a TLS server, `SecureContext.loadPKCS12`, the
+  event `keylog`, the exported keying material, `samplePerIteration` of the
+  event loop delay histogram, and the `halfLife` and the export of histograms.
+  The entries below describe each of them.
+- Node.js: the `ALPNCallback` option of `tls.createServer` works: the server
+  calls it with the `servername` and the protocols that the client offered and
+  accepts the protocol that it returns; `undefined` rejects the handshake with
+  the alert `no_application_protocol`, and a protocol that is not offered throws
+  `ERR_TLS_ALPN_CALLBACK_INVALID_RESULT` in the socket. The callback is not
+  called for a client that offers no protocol.
+- Node.js: `child.send(message, handle)` and `process.send(message, handle)` pass
+  a TCP socket, a TCP server or a pipe socket over the IPC channel on Unix: the
+  descriptor travels with the message (`SCM_RIGHTS`) and the receiving process
+  gets a new handle in `pendingHandle` before `onread`, so `net.Socket` and
+  `net.Server` objects arrive in the child as in Node.js. A handle that has no
+  descriptor (UDP sockets) still throws `ERR_METHOD_NOT_IMPLEMENTED`, and on
+  Windows a write with a handle fails.
+- PowerShell: desired state configuration (item 17.2). A `configuration` is defined as a
+  function with the extra parameters `-OutputPath` and `-ConfigurationData`;
+  calling it runs the keywords `Node`, `Import-DscResource` and the resources
+  `File`, `Script`, `Log` and `Environment`, and writes one MOF document per
+  node (`<node>.mof`) into `-OutputPath`; `$AllNodes` and `$Node` come from
+  `-ConfigurationData`. `Start-DscConfiguration -Path` applies the documents
+  of this computer in the order of `DependsOn` (a resource whose test fails is
+  set), `Test-DscConfiguration` and `Get-DscConfiguration` read the applied
+  configuration or a path, `Get-DscResource` lists the resources and
+  `Invoke-DscResource` calls `Get`, `Set` or `Test` of one resource.
+- Node.js: histograms keep the exponentially weighted statistics of a
+  `halfLife` (in milliseconds) and a `threshold`: `ewmaMean`, `ewmaStddev`,
+  `ewmaErrorRate` and `burnRate` work instead of throwing
+  `ERR_METHOD_NOT_IMPLEMENTED`. `histogram.export()` returns the state as a
+  CBOR map in a `Uint8Array`, and `perf_hooks.importHistogram(data)` rebuilds a
+  histogram from it, or throws `ERR_INVALID_ARG_VALUE` for data that is not such
+  a map.
+- Node.js: `SecureContext.loadPKCS12(bundle, passphrase)` reads a PKCS#12
+  bundle (PBES1 and PBES2 bags, MAC check) and sets the key, the chain and the
+  trusted certificates of the context; a wrong passphrase throws
+  `ERR_OSSL_PKCS12_MAC_VERIFY_FAILURE` and unreadable data
+  `ERR_OSSL_UNSUPPORTED`. The crate `p12-keystore` 0.4.2 (MIT or Apache-2.0) is
+  the new dependency.
+- PowerShell: a `workflow` is parsed and runs (item 17.2). `parallel { }` runs each of
+  its statements on a thread of its own, `sequence { }` runs them in order,
+  `InlineScript { }` runs its statements in a scope of their own and
+  `foreach -Parallel` (with `-ThrottleLimit`, 5 threads by default) runs the
+  body once per item. The output of the branches comes in the order of the
+  branches, and a variable that a branch assigns at the top level of its
+  block is visible after the statement.
+- Node.js: the permission model of `--permission` with `--allow-fs-read`,
+  `--allow-fs-write`, `--allow-child-process`, `--allow-worker`, `--allow-addons`
+  and `--allow-wasi`; a call of the files, the child processes, the workers, the
+  addons or WASI that the options do not allow throws `ERR_ACCESS_DENIED` with
+  the `permission` and the `resource`, and `process.permission.has()` and
+  `process.permission.drop()` follow the options.
+- Node.js: the event `keylog` of a TLS socket gives every secret of the
+  handshake as one line of the NSS key log format (`CLIENT_RANDOM`,
+  `CLIENT_HANDSHAKE_TRAFFIC_SECRET` and the other labels of rustls, followed by
+  the client random and the secret in hexadecimal), as Node does for
+  `tls.connect` and `tls.Server`.
+- Node.js: `tlsSocket.getEphemeralKeyInfo()` on a client socket returns the
+  `type`, the `name` and the `size` of the key exchange of the handshake, `null`
+  on a server socket and an empty object for a hybrid group; `renegotiate()`
+  fails with `ERR_SSL_NO_RENEGOTIATION`, as OpenSSL does when it does not
+  renegotiate, instead of `ERR_METHOD_NOT_IMPLEMENTED`.
+- PowerShell: `Add-Member` accepts every member type (item 17.2), including `MemberSet`
+  (items given as description objects or hashtables with `Name`,
+  `MemberType`, `Value`, `SecondValue`), `CodeProperty` and `CodeMethod`
+  (static `Type::Method` references that receive the object) and
+  `ParameterizedProperty`.
+- Git: a repository with `extensions.refStorage = reftable` (names of 20
+  bytes) is read and written like one with files, without a new crate: the
+  tables of `reftable/` with their references and deflated logs, the stack
+  `tables.list` with its lock file, new tables for the changes and the merging
+  of tables of a similar size. A linked working tree of such a repository is
+  refused with `E_GIT_UNSUPPORTED`; a storage other than `files` and `reftable`
+  still is.
+- Bytes literal `b"..."`: printable ASCII and the escapes `\\`, `\"`, `\n`, `\r`,
+  `\t`, `\0` and `\xNN`. `write "/a/h.bin" data: b"MZ\x90\x00"` writes bytes; a
+  text given for `data` fails with `E_TYPE` and a `fix` that writes the same
+  text as `b"..."`. A character outside ASCII in the literal is `E_SYNTAX` with
+  a `fix` that writes its UTF-8 bytes as `\xNN`.
+- `project.check commands:` accepts a name that is none of the steps `format`,
+  `build`, `lint` and `test`: it defines a step of the call that runs after the
+  steps of the table, in the order of the call. A chain of any programs is one
+  check that stops at the first failed step, reports its first diagnostics and
+  the steps that did not run, and continues as one background job; `rerun` of a
+  failed step of the call is `project.check commands: {name: [...]}`.
+- The `effect` record has the field `path`, the path of the target of an effect
+  that changed exactly one file: `write "/a/b.txt" "x" |> select path` works.
+- Node.js: `monitorEventLoopDelay({ samplePerIteration: true })` records one
+  sample per loop iteration instead of throwing `ERR_METHOD_NOT_IMPLEMENTED`,
+  and `tlsSocket.exportKeyingMaterial(length, label, context)` returns the
+  keying material of the session (RFC 5705).
+- PowerShell: `Add-Member -MemberType PropertySet -Name N -Value @('A', 'B')`
+  adds a `PropertySet` member that names the listed properties; `Get-Member
+  -MemberType PropertySet` lists it.
+- An unknown value, parameter or field and an invalid value (`E_UNKNOWN_VALUE`,
+  `E_UNKNOWN_PARAM`, `E_UNKNOWN_FIELD`, `E_INVALID_VALUE`) offer the programs
+  that write one value of `expected` in place of `found` and compile: one
+  program is the `fix`, several are `candidates` that `accept` runs. The code
+  of the error is unchanged.
+- `by: directory` of `group` and `summarize` is the directory
+  of the `path` of a record, also for records that have no field `directory`,
+  such as the matches of `search`: `search /^/ DIR glob: "**/*.rs" |>
+  summarize by: directory` counts the lines of a tree per directory.
+- More refusals carry the program to send again in `fix`: `edit` with the keys
+  `old` and `new` (the keys `replace` and `with`, also nested), `run` with a
+  command line written as one text (the list of words, or `shell: sh` for the
+  syntax of a shell), a `(` not closed before `|>` or before the `as` of
+  `each` (the program with `)`), and `recipe save` of a program without a
+  base (`scope: account`). The accepted values of a missing parameter list
+  every value, the value of the fix first.
+- The parameter `name` is corrected to `symbol`, `type` to `cell_type`, and
+  the values `up` and `down` to `asc` and `desc`.
+- The library `libnurt` can be built in smaller variants: `nurt-core` has the
+  features `language`, `code`, `directory`, `documents`, `extensions`, `git`,
+  `log`, `network`, `remote`, `schedule` and `verify` (all in the default
+  feature `full`), and `nurt-ffi` forwards them, so that
+  `cargo build -p nurt-ffi --no-default-features --features language,git`
+  builds a library without the other command groups. The executable and the
+  default library are unchanged.
+- The facts of a session: `@last` (the records of the last call that returned
+  records), `@changed` (the files the session changed) and `@failed` (the calls
+  that ended with an error) are known to every program without a `let`, and the
+  command `context` summarizes them in one record. They are kept in the state
+  directory (`<state>/context`), so they survive between calls and processes.
+- The first line of the result of `diff` ends with a conclusion in one sentence
+  (`3 hunks in 2 files: +12 −3 lines`), and so does the result of `summarize`
+  with `fields` and without `by` (`size: 12 values, 3.2mib in total, …`).
+- A sentence in Polish or in English that is not a program (`pokaż 10
+  największych plików w crates`, `how many python files in src`) runs as the
+  program that the rules of intents give, with no language model; `ran` names
+  the program. A sentence with several meanings is an error whose `candidates`
+  are the programs, and `accept` runs the chosen one.
+- A call of one stage that omits only `path` runs with the file that the
+  session changed last, and the text of the result starts with the line
+  `ran: info path: "/src/a.rs"`. The same line names the program that a
+  sentence gave when no correction applied.
+- The error of a failed call carries conclusions from the facts of its session:
+  the detail `conclusions` holds the sentences (the same error as an earlier
+  call, a file of the error that the session changed, a change that precedes the
+  failure of a run, a test or a build) and `next_steps` the programs to send.
+  A file that the errors of a known tool name in `exec.diagnostics.first[].file`
+  (a failed test or a failed build, also as a path relative to the project)
+  counts as a file of the error, so `test X failed` is tied to the file that the
+  session changed.
+- A run, a test run or a check that took at least 50% longer than the earlier
+  one of the same kind in the session (and at least 2 s) gets the entry
+  `session_conclusion` of `notable`: the sentence, and after `; next: ` the
+  program of the next step. The facts of a session keep the durations of the
+  last 20 runs (`timings`).
+- The text of the result of a sentence in natural language starts with a short
+  answer in the language of the sentence, at most 300 characters (`Liczba
+  wyników: 10; pierwszy: /src/main.rs (41.2 KiB).`).
+- The call parameter `answer` (bool; in the request, the schema, the tool
+  definitions and the bindings for Go, Python, Java and .NET) decides whether
+  the text of the result opens with that answer: `answer: true` gives it to an
+  ordinary program too, in the language of `language`, and `answer: false` takes
+  it from a sentence. Without it a sentence is answered and no other program.
+- The command line has the option `--answer` (no value) for `exec`, `script`,
+  `run` and the shortcut `nurt <program>`; it sets the call parameter `answer`
+  to `true`, in the usage, the table of subcommands and the manual.
+- `nurt migrate` translates batch files (item 17.1): the extensions `.bat` and
+  `.cmd` and `--language cmd` select the language `cmd`. The file is divided with the
+  reader and the parser of `nurt-cmd`, the existing batch-file parser; no second
+  parser and no tree-sitter grammar are added. The rules `C01` to `C12` translate
+  `echo` (also to a file), the state and console commands, `mkdir`, `rmdir`,
+  `copy`, `move`, `del`, `ren`, `type` and `dir`, with `&&` and `&`; a wildcard
+  becomes a `find` with `glob:`. A change of directory proposes the invocation
+  parameter `base`. Labels, `goto`, `if`, `for`, blocks, `||`, `|`, variables and
+  every command without a rule are reported with the reason. The measure of the
+  replacement of shell commands (`nurt-bench`) translates the commands of `cmd`
+  instead of rejecting them. New names: the language `cmd` and the rule
+  identifiers `C01` and up. The translation is described in `docs/cli/nurt.md`
+  (`nurt migrate`) and `docs/conventions/shell-replacement-measures.md`.
+- `run` summarises the output of `cargo` (build, `test`, `clippy`, `nextest`),
+  `pytest`, `go`, `npm` (with `jest`, `vitest`, `mocha` and `node --test`),
+  `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc`, `clang` and `git`: the
+  field `diagnostics` of the record has the new fields `passed` and `skipped`
+  next to `errors`, `failed` and `warnings`, and each failed test has the file,
+  line and message of its failure. `show: summary` of a failed run of a
+  program that no tool explains returns its first error lines and then its
+  last 5 lines.
+
+### Fixed
+
+- Small inconsistencies of results: `network.ping` gives the round trips
+  rounded to 0.1 ms and documents their unit; `git.rebase action: abort`
+  returns the state `aborted` instead of `completed` (`rebased <commit>`);
+  `git.stash action: pop` reports a file that it creates as `create`, not
+  `modify`; `git.log` leaves out `message` when it only repeats `subject`;
+  `hash` returns records with `path` and `hash` only; `jobs` leaves out the
+  field `label` of a job without one instead of `null`; `notebook.insert` gives
+  an identifier to the existing cells without one in a notebook that uses
+  identifiers.
+- `by: directory` of `group` and `summarize` binds for records that have a
+  `path` (`search /^/ DIR glob: "**/*.rs" |> summarize by: directory`); the
+  binder refused it with `E_UNKNOWN_FIELD` before the stage could run.
+- The fix of `E_PROGRAM_NOT_FOUND` keeps the absolute path of an existing
+  program with a space in one argument (`"/opt/My App/bin/app"`) and offers a
+  list of words only to a command whose first positional parameter takes a list.
+- A syntax error offers the programs that write one token of its `expected`
+  before `found` and compile (`[1, 2 3]` offers `[1, 2 ,3]`), and a type error
+  of an integer or a boolean in a place of text offers the program that writes
+  it as a text (`write "/a.txt" 42` offers `write "/a.txt" "42"`).
+
+### Changed
+
+- `code.rename` written with a path first (`code.rename "/src" "newName"`) is
+  refused with `E_ARITY` as before, and the error now holds in `fix` the
+  program with the new name first and the named `path:`, the order of `rename`.
+- `write` over the text of an existing file and `convert` show the difference
+  of the text in the `change` record (`diff`, `added`, `removed`) as `edit`
+  does; the three commands share one function for it.
+- The messages of `run` about a missing or unusable working directory name it
+  as the working directory of the program (`cwd`) and say that the console has
+  no current directory; the codes are unchanged.
+- `if_match` accepts the first digits of the content hash, at least 8, with or
+  without `sha256:`, as the reports show the hash (`4fdbc441`), and no longer
+  refuses them with `E_INVALID_VALUE`.
+- `expected` of `E_UNKNOWN_PARAM` and `E_UNKNOWN_FIELD` lists every parameter
+  of the form or every field of the records, the nearest first, and no longer
+  only the eight nearest names; the list is the one of `usage` and of the
+  message.
+- The library `nurt-archive` has no error `Unsupported` ("archives are not
+  supported by this build"): every format of `archive.list`, `archive.extract`
+  and `archive.create` is built into every build, so no build could raise it.
+  An archive of another format is still refused with `E_FORMAT`.
+- An approval (`approve: true`, `E_APPROVAL_REQUIRED`) is needed only for five
+  critical commands (`git.push` with `force`, `force_with_lease`, `delete` or a
+  refspec `+src`/`:dst`, `disks.format`, `disks.partition`, `directory.remove`,
+  `power.shutdown`) and for elevated rights (`privilege: elevated`, `as_user`,
+  the elevated run of `privilege: auto`). A change outside the project, a plain
+  `git.push`, `trash.purge`, a `run` with an external or irreversible effect and
+  `http.request` or `http.download` to a local address run without an approval;
+  the report marks what cannot be undone.
+- The zone `free`, the key `scope.free_dirs` and the detail `outside` of
+  `E_APPROVAL_REQUIRED` are removed; `scope.free_dirs` in a configuration file
+  gives the note of an unknown key.
+- The configuration sections `[journal]` are now `[nurt-trash]` and
+  `[nurt-log]`; a key of the former section is refused with the name of the new
+  key. The public Rust module `nurt_contracts::journal` is `log`, and the types
+  `Journal*` are `Log*` or `Trash*`. This change is not backward compatible.
+- The thresholds `scope.approve_targets` and `scope.approve_bytes` no longer
+  stop a change: the change is applied and the report gets the entry
+  `target_count_high` with the sum and the threshold.
+- `erase` removes in one call; `confirm`, when given, is checked against the
+  token of the targets and a stale token removes nothing (`E_CONFIRM`).
+- `copy` and `move` no longer replace an existing target by default: the
+  default of `on_conflict` is `error`, as in `rename`; `on_conflict:
+  overwrite` keeps the old behaviour and `undo` restores the replaced file.
+- `rename` of a directory with `pattern` and `with` no longer walks hidden
+  entries and the directories of version control (`.git`, `.hg`, `.svn`)
+  unless `hidden: true` is given; the default of `hidden` of `rename` is
+  `false`.
+- The setting `mcp.notify_jobs` is `true` by default: the MCP server sends
+  `job.started` and `job.finished` of a job that outlives its call without a
+  setting. `mcp.notify_jobs = false` turns the notifications off.
+- The notifications `job.started` and `job.finished` of the MCP server have a
+  `data` that is an object of one shape (`text`, `job`, `state`, `program`,
+  `label`, `started`); `job.finished` carries the result of the job: the
+  elapsed time, the exit code, the signal, the last lines of the standard
+  output and of the standard error (`stdout_tail`, `stderr_tail`), the number
+  of the detected changes, the number of the operation that `undo` takes (`op`)
+  and the output file. The `data` of `job.started` was one line of text. The event
+  `job.finished` of `nurt serve` has the optional fields `stdout_tail`,
+  `stderr_tail` and `op`.
+- The variables `NURT_JOURNAL_MAX_OPS` and `NURT_JOURNAL_*` of the limits are
+  `NURT_LOG_MAX_OPS` and `NURT_TRASH_*` (`NURT_TRASH_MAX_AGE`,
+  `NURT_TRASH_MAX_SIZE`, `NURT_TRASH_MAX_OP_SIZE`, `NURT_TRASH_OVERSIZE`,
+  `NURT_TRASH_OVERWRITE`, `NURT_TRASH_NETWORK`, `NURT_TRASH_REMOVABLE`), and
+  `NURT_JOURNAL` is `NURT_TRASH`. A former name is refused with the error of
+  the configuration that names the new one, as a key of the former section is.
+- In the replacement template of a regular expression without groups, a `$`
+  that starts no reference (`${HOME}`, `$PATH`) is a literal `$`; a group
+  number above zero stays an error.
+- The setup wizard for Windows calls the file of its changes the setup log in
+  its windows, messages and documentation; the stage that writes it is
+  `setup-log`, and an unreadable file ends Undo with the error
+  `setup-log-unreadable` (formerly `journal-unreadable`).
+- The lint `clippy::undocumented_unsafe_blocks` is `deny` for the whole workspace
+  (`[workspace.lints.clippy]`): every `unsafe` block needs a `SAFETY` comment
+  above it or above its statement. Eight crates denied it in their own source
+  file before; those attributes are removed.
+- `Cargo.lock` holds two packages less (997): `jaq-json` uses `foldhash` 0.2 like
+  `serde_json`, and `sysinfo` is built with the features `disk` and `system`,
+  the only ones that the code uses. `tools/release/duplicate-packages.md` lists
+  the 63 packages that remain in several versions and who keeps them.
+- The release builds `libnurt` with the profile `library` of `Cargo.toml`
+  (`opt-level = "z"`, `lto = "fat"`, `codegen-units = 1`, `strip = "symbols"`)
+  and the executable with the profile `release`, so the library is smaller; the
+  panic boundary of the library still relies on unwinding.
+- The stage `join` combines two streams of records by a key: `find DIR |>
+  join (session.changes) on: path into: "change" kind: left` returns each
+  file with the list of its matching records of the right side, a pipeline
+  without effect or a named result. `right_on` names the key of the right
+  side, `kind: left` keeps records without a match, and a `null` key matches
+  nothing. `join` is allowed after the effect stage, like `group`.
+
+### Changed
+
+- Errors of a known tool that differ only in numbers, paths and addresses are
+  one error in the `diagnostics` of `run`: the first is listed with the
+  `count` of all, and the new field `distinct_errors` gives the number of
+  distinct causes when it is larger than the number listed. The verdict reads
+  `cargo: 40 errors (12 distinct), 40 warnings` and `… 30 more errors (2 more
+  distinct)`. The header of `test.run` carries `causes` and `causes_more` when
+  more tests failed than `failures` shows in detail: each cause with its count
+  and the first test that has it.
+- `test.run affected: true` runs only the tests of the Cargo packages that the
+  files changed in the repository affect, and of the packages that depend on
+  them; `affected_since` names the revision the changes are counted from. All
+  the tests run when the choice is not certain, for example for a changed file
+  outside every package, and the field `selection` of the header tells which
+  packages ran or why all of them did.
+- `read since: last` returns the difference against the version of the file
+  that `read` gave to the session of the call last, or `unchanged: true` when
+  the file did not change, so the caller does not carry etags. A call without a
+  session, and a version that left the cache, give the text with
+  `since_missing: true`.
+- `test.run cache: true` returns a stored run that passed for the same code
+  (`fingerprint`), directory, command, targets and filter instead of running
+  the tests again, with the field `reused_from` that names that run. Failed
+  runs, runs with coverage, reruns and truncated fingerprints are never reused.
+- `test.run repetitions: n` runs the same command `n` times (1 to 100) and
+  stores one run: the header carries `repetitions`, `unstable` (the tests that
+  passed in some runs and did not in others, with the numbers of runs) and
+  `flaky`. `timeout` limits each run and `wait` the whole call; a run that is
+  still going when `wait` ends continues as a job that runs the rest.
+- `diff` has the parameters `stat` and `ignore_moved` of `git.diff`: with
+  `stat: true` it returns one `change` record with the numbers of added and
+  removed lines for each file, and with `ignore_moved: true` it leaves out the
+  hunks that only move blocks of lines within a file.
+- `libnurt` carries the language front end of the executable, so the calls that
+  need a program (`parse`, `check`, running a program) work in the library;
+  up to 0.1.9 they failed there with `E_UNSUPPORTED` when the library was
+  built for production.
+- The first line of a text result that holds all the changes of `git.diff` or
+  all the groups of `group` and `summarize` ends with a conclusion in one
+  sentence: `3 files changed: 1 new, 2 modified, +35 −3 lines`, `3 groups
+  hold 12 records; the largest is src (7)`. A result cut by `limit` and the
+  statistics of `fields` have none.
+- `run` recognises the output of `tsc` (`file(line,col): error TS2322: message`,
+  `Found N errors`) and of `go` (the errors of the compiler and of `go vet`,
+  `--- FAIL: TestName` of the tests), as it did of `cargo` and `pytest`. With
+  `show: summary` the field `diagnostics` is also returned for a failed run of
+  any length, because the last 5 lines that `summary` shows do not hold the
+  errors.
+- The feature `journal` is `log`: in the member `features` of the answer to
+  `initialize` of `nurt serve` and in the record of `host`. A client that
+  looks for `journal` no longer finds it. The conformance collection
+  `journal/` is `log/`, the case kind `journal` is `log` and the class
+  `optional:journal` is `optional:log`.
+- The variables `NURT_CMD_JOURNAL` and `NURT_NPM_JOURNAL` are
+  `NURT_CMD_TRASH` and `NURT_NPM_TRASH`; the value `off` turns the trash of
+  the cmd interpreter and of the npm commands off. The former names have no
+  effect.
+- The Windows setup records an installation in `setup-log.jsonl` of the
+  format `nurt-setup-log/1` (formerly `setup-journal.jsonl`,
+  `nurt-setup-journal/1`). An installation made before 0.1.10 cannot be
+  undone or repaired by the setup of 0.1.10.
+- The problems of the errors no longer say journal: `journal` (a protected
+  path of the trash) is `trash`, `journal_unavailable` is `log_unavailable`,
+  and `journal_start_timeout`, `journal_format`, `journal_version`,
+  `journal_dir` and `journal_owner` are `trash_start_timeout`,
+  `trash_format`, `trash_version`, `trash_dir` and `trash_owner`; the detail
+  `journal` of a failed preservation is `trash`, and the operation of
+  `nurt trash salvage` is recorded as `trash.salvage`.
+- `remove` of a directory that a build recreates (`node_modules`, a directory
+  with a `CACHEDIR.TAG` file such as the build directory of `cargo`, `target`
+  next to `Cargo.toml` or `pom.xml`) deletes it at once, without a copy in the
+  trash, so the space is freed. The result lists it under `irreversible`
+  (`previous_content_not_kept`) with the detail that the build recreates it,
+  and the plan does not count it in the size that the trash would take.
+
+### Fixed
+
+- The first line of the text of an error no longer carries `stage N` (the
+  number of the step of the execution, such as `stage 5` or `stage 5a`, which
+  does not point at a place of the program); it gives the position `at LINE:COLUMN`
+  when the error has one. The field `at.stage` of the JSON report is unchanged.
+- `set` and `remove` of a key give the difference of the document like `edit`
+  (`diff`, `added`, `removed`) and the hash of the file after the change, so
+  the text of the report shows the hash as `before → after` and the lines that
+  changed.
+- `code.diagnostics` under `source: auto` with a language server that failed or
+  did not answer within `code.timeout` writes the note `semantic_fallback` as a
+  warning that says the result holds syntax diagnostics only; a missing server
+  stays a notice.
+- `TLSWrap.exportKeyingMaterial(length, label, context)` of the Node.js
+  host checks `length` as Node.js does: a value that is not a number throws
+  `ERR_INVALID_ARG_TYPE`, and a number that is not an integer or lies outside
+  1 to 65535 throws `ERR_OUT_OF_RANGE` before any memory is reserved. Before
+  the change, a huge or negative length was converted without a check.
+- A script (`script: true`) whose last pipeline starts a program in the
+  background no longer fails with `E_INTERNAL` (`a report with status running
+  must carry a job`): the report of the program has the status `running` and
+  names the job, as the report of a single pipeline does. A read of a job with
+  `jobs "<id>"` in a script, in `steps` and in `each` returns its state at once.
+- `undo` with `on_conflict: partial` that finds items differing from the log
+  fails with `E_LOG_CONFLICT` as before, but the message and the `warnings` of
+  the preview now say that `partial` applies only to items released for space
+  and name `force`, `restore` and `include_later` as the choices for
+  differences.
+- The conflict of an `undo` reports in `actual` the hash of a file that exists
+  also when the log expected no hash (for example a file created again after a
+  deletion), instead of `null`.
+- The conflicts of an `undo` of the kinds `later_entry` and `created` (an entry
+  that another program put into a directory of the operation) report in
+  `actual` the hash of a file that exists, instead of `null`.
+- `git.commit` without `staged`, `all` or `paths` (and without `amend`) fails
+  with `E_MISSING_PARAM` instead of `E_PARAM_CONFLICT`; the problem
+  `missing_selection` is unchanged, and a conflict of the three keeps
+  `E_PARAM_CONFLICT`.
+- The first line of a result no longer says `next: cursor c_…`, which `next`
+  refuses (`E_INVALID_VALUE`): it says `more: next` when a continuation exists
+  (`c3`, the form that `next` takes and the field `continuation` of the report
+  describes) and nothing otherwise; the cursor of a page stays a field of the
+  JSON report. When the result is larger than `continuation.max_size` and no
+  continuation is kept, the note `limit_reached` says so and names the fix:
+  narrow the query or raise the limit. `next` takes the `limit` of the call as
+  the size of the part, as it takes a count.
+- The text of the result of `recipe save` and `recipe remove` names the recipe
+  file by its absolute path, also when the file lies in `base`, instead of a
+  path relative to `base` such as `.nurt.recipes.toml`.
+- `copy` of a file keeps the permission bits of the source whatever the umask
+  of the process: a file with mode `0640` was copied with mode `0600` under a
+  umask of `0077`, because the bits were given to the creation of the copy and
+  the umask removed them; the bits are now set on the copy after the data.
+- `copy` of a read-only file (mode `0444`, for example the objects of `.git`)
+  and `write` with `file_mode: "0444"` no longer fail with `E_PERMISSION` from
+  `open_in_place` on the temporary file: the temporary file is opened with the
+  write bit of its owner and gets its final mode on the same handle before it is
+  switched in, and `privilege: elevated` is no longer proposed for it. A
+  temporary file of a copy is registered before it is created, so a failure
+  removes it.
+- `code.references` with a directory in `path` no longer fails with `E_IO`
+  `is_a_directory`: with `symbol` and `language` the file below the directory
+  that defines the symbol is the target and the directory is the project root.
+  A directory without `symbol` fails with `E_MISSING_PARAM`.
+- `recipe save` compiles the program with the `base` of its call, so a recipe
+  with a relative path is saved when the call gives `base`; without `base` the
+  call still fails with `E_PATH_RELATIVE`. The documentation of `recipe` states
+  that a relative path resolves against the `base` of the call that uses the
+  recipe and that `base` is an option of the call, not a parameter of `recipe`.
+- The documentation of `params` of a script states that a host gives the values in
+  the argument `params` of the tool `nurt` and of the method `run`, an object
+  of the envelope and not of the options of the call (a host built before 0.1.9
+  rejects it as an unknown field).
+- The documentation of `undo` states how long an operation can be undone: 30
+  minutes by default (`nurt-trash.max_age`), shown by `history` in `expires`.
+- `lines` of a UTF-8 file reads only the start of the file when the rest of the
+  program uses only its first records and needs no entity tag (`first 5`, the
+  page limit of the call): a file of 50 MiB gave its first lines after about 10
+  seconds, because the whole file was read, hashed and decoded.
+- The text of a report writes the notes of the severity `info` that only tell
+  the context of the run, `detection_scope` and `post_stages_deferred`, at the
+  verbosity `detailed` only. A `detection_scope` note that asks for action has
+  a higher severity: the skipped detection is a `notice`, the stopped scan a
+  `warning`. The JSON report is unchanged.
+
+### Fixed
+
+- The next step of `git.stage` and `git.restore` for a file without hunks names
+  the root of the repository and the absolute path of the file, so it runs as
+  written.
+- The report of an effect that was not applied, such as a write rolled back by
+  `validate: reject`, no longer carries the notes `overwrote_existing`,
+  `file_emptied` and `size_shrunk` of the plan: nothing was replaced, emptied
+  or shrunk.
 
 ## [0.1.9] - 2026-12-09
 
@@ -3893,7 +4391,8 @@ First release.
   the publisher as unverified until a certificate of a public authority replaces
   it.
 
-[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.7...v0.1.9
 [0.1.7]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/DanacoOfficial/danaco-nurt/compare/v0.1.5...v0.1.6

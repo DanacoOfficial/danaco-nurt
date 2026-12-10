@@ -6,7 +6,7 @@
 // Responsibility:   The PowerShell translation table: cmdlets, parameters, variants of the translation, object properties and comparison operators.
 // Dependencies:     nurt_contracts, toml_edit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The PowerShell translation table: cmdlets, parameters, variants of the
@@ -109,6 +109,7 @@ impl PowerShellTable {
     /// );
     /// assert!(table.is_err());
     /// ```
+    /// The example shows the use of `parse`.
     pub fn parse(table: &str, habits: &str) -> Result<Self, TableError> {
         let tables = Tables::load([(TABLE_NAME, table), (HABITS_TABLE_NAME, habits)])?;
         Self::from_tables(&tables)
@@ -200,10 +201,12 @@ impl PowerShellTable {
                 .any(|known| known.eq_ignore_ascii_case(verb))
     }
 
+    /// Returns the record with the name.
     pub(crate) fn record(&self, name: &str) -> Option<&Record> {
         self.records.iter().find(|record| record.name == name)
     }
 
+    /// Returns the operator with the name.
     pub(crate) fn operator(&self, name: &str) -> Option<&Operator> {
         self.operators.iter().find(|operator| {
             operator
@@ -213,6 +216,7 @@ impl PowerShellTable {
         })
     }
 
+    /// Reports whether the command has an effect.
     pub(crate) fn is_effect(&self, command: &str) -> bool {
         self.effect_commands.iter().any(|known| known == command)
     }
@@ -345,6 +349,7 @@ pub(crate) struct SyntaxRules {
 }
 
 impl SyntaxRules {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "assignment",
@@ -376,6 +381,7 @@ pub(crate) struct Registry {
 }
 
 impl Registry {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["scheme", "provider", "drives"])?;
         Ok(Self {
@@ -404,6 +410,7 @@ pub(crate) struct Dates {
 }
 
 impl Dates {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["cmdlet", "now", "ago", "methods"])?;
         Ok(Self {
@@ -414,6 +421,7 @@ impl Dates {
         })
     }
 
+    /// Returns the unit of the method.
     pub(crate) fn unit(&self, method: &str) -> Option<&str> {
         self.methods
             .iter()
@@ -432,6 +440,7 @@ pub(crate) struct Wildcard {
 }
 
 impl Wildcard {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["command", "glob_arg", "set", "absent"])?;
         Ok(Self {
@@ -483,6 +492,7 @@ pub(crate) struct Operator {
 }
 
 impl Operator {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["names", "op", "pattern", "fold", "swap", "negate"])?;
         let op_text = node.string("op")?;
@@ -533,6 +543,7 @@ pub(crate) struct Comparison {
 }
 
 impl Comparison {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["text_assumption", "order_assumption", "prefix_assumption"])?;
         Ok(Self {
@@ -553,6 +564,7 @@ pub(crate) struct Record {
 }
 
 impl Record {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&["name", "self", "fields"])?;
         Ok(Self {
@@ -566,12 +578,14 @@ impl Record {
         })
     }
 
+    /// Returns the field map of the property.
     pub(crate) fn field(&self, property: &str) -> Option<&FieldMap> {
         self.fields
             .iter()
             .find(|field| field.property.eq_ignore_ascii_case(property))
     }
 
+    /// Returns the names of the properties.
     pub(crate) fn property_names(&self) -> Vec<&str> {
         self.fields
             .iter()
@@ -593,6 +607,7 @@ pub(crate) struct FieldMap {
 }
 
 impl FieldMap {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "property", "field", "type", "prefix", "function", "equals", "values",
@@ -608,6 +623,7 @@ impl FieldMap {
         })
     }
 
+    /// Reports whether the type is text.
     pub(crate) fn is_text(&self) -> bool {
         self.ty.as_deref() == Some("text")
     }
@@ -648,6 +664,7 @@ pub(crate) struct Cmdlet {
 }
 
 impl Cmdlet {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "rule", "class", "error", "kind", "from", "shared", "output", "handler", "presets",
@@ -712,16 +729,19 @@ impl Cmdlet {
         Ok(cmdlet)
     }
 
+    /// Returns the first name of the cmdlet.
     pub(crate) fn name(&self) -> &str {
         self.names.first().map_or("", String::as_str)
     }
 
+    /// Reports whether the word is a shared parameter.
     pub(crate) fn is_shared(&self, word: &str) -> bool {
         self.shared
             .iter()
             .any(|known| known.eq_ignore_ascii_case(word))
     }
 
+    /// Returns the preset values of the word.
     pub(crate) fn preset(&self, word: &str) -> &[(String, String)] {
         self.presets
             .iter()
@@ -873,6 +893,7 @@ pub(crate) struct Param {
 }
 
 impl Param {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "name",
@@ -993,6 +1014,7 @@ pub(crate) struct SetArg {
 }
 
 impl SetArg {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "stage",
@@ -1022,6 +1044,7 @@ pub(crate) struct Absent {
 }
 
 impl Absent {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "params",
@@ -1078,6 +1101,7 @@ pub(crate) struct Variant {
 }
 
 impl Variant {
+    /// Reads the record from the node of the table.
     fn read(node: &Node<'_>) -> Result<Self, TableError> {
         node.allow(&[
             "rule",
@@ -1157,6 +1181,7 @@ impl Variant {
     }
 }
 
+/// Builds the error of the table with the message.
 fn error(table: &str, message: String) -> TableError {
     TableError {
         table: table.to_owned(),
@@ -1173,6 +1198,7 @@ struct Node<'a> {
 }
 
 impl<'a> Node<'a> {
+    /// Creates the node of the table at the place.
     fn new(table: &'a str, at: &str, inner: &'a dyn TableLike) -> Self {
         Self {
             table,
@@ -1181,6 +1207,7 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the child node with the name.
     fn named(&self, name: &str) -> Self {
         Self {
             table: self.table,
@@ -1189,14 +1216,17 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Builds the error at the place of the node.
     fn error(&self, message: String) -> TableError {
         error(self.table, format!("{}: {message}", self.at))
     }
 
+    /// Returns the item with the key.
     fn get(&self, key: &str) -> Option<&'a Item> {
         self.inner.get(key)
     }
 
+    /// Checks that the node has only the allowed keys.
     fn allow(&self, keys: &[&str]) -> Result<(), TableError> {
         match self.inner.iter().find(|(key, _)| !keys.contains(key)) {
             Some((key, _)) => Err(self.error(format!("unknown key `{key}`"))),
@@ -1204,10 +1234,12 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the value with the key, if it exists.
     fn opt_value(&self, key: &str) -> Option<&'a Value> {
         self.get(key).and_then(Item::as_value)
     }
 
+    /// Returns the optional string with the key.
     fn opt_string(&self, key: &str) -> Result<Option<String>, TableError> {
         match self.get(key) {
             None => Ok(None),
@@ -1218,11 +1250,13 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the required string with the key.
     fn string(&self, key: &str) -> Result<String, TableError> {
         self.opt_string(key)?
             .ok_or_else(|| self.error(format!("`{key}` is missing")))
     }
 
+    /// Returns the optional boolean with the key.
     fn opt_bool(&self, key: &str) -> Result<Option<bool>, TableError> {
         match self.get(key) {
             None => Ok(None),
@@ -1233,10 +1267,12 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the flag with the key, which is false when absent.
     fn flag(&self, key: &str) -> Result<bool, TableError> {
         Ok(self.opt_bool(key)?.unwrap_or(false))
     }
 
+    /// Returns the optional integer with the key.
     fn opt_int(&self, key: &str) -> Result<Option<i64>, TableError> {
         match self.get(key) {
             None => Ok(None),
@@ -1247,6 +1283,7 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the optional list of strings with the key.
     fn opt_strings(&self, key: &str) -> Result<Option<Vec<String>>, TableError> {
         let Some(item) = self.get(key) else {
             return Ok(None);
@@ -1266,11 +1303,13 @@ impl<'a> Node<'a> {
             .map(Some)
     }
 
+    /// Returns the list of strings with the key, which is empty when absent.
     fn strings(&self, key: &str) -> Result<Vec<String>, TableError> {
         self.opt_strings(key)?
             .ok_or_else(|| self.error(format!("`{key}` is missing")))
     }
 
+    /// Returns the optional rule identifier with the key.
     fn opt_rule(&self, key: &str) -> Result<Option<RuleId>, TableError> {
         match self.opt_string(key)? {
             None => Ok(None),
@@ -1281,11 +1320,13 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the required rule identifier with the key.
     fn rule(&self, key: &str) -> Result<RuleId, TableError> {
         self.opt_rule(key)?
             .ok_or_else(|| self.error(format!("`{key}` is missing")))
     }
 
+    /// Returns the optional class with the key.
     fn opt_class(&self, key: &str) -> Result<Option<Class>, TableError> {
         match self.opt_string(key)? {
             None => Ok(None),
@@ -1296,6 +1337,7 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the child as a table, if it is one.
     fn table_like(&self, key: &str) -> Result<Option<&'a dyn TableLike>, TableError> {
         match self.get(key) {
             None => Ok(None),
@@ -1306,6 +1348,7 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the child node with the key.
     fn child(&self, key: &str) -> Result<Node<'a>, TableError> {
         let inner = self
             .table_like(key)?
@@ -1317,6 +1360,7 @@ impl<'a> Node<'a> {
         ))
     }
 
+    /// Returns the child nodes of the array with the key.
     fn children(&self, key: &str) -> Result<Vec<Node<'a>>, TableError> {
         let Some(item) = self.get(key) else {
             return Ok(Vec::new());
@@ -1337,6 +1381,7 @@ impl<'a> Node<'a> {
             .collect())
     }
 
+    /// Returns the inline tables with the key.
     fn inline_tables(&self, key: &str) -> Result<Vec<Node<'a>>, TableError> {
         let Some(item) = self.get(key) else {
             return Ok(Vec::new());
@@ -1362,6 +1407,7 @@ impl<'a> Node<'a> {
             .collect()
     }
 
+    /// Returns all the pairs of the node.
     fn all_pairs(&self) -> Result<Vec<(String, String)>, TableError> {
         self.inner
             .iter()
@@ -1373,6 +1419,7 @@ impl<'a> Node<'a> {
             .collect()
     }
 
+    /// Returns the optional pairs with the key.
     fn opt_pairs(&self, key: &str) -> Result<Vec<(String, String)>, TableError> {
         match self.table_like(key)? {
             None => Ok(Vec::new()),
@@ -1382,6 +1429,7 @@ impl<'a> Node<'a> {
         }
     }
 
+    /// Returns the required pairs with the key.
     fn pairs(&self, key: &str) -> Result<Vec<(String, String)>, TableError> {
         if self.get(key).is_none() {
             return Err(self.error(format!("`{key}` is missing")));
@@ -1389,6 +1437,7 @@ impl<'a> Node<'a> {
         self.opt_pairs(key)
     }
 
+    /// Returns the optional value to set with the key.
     fn opt_set_value(&self, key: &str) -> Result<Option<SetValue>, TableError> {
         let Some(value) = self.opt_value(key) else {
             return Ok(None);
@@ -1443,6 +1492,7 @@ mod tests {
 
     const HABITS: &str = "format = \"nurt-correction-table/1\"\ntable = \"habits_powershell\"\nwords = [\"gci\"]\nverbs = [\"Get\"]\n";
 
+    /// Builds a minimal table with the extra text for the tests.
     fn minimal(extra: &str) -> String {
         format!(
             "format = \"nurt-correction-table/1\"\ntable = \"powershell\"\neffect_commands = []\npath_rule = \"L19\"\n\
@@ -1455,6 +1505,7 @@ mod tests {
         )
     }
 
+    /// Covers the case: embedded table is valid.
     #[test]
     fn embedded_table_is_valid() {
         let table = PowerShellTable::embedded();
@@ -1462,18 +1513,21 @@ mod tests {
         assert!(table.is_ok_and(|table| table.cmdlet("gci").is_some()));
     }
 
+    /// Covers the case: minimal table without cmdlets is valid.
     #[test]
     fn minimal_table_without_cmdlets_is_valid() {
         let table = PowerShellTable::parse(&minimal(""), HABITS);
         assert!(table.is_ok(), "{table:?}");
     }
 
+    /// Covers the case: rejects unknown key.
     #[test]
     fn rejects_unknown_key() {
         let table = PowerShellTable::parse(&minimal("colour = 1\n"), HABITS);
         assert!(table.is_err_and(|error| error.message.contains("unknown key `colour`")));
     }
 
+    /// Covers the case: rejects variant with class and error.
     #[test]
     fn rejects_variant_with_class_and_error() {
         let extra = "[[entry]]\nrule = \"P01\"\nclass = \"C\"\nfrom = [\"Get-X\"]\n\
@@ -1484,6 +1538,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects probable variant without assumption.
     #[test]
     fn rejects_probable_variant_without_assumption() {
         let extra = "[[entry]]\nrule = \"P01\"\nclass = \"P\"\nfrom = [\"Get-X\"]\n\
@@ -1492,6 +1547,7 @@ mod tests {
         assert!(table.is_err_and(|error| error.message.contains("needs `assumption`")));
     }
 
+    /// Covers the case: rejects unknown parameter type and constant without value.
     #[test]
     fn rejects_unknown_parameter_type_and_constant_without_value() {
         let extra = "[[entry]]\nrule = \"P01\"\nclass = \"C\"\nfrom = [\"Get-X\"]\n\
@@ -1505,6 +1561,7 @@ mod tests {
         assert!(table.is_err_and(|error| error.message.contains("exactly one of")));
     }
 
+    /// Covers the case: rejects cmdlet without variant.
     #[test]
     fn rejects_cmdlet_without_variant() {
         let extra = "[[entry]]\nrule = \"P01\"\nclass = \"C\"\nfrom = [\"Get-X\"]\n";
@@ -1512,6 +1569,7 @@ mod tests {
         assert!(table.is_err_and(|error| error.message.contains("needs a variant")));
     }
 
+    /// Covers the case: recognizes approved verbs only.
     #[test]
     fn recognizes_approved_verbs_only() {
         let Ok(table) = PowerShellTable::embedded() else {
@@ -1523,6 +1581,7 @@ mod tests {
         assert!(!table.is_cmdlet_form("Get-"));
     }
 
+    /// Covers the case: parameter prefixes and aliases.
     #[test]
     fn parameter_prefixes_and_aliases() {
         let Some(param) = PowerShellTable::embedded()

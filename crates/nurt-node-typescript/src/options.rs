@@ -6,7 +6,7 @@
 // Responsibility:   Command-line flags, module kinds and file extensions of TypeScript support.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Options of TypeScript support: the flags of the command line, the kinds of
@@ -199,6 +199,7 @@ pub struct TypeScriptOptions {
 }
 
 impl Default for TypeScriptOptions {
+    /// Returns the options that strip types and leave private modules untouched.
     fn default() -> Self {
         Self {
             strip_types: true,

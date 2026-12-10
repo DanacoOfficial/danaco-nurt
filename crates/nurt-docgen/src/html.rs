@@ -6,7 +6,7 @@
 // Responsibility:   HTML renderer for the Markdown tree.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! HTML renderer for the Markdown tree.
@@ -124,6 +124,7 @@ pub fn render(document: &Document, rewrite: &dyn Fn(&str) -> String) -> Rendered
 }
 
 impl Renderer<'_> {
+    /// Returns a unique identifier for the text.
     fn unique_id(&mut self, text: &str) -> String {
         let base = match slugify(text) {
             slug if slug.is_empty() => "section".to_string(),
@@ -143,6 +144,7 @@ impl Renderer<'_> {
         }
     }
 
+    /// Renders the blocks.
     fn blocks(&mut self, blocks: &[Block], tight: bool) {
         for block in blocks {
             match block {
@@ -211,6 +213,7 @@ impl Renderer<'_> {
         }
     }
 
+    /// Renders a table.
     fn table(&mut self, header: &[Vec<Inline>], rows: &[Vec<Vec<Inline>>]) {
         self.out.push_str("<table>\n<thead>\n<tr>");
         for cell in header {
@@ -231,6 +234,7 @@ impl Renderer<'_> {
         self.out.push_str("</tbody>\n</table>\n");
     }
 
+    /// Renders the inline items.
     fn inlines(&mut self, inlines: &[Inline]) {
         for inline in inlines {
             match inline {
@@ -309,6 +313,7 @@ enum Markup {
     End(String),
 }
 
+/// Returns the end of the comment that starts at the position.
 fn find_comment_end(chars: &[char], from: usize) -> Option<usize> {
     (from..chars.len().saturating_sub(2)).find(|&k| {
         chars
@@ -317,6 +322,7 @@ fn find_comment_end(chars: &[char], from: usize) -> Option<usize> {
     })
 }
 
+/// Returns the end of the tag that starts at the position.
 fn find_tag_end(chars: &[char], from: usize) -> Option<usize> {
     let mut quote: Option<char> = None;
     for (offset, c) in chars.get(from..).unwrap_or_default().iter().enumerate() {
@@ -330,6 +336,7 @@ fn find_tag_end(chars: &[char], from: usize) -> Option<usize> {
     None
 }
 
+/// Scans the markup that starts at the position.
 fn scan_markup(chars: &[char], start: usize) -> Result<(usize, Markup), &'static str> {
     if chars
         .get(start..)
@@ -364,6 +371,7 @@ fn scan_markup(chars: &[char], start: usize) -> Result<(usize, Markup), &'static
     Ok((end + 1, markup))
 }
 
+/// Applies the markup to the stack of open tags.
 fn apply_markup(markup: Markup, stack: &mut Vec<String>, problems: &mut Vec<String>) {
     match markup {
         Markup::Ignored => {}

@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the HTTP interface of `gix-transport` on `ureq` with `rustls`.
 // Dependencies:     gix_transport, gix_utils
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of the HTTP interface of `gix-transport` on `ureq` with
@@ -50,18 +50,21 @@ enum HeaderState {
 }
 
 impl ResponseHeaders {
+    /// Creates the header reader over the ready header lines.
     fn ready(lines: Vec<u8>) -> Self {
         Self {
             state: HeaderState::Ready(Cursor::new(lines)),
         }
     }
 
+    /// Creates the header reader that reports the failure.
     fn failed(error: io::Error) -> Self {
         Self {
             state: HeaderState::Failed(Some(error)),
         }
     }
 
+    /// Waits for the headers and returns the cursor over them.
     fn resolve(&mut self) -> io::Result<&mut Cursor<Vec<u8>>> {
         if let HeaderState::Pending(receiver) = &self.state {
             self.state = match receiver.recv() {
@@ -84,16 +87,19 @@ impl ResponseHeaders {
 }
 
 impl Read for ResponseHeaders {
+    /// Reads the header bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.resolve()?.read(buf)
     }
 }
 
 impl BufRead for ResponseHeaders {
+    /// Returns the buffered header bytes.
     fn fill_buf(&mut self) -> io::Result<&[u8]> {
         self.resolve()?.fill_buf()
     }
 
+    /// Consumes the amount of the header bytes.
     fn consume(&mut self, amount: usize) {
         if let HeaderState::Ready(cursor) = &mut self.state {
             cursor.consume(amount);
@@ -134,6 +140,7 @@ impl UreqHttp {
         &self.settings
     }
 
+    /// Returns the HTTP agent for the URL and creates it when needed.
     fn agent(&mut self, url: &str) -> Result<ureq::Agent, NetworkFailure> {
         if let Some(agent) = &self.agent {
             return Ok(agent.clone());
@@ -143,6 +150,7 @@ impl UreqHttp {
         Ok(agent)
     }
 
+    /// Returns the base URL after a redirect.
     fn base(&self) -> Option<String> {
         self.redirected_base
             .lock()
@@ -150,6 +158,7 @@ impl UreqHttp {
             .clone()
     }
 
+    /// Sets the base URL after a redirect.
     fn set_base(&self, base: String) {
         *self
             .redirected_base
@@ -157,6 +166,7 @@ impl UreqHttp {
             .unwrap_or_else(PoisonError::into_inner) = Some(base);
     }
 
+    /// Builds the request headers from the given headers and the settings.
     fn request_headers<I, S>(&self, headers: I) -> Vec<(String, String)>
     where
         I: IntoIterator<Item = S>,
@@ -186,6 +196,7 @@ impl UreqHttp {
         out
     }
 
+    /// Counts the request and returns whether a redirect may be followed.
     fn may_follow(&mut self) -> bool {
         self.requests += 1;
         match self.settings.follow_redirects {
@@ -195,6 +206,7 @@ impl UreqHttp {
         }
     }
 
+    /// Executes the GET request and follows the redirects.
     fn execute_get(
         &mut self,
         url: &str,
@@ -240,6 +252,7 @@ impl UreqHttp {
         Err(NetworkFailure::new(NetworkProblem::Redirect, url, "too many redirects").into_io())
     }
 
+    /// Returns the target URL of the redirect response.
     fn redirect_target(
         &self,
         response: &ureq::http::Response<ureq::Body>,
@@ -286,6 +299,7 @@ impl Http for UreqHttp {
     type ResponseBody = ResponseBody;
     type PostBody = pipe::Writer;
 
+    /// Sends the GET request of the transport.
     fn get(
         &mut self,
         url: &str,
@@ -305,6 +319,7 @@ impl Http for UreqHttp {
         })
     }
 
+    /// Sends the POST request of the transport.
     fn post(
         &mut self,
         url: &str,
@@ -361,6 +376,7 @@ impl Http for UreqHttp {
         })
     }
 
+    /// Applies the settings of the transport.
     fn configure(&mut self, config: &dyn Any) -> gix::error::Result {
         if let Some(settings) = config.downcast_ref::<HttpSettings>() {
             self.settings = Arc::new(settings.clone());
@@ -369,6 +385,7 @@ impl Http for UreqHttp {
         Ok(())
     }
 
+    /// Returns the base URL after a redirect.
     fn redirected_base_url(&self) -> Option<String> {
         self.base()
     }
@@ -385,6 +402,7 @@ struct PostJob {
 }
 
 impl PostJob {
+    /// Runs the POST request on the thread and sends the headers back.
     fn run(
         self,
         mut post: pipe::Reader,
@@ -415,6 +433,7 @@ impl PostJob {
         }
     }
 
+    /// Sends the request with the body from the pipe.
     fn send(&self, post: &mut pipe::Reader) -> io::Result<ureq::http::Response<ureq::Body>> {
         let mut prefix = Vec::new();
         let probe = u64::try_from(self.buffer_limit)
@@ -449,6 +468,7 @@ struct LowSpeed<R> {
 }
 
 impl<R: Read> LowSpeed<R> {
+    /// Creates the limited reader over the inner reader.
     fn new(inner: R, settings: &HttpSettings, url: &str) -> Self {
         Self {
             inner,
@@ -462,6 +482,7 @@ impl<R: Read> LowSpeed<R> {
 }
 
 impl<R: Read> Read for LowSpeed<R> {
+    /// Reads bytes within the size limit.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         let read = self.inner.read(buf).map_err(|error| match error.kind() {
             io::ErrorKind::TimedOut => NetworkFailure::new(
@@ -496,6 +517,7 @@ impl<R: Read> Read for LowSpeed<R> {
     }
 }
 
+/// Splits the header line into the name and the value.
 fn split_header(line: &str) -> Option<(String, String)> {
     let (name, value) = line.split_once(':')?;
     let name = name.trim();
@@ -544,10 +566,12 @@ fn is_local_host(url: &url::Url) -> bool {
     }
 }
 
+/// Returns whether the status is a redirect.
 fn is_redirect(status: u16) -> bool {
     matches!(status, 301 | 302 | 303 | 307 | 308)
 }
 
+/// Builds the header lines of the response.
 fn header_lines(response: &ureq::http::Response<ureq::Body>) -> Vec<u8> {
     let mut lines = Vec::new();
     for (name, value) in response.headers() {
@@ -559,6 +583,7 @@ fn header_lines(response: &ureq::http::Response<ureq::Body>) -> Vec<u8> {
     lines
 }
 
+/// Checks the status of the response.
 fn check_status(response: &ureq::http::Response<ureq::Body>, url: &str) -> io::Result<()> {
     let status = response.status().as_u16();
     if status == 401 {
@@ -597,6 +622,7 @@ fn classify(url: &str, error: ureq::Error) -> NetworkFailure {
     NetworkFailure::new(problem, url, error.to_string())
 }
 
+/// Classifies the input and output error as a network problem.
 fn classify_io(error: &io::Error) -> NetworkProblem {
     if error
         .get_ref()
@@ -610,6 +636,7 @@ fn classify_io(error: &io::Error) -> NetworkProblem {
     }
 }
 
+/// Builds the HTTP agent from the settings for the URL.
 fn build_agent(settings: &HttpSettings, url: &str) -> Result<ureq::Agent, NetworkFailure> {
     let tls_failure = |message: String| NetworkFailure::new(NetworkProblem::Tls, url, message);
     let roots = root_certificates(settings).map_err(tls_failure)?;
@@ -643,6 +670,7 @@ fn build_agent(settings: &HttpSettings, url: &str) -> Result<ureq::Agent, Networ
     Ok(config.new_agent())
 }
 
+/// Returns the root certificates of the settings.
 fn root_certificates(settings: &HttpSettings) -> Result<ureq::tls::RootCerts, String> {
     let mut certificates = Vec::new();
     if let Some(file) = &settings.ca_info {
@@ -673,6 +701,7 @@ fn root_certificates(settings: &HttpSettings) -> Result<ureq::tls::RootCerts, St
     Ok(ureq::tls::RootCerts::Specific(Arc::new(certificates)))
 }
 
+/// Reads the certificates of the file in PEM format.
 fn read_pem(path: &Path, out: &mut Vec<ureq::tls::Certificate<'static>>) -> Result<(), String> {
     let bytes = std::fs::read(path)
         .map_err(|e| format!("cannot read certificate file '{}': {e}", path.display()))?;
@@ -690,16 +719,19 @@ mod tests {
     use super::*;
     use std::io::Write;
 
+    /// Returns the default HTTP settings.
     fn settings() -> HttpSettings {
         HttpSettings::default()
     }
 
+    /// Reads the response headers as text.
     fn read_headers(headers: &mut ResponseHeaders) -> io::Result<String> {
         let mut text = String::new();
         headers.read_to_string(&mut text)?;
         Ok(text)
     }
 
+    /// Sends the GET request and returns the headers and the body.
     fn get(http: &mut UreqHttp, url: &str, base: &str) -> (io::Result<String>, Vec<u8>) {
         let GetResponse {
             mut headers,
@@ -713,6 +745,7 @@ mod tests {
         (headers, bytes)
     }
 
+    /// Covers the case: get returns headers and body and sends configured headers.
     #[test]
     fn get_returns_headers_and_body_and_sends_configured_headers() {
         let server = TestServer::start(|request: &Request| {
@@ -741,6 +774,7 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&body), "git/test|yes|version=2");
     }
 
+    /// Covers the case: unauthorized response asks for credentials.
     #[test]
     fn unauthorized_response_asks_for_credentials() {
         let server = TestServer::start(|_: &Request| {
@@ -756,6 +790,7 @@ mod tests {
         assert_eq!(required.map(|r| r.www_authenticate.len()), Some(1));
     }
 
+    /// Covers the case: error status is a classified failure.
     #[test]
     fn error_status_is_a_classified_failure() {
         let server = TestServer::start(|_: &Request| Reply::status(404));
@@ -769,6 +804,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: follows initial redirect and records new base.
     #[test]
     fn follows_initial_redirect_and_records_new_base() {
         let server = TestServer::start(|request: &Request| match request.path.as_str() {
@@ -787,6 +823,7 @@ mod tests {
         assert_eq!(http.redirected_base_url(), Some(server.url("/new")));
     }
 
+    /// Covers the case: refuses redirect after the first request and with extra headers.
     #[test]
     fn refuses_redirect_after_the_first_request_and_with_extra_headers() {
         let server = TestServer::start(|request: &Request| match request.path.as_str() {
@@ -817,6 +854,7 @@ mod tests {
         assert!(error.to_string().contains("http.extraHeader"));
     }
 
+    /// Covers the case: post sends small bodies with length and large ones chunked.
     #[test]
     fn post_sends_small_bodies_with_length_and_large_ones_chunked() {
         let server = TestServer::start(|request: &Request| {
@@ -858,6 +896,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: bearer token is sent without basic credentials.
     #[test]
     fn bearer_token_is_sent_without_basic_credentials() {
         let server = TestServer::start(|request: &Request| {
@@ -886,6 +925,7 @@ mod tests {
         assert_eq!(text, "Basic abc");
     }
 
+    /// Covers the case: authorization is not sent over plain http to another host.
     #[test]
     fn authorization_is_not_sent_over_plain_http_to_another_host() {
         let mut http = UreqHttp::new(HttpSettings {
@@ -933,6 +973,7 @@ mod tests {
         (origin, target)
     }
 
+    /// Covers the case: get after a redirect to another server does not send credentials.
     #[test]
     fn get_after_a_redirect_to_another_server_does_not_send_credentials() {
         let (origin, _target) = redirecting_origin();
@@ -952,6 +993,7 @@ mod tests {
         assert!(http.redirected_base_url().is_some());
     }
 
+    /// Covers the case: post after a redirect to another server does not send credentials.
     #[test]
     fn post_after_a_redirect_to_another_server_does_not_send_credentials() {
         let (origin, _target) = redirecting_origin();
@@ -982,6 +1024,7 @@ mod tests {
         assert_eq!(text, "");
     }
 
+    /// Covers the case: refused connection is a connect failure.
     #[test]
     fn refused_connection_is_a_connect_failure() {
         let url = TestServer::closed_url();
@@ -995,6 +1038,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: configure replaces settings.
     #[test]
     fn configure_replaces_settings() {
         let mut http = UreqHttp::new(settings());
@@ -1008,6 +1052,7 @@ mod tests {
         assert_eq!(http.settings().post_buffer, 7);
     }
 
+    /// Covers the case: low speed reader fails below the limit.
     #[test]
     fn low_speed_reader_fails_below_the_limit() {
         let settings = HttpSettings {
@@ -1026,6 +1071,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: splits header lines and detects redirect statuses.
     #[test]
     fn splits_header_lines_and_detects_redirect_statuses() {
         assert_eq!(

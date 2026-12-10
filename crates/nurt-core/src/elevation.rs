@@ -6,7 +6,7 @@
 // Responsibility:   Privilege elevation: the choice of backends and the errors of an elevation that did not happen.
 // Dependencies:     nurt_contracts, nurt_fs, nurt_proc, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-10
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Privilege elevation: the choice of backends and the errors of an elevation
@@ -16,8 +16,8 @@
 //! or `auto` through a backend of [`nurt_proc::elevation`]. The request
 //! travels as a syntax tree in the request format of the protocol, never as
 //! shell text; the elevated process runs the same operation code and writes
-//! the entry, with the copies of the previous content, into the journal of the
-//! account that asked (one journal, one numbering; the files belong to the
+//! the entry, with the copies of the previous content, into the log of the
+//! account that asked (one log, one numbering; the files belong to the
 //! account). `undo` and `redo` of such an entry restore the targets with the
 //! same backends.
 
@@ -199,6 +199,21 @@ pub(crate) fn as_user_unsupported() -> Error {
     .with_next_step("use `privilege: elevated` to run the operation as the administrator")
 }
 
+/// The message of an `E_PRIVILEGE`: no backend is allowed, or the backends that refused with their reasons.
+fn refusal_message(attempts: &[(Backend, Refusal)]) -> String {
+    if attempts.is_empty() {
+        return "no elevation backend is allowed by `privilege.backends`".to_owned();
+    }
+    let names: Vec<String> = attempts
+        .iter()
+        .map(|(backend, refusal)| format!("{backend}: {}", refusal.message()))
+        .collect();
+    format!(
+        "no elevation backend ran the operation ({})",
+        names.join("; ")
+    )
+}
+
 /// `E_PRIVILEGE` listing the backends that refused and what to do.
 pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&str>) -> Error {
     let listed: Vec<serde_json::Value> = attempts
@@ -211,18 +226,7 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
             entry
         })
         .collect();
-    let message = if attempts.is_empty() {
-        "no elevation backend is allowed by `privilege.backends`".to_owned()
-    } else {
-        let names: Vec<String> = attempts
-            .iter()
-            .map(|(backend, refusal)| format!("{backend}: {}", refusal.message()))
-            .collect();
-        format!(
-            "no elevation backend ran the operation ({})",
-            names.join("; ")
-        )
-    };
+    let message = refusal_message(attempts);
     let mut error = Error::new(ErrorCode::Privilege, message).with_detail("backend", json!(listed));
     let target = as_user.map_or_else(
         || "the administrator".to_owned(),
@@ -264,10 +268,10 @@ pub(crate) fn refused_error(attempts: &[(Backend, Refusal)], as_user: Option<&st
     error.with_next_step("run nurt as the administrator, or use an account that may elevate")
 }
 
-/// Journal of an account that a process writes with the rights of the
+/// Log of an account that a process writes with the rights of the
 /// administrator: the user, the group and the state directory of the account.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AccountJournal {
+pub struct AccountLog {
     /// Numeric user of the account.
     pub uid: u32,
     /// Numeric group of the account.
@@ -276,11 +280,11 @@ pub struct AccountJournal {
     pub state_dir: std::path::PathBuf,
 }
 
-/// Account that an elevated process writes the journal for, and the backend
+/// Account that an elevated process writes the log for, and the backend
 /// that started the process.
 ///
 /// The elevated process writes the entries and the copies of the previous
-/// content into the journal of this account, with the user and the group of the
+/// content into the log of this account, with the user and the group of the
 /// account (`nurt_fs::account`); the targets it changes with the rights of the
 /// administrator.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -296,13 +300,13 @@ pub struct ElevatedOwner {
 }
 
 /// What the standard input of `elevated-exec` carries: the request and, when
-/// the process is to write the journal of the account that sent it, the owner.
+/// the process is to write the log of the account that sent it, the owner.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ElevatedEnvelope {
     /// Version of the envelope, `nurt-elevated/1`.
     pub nurt_elevated: String,
-    /// Account whose journal is written; absent for a process that keeps the
-    /// journal of its own account.
+    /// Account whose log is written; absent for a process that keeps the
+    /// log of its own account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<ElevatedOwner>,
     /// The request in the request format of the protocol.
@@ -310,7 +314,7 @@ pub struct ElevatedEnvelope {
 }
 
 /// Checks the owner that a request names before a process that runs as the
-/// administrator writes a journal for it.
+/// administrator writes a log for it.
 ///
 /// The state directory must be an absolute path to a directory (not a link)
 /// that the named user owns, and the user must be the one that the backend

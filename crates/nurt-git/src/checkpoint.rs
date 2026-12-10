@@ -6,7 +6,7 @@
 // Responsibility:   The `git.checkpoint` command.
 // Dependencies:     compare, gix, nurt_contracts, restore, sha2, snapshot, support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `git.checkpoint` command.
@@ -35,8 +35,8 @@ mod restore;
 pub(crate) mod snapshot;
 pub(crate) mod support;
 #[cfg(test)]
-#[path = "checkpoint/journal_test.rs"]
-pub(crate) mod test_journal;
+#[path = "checkpoint/log_test.rs"]
+pub(crate) mod test_log;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -44,7 +44,7 @@ use std::path::{Path, PathBuf};
 use gix::bstr::{BString, ByteSlice};
 use gix::hash::ObjectId;
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::{ExemptWrite, MutationTx};
+use nurt_contracts::log::{ExemptWrite, MutationTx};
 use nurt_contracts::record::{GitCheckpoint, GitEffect, GitEffectState};
 use nurt_contracts::report::{Change, ChangeAction, Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -125,6 +125,7 @@ impl CreatePlan {
         self.excluded
     }
 
+    /// Returns the path of the file that stores the reference.
     pub(crate) fn reference_file(&self) -> PathBuf {
         ref_path(&self.common_dir, &self.reference)
     }
@@ -241,7 +242,7 @@ pub fn plan_create(repo: &Path, request: &CreateRequest, ctx: &ExecCtx) -> Resul
 ///
 /// Fails with `E_GIT_LOCKED` when another process holds the lock of the reference,
 /// Fails with `E_STALE` when the reference appeared after planning, and the errors of
-/// the journal.
+/// the log.
 pub fn apply_create(plan: &CreatePlan, tx: &mut dyn MutationTx) -> Result<GitCheckpoint> {
     let mut writes = TxPlan::default();
     plan.declare(&mut writes, tx)?;
@@ -358,7 +359,7 @@ pub fn plan_delete(repo: &Path, request: &DeleteRequest) -> Result<DeletePlan> {
 /// # Errors
 ///
 /// Fails with `E_GIT_LOCKED` when a reference is locked, `E_STALE` when a reference
-/// changed after planning, and the errors of the journal.
+/// changed after planning, and the errors of the log.
 pub fn apply_delete(plan: &DeletePlan, tx: &mut dyn MutationTx) -> Result<Vec<String>> {
     let repo = support::open_repo(&plan.repo)?;
     let mut writes = TxPlan::default();
@@ -481,6 +482,7 @@ pub(crate) fn read_commit(
     })
 }
 
+/// Builds the checkpoint description from the stored reference.
 fn describe(repo: &gix::Repository, found: &CheckpointRef) -> Result<GitCheckpoint> {
     let commit = read_commit(repo, found)?;
     let files = support::flatten_tree(repo, commit.tree)?.len() as u64;
@@ -495,6 +497,7 @@ fn describe(repo: &gix::Repository, found: &CheckpointRef) -> Result<GitCheckpoi
     })
 }
 
+/// Parses the checkpoint number from its identifier.
 fn parse_id(id: &str) -> Option<u64> {
     let digits = id.strip_prefix(ID_PREFIX)?;
     if digits.is_empty() || digits.starts_with('0') || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -503,6 +506,7 @@ fn parse_id(id: &str) -> Option<u64> {
     digits.parse().ok()
 }
 
+/// Parses the object identifier from the text, or none for the empty value.
 fn parse_oid(text: &str) -> Option<ObjectId> {
     if text == NONE_VALUE {
         return None;
@@ -510,6 +514,7 @@ fn parse_oid(text: &str) -> Option<ObjectId> {
     ObjectId::from_hex(text.as_bytes()).ok()
 }
 
+/// Parses the metadata lines of the message into a map.
 fn parse_metadata(message: &str) -> BTreeMap<String, String> {
     message
         .lines()
@@ -519,16 +524,19 @@ fn parse_metadata(message: &str) -> BTreeMap<String, String> {
         .collect()
 }
 
+/// Returns the label of the checkpoint from the message.
 fn label_of(message: &str, id: &str) -> String {
     let subject = message.lines().next().unwrap_or_default();
     let own = format!("{SUBJECT_PREFIX}{id}: ");
     subject.strip_prefix(&own).unwrap_or(subject).to_owned()
 }
 
+/// Returns the trimmed first line of the text.
 fn first_line(text: &str) -> &str {
     text.lines().next().unwrap_or_default().trim()
 }
 
+/// Builds the message of the checkpoint commit from its identifier, label and metadata.
 fn checkpoint_message(
     id: &str,
     label: &str,
@@ -596,6 +604,7 @@ fn check_expected(args: &BoundArgs, repo_path: &Path) -> Result<()> {
     check_expected_state(expected.as_deref(), &state_token(repo_path)?, repo_path)
 }
 
+/// Writes the commit with the given tree and parents and returns its identifier.
 fn write_commit(
     repo: &gix::Repository,
     tree: ObjectId,
@@ -617,6 +626,7 @@ fn write_commit(
         .map_err(|err| repo_error("write the checkpoint commit", err))
 }
 
+/// Returns the name of the current branch when the head is attached.
 pub(crate) fn current_branch(repo: &gix::Repository) -> Option<String> {
     repo.head_name()
         .ok()
@@ -624,6 +634,7 @@ pub(crate) fn current_branch(repo: &gix::Repository) -> Option<String> {
         .map(|name| name.shorten().to_str_lossy().into_owned())
 }
 
+/// Returns the number of the next checkpoint.
 fn next_number(repo: &gix::Repository) -> Result<u64> {
     Ok(checkpoint_refs(repo)?
         .iter()
@@ -633,10 +644,12 @@ fn next_number(repo: &gix::Repository) -> Result<u64> {
         + 1)
 }
 
+/// Converts the seconds since the Unix epoch into an instant.
 fn instant(seconds: i64) -> Instant {
     Instant::from_unix_nanos(seconds.saturating_mul(NANOSECONDS_PER_SECOND))
 }
 
+/// Returns the path of the reference file in the common directory.
 fn ref_path(common_dir: &Path, reference: &str) -> PathBuf {
     let mut path = common_dir.to_path_buf();
     for part in reference.split('/') {
@@ -702,6 +715,7 @@ enum Planned {
 }
 
 impl StageImpl for CheckpointCommand {
+    /// Returns the descriptor of the checkpoint stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -710,16 +724,19 @@ impl StageImpl for CheckpointCommand {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl ReadStage for CheckpointCommand {
+    /// Executes the read operation of the stage and returns its output.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -740,6 +757,7 @@ impl ReadStage for CheckpointCommand {
 }
 
 impl EffectStage for CheckpointCommand {
+    /// Plans the effect of the stage for the given arguments.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -816,6 +834,7 @@ impl EffectStage for CheckpointCommand {
         }
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -861,6 +880,7 @@ impl EffectStage for CheckpointCommand {
     }
 }
 
+/// Builds the effect record of the checkpoint operation.
 fn effect_record(
     repo_path: &Path,
     state: GitEffectState,
@@ -905,6 +925,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an argument of the wrong type.
     fn type_error(args: &BoundArgs, name: &str, expected: &str) -> Error {
         Error::new(
             ErrorCode::Type,
@@ -1076,6 +1097,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Returns the identifier of the single checkpoint selected by the arguments.
     fn single_checkpoint(args: &BoundArgs, repo: &Path) -> Result<String> {
         let mut ids = checkpoint_ids(args, repo)?;
         match ids.len() {
@@ -1094,6 +1116,7 @@ pub(crate) mod args {
         }
     }
 
+    /// Builds the error that reports an unsupported option.
     fn unsupported_option(name: &str) -> Error {
         Error::new(
             ErrorCode::GitUnsupported,
@@ -1105,11 +1128,12 @@ pub(crate) mod args {
 
 #[cfg(test)]
 mod tests {
-    use super::test_journal::{Fixture, RecordingJournal, test_ctx};
+    use super::test_log::{Fixture, RecordingLog, test_ctx};
     use super::*;
     use nurt_contracts::stage::ArgValue;
     use nurt_contracts::value::Value;
 
+    /// Builds the bound arguments from the given pairs.
     fn args(pairs: &[(&str, Value)]) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND);
         for (name, value) in pairs {
@@ -1118,23 +1142,26 @@ mod tests {
         args
     }
 
+    /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
 
+    /// Plans a checkpoint of the fixture for `request`, applies it in a transaction of `log` and returns the record of the checkpoint.
     fn create(
         fixture: &Fixture,
-        journal: &RecordingJournal,
+        log: &RecordingLog,
         request: &CreateRequest,
     ) -> GitCheckpoint {
         let ctx = test_ctx();
         let plan = plan_create(&fixture.root, request, &ctx).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let record = apply_create(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         record
     }
 
+    /// Checks that create records untracked and modified files without touching the repository.
     #[test]
     fn create_records_untracked_and_modified_files_without_touching_the_repository() {
         let fixture = Fixture::new(&[
@@ -1146,8 +1173,8 @@ mod tests {
         fixture.write("new.txt", "new\n");
         fixture.write("debug.log", "ignored\n");
         let before = fixture.state();
-        let journal = RecordingJournal::default();
-        let record = create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        let record = create(&fixture, &log, &CreateRequest::default());
         assert_eq!(record.id, "cp-1");
         assert_eq!(record.reference, "refs/nurt/checkpoints/cp-1");
         assert_eq!(record.label.as_deref(), Some(DEFAULT_LABEL));
@@ -1163,18 +1190,19 @@ mod tests {
         let blob = repo.find_blob(files[&BString::from("a.txt")].1).unwrap();
         assert_eq!(blob.data.as_slice(), b"changed\n");
         assert_eq!(commit.head, repo.head_id().ok().map(gix::Id::detach));
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that create numbers checkpoints and keeps label and index.
     #[test]
     fn create_numbers_checkpoints_and_keeps_label_and_index() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        create(&fixture, &log, &CreateRequest::default());
         let second = create(
             &fixture,
-            &journal,
+            &log,
             &CreateRequest {
                 label: Some("before refactoring\nsecond line".into()),
                 index: true,
@@ -1191,12 +1219,13 @@ mod tests {
         assert_eq!(listed[0].label.as_deref(), Some("before refactoring"));
     }
 
+    /// Checks that create in repository without commits has no parent.
     #[test]
     fn create_in_repository_without_commits_has_no_parent() {
         let fixture = Fixture::empty();
         fixture.write("a.txt", "one\n");
-        let journal = RecordingJournal::default();
-        let record = create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        let record = create(&fixture, &log, &CreateRequest::default());
         let repo = support::open_repo(&fixture.root).unwrap();
         let commit = repo
             .find_commit(ObjectId::from_hex(record.commit.as_bytes()).unwrap())
@@ -1205,12 +1234,13 @@ mod tests {
         assert_eq!(record.files, Some(1));
     }
 
+    /// Checks that delete by identifier and by keep and undo restores references.
     #[test]
     fn delete_by_identifier_and_by_keep_and_undo_restores_references() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         for _ in 0..3 {
-            create(&fixture, &journal, &CreateRequest::default());
+            create(&fixture, &log, &CreateRequest::default());
         }
         let before = fixture.state();
         let plan = plan_delete(
@@ -1222,16 +1252,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(plan.references(), ["refs/nurt/checkpoints/cp-2"]);
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_delete(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         let ids: Vec<String> = list(&fixture.root)
             .unwrap()
             .into_iter()
             .map(|r| r.id)
             .collect();
         assert_eq!(ids, ["cp-3", "cp-1"]);
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
         let keep = plan_delete(
             &fixture.root,
@@ -1256,6 +1286,7 @@ mod tests {
         assert!(none.references().is_empty());
     }
 
+    /// Covers the case: delete rejects missing conflicting and unknown selection.
     #[test]
     fn delete_rejects_missing_conflicting_and_unknown_selection() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1292,11 +1323,12 @@ mod tests {
         assert_eq!(malformed.code(), ErrorCode::Arg);
     }
 
+    /// Checks that delete removes packed checkpoint reference.
     #[test]
     fn delete_removes_packed_checkpoint_reference() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        let record = create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        let record = create(&fixture, &log, &CreateRequest::default());
         let git_dir = fixture.root.join(".git");
         std::fs::remove_file(git_dir.join("refs/nurt/checkpoints/cp-1")).unwrap();
         std::fs::write(
@@ -1317,19 +1349,20 @@ mod tests {
             },
         )
         .unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_delete(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert!(list(&fixture.root).unwrap().is_empty());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 
+    /// Checks that legacy checkpoints are listed but read only.
     #[test]
     fn legacy_checkpoints_are_listed_but_read_only() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
-        let journal = RecordingJournal::default();
-        let record = create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        let record = create(&fixture, &log, &CreateRequest::default());
         let legacy = fixture.root.join(".git/refs/danaco/checkpoints");
         std::fs::create_dir_all(&legacy).unwrap();
         std::fs::write(legacy.join("cp-4"), format!("{}\n", record.commit)).unwrap();
@@ -1348,10 +1381,11 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.data().problem.as_deref(), Some("read_only"));
-        let next = create(&fixture, &journal, &CreateRequest::default());
+        let next = create(&fixture, &log, &CreateRequest::default());
         assert_eq!(next.id, "cp-5");
     }
 
+    /// Checks that existing lock of reference is reported as locked.
     #[test]
     fn existing_lock_of_reference_is_reported_as_locked() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1360,13 +1394,14 @@ mod tests {
         let dir = fixture.root.join(".git/refs/nurt/checkpoints");
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("cp-1.lock"), b"").unwrap();
-        let journal = RecordingJournal::default();
-        let mut tx = journal.begin(fixture.base());
+        let log = RecordingLog::default();
+        let mut tx = log.begin(fixture.base());
         let err = apply_create(&plan, tx.as_mut()).unwrap_err();
         assert_eq!(err.code(), ErrorCode::GitLocked);
         assert!(!err.data().fix.is_empty());
     }
 
+    /// Checks that stage runs create list and delete from bound arguments.
     #[test]
     fn stage_runs_create_list_and_delete_from_bound_arguments() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1382,10 +1417,10 @@ mod tests {
         let effect = command.as_effect().unwrap();
         let plan = effect.plan(&create_args, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.changes.len(), 1);
-        let journal = RecordingJournal::default();
-        let mut tx = journal.begin(fixture.base());
+        let log = RecordingLog::default();
+        let mut tx = log.begin(fixture.base());
         let outcome = effect.apply(&create_args, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         let records = records_of(outcome.output);
         assert_eq!(records[0].get("id"), Some(&text("cp-1")));
         let list_args = args(&[
@@ -1402,9 +1437,9 @@ mod tests {
             ("checkpoint_id", Value::List(vec![text("cp-1")])),
         ]);
         let plan = effect.plan(&delete_args, StageInput::none(), &ctx).unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         effect.apply(&delete_args, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert!(list(&fixture.root).unwrap().is_empty());
         let wrong = effect
             .plan(&list_args, StageInput::none(), &ctx)
@@ -1422,6 +1457,7 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::GitUnsupported);
     }
 
+    /// Returns the records of the stage output.
     fn records_of(output: StageOutput<'_>) -> Vec<Record> {
         match output.data {
             nurt_contracts::stage::StageData::Records(stream) => {
@@ -1431,6 +1467,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: identifiers and messages round trip.
     #[test]
     fn identifiers_and_messages_round_trip() {
         assert_eq!(parse_id("cp-12"), Some(12));
@@ -1454,21 +1491,22 @@ mod tests {
         assert_eq!(label_of("plain label\n", "cp-1"), "plain label");
     }
 
+    /// Checks that create leaves out excluded files and restore keeps them.
     #[test]
     fn create_leaves_out_excluded_files_and_restore_keeps_them() {
         let fixture = Fixture::new(&[("a.txt", "one\n"), ("keep.log", "tracked log\n")]);
         fixture.write("scratch/out.log", "x\n");
         fixture.write("new.txt", "new\n");
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let request = CreateRequest {
             exclude: vec!["*.log".into()],
             ..CreateRequest::default()
         };
         let plan = plan_create(&fixture.root, &request, &test_ctx()).unwrap();
         assert_eq!(plan.excluded(), 2);
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let record = apply_create(&plan, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert_eq!(record.files, Some(2));
         let repo = support::open_repo(&fixture.root).unwrap();
         let found = resolve(&repo, "cp-1", "repo").unwrap();
@@ -1483,27 +1521,28 @@ mod tests {
             },
         )
         .unwrap();
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         apply_restore(&restore, tx.as_mut()).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         assert_eq!(fixture.read("a.txt"), "one\n");
         assert_eq!(fixture.read("keep.log"), "changed log\n");
         assert_eq!(fixture.read("scratch/out.log"), "x\n");
     }
 
+    /// Checks that restore and delete take the label of a checkpoint.
     #[test]
     fn restore_and_delete_take_the_label_of_a_checkpoint() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
         let ctx = test_ctx();
-        let journal = RecordingJournal::default();
+        let log = RecordingLog::default();
         let named = |label: &str| CreateRequest {
             label: Some(label.to_owned()),
             ..CreateRequest::default()
         };
-        create(&fixture, &journal, &named("before-refactoring"));
+        create(&fixture, &log, &named("before-refactoring"));
         fixture.write("a.txt", "two\n");
-        create(&fixture, &journal, &named("twin"));
-        create(&fixture, &journal, &named("twin"));
+        create(&fixture, &log, &named("twin"));
+        create(&fixture, &log, &named("twin"));
         let repo = Value::Path(fixture.root.to_string_lossy().into_owned());
         let command = CheckpointCommand;
         let effect = command.as_effect().unwrap();
@@ -1549,6 +1588,7 @@ mod tests {
         assert_eq!(plan.changes.len(), 1);
     }
 
+    /// Covers the case: create rejects exclude pattern with line break.
     #[test]
     fn create_rejects_exclude_pattern_with_line_break() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
@@ -1560,12 +1600,13 @@ mod tests {
         assert_eq!(err.code(), ErrorCode::InvalidValue);
     }
 
+    /// Checks that stage restore saves current state and checks expected state.
     #[test]
     fn stage_restore_saves_current_state_and_checks_expected_state() {
         let fixture = Fixture::new(&[("a.txt", "one\n")]);
         let ctx = test_ctx();
-        let journal = RecordingJournal::default();
-        create(&fixture, &journal, &CreateRequest::default());
+        let log = RecordingLog::default();
+        create(&fixture, &log, &CreateRequest::default());
         fixture.write("a.txt", "two\n");
         let before = fixture.state();
         let repo = Value::Path(fixture.root.to_string_lossy().into_owned());
@@ -1591,16 +1632,16 @@ mod tests {
         let given = restore_args(&[("expect_state", text(&token))]);
         let plan = effect.plan(&given, StageInput::none(), &ctx).unwrap();
         assert_eq!(plan.changes.len(), 2);
-        let mut tx = journal.begin(fixture.base());
+        let mut tx = log.begin(fixture.base());
         let outcome = effect.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
-        journal.commit(tx);
+        log.commit(tx);
         let records = records_of(outcome.output);
         assert_eq!(records[0].get("checkpoint_before"), Some(&text("cp-2")));
         assert!(records[0].get("state_token").is_some());
         assert_eq!(fixture.read("a.txt"), "one\n");
         let listed = list(&fixture.root).unwrap();
         assert_eq!(listed[0].label.as_deref(), Some("before restore of cp-1"));
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.state(), before);
     }
 }

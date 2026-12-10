@@ -6,7 +6,7 @@
 // Responsibility:   Implementation of the system gateway on the Nurt engine.
 // Dependencies:     nurt_core, nurt_contracts, nurt_ps_runtime, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Implementation of [`SystemGateway`] on [`nurt_core::Engine`].
@@ -40,6 +40,7 @@ pub struct EngineGateway {
 }
 
 impl std::fmt::Debug for EngineGateway {
+    /// Writes the debug form of the gateway to the formatter.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("EngineGateway").finish_non_exhaustive()
     }
@@ -54,6 +55,7 @@ impl EngineGateway {
         }
     }
 
+    /// Returns the locked engine.
     fn engine(&self) -> MutexGuard<'_, Engine> {
         match self.engine.lock() {
             Ok(guard) => guard,
@@ -91,6 +93,7 @@ pub fn open_system_gateway() -> Result<Arc<dyn SystemGateway>, RuntimeError> {
 }
 
 impl SystemGateway for EngineGateway {
+    /// Runs the program of the engine with the options.
     fn run_program(
         &self,
         program: &str,
@@ -119,6 +122,7 @@ impl SystemGateway for EngineGateway {
     }
 }
 
+/// Applies the options of the gateway to the request.
 fn apply_options(request: &mut Request, options: &GatewayOptions) {
     if options.preview {
         request.options.preview = Some(true);
@@ -131,6 +135,11 @@ fn apply_options(request: &mut Request, options: &GatewayOptions) {
     request.options.timeout = Some(PROGRAM_TIMEOUT.to_owned());
 }
 
+/// Adds the records, the execution data, the job, the number of changes, the log id and the notes of `report` to `result`; the execution data, the job and the counts are taken from the first report only.
+///
+/// # Errors
+///
+/// Returns the mapped error when the report carries one, and an `IOException` when the program failed or was rolled back.
 fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<(), RuntimeError> {
     if let Some(error) = &report.error {
         return Err(map_error(error));
@@ -171,7 +180,7 @@ fn absorb(report: &Report, first: bool, result: &mut GatewayResult) -> Result<()
             result.records.push(job.to_plain_json());
         }
         result.changed = report.targets.map(|targets| targets.count).unwrap_or(0);
-        result.journal_id = report.op.map(|op| op.to_string());
+        result.log_id = report.op.map(|op| op.to_string());
         for entry in &report.notable {
             let code = serde_json::to_value(entry.code)
                 .ok()

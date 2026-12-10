@@ -6,7 +6,7 @@
 # Responsibility:   Script __main__.py.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-11-27
+# Version:          0.1.10, 2026-11-27
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 """Command line of the oracle package.
@@ -135,6 +135,7 @@ def command_verify(args: argparse.Namespace) -> int:
     ]
 
     def run(task: dict[str, Any]) -> tuple[str, list[Outcome]]:
+        """Verifies the task and returns its status with the outcomes."""
         outcomes = verify_task(task, args.shell, args.timeout)
         print_line(report_line(task["id"], outcomes))
         return task["id"], outcomes

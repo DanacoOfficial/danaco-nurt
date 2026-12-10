@@ -6,7 +6,7 @@
 // Responsibility:   The `attributes` command: permissions, account and group, times, read-only and hidden attributes, extended attributes and access control of entries.
 // Dependencies:     nurt_contracts, nurt_testkit, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `attributes` command: permissions, account and group, times,
@@ -16,7 +16,7 @@
 //! The plan step reads every target, computes the metadata change from the
 //! current state and leaves out targets whose metadata already has the
 //! requested values; they are reported as `unchanged`. The apply step makes
-//! every change through the transaction as one bulk operation; the journal
+//! every change through the transaction as one bulk operation; the log
 //! keeps the previous metadata, so the change is undone as a whole.
 //!
 //! The same parameters act differently on the three systems:
@@ -45,7 +45,7 @@ use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::{
     AbsPath, Etag, FileKind, FileMeta, Follow, Fs, FsError, FsErrorKind, MetaChange, Xattr,
 };
-use nurt_contracts::journal::{Expect, FileOp, MutationTx, TargetAction};
+use nurt_contracts::log::{Expect, FileOp, MutationTx, TargetAction};
 use nurt_contracts::record::{Effect, EffectStatus};
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
@@ -120,6 +120,7 @@ const ARROW: &str = "\u{2192}";
 pub(crate) struct Attributes;
 
 impl StageImpl for Attributes {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -128,18 +129,21 @@ impl StageImpl for Attributes {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         let settings = Settings::parse(args)?;
         settings.require_change()?;
         Ok(StaticInfo::default())
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Attributes {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -184,6 +188,7 @@ impl EffectStage for Attributes {
         Ok(planner.finish(roots.is_empty()))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -268,6 +273,7 @@ struct Settings {
 }
 
 impl Settings {
+    /// Parses the changes requested in the arguments.
     fn parse(args: &BoundArgs) -> Result<Self> {
         Ok(Self {
             mode: args.text(MODE)?.map(ModeSpec::parse).transpose()?,
@@ -342,6 +348,7 @@ impl Settings {
     }
 }
 
+/// Returns the instant given in the argument, if there is one.
 fn instant_arg(args: &BoundArgs, name: &str) -> Result<Option<i64>> {
     match args.value(name) {
         None | Some(Value::Null) => Ok(None),
@@ -405,6 +412,7 @@ struct Root {
     expected: Option<Etag>,
 }
 
+/// Returns the roots that the command acts on.
 fn roots(args: &BoundArgs, input: StageInput<'_>, ctx: &ExecCtx) -> Result<Vec<Root>> {
     if input.is_none() {
         return Ok(path_list_arg_for_change(args, PATH, ctx)?
@@ -470,6 +478,7 @@ struct Planner<'a> {
 }
 
 impl Planner<'_> {
+    /// Plans the change of the root.
     fn plan_root(&mut self, root: &Root) -> Result<()> {
         let observed = observe(self.fs, &root.path)?;
         let Some(meta) = observed.meta() else {
@@ -506,6 +515,7 @@ impl Planner<'_> {
         Ok(draft.flags)
     }
 
+    /// Plans the change of the tree below the root.
     fn plan_tree(&mut self, root: &AbsPath) -> Result<()> {
         let threads = usize::try_from(self.ctx.limits().threads)
             .unwrap_or(1)
@@ -603,6 +613,7 @@ impl Planner<'_> {
         Ok(true)
     }
 
+    /// Plans the change of the permissions.
     fn plan_permissions(&self, current: &FileMeta, draft: &mut Draft) {
         let settings = self.settings;
         if settings.mode.is_none() && settings.readonly.is_none() {
@@ -640,6 +651,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Plans the change of the hidden flag.
     fn plan_hidden(&self, path: &AbsPath, current: &FileMeta, draft: &mut Draft) {
         let Some(hidden) = self.settings.hidden else {
             return;
@@ -663,6 +675,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Plans the change of the times.
     fn plan_times(&self, current: &FileMeta, draft: &mut Draft) {
         let settings = self.settings;
         if let Some(modified) = settings.modified
@@ -689,6 +702,7 @@ impl Planner<'_> {
         }
     }
 
+    /// Plans the change of the owner and the group.
     fn plan_accounts(&self, path: &AbsPath, current: &FileMeta, draft: &mut Draft) -> Result<()> {
         if let Some(owner) = &self.settings.owner {
             let uid = self
@@ -725,6 +739,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Plans the change of the extended attributes.
     fn plan_extended(&self, path: &AbsPath, draft: &mut Draft) -> Result<()> {
         let settings = self.settings;
         if self.acl.is_none() && settings.xattrs.is_empty() {
@@ -784,6 +799,7 @@ impl Planner<'_> {
         Ok(())
     }
 
+    /// Finishes the planning and returns the effect plan.
     fn finish(self, no_roots: bool) -> EffectPlan {
         let mut plan = EffectPlan::new();
         plan.changes = self
@@ -829,10 +845,12 @@ fn before_after(name: &str, before: Option<u32>, after: u32) -> String {
     }
 }
 
+/// Returns the flags as a list field, or nothing when there are none.
 fn flags_field(flags: &[&'static str]) -> Option<Vec<String>> {
     (!flags.is_empty()).then(|| flags.iter().map(|flag| (*flag).to_owned()).collect())
 }
 
+/// Builds the error of an unknown account.
 fn unknown_account(parameter: &str, name: &str) -> Error {
     let kind = if parameter == OWNER {
         "account"
@@ -849,23 +867,25 @@ fn unknown_account(parameter: &str, name: &str) -> Error {
 #[cfg(test)]
 mod tests {
     use nurt_contracts::fs::VolumeKind;
-    use nurt_contracts::journal::JournalStore;
+    use nurt_contracts::log::LogStore;
     use nurt_contracts::record::{Change, ChangeAction};
     use nurt_contracts::stage::{ArgValue, StageData};
     use nurt_contracts::value::Fields;
     use nurt_testkit::ctx::TestContext;
     use nurt_testkit::fixtures::begin_request;
     use nurt_testkit::host::TestHost;
-    use nurt_testkit::journal::JournalCall;
+    use nurt_testkit::log::LogCall;
     use nurt_testkit::vfs::{VolumeConfig, test_path};
 
     use super::*;
     use crate::common::etag::etag_text;
 
+    /// Parses the absolute path for the tests.
     fn abs(text: &str) -> AbsPath {
         test_path(text).unwrap()
     }
 
+    /// Builds the arguments of the command for the tests.
     fn args(paths: &[&str], params: &[(&str, Value)]) -> BoundArgs {
         let list = paths
             .iter()
@@ -880,6 +900,7 @@ mod tests {
         args
     }
 
+    /// Creates a text value for the tests.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
     }
@@ -891,12 +912,13 @@ mod tests {
         effect: Effect,
     }
 
+    /// Plans and applies the command on `input` in a log transaction and returns the planned changes, the notable entries, the applied changes and the effect record.
     fn run(test: &TestContext, args: &BoundArgs, input: StageInput<'_>) -> Result<Outcome> {
         let ctx = test.ctx();
         let plan = Attributes.plan(args, input, &ctx)?;
         let planned = plan.changes.clone();
         let notable = plan.notable.clone();
-        let mut tx = test.journal().begin(begin_request(COMMAND));
+        let mut tx = test.log().begin(begin_request(COMMAND));
         let outcome = Attributes.apply(args, plan, tx.as_mut(), &ctx)?;
         let StageData::Records(mut records) = outcome.output.data else {
             panic!("`attributes` returns an effect record");
@@ -912,18 +934,22 @@ mod tests {
         })
     }
 
+    /// Returns the metadata of the path for the tests.
     fn meta(test: &TestContext, path: &str) -> FileMeta {
         test.fs().metadata(&abs(path), Follow::NoFollow).unwrap()
     }
 
+    /// Creates the file for the tests.
     fn file(test: &TestContext, path: &str) {
         test.fs().write_file(&abs(path), b"content").unwrap();
     }
 
+    /// Returns the codes of the notable entries for the tests.
     fn codes(notable: &[NotableEntry]) -> Vec<Notable> {
         notable.iter().map(|entry| entry.code).collect()
     }
 
+    /// Checks that every change goes through the transaction.
     #[test]
     fn every_change_goes_through_the_transaction() {
         let test = TestContext::with_host(TestHost::linux());
@@ -932,23 +958,23 @@ mod tests {
         let call = args(&["/data/a.txt", "/data/b.txt"], &[(MODE, text("0600"))]);
         let outcome = run(&test, &call, StageInput::none()).unwrap();
         let declared: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter_map(|call| match call {
-                JournalCall::Preserve { targets, .. } => Some(targets),
+                LogCall::Preserve { targets, .. } => Some(targets),
                 _ => None,
             })
             .flatten()
             .collect();
         let applied: Vec<_> = test
-            .journal()
+            .log()
             .calls()
             .into_iter()
             .filter(|call| {
                 matches!(
                     call,
-                    JournalCall::Apply {
+                    LogCall::Apply {
                         ok: true,
                         mutation: "set_meta",
                         ..
@@ -976,6 +1002,7 @@ mod tests {
         );
     }
 
+    /// Checks that values equal to the current ones change nothing.
     #[test]
     fn values_equal_to_the_current_ones_change_nothing() {
         let test = TestContext::with_host(TestHost::linux());
@@ -986,13 +1013,14 @@ mod tests {
         assert_eq!(codes(&outcome.notable), [Notable::Unchanged]);
         assert!(
             !test
-                .journal()
+                .log()
                 .calls()
                 .iter()
-                .any(|call| matches!(call, JournalCall::Apply { .. }))
+                .any(|call| matches!(call, LogCall::Apply { .. }))
         );
     }
 
+    /// Covers the case: the note of a mode change gives the mode before and after.
     #[test]
     fn the_note_of_a_mode_change_gives_the_mode_before_and_after() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1006,6 +1034,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a request without changes is rejected.
     #[test]
     fn a_request_without_changes_is_rejected() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1024,6 +1053,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: missing targets fail before any change.
     #[test]
     fn missing_targets_fail_before_any_change() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1034,6 +1064,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o644);
     }
 
+    /// Covers the case: stale input entries fail with stale and change nothing.
     #[test]
     fn stale_input_entries_fail_with_stale_and_change_nothing() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1056,6 +1087,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o644);
     }
 
+    /// Covers the case: current input entries are changed.
     #[test]
     fn current_input_entries_are_changed() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1075,6 +1107,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o744);
     }
 
+    /// Covers the case: recursive changes reach entries below and skip links.
     #[test]
     fn recursive_changes_reach_entries_below_and_skip_links() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1101,6 +1134,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: recursive on a file changes the file only.
     #[test]
     fn recursive_on_a_file_changes_the_file_only() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1114,6 +1148,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o600);
     }
 
+    /// Covers the case: an entry reached twice is one target.
     #[test]
     fn an_entry_reached_twice_is_one_target() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1137,6 +1172,7 @@ mod tests {
         assert_eq!(meta(&test, "/site/index.html").mode, 0o640);
     }
 
+    /// Covers the case: entries below that already match are counted once.
     #[test]
     fn entries_below_that_already_match_are_counted_once() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1158,6 +1194,7 @@ mod tests {
         assert_eq!(counted.count, Some(3));
     }
 
+    /// Covers the case: read only and mode combine for one entry.
     #[test]
     fn read_only_and_mode_combine_for_one_entry() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1170,6 +1207,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o444);
     }
 
+    /// Covers the case: times are set and creation time is partial on linux.
     #[test]
     fn times_are_set_and_creation_time_is_partial_on_linux() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1196,6 +1234,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::InvalidValue);
     }
 
+    /// Covers the case: macos sets the creation time and keeps hidden in the name.
     #[test]
     fn macos_sets_the_creation_time_and_keeps_hidden_in_the_name() {
         let test = TestContext::with_host(TestHost::macos());
@@ -1227,6 +1266,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: windows mode sets the read only attribute only.
     #[test]
     fn windows_mode_sets_the_read_only_attribute_only() {
         let test = TestContext::with_host(TestHost::windows());
@@ -1260,6 +1300,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: windows refuses accounts acl and extended attributes.
     #[test]
     fn windows_refuses_accounts_acl_and_extended_attributes() {
         let test = TestContext::with_host(TestHost::windows());
@@ -1288,6 +1329,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Unsupported);
     }
 
+    /// Covers the case: read only clears and restores write bits on unix.
     #[test]
     fn read_only_clears_and_restores_write_bits_on_unix() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1308,6 +1350,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").mode, 0o644);
     }
 
+    /// Covers the case: accounts resolve names and need privilege.
     #[test]
     fn accounts_resolve_names_and_need_privilege() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1357,6 +1400,7 @@ mod tests {
         assert!(same.applied.is_empty());
     }
 
+    /// Covers the case: superuser changes the account.
     #[test]
     fn superuser_changes_the_account() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1376,6 +1420,7 @@ mod tests {
         assert_eq!(meta(&test, "/data/a.txt").uid, Some(4242));
     }
 
+    /// Covers the case: extended attributes are set and removed.
     #[test]
     fn extended_attributes_are_set_and_removed() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1413,6 +1458,7 @@ mod tests {
         assert!(read(&test).is_empty());
     }
 
+    /// Covers the case: acl is written to volumes that support it.
     #[test]
     fn acl_is_written_to_volumes_that_support_it() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1473,6 +1519,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Unsupported);
     }
 
+    /// Covers the case: metadata round trips through a second change.
     #[test]
     fn metadata_round_trips_through_a_second_change() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1521,6 +1568,7 @@ mod tests {
         assert_eq!(after.acl, before.acl);
     }
 
+    /// Covers the case: links change the entry they resolve to.
     #[test]
     fn links_change_the_entry_they_resolve_to() {
         let test = TestContext::with_host(TestHost::linux());
@@ -1548,6 +1596,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::NotFound);
     }
 
+    /// Covers the case: an empty input matches nothing.
     #[test]
     fn an_empty_input_matches_nothing() {
         let test = TestContext::with_host(TestHost::linux());

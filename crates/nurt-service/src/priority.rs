@@ -6,12 +6,12 @@
 // Responsibility:   Scheduling and I/O priority of service threads.
 // Dependencies:     windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Scheduling and I/O priority of service threads.
 //!
-//! The space module releases journal data in the background below the soft
+//! The space module releases log data in the background below the soft
 //! threshold and at full speed in the hard state. The change applies to the
 //! calling thread only, so the threads of the control channel keep their
 //! priority and `ping` stays within its time limit.
@@ -61,10 +61,12 @@ mod imp {
     const IOPRIO_WHO_PROCESS: libc::c_int = 1;
     const IOPRIO_BE_DEFAULT_LEVEL: libc::c_int = 4;
 
+    /// Returns the value of the I/O priority of the class and level.
     const fn ioprio_value(class: libc::c_int, level: libc::c_int) -> libc::c_int {
         (class << IOPRIO_CLASS_SHIFT) | level
     }
 
+    /// Sets the priority of the current thread.
     pub(super) fn set_current_thread(mode: PriorityMode) -> io::Result<()> {
         let (io_class, io_level, policy) = match mode {
             PriorityMode::Background => (IOPRIO_CLASS_IDLE, 0, libc::SCHED_IDLE),
@@ -102,6 +104,7 @@ mod imp {
     use super::PriorityMode;
     use std::io;
 
+    /// Sets the priority of the current thread.
     pub(super) fn set_current_thread(mode: PriorityMode) -> io::Result<()> {
         let value = match mode {
             PriorityMode::Background => libc::PRIO_DARWIN_BG,
@@ -126,6 +129,7 @@ mod imp {
         THREAD_MODE_BACKGROUND_END,
     };
 
+    /// Sets the priority of the current thread.
     pub(super) fn set_current_thread(mode: PriorityMode) -> io::Result<()> {
         let value = match mode {
             PriorityMode::Background => THREAD_MODE_BACKGROUND_BEGIN,
@@ -144,6 +148,7 @@ mod imp {
     use super::PriorityMode;
     use std::io;
 
+    /// Reports that priorities are not supported.
     pub(super) fn set_current_thread(_mode: PriorityMode) -> io::Result<()> {
         Err(io::Error::from(io::ErrorKind::Unsupported))
     }
@@ -154,6 +159,7 @@ mod imp {
 mod tests {
     use super::*;
 
+    /// Covers the case: background priority applies to calling thread.
     #[test]
     fn background_priority_applies_to_calling_thread() {
         let outcome = std::thread::spawn(|| {

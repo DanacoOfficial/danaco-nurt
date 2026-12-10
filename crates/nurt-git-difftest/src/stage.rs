@@ -6,18 +6,18 @@
 // Responsibility:   Execution of a command through its stage implementation, the way the executor runs it.
 // Dependencies:     nurt_contracts, nurt_git, nurt_git_ops
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of a command through its stage implementation, the way the
 //! executor runs it: static check, then the read interface, or plan and apply
-//! inside a journal transaction.
+//! inside a log transaction.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result as ContractResult};
-use nurt_contracts::journal::{MutationTx, OpId, OpKind, RollbackReason};
+use nurt_contracts::log::{MutationTx, OpId, OpKind, RollbackReason};
 use nurt_contracts::kinds::EffectKind;
 use nurt_contracts::spec::StageSpec;
 use nurt_contracts::stage::{
@@ -26,7 +26,7 @@ use nurt_contracts::stage::{
 };
 use nurt_contracts::value::{Record, Value};
 
-use crate::journal::RecordingJournal;
+use crate::log::RecordingLog;
 
 /// Stage implementations available to the scenarios, by command name.
 #[derive(Clone, Default)]
@@ -35,6 +35,7 @@ pub struct CommandTable {
 }
 
 impl std::fmt::Debug for CommandTable {
+    /// Writes the debug form of the registry.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_set().entries(self.stages.keys()).finish()
     }
@@ -69,6 +70,7 @@ impl CommandTable {
 /// they fill the registry of the executor; a later implementation of the same
 /// command replaces the earlier one.
 impl StageRegistrar for CommandTable {
+    /// Registers the stage.
     fn register(&mut self, stage: Arc<dyn StageImpl>) -> ContractResult<()> {
         self.insert(stage);
         Ok(())
@@ -82,7 +84,7 @@ pub struct StageResult {
     pub code: Option<ErrorCode>,
     /// Error message.
     pub message: Option<String>,
-    /// Committed journal operation, when the command changed something.
+    /// Committed log operation, when the command changed something.
     pub committed: Option<OpId>,
     /// Output records, in output order.
     pub records: Vec<Record>,
@@ -93,6 +95,7 @@ pub struct StageResult {
 }
 
 impl StageResult {
+    /// Creates the result of a failed stage.
     fn failed(error: &Error, committed: Option<OpId>, effect: bool) -> Self {
         Self {
             code: Some(error.code()),
@@ -104,6 +107,7 @@ impl StageResult {
         }
     }
 
+    /// Creates the result of a successful stage.
     fn succeeded(output: Collected, committed: Option<OpId>, effect: bool) -> Self {
         Self {
             code: None,
@@ -135,7 +139,7 @@ pub fn run_stage(
     spec: &StageSpec,
     args: &BoundArgs,
     ctx: &ExecCtx,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) -> StageResult {
     let check = CheckCtx::new(spec, ctx.host(), ctx.config());
     let wants_effect = effect_of(spec, args) != EffectKind::Read || stage.as_read().is_none();
@@ -143,7 +147,7 @@ pub fn run_stage(
         return StageResult::failed(&error, None, wants_effect);
     }
     if wants_effect && let Some(effect) = stage.as_effect() {
-        return run_effect(effect, spec, args, ctx, journal);
+        return run_effect(effect, spec, args, ctx, log);
     }
     let Some(read) = stage.as_read() else {
         let error = Error::new(
@@ -161,18 +165,19 @@ pub fn run_stage(
     }
 }
 
+/// Plans and applies an effect stage in a transaction of the recording log, committing it when the effect was applied and rolling it back otherwise, and returns the result of the stage.
 fn run_effect(
     effect: &dyn EffectStage,
     spec: &StageSpec,
     args: &BoundArgs,
     ctx: &ExecCtx,
-    journal: &RecordingJournal,
+    log: &RecordingLog,
 ) -> StageResult {
     let plan = match effect.plan(args, StageInput::none(), ctx) {
         Ok(plan) => plan,
         Err(error) => return StageResult::failed(&error, None, true),
     };
-    let mut tx: Box<dyn MutationTx + '_> = Box::new(journal.begin(op_kind(spec, args)));
+    let mut tx: Box<dyn MutationTx + '_> = Box::new(log.begin(op_kind(spec, args)));
     match effect.apply(args, plan, tx.as_mut(), ctx) {
         Ok(outcome) => {
             let output = collect(outcome.output);
@@ -193,6 +198,7 @@ fn run_effect(
     }
 }
 
+/// Collects the output of the stage.
 fn collect(output: StageOutput<'_>) -> ContractResult<Collected> {
     match output.data {
         StageData::Records(stream) => Ok(Collected {
@@ -244,6 +250,7 @@ fn note_params(note: &str) -> impl Iterator<Item = &str> {
         .filter_map(|rest| rest.split_once(" is given").map(|(name, _)| name.trim()))
 }
 
+/// Returns the kind of the operation of the stage.
 fn op_kind(spec: &StageSpec, args: &BoundArgs) -> OpKind {
     match word(args, "action") {
         Some(action) => OpKind::with_action(&spec.name, action),
@@ -258,6 +265,7 @@ mod tests {
     use nurt_contracts::stage::RecordStream;
     use nurt_contracts::value::RecordKind;
 
+    /// Covers the case: read actions select the read interface.
     #[test]
     fn read_actions_select_the_read_interface() {
         let catalog = Catalog::git().unwrap();
@@ -282,6 +290,7 @@ mod tests {
         assert_eq!(op_kind(spec, &push.args).action.as_deref(), Some("push"));
     }
 
+    /// Covers the case: given parameters select their action.
     #[test]
     fn given_parameters_select_their_action() {
         let catalog = Catalog::git().unwrap();
@@ -301,6 +310,7 @@ mod tests {
         assert_eq!(effect_of(spec, &create.args), EffectKind::Local);
     }
 
+    /// Covers the case: catalog notes name the parameter that selects an action.
     #[test]
     fn catalog_notes_name_the_parameter_that_selects_an_action() {
         let catalog = Catalog::git().unwrap();
@@ -321,6 +331,7 @@ mod tests {
         assert_eq!(note_params("Applies always.").count(), 0);
     }
 
+    /// Covers the case: collects records values and errors.
     #[test]
     fn collects_records_values_and_errors() {
         let record = Record::new(RecordKind::Finding).with("check", Value::from("whitespace"));
@@ -337,6 +348,7 @@ mod tests {
         assert!(collect(StageOutput::records(failing)).is_err());
     }
 
+    /// Covers the case: empty table has no commands.
     #[test]
     fn empty_table_has_no_commands() {
         let table = CommandTable::new();
@@ -345,6 +357,7 @@ mod tests {
         assert_eq!(format!("{table:?}"), "{}");
     }
 
+    /// Covers the case: registration fills the table by command name.
     #[test]
     fn registration_fills_the_table_by_command_name() {
         let mut table = CommandTable::new();

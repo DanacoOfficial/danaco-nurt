@@ -6,7 +6,7 @@
 // Responsibility:   Parsing of the command line of the node personality.
 // Dependencies:     nurt_node_bindings, crate::exit_code
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parsing of the command line of the node personality.
@@ -84,6 +84,7 @@ pub struct NodeOptions {
 }
 
 impl Default for NodeOptions {
+    /// Creates the default options.
     fn default() -> NodeOptions {
         NodeOptions {
             script: None,
@@ -258,6 +259,7 @@ fn take_value(
     }
 }
 
+/// Parses the value of the option as a size.
 fn parse_size(name: &str, value: &str) -> Result<usize, OptionsError> {
     value
         .trim()

@@ -6,17 +6,17 @@
 # Responsibility:   Configuration or catalog data of catalog/_index.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-05
+# Version:          0.1.10, 2026-12-05
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 format = "nurt-catalog-index/1"
-total = 229
+total = 231
 
 [[file]]
 name = "core"
 file = "core.toml"
 summary = "Core commands for files, text, records, programs, saved recipes, the log, the trash and help."
-commands = 37
+commands = 38
 
 [[file]]
 name = "documents"
@@ -28,7 +28,7 @@ commands = 3
 name = "text"
 file = "text.toml"
 summary = "Differences, patches, hashes, encodings, expressions and record operations."
-commands = 13
+commands = 14
 
 [[file]]
 name = "code"

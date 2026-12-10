@@ -6,7 +6,7 @@
 // Responsibility:   Similarity ranking of names for `find fuzzy:`.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Similarity ranking of names for `find fuzzy:`.
@@ -104,6 +104,7 @@ impl FuzzyQuery {
     /// let scattered = query.rank("conflagration").expect("matches");
     /// assert!(prefix > scattered);
     /// ```
+    /// The example shows the use of `rank`.
     #[must_use]
     pub fn rank(&self, candidate: &str) -> Option<u32> {
         if self.chars.is_empty() {
@@ -198,6 +199,7 @@ fn bonuses(text: &[char]) -> Vec<i32> {
         .collect()
 }
 
+/// Reports whether the character separates the parts of a name.
 fn is_delimiter(c: char) -> bool {
     matches!(c, '_' | '-' | '.' | '/' | '\\' | ' ')
 }
@@ -211,10 +213,12 @@ fn fold(c: char) -> char {
 mod tests {
     use super::*;
 
+    /// Returns the rank of the candidate for the query for the tests.
     fn rank(query: &str, candidate: &str) -> Option<u32> {
         FuzzyQuery::new(query, false).rank(candidate)
     }
 
+    /// Covers the case: requires characters in order.
     #[test]
     fn requires_characters_in_order() {
         assert!(rank("abc", "a_b_c").is_some());
@@ -222,6 +226,7 @@ mod tests {
         assert!(rank("abcd", "abc").is_none());
     }
 
+    /// Covers the case: empty query matches with rank zero.
     #[test]
     fn empty_query_matches_with_rank_zero() {
         let query = FuzzyQuery::new("", true);
@@ -229,32 +234,38 @@ mod tests {
         assert_eq!(query.rank("anything"), Some(0));
     }
 
+    /// Covers the case: prefers word boundaries.
     #[test]
     fn prefers_word_boundaries() {
         assert!(rank("fb", "foo_bar") > rank("fb", "fabric"));
         assert!(rank("mr", "main-routes.ts") > rank("mr", "mirror.ts"));
     }
 
+    /// Covers the case: prefers camel case transitions.
     #[test]
     fn prefers_camel_case_transitions() {
         assert!(rank("fb", "fooBar") > rank("fb", "foobar"));
     }
 
+    /// Covers the case: prefers consecutive characters.
     #[test]
     fn prefers_consecutive_characters() {
         assert!(rank("main", "main.rs") > rank("main", "m_a_i_n.rs"));
     }
 
+    /// Covers the case: prefers match at start.
     #[test]
     fn prefers_match_at_start() {
         assert!(rank("lib", "lib.rs") > rank("lib", "xlib.rs"));
     }
 
+    /// Covers the case: shorter gaps rank higher.
     #[test]
     fn shorter_gaps_rank_higher() {
         assert!(rank("ab", "axb") > rank("ab", "axxxxb"));
     }
 
+    /// Covers the case: case sensitivity follows the query setting.
     #[test]
     fn case_sensitivity_follows_the_query_setting() {
         assert!(FuzzyQuery::new("readme", true).rank("README.md").is_none());
@@ -262,12 +273,14 @@ mod tests {
         assert!(FuzzyQuery::new("README", false).rank("readme.md").is_some());
     }
 
+    /// Covers the case: handles non ascii names.
     #[test]
     fn handles_non_ascii_names() {
         assert!(rank("übr", "Über.txt").is_some());
         assert!(rank("ubr", "über.txt").is_none());
     }
 
+    /// Covers the case: best alignment is chosen.
     #[test]
     fn best_alignment_is_chosen() {
         let direct = rank("abc", "abc").expect("matches");

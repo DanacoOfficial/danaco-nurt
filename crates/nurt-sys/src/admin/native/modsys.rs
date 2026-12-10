@@ -6,7 +6,7 @@
 // Responsibility:   Loads and unloads kernel modules through finit_module(2), init_module(2) and delete_module(2).
 // Dependencies:     flate2, libc, liblzma, nurt_contracts, zstd
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Loads and unloads kernel modules through `finit_module(2)`,
@@ -134,6 +134,7 @@ pub(super) fn parse_dep(text: &str) -> Vec<Entry> {
         .collect()
 }
 
+/// Returns the entry of the module with the name.
 fn find_entry<'a>(entries: &'a [Entry], name: &str) -> Option<&'a Entry> {
     entries
         .iter()
@@ -160,6 +161,7 @@ pub(super) fn config_mentions(text: &str, name: &str) -> bool {
     })
 }
 
+/// Returns the text of the file, if it can be read.
 fn read_text(path: &Path) -> Option<String> {
     std::fs::read_to_string(path).ok()
 }
@@ -190,6 +192,7 @@ fn conflict(paths: &Paths, names: &[String]) -> Option<String> {
         .map(|name| format!("the configuration of modprobe mentions `{name}`"))
 }
 
+/// Returns the index of the available modules.
 fn index(paths: &Paths) -> NativeResult<Vec<Entry>> {
     let file = paths.modules_dir.join("modules.dep");
     match std::fs::read_to_string(&file) {
@@ -201,6 +204,7 @@ fn index(paths: &Paths) -> NativeResult<Vec<Entry>> {
     }
 }
 
+/// Returns the loaded modules.
 fn loaded(paths: &Paths) -> NativeResult<Vec<Loaded>> {
     match std::fs::read_to_string(&paths.proc_modules) {
         Ok(text) => Ok(parse_proc_modules(&text)),
@@ -254,6 +258,7 @@ pub(super) fn plan_load(paths: &Paths, wanted: &str) -> NativeResult<Loading> {
     Ok(Loading::Files(files))
 }
 
+/// Decompresses the module file.
 fn decompress(path: &Path) -> std::io::Result<Vec<u8>> {
     let file = File::open(path)?;
     let mut image = Vec::new();
@@ -271,6 +276,7 @@ fn decompress(path: &Path) -> std::io::Result<Vec<u8>> {
     Ok(image)
 }
 
+/// Converts the result code of the call to a result.
 fn finish(code: c_long) -> std::io::Result<()> {
     if code == 0 {
         Ok(())
@@ -339,6 +345,7 @@ fn remove(name: &str) -> std::io::Result<()> {
     finish(code)
 }
 
+/// Builds the error of a failed module action.
 fn failure(action: &str, name: &str, error: &std::io::Error) -> NativeError {
     match error.raw_os_error() {
         Some(libc::EPERM | libc::EACCES) => {
@@ -430,6 +437,7 @@ kernel/lib/crc32.ko.xz:
 kernel/sound/pci/hda/snd-hda-intel.ko:\x20
 ";
 
+    /// Builds a directory tree of modules for the tests.
     fn tree() -> (tempfile::TempDir, Paths) {
         let dir = tempfile::tempdir().expect("temporary directory");
         let modules_dir = dir.path().join("lib/modules/6.12.0");
@@ -453,6 +461,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         (dir, paths)
     }
 
+    /// Covers the case: names are normalized and taken from files.
     #[test]
     fn names_are_normalized_and_taken_from_files() {
         assert_eq!(normalize("snd-hda-intel"), "snd_hda_intel");
@@ -465,6 +474,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert_eq!(module_name("plain.ko.gz"), "plain");
     }
 
+    /// Covers the case: loaded modules are read with their users.
     #[test]
     fn loaded_modules_are_read_with_their_users() {
         let modules = parse_proc_modules(PROC_MODULES);
@@ -480,6 +490,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(parse_proc_modules("garbage").is_empty());
     }
 
+    /// Covers the case: dependencies are read with their order.
     #[test]
     fn dependencies_are_read_with_their_order() {
         let entries = parse_dep(DEP);
@@ -492,6 +503,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(entries[2].deps.is_empty());
     }
 
+    /// Covers the case: builtin modules are listed by name.
     #[test]
     fn builtin_modules_are_listed_by_name() {
         let text = "kernel/fs/ext4/ext4.ko\nkernel/drivers/char/random.ko\n";
@@ -499,6 +511,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(!is_builtin(text, "xfs"));
     }
 
+    /// Covers the case: a directive that names the module is a conflict.
     #[test]
     fn a_directive_that_names_the_module_is_a_conflict() {
         assert!(config_mentions("options kvm_intel nested=1\n", "kvm_intel"));
@@ -514,6 +527,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(config_mentions("remove foo /bin/true\n", "foo"));
     }
 
+    /// Covers the case: a blacklist a comment and other modules are no conflict.
     #[test]
     fn a_blacklist_a_comment_and_other_modules_are_no_conflict() {
         assert!(!config_mentions("blacklist nouveau\n", "nouveau"));
@@ -522,6 +536,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(!config_mentions("", "xfs"));
     }
 
+    /// Covers the case: a module loads after its dependencies in reverse listing order.
     #[test]
     fn a_module_loads_after_its_dependencies_in_reverse_listing_order() {
         let (_dir, paths) = tree();
@@ -537,6 +552,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         );
     }
 
+    /// Covers the case: a module without dependencies has one file.
     #[test]
     fn a_module_without_dependencies_has_one_file() {
         let (_dir, paths) = tree();
@@ -546,12 +562,14 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert_eq!(files.len(), 1);
     }
 
+    /// Covers the case: a builtin module needs nothing.
     #[test]
     fn a_builtin_module_needs_nothing() {
         let (_dir, paths) = tree();
         assert_eq!(plan_load(&paths, "ext4").expect("plan"), Loading::Builtin);
     }
 
+    /// Covers the case: an unknown name may be an alias and goes to the program.
     #[test]
     fn an_unknown_name_may_be_an_alias_and_goes_to_the_program() {
         let (_dir, paths) = tree();
@@ -559,6 +577,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(matches!(error, NativeError::Unavailable(_)), "{error:?}");
     }
 
+    /// Covers the case: the configuration of modprobe sends a module to the program.
     #[test]
     fn the_configuration_of_modprobe_sends_a_module_to_the_program() {
         let (_dir, paths) = tree();
@@ -575,6 +594,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(plan_load(&paths, "snd_hda_intel").is_ok());
     }
 
+    /// Covers the case: a file that is not a conf file is ignored.
     #[test]
     fn a_file_that_is_not_a_conf_file_is_ignored() {
         let (_dir, paths) = tree();
@@ -586,6 +606,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(plan_load(&paths, "xfs").is_ok());
     }
 
+    /// Covers the case: loaded state follows the list of the kernel.
     #[test]
     fn loaded_state_follows_the_list_of_the_kernel() {
         let (_dir, paths) = tree();
@@ -594,6 +615,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(!is_loaded(&paths, "ext4").expect("state"));
     }
 
+    /// Covers the case: a missing index makes the interface unavailable.
     #[test]
     fn a_missing_index_makes_the_interface_unavailable() {
         let (_dir, mut paths) = tree();
@@ -604,6 +626,7 @@ kernel/sound/pci/hda/snd-hda-intel.ko:\x20
         assert!(matches!(error, NativeError::Unavailable(_)), "{error:?}");
     }
 
+    /// Covers the case: a module with a configuration is not unloaded natively.
     #[test]
     fn a_module_with_a_configuration_is_not_unloaded_natively() {
         let (_dir, paths) = tree();

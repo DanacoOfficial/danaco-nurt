@@ -6,7 +6,7 @@
 // Responsibility:   Equality of the surface hash of variants A and B.
 // Dependencies:     hash_support
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Equality of the surface hash of variants A and B.
@@ -14,7 +14,7 @@
 //! Variant B writes the same surface tree as variant A, so a variant B text
 //! of a program has the hash recorded in `spec/golden/ast/<name>.hash`. The
 //! variant B texts are `spec/golden/ast/<name>.b.nurt` and
-//! `tests/d1/golden/ast/b/<name>.nurt`. Variant C names every argument, so
+//! `tests/language/golden/ast/b/<name>.nurt`. Variant C names every argument, so
 //! its surface tree differs; it is compared on the bound tree (`hash_bound`).
 
 // A failed unwrap, expectation or panic is how a test reports a failure.
@@ -24,7 +24,7 @@ mod hash_support;
 
 use std::path::{Path, PathBuf};
 
-use hash_support::{Tree, d1_golden, files, read_text, spec_golden};
+use hash_support::{Tree, files, language_golden, read_text, spec_golden};
 use nurt_syntax::parse::{ParseOptions, Variant, parse};
 
 /// Number of reference tasks written in every variant.
@@ -111,7 +111,7 @@ fn specification_variant_b_texts_have_the_surface_hash_of_variant_a() {
 
 #[test]
 fn language_variant_b_texts_have_the_surface_hash_of_variant_a() {
-    let tasks = files(&d1_golden().join("ast/b"), TEXT_EXTENSION)
+    let tasks = files(&language_golden().join("ast/b"), TEXT_EXTENSION)
         .iter()
         .filter_map(|path| {
             let name = text_stem(path);

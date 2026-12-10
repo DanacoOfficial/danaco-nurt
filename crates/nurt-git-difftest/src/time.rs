@@ -6,7 +6,7 @@
 // Responsibility:   Fixed clock of a scenario, shared by the `git` program and the Nurt command.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Fixed clock of a scenario, shared by the `git` program and the Nurt
@@ -155,6 +155,7 @@ impl ScenarioClock {
 }
 
 impl Default for ScenarioClock {
+    /// Returns the default clock.
     fn default() -> Self {
         Self {
             unix_seconds: 1_767_268_800,
@@ -163,6 +164,7 @@ impl Default for ScenarioClock {
     }
 }
 
+/// Parses the offset from UTC.
 fn parse_offset(text: &str) -> Option<i32> {
     if text == "Z" || text == "z" {
         return Some(0);
@@ -187,10 +189,12 @@ fn parse_offset(text: &str) -> Option<i32> {
     (minutes < MINUTES_PER_HOUR).then_some(sign * (hours * MINUTES_PER_HOUR + minutes))
 }
 
+/// Reports whether the year is a leap year.
 fn is_leap(year: i64) -> bool {
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
 }
 
+/// Returns the number of days of the month.
 fn days_in_month(year: i64, month: i64) -> i64 {
     match month {
         2 if is_leap(year) => 29,
@@ -232,14 +236,17 @@ impl FixedClock {
 }
 
 impl Clock for FixedClock {
+    /// Returns the current time of the scenario clock.
     fn now(&self) -> WallTime {
         self.wall
     }
 
+    /// Returns the monotonic time of the scenario clock.
     fn monotonic(&self) -> Duration {
         Duration::ZERO
     }
 
+    /// Returns the stamp of the scenario clock.
     fn stamp(&self) -> ClockStamp {
         ClockStamp {
             wall: self.wall,
@@ -249,6 +256,7 @@ impl Clock for FixedClock {
         }
     }
 
+    /// Advances the scenario clock instead of sleeping.
     fn sleep(&self, _duration: Duration, cancel: &CancelToken) -> Result<(), CancelReason> {
         cancel.reason().map_or(Ok(()), Err)
     }
@@ -258,6 +266,7 @@ impl Clock for FixedClock {
 mod tests {
     use super::*;
 
+    /// Covers the case: parses utc and offsets to the same instant.
     #[test]
     fn parses_utc_and_offsets_to_the_same_instant() {
         let utc = ScenarioClock::parse("2026-01-01T11:00:00Z").unwrap();
@@ -267,6 +276,7 @@ mod tests {
         assert_eq!(utc.git_date(), "@1767265200 +0000");
     }
 
+    /// Covers the case: formats negative offsets for git and iana.
     #[test]
     fn formats_negative_offsets_for_git_and_iana() {
         let west = ScenarioClock::parse("2025-06-30T23:59:59-05:00").unwrap();
@@ -274,6 +284,7 @@ mod tests {
         assert_eq!(west.timezone(), "Etc/GMT+5");
     }
 
+    /// Covers the case: default matches default text.
     #[test]
     fn default_matches_default_text() {
         assert_eq!(
@@ -282,6 +293,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects malformed dates.
     #[test]
     fn rejects_malformed_dates() {
         for text in [
@@ -298,6 +310,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: offsets have an iana zone of the etc area.
     #[test]
     fn offsets_have_an_iana_zone_of_the_etc_area() {
         let far_east = ScenarioClock::parse("2026-01-01T12:00:00+14:00").unwrap();
@@ -310,6 +323,7 @@ mod tests {
         assert!(ScenarioClock::parse("2026-01-01T12:00:00+15:00").is_err());
     }
 
+    /// Covers the case: rejects multi byte text without a panic.
     #[test]
     fn rejects_multi_byte_text_without_a_panic() {
         for text in [
@@ -322,12 +336,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: accepts leap days.
     #[test]
     fn accepts_leap_days() {
         let clock = ScenarioClock::parse("2024-02-29T00:00:00Z").unwrap();
         assert_eq!(clock.unix_seconds(), 1_709_164_800);
     }
 
+    /// Covers the case: advancing keeps the offset.
     #[test]
     fn advancing_keeps_the_offset() {
         let clock = ScenarioClock::parse("2026-01-01T12:00:00+02:00").unwrap();
@@ -336,6 +352,7 @@ mod tests {
         assert_eq!(later.offset_minutes(), 120);
     }
 
+    /// Covers the case: fixed clock reports the scenario instant.
     #[test]
     fn fixed_clock_reports_the_scenario_instant() {
         let clock = FixedClock::new(ScenarioClock::default());

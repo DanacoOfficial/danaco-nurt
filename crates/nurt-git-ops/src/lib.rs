@@ -6,7 +6,7 @@
 // Responsibility:   Working tree changing Git operations of Danaco Nurt.
 // Dependencies:     registry
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Working tree changing Git operations of Danaco Nurt.
@@ -14,7 +14,7 @@
 //! The crate implements `switch`, `restore`, `reset`, `merge`, `rebase`,
 //! `stash`, `pull` and `push` in Rust on top of `gix`, without running an
 //! external program. Every change of a working tree file goes through a
-//! journal mutation transaction, so the exact previous content is preserved
+//! log mutation transaction, so the exact previous content is preserved
 //! and each operation can be undone individually.
 
 #![deny(missing_docs)]
@@ -30,6 +30,7 @@ pub mod stash;
 pub mod state;
 pub mod switch;
 
+mod hint;
 mod registry;
 
 pub use registry::register;

@@ -6,7 +6,7 @@
 // Responsibility:   Binding rules: signature order and defaults, casts, expansion of source forms, phases and the rule of one effect, and the errors of stage `1`.
 // Dependencies:     bind_support, nurt_contracts, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Binding rules: signature order and defaults, casts, expansion of source
@@ -540,6 +540,31 @@ fn limit_written_as_a_parameter_names_the_call_option_and_gives_the_program_with
 }
 
 #[test]
+fn code_rename_written_with_the_path_first_gives_the_program_in_the_order_of_rename() {
+    let error = failed(&parsed(
+        "code.rename \"/src\" \"newName\" symbol: \"oldName\"",
+    ));
+    assert_eq!(error.code(), ErrorCode::Arity);
+    assert_eq!(
+        error.error().fix,
+        ["code.rename \"newName\" symbol: \"oldName\" path: \"/src\""]
+    );
+
+    // Two names are no path and the order of the arguments is not guessed.
+    let names = failed(&parsed("code.rename \"foo\" \"baz\" path: \"/src\""));
+    assert_eq!(names.code(), ErrorCode::Arity);
+    assert!(names.error().fix.is_empty());
+}
+
+#[test]
+fn text_given_for_data_gives_the_same_text_as_a_bytes_literal() {
+    let error = failed(&parsed("write \"/tmp/x\" data: \"ab\""));
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.error().fix, ["write \"/tmp/x\" data: b\"ab\""]);
+    assert!(bind_with(&parsed("write \"/tmp/x\" data: b\"ab\\x00\""), &linux()).is_ok());
+}
+
+#[test]
 fn reference_needs_a_named_result() {
     let document = program(vec![Statement::Pipeline(ref_pipeline(
         "recent",
@@ -555,6 +580,38 @@ fn reference_needs_a_named_result() {
         Statement::Pipeline(ref_pipeline("recent", vec![stage("count", vec![])])),
     ]);
     assert_eq!(stages_of(&bound(&defined), 1)[0].phase, Phase::Transform);
+}
+
+/// The facts of the session are known as `@last`, `@changed` and `@failed`
+/// without a `let` and without a name in the context; any other name is not.
+#[test]
+fn the_facts_of_the_session_are_known_without_a_let() {
+    for name in ["last", "changed", "failed"] {
+        let document = program(vec![Statement::Pipeline(ref_pipeline(
+            name,
+            vec![stage("count", vec![])],
+        ))]);
+        assert!(bind_with(&document, &linux()).is_ok(), "{name}");
+    }
+    let other = program(vec![Statement::Pipeline(ref_pipeline(
+        "latest",
+        vec![stage("count", vec![])],
+    ))]);
+    assert_eq!(failed(&other).code(), ErrorCode::UnknownName);
+}
+
+/// `by: directory` of `summarize` and `group` is known for records that have a
+/// `path`, and only there: `sort directory` has no such field.
+#[test]
+fn the_directory_of_a_path_is_a_field_to_group_by() {
+    for program in [
+        "search /^/ \"/srv\" glob: \"**/*.rs\" |> summarize by: directory",
+        "find \"/srv\" |> group by: directory",
+    ] {
+        assert!(bind_with(&parsed(program), &linux()).is_ok(), "{program}");
+    }
+    let error = failed(&parsed("find \"/srv\" |> sort directory"));
+    assert_eq!(error.code(), ErrorCode::UnknownField);
 }
 
 #[test]

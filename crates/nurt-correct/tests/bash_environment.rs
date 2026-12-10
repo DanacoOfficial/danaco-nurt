@@ -6,7 +6,7 @@
 // Responsibility:   Translation of `export` and `unset` into the environment of the session or of a program.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Translation of `export` and `unset`: without a program after them the

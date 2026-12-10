@@ -6,7 +6,7 @@
 // Responsibility:   Shortcuts of the installation: creation of .lnk files through the scripting host of Windows.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-28
+// Version:          0.1.10, 2026-11-28
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Shortcuts of the installation.
@@ -177,10 +177,12 @@ pub(crate) fn undo_link(path: PathBuf, layout: &Layout) -> Link {
 mod tests {
     use super::*;
 
+    /// The layout of an installation with documentation in the folder of a sample account.
     fn layout() -> Layout {
         Layout::of(Path::new(r"C:\Users\user\Programs\Nurt\bin"), true)
     }
 
+    /// A shortcut at `path` that runs `cmd.exe` to print `name`, described as `name`.
     fn link(path: PathBuf, name: &str) -> Link {
         Link {
             path,
@@ -206,6 +208,7 @@ mod tests {
             .unwrap_or_default()
     }
 
+    /// Windows PowerShell and, when it is installed, PowerShell 7.
     fn shells() -> Vec<PathBuf> {
         let mut shells = vec![powershell()];
         let seven = PathBuf::from(r"C:\Program Files\PowerShell\7\pwsh.exe");
@@ -215,6 +218,7 @@ mod tests {
         shells
     }
 
+    /// Every shell writes one shortcut and several shortcuts, names with non-ASCII letters included.
     #[test]
     fn one_and_several_shortcuts_are_written_by_every_shell() {
         let root = std::env::temp_dir().join(format!("nurt-setup-links-{}", std::process::id()));
@@ -251,6 +255,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
+    /// A shortcut that cannot be written is an error; no shortcut at all is not.
     #[test]
     fn a_failure_of_the_host_is_returned_as_text() {
         let bad = Link {
@@ -261,6 +266,8 @@ mod tests {
         assert_eq!(create(&[]), Ok(()));
     }
 
+    /// The program shortcut opens the profile in Windows Terminal, or the program
+    /// itself when the terminal is missing or the folder cannot be quoted for it.
     #[test]
     fn the_program_opens_the_profile_of_windows_terminal_or_the_executable() {
         let layout = layout();
@@ -286,6 +293,7 @@ mod tests {
         assert_eq!(plain.workdir, home);
     }
 
+    /// The undo shortcut runs the uninstaller with `--undo`.
     #[test]
     fn the_undo_shortcut_runs_the_uninstaller() {
         let layout = layout();

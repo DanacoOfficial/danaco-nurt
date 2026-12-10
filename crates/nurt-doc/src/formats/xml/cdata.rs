@@ -6,7 +6,7 @@
 // Responsibility:   Character data: decoding of references, escaping of new values and replacement of text and CDATA nodes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Character data: decoding of references, escaping of new values and
@@ -57,6 +57,7 @@ pub trait EntitySource: Send + Sync {
 pub(crate) struct ResolverSlot(pub(crate) Option<Arc<dyn EntitySource>>);
 
 impl fmt::Debug for ResolverSlot {
+    /// Writes the name of the section kind.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(if self.0.is_some() {
             "Some(EntitySource)"
@@ -384,6 +385,7 @@ impl XmlTree {
     /// assert_eq!(tree.chunk_value(text)?.as_deref(), Some("x & y"));
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `chunk_value`.
     pub fn chunk_value(&self, node: NodeId) -> Result<Option<String>> {
         Ok(self
             .chunk_decoded(node)?
@@ -500,6 +502,7 @@ impl XmlTree {
     /// assert_eq!(change.apply(tree.text())?, "<a><![CDATA[1 < 2]]></a>");
     /// # Ok::<(), nurt_contracts::error::Error>(())
     /// ```
+    /// The example shows the use of `replace_text`.
     pub fn replace_text(&self, node: NodeId, value: &str) -> Result<XmlChange> {
         check_representable(value)?;
         let mut change = XmlChange::default();
@@ -549,6 +552,7 @@ pub(crate) fn normalize_eol(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: text escaping covers markup characters.
     #[test]
     fn text_escaping_covers_markup_characters() {
         assert_eq!(escape_text("a<b>&c", "\n"), "a&lt;b&gt;&amp;c");
@@ -556,6 +560,7 @@ mod tests {
         assert_eq!(escape_text("a\nb\r", "\r\n"), "a\r\nb&#13;");
     }
 
+    /// Covers the case: attribute escaping depends on quote.
     #[test]
     fn attribute_escaping_depends_on_quote() {
         assert_eq!(escape_attribute(r#"a"b'c"#, '"'), "a&quot;b'c");
@@ -563,6 +568,7 @@ mod tests {
         assert_eq!(escape_attribute("a\tb\nc<&", '"'), "a&#9;b&#10;c&lt;&amp;");
     }
 
+    /// Covers the case: cdata content splits terminator and carriage return.
     #[test]
     fn cdata_content_splits_terminator_and_carriage_return() {
         assert_eq!(cdata_content("a]]>b", "\n"), "a]]]]><![CDATA[>b");
@@ -570,6 +576,7 @@ mod tests {
         assert_eq!(cdata_content("a\nb", "\r\n"), "a\r\nb");
     }
 
+    /// Covers the case: core range skips surrounding whitespace.
     #[test]
     fn core_range_skips_surrounding_whitespace() {
         assert_eq!(core_range("\n  1.0\n"), 3..6);
@@ -577,6 +584,7 @@ mod tests {
         assert_eq!(core_range("x"), 0..1);
     }
 
+    /// Covers the case: unrepresentable characters are rejected.
     #[test]
     fn unrepresentable_characters_are_rejected() {
         assert!(check_representable("a\u{1}b").is_err());
@@ -584,6 +592,7 @@ mod tests {
         assert!(check_representable("tab\tok").is_ok());
     }
 
+    /// Covers the case: character reference digits are validated.
     #[test]
     fn character_reference_digits_are_validated() {
         assert_eq!(parse_digits("41", HEX_RADIX), Some(0x41));

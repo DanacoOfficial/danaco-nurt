@@ -6,7 +6,7 @@
 // Responsibility:   The text of results that the acceptance test found wanting: jobs, runs, tests, decisions, findings and tables.
 // Dependencies:     nurt_contracts, nurt_report, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The text of a finished job, a cut run, a timeout, a failed test, a request
@@ -217,7 +217,7 @@ fn a_request_for_an_approval_says_why_and_how_to_give_it_in_one_line() {
     let report = approval(
         ErrorCode::ApprovalRequired,
         json!({
-            "reason": "external effect; irreversible effect",
+            "reason": "critical command `git.push`",
             "targets": 0,
             "approve": {"option": {"approve": true}},
             "zone": "approval",
@@ -228,7 +228,7 @@ fn a_request_for_an_approval_says_why_and_how_to_give_it_in_one_line() {
     assert_eq!(
         shown.lines().collect::<Vec<_>>(),
         [
-            "DECISION git.push \u{b7} E_APPROVAL_REQUIRED \u{b7} external effect; irreversible effect \u{b7} next: approve: true"
+            "DECISION git.push \u{b7} E_APPROVAL_REQUIRED \u{b7} critical command `git.push` \u{b7} next: approve: true"
         ],
         "{shown}"
     );

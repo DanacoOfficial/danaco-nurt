@@ -6,7 +6,7 @@
 // Responsibility:   Detection of the language of a file.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Detection of the language of a file.
@@ -36,6 +36,7 @@ const MODELINE_WINDOW: usize = 4096;
 /// let id = detect_language(registry, Some(Path::new("tool")), script);
 /// assert_eq!(id.map(|id| id.to_string()), Some("python".to_owned()));
 /// ```
+/// The example shows the use of `detect_language`.
 #[must_use]
 pub fn detect_language(
     registry: &Registry,
@@ -51,6 +52,7 @@ pub fn detect_language(
         })
 }
 
+/// Returns the language that the file name selects.
 pub(super) fn by_name(registry: &Registry, path: &Path) -> Option<LanguageId> {
     let file_name = path.file_name()?.to_str()?;
     if let Some(spec) = registry
@@ -66,6 +68,7 @@ pub(super) fn by_name(registry: &Registry, path: &Path) -> Option<LanguageId> {
         .map(|spec| spec.id.clone())
 }
 
+/// Returns the language of the interpreter.
 fn by_interpreter(registry: &Registry, interpreter: &str) -> Option<LanguageId> {
     registry
         .specs()
@@ -83,6 +86,7 @@ fn by_interpreter(registry: &Registry, interpreter: &str) -> Option<LanguageId> 
 /// assert_eq!(interpreter_of_shebang(b"#!/usr/bin/env node\n").as_deref(), Some("node"));
 /// assert_eq!(interpreter_of_shebang(b"print(1)\n"), None);
 /// ```
+/// The example shows the use of `interpreter_of_shebang`.
 #[must_use]
 pub fn interpreter_of_shebang(bytes: &[u8]) -> Option<String> {
     let rest = bytes.strip_prefix(b"#!")?;
@@ -99,6 +103,7 @@ pub fn interpreter_of_shebang(bytes: &[u8]) -> Option<String> {
     (!name.is_empty()).then(|| name.to_owned())
 }
 
+/// Returns the base name of the program.
 fn base_name(program: &str) -> &str {
     program.rsplit(['/', '\\']).next().unwrap_or(program)
 }
@@ -115,6 +120,7 @@ fn base_name(program: &str) -> &str {
 /// assert_eq!(modeline_language(b"// -*- mode: c++ -*-\n").as_deref(), Some("c++"));
 /// assert_eq!(modeline_language(b"plain text\n"), None);
 /// ```
+/// The example shows the use of `modeline_language`.
 #[must_use]
 pub fn modeline_language(bytes: &[u8]) -> Option<String> {
     let head = bytes.get(..MODELINE_WINDOW).unwrap_or(bytes);
@@ -129,6 +135,7 @@ pub fn modeline_language(bytes: &[u8]) -> Option<String> {
         .find_map(|line| emacs_mode(line).or_else(|| vim_filetype(line)))
 }
 
+/// Returns the mode of the Emacs line.
 fn emacs_mode(line: &str) -> Option<String> {
     let start = line.find("-*-")? + "-*-".len();
     let end = start + line[start..].find("-*-")?;
@@ -142,6 +149,7 @@ fn emacs_mode(line: &str) -> Option<String> {
     })
 }
 
+/// Returns the file type of the Vim line.
 fn vim_filetype(line: &str) -> Option<String> {
     let marker = ["vim:", "vi:", "ex:"]
         .iter()
@@ -170,6 +178,7 @@ fn vim_filetype(line: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    /// Covers the case: shebang with a carriage return or spaces names the interpreter.
     #[test]
     fn shebang_with_a_carriage_return_or_spaces_names_the_interpreter() {
         assert_eq!(
@@ -186,6 +195,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: shebang without an interpreter or with invalid text names nothing.
     #[test]
     fn shebang_without_an_interpreter_or_with_invalid_text_names_nothing() {
         for source in [
@@ -202,6 +212,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: modeline is read from the first and the last lines only.
     #[test]
     fn modeline_is_read_from_the_first_and_the_last_lines_only() {
         let near_head = b"1\n2\n3\n4\n# vim: set ft=ruby:\n6\n";
@@ -212,6 +223,7 @@ mod tests {
         assert_eq!(modeline_language(tail).as_deref(), Some("go"));
     }
 
+    /// Covers the case: vim marker is a separate word.
     #[test]
     fn vim_marker_is_a_separate_word() {
         assert_eq!(modeline_language(b"index: syntax=ruby\n"), None);
@@ -229,6 +241,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: emacs modelines name the mode.
     #[test]
     fn emacs_modelines_name_the_mode() {
         assert_eq!(
@@ -243,6 +256,7 @@ mod tests {
         assert_eq!(modeline_language(b"# -*- unterminated\n"), None);
     }
 
+    /// Covers the case: modeline survives invalid utf8 empty values and empty text.
     #[test]
     fn modeline_survives_invalid_utf8_empty_values_and_empty_text() {
         assert_eq!(
@@ -253,6 +267,7 @@ mod tests {
         assert_eq!(modeline_language(b""), None);
     }
 
+    /// Covers the case: file name and extension decide before the shebang.
     #[test]
     fn file_name_and_extension_decide_before_the_shebang() {
         let registry = Registry::builtin();

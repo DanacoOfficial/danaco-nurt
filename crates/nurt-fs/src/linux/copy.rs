@@ -6,7 +6,7 @@
 // Responsibility:   Block clones (`FICLONE`) and byte copies (`copy_file_range`).
 // Dependencies:     nurt_contracts, rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Block clones (`FICLONE`) and byte copies (`copy_file_range`).
@@ -44,8 +44,18 @@ struct Pair {
     source: OwnedFd,
     destination: OwnedFd,
     size: u64,
+    /// Permission bits of the source, applied to the destination after the
+    /// data, independently of the umask.
+    mode: Mode,
 }
 
+/// Opens `src` for reading and creates `dst` with `O_EXCL`; the destination
+/// is created with the permission bits of the source, which the umask may
+/// reduce until [`apply_mode`] sets them.
+///
+/// Fails with the error of the open for a missing source or an existing
+/// destination, with `IsADirectory` for a directory and with `Unsupported` for
+/// a special file.
 fn open_pair(src: &Path, dst: &Path, op: &str) -> FsResult<Pair> {
     // `O_NONBLOCK` keeps the open of a FIFO from waiting for a writer; the
     // kind check below refuses it.
@@ -81,7 +91,14 @@ fn open_pair(src: &Path, dst: &Path, op: &str) -> FsResult<Pair> {
         source,
         destination,
         size: meta.size,
+        mode,
     })
+}
+
+/// Sets the permission bits of the source on the destination, which the umask
+/// reduced when the destination was created; fails with the error of `fchmod`.
+fn apply_mode(pair: &Pair) -> rustix::io::Result<()> {
+    retry(|| rustix::fs::fchmod(pair.destination.as_fd(), pair.mode))
 }
 
 /// Removes a destination created by this module after a failure; the
@@ -90,10 +107,17 @@ fn discard(dst: &Path) {
     retry(|| rustix::fs::unlinkat(CWD, dst, AtFlags::empty())).ok();
 }
 
+/// Clones `src` into the new file `dst` with `FICLONE` and gives it the
+/// permission bits of the source; a failed clone removes the destination.
+///
+/// Fails with `Unsupported` when the file system cannot clone the pair of
+/// files, and with the error of the open or of the clone otherwise.
 pub(super) fn clone_file(src: &Path, dst: &Path) -> FsResult<()> {
     const OP: &str = "clone_file";
     let pair = open_pair(src, dst, OP)?;
-    match retry(|| rustix::fs::ioctl_ficlone(pair.destination.as_fd(), pair.source.as_fd())) {
+    match retry(|| rustix::fs::ioctl_ficlone(pair.destination.as_fd(), pair.source.as_fd()))
+        .and_then(|()| apply_mode(&pair))
+    {
         Ok(()) => Ok(()),
         Err(errno) => {
             drop(pair);
@@ -108,6 +132,12 @@ pub(super) fn clone_file(src: &Path, dst: &Path) -> FsResult<()> {
     }
 }
 
+/// Copies the bytes of `src` into the new file `dst`, keeping the holes, and
+/// gives it the permission bits of the source; returns the length of the copy.
+/// A failed copy removes the destination.
+///
+/// Fails with the error of the open for a missing source or an existing
+/// destination, and with the error of the copy otherwise.
 pub(super) fn copy_file(src: &Path, dst: &Path) -> FsResult<u64> {
     const OP: &str = "copy_file";
     let pair = open_pair(src, dst, OP)?;
@@ -122,7 +152,9 @@ pub(super) fn copy_file(src: &Path, dst: &Path) -> FsResult<u64> {
         copier.copy_data(pair.size)
     };
     let result = copied.and_then(|length| {
-        retry(|| rustix::fs::ftruncate(pair.destination.as_fd(), length)).map(|()| length)
+        retry(|| rustix::fs::ftruncate(pair.destination.as_fd(), length))
+            .and_then(|()| apply_mode(&pair))
+            .map(|()| length)
     });
     match result {
         Ok(length) => Ok(length),
@@ -252,6 +284,7 @@ impl Copier<'_> {
         Ok(false)
     }
 
+    /// Copies the length of bytes at the position through a buffer.
     fn copy_buffered(&self, position: u64, length: usize) -> rustix::io::Result<usize> {
         let mut buffer = vec![0; length.min(FALLBACK_BUFFER)];
         let read = retry(|| rustix::io::pread(self.source, &mut buffer[..], position))?;
@@ -268,126 +301,8 @@ impl Copier<'_> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::fs::{self, File};
-    use std::io::{Seek, SeekFrom, Write};
-
-    use super::*;
-
-    /// Source of 3 MiB + 5 bytes with a hole in the middle; larger than the
-    /// fallback buffer so that the buffered copy loops.
-    fn sparse_source(dir: &Path) -> (std::path::PathBuf, Vec<u8>) {
-        let path = dir.join("source");
-        let mut file = File::create(&path).expect("source");
-        let length = 3 * FALLBACK_BUFFER as u64 + 5;
-        file.set_len(length).expect("length");
-        file.write_all(b"head").expect("head");
-        file.seek(SeekFrom::End(-4)).expect("seek");
-        file.write_all(b"tail").expect("tail");
-        drop(file);
-        let content = fs::read(&path).expect("content");
-        (path, content)
-    }
-
-    #[test]
-    fn source_that_shrank_gives_a_copy_of_its_present_length() {
-        let dir = tempfile::tempdir().expect("directory");
-        let source = dir.path().join("source");
-        fs::write(&source, b"0123456789").expect("source");
-        let target = dir.path().join("target");
-        let pair = open_pair(&source, &target, "copy_file").expect("pair");
-        for in_kernel in [true, false] {
-            let mut copier = Copier {
-                source: pair.source.as_fd(),
-                destination: pair.destination.as_fd(),
-                in_kernel,
-            };
-            assert_eq!(copier.copy_data(40), Ok(10));
-        }
-        assert_eq!(copy_file(&source, &dir.path().join("whole")), Ok(10));
-    }
-
-    #[test]
-    fn file_that_reports_no_size_is_copied_to_its_end() {
-        let source = Path::new("/proc/self/status");
-        let Ok(text) = fs::read(source) else {
-            return;
-        };
-        assert!(!text.is_empty());
-        let dir = tempfile::tempdir().expect("directory");
-        let target = dir.path().join("target");
-        let length = copy_file(source, &target).expect("copy");
-        let copied = fs::read(&target).expect("target");
-        assert_eq!(length, copied.len() as u64);
-        assert!(copied.starts_with(b"Name:"));
-        let empty = dir.path().join("empty");
-        fs::write(&empty, b"").expect("empty");
-        assert_eq!(copy_file(&empty, &dir.path().join("copy")), Ok(0));
-    }
-
-    #[test]
-    fn buffered_fallback_copies_every_range() {
-        let dir = tempfile::tempdir().expect("directory");
-        let (source, content) = sparse_source(dir.path());
-        let target = dir.path().join("target");
-        let pair = open_pair(&source, &target, "copy_file").expect("pair");
-        let mut copier = Copier {
-            source: pair.source.as_fd(),
-            destination: pair.destination.as_fd(),
-            in_kernel: false,
-        };
-        copier.copy_data(pair.size).expect("copy");
-        rustix::fs::ftruncate(pair.destination.as_fd(), pair.size).expect("length");
-        drop(pair);
-        assert_eq!(fs::read(&target).expect("target"), content);
-    }
-
-    #[test]
-    fn copy_without_hole_detection_copies_whole_length() {
-        let dir = tempfile::tempdir().expect("directory");
-        let (source, content) = sparse_source(dir.path());
-        let target = dir.path().join("target");
-        let pair = open_pair(&source, &target, "copy_file").expect("pair");
-        let mut copier = Copier {
-            source: pair.source.as_fd(),
-            destination: pair.destination.as_fd(),
-            in_kernel: true,
-        };
-        assert_eq!(copier.copy_range(0, pair.size), Ok(false));
-        assert_eq!(copier.copy_range(pair.size, pair.size + 10), Ok(true));
-        drop(pair);
-        assert_eq!(fs::read(&target).expect("target"), content);
-    }
-
-    #[test]
-    fn copies_file_consisting_of_one_hole() {
-        let dir = tempfile::tempdir().expect("directory");
-        let source = dir.path().join("hole");
-        let length = 3 * FALLBACK_BUFFER;
-        File::create(&source)
-            .expect("source")
-            .set_len(length as u64)
-            .expect("length");
-        let target = dir.path().join("target");
-        let copied = copy_file(&source, &target).expect("copy");
-        assert_eq!(copied, length as u64);
-        assert_eq!(fs::read(&target).expect("target"), vec![0; length]);
-    }
-
-    #[test]
-    fn failed_copy_reports_missing_source_and_leaves_no_destination() {
-        let dir = tempfile::tempdir().expect("directory");
-        let target = dir.path().join("target");
-        let error = copy_file(&dir.path().join("missing"), &target).expect_err("missing source");
-        assert_eq!(error.kind, FsErrorKind::NotFound);
-        assert!(!target.exists());
-        let source = dir.path().join("source");
-        fs::write(&source, b"x").expect("source");
-        let error = copy_file(&source, &dir.path().join("missing").join("target"))
-            .expect_err("missing directory");
-        assert_eq!(error.kind, FsErrorKind::NotFound);
-    }
-}
+#[path = "copy_tests.rs"]
+mod tests;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

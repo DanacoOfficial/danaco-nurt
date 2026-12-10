@@ -6,7 +6,7 @@
 // Responsibility:   Classification of Linux `errno` values.
 // Dependencies:     libc, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of Linux `errno` values.
@@ -85,6 +85,7 @@ pub enum ErrnoContext {
 /// // `ENOENT` has the same value on every Linux architecture.
 /// assert_eq!(error_kind(2, ErrnoContext::Plain), FsErrorKind::NotFound);
 /// ```
+/// The example shows the use of `error_kind`.
 #[must_use]
 pub fn error_kind(errno: i32, context: ErrnoContext) -> FsErrorKind {
     match errno {
@@ -127,6 +128,7 @@ pub fn error_kind(errno: i32, context: ErrnoContext) -> FsErrorKind {
 /// assert_eq!(error.kind, FsErrorKind::NotFound);
 /// assert_eq!(error.os_code, Some(2));
 /// ```
+/// The example shows the use of `errno_error`.
 #[must_use]
 pub fn errno_error(errno: i32, context: ErrnoContext, op: &str, path: Option<&Path>) -> FsError {
     let mut error = FsError::new(error_kind(errno, context), op, path);
@@ -138,6 +140,7 @@ pub fn errno_error(errno: i32, context: ErrnoContext, op: &str, path: Option<&Pa
 mod tests {
     use super::*;
 
+    /// Covers the case: maps every documented errno to its kind.
     #[test]
     fn maps_every_documented_errno_to_its_kind() {
         let table = [
@@ -171,6 +174,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: classifies eperm of privileged call as privilege.
     #[test]
     fn classifies_eperm_of_privileged_call_as_privilege() {
         assert_eq!(
@@ -183,6 +187,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: classifies unknown errno as io.
     #[test]
     fn classifies_unknown_errno_as_io() {
         let eio = 5;
@@ -192,6 +197,7 @@ mod tests {
         assert_eq!(error_kind(4095, ErrnoContext::Plain), FsErrorKind::Io);
     }
 
+    /// Covers the case: keeps errno operation and path in error.
     #[test]
     fn keeps_errno_operation_and_path_in_error() {
         let error = errno_error(

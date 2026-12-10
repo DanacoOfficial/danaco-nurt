@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Values and records. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Wartości i rekordy {#values-and-records}
@@ -647,7 +647,7 @@ Opis urządzenia.
 | `timezone` | text | tak | Lokalna strefa czasowa. |
 | `path_style` | text | tak | Styl ścieżek: `posix` lub `windows`. |
 | `nurt_version` | text | tak | Wersja tej implementacji. |
-| `features` | list<text> | tak | Dostępne funkcje, na przykład `reflink` i `journal`. |
+| `features` | list<text> | tak | Dostępne funkcje, na przykład `reflink` i `log`. |
 | `kernel` | text | nie | Wersja jądra. |
 | `memory_free` | size | nie | Pamięć wolna. |
 | `uid` | text | nie | Identyfikator konta. |
@@ -1028,6 +1028,12 @@ Przebieg testów.
 | `regressions` | list<text> | nie | Testy, które zaliczono w bazie porównawczej, a teraz nie przechodzą. |
 | `fixed` | list<text> | nie | Testy, które nie przechodziły w bazie porównawczej, a teraz przechodzą. |
 | `slowest` | list<text> | nie | Najwolniejsze testy, każdy jako `id: <time>ms`. |
+| `causes` | list<object [`TestCause`](#testcause)> | nie | Przyczyny testów zakończonych niepowodzeniem lub błędem wraz z liczbami, co najwyżej 20; tylko gdy niepowodzeń było więcej, niż polecenie pokazuje ze szczegółami. |
+| `causes_more` | int | nie | Liczba przyczyn pominiętych w `causes`. |
+| `selection` | object [`TestSelection`](#testselection) | nie | Pakiety, których testy uruchomił przebieg, gdy `affected` je dobrał albo o to poproszono. |
+| `reused_from` | text | nie | Wcześniejszy przebieg, którego wynik odpowiada na to wywołanie, gdy `cache` go użył i nie uruchomiono testów. |
+| `repetitions` | int | nie | Liczba uruchomień polecenia, gdy `repetitions` żądało więcej niż jednego. |
+| `unstable` | list<object [`TestUnstable`](#testunstable)> | nie | Testy o różnych wynikach w powtórzeniach. |
 
 ### test_result {#testresult}
 
@@ -1089,6 +1095,7 @@ Pełny skutek opisuje raport skutku; ten rekord zawiera części, które późni
 | `kind` | text | tak | Polecenie, na przykład `replace`. |
 | `op` | int | nie | Numer operacji kosza. |
 | `targets` | int | nie | Liczba celów. |
+| `path` | path | nie | Ścieżka celu; występuje, gdy efekt zmienił dokładnie jeden plik, dzięki czemu późniejszy etap może ją wybrać (`select path`). |
 | `summary` | map<int> | nie | Liczniki podsumowania, na przykład `files_modified`. |
 | `changes` | list<record [`change`](#change)> | nie | Zmienione pliki. |
 | `notable` | list<text> | nie | Kody nietypowych skutków, na przykład `mass_delete`. |
@@ -1111,7 +1118,7 @@ Skutek operacji na repozytorium.
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
 | `repo` | path | tak | Korzeń repozytorium. |
-| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do) | tak | Wynik. |
+| `state` | enum(completed\|conflicts\|stopped\|fast_forward\|up_to_date\|nothing_to_do\|aborted) | tak | Wynik. |
 | `head_before` | text | nie | Commit `HEAD` przed operacją. |
 | `head_after` | text | nie | Commit `HEAD` po operacji. |
 | `branch` | text | nie | Bieżąca gałąź po operacji. |
@@ -1168,7 +1175,7 @@ Wartość w rejestrze systemu Windows.
 | `size` | size | tak | Rozmiar w bajtach. |
 | `view` | enum(64\|32) | nie | Widok rejestru. |
 
-### log_state {#journalstate}
+### log_state {#log_state}
 
 Stan i limity logu operacji.
 
@@ -1182,7 +1189,7 @@ Stan i limity logu operacji.
 | `bytes_reclaimable` | size | nie | Bajty, które odzyskiwanie miejsca może teraz zwolnić. |
 | `entries_in_active_sessions` | int | nie | Wpisy, których limity kroków i wieku jeszcze nie wygaszają, bo ich sesja się nie skończyła. |
 | `session_idle` | duration | nie | Czas bez operacji, po którym sesja jest zakończona. |
-| `limits` | list<object [`JournalLimit`](#journallimit)> | tak | Aktywne limity wraz z ich źródłami. |
+| `limits` | list<object [`LogLimit`](#loglimit)> | tak | Aktywne limity wraz z ich źródłami. |
 | `volume` | path | nie | Wolumin, gdy został wybrany. |
 | `oldest` | instant | nie | Czas najstarszego wpisu. |
 | `oldest_id` | int | nie | Numer najstarszego wpisu. |
@@ -1690,11 +1697,45 @@ Błędy i ostrzeżenia znalezione w wyjściu znanego narzędzia.
 
 | Pole | Typ | Wymagane | Znaczenie |
 |---|---|---|---|
-| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo`, `pytest`, `tsc`, `gcc` (gcc lub clang) albo `go`. |
+| `tool` | text | tak | Narzędzie, którego format rozpoznano: `cargo` (budowa, test, `clippy`, `nextest`), `pytest`, `go`, `npm` (i uruchamiane przez niego narzędzia testów), `tsc`, `eslint`, `ruff`, `mypy`, `make`, `gcc` (gcc lub clang) albo `git`. |
 | `errors` | int | tak | Liczba błędów w wyjściu. |
-| `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; tylko dla `pytest`. Pozostałe to błędy poza testem, na przykład błąd zbierania testów. |
+| `failed` | int | nie | Z błędów: liczba testów zakończonych niepowodzeniem; dla narzędzi, które uruchamiają testy. Pozostałe to błędy poza testem, na przykład błąd zbierania testów albo kompilacji. |
+| `passed` | int | nie | Liczba testów zakończonych powodzeniem, gdy wyjście podaje testy. |
+| `skipped` | int | nie | Liczba testów pominiętych albo zignorowanych, gdy wyjście podaje testy. |
 | `warnings` | int | tak | Liczba ostrzeżeń w wyjściu. |
+| `distinct_errors` | int | nie | Liczba odrębnych przyczyn błędów, po pominięciu liczb, ścieżek i adresów w komunikatach; tylko gdy jest większa niż liczba błędów wymienionych w `first`. Dolne oszacowanie, gdy wyjście ma ponad 100000 przyczyn. |
 | `first` | list<object [`ExecDiagnostic`](#execdiagnostic)> | tak | Pierwsze różne błędy, co najwyżej 10. |
+
+### TestSelection {#testselection}
+
+Dobór pakietów, których testy uruchomił przebieg.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `mode` | text | tak | `affected`, gdy uruchomiono tylko testy pakietów dotkniętych zmianą, `all`, gdy uruchomiono testy każdego pakietu. |
+| `packages` | list<text> | tak | Pakiety, których testy uruchomiono; puste dla trybu `all`. |
+| `skipped_packages` | int | tak | Liczba pakietów obszaru roboczego, których testów nie uruchomiono. |
+| `reason` | text | nie | Dlaczego uruchomiono wszystkie testy, dla trybu `all`: `framework_unsupported`, `not_a_repository`, `outside_package:<path>`, `metadata_failed` albo `no_changes`. |
+
+### TestUnstable {#testunstable}
+
+Test, którego wyniki różniły się między powtórzeniami przebiegu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `id` | text | tak | Stabilny identyfikator testu. |
+| `passed` | int | tak | Liczba powtórzeń, w których test przeszedł. |
+| `failed` | int | tak | Liczba powtórzeń, w których test zakończył się niepowodzeniem lub błędem. |
+
+### TestCause {#testcause}
+
+Przyczyna niepowodzenia wspólna dla testów przebiegu.
+
+| Pole | Typ | Wymagane | Znaczenie |
+|---|---|---|---|
+| `cause` | text | tak | Pierwszy wiersz komunikatu pierwszego testu z tą przyczyną. |
+| `count` | int | tak | Liczba testów z tą przyczyną; liczby, ścieżki i adresy w komunikatach są pomijane. |
+| `example` | text | tak | Identyfikator pierwszego testu z tą przyczyną. |
 
 ### Progress {#progress}
 
@@ -1852,7 +1893,7 @@ Stan podmodułu.
 | `modified` | bool | tak | Śledzona treść została zmodyfikowana. |
 | `untracked` | bool | tak | Obecna jest treść nieśledzona. |
 
-### JournalLimit {#journallimit}
+### LogLimit {#loglimit}
 
 Aktywny limit kosza.
 

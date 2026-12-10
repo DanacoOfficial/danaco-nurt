@@ -6,7 +6,7 @@
 // Responsibility:   Harness that applies edit operations to corpus files and checks the scope and meaning of each accepted change.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::collections::BTreeMap;
@@ -98,6 +98,7 @@ pub struct HarnessOptions {
 }
 
 impl Default for HarnessOptions {
+    /// Returns the default configuration of the harness.
     fn default() -> Self {
         Self {
             seed: DEFAULT_SEED,
@@ -173,6 +174,7 @@ impl Summary {
         }
     }
 
+    /// Records the refusal of an operation.
     fn refusal(&mut self, error: &Error) {
         if error.code == ErrorCode::UnsupportedConstruct {
             let name = error.found.clone().unwrap_or_default();
@@ -210,6 +212,7 @@ pub fn run_corpus(
     Ok(summary)
 }
 
+/// Collects the files of the directory recursively.
 fn collect(dir: &Path, files: &mut Vec<PathBuf>) -> io::Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let entry = entry?;
@@ -273,6 +276,7 @@ pub fn run_document(
     summary
 }
 
+/// Builds the violation of a document that could not be opened.
 fn opening(path: &Path, guard: Guard, detail: &str) -> Violation {
     Violation {
         path: path.to_owned(),
@@ -323,6 +327,7 @@ fn reachable(tree: &DocTree, semantics: &dyn FormatSemantics, node: NodeId) -> b
     )
 }
 
+/// Returns the next number of the SplitMix generator.
 fn splitmix(state: &mut u64) -> u64 {
     *state = state.wrapping_add(SPLITMIX_GAMMA);
     let mut z = *state;
@@ -331,6 +336,7 @@ fn splitmix(state: &mut u64) -> u64 {
     z ^ (z >> 31)
 }
 
+/// Returns the FNV-1a hash of the bytes.
 fn fnv1a(bytes: &[u8]) -> u64 {
     bytes.iter().fold(FNV_OFFSET, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
@@ -351,6 +357,7 @@ enum Change {
 }
 
 impl Run<'_> {
+    /// Chooses the operation for the node.
     fn operation(
         &self,
         original: &OpenDocument,
@@ -504,6 +511,7 @@ impl Run<'_> {
 /// assert_eq!(first_change_outside(original, b"[1 // one\n]", region), None);
 /// assert_eq!(first_change_outside(original, b"[0, // one\n]", region), Some(1));
 /// ```
+/// The example shows the use of `first_change_outside`.
 #[must_use]
 pub fn first_change_outside(original: &[u8], changed: &[u8], region: Span) -> Option<usize> {
     let start = region.start.min(original.len());
@@ -564,10 +572,12 @@ fn separators_added(
     false
 }
 
+/// Returns the length of the common prefix of the bytes.
 fn common_prefix(left: &[u8], right: &[u8]) -> usize {
     left.iter().zip(right).take_while(|(a, b)| a == b).count()
 }
 
+/// Returns the length of the common suffix of the bytes.
 fn common_suffix(left: &[u8], right: &[u8]) -> usize {
     left.iter()
         .rev()
@@ -589,6 +599,7 @@ fn lines_of(text: &[u8], span: Span) -> Span {
     Span::new(start, end)
 }
 
+/// Returns the change that the edit of the node makes.
 fn change_for(
     tree: &DocTree,
     node: NodeId,

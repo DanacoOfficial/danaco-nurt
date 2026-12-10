@@ -6,7 +6,7 @@
 // Responsibility:   Polish descriptions of the commands, command forms and groups in the help.
 // Dependencies:     nurt_contracts, nurt_help
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 // A failed unwrap, expectation or panic is how a test reports a failure.

@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the server and the engine.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the server and the engine.
@@ -135,6 +135,7 @@ impl CallError {
 }
 
 impl fmt::Display for CallError {
+    /// Writes the status name and the message.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.status.name(), self.message)
     }
@@ -267,6 +268,8 @@ impl SchemaName {
     /// assert_eq!(SchemaName::from_name("report"), Some(SchemaName::Report));
     /// assert_eq!(SchemaName::from_name("catalog"), None);
     /// ```
+    ///
+    /// An unknown name gives `None`.
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL
@@ -282,6 +285,7 @@ mod tests {
 
     use super::{CallError, HelpKind, HelpQuery, SchemaName};
 
+    /// Covers the case: schema names round trip.
     #[test]
     fn schema_names_round_trip() {
         for name in SchemaName::ALL {
@@ -290,6 +294,7 @@ mod tests {
         assert_eq!(SchemaName::from_name("Report"), None);
     }
 
+    /// Covers the case: help kinds match their json names.
     #[test]
     fn help_kinds_match_their_json_names() {
         for kind in HelpKind::ALL {
@@ -298,12 +303,14 @@ mod tests {
         }
     }
 
+    /// Covers the case: help query rejects unknown fields.
     #[test]
     fn help_query_rejects_unknown_fields() {
         let parsed = serde_json::from_str::<HelpQuery>(r#"{"topic": "find", "depth": 2}"#);
         assert!(parsed.is_err());
     }
 
+    /// Covers the case: call error names the status.
     #[test]
     fn call_error_names_the_status() {
         let error = CallError::new(AbiStatus::Io, "trash is not writable");

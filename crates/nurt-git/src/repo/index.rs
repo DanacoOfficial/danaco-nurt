@@ -6,7 +6,7 @@
 // Responsibility:   Reading and writing the index, and building trees from it.
 // Dependencies:     bstr, gix, nurt_contracts, sha1
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading and writing the index, and building trees from it.
@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 
 use bstr::{BStr, BString, ByteSlice};
 use nurt_contracts::error::{Error, ErrorCode};
-use nurt_contracts::journal::{Applied, Expect, MutationTx};
+use nurt_contracts::log::{Applied, Expect, MutationTx};
 use sha1::Digest as _;
 
 use super::lock::{LockedWrite, LockedWrites, content_hash};
@@ -210,10 +210,12 @@ pub fn serialize(
     Ok(rebuilt)
 }
 
+/// Builds the input and output error for the failed action.
 fn io_error(what: &str, failure: &dyn std::fmt::Display) -> Error {
     Error::new(ErrorCode::Io, format!("{what} failed: {failure}")).with_problem("io")
 }
 
+/// Returns the checksum of the bytes for the hash kind.
 fn checksum(hash: gix::hash::Kind, bytes: &[u8]) -> Vec<u8> {
     match hash {
         gix::hash::Kind::Sha256 => sha2::Sha256::digest(bytes).to_vec(),
@@ -221,6 +223,7 @@ fn checksum(hash: gix::hash::Kind, bytes: &[u8]) -> Vec<u8> {
     }
 }
 
+/// Appends the extension with the signature and the data to the output.
 fn push_extension(out: &mut Vec<u8>, signature: [u8; 4], data: &[u8]) {
     out.extend_from_slice(&signature);
     let size = u32::try_from(data.len()).unwrap_or(u32::MAX);
@@ -277,6 +280,7 @@ pub fn entries_end(data: &[u8]) -> Option<usize> {
     Some(offset)
 }
 
+/// Returns the hash length derived from the size of the data.
 fn hash_len_from_size(data: &[u8], version: u32, count: u32) -> Option<usize> {
     if count == 0 {
         return Some(gix::hash::Kind::Sha1.len_in_bytes());
@@ -296,6 +300,7 @@ fn hash_len_from_size(data: &[u8], version: u32, count: u32) -> Option<usize> {
         })
 }
 
+/// Returns whether the extensions of the index are well formed.
 fn extensions_valid(mut data: &[u8]) -> bool {
     while !data.is_empty() {
         if data.len() < EXTENSION_HEADER_LEN {
@@ -316,6 +321,7 @@ fn extensions_valid(mut data: &[u8]) -> bool {
     true
 }
 
+/// Returns the end of the entry that starts at the given position.
 fn entry_end(data: &[u8], start: usize, version: u32, hash_len: usize) -> Option<usize> {
     let flags_at = start + ENTRY_STAT_LEN + hash_len;
     let flags = u16::from_be_bytes(
@@ -502,6 +508,7 @@ pub fn index_to_tree(repo: &GitRepo, state: &gix::index::State) -> Result<gix::O
     editor.write().map(gix::Id::detach).map_err(write_error)
 }
 
+/// Returns the tree entry kind of the index mode.
 fn tree_kind(mode: gix::index::entry::Mode) -> gix::object::tree::EntryKind {
     use gix::index::entry::Mode;
     use gix::object::tree::EntryKind;
@@ -571,6 +578,7 @@ pub fn expand_sparse(
 /// exhaust the stack.
 const MAX_TREE_DEPTH: usize = 512;
 
+/// Adds the entries of the tree to the index state.
 fn push_tree(
     repo: &GitRepo,
     state: &mut gix::index::State,
@@ -626,12 +634,14 @@ pub fn is_index_file(path: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testutil::{RecordingJournal, RepoBuilder, test_ctx};
+    use crate::testutil::{RecordingLog, RepoBuilder, test_ctx};
 
+    /// Opens the repository of the fixture.
     fn open(fixture: &crate::testutil::Fixture) -> GitRepo {
         GitRepo::open(fixture.path(), &test_ctx()).unwrap()
     }
 
+    /// Covers the case: index to tree matches the committed tree.
     #[test]
     fn index_to_tree_matches_the_committed_tree() {
         let fixture = RepoBuilder::new()
@@ -646,6 +656,7 @@ mod tests {
         assert_eq!(tree, repo.resolve_rev("HEAD^{tree}").unwrap());
     }
 
+    /// Covers the case: index to tree of an empty index is the empty tree.
     #[test]
     fn index_to_tree_of_an_empty_index_is_the_empty_tree() {
         let fixture = RepoBuilder::new().build();
@@ -657,6 +668,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: index to tree refuses conflicts.
     #[test]
     fn index_to_tree_refuses_conflicts() {
         let fixture = RepoBuilder::new()
@@ -680,6 +692,7 @@ mod tests {
         assert_eq!(failure.sample, vec!["a.txt".to_owned()]);
     }
 
+    /// Checks that written index round trips and undo restores it.
     #[test]
     fn written_index_round_trips_and_undo_restores_it() {
         let fixture = RepoBuilder::new()
@@ -694,18 +707,19 @@ mod tests {
         index
             .state
             .remove_entries(|position, _, _| removed.contains(&position));
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let reread = repo.read_index().unwrap();
         assert_eq!(reread.state.entries().len(), 1);
         assert_eq!(reread.state.entries()[0].path(&reread.state), "b.txt");
         assert!(!fixture.git_dir().join("index.lock").exists());
-        journal.undo_last();
+        log.undo_last();
         assert_eq!(fixture.snapshot(), before);
     }
 
+    /// Checks that resolve undo records survive a write.
     #[test]
     fn resolve_undo_records_survive_a_write() {
         let fixture = RepoBuilder::new()
@@ -719,8 +733,8 @@ mod tests {
             path: "a.txt".into(),
             stages: [Some((0o100_644, blob)), None, Some((0o100_755, blob))],
         }];
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         write_index(tx.as_mut(), &mut index).unwrap();
         tx.commit().unwrap();
         let reread = repo.read_index().unwrap();
@@ -728,6 +742,7 @@ mod tests {
         assert_eq!(reread.state.entries().len(), 1);
     }
 
+    /// Covers the case: a sparse directory with too deep trees is refused.
     #[test]
     fn a_sparse_directory_with_too_deep_trees_is_refused() {
         use gix::objs::tree::{Entry, EntryKind};
@@ -763,6 +778,7 @@ mod tests {
         assert_eq!(error.problem.as_deref(), Some("tree_too_deep"));
     }
 
+    /// Covers the case: undecodable resolve undo data is an error not a silent loss.
     #[test]
     fn undecodable_resolve_undo_data_is_an_error_not_a_silent_loss() {
         let fixture = RepoBuilder::new()
@@ -780,6 +796,7 @@ mod tests {
         let error = repo.read_index().unwrap_err();
         assert_eq!(error.problem.as_deref(), Some("corrupt_index"));
     }
+    /// Covers the case: written index has a valid checksum and no cached tree.
     #[test]
     fn written_index_has_a_valid_checksum_and_no_cached_tree() {
         let fixture = RepoBuilder::new()
@@ -799,6 +816,7 @@ mod tests {
         );
     }
 
+    /// Checks that existing index lock fails with git locked.
     #[test]
     fn existing_index_lock_fails_with_git_locked() {
         let fixture = RepoBuilder::new()
@@ -808,12 +826,13 @@ mod tests {
         std::fs::write(fixture.git_dir().join("index.lock"), b"").unwrap();
         let repo = open(&fixture);
         let mut index = repo.read_index().unwrap();
-        let journal = RecordingJournal::new();
-        let mut tx = journal.begin();
+        let log = RecordingLog::new();
+        let mut tx = log.begin();
         let failure = write_index(tx.as_mut(), &mut index).unwrap_err();
         assert_eq!(failure.code, ErrorCode::GitLocked);
     }
 
+    /// Covers the case: resolve undo encoding round trips.
     #[test]
     fn resolve_undo_encoding_round_trips() {
         let id = gix::ObjectId::empty_blob(gix::hash::Kind::Sha1);
@@ -834,6 +853,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: sparse directories are expanded with skip worktree.
     #[test]
     fn sparse_directories_are_expanded_with_skip_worktree() {
         let fixture = RepoBuilder::new()
@@ -878,6 +898,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: index file names are recognized.
     #[test]
     fn index_file_names_are_recognized() {
         assert!(is_index_file(Path::new("/r/.git/index")));

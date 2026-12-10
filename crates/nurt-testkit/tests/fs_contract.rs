@@ -6,7 +6,7 @@
 // Responsibility:   The conformance checks of the file system interface on the virtual file system, with and without optional volume features.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The conformance checks of the file system interface on the virtual file

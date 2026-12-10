@@ -6,7 +6,7 @@
 // Responsibility:   Revisions and ranges as written for `git log`: `A`, `A..B`, `A...B`, `^A`, `A^@`, `A^!`, several separated by white space.
 // Dependencies:     gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Revisions and ranges as written for `git log`: `A`, `A..B`, `A...B`,
@@ -52,10 +52,12 @@ pub(crate) fn resolve(repo: &OpenRepo, text: &str) -> Result<Tips, Error> {
     Ok(tips)
 }
 
+/// Returns whether the head of the repository is unborn.
 fn head_is_unborn(repo: &OpenRepo) -> bool {
     repo.repo.head().is_ok_and(|head| head.is_unborn())
 }
 
+/// Resolves the word of the specification and adds it to the tips.
 fn resolve_word(repo: &OpenRepo, word: &str, tips: &mut Tips) -> Result<(), Error> {
     let spec = repo
         .repo
@@ -97,6 +99,7 @@ fn resolve_word(repo: &OpenRepo, word: &str, tips: &mut Tips) -> Result<(), Erro
     Ok(())
 }
 
+/// Returns the parents of the commit that the word resolves to.
 fn parents_of(repo: &OpenRepo, word: &str, id: ObjectId) -> Result<Vec<ObjectId>, Error> {
     repo.commits
         .info(&repo.repo, id)
@@ -104,6 +107,7 @@ fn parents_of(repo: &OpenRepo, word: &str, id: ObjectId) -> Result<Vec<ObjectId>
         .map_err(|err| repo.read_error(format_args!("the parents of `{word}`"), err))
 }
 
+/// Classifies the error message of the revision resolution.
 fn classify(message: &str) -> RevisionProblem {
     if message.to_ascii_lowercase().contains("ambiguous") {
         RevisionProblem::Ambiguous
@@ -129,6 +133,7 @@ mod tests {
         (fixture, [base, topic, main, merge])
     }
 
+    /// Covers the case: resolves ranges and exclusions.
     #[test]
     fn resolves_ranges_and_exclusions() {
         let (fixture, [base, topic, main, merge]) = branchy();
@@ -148,6 +153,7 @@ mod tests {
         assert_eq!(only.exclude, vec![main, topic]);
     }
 
+    /// Covers the case: unborn head resolves to nothing.
     #[test]
     fn unborn_head_resolves_to_nothing() {
         let fixture = Fixture::new();
@@ -155,6 +161,7 @@ mod tests {
         assert!(resolve(&repo, "HEAD").unwrap().is_empty());
     }
 
+    /// Covers the case: rejects unknown and empty revisions.
     #[test]
     fn rejects_unknown_and_empty_revisions() {
         let (fixture, _) = branchy();

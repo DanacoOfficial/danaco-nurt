@@ -6,7 +6,7 @@
 // Responsibility:   Service definitions read from launchd property lists.
 // Dependencies:     nurt_contracts, plist
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Service definitions read from launchd property lists.
@@ -103,10 +103,12 @@ pub(crate) struct Definition {
     pub(crate) on_demand: bool,
 }
 
+/// Returns the flag of the dictionary.
 fn flag(dictionary: &Dictionary, key: &str) -> bool {
     dictionary.get(key).and_then(Plist::as_boolean) == Some(true)
 }
 
+/// Returns the text of the dictionary.
 fn text(dictionary: &Dictionary, key: &str) -> Option<String> {
     dictionary
         .get(key)
@@ -174,6 +176,7 @@ pub(crate) fn start_type(definition: Option<&Definition>, disabled: Option<bool>
     }
 }
 
+/// Notes a definition that was skipped.
 fn skipped(ctx: &ExecCtx, path: &str, problem: &str) {
     ctx.note(NotableEntry {
         path: Some(path.to_owned()),
@@ -182,6 +185,7 @@ fn skipped(ctx: &ExecCtx, path: &str, problem: &str) {
     });
 }
 
+/// Reads the definition of the file.
 fn read(layout: &Layout, path: &str, ctx: &ExecCtx) -> Option<Definition> {
     let parsed = std::fs::read(layout.physical(path))
         .map_err(|error| error.to_string())
@@ -195,6 +199,7 @@ fn read(layout: &Layout, path: &str, ctx: &ExecCtx) -> Option<Definition> {
     }
 }
 
+/// Returns the property list files of the directory.
 fn plist_files(layout: &Layout, directory: &str) -> Vec<String> {
     let Ok(entries) = std::fs::read_dir(layout.physical(directory)) else {
         return Vec::new();

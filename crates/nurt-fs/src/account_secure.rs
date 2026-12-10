@@ -3,18 +3,18 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           nurt-fs.account_secure
-// Responsibility:   Creates, reads, moves and removes journal entries of an account through checked directory descriptors and hands new entries to the account before use.
+// Responsibility:   Creates, reads, moves and removes log entries of an account through checked directory descriptors and hands new entries to the account before use.
 // Dependencies:     libc, rustix, xattr, std
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
-//! Access to journal entries of an account without a file system identity
+//! Access to log entries of an account without a file system identity
 //! (Unix systems other than Linux, and the portable path on Linux).
 //!
 //! The process has the rights of the administrator, so it must neither follow
-//! a link that the account placed in its journal nor leave a file owned by the
+//! a link that the account placed in its log nor leave a file owned by the
 //! administrator there. Every directory from the state directory of the
-//! account (or from the first journal directory) down is opened with
+//! account (or from the first log directory) down is opened with
 //! `openat(O_NOFOLLOW | O_DIRECTORY)` relative to the directory descriptor
 //! that was opened before it and must be owned by the account. A file is then
 //! created with `openat(O_CREAT | O_EXCL | O_NOFOLLOW)` relative to the
@@ -28,7 +28,7 @@
 //! named relative to the descriptor of its checked directory and is opened,
 //! examined (`fstatat` with `AT_SYMLINK_NOFOLLOW`), renamed (`renameat`),
 //! linked (`linkat`) or removed (`unlinkat`) through that descriptor, with no
-//! second walk of the path. A directory of the journal that the account
+//! second walk of the path. A directory of the log that the account
 //! replaces by a link after the check cannot redirect the call, because the
 //! call no longer resolves the directory by name.
 
@@ -43,11 +43,11 @@ use rustix::fs::{AtFlags, Dir, FileType, FlockOperation, RenameFlags};
 use rustix::io::Errno;
 use xattr::FileExt;
 
-/// Names that mark a directory of the journal of an account: the directory
+/// Names that mark a directory of the log of an account: the directory
 /// `.nurt` with its command log and trash, the roots of the trash at a mount
 /// point and the roots of the system directories. A name that starts with
-/// `.nurt.` is one that `journal.dir_name` configures instead of `.nurt`.
-const JOURNAL_NAMES: [&str; 5] = [
+/// `.nurt.` is one that `nurt-trash.dir_name` configures instead of `.nurt`.
+const TRASH_NAMES: [&str; 5] = [
     ".nurt",
     ".nurt.noindex",
     ".nurt.trash",
@@ -55,16 +55,16 @@ const JOURNAL_NAMES: [&str; 5] = [
     "nurt.trash",
 ];
 
-/// Prefix of the directory names that `journal.dir_name` configures.
+/// Prefix of the directory names that `nurt-trash.dir_name` configures.
 const CONFIGURED_PREFIX: &str = ".nurt.";
 
-/// Whether a path component names a directory of the journal of an account.
-pub(crate) fn is_journal_name(name: &std::ffi::OsStr) -> bool {
+/// Whether a path component names a directory of the log of an account.
+pub(crate) fn is_trash_name(name: &std::ffi::OsStr) -> bool {
     let name = name.to_string_lossy();
-    name.starts_with(CONFIGURED_PREFIX) || JOURNAL_NAMES.contains(&name.as_ref())
+    name.starts_with(CONFIGURED_PREFIX) || TRASH_NAMES.contains(&name.as_ref())
 }
 
-/// The account that owns the journal.
+/// The account that owns the log.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Owner<'a> {
     pub uid: u32,
@@ -72,10 +72,12 @@ pub(crate) struct Owner<'a> {
     pub state_dir: &'a Path,
 }
 
+/// Converts the name into a C string.
 fn cstring(name: &OsStr) -> io::Result<CString> {
     CString::new(name.as_bytes()).map_err(|_| io::Error::from_raw_os_error(libc::EINVAL))
 }
 
+/// Converts the negative result of a system call into the last operating system error.
 fn check(code: libc::c_int) -> io::Result<libc::c_int> {
     if code < 0 {
         Err(io::Error::last_os_error())
@@ -84,12 +86,14 @@ fn check(code: libc::c_int) -> io::Result<libc::c_int> {
     }
 }
 
+/// Wraps the descriptor into an owned descriptor.
 fn owned(fd: libc::c_int) -> OwnedFd {
     // SAFETY: `fd` is a descriptor that the caller has obtained from a
     // successful system call and that nothing else owns.
     unsafe { OwnedFd::from_raw_fd(fd) }
 }
 
+/// Opens the entry with the name relative to the directory descriptor.
 fn open_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) -> io::Result<OwnedFd> {
     let name = cstring(name)?;
     // SAFETY: `name` is a valid C string; `dir` is an open descriptor.
@@ -97,6 +101,7 @@ fn open_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) -> io::Result<Own
     Ok(owned(fd))
 }
 
+/// Verifies that the directory belongs to the owner.
 fn verify_directory(fd: &OwnedFd, owner: &Owner<'_>) -> io::Result<()> {
     // SAFETY: an all-zero `stat` is a valid buffer for `fstat` to fill.
     let mut info: libc::stat = unsafe { std::mem::zeroed() };
@@ -118,10 +123,10 @@ fn strict_from(owner: &Owner<'_>, path: &Path) -> Option<usize> {
     let by_state = path
         .starts_with(owner.state_dir)
         .then(|| owner.state_dir.components().count().saturating_sub(1));
-    let by_journal = names
+    let by_log = names
         .iter()
-        .position(|part| matches!(part, Component::Normal(name) if is_journal_name(name)));
-    match (by_state, by_journal) {
+        .position(|part| matches!(part, Component::Normal(name) if is_trash_name(name)));
+    match (by_state, by_log) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
     }
@@ -131,7 +136,7 @@ fn strict_from(owner: &Owner<'_>, path: &Path) -> Option<usize> {
 ///
 /// # Errors
 ///
-/// Fails when a component below the state directory or a journal directory is
+/// Fails when a component below the state directory or a log directory is
 /// a link, is not a directory or does not belong to the account.
 pub(crate) fn open_dir(owner: &Owner<'_>, dir: &Path) -> io::Result<OwnedFd> {
     if !dir.is_absolute() {
@@ -163,6 +168,7 @@ pub(crate) fn open_dir(owner: &Owner<'_>, dir: &Path) -> io::Result<OwnedFd> {
     Ok(current)
 }
 
+/// Gives the descriptor to the account with the mode.
 fn give_to_account(fd: libc::c_int, owner: &Owner<'_>, mode: u32) -> io::Result<()> {
     // SAFETY: `fd` is an open descriptor; the arguments are plain numbers.
     check(unsafe { libc::fchown(fd, owner.uid, owner.gid) })?;
@@ -171,6 +177,7 @@ fn give_to_account(fd: libc::c_int, owner: &Owner<'_>, mode: u32) -> io::Result<
     Ok(())
 }
 
+/// Removes the entry with the name relative to the directory descriptor.
 fn unlink_at(dir: libc::c_int, name: &OsStr, flags: libc::c_int) {
     if let Ok(name) = cstring(name) {
         // SAFETY: `name` is a valid C string; `dir` is an open descriptor.
@@ -234,6 +241,7 @@ pub(crate) fn create_node_in(
     finished
 }
 
+/// Gives the permission bits of the created pipe to the account.
 fn give_bits_to_pipe(
     dir: &OwnedFd,
     name: &OsStr,
@@ -356,6 +364,7 @@ pub(crate) fn split(path: &Path) -> io::Result<(&Path, &OsStr)> {
     }
 }
 
+/// Converts the error number into an input and output error.
 fn from_errno(errno: Errno) -> io::Error {
     io::Error::from_raw_os_error(errno.raw_os_error())
 }
@@ -390,6 +399,7 @@ fn stat_entry(dir: &OwnedFd, name: &OsStr) -> io::Result<libc::stat> {
     Ok(info)
 }
 
+/// Returns whether the status describes a directory.
 fn is_directory(info: &libc::stat) -> bool {
     info.st_mode & libc::S_IFMT == libc::S_IFDIR
 }
@@ -502,6 +512,7 @@ pub(crate) fn rename_in(
     }
 }
 
+/// Moves the entry to the destination without replacing an existing entry.
 fn move_without_replacing(
     from_dir: &OwnedFd,
     from: &OsStr,
@@ -583,6 +594,7 @@ pub(crate) fn remove_tree_in(dir: &OwnedFd, name: &OsStr) -> io::Result<Removed>
     remove_entry(dir, name, 0)
 }
 
+/// Removes the entry with the name, descending into directories up to the depth.
 fn remove_entry(dir: &OwnedFd, name: &OsStr, depth: usize) -> io::Result<Removed> {
     let info = stat_entry(dir, name)?;
     let mut total = Removed::default();
@@ -682,6 +694,7 @@ pub(crate) fn hand_over_tree(owner: &Owner<'_>, dir: &OwnedFd) -> io::Result<u64
     hand_over_in(owner, dir, 0)
 }
 
+/// Hands over the entries of the directory to the owner and returns their number.
 fn hand_over_in(owner: &Owner<'_>, dir: &OwnedFd, depth: usize) -> io::Result<u64> {
     if depth >= TREE_DEPTH_MAX {
         return Err(io::Error::from_raw_os_error(libc::ELOOP));
@@ -810,6 +823,7 @@ mod tests {
 
     use super::*;
 
+    /// Returns the owner that matches the current process.
     fn me(state: &Path) -> Owner<'_> {
         // SAFETY: `geteuid` and `getegid` take no arguments and cannot fail.
         let (uid, gid) = unsafe { (libc::geteuid(), libc::getegid()) };
@@ -820,6 +834,7 @@ mod tests {
         }
     }
 
+    /// Checks that a file and a directory are given to the account with their modes.
     #[test]
     fn a_file_and_a_directory_are_given_to_the_account_with_their_modes() {
         let root = tempfile::tempdir().unwrap();
@@ -828,8 +843,8 @@ mod tests {
         let owner = me(&state);
         let dir = open_dir(&owner, &state).unwrap();
         create_dir_in(&owner, &dir, OsStr::new(".nurt"), 0o750).unwrap();
-        let journal = open_dir(&owner, &state.join(".nurt")).unwrap();
-        let file = create_file_in(&owner, &journal, OsStr::new("op.json"), 0o640).unwrap();
+        let log = open_dir(&owner, &state.join(".nurt")).unwrap();
+        let file = create_file_in(&owner, &log, OsStr::new("op.json"), 0o640).unwrap();
         drop(file);
         let dir_meta = std::fs::metadata(state.join(".nurt")).unwrap();
         let file_meta = std::fs::metadata(state.join(".nurt/op.json")).unwrap();
@@ -839,6 +854,7 @@ mod tests {
         assert_eq!(dir_meta.uid(), owner.uid);
     }
 
+    /// Covers the case: a directory is ensured once and a link in its place is refused.
     #[test]
     fn a_directory_is_ensured_once_and_a_link_in_its_place_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -857,6 +873,7 @@ mod tests {
         assert!(ensure_dir_in(&owner, &dir, OsStr::new("linked"), 0o700).is_err());
     }
 
+    /// Covers the case: handing over a tree of the account changes nothing and follows no link.
     #[test]
     fn handing_over_a_tree_of_the_account_changes_nothing_and_follows_no_link() {
         let root = tempfile::tempdir().unwrap();
@@ -873,6 +890,7 @@ mod tests {
         assert_eq!(std::fs::read(outside.join("kept")).unwrap(), b"kept");
     }
 
+    /// Covers the case: an existing name or a link in its place is not used.
     #[test]
     fn an_existing_name_or_a_link_in_its_place_is_not_used() {
         let root = tempfile::tempdir().unwrap();
@@ -890,6 +908,7 @@ mod tests {
         assert!(create_file_in(&owner, &dir, OsStr::new("once"), 0o600).is_err());
     }
 
+    /// Covers the case: a link in the chain below the state directory is refused.
     #[test]
     fn a_link_in_the_chain_below_the_state_directory_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -912,6 +931,7 @@ mod tests {
         assert!(open_dir(&other, &alias).is_ok());
     }
 
+    /// Covers the case: a directory of another owner below the state directory is refused.
     #[test]
     fn a_directory_of_another_owner_below_the_state_directory_is_refused() {
         let root = tempfile::tempdir().unwrap();
@@ -922,6 +942,7 @@ mod tests {
         assert!(open_dir(&owner, &state).is_err());
     }
 
+    /// Covers the case: a link is created owned by the account and not over a name.
     #[test]
     fn a_link_is_created_owned_by_the_account_and_not_over_a_name() {
         let root = tempfile::tempdir().unwrap();
@@ -936,13 +957,13 @@ mod tests {
         assert!(symlink_in(&owner, &dir, OsStr::new("link"), Path::new("/else")).is_err());
     }
 
-    /// Journal directory `ops` that the account swaps for a link to `outside`
+    /// Log directory `ops` that the account swaps for a link to `outside`
     /// after its descriptor was opened: the descriptor, the directory that
     /// moved away and the directory that the link points to.
     fn swapped_directory(root: &Path, owner: &Owner<'_>) -> (OwnedFd, PathBuf, PathBuf) {
         let state = root.join("state");
-        let journal = state.join(".nurt");
-        let ops = journal.join("ops");
+        let log = state.join(".nurt");
+        let ops = log.join("ops");
         let outside = root.join("outside");
         std::fs::create_dir_all(&ops).unwrap();
         std::fs::create_dir(&outside).unwrap();
@@ -951,12 +972,13 @@ mod tests {
             std::fs::write(outside.join(name), b"outside").unwrap();
         }
         let checked = open_dir(owner, &ops).unwrap();
-        let moved = journal.join("ops-moved");
+        let moved = log.join("ops-moved");
         std::fs::rename(&ops, &moved).unwrap();
         std::os::unix::fs::symlink(&outside, &ops).unwrap();
         (checked, moved, outside)
     }
 
+    /// Covers the case: a read after the swap of the directory for a link stays in the checked directory.
     #[test]
     fn a_read_after_the_swap_of_the_directory_for_a_link_stays_in_the_checked_directory() {
         let root = tempfile::tempdir().unwrap();
@@ -982,6 +1004,7 @@ mod tests {
         assert!(open_dir(&owner, &state.join(".nurt/ops")).is_err());
     }
 
+    /// Covers the case: a move after the swap of the directory for a link leaves the outside alone.
     #[test]
     fn a_move_after_the_swap_of_the_directory_for_a_link_leaves_the_outside_alone() {
         let root = tempfile::tempdir().unwrap();
@@ -1022,6 +1045,7 @@ mod tests {
         assert!(!outside.join("linked").exists());
     }
 
+    /// Covers the case: a removal after the swap of the directory for a link leaves the outside alone.
     #[test]
     fn a_removal_after_the_swap_of_the_directory_for_a_link_leaves_the_outside_alone() {
         let root = tempfile::tempdir().unwrap();
@@ -1048,6 +1072,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a removal of a tree removes a link inside it and not what it points to.
     #[test]
     fn a_removal_of_a_tree_removes_a_link_inside_it_and_not_what_it_points_to() {
         let root = tempfile::tempdir().unwrap();
@@ -1068,6 +1093,7 @@ mod tests {
         assert_eq!(std::fs::read(outside.join("keep")).unwrap(), b"keep");
     }
 
+    /// Covers the case: a link in the place of the entry is not opened for reading or writing.
     #[test]
     fn a_link_in_the_place_of_the_entry_is_not_opened_for_reading_or_writing() {
         let root = tempfile::tempdir().unwrap();
@@ -1086,6 +1112,7 @@ mod tests {
         assert_eq!(std::fs::read(&outside).unwrap(), b"outside");
     }
 
+    /// Covers the case: a move without replacing keeps an existing destination.
     #[test]
     fn a_move_without_replacing_keeps_an_existing_destination() {
         let root = tempfile::tempdir().unwrap();
@@ -1117,6 +1144,7 @@ mod tests {
         assert_eq!(std::fs::read(state.join("fresh")).unwrap(), b"from");
     }
 
+    /// Covers the case: the lock is taken once and the attributes of a file are read.
     #[test]
     fn the_lock_is_taken_once_and_the_attributes_of_a_file_are_read() {
         let root = tempfile::tempdir().unwrap();

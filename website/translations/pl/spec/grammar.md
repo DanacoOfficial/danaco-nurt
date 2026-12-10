@@ -6,7 +6,7 @@
 <!-- Responsibility:   Grammar of program text in EBNF; the parser of the crate `nurt-syntax` is the reference. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Gramatyka {#grammar}
@@ -169,6 +169,29 @@ params      = "params" , "{" , { NL } , param , { NL , { NL } , param } , { NL }
 
 `params` jest pierwszą instrukcją pliku.
 
+## 6a. Fakty sesji {#6a-facts-of-the-session}
+
+```ebnf
+session_ref = "@" , ( "last" | "changed" | "failed" ) , { "." , IDENT } ;   (* a `ref` *)
+```
+
+Trzy nazwy są znane każdemu programowi bez `let`; są to fakty sesji wywołania,
+podane jako listy rekordów:
+
+| Nazwa | Rekordy |
+|---|---|
+| `@last` | rekordy ostatniego wywołania sesji, które zwróciło rekordy, najwyżej 200 |
+| `@changed` | pliki zmienione w sesji, po jednym rekordzie `path`, `action`, `call` na plik, plik zmieniony najpóźniej na końcu, najwyżej 500 |
+| `@failed` | wywołania zakończone błędem, po jednym rekordzie `call`, `program`, `code`, `message`, najpóźniejsze pierwsze, najwyżej 20 |
+
+Wywołanie bez sesji albo silnik bez katalogu stanu ma listy puste. `let` albo
+parametr skryptu o tej samej nazwie ma pierwszeństwo, a ciało funkcji nie widzi
+tych nazw (tak jak żadnej nazwy wywołującego). Fakty leżą w katalogu stanu, po
+jednym pliku na sesję (`<stan>/context/<skrót>.json`, skrót to SHA-256
+identyfikatora sesji), więc przetrwają między wywołaniami i między procesami;
+utracony albo uszkodzony plik daje puste fakty i nigdy nie jest błędem
+wywołania.
+
 ## 7. Etapy i wyrażenia {#7-stages-and-expressions}
 
 ```ebnf
@@ -247,6 +270,26 @@ znaki `{@`. `{@`, po którym nie następuje nazwa, opcjonalne pola i `}`, jest
 błędem `E_SYNTAX`. Tekst surowy nie zawiera miejsc. Drukarka zapisuje wywołanie
 `format` i zapisuje `{@` w tekście jako `{{@`.
 
+### 9a. Literał bajtów {#9a-bytes-literal}
+
+```ebnf
+bytes       = "b" , '"' , { ascii-character | byte-escape } , '"' ;
+byte-escape = "\\" , ( "\\" | '"' | "n" | "r" | "t" | "0" | "x" , HEX , HEX ) ;
+```
+
+Literał bajtów jest wartością typu `bytes`: `b"MZ\x90\x00"` to cztery bajty
+`4D 5A 90 00`. Litera `b` otwiera literał tylko wtedy, gdy cudzysłów następuje
+tuż po niej, a żadne słowo nie poprzedza jej bez odstępu (`ab"x"` nie jest
+literałem). Znaki między cudzysłowami to drukowalne znaki ASCII albo jedna z
+powyższych sekwencji; każda sekwencja to jeden bajt, a `\xNN` przyjmuje dwie cyfry
+szesnastkowe. Znak spoza ASCII jest błędem `E_SYNTAX` z problemem
+`non_ascii_in_bytes` i `fix`, który zapisuje jego bajty UTF-8 jako `\xNN`;
+nieznana sekwencja jest błędem `E_SYNTAX` z problemem `unknown_escape`. Literał
+bajtów nie zawiera miejsc. Parametr `data` polecenia `write` przyjmuje literał
+bajtów; tekst podany w jego miejscu to `E_TYPE`, a jego `fix` to ten sam tekst
+zapisany jako `b"…"`. Drukarka zapisuje jako sekwencję każdy bajt spoza
+drukowalnego ASCII, cudzysłów i ukośnik odwrotny.
+
 ## 10. Wiersze programów {#10-program-lines}
 
 ```ebnf
@@ -300,6 +343,41 @@ char        = any - ws - "|" - ">" - "<" - "$" - "`" - ";" - "&" - "(" - ")"
 ```
 
 `#` na początku słowa również nie jest `char`. Przekierowania opisują cały potok: `>`, `>>` i `2>` to `stdout`, `stderr` i `mode`, `2>&1` to `merge_stderr`, a `<` to `stdin_file` pierwszego programu; przekierowanie wejścia po `|` jest błędem. Wiersz jest tekstem parametru, a nie składnią języka: drzewo powierzchniowe zawiera `run` z argumentem `line: "…"`, a wykonawca zamienia go na `command` i przekierowania przed zaplanowaniem programu. Wiersz jest najkrótszą formą potoku programów; zmierzone rozmiary są w `docs/commands/run.md`.
+
+## 11. Zdania w języku naturalnym {#11-sentences-in-natural-language}
+
+Tekst, który się nie kompiluje i ma postać zdania po polsku lub po angielsku,
+czytają reguły intencji silnika. Żaden model języka w tym nie uczestniczy:
+reguły i słownik intencji (rdzenie słów obu języków, sprowadzone do małych liter
+bez polskich znaków diakrytycznych) dają ten sam program dla tego samego zdania
+w każdym systemie.
+
+Tekst jest zdaniem, gdy ma co najmniej dwa słowa, żadnego ze znaków programu
+(`|>`, `{`, `}`, `=`, `[`, `]`, `(`, `)`, `@`, `$`, słowa zakończonego `:`,
+`#` ani cudzysłowu na początku), a jego kompilacja kończy się błędem składni,
+leksykalnym, nazwy albo formy. Reguły czytają, co zdanie mówi, a nie kolejność
+jego słów:
+
+| Zdanie nazywa | Program |
+|---|---|
+| największe, najmniejsze, najnowsze lub najstarsze pliki, z liczbą | `find "P" type: file \|> sort size order: desc \|> first N` (`sort modified` dla najnowszych i najstarszych; `N` to 10 bez liczby) |
+| ile plików lub katalogów | `find "P" type: file \|> count` |
+| pliki większe niż rozmiar, pliki zmienione w ciągu liczby dni lub godzin | `filter size > 1mb`, `filter modified > ago(7d)` po `find` |
+| wiersze kodu, w każdym katalogu lub w sumie, danego języka | `search /^/ "P" glob: "**/*.rs" \|> summarize by: directory`, `… \|> count` |
+| zbuduj, lint, przetestuj lub sprawdź, w zdaniu | `project.check steps: [build, test]` (`project.check` bez `steps` dla sprawdzenia; ścieżka po słowie miejsca to projekt) |
+| ile plików zmieniono, ile wywołań się nie udało | `@changed \|> count`, `@failed \|> count` |
+| co się zmieniło, co się nie udało, podsumowanie sesji | `@changed \|> sort path`, `@failed \|> first 20`, `context` |
+
+`P` to tekst po słowie miejsca (`w`, `in`) albo pierwsza ścieżka zdania, a bez
+nich `.`. Nazwa języka (`rust`, `python`, `typescript`, `javascript`, `go`,
+`java`) lub pliku (`main.rs`) jest wzorcem glob plików.
+
+Zdanie z jednym programem, który się kompiluje, wykonuje się jako ten program,
+a `ran` raportu jest tym programem. Zdanie z kilkoma programami, które się
+kompilują (wiersze kodu bez języka mają po jednym dla `rs`, `py`, `ts` i `go`),
+jest błędem, którego `candidates` to te programy, każdy ze zdaniem mówiącym, co
+robi; `accept` wykonuje wybrany. Zdanie, którego żadna reguła nie rozumie,
+zachowuje błąd swojej analizy.
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
 <!-- Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl -->

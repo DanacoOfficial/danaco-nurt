@@ -6,21 +6,21 @@
 // Responsibility:   `notebook.export`: a notebook written to a new script, Markdown or text file.
 // Dependencies:     nurt_contracts, nurt_notebook, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `notebook.export`: a notebook written to a new script, Markdown or text
 //! file.
 //!
 //! The notebook itself is read and not changed. The exported file must not
-//! exist; it is created through the journal, so undoing the operation
+//! exist; it is created through the log, so undoing the operation
 //! removes it.
 
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{FileOp, MutationTx};
+use nurt_contracts::log::{FileOp, MutationTx};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds,
     StageDescriptor, StageImpl, StageInput, StaticInfo,
@@ -54,6 +54,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
 }
 
 impl StageImpl for NotebookExport {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: COMMAND.to_owned(),
@@ -62,11 +63,13 @@ impl StageImpl for NotebookExport {
         }
     }
 
+    /// Checks the arguments of the stage and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         format_param(args)?;
         Ok(static_info(args, &[PATH, TO]))
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
@@ -80,6 +83,7 @@ struct PlannedExport {
 }
 
 impl EffectStage for NotebookExport {
+    /// Plans the effect of the stage.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -107,6 +111,7 @@ impl EffectStage for NotebookExport {
         Ok(plan.with_state(planned))
     }
 
+    /// Applies the planned effect of the stage.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -131,6 +136,7 @@ impl EffectStage for NotebookExport {
     }
 }
 
+/// Returns the export format given in the arguments.
 fn format_param(args: &BoundArgs) -> Result<ExportFormat> {
     match choice(args, FORMAT, &FORMAT_VALUES)? {
         Some("script") => Ok(ExportFormat::Script),
@@ -140,6 +146,7 @@ fn format_param(args: &BoundArgs) -> Result<ExportFormat> {
     }
 }
 
+/// Builds the error of a target that already exists.
 fn exists_error(to: &AbsPath) -> Error {
     Error::new(
         ErrorCode::Exists,
@@ -158,6 +165,7 @@ mod tests {
 
     const NOTEBOOK: &str = r#"{"cells": [{"cell_type": "code", "execution_count": null, "metadata": {}, "outputs": [], "source": "x = 1"}], "metadata": {}, "nbformat": 4, "nbformat_minor": 4}"#;
 
+    /// Builds the arguments of the export command for the tests.
     fn args(path: &AbsPath, to: &str, format: Option<&str>) -> BoundArgs {
         let mut args = BoundArgs::new(COMMAND)
             .with(
@@ -176,6 +184,7 @@ mod tests {
         args
     }
 
+    /// Covers the case: an existing target is not overwritten.
     #[test]
     fn an_existing_target_is_not_overwritten() {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
@@ -190,6 +199,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Exists);
     }
 
+    /// Covers the case: the format is required.
     #[test]
     fn the_format_is_required() {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());
@@ -204,6 +214,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::MissingParam);
     }
 
+    /// Covers the case: the plan creates one file.
     #[test]
     fn the_plan_creates_one_file() {
         let (test, path) = with_file("/data/a.ipynb", NOTEBOOK.as_bytes());

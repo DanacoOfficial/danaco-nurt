@@ -6,7 +6,7 @@
 // Responsibility:   Classification of the tokens of a document for highlighting.
 // Dependencies:     lsp_types, nurt_syntax
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classification of the tokens of a document for highlighting.
@@ -69,6 +69,7 @@ struct Piece {
 }
 
 impl Piece {
+    /// Creates the token with the range and the kind.
     fn new(range: Range<usize>, kind: u32) -> Self {
         Self {
             range,
@@ -226,7 +227,7 @@ fn class_of(kind: &TokenKind) -> Option<u32> {
         | TokenKind::Or
         | TokenKind::Not
         | TokenKind::In => Some(KEYWORD),
-        TokenKind::Text | TokenKind::RawText => Some(STRING),
+        TokenKind::Text | TokenKind::RawText | TokenKind::BytesText => Some(STRING),
         TokenKind::Regex => Some(REGEXP),
         TokenKind::Int | TokenKind::Number | TokenKind::Size | TokenKind::Duration => Some(NUMBER),
         TokenKind::PipeGt

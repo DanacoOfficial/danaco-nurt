@@ -12,7 +12,7 @@ since: 0.1.1
 <!-- Responsibility:   Reference of the `next` command: read the next part of a shortened result. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # next

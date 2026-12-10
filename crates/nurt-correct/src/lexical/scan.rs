@@ -6,7 +6,7 @@
 // Responsibility:   Lossless scanner of program text for correction.
 // Dependencies:     unicode_normalization
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Lossless scanner of program text for correction.
@@ -167,6 +167,7 @@ pub(crate) struct Piece {
 }
 
 impl Piece {
+    /// Returns the text of the piece in the source.
     pub(crate) fn text<'a>(&self, source: &'a str) -> &'a str {
         source.get(self.range.clone()).unwrap_or_default()
     }
@@ -195,14 +196,17 @@ struct Scanner<'a> {
 }
 
 impl Scanner<'_> {
+    /// Returns the unscanned rest of the text.
     fn rest(&self) -> &str {
         self.text.get(self.offset..).unwrap_or_default()
     }
 
+    /// Returns the next character without consuming it.
     fn peek(&self) -> Option<char> {
         self.rest().chars().next()
     }
 
+    /// Pushes a piece of the kind with the length.
     fn push(&mut self, kind: PieceKind, len: usize) {
         let end = (self.offset + len.max(1)).min(self.text.len());
         let end = ceil_char_boundary(self.text, end);
@@ -213,12 +217,14 @@ impl Scanner<'_> {
         self.offset = end;
     }
 
+    /// Returns the character before the offset.
     fn previous_char(&self) -> Option<char> {
         self.text
             .get(..self.offset)
             .and_then(|before| before.chars().next_back())
     }
 
+    /// Scans the character and the pieces that it starts.
     fn step(&mut self, c: char) {
         let rest = self.rest();
         match c {
@@ -268,6 +274,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Scans a quoted piece, or another piece when it is not closed.
     fn quoted_or_other(&mut self, len: Option<usize>, kind: PieceKind, c: char) {
         let at_word_boundary = self
             .previous_char()
@@ -278,6 +285,7 @@ impl Scanner<'_> {
         }
     }
 
+    /// Returns the length of a typographic quote that starts with the opening.
     fn typographic_len(&self, opening: char) -> Option<usize> {
         let closers = typographic_closers(opening)?;
         let rest = self.rest();
@@ -290,6 +298,7 @@ impl Scanner<'_> {
         after.is_none_or(|next| !is_word_char(next)).then_some(len)
     }
 
+    /// Scans a word.
     fn word(&mut self) {
         let rest = self.rest();
         let len = rest
@@ -365,16 +374,19 @@ impl Scanner<'_> {
             })
     }
 
+    /// Reports whether the offset is at the start of a value.
     fn at_value_start(&self) -> bool {
         self.previous_char()
             .is_none_or(|before| before.is_whitespace() || "([{,:=".contains(before))
     }
 }
 
+/// Reports whether the character belongs to a word.
 fn is_word_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_'
 }
 
+/// Rounds the offset up to a character boundary.
 fn ceil_char_boundary(text: &str, mut offset: usize) -> usize {
     while offset < text.len() && !text.is_char_boundary(offset) {
         offset += 1;
@@ -382,6 +394,7 @@ fn ceil_char_boundary(text: &str, mut offset: usize) -> usize {
     offset
 }
 
+/// Returns the closing characters of a typographic opening.
 fn typographic_closers(opening: char) -> Option<&'static str> {
     TYPOGRAPHIC_QUOTES
         .iter()
@@ -517,6 +530,7 @@ fn number_len(rest: &str) -> usize {
 mod tests {
     use super::*;
 
+    /// Returns the kinds and the texts of the pieces for the tests.
     fn kinds(text: &str) -> Vec<(PieceKind, &str)> {
         scan(text)
             .into_iter()
@@ -527,6 +541,7 @@ mod tests {
             .collect()
     }
 
+    /// Returns the significant pieces for the tests.
     fn significant(text: &str) -> Vec<(PieceKind, &str)> {
         kinds(text)
             .into_iter()
@@ -534,6 +549,7 @@ mod tests {
             .collect()
     }
 
+    /// Covers the case: pieces cover the text without gaps.
     #[test]
     fn pieces_cover_the_text_without_gaps() {
         let text = "find /srv/app glob: '*.go' | filter size > 10 MB # x\n„a” \u{a0}é";
@@ -546,6 +562,7 @@ mod tests {
         assert_eq!(offset, text.len());
     }
 
+    /// Covers the case: literals hide operators inside.
     #[test]
     fn literals_hide_operators_inside() {
         assert_eq!(
@@ -559,6 +576,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: slash after operand without space is division.
     #[test]
     fn slash_after_operand_without_space_is_division() {
         assert_eq!(
@@ -577,6 +595,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: slash between spaced operands is division.
     #[test]
     fn slash_between_spaced_operands_is_division() {
         assert_eq!(
@@ -591,6 +610,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: slash after command name starts a regex.
     #[test]
     fn slash_after_command_name_starts_a_regex() {
         for (text, regex) in [
@@ -607,6 +627,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unicode space after slash keeps the regex whole.
     #[test]
     fn unicode_space_after_slash_keeps_the_regex_whole() {
         assert!(
@@ -614,6 +635,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: spaced slash without closing is punctuation.
     #[test]
     fn spaced_slash_without_closing_is_punctuation() {
         assert_eq!(
@@ -626,6 +648,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: regex with invalid flags is a bare path.
     #[test]
     fn regex_with_invalid_flags_is_a_bare_path() {
         assert_eq!(
@@ -639,6 +662,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: drive and relative paths are bare paths.
     #[test]
     fn drive_and_relative_paths_are_bare_paths() {
         assert_eq!(
@@ -653,6 +677,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: foreign quotes and operators are recognized.
     #[test]
     fn foreign_quotes_and_operators_are_recognized() {
         assert_eq!(
@@ -669,6 +694,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: apostrophe inside a word is not a quote.
     #[test]
     fn apostrophe_inside_a_word_is_not_a_quote() {
         assert_eq!(
@@ -681,6 +707,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unicode spaces are classified.
     #[test]
     fn unicode_spaces_are_classified() {
         assert_eq!(
@@ -696,6 +723,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: unterminated text runs to the end.
     #[test]
     fn unterminated_text_runs_to_the_end() {
         assert_eq!(
@@ -708,6 +736,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: numbers keep attached units and stop at ranges.
     #[test]
     fn numbers_keep_attached_units_and_stop_at_ranges() {
         assert_eq!(
@@ -723,6 +752,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: a lone carriage return is a line separator and a line end pair is a newline.
     #[test]
     fn a_lone_carriage_return_is_a_line_separator_and_a_line_end_pair_is_a_newline() {
         assert_eq!(
@@ -743,6 +773,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: quotes without a closing quote are other characters.
     #[test]
     fn quotes_without_a_closing_quote_are_other_characters() {
         assert_eq!(
@@ -755,6 +786,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: numbers stop before multibyte characters and words keep combining marks.
     #[test]
     fn numbers_stop_before_multibyte_characters_and_words_keep_combining_marks() {
         assert_eq!(
@@ -767,6 +799,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: byte order mark and comments are trivia.
     #[test]
     fn byte_order_mark_and_comments_are_trivia() {
         assert_eq!(

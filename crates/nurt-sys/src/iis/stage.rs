@@ -6,7 +6,7 @@
 // Responsibility:   The stages of the IIS commands: the static check, the preview and the execution.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The stages of the IIS commands: the static check, the preview and the
@@ -14,12 +14,12 @@
 //!
 //! `iis.list` is a read stage. The changing commands plan on [`Sys`] and hand
 //! the plan to the machinery of the administration commands, which preserves
-//! the file in the journal, runs `appcmd.exe` and reports the states.
+//! the file in the log, runs `appcmd.exe` and reports the states.
 
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result};
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::kinds::Implementation;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, ExternalProgram,
@@ -42,6 +42,7 @@ pub(crate) fn stages() -> Vec<Arc<dyn StageImpl>> {
     all
 }
 
+/// Returns the static information of the command line tool.
 fn appcmd_info() -> StaticInfo {
     let mut info = StaticInfo::default();
     info.programs.push(ExternalProgram {
@@ -56,6 +57,7 @@ fn appcmd_info() -> StaticInfo {
 pub(crate) struct IisList;
 
 impl StageImpl for IisList {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: LIST.to_owned(),
@@ -64,6 +66,7 @@ impl StageImpl for IisList {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         match request::request(args)? {
             Request::List { state: true, .. } => Ok(appcmd_info()),
@@ -71,12 +74,14 @@ impl StageImpl for IisList {
         }
     }
 
+    /// Returns the stage as a read stage.
     fn as_read(&self) -> Option<&dyn ReadStage> {
         Some(self)
     }
 }
 
 impl ReadStage for IisList {
+    /// Runs the command and returns the records.
     fn execute<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -124,6 +129,7 @@ pub(crate) struct IisChange {
 }
 
 impl StageImpl for IisChange {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: self.command.to_owned(),
@@ -132,6 +138,7 @@ impl StageImpl for IisChange {
         }
     }
 
+    /// Checks the arguments of the command and returns its static information.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         match request::request(args)? {
             Request::State { .. } => Ok(appcmd_info()),
@@ -139,12 +146,14 @@ impl StageImpl for IisChange {
         }
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for IisChange {
+    /// Plans the effect of the command.
     fn plan<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -156,6 +165,7 @@ impl EffectStage for IisChange {
         Ok(effect_plan(self.command, &planned))
     }
 
+    /// Applies the planned effect of the command.
     fn apply<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -175,6 +185,7 @@ impl EffectStage for IisChange {
 mod tests {
     use super::*;
 
+    /// Covers the case: lists the six commands in catalog order.
     #[test]
     fn lists_the_six_commands_in_catalog_order() {
         let names: Vec<String> = stages()
@@ -194,6 +205,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: only the list reads and the others change.
     #[test]
     fn only_the_list_reads_and_the_others_change() {
         for stage in stages() {

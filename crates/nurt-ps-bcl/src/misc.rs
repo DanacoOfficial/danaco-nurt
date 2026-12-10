@@ -6,7 +6,7 @@
 // Responsibility:   System.Object, interfaces and types without members of their own.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Object` and the types that exist only so that scripts can name
@@ -27,6 +27,7 @@ impl Module for DefaultModule {}
 pub(crate) struct ObjectModule;
 
 impl Module for ObjectModule {
+    /// Constructs the object from the arguments.
     fn construct(&self, _ty: &BclType, args: &[Value], _cx: &mut dyn CallContext) -> ValueResult {
         if args.is_empty() {
             make("System.Object", ())
@@ -35,10 +36,12 @@ impl Module for ObjectModule {
         }
     }
 
+    /// Returns whether the value is an instance, which holds for every value that is not null.
     fn is_instance(&self, _ty: &BclType, value: &Value) -> Option<bool> {
         Some(!value.is_null())
     }
 
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -53,6 +56,7 @@ impl Module for ObjectModule {
         }
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -69,6 +73,7 @@ impl Module for ObjectModule {
         )
     }
 
+    /// Returns the descriptions of the instance members.
     fn instance_members(&self) -> Vec<MemberInfo> {
         defs(
             &[
@@ -89,6 +94,7 @@ pub(crate) struct EnumerableInterface {
 }
 
 impl Module for EnumerableInterface {
+    /// Returns whether the value is an instance of the type.
     fn is_instance(&self, _ty: &BclType, value: &Value) -> Option<bool> {
         match value {
             Value::Hashtable(_) => Some(true),

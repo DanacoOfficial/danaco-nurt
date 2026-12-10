@@ -6,7 +6,7 @@
 // Responsibility:   The subcommand `setup`, which prepares the system directories of the command log and of the trash.
 // Dependencies:     rustix
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The subcommand `setup`, which prepares the system directories of the
@@ -25,7 +25,7 @@
 //! | `<mount>/.nurt.trash` | the trash of another local volume |
 //!
 //! The volumes are the mount points given as arguments, or every local
-//! volume of `/proc/self/mounts` without them. The journal of an account uses
+//! volume of `/proc/self/mounts` without them. The log of an account uses
 //! the directories at its next operation and moves its earlier entries there.
 //! A second run changes nothing that is already right.
 
@@ -79,6 +79,7 @@ mod platform {
     /// Mode of the directory of an account.
     const ACCOUNT_MODE: u32 = 0o700;
 
+    /// Runs the setup command.
     pub(super) fn run(args: &[String], io: &mut Io<'_>) -> Result<u8, CliError> {
         if let Some(flag) = args.iter().find(|arg| arg.starts_with('-')) {
             return Err(CliError::Usage(format!("`setup` has no option `{flag}`")));
@@ -198,6 +199,7 @@ mod platform {
         Ok("created")
     }
 
+    /// Builds the error for the failed access to the directory.
     fn failure(dir: &Path, error: &io::Error) -> CliError {
         CliError::Usage(format!("{}: {error}", dir.display()))
     }
@@ -207,6 +209,7 @@ mod platform {
 mod platform {
     use super::{CliError, Io};
 
+    /// Reports that the setup is not available on this platform.
     pub(super) fn run(_args: &[String], _io: &mut Io<'_>) -> Result<u8, CliError> {
         Err(CliError::Usage(
             "`setup` prepares the system directories on Linux; on this system Nurt \

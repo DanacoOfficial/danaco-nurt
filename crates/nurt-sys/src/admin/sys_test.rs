@@ -6,7 +6,7 @@
 // Responsibility:   An in-memory Linux for the tests of the administration commands.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! An in-memory Linux for the tests of the administration commands: it
@@ -60,6 +60,7 @@ pub(crate) struct FakeSys {
     now: i128,
 }
 
+/// Builds the output of a finished call for the tests.
 fn done(code: i32, stdout: &str, stderr: &str) -> Result<Output> {
     Ok(Output {
         code: Some(code),
@@ -69,6 +70,7 @@ fn done(code: i32, stdout: &str, stderr: &str) -> Result<Output> {
 }
 
 impl FakeSys {
+    /// Builds the fake Linux system for the tests.
     pub(crate) fn linux() -> Self {
         let mut state = State::default();
         state.users.insert(
@@ -112,23 +114,28 @@ impl FakeSys {
         }
     }
 
+    /// Returns the fake system with the operating system replaced.
     pub(crate) fn with_os(mut self, os: Os) -> Self {
         self.os = os;
         self
     }
 
+    /// Returns a copy of the state of the fake system.
     pub(crate) fn snapshot(&self) -> State {
         self.state.lock().unwrap().clone()
     }
 
+    /// Restores the state of the fake system.
     pub(crate) fn restore(&self, state: State) {
         *self.state.lock().unwrap() = state;
     }
 
+    /// Returns the calls that the fake system recorded.
     pub(crate) fn calls(&self) -> Vec<String> {
         self.log.lock().unwrap().iter().map(Call::line).collect()
     }
 
+    /// Sets the content of a file of the fake system.
     pub(crate) fn set_file(&self, path: &str, text: &str) {
         self.state
             .lock()
@@ -137,11 +144,13 @@ impl FakeSys {
             .insert(path.to_owned(), text.to_owned());
     }
 
+    /// Returns the content of a file of the fake system.
     pub(crate) fn file(&self, path: &str) -> Option<String> {
         self.state.lock().unwrap().files.get(path).cloned()
     }
 }
 
+/// Returns the value that follows the flag.
 fn flag_value(args: &[String], flag: &str) -> Option<String> {
     args.iter()
         .position(|arg| arg == flag)
@@ -149,14 +158,17 @@ fn flag_value(args: &[String], flag: &str) -> Option<String> {
 }
 
 impl Sys for FakeSys {
+    /// Returns the operating system of the fake system.
     fn os(&self) -> Os {
         self.os
     }
 
+    /// Reads the text of the file of the fake system.
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         Ok(self.state.lock().unwrap().files.get(path).cloned())
     }
 
+    /// Returns the fixed time in nanoseconds.
     fn now_nanos(&self) -> i128 {
         self.now
     }
@@ -166,6 +178,7 @@ impl Sys for FakeSys {
         clippy::cognitive_complexity,
         reason = "one arm per program of the fake system"
     )]
+    /// Records the call and returns the output that the fake system computes.
     fn run(&self, call: &Call) -> Result<Output> {
         self.log.lock().unwrap().push(call.clone());
         let mut state = self.state.lock().unwrap();
@@ -483,26 +496,32 @@ impl<'a> WithNative<'a> {
 }
 
 impl Sys for WithNative<'_> {
+    /// Returns the operating system of the wrapped system.
     fn os(&self) -> Os {
         self.system.os()
     }
 
+    /// Runs the call on the wrapped system.
     fn run(&self, call: &Call) -> Result<Output> {
         self.system.run(call)
     }
 
+    /// Reads the text of the file of the wrapped system.
     fn read_file(&self, path: &str) -> Result<Option<String>> {
         self.system.read_file(path)
     }
 
+    /// Returns the time of the wrapped system in nanoseconds.
     fn now_nanos(&self) -> i128 {
         self.system.now_nanos()
     }
 
+    /// Returns the native interface of the fake.
     fn native(&self) -> &dyn NativeAdmin {
         self.native
     }
 
+    /// Records the notable entry.
     fn note(&self, entry: NotableEntry) {
         self.notes.lock().unwrap().push(entry);
     }

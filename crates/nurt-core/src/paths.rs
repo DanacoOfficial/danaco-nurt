@@ -6,7 +6,7 @@
 // Responsibility:   Locations of the configuration files and of the state directory.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Locations of the configuration files and of the state directory.
@@ -83,6 +83,7 @@ impl PlatformPaths {
     }
 }
 
+/// Returns the paths of a Unix system.
 fn unix(home: Option<&str>, var: &dyn Fn(&str) -> Option<String>) -> PlatformPaths {
     let xdg = |name: &str, fallback: &str| {
         var(name)
@@ -98,6 +99,7 @@ fn unix(home: Option<&str>, var: &dyn Fn(&str) -> Option<String>) -> PlatformPat
     }
 }
 
+/// Returns the paths of macOS.
 fn macos(home: Option<&str>) -> PlatformPaths {
     let support = home.map(|home| join(home, &[MACOS_SUPPORT_DIR, PRODUCT_DIR], '/'));
     PlatformPaths {
@@ -109,6 +111,7 @@ fn macos(home: Option<&str>) -> PlatformPaths {
     }
 }
 
+/// Returns the paths of Windows.
 fn windows(home: Option<&str>, var: &dyn Fn(&str) -> Option<String>) -> PlatformPaths {
     let known = |name: &str, fallback: &str| {
         var(name).or_else(|| home.map(|home| join(home, &[fallback], '\\')))
@@ -140,11 +143,13 @@ mod tests {
 
     use super::*;
 
+    /// Converts the path to text.
     fn text(path: Option<PathBuf>) -> String {
         path.map(|path| path.to_string_lossy().into_owned())
             .unwrap_or_default()
     }
 
+    /// Covers the case: linux uses xdg defaults under home.
     #[test]
     fn linux_uses_xdg_defaults_under_home() {
         let paths = PlatformPaths::for_host(&TestHost::linux());
@@ -153,6 +158,7 @@ mod tests {
         assert_eq!(text(paths.state_dir), "/home/user/.local/state/nurt");
     }
 
+    /// Covers the case: linux honours absolute xdg variables.
     #[test]
     fn linux_honours_absolute_xdg_variables() {
         let host = TestHost::linux()
@@ -163,6 +169,7 @@ mod tests {
         assert_eq!(text(paths.state_dir), "/state/nurt");
     }
 
+    /// Covers the case: linux ignores relative xdg variables.
     #[test]
     fn linux_ignores_relative_xdg_variables() {
         let host = TestHost::linux().with_var("XDG_CONFIG_HOME", "relative/cfg");
@@ -170,6 +177,7 @@ mod tests {
         assert_eq!(text(paths.user_file), "/home/user/.config/nurt/nurt.toml");
     }
 
+    /// Covers the case: macos uses application support.
     #[test]
     fn macos_uses_application_support() {
         let paths = PlatformPaths::for_host(&TestHost::macos());
@@ -181,6 +189,7 @@ mod tests {
         assert!(text(paths.state_dir).ends_with("/Library/Application Support/Nurt"));
     }
 
+    /// Covers the case: windows uses known folder variables.
     #[test]
     fn windows_uses_known_folder_variables() {
         let host = TestHost::windows()
@@ -199,6 +208,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: windows falls back to profile folders.
     #[test]
     fn windows_falls_back_to_profile_folders() {
         let paths = PlatformPaths::for_host(&TestHost::windows());
@@ -207,6 +217,7 @@ mod tests {
         assert!(text(paths.state_dir).ends_with("AppData\\Local\\Nurt"));
     }
 
+    /// Covers the case: join drops trailing separators.
     #[test]
     fn join_drops_trailing_separators() {
         assert_eq!(join("/home/user/", &["a", "b"], '/'), "/home/user/a/b");

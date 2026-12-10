@@ -6,12 +6,11 @@
 // Responsibility:   Reading the outcome of a finished test run into records.
 // Dependencies:     nurt_contracts, nurt_proc
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Reading the outcome of a finished test run into records.
 
-use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -21,12 +20,15 @@ use nurt_contracts::record::{
     Coverage, Exec, KilledBy, TestResult, TestRun, TestRunStatus, TestStatus,
 };
 use nurt_contracts::stage::ExecCtx;
-use nurt_contracts::value::{Path as PathValue, Record, Value};
+use nurt_contracts::value::{Path as PathValue, Record};
 use nurt_proc::{JobFinisher, ToolProgress, ToolResult};
 
+use super::causes::causes;
+use super::details::{Comparison, add_details, compare, previous_runs};
 use super::launch::RunSpec;
+use super::repeat::Repeated;
 use crate::coverage;
-use crate::iface::{EntryKind, StoredEntry, VerifyStore, verify_store};
+use crate::iface::{EntryKind, StoredEntry, verify_store};
 use crate::progress::history;
 use crate::test::frameworks::parse;
 use crate::test::{Framework, ParseError, ParseInput};
@@ -38,9 +40,6 @@ const TAIL_LINES: usize = 12;
 /// Name and identifier of the result that stands for a run that produced
 /// no test results.
 pub(super) const RUN_MARKER: &str = "(run)";
-
-/// Runs of the same project that a run is compared with.
-const COMPARE_DEPTH: usize = 20;
 
 /// Lines of the output shown in an `E_OUTPUT_PARSE` error.
 const SAMPLE_LINES: usize = 5;
@@ -77,6 +76,9 @@ impl JobFinisher for TestFinisher {
                 format!("the test job data is not readable: {failure}"),
             )
         })?;
+        if spec.repetitions > 1 {
+            return Ok(super::repeat::finish_job(ctx, spec, result)?.header);
+        }
         Ok(finish(ctx, &spec, result)?.header)
     }
 }
@@ -89,8 +91,23 @@ impl JobFinisher for TestFinisher {
 /// Fails with `E_OUTPUT_PARSE` when the output cannot be read and the run
 /// did not end by a limit, and when the history cannot be written.
 pub(super) fn finish(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Result<Finished> {
-    let store = verify_store();
     let analysis = analyze(ctx, spec, result)?;
+    store_run(ctx, spec, result, analysis)
+}
+
+/// Compares an analysed run with the earlier runs, stores it in the history
+/// and returns the records to show.
+///
+/// # Errors
+///
+/// Fails when the history cannot be written.
+pub(super) fn store_run(
+    ctx: &ExecCtx,
+    spec: &RunSpec,
+    result: &ToolResult,
+    analysis: Analysis,
+) -> Result<Finished> {
+    let store = verify_store();
     let previous = previous_runs(ctx, store.as_ref(), &spec.dir);
     let comparison = compare(&previous, &analysis.results);
     let header = header_record(spec, result, &analysis, &comparison);
@@ -123,13 +140,22 @@ pub(super) fn finish(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Resu
     Ok(Finished { header, items })
 }
 
-struct Analysis {
-    results: Vec<TestResult>,
-    status: TestRunStatus,
-    coverage: Option<Coverage>,
+/// Tests, status and coverage read from the output of a run.
+pub(super) struct Analysis {
+    pub(super) results: Vec<TestResult>,
+    pub(super) status: TestRunStatus,
+    pub(super) coverage: Option<Coverage>,
+    /// Merge of the repetitions, for a run that was repeated.
+    pub(super) repeated: Option<Repeated>,
 }
 
-fn analyze(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Result<Analysis> {
+/// Reads the output of a finished run.
+///
+/// # Errors
+///
+/// Fails with `E_OUTPUT_PARSE` when the output cannot be read and the run
+/// did not end by a limit.
+pub(super) fn analyze(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Result<Analysis> {
     let exec = &result.exec;
     let (stdout, stderr) = outputs(result);
     let output = format!("{stdout}\n{stderr}");
@@ -173,6 +199,7 @@ fn analyze(ctx: &ExecCtx, spec: &RunSpec, result: &ToolResult) -> Result<Analysi
         results,
         status,
         coverage,
+        repeated: None,
     })
 }
 
@@ -267,81 +294,6 @@ fn read_coverage(ctx: &ExecCtx, spec: &RunSpec, dir: &Path) -> Option<Coverage> 
     }
 }
 
-/// Earlier runs of the same project, newest first.
-fn previous_runs(ctx: &ExecCtx, store: &dyn VerifyStore, dir: &str) -> Vec<StoredEntry> {
-    let Ok(ids) = store.ids(ctx, EntryKind::TestRun) else {
-        return Vec::new();
-    };
-    let mut runs = Vec::new();
-    for id in ids {
-        if runs.len() >= COMPARE_DEPTH {
-            break;
-        }
-        if let Ok(Some(entry)) = store.load(ctx, EntryKind::TestRun, &id)
-            && entry.header.get("cwd").and_then(Value::as_str) == Some(dir)
-        {
-            runs.push(entry);
-        }
-    }
-    runs
-}
-
-#[derive(Default)]
-struct Comparison {
-    baseline: Option<String>,
-    regressions: Vec<String>,
-    fixed: Vec<String>,
-}
-
-/// Compares each result with the latest earlier result of the same test.
-/// The baseline is the earlier run that shared the largest number of tests.
-fn compare(previous: &[StoredEntry], current: &[TestResult]) -> Comparison {
-    let mut comparison = Comparison::default();
-    let mut hits: HashMap<&str, usize> = HashMap::new();
-    let statuses: Vec<HashMap<&str, Option<&str>>> = previous
-        .iter()
-        .map(|entry| {
-            let mut known: HashMap<&str, Option<&str>> = HashMap::new();
-            for record in &entry.items {
-                if let Some(id) = record.get("id").and_then(Value::as_str) {
-                    known
-                        .entry(id)
-                        .or_insert_with(|| record.get("status").and_then(Value::as_str));
-                }
-            }
-            known
-        })
-        .collect();
-    for case in current {
-        for (entry, known) in previous.iter().zip(&statuses) {
-            let Some(&earlier) = known.get(case.id.as_str()) else {
-                continue;
-            };
-            *hits.entry(entry.id.as_str()).or_default() += 1;
-            let now_failed = matches!(case.status, TestStatus::Failed | TestStatus::Error);
-            if earlier == Some("passed") && now_failed {
-                comparison.regressions.push(case.id.clone());
-            }
-            if matches!(earlier, Some("failed" | "error")) && case.status == TestStatus::Passed {
-                comparison.fixed.push(case.id.clone());
-            }
-            break;
-        }
-    }
-    comparison.baseline = previous
-        .iter()
-        .map(|entry| {
-            (
-                entry.id.as_str(),
-                hits.get(entry.id.as_str()).copied().unwrap_or(0),
-            )
-        })
-        .filter(|(_, count)| *count > 0)
-        .max_by_key(|(_, count)| *count)
-        .map(|(id, _)| id.to_owned());
-    comparison
-}
-
 fn header_record(
     spec: &RunSpec,
     result: &ToolResult,
@@ -358,6 +310,7 @@ fn header_record(
     };
     let framework = Framework::from_name(&spec.framework).unwrap_or(Framework::Custom);
     let todo = count(TestStatus::Todo);
+    let causes = causes(&analysis.results, spec.shape.failures);
     let run = TestRun {
         id: spec.run_id.clone(),
         framework: framework.record(),
@@ -382,29 +335,17 @@ fn header_record(
         retry_of: spec.retry_of.clone(),
         op: result.op,
         coverage: analysis.coverage.clone(),
+        causes: (!causes.listed.is_empty()).then_some(causes.listed),
+        causes_more: (causes.more > 0).then_some(causes.more),
+        selection: spec.selection.as_ref().map(|chosen| chosen.record()),
         ..TestRun::default()
     };
     let mut record = Record::from(run);
-    if let Some(baseline) = &comparison.baseline {
-        record.set("baseline", Value::Text(baseline.clone()));
+    if let Some(repeated) = &analysis.repeated {
+        repeated.add_to(&mut record);
     }
-    if !comparison.regressions.is_empty() {
-        record.set("regressions", text_list(&comparison.regressions));
-    }
-    if !comparison.fixed.is_empty() {
-        record.set("fixed", text_list(&comparison.fixed));
-    }
-    if spec.shape.slowest > 0 {
-        let slowest = super::output::slowest(&analysis.results, spec.shape.slowest);
-        if !slowest.is_empty() {
-            record.set("slowest", text_list(&slowest));
-        }
-    }
+    add_details(&mut record, comparison, &analysis.results, spec.shape);
     record
-}
-
-fn text_list(items: &[String]) -> Value {
-    Value::List(items.iter().cloned().map(Value::Text).collect())
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

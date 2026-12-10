@@ -6,13 +6,13 @@
 // Responsibility:   The `retry` command: runs the command of a finished job again.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `retry` command: runs the command of a finished job again.
 
 use nurt_contracts::error::Result;
-use nurt_contracts::journal::MutationTx;
+use nurt_contracts::log::MutationTx;
 use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectOutcome, EffectPlan, EffectStage, ExecCtx, InputKinds, RecordStream,
@@ -35,12 +35,14 @@ pub(crate) struct Retry {
 }
 
 impl Retry {
+    /// Creates the retry stage.
     pub(crate) fn new(components: Components) -> Self {
         Self { components }
     }
 }
 
 impl StageImpl for Retry {
+    /// Returns the descriptor of the stage.
     fn descriptor(&self) -> StageDescriptor {
         StageDescriptor {
             command: "retry".to_owned(),
@@ -49,6 +51,7 @@ impl StageImpl for Retry {
         }
     }
 
+    /// Checks the arguments of the stage statically.
     fn check(&self, args: &BoundArgs, _ctx: &CheckCtx<'_>) -> Result<StaticInfo> {
         duration(args, "timeout")?;
         let waits = match wait(args)? {
@@ -62,12 +65,14 @@ impl StageImpl for Retry {
         })
     }
 
+    /// Returns the stage as an effect stage.
     fn as_effect(&self) -> Option<&dyn EffectStage> {
         Some(self)
     }
 }
 
 impl EffectStage for Retry {
+    /// Plans the retry of the job for the input.
     fn plan<'a>(
         &'a self,
         _args: &'a BoundArgs,
@@ -87,6 +92,7 @@ impl EffectStage for Retry {
         Ok(plan.with_state(ids))
     }
 
+    /// Applies the planned retry of the job.
     fn apply<'a>(
         &'a self,
         args: &'a BoundArgs,
@@ -165,6 +171,7 @@ impl EffectStage for Retry {
 mod tests {
     use super::*;
 
+    /// Covers the case: the descriptor accepts only job records and the stage changes state.
     #[test]
     fn the_descriptor_accepts_only_job_records_and_the_stage_changes_state() {
         let stage = Retry::new(crate::api::components());

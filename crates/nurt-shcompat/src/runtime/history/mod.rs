@@ -6,7 +6,7 @@
 // Responsibility:   The history list of the shell: entries, the history file and the rules that decide what is kept.
 // Dependencies:     expand
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The history list of the shell: the entries, the history file and the rules
@@ -45,6 +45,7 @@ pub(crate) struct History {
 }
 
 impl Default for History {
+    /// Returns the empty history.
     fn default() -> Self {
         Self {
             entries: Vec::new(),
@@ -459,6 +460,7 @@ pub(crate) fn join_lines(previous: &str, next: &str) -> String {
 mod tests {
     use super::{History, join_lines, parse_control, truncate_file};
 
+    /// Covers the case: keeps at most the limit.
     #[test]
     fn keeps_at_most_the_limit() {
         let mut history = History::default();
@@ -470,12 +472,14 @@ mod tests {
         assert_eq!(history.next_number(), 5);
     }
 
+    /// Covers the case: reads hist control items.
     #[test]
     fn reads_hist_control_items() {
         let control = parse_control("ignoreboth:erasedups");
         assert!(control.ignore_space && control.ignore_dups && control.erase_dups);
     }
 
+    /// Covers the case: joins multi line commands.
     #[test]
     fn joins_multi_line_commands() {
         assert_eq!(
@@ -486,6 +490,7 @@ mod tests {
         assert_eq!(join_lines("echo a \\", "b"), "echo a b");
     }
 
+    /// Covers the case: truncates a history file by entries.
     #[test]
     fn truncates_a_history_file_by_entries() {
         let dir = tempfile::tempdir().unwrap();

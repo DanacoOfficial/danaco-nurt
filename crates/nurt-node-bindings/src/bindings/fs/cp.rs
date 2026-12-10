@@ -6,7 +6,7 @@
 // Responsibility:   The native part of fs.cp and fs.cpSync: path checks and recursive copy.
 // Dependencies:     std, crate::bindings::fs::{plan, ops, errmap}
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The native part of `fs.cp` and `fs.cpSync`.
@@ -14,7 +14,7 @@
 //! `cpSyncCheckPaths` validates the pair of paths, `cpSyncOverrideFile`
 //! replaces one file, and `cpSyncCopyDir` and `CpDirJob` copy a tree. A tree
 //! copy is planned first as a list of [`Step`] values and run as one change,
-//! so the journal records one entry for the whole copy. The times of the
+//! so the log records one entry for the whole copy. The times of the
 //! copies are set after the change, because a file that does not exist yet
 //! cannot be a target of a change of attributes.
 
@@ -49,10 +49,12 @@ pub struct CopyOptions {
     pub copyfile_flags: i32,
 }
 
+/// Builds the failure of a copy with the code.
 fn cp_error(code: &str, message: String) -> FsFailure {
     FsFailure::coded(code, message)
 }
 
+/// Returns the metadata of the path, following links when requested.
 fn stat_of(path: &Path, follow: bool) -> std::io::Result<std::fs::Metadata> {
     if follow {
         std::fs::metadata(path)
@@ -61,6 +63,7 @@ fn stat_of(path: &Path, follow: bool) -> std::io::Result<std::fs::Metadata> {
     }
 }
 
+/// Reports whether the two paths are the same file.
 fn same_file(left: &Path, right: &Path) -> bool {
     #[cfg(unix)]
     {
@@ -167,6 +170,7 @@ pub fn check_paths(src: &Path, dest: &Path, dereference: bool, recursive: bool) 
     Ok(())
 }
 
+/// Returns the access and modification times of the path.
 fn source_times(path: &Path) -> Option<(f64, f64)> {
     let meta = std::fs::metadata(path).ok()?;
     let seconds = |time: std::io::Result<std::time::SystemTime>| -> f64 {
@@ -178,6 +182,7 @@ fn source_times(path: &Path) -> Option<(f64, f64)> {
     Some((seconds(meta.accessed()), seconds(meta.modified())))
 }
 
+/// Copies the times of the sources to the destinations.
 fn copy_times(pairs: &[(PathBuf, PathBuf)]) -> OpResult<()> {
     for (src, dest) in pairs {
         if let Some((atime, mtime)) = source_times(src) {
@@ -228,6 +233,7 @@ enum Issue {
     Special { kind: &'static str, path: PathBuf },
 }
 
+/// Plans the copy of an entry.
 fn plan_entry(
     src: &Path,
     dest: &Path,
@@ -278,6 +284,7 @@ fn plan_entry(
     Ok(())
 }
 
+/// Plans the copy of a file.
 fn plan_file(
     src: &Path,
     dest: &Path,
@@ -315,6 +322,7 @@ fn plan_file(
     Ok(())
 }
 
+/// Plans the copy of a link.
 fn plan_link(
     src: &Path,
     dest: &Path,
@@ -359,6 +367,7 @@ fn plan_link(
     Ok(())
 }
 
+/// Plans the copy of a directory.
 fn plan_directory(
     src: &Path,
     dest: &Path,
@@ -434,6 +443,7 @@ pub fn copy_tree(src: &Path, dest: &Path, options: &CopyOptions) -> OpResult<Rep
 mod tests {
     use super::{CopyOptions, check_paths, copy_tree};
 
+    /// Builds the options of a copy for the tests.
     fn options() -> CopyOptions {
         CopyOptions {
             force: true,
@@ -446,6 +456,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: a directory cannot be copied into itself.
     #[test]
     fn a_directory_cannot_be_copied_into_itself() {
         let root = tempfile::tempdir().expect("temporary directory");
@@ -456,6 +467,7 @@ mod tests {
         assert_eq!(failure.code(), "ERR_FS_CP_EINVAL");
     }
 
+    /// Covers the case: a tree is copied with its files.
     #[test]
     fn a_tree_is_copied_with_its_files() {
         let root = tempfile::tempdir().expect("temporary directory");

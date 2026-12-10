@@ -6,7 +6,7 @@
 // Responsibility:   The description of an X.509 certificate for getPeerCertificate().
 // Dependencies:     x509-parser, sha1, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The description of a certificate.
@@ -67,10 +67,12 @@ pub(crate) struct CertInfo {
     pub(crate) raw: Vec<u8>,
 }
 
+/// Formats the bytes as upper-case hexadecimal text.
 fn hex_upper(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02X}")).collect()
 }
 
+/// Formats the bytes as a fingerprint of colon-separated upper-case hexadecimal pairs.
 fn fingerprint(bytes: &[u8]) -> String {
     bytes
         .iter()
@@ -79,6 +81,7 @@ fn fingerprint(bytes: &[u8]) -> String {
         .join(":")
 }
 
+/// Returns the short name of the attribute with the given object identifier.
 fn attribute_name(oid: &str) -> String {
     match oid {
         "2.5.4.3" => "CN",
@@ -97,6 +100,7 @@ fn attribute_name(oid: &str) -> String {
     .to_owned()
 }
 
+/// Returns the attributes of the name as pairs of short name and value.
 fn attributes(name: &X509Name<'_>) -> Vec<(String, String)> {
     name.iter_attributes()
         .filter_map(|attribute| {
@@ -145,6 +149,7 @@ fn date_text(time: x509_parser::time::ASN1Time) -> String {
     )
 }
 
+/// Returns the name and the curve parameters for the given curve identifier.
 fn curve_of(oid: &str) -> Option<(&'static str, &'static str, u32)> {
     match oid {
         "1.2.840.10045.3.1.7" => Some(("prime256v1", "P-256", 256)),
@@ -154,6 +159,7 @@ fn curve_of(oid: &str) -> Option<(&'static str, &'static str, u32)> {
     }
 }
 
+/// Returns the information about the public key of the certificate.
 fn key_info(certificate: &x509_parser::certificate::X509Certificate<'_>) -> KeyInfo {
     let info = certificate.public_key();
     match info.parsed() {
@@ -201,6 +207,7 @@ fn key_info(certificate: &x509_parser::certificate::X509Certificate<'_>) -> KeyI
     }
 }
 
+/// Returns the subject alternative names of the certificate as text when present.
 fn alt_names(certificate: &x509_parser::certificate::X509Certificate<'_>) -> Option<String> {
     let extension = certificate.subject_alternative_name().ok().flatten()?;
     let names: Vec<String> = extension
@@ -218,6 +225,7 @@ fn alt_names(certificate: &x509_parser::certificate::X509Certificate<'_>) -> Opt
     (!names.is_empty()).then(|| names.join(", "))
 }
 
+/// Returns the extended key usages of the certificate.
 fn ext_key_usage(certificate: &x509_parser::certificate::X509Certificate<'_>) -> Vec<String> {
     let Some(extension) = certificate.extended_key_usage().ok().flatten() else {
         return Vec::new();

@@ -6,7 +6,7 @@
 // Responsibility:   System.Linq.Enumerable called statically with script block delegates.
 // Dependencies:     nurt-ps-runtime
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! `System.Linq.Enumerable`.
@@ -30,6 +30,7 @@ use crate::util::{
     arg_null, arg_range, no_overload, to_f64, to_i64, to_usize, typed_array, value_list,
 };
 
+/// Returns the items of the source value.
 fn source_of(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<Value>, RuntimeError> {
     if value.is_null() {
         return Err(arg_null("source"));
@@ -37,10 +38,12 @@ fn source_of(cx: &mut dyn CallContext, value: &Value) -> Result<Vec<Value>, Runt
     Ok(value_list(cx, value))
 }
 
+/// Builds the error that reports that nothing matches.
 fn no_match(what: &str) -> RuntimeError {
     RuntimeError::invalid_operation(what)
 }
 
+/// Compares the two values for ordering.
 fn compare(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     if let (Value::String(x), Value::String(y)) = (a, b) {
         return crate::culture::culture_compare(x, y);
@@ -48,6 +51,7 @@ fn compare(cx: &mut dyn CallContext, a: &Value, b: &Value) -> Ordering {
     cx.compare(a, b, true).unwrap_or(Ordering::Equal)
 }
 
+/// Calls the delegate with the item and its index.
 fn call_with_index(
     cx: &mut dyn CallContext,
     delegate: &Value,
@@ -58,6 +62,7 @@ fn call_with_index(
     call_value(cx, delegate, vec![item.clone()])
 }
 
+/// Builds the list value from the items.
 fn list_of(items: Vec<Value>) -> Result<Value, RuntimeError> {
     let object = type_ref("System.Object")
         .ok_or_else(|| RuntimeError::dotnet_unavailable("System.Object"))?;
@@ -68,6 +73,7 @@ fn list_of(items: Vec<Value>) -> Result<Value, RuntimeError> {
     )
 }
 
+/// Returns the total of the numeric items.
 fn numeric_total(cx: &mut dyn CallContext, items: &[Value]) -> Result<Value, RuntimeError> {
     if items.is_empty() {
         return Ok(Value::Int32(0));
@@ -109,6 +115,7 @@ fn numeric_total(cx: &mut dyn CallContext, items: &[Value]) -> Result<Value, Run
     })
 }
 
+/// Returns the items with their keys computed by the selector.
 fn keyed(
     cx: &mut dyn CallContext,
     items: &[Value],
@@ -125,6 +132,7 @@ fn keyed(
     Ok(out)
 }
 
+/// Returns the items sorted by the keys that the selector computes.
 fn sorted(
     cx: &mut dyn CallContext,
     items: &[Value],
@@ -139,6 +147,7 @@ fn sorted(
     Ok(pairs.into_iter().map(|(_, v)| v).collect())
 }
 
+/// Returns the distinct items in their original order.
 fn distinct(items: Vec<Value>) -> Vec<Value> {
     let mut seen: HashSet<HashKey> = HashSet::new();
     let mut out = Vec::new();
@@ -154,6 +163,7 @@ fn distinct(items: Vec<Value>) -> Vec<Value> {
 pub(crate) struct EnumerableModule;
 
 impl Module for EnumerableModule {
+    /// Calls the static method with the name.
     fn static_call(
         &self,
         _ty: &BclType,
@@ -201,6 +211,7 @@ impl Module for EnumerableModule {
         Err(no_overload(name, argc))
     }
 
+    /// Returns the descriptions of the static members.
     fn static_members(&self) -> Vec<MemberInfo> {
         defs(
             &[

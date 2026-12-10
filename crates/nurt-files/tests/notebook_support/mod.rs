@@ -6,7 +6,7 @@
 // Responsibility:   Notebooks and helpers shared by the tests of the `notebook` commands.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Notebooks and helpers shared by the tests of the `notebook` commands.
@@ -17,19 +17,22 @@
 //! image output in base64.
 
 // Each test binary uses a different part of these helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test file uses a different part of this shared support module"
+)]
 
 use std::sync::Arc;
 
 use nurt_contracts::error::Result;
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
 use nurt_contracts::record::{Cell, Change, Effect};
 use nurt_contracts::stage::{ArgValue, BoundArgs, StageImpl, StageInput};
 use nurt_contracts::value::{Fields, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 #[path = "../support_report/mod.rs"]
@@ -220,7 +223,7 @@ pub(crate) fn run(test: &TestContext, args: &BoundArgs) -> Result<Effect> {
     let effect = stage.as_effect().expect("the command changes files");
     let plan = effect.plan(args, StageInput::none(), &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
-    let mut tx = test.journal().begin(begin_request(args.command()));
+    let mut tx = test.log().begin(begin_request(args.command()));
     let outcome = effect.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     tx.commit()?;
@@ -241,13 +244,13 @@ pub(crate) fn after(effect: &Effect, name: &str) -> Option<Value> {
     effect.after.as_ref()?.get(name).cloned()
 }
 
-/// Targets declared to the journal, in order.
+/// Targets declared to the log, in order.
 pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -256,11 +259,11 @@ pub(crate) fn declared(test: &TestContext) -> Vec<TargetPath> {
 
 /// Targets changed successfully, in order.
 pub(crate) fn applied(test: &TestContext) -> Vec<TargetIndex> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index),
             _ => None,
@@ -268,14 +271,13 @@ pub(crate) fn applied(test: &TestContext) -> Vec<TargetIndex> {
         .collect()
 }
 
-/// Whether the journal received any call that changes a target.
-pub(crate) fn journal_untouched(test: &TestContext) -> bool {
-    !test.journal().calls().iter().any(|call| {
-        matches!(
-            call,
-            JournalCall::Preserve { .. } | JournalCall::Apply { .. }
-        )
-    })
+/// Whether the log received any call that changes a target.
+pub(crate) fn log_untouched(test: &TestContext) -> bool {
+    !test
+        .log()
+        .calls()
+        .iter()
+        .any(|call| matches!(call, LogCall::Preserve { .. } | LogCall::Apply { .. }))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

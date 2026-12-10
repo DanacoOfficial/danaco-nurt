@@ -215,17 +215,17 @@ ran = 'compress "/home/user/app/a.log" algorithm: gzip'
 corrections = [{ rule = 'V01', class = 'F', from = 'gizp', to = 'gzip' }]
 
 [[case]]
-id = 'correction/generated/value-typos/copy/on-conflict-oevrwrite'
+id = 'correction/generated/value-typos/copy/on-conflict-erorr'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The value oevrwrite of on_conflict is within the distance threshold of overwrite only.'
+summary = 'The value erorr of on_conflict is within the distance threshold of error only.'
 method = "correct"
-program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: oevrwrite'
+program = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: erorr'
 
 [case.expect]
-ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
-corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
+ran = 'copy "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
+corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
 id = 'correction/generated/value-typos/copy/clone-atuo'
@@ -1088,6 +1088,19 @@ ran = 'jobs view: status'
 corrections = [{ rule = 'V01', class = 'F', from = 'sattus', to = 'status' }]
 
 [[case]]
+id = 'correction/generated/value-typos/join/kind-inenr'
+kind = "correction"
+class = "mandatory"
+language = "1.0"
+summary = 'The value inenr of kind is within the distance threshold of inner only.'
+method = "correct"
+program = 'find "/home/user/app" |> join (search "TODO" "/home/user/app") on: path kind: inenr'
+
+[case.expect]
+ran = "find \"/home/user/app\"\n|> join (search \"TODO\" \"/home/user/app\") on: path kind: inner"
+corrections = [{ rule = 'V01', class = 'F', from = 'inenr', to = 'inner' }]
+
+[[case]]
 id = 'correction/generated/value-typos/list/sort-nmae'
 kind = "correction"
 class = "mandatory"
@@ -1140,17 +1153,17 @@ ran = 'logs level: info'
 corrections = [{ rule = 'V01', class = 'F', from = 'ifno', to = 'info' }]
 
 [[case]]
-id = 'correction/generated/value-typos/move/on-conflict-oevrwrite'
+id = 'correction/generated/value-typos/move/on-conflict-erorr'
 kind = "correction"
 class = "mandatory"
 language = "1.0"
-summary = 'The value oevrwrite of on_conflict is within the distance threshold of overwrite only.'
+summary = 'The value erorr of on_conflict is within the distance threshold of error only.'
 method = "correct"
-program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: oevrwrite'
+program = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: erorr'
 
 [case.expect]
-ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: overwrite'
-corrections = [{ rule = 'V01', class = 'F', from = 'oevrwrite', to = 'overwrite' }]
+ran = 'move "/home/user/app/a.txt" to: "/home/user/app/b.txt" on_conflict: error'
+corrections = [{ rule = 'V01', class = 'F', from = 'erorr', to = 'error' }]
 
 [[case]]
 id = 'correction/generated/value-typos/notebook-cells/outputs-nnoe'

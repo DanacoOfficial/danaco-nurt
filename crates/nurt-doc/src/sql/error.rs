@@ -6,7 +6,7 @@
 // Responsibility:   Language errors of `sql`.
 // Dependencies:     nurt_contracts, rusqlite, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Language errors of `sql`.
@@ -33,6 +33,7 @@ pub(super) enum Site {
 }
 
 impl Site {
+    /// Returns the description of the stage of the failure.
     fn describe(self) -> String {
         match self {
             Self::Open => "opening the database".to_owned(),
@@ -65,6 +66,7 @@ pub(super) fn from_sqlite(error: &rusqlite::Error, request: &SqlRequest, site: S
     }
 }
 
+/// Builds the error of a failure of the database.
 fn from_failure(
     failure: &rusqlite::ffi::Error,
     text: &str,
@@ -301,6 +303,7 @@ fn write_fix(request: &SqlRequest) -> Option<String> {
     Some(program)
 }
 
+/// Returns the SQL literal of the value, if it has one.
 fn literal(value: &Value) -> Option<String> {
     match value {
         Value::Null => Some("null".to_owned()),
@@ -336,6 +339,7 @@ fn quote(text: &str) -> String {
     quoted
 }
 
+/// Returns the text with the first letter in lower case.
 fn lower_first(text: &str) -> String {
     let mut chars = text.chars();
     chars.next().map_or_else(String::new, |first| {

@@ -6,7 +6,7 @@
 // Responsibility:   Package changes through the program of the manager.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Package changes through the program of the manager.
@@ -62,6 +62,7 @@ pub struct ChangePlan {
     pub warnings: Vec<String>,
 }
 
+/// Builds the invocation of the program for the tests.
 fn invocation(program: &str, args: &[&str], names: &[String], env: &[(&str, &str)]) -> Invocation {
     Invocation {
         program: program.to_owned(),
@@ -77,6 +78,7 @@ fn invocation(program: &str, args: &[&str], names: &[String], env: &[(&str, &str
     }
 }
 
+/// Builds the error of an unsupported version of the package manager.
 fn unsupported_version(manager: PackageManager) -> Error {
     Error::new(
         ErrorCode::Unsupported,
@@ -448,10 +450,12 @@ pub(crate) fn check_privilege(manager: PackageManager, is_root: bool, unix: bool
 mod tests {
     use super::*;
 
+    /// Converts the items to owned names for the tests.
     fn names(items: &[&str]) -> Vec<String> {
         items.iter().map(|item| (*item).to_owned()).collect()
     }
 
+    /// Covers the case: install apt argv and env noninteractive.
     #[test]
     fn install_apt_argv_and_env_noninteractive() {
         let plan = build(
@@ -476,6 +480,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: install pacman dnf zypper brew choco scoop argv.
     #[test]
     fn install_pacman_dnf_zypper_brew_choco_scoop_argv() {
         let one = names(&["tool"]);
@@ -544,6 +549,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: upgrade all and partial pacman upgrade.
     #[test]
     fn upgrade_all_and_partial_pacman_upgrade() {
         let all = build(PackageManager::Apt, Action::Upgrade, &[], None).expect("plan");
@@ -573,6 +579,7 @@ mod tests {
         assert_eq!(winget.invocations.len(), 2);
     }
 
+    /// Covers the case: rejects version for pacman and for removal.
     #[test]
     fn rejects_version_for_pacman_and_for_removal() {
         let error = build(
@@ -594,6 +601,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names and versions that read as options are rejected.
     #[test]
     fn names_and_versions_that_read_as_options_are_rejected() {
         for bad in ["-oAPT::Update::Pre-Invoke::=x", "--yes", "", "a\nb"] {
@@ -616,6 +624,7 @@ mod tests {
         assert_eq!(plan.invocations[0].args[7..], ["libstdc++6", "g++-12"]);
     }
 
+    /// Covers the case: install and remove need names.
     #[test]
     fn install_and_remove_need_names() {
         for manager in [
@@ -635,6 +644,7 @@ mod tests {
         assert!(build(PackageManager::Winget, Action::Upgrade, &[], None).is_ok());
     }
 
+    /// Covers the case: install without root privilege error.
     #[test]
     fn install_without_root_privilege_error() {
         let error = check_privilege(PackageManager::Apt, false, true).expect_err("needs root");
@@ -650,6 +660,7 @@ mod tests {
         assert!(check_privilege(PackageManager::Choco, false, false).is_ok());
     }
 
+    /// Covers the case: program spec orders defaults before manager variables.
     #[test]
     fn program_spec_orders_defaults_before_manager_variables() {
         let call = invocation("apt-get", &["x"], &[], &APT_ENV);

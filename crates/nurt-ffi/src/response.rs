@@ -6,7 +6,7 @@
 // Responsibility:   Responses produced by the test double without a recorded case.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Responses produced by the test double without a recorded case.
@@ -40,6 +40,7 @@ mod tests {
 
     use super::envelope_rule;
 
+    /// Covers the case: envelope rule response is valid.
     #[test]
     fn envelope_rule_response_is_valid() {
         let response = envelope_rule(&EnvelopeError::MissingInput);

@@ -6,7 +6,7 @@
 // Responsibility:   Sections of a command page that are generated from the catalog.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Sections of a command page that are generated from the catalog.
@@ -18,14 +18,17 @@ use nurt_contracts::spec::{FormSpec, IoSpec, ParamSpec, StageSpec};
 use crate::catalog::keyword;
 use crate::markdown::split_cells;
 
+/// Escapes the text for a table cell.
 fn escape_cell(text: &str) -> String {
     text.replace('|', "\\|").replace(['\r', '\n'], " ")
 }
 
+/// Returns the first alternative of the type.
 fn first_alternative(ty: &str) -> &str {
     ty.split(" | ").next().unwrap_or(ty)
 }
 
+/// Returns the token of a positional parameter.
 fn positional_token(param: &ParamSpec, required: bool) -> String {
     let name = &param.name;
     if param.repeated {
@@ -37,6 +40,7 @@ fn positional_token(param: &ParamSpec, required: bool) -> String {
     }
 }
 
+/// Returns the token of a named parameter.
 fn named_token(param: &ParamSpec) -> String {
     format!(
         "{}: <{}>",
@@ -45,6 +49,7 @@ fn named_token(param: &ParamSpec) -> String {
     )
 }
 
+/// Returns the token of a group of parameters.
 fn group_token(spec: &StageSpec, group: &str) -> String {
     let members: Vec<String> = spec
         .params
@@ -55,6 +60,7 @@ fn group_token(spec: &StageSpec, group: &str) -> String {
     format!("({})", members.join(" | "))
 }
 
+/// Returns the text of the kinds of input and output.
 fn kinds(kinds: &[IoSpec]) -> String {
     kinds
         .iter()
@@ -71,6 +77,7 @@ struct LineSpec<'a> {
     options: bool,
 }
 
+/// Returns the usage line of the stage.
 fn line_of(spec: &StageSpec, line: &LineSpec<'_>) -> String {
     let mut tokens: Vec<String> = Vec::new();
     if !line.input.iter().any(|kind| kind.to_string() == "none") && !line.input.is_empty() {
@@ -95,6 +102,7 @@ fn line_of(spec: &StageSpec, line: &LineSpec<'_>) -> String {
     tokens.join(" ")
 }
 
+/// Returns the usage line of the form.
 fn form_line(spec: &StageSpec, form: &FormSpec) -> String {
     let accepted: Vec<&ParamSpec> = spec
         .params

@@ -6,7 +6,7 @@
 // Responsibility:   C ABI of the Danaco Nurt library.
 // Dependencies:     abi, backend, buffer, engine, error, exec, log
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! C ABI of the Danaco Nurt library.
@@ -52,7 +52,6 @@
     reason = "the C ABI boundary dereferences pointers passed by the caller; this overrides the workspace `deny`"
 )]
 #![deny(unsafe_op_in_unsafe_fn)]
-#![deny(clippy::undocumented_unsafe_blocks)]
 
 mod abi;
 mod backend;

@@ -6,7 +6,7 @@
 // Responsibility:   Test support for Danaco Nurt.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test support for Danaco Nurt.
@@ -18,7 +18,7 @@
 //! | Module | Content |
 //! |---|---|
 //! | [`vfs`] | in-memory file system implementing `Fs` and `FsWrite`, with fault injection |
-//! | [`journal`] | pass-through and restoring journals with a register of transactions, test admission |
+//! | [`log`] | pass-through and restoring logs with a register of transactions, test admission |
 //! | [`clock`] | virtual clock driven by the test, local time by time zone rules |
 //! | [`host`] | host facts and a private environment |
 //! | [`services`] | service doubles, empty and with data, including scripted programs |
@@ -26,7 +26,7 @@
 //! | [`snapshot`] | file tree snapshots in the `nurt-fs-snapshot/1` format |
 //! | [`golden`] | golden file and case directory runners with JSON comparison and blessing |
 //! | [`fs_contract`] | conformance checks of `Fs` and `FsWrite` implementations |
-//! | [`fixtures`] | journal requests and target declarations |
+//! | [`fixtures`] | log requests and target declarations |
 //! | [`hash`] | SHA-256 of content |
 //! | [`paths`] | absolute paths of the tests on the current system |
 
@@ -40,7 +40,7 @@ pub mod fs_contract;
 pub mod golden;
 pub mod hash;
 pub mod host;
-pub mod journal;
+pub mod log;
 pub mod paths;
 pub mod services;
 pub mod snapshot;

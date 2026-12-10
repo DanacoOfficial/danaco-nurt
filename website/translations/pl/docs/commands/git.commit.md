@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents git.commit.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # git.commit
@@ -184,7 +184,8 @@ git.commit "/home/user/repo" message: "fix: handle empty input files" amend: tru
 
 | Kod | Znaczenie | Typowa poprawka |
 |---|---|---|
-| `E_PARAM_CONFLICT` | Nie podano żadnego albo podano więcej niż jeden z `staged`, `all`, `paths` (problemy `missing_selection`, `selection_conflict`), albo użyto `amend` lub `paths` podczas scalania. | Podaj jeden wybór; zakończ scalanie za pomocą `staged: true` |
+| `E_MISSING_PARAM` | Nie podano żadnego z `staged`, `all` i `paths` bez `amend` (problem `missing_selection`). | Podaj jeden wybór |
+| `E_PARAM_CONFLICT` | Podano więcej niż jeden z `staged`, `all`, `paths` (problem `selection_conflict`), albo użyto `amend` lub `paths` podczas scalania. | Podaj jeden wybór; zakończ scalanie za pomocą `staged: true` |
 | `E_GIT_NOTHING_TO_COMMIT` | Rewizja nie zapisałaby żadnej zmiany (problem `nothing_to_commit`, `amend_empty`). | Dodaj zmiany do poczekalni, użyj `all: true` lub `allow_empty: true` |
 | `E_GIT_IN_PROGRESS` | Indeks ma nierozwiązane konflikty (problem `unmerged_paths`). | Rozwiąż konflikty i dodaj pliki do poczekalni poleceniem `git.stage` |
 | `E_CONFIG` | Brak tożsamości autora lub wprowadzającego rewizję (problem `missing_identity`) albo `commit.cleanup` ma nieprawidłową wartość. | Ustaw `user.name` i `user.email` albo podaj `author` |

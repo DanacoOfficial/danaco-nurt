@@ -6,7 +6,7 @@
 // Responsibility:   Network addresses written as literals: URLs and the `user@host:path` form of SSH remotes.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Network addresses written as literals: URLs and the `user@host:path`
@@ -21,6 +21,7 @@ const SSH_PORT: u16 = 22;
 const GIT_PORT: u16 = 9418;
 const FTP_PORT: u16 = 21;
 
+/// Returns the default port of the scheme.
 fn default_port(scheme: &str) -> Option<u16> {
     match scheme {
         "http" | "ws" => Some(HTTP_PORT),
@@ -32,6 +33,7 @@ fn default_port(scheme: &str) -> Option<u16> {
     }
 }
 
+/// Reports whether the text is a valid URL scheme.
 fn is_scheme(text: &str) -> bool {
     let mut chars = text.chars();
     chars
@@ -65,6 +67,7 @@ fn without_user(authority: &str) -> &str {
         .map_or(authority, |(_, host)| host)
 }
 
+/// Parses the URL of the scheme into a network target, or `None` when it is not one.
 fn parse_url(scheme: &str, rest: &str) -> Option<NetworkTarget> {
     if !is_scheme(scheme) {
         return None;
@@ -128,6 +131,7 @@ mod tests {
 
     use super::*;
 
+    /// Covers the case: parses url with port and drops credentials.
     #[test]
     fn parses_url_with_port_and_drops_credentials() {
         let target = parse_address("https://user:secret@Example.com:8443/api?q=1").unwrap();
@@ -140,6 +144,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: fills default port of known schemes.
     #[test]
     fn fills_default_port_of_known_schemes() {
         let cases = [
@@ -155,6 +160,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: parses bracketed addresses.
     #[test]
     fn parses_bracketed_addresses() {
         let target = parse_address("http://[::1]:8080/health").unwrap();
@@ -166,6 +172,7 @@ mod tests {
         assert!(parse_address("http://[::1]x/").is_none());
     }
 
+    /// Covers the case: parses ssh remote form.
     #[test]
     fn parses_ssh_remote_form() {
         let target = parse_address("git@github.com:org/repo.git").unwrap();
@@ -175,6 +182,7 @@ mod tests {
         assert!(target.url.is_none());
     }
 
+    /// Covers the case: trims the text and lowercases scheme and host.
     #[test]
     fn trims_the_text_and_lowercases_scheme_and_host() {
         let target = parse_address("  HTTP://Example.COM/a#frag  ").unwrap();
@@ -184,6 +192,7 @@ mod tests {
         assert_eq!(target.url.as_deref(), Some("http://Example.COM/a#frag"));
     }
 
+    /// Covers the case: last at sign of the authority ends the user information.
     #[test]
     fn last_at_sign_of_the_authority_ends_the_user_information() {
         let target = parse_address("https://a@b:c@example.org/x@y").unwrap();
@@ -191,6 +200,7 @@ mod tests {
         assert_eq!(target.url.as_deref(), Some("https://example.org/x@y"));
     }
 
+    /// Covers the case: query without a path ends the authority.
     #[test]
     fn query_without_a_path_ends_the_authority() {
         let target = parse_address("https://example.org?q=1").unwrap();
@@ -198,6 +208,7 @@ mod tests {
         assert_eq!(target.url.as_deref(), Some("https://example.org?q=1"));
     }
 
+    /// Covers the case: multibyte characters do not break the split.
     #[test]
     fn multibyte_characters_do_not_break_the_split() {
         let target = parse_address("https://ŻÓŁW.example/ą").unwrap();
@@ -207,6 +218,7 @@ mod tests {
         assert_eq!(remote.scheme, "ssh");
     }
 
+    /// Covers the case: rejects names paths and malformed urls.
     #[test]
     fn rejects_names_paths_and_malformed_urls() {
         for text in [

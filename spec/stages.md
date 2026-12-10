@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents Stage interface. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-05 -->
+<!-- Version:          0.1.10, 2026-12-05 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Stage interface
@@ -147,7 +147,7 @@ effect are not run.
 ## 7. Stages after the effect
 
 The stages allowed after the effect (`assert`, `filter`, `select`, `first`,
-`last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`) are read
+`last`, `skip`, `count`, `sort`, `group`, `lines`, `parse`, `split`, `join`) are read
 stages executed in step 5a on the records of the effect. They never change the
 world. A failed `assert` in step 5a reports `E_ASSERT` with step `5a` next to
 the full effect report; the effect is not rolled back. Only `verify` (step 6)
@@ -254,7 +254,7 @@ the member `t`:
 | `job.started` | `id`, `label`, `command`, `cwd`, `pid`, `started` |
 | `job.output` | `id`, `stream` (`stdout`, `stderr`), `cursor`, `lines`, `bytes` |
 | `job.progress` | `id`, `percent`, `line` |
-| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes` |
+| `job.finished` | `id`, `state` (`exited`, `failed`, `stopped`, `timed_out`), `exit_code`, `signal`, `elapsed`, `output_file`, `changes`, `stdout_tail`, `stderr_tail`, `op` |
 | `log` | `level`, `message`, `source` |
 
 The event `progress` of the verification commands reports what a long check

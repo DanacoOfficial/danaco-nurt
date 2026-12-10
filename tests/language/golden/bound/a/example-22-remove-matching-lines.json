@@ -1,0 +1,128 @@
+{
+  "nurt": "1.2",
+  "bound": "1.2",
+  "catalog_rev": "sha256:f0686c3009b2d6893198ad10b64ae01ae206967d44d6b590043c5918b436c75d",
+  "corr_rev": "sha256:5f50639dfef5c02d90d2fabb16058666bfd4637e977a7101b770d748fc4b2477",
+  "program": {
+    "statements": [
+      {
+        "t": "pipeline",
+        "head": {
+          "t": "stage",
+          "name": "lines",
+          "effect": "read",
+          "phase": "source",
+          "args": [
+            {
+              "name": "path",
+              "value": {
+                "t": "path",
+                "v": "/srv/app/config.ini"
+              },
+              "span": [
+                1,
+                7,
+                1,
+                28
+              ]
+            },
+            {
+              "name": "range",
+              "value": {
+                "t": "range"
+              },
+              "default": true
+            }
+          ],
+          "span": [
+            1,
+            1,
+            1,
+            28
+          ]
+        },
+        "stages": [
+          {
+            "t": "stage",
+            "name": "filter",
+            "effect": "read",
+            "phase": "transform",
+            "args": [
+              {
+                "name": "condition",
+                "value": {
+                  "t": "bin",
+                  "op": "~",
+                  "l": {
+                    "t": "field",
+                    "name": "text"
+                  },
+                  "r": {
+                    "t": "regex",
+                    "v": "^\\s*debug\\s*=",
+                    "flags": ""
+                  }
+                },
+                "span": [
+                  1,
+                  39,
+                  1,
+                  61
+                ]
+              }
+            ],
+            "span": [
+              1,
+              32,
+              1,
+              61
+            ]
+          },
+          {
+            "t": "stage",
+            "name": "remove",
+            "effect": "local",
+            "phase": "mutate",
+            "args": [
+              {
+                "name": "path",
+                "value": {
+                  "t": "null"
+                },
+                "default": true
+              },
+              {
+                "name": "on_missing",
+                "value": {
+                  "t": "enum",
+                  "v": "skip"
+                },
+                "default": true
+              },
+              {
+                "name": "check_references",
+                "value": {
+                  "t": "bool",
+                  "v": false
+                },
+                "default": true
+              }
+            ],
+            "span": [
+              1,
+              65,
+              1,
+              71
+            ]
+          }
+        ],
+        "span": [
+          1,
+          1,
+          1,
+          71
+        ]
+      }
+    ]
+  }
+}

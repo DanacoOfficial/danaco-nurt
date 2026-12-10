@@ -6,7 +6,7 @@
 // Responsibility:   Round trip of the golden trees through the JSON codec, the canonical encoding behind `ast_hash` and the decoding errors.
 // Dependencies:     nurt_contracts, serde_json, sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Round trip of the golden trees through the JSON codec, the canonical
@@ -287,7 +287,7 @@ const ACCEPTED: &str = "-";
 
 #[test]
 fn invalid_golden_trees_give_their_codes() {
-    let directory = workspace().join("tests/d1/golden/invalid");
+    let directory = workspace().join("tests/language/golden/invalid");
     let index = read(&directory.join("expected.tsv"));
     let mut checked = 0;
     for row in index.lines().skip(1) {

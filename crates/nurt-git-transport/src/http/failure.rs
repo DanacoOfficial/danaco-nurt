@@ -6,7 +6,7 @@
 // Responsibility:   Classified failures of HTTP requests.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Classified failures of HTTP requests.
@@ -46,6 +46,7 @@ impl NetworkProblem {
     ///
     /// assert_eq!(NetworkProblem::HttpStatus.as_str(), "http_status");
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -132,6 +133,7 @@ impl NetworkFailure {
     /// let error = std::io::Error::other(failure.clone());
     /// assert_eq!(NetworkFailure::find(&error), Some(&failure));
     /// ```
+    /// The example shows the use of `find`.
     #[must_use]
     pub fn find<'a>(error: &'a (dyn Error + 'static)) -> Option<&'a Self> {
         let mut current = Some(error);
@@ -151,6 +153,7 @@ impl NetworkFailure {
         None
     }
 
+    /// Converts the failure to an input and output error.
     pub(crate) fn into_io(self) -> io::Error {
         let kind = match self.problem {
             NetworkProblem::Timeout => io::ErrorKind::TimedOut,
@@ -162,6 +165,7 @@ impl NetworkFailure {
 }
 
 impl fmt::Display for NetworkFailure {
+    /// Writes the failure with its URL to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(f, "{}: {}", self.url, self.message)
     }
@@ -179,6 +183,7 @@ impl Error for NetworkFailure {}
 /// assert_eq!(redact_url("https://user:token@example.com/r.git"), "https://example.com/r.git");
 /// assert_eq!(redact_url("/srv/repo"), "/srv/repo");
 /// ```
+/// The example shows the use of `redact_url`.
 #[must_use]
 pub fn redact_url(url: &str) -> String {
     let Some(scheme_end) = url.find("://") else {
@@ -205,6 +210,7 @@ pub fn redact_url(url: &str) -> String {
 ///     "cannot reach https://example.com/r.git: timed out"
 /// );
 /// ```
+/// The example shows the use of `redact_text`.
 #[must_use]
 pub fn redact_text(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
@@ -234,6 +240,7 @@ pub fn redact_text(text: &str) -> String {
 mod tests {
     use super::*;
 
+    /// Covers the case: redacts every address in a text.
     #[test]
     fn redacts_every_address_in_a_text() {
         assert_eq!(
@@ -243,6 +250,7 @@ mod tests {
         assert_eq!(redact_text("no address here"), "no address here");
     }
 
+    /// Covers the case: removes credentials from the message of a failure.
     #[test]
     fn removes_credentials_from_the_message_of_a_failure() {
         let failure = NetworkFailure::new(
@@ -258,12 +266,14 @@ mod tests {
         assert!(!failure.to_string().contains("secret"));
     }
 
+    /// Covers the case: redacts user and password only in the authority.
     #[test]
     fn redacts_user_and_password_only_in_the_authority() {
         assert_eq!(redact_url("https://u@h/p@x"), "https://h/p@x");
         assert_eq!(redact_url("http://h:8080/a"), "http://h:8080/a");
     }
 
+    /// Covers the case: finds failure nested in io errors and sources.
     #[test]
     fn finds_failure_nested_in_io_errors_and_sources() {
         let failure = NetworkFailure::status("https://h/r", 503);
@@ -275,6 +285,7 @@ mod tests {
         assert_eq!(failure.problem().as_str(), "http_status");
     }
 
+    /// Covers the case: maps timeouts to timed out io errors.
     #[test]
     fn maps_timeouts_to_timed_out_io_errors() {
         let error = NetworkFailure::new(NetworkProblem::Timeout, "https://h", "slow").into_io();

@@ -7,7 +7,7 @@
 # Responsibility:   Builds the Debian package nurt-shell that makes nurt the system shells sh, bash, rbash and dash.
 # Dependencies:     dpkg-deb
 # Author:           Danaco Official
-# Version:          0.1.9, 2026-12-07
+# Version:          0.1.10, 2026-12-07
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 # Builds the Debian package nurt-shell. The package holds the symbolic links

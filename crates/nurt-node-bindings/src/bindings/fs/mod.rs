@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('fs') binding: functions, classes, stat arrays and constants of the file system layer of Node.
 // Dependencies:     nurt_js, nurt_fs, nurt_contracts, crate::loop_api, crate::errors, crate::uv
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `fs` binding.
@@ -30,13 +30,13 @@
 //! of the loop (the argument is an `FSReqCallback`), or as a promise (the
 //! argument is `kUsePromises`).
 //!
-//! # Changes and the journal
+//! # Changes and the log
 //!
 //! Operations that change files go through `nurt-fs` ([`plan`]). With
-//! `NURT_NODE_UNDO=on` and a journal store installed by the host with
-//! [`install_journal_store`], each call becomes one journal entry that
+//! `NURT_NODE_UNDO=on` and a log store installed by the host with
+//! [`install_log_store`], each call becomes one log entry that
 //! `nurt undo` reverts. The default is off: the same code runs on `nurt-fs`
-//! without a journal. A journal that is missing or in trouble never refuses
+//! without a log. A log that is missing or in trouble never refuses
 //! an operation.
 //!
 //! # Platforms
@@ -64,8 +64,8 @@ mod watch;
 
 pub use errmap::{FsFailure, OpResult};
 pub use plan::{
-    JOURNAL_COMMAND, JOURNAL_VARIABLE, JournalState, Step, finish_all_open_writes,
-    install_journal_store, log_state, override_journal_request,
+    LOG_COMMAND, LOG_VARIABLE, LogState, Step, finish_all_open_writes,
+    install_log_store, log_state, override_log_request,
 };
 
 use std::cell::Cell;
@@ -77,6 +77,7 @@ use crate::bindings::fs::request::FsState;
 use crate::environment::Environment;
 use stat::{STAT_FIELDS, STATFS_FIELDS};
 
+/// Returns the shared array with the name.
 fn shared_array(
     scope: &mut dyn Scope,
     exports: Option<Value>,

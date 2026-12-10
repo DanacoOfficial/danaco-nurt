@@ -6,7 +6,7 @@
 // Responsibility:   Selection of the interpreter by the program name and by the override variable.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Selection of the interpreter for one start of the Nurt executable.
@@ -113,10 +113,12 @@ impl Personality {
 mod tests {
     use super::*;
 
+    /// Returns the personality that the program name selects.
     fn pick(argv0: &str) -> Personality {
         Personality::from_program_name(OsStr::new(argv0))
     }
 
+    /// Covers the case: every name selects its personality.
     #[test]
     fn every_name_selects_its_personality() {
         let cases = [
@@ -140,6 +142,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: extension is ignored.
     #[test]
     fn extension_is_ignored() {
         assert_eq!(pick("cmd.exe"), Personality::Cmd);
@@ -151,6 +154,7 @@ mod tests {
         assert_eq!(pick("nurt.exe"), Personality::Nurt);
     }
 
+    /// Covers the case: case is ignored.
     #[test]
     fn case_is_ignored() {
         assert_eq!(pick("CMD.EXE"), Personality::Cmd);
@@ -159,6 +163,7 @@ mod tests {
         assert_eq!(pick("NODE"), Personality::Node);
     }
 
+    /// Covers the case: directories are ignored.
     #[test]
     fn directories_are_ignored() {
         assert_eq!(pick("/bin/sh"), Personality::Sh);
@@ -170,6 +175,7 @@ mod tests {
         assert_eq!(pick("/opt/bash/nurt"), Personality::Nurt);
     }
 
+    /// Covers the case: only the last extension is removed.
     #[test]
     fn only_the_last_extension_is_removed() {
         assert_eq!(pick("bash.old"), Personality::Bash);
@@ -178,6 +184,7 @@ mod tests {
         assert_eq!(pick(""), Personality::Nurt);
     }
 
+    /// Covers the case: override wins over program name.
     #[test]
     fn override_wins_over_program_name() {
         let selected = Personality::select(OsStr::new("nurt"), Some(OsStr::new("bash")));
@@ -188,12 +195,14 @@ mod tests {
         assert_eq!(selected, Personality::Nurt);
     }
 
+    /// Covers the case: empty override is ignored.
     #[test]
     fn empty_override_is_ignored() {
         let selected = Personality::select(OsStr::new("bash"), Some(OsStr::new("")));
         assert_eq!(selected, Personality::Bash);
     }
 
+    /// Covers the case: unknown override is ignored.
     #[test]
     fn unknown_override_is_ignored() {
         let selected = Personality::select(OsStr::new("cmd"), Some(OsStr::new("zsh")));
@@ -204,6 +213,7 @@ mod tests {
         assert_eq!(selected, Personality::Cmd);
     }
 
+    /// Covers the case: absent override uses program name.
     #[test]
     fn absent_override_uses_program_name() {
         assert_eq!(
@@ -212,6 +222,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: names are canonical and round trip.
     #[test]
     fn names_are_canonical_and_round_trip() {
         let names: Vec<&str> = Personality::ALL.iter().map(|p| p.name()).collect();

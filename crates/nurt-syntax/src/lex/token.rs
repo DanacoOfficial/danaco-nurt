@@ -6,7 +6,7 @@
 // Responsibility:   Largest integer that a literal may denote, `2^53 - 1`.
 // Dependencies:     nurt_contracts, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::ops::Range;
@@ -162,6 +162,9 @@ pub enum TokenKind {
     /// Raw text `r"…"`, `r#"…"#`, `r##"…"##`, from `r` to the last `#` of the
     /// closing delimiter inclusive.
     RawText,
+    /// Bytes `b"…"`, from `b` to the closing quote inclusive; the escapes are
+    /// checked by [`decode_bytes`](super::decode_bytes).
+    BytesText,
     /// Regular expression `/…/flags`, from the opening `/` to the last flag
     /// inclusive.
     Regex,

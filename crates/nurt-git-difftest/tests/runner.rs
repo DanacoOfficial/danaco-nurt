@@ -6,12 +6,12 @@
 // Responsibility:   Checks of the test runner with the `git` program.
 // Dependencies:     nurt_contracts, russh
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Checks of the test runner with the `git` program: the corpus, the
 //! normalizer, the HTTP and SSH test servers, the output comparison and the
-//! runner with stage implementations that follow or break the journal
+//! runner with stage implementations that follow or break the log
 //! protocol.
 //!
 //! Every test returns without checks when no supported `git` program is on
@@ -24,7 +24,7 @@ mod checks {
 
     use nurt_contracts::error::Result;
     use nurt_contracts::fs::AbsPath;
-    use nurt_contracts::journal::{
+    use nurt_contracts::log::{
         Expect, Mutation, MutationTx, TargetAction, TargetIndex, TargetPath, TargetSpec,
     };
     use nurt_contracts::stage::{
@@ -154,11 +154,11 @@ command = "git.fetch"
     }
 
     /// Creates the branch named by `create` at `HEAD` with the reflog message
-    /// `message`, through the transaction or, when `journaled` is false, by
+    /// `message`, through the transaction or, when `recorded` is false, by
     /// direct writes.
     struct CreateBranch {
         message: &'static str,
-        journaled: bool,
+        logged: bool,
     }
 
     impl StageImpl for CreateBranch {
@@ -204,7 +204,7 @@ command = "git.fetch"
                 "{zero} {head} Nurt Test <test@nurt.invalid> 0 +0000\t{}\n",
                 self.message
             );
-            if self.journaled {
+            if self.logged {
                 tx.preserve(&[created(&reference), created(&log)])?;
                 tx.apply(
                     TargetIndex(0),
@@ -417,10 +417,10 @@ command = "git.fetch"
     }
 
     #[test]
-    fn journaled_branch_creation_matches_git_and_is_undone() {
+    fn logged_branch_creation_matches_git_and_is_undone() {
         let stage = CreateBranch {
             message: CREATED_FROM_MAIN,
-            journaled: true,
+            logged: true,
         };
         let scenario = scenario("common/branch-create", BRANCH_CREATE);
         let Some(outcome) = run(vec![Arc::new(stage)], RunOptions::default(), &scenario) else {
@@ -433,7 +433,7 @@ command = "git.fetch"
     fn differences_name_the_section_key_and_both_values() {
         let stage = CreateBranch {
             message: "branch: created",
-            journaled: true,
+            logged: true,
         };
         let scenario = scenario("common/branch-create", BRANCH_CREATE);
         let Some(outcome) = run(vec![Arc::new(stage)], RunOptions::default(), &scenario) else {
@@ -449,7 +449,7 @@ command = "git.fetch"
     fn writes_outside_the_transaction_fail_the_scenario() {
         let stage = CreateBranch {
             message: CREATED_FROM_MAIN,
-            journaled: false,
+            logged: false,
         };
         let scenario = scenario("common/branch-create", BRANCH_CREATE);
         let Some(outcome) = run(vec![Arc::new(stage)], RunOptions::default(), &scenario) else {

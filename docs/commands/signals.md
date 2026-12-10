@@ -12,7 +12,7 @@ since: 0.1.6
 <!-- Responsibility:   Reference of the `signals` command: list the signals of the system with numbers, default actions and Windows equivalents. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # signals

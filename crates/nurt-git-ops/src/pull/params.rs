@@ -6,7 +6,7 @@
 // Responsibility:   Parameters of `git.pull`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Parameters of `git.pull`.
@@ -48,6 +48,7 @@ impl PullMode {
     /// assert_eq!(PullMode::FastForwardOnly.as_str(), "fast_forward_only");
     /// assert_eq!("rebase".parse(), Ok(PullMode::Rebase));
     /// ```
+    /// The example shows the use of `as_str`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {
         match self {
@@ -70,6 +71,7 @@ impl PullMode {
 }
 
 impl fmt::Display for PullMode {
+    /// Writes the name of the mode to the formatter.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(self.as_str())
     }
@@ -78,6 +80,7 @@ impl fmt::Display for PullMode {
 impl FromStr for PullMode {
     type Err = Error;
 
+    /// Parses the mode from the text.
     fn from_str(text: &str) -> Result<Self> {
         Self::ALL
             .into_iter()
@@ -142,6 +145,7 @@ impl PullParams {
     /// assert_eq!(params.remote, None);
     /// assert_eq!(params.mode, Some(PullMode::Rebase));
     /// ```
+    /// The example shows the use of `from_args`.
     pub fn from_args(args: &BoundArgs) -> Result<Self> {
         let repo = match args.require("repo")? {
             Value::Path(path) | Value::Text(path) => PathBuf::from(path),
@@ -165,6 +169,7 @@ impl PullParams {
     }
 }
 
+/// Returns the value of the argument when it is given.
 fn given_value<'a>(args: &'a BoundArgs, name: &str) -> Option<&'a Value> {
     if args.is_given(name) {
         args.value(name)
@@ -173,6 +178,7 @@ fn given_value<'a>(args: &'a BoundArgs, name: &str) -> Option<&'a Value> {
     }
 }
 
+/// Returns the text of the argument when it is given.
 fn given_text(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     match given_value(args, name) {
         None => Ok(None),
@@ -186,6 +192,7 @@ fn given_text(args: &BoundArgs, name: &str) -> Result<Option<String>> {
     }
 }
 
+/// Builds the error for the argument of the wrong type.
 fn type_error(name: &str, expected: &str) -> Error {
     Error::new(
         ErrorCode::Type,
@@ -200,6 +207,7 @@ mod tests {
 
     use super::*;
 
+    /// Builds the bound arguments of the pull for the tests.
     fn args() -> BoundArgs {
         BoundArgs::new("git.pull").with(
             "repo",
@@ -208,10 +216,12 @@ mod tests {
         )
     }
 
+    /// Builds the argument value from the text.
     fn text(value: &str) -> ArgValue {
         ArgValue::Value(Value::Text(value.into()))
     }
 
+    /// Covers the case: reads given parameters.
     #[test]
     fn reads_given_parameters() {
         let args = args()
@@ -238,6 +248,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: treats catalog default remote as not given.
     #[test]
     fn treats_catalog_default_remote_as_not_given() {
         let args = args().with("remote", text("origin"), true);
@@ -247,6 +258,7 @@ mod tests {
         assert_eq!(params.mode, None);
     }
 
+    /// Covers the case: accepts mode as text.
     #[test]
     fn accepts_mode_as_text() {
         let args = args().with("mode", text("merge"), false);
@@ -256,6 +268,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects unknown mode.
     #[test]
     fn rejects_unknown_mode() {
         let args = args().with("mode", text("squash"), false);
@@ -264,6 +277,7 @@ mod tests {
         assert!(error.message.contains("squash"));
     }
 
+    /// Covers the case: rejects missing repository.
     #[test]
     fn rejects_missing_repository() {
         let args = BoundArgs::new("git.pull");
@@ -271,6 +285,7 @@ mod tests {
         assert_eq!(error.code, ErrorCode::MissingParam);
     }
 
+    /// Covers the case: rejects values of the wrong type.
     #[test]
     fn rejects_values_of_the_wrong_type() {
         let repo = BoundArgs::new("git.pull").with("repo", ArgValue::Value(Value::Int(1)), false);
@@ -290,6 +305,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: rejects empty branch name.
     #[test]
     fn rejects_empty_branch_name() {
         let args = args().with("branch", text(""), false);
@@ -299,6 +315,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: maps modes to git options.
     #[test]
     fn maps_modes_to_git_options() {
         let options: Vec<_> = PullMode::ALL.iter().map(|mode| mode.git_option()).collect();

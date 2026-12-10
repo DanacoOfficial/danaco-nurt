@@ -6,7 +6,7 @@
 // Responsibility:   Running one test262 test on the engine of nurt-js in its strict, sloppy or module form.
 // Dependencies:     nurt-js, crate::metadata
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Running a test.
@@ -72,6 +72,7 @@ enum Form {
 struct FileHost;
 
 impl ModuleHost for FileHost {
+    /// Resolves the specifier of the module against the referrer.
     fn resolve(
         &self,
         _scope: &mut dyn Scope,
@@ -85,6 +86,7 @@ impl ModuleHost for FileHost {
         Ok(normalized.to_string_lossy().into_owned())
     }
 
+    /// Loads the source of the module at the address.
     fn load(
         &self,
         _scope: &mut dyn Scope,
@@ -98,6 +100,7 @@ impl ModuleHost for FileHost {
             })
     }
 
+    /// Fills the meta object of the module.
     fn init_meta(&self, scope: &mut dyn Scope, url: &str, meta: Value) -> JsResult<()> {
         scope.set_string(meta, "url", url)
     }
@@ -137,6 +140,7 @@ fn install_host(scope: &mut dyn Scope, printed: Rc<RefCell<Vec<String>>>) -> JsR
     scope.set_named(global, "$262", host)
 }
 
+/// Returns the name of the exception of the error.
 fn exception_name(error: &EngineError) -> String {
     match error {
         EngineError::Exception(exception) => exception.name.clone(),
@@ -145,6 +149,7 @@ fn exception_name(error: &EngineError) -> String {
     }
 }
 
+/// Describes the error as text.
 fn describe(error: &EngineError) -> String {
     match error {
         EngineError::Exception(exception) => format!("{}: {}", exception.name, exception.message),
@@ -180,6 +185,7 @@ fn drain(runtime: &Runtime, deadline: Instant) -> Result<(), EngineError> {
     Ok(())
 }
 
+/// Runs the test source in the form and returns its outcome.
 fn run_form(
     path: &Path,
     source: &str,

@@ -6,7 +6,7 @@
 // Responsibility:   Behaviour of `search`: patterns, options, outputs, inputs, encodings and the use of the code service.
 // Dependencies:     nurt_contracts, nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Behaviour of `search`: patterns, options, outputs, inputs, encodings and

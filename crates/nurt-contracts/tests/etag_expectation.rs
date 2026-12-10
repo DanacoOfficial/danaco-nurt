@@ -6,7 +6,7 @@
 // Responsibility:   Text form of entity tags and the expectation of `if_match`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-03
+// Version:          0.1.10, 2026-12-03
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Text form of entity tags and the expectation of `if_match`: both forms
@@ -62,6 +62,21 @@ fn an_expectation_is_a_full_tag_or_a_content_hash() {
         EtagExpectation::parse(&tag(None).to_text()),
         Some(EtagExpectation::Tag(tag(None)))
     );
+}
+
+#[test]
+fn the_first_digits_of_a_hash_are_an_expectation_as_the_reports_show_them() {
+    let hash = ContentHash([0x4f; 32]);
+    let shown = &hash.to_string()[ContentHash::PREFIX.len()..][..8];
+    for text in [shown.to_owned(), format!("sha256:{}", shown.to_uppercase())] {
+        let expected = EtagExpectation::parse(&text).unwrap();
+        assert!(expected.needs_hash(), "{text}");
+        assert!(expected.matches(&tag(Some(hash))), "{text}");
+        assert!(!expected.matches(&tag(Some(ContentHash([1; 32])))), "{text}");
+        assert!(!expected.matches(&tag(None)), "{text}");
+    }
+    assert_eq!(EtagExpectation::parse(&shown[..7]), None);
+    assert_eq!(EtagExpectation::parse("4f4f4f4g"), None);
 }
 
 #[test]

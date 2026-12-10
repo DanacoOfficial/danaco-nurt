@@ -6,7 +6,7 @@
 // Responsibility:   Execution of tasks: one run per task and seed, each in its own temporary directory, recorded as a run log.
 // Dependencies:     sha2
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Execution of tasks: one run per task and seed, each in its own
@@ -238,6 +238,7 @@ impl<'a> Runner<'a> {
         RunReport { run_id, status }
     }
 
+    /// Prepares the tool of the run.
     fn prepare_tool(
         &self,
         root: &Path,
@@ -288,6 +289,7 @@ impl<'a> Runner<'a> {
         })
     }
 
+    /// Builds the header of the run log.
     fn header(
         &self,
         task: &TaskFile,
@@ -328,6 +330,7 @@ impl<'a> Runner<'a> {
         }
     }
 
+    /// Runs the script of the task.
     fn run_script(
         &self,
         script: Option<&str>,
@@ -349,6 +352,7 @@ impl<'a> Runner<'a> {
         }
     }
 
+    /// Executes the run of the task and returns its outcome.
     fn execute(
         &self,
         task: &TaskFile,
@@ -434,6 +438,7 @@ impl<'a> Runner<'a> {
         Ok((outcome, passed))
     }
 
+    /// Judges the finished run and returns the verdict.
     fn judge(
         &self,
         task: &TaskFile,
@@ -468,6 +473,7 @@ impl<'a> Runner<'a> {
     }
 }
 
+/// Adds the status to the counts of the summary.
 fn count(summary: &mut SeriesSummary, status: &RunStatus) {
     match status {
         RunStatus::Logged { outcome, passed } => {
@@ -484,6 +490,7 @@ fn count(summary: &mut SeriesSummary, status: &RunStatus) {
 mod tests {
     use super::*;
 
+    /// Covers the case: labels and hashes.
     #[test]
     fn labels_and_hashes() {
         assert_eq!(path_label("org/model:1"), "org-model-1");
@@ -493,6 +500,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: counts statuses.
     #[test]
     fn counts_statuses() {
         let mut summary = SeriesSummary::default();

@@ -6,7 +6,7 @@
 // Responsibility:   Get-Random, New-Guid, New-Object, Read-Host, Get-Host, Get-Culture, Get-UICulture, Get-Uptime, Get-Error, Get-TypeData, Update-TypeData and Get-FormatData.
 // Dependencies:     nurt_ps_runtime, uuid
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Small utility cmdlets: `Get-Random`, `New-Guid`, `New-Object`,
@@ -41,12 +41,14 @@ thread_local! {
     static STATE: Cell<u64> = const { Cell::new(0) };
 }
 
+/// Mixes the bits of the value.
 fn mix(mut value: u64) -> u64 {
     value = (value ^ (value >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
     value = (value ^ (value >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
     value ^ (value >> 31)
 }
 
+/// Returns a seed that is derived from the time.
 fn time_seed() -> u64 {
     let elapsed = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -76,6 +78,7 @@ pub(crate) fn seed(value: i64) {
     STATE.with(|cell| cell.set(mix(num_traits::AsPrimitive::<u64>::as_(value)) | 1));
 }
 
+/// Returns a random number below the range.
 fn below(range: u64) -> u64 {
     if range == 0 {
         return 0;
@@ -83,6 +86,7 @@ fn below(range: u64) -> u64 {
     ((u128::from(next_u64()) * u128::from(range)) >> 64) as u64
 }
 
+/// Returns a random number between zero and one.
 fn unit_double() -> f64 {
     (next_u64() >> 11) as f64 / (1u64 << 53) as f64
 }
@@ -259,6 +263,7 @@ fn register_get_formatdata(registry: &mut CommandRegistry, platform: Platform) {
     });
 }
 
+/// Collects the input objects of the Get-Random cmdlet.
 fn random_collect(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if args.has("InputObject") {
         for item in args.items("InputObject") {
@@ -272,6 +277,7 @@ fn random_collect(state: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Arg
     Ok(())
 }
 
+/// Returns whether the value is a floating point number.
 fn is_floating(value: &Value) -> bool {
     matches!(
         value,
@@ -279,6 +285,7 @@ fn is_floating(value: &Value) -> bool {
     ) || matches!(value, Value::String(text) if text.contains('.'))
 }
 
+/// Returns the integer value in the smallest fitting type.
 fn number_value(value: i64) -> Value {
     match i32::try_from(value) {
         Ok(small) => Value::Int32(small),
@@ -286,6 +293,7 @@ fn number_value(value: i64) -> Value {
     }
 }
 
+/// Shuffles the items in place.
 fn shuffle(items: &mut [Value]) {
     for index in (1..items.len()).rev() {
         let other = num_traits::AsPrimitive::<usize>::as_(below(index as u64 + 1));
@@ -293,6 +301,7 @@ fn shuffle(items: &mut [Value]) {
     }
 }
 
+/// Finishes the Get-Random cmdlet.
 fn random_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(value) = args.int("SetSeed") {
         seed(value);
@@ -346,6 +355,7 @@ fn random_done(items: &mut Vec<Value>, cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Builds the error for the invalid range of the numbers.
 fn range_error(low: f64, high: f64) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.ParameterBindingValidationException",
@@ -377,6 +387,7 @@ pub(crate) fn resolve_type(cx: &mut dyn CallContext, text: &str) -> Option<TypeR
     cx.types().resolve(trimmed, &[], &namespaces)
 }
 
+/// Splits the text at the top level separators.
 fn split_top_level(text: &str) -> Vec<String> {
     let mut parts = Vec::new();
     let mut depth = 0;
@@ -415,6 +426,7 @@ pub(crate) fn make_instance(
     }
 }
 
+/// Implements the New-Guid cmdlet.
 fn new_guid_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     let text = uuid::Uuid::new_v4().to_string();
     let value = make_instance(
@@ -426,6 +438,7 @@ fn new_guid_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> R
     cx.write_object(value)
 }
 
+/// Builds the error for the type that was not found.
 fn type_not_found(name: &str) -> RuntimeError {
     RuntimeError::new(
         "System.Management.Automation.PSArgumentException",
@@ -437,6 +450,7 @@ fn type_not_found(name: &str) -> RuntimeError {
     .with_category(ErrorCategory::InvalidType)
 }
 
+/// Applies the properties to the target object.
 fn apply_properties(
     cx: &mut dyn CmdletContext,
     target: &Value,
@@ -471,6 +485,7 @@ fn apply_properties(
     Ok(())
 }
 
+/// Implements the New-Object cmdlet.
 fn new_object_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let properties = match args.value("Property") {
         Some(Value::Hashtable(table)) => Some(table),
@@ -504,6 +519,7 @@ fn new_object_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     cx.write_object(created)
 }
 
+/// Implements the Read-Host cmdlet.
 fn read_host_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let prompt = args.text(cx, "Prompt");
     let secure = args.flag("AsSecureString") || args.flag("MaskInput");
@@ -524,6 +540,7 @@ fn read_host_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
     }
 }
 
+/// Returns the name of the current culture.
 fn culture_name(cx: &mut dyn CallContext) -> String {
     match cx.get_variable("PSCulture") {
         Some(value) if !value.is_null() => cx.to_text(&value),
@@ -531,6 +548,7 @@ fn culture_name(cx: &mut dyn CallContext) -> String {
     }
 }
 
+/// Builds the culture object of the name.
 fn culture_object(cx: &mut dyn CallContext, name: &str) -> Value {
     let language = name.split('-').next().unwrap_or(name).to_owned();
     let fallback = custom_typed(
@@ -583,12 +601,14 @@ fn culture_object(cx: &mut dyn CallContext, name: &str) -> Value {
     )
 }
 
+/// Implements the Get-Culture cmdlet.
 fn get_culture_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let name = args.text(cx, "Name").unwrap_or_else(|| culture_name(cx));
     let value = culture_object(cx, &name);
     cx.write_object(value)
 }
 
+/// Returns the record of the host when it is available.
 fn host_record(cx: &mut dyn CmdletContext) -> Result<Option<serde_json::Value>, RuntimeError> {
     if cx.system().is_none() {
         return Ok(None);
@@ -597,6 +617,7 @@ fn host_record(cx: &mut dyn CmdletContext) -> Result<Option<serde_json::Value>, 
     Ok(result.records.into_iter().next())
 }
 
+/// Implements the Get-Uptime cmdlet.
 fn get_uptime_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let record = host_record(cx)?;
     let Some(record) = record else {
@@ -616,6 +637,7 @@ fn get_uptime_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> 
     cx.write_object(seconds_span(milliseconds / 1000.0))
 }
 
+/// Implements the Get-Host cmdlet.
 fn get_host_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> Run {
     let name = cx.host().name().to_owned();
     let width = cx.host().width();
@@ -682,6 +704,7 @@ fn get_host_step(_state: &mut (), cx: &mut dyn CmdletContext, _args: &Args) -> R
     cx.write_object(object)
 }
 
+/// Implements the Get-Error cmdlet.
 fn get_error_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     if let Some(input) = current_input(cx, args) {
         return cx.write_object(input);
@@ -696,6 +719,7 @@ fn get_error_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> R
 
 const TYPE_DATA_VARIABLE: &str = "__NurtTypeData";
 
+/// Returns the table of the type data of the session.
 fn type_data_table(cx: &mut dyn CmdletContext) -> PsHashtable {
     match cx.session().get_variable(TYPE_DATA_VARIABLE) {
         Some(Value::Hashtable(table)) => table,
@@ -703,6 +727,7 @@ fn type_data_table(cx: &mut dyn CmdletContext) -> PsHashtable {
     }
 }
 
+/// Implements the Get-TypeData cmdlet.
 fn get_type_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let table = type_data_table(cx);
     let wanted = args.texts(cx, "TypeName");
@@ -730,6 +755,7 @@ fn get_type_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) 
     Ok(())
 }
 
+/// Implements the Update-TypeData cmdlet.
 fn update_type_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let name = args.text(cx, "TypeName").unwrap_or_default();
     let table = type_data_table(cx);
@@ -782,6 +808,7 @@ const KNOWN_FORMATS: &[&str] = &[
     "System.TimeSpan",
 ];
 
+/// Implements the Get-FormatData cmdlet.
 fn get_format_data_step(_state: &mut (), cx: &mut dyn CmdletContext, args: &Args) -> Run {
     let wanted = args.texts(cx, "TypeName");
     for name in KNOWN_FORMATS {

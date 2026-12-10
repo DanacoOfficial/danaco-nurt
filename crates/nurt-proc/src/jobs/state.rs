@@ -6,7 +6,7 @@
 // Responsibility:   Job states and their transitions.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Job states and their transitions.
@@ -73,6 +73,7 @@ pub(crate) enum Action {
 }
 
 impl Action {
+    /// Returns the name of the action.
     fn name(self) -> &'static str {
         match self {
             Self::Stop => "stop",
@@ -126,6 +127,7 @@ pub(crate) fn check_action(id: &str, state: JobState, action: Action) -> Result<
     })
 }
 
+/// Returns the state that the action requires.
 fn needs(action: Action) -> &'static str {
     match action {
         Action::Stop | Action::Signal | Action::SetPriority => "a running or suspended job",
@@ -145,6 +147,7 @@ mod tests {
     use super::*;
     use crate::iface::ResourceUsage;
 
+    /// Builds the end of the process from the exit code and the kill source.
     fn end(exit_code: Option<i32>, killed_by: Option<KilledBy>) -> ProcessEnd {
         ProcessEnd {
             exit_code,
@@ -160,6 +163,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: maps process ends to final states.
     #[test]
     fn maps_process_ends_to_final_states() {
         assert_eq!(final_state(&end(Some(0), None)), JobState::Exited);
@@ -187,6 +191,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: reports four final states in events.
     #[test]
     fn reports_four_final_states_in_events() {
         assert_eq!(job_end(JobState::Exited), JobEnd::Exited);
@@ -198,6 +203,7 @@ mod tests {
         assert_eq!(job_end(JobState::Lost), JobEnd::Failed);
     }
 
+    /// Covers the case: allows actions only in matching states.
     #[test]
     fn allows_actions_only_in_matching_states() {
         assert!(check_action("j1", JobState::Running, Action::Stop).is_ok());
@@ -208,6 +214,7 @@ mod tests {
         assert!(check_action("j1", JobState::Lost, Action::Retry).is_ok());
     }
 
+    /// Covers the case: rejects actions with a ready fix.
     #[test]
     fn rejects_actions_with_a_ready_fix() {
         let error = check_action("j4", JobState::Running, Action::Remove).unwrap_err();

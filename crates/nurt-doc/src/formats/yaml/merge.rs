@@ -6,7 +6,7 @@
 // Responsibility:   Keys of YAML mappings: merge keys `<<` and explicit keys `? `.
 // Dependencies:     indexmap, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Keys of YAML mappings: merge keys `<<` and explicit keys `? `.
@@ -66,6 +66,7 @@ pub fn key_name(model: &YamlModel, key: NodeId) -> Option<String> {
     key_name_with(model, model.anchors(), key)
 }
 
+/// Returns the name of the key node, following anchors.
 pub(crate) fn key_name_with(model: &YamlModel, anchors: &Anchors, key: NodeId) -> Option<String> {
     let target = anchors.resolve(key)?;
     let mut text = String::new();
@@ -73,6 +74,7 @@ pub(crate) fn key_name_with(model: &YamlModel, anchors: &Anchors, key: NodeId) -
     Some(text)
 }
 
+/// Writes the node in the flow style.
 fn write_flow(
     model: &YamlModel,
     anchors: &Anchors,
@@ -122,6 +124,7 @@ pub fn merge_sources(model: &YamlModel, map: NodeId) -> Vec<NodeId> {
     sources_with(model, model.anchors(), map)
 }
 
+/// Returns the merge sources of the map.
 fn sources_with(model: &YamlModel, anchors: &Anchors, map: NodeId) -> Vec<NodeId> {
     let Some(mapping) = model.node(map).as_mapping() else {
         return Vec::new();
@@ -152,6 +155,7 @@ pub fn local_entry<'m>(model: &'m YamlModel, map: NodeId, name: &str) -> Option<
     local_entry_with(model, model.anchors(), map, name)
 }
 
+/// Returns the local entry of the map with the name.
 fn local_entry_with<'m>(
     model: &'m YamlModel,
     anchors: &Anchors,
@@ -276,6 +280,7 @@ pub fn guard_key_edits(model: &YamlModel, edits: &[ByteEdit]) -> Result<()> {
     Ok(())
 }
 
+/// Reports whether the edit touches the range.
 fn touches(edit: &ByteEdit, start: usize, end: usize) -> bool {
     let span = edit.span;
     if span.is_empty() {

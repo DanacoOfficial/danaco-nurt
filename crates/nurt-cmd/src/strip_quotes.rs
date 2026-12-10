@@ -6,7 +6,7 @@
 // Responsibility:   Quote rule of the command line after cmd /C and cmd /K.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Quote rule of the command line after `cmd /C` and `cmd /K`.
@@ -116,6 +116,7 @@ mod tests {
         case: Vec<Case>,
     }
 
+    /// Covers the case: table cases match.
     #[test]
     fn table_cases_match() {
         let path = concat!(
@@ -142,6 +143,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: unchanged line is borrowed.
     #[test]
     fn unchanged_line_is_borrowed() {
         let line = "echo \"a b\"";
@@ -156,6 +158,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: changed line is owned.
     #[test]
     fn changed_line_is_owned() {
         assert!(matches!(
@@ -164,6 +167,7 @@ mod tests {
         ));
     }
 
+    /// Covers the case: predicate receives the text between the quotes.
     #[test]
     fn predicate_receives_the_text_between_the_quotes() {
         let seen = RefCell::new(Vec::new());
@@ -176,6 +180,7 @@ mod tests {
         assert_eq!(*seen.borrow(), vec!["C:\\My Dir\\p.exe".to_string()]);
     }
 
+    /// Covers the case: predicate is not called when another condition fails.
     #[test]
     fn predicate_is_not_called_when_another_condition_fails() {
         let calls = RefCell::new(0_u32);
@@ -198,6 +203,7 @@ mod tests {
         assert_eq!(*calls.borrow(), 0);
     }
 
+    /// Covers the case: executable check is the last condition.
     #[test]
     fn executable_check_is_the_last_condition() {
         let calls = RefCell::new(0_u32);

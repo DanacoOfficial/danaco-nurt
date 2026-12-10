@@ -6,7 +6,7 @@
 // Responsibility:   Test framework detection, commands and output parsers.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Test framework detection, commands and output parsers.
@@ -15,6 +15,7 @@ use std::path::Path;
 
 use nurt_contracts::record::{TestFramework, TestResult};
 
+pub(crate) mod affected;
 pub(crate) mod command;
 pub(crate) mod detect;
 pub(crate) mod frameworks;
@@ -88,6 +89,8 @@ pub(crate) struct PlanRequest<'a> {
     pub(crate) targets: &'a [String],
     pub(crate) filter: Option<&'a str>,
     pub(crate) bail: bool,
+    /// Packages whose tests run, for `cargo`; empty runs the whole workspace.
+    pub(crate) packages: &'a [String],
     /// Results to run again; empty runs the whole scope.
     pub(crate) only: &'a [TestResult],
     /// File the framework writes its machine-readable report to.

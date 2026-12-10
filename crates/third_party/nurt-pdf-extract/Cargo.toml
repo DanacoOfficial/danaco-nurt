@@ -6,7 +6,7 @@
 # Responsibility:   Configuration or catalog data of crates/third_party/nurt-pdf-extract/Cargo.toml.
 # Dependencies:     none
 # Author:           Danaco Official
-# Version:          0.1.1, 2026-11-27
+# Version:          0.1.10, 2026-12-10
 # License:          see the LICENSE file or https://www.danaco-group.pl
 
 [package]
@@ -29,9 +29,11 @@ encoding_rs = { workspace = true }
 euclid = { workspace = true }
 log = { workspace = true }
 lopdf = { workspace = true }
-postscript = { workspace = true }
 type1-encoding-parser = { workspace = true }
 unicode-normalization = { workspace = true }
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
 
 # Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 # Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

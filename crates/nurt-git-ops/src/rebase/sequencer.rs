@@ -6,7 +6,7 @@
 // Responsibility:   Replay of commits in the object database.
 // Dependencies:     bstr, gix, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replay of commits in the object database.
@@ -246,6 +246,7 @@ impl<'r> UntrackedGuard<'r> {
         Ok(())
     }
 
+    /// Returns whether the path is ignored.
     fn is_ignored(&mut self, path: &BStr, is_dir: bool) -> Result<bool> {
         let mode = is_dir.then_some(gix_index::entry::Mode::DIR);
         let platform = self
@@ -331,6 +332,7 @@ impl<'r> Replay<'r> {
         format!("{} ({what}): {}", self.action, subject.to_str_lossy())
     }
 
+    /// Picks the commit of the item and returns the stop when it occurs.
     fn pick(&mut self, progress: &mut Progress, item: &TodoItem) -> Result<Option<Stop>> {
         let commit = objects::read_commit(self.repo, item.id)?;
         progress.attempted = true;
@@ -435,12 +437,14 @@ impl<'r> Replay<'r> {
 mod tests {
     use super::*;
 
+    /// Covers the case: native paths join every component.
     #[test]
     fn native_paths_join_every_component() {
         let path = native(Path::new("/r"), BStr::new("d/e/f.txt"));
         assert_eq!(path, Path::new("/r").join("d").join("e").join("f.txt"));
     }
 
+    /// Covers the case: native paths keep the bytes of names that are not utf8.
     #[cfg(unix)]
     #[test]
     fn native_paths_keep_the_bytes_of_names_that_are_not_utf8() {
@@ -449,6 +453,7 @@ mod tests {
         assert_eq!(path.as_os_str().as_bytes(), b"/r/d/\xff\xfe.txt");
     }
 
+    /// Covers the case: advancing logs the previous and the new commit.
     #[test]
     fn advancing_logs_the_previous_and_the_new_commit() {
         let one = ObjectId::from_bytes_or_panic(&[1; 20]);

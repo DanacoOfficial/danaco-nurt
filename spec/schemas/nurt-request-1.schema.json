@@ -34,7 +34,7 @@
       "description": "Call options shared by every command; an absent option takes its value from the configuration or the built-in default.",
       "properties": {
         "preview": { "type": "boolean", "default": false, "description": "Only compute targets and effect; change nothing." },
-        "approve": { "type": "boolean", "description": "Approve a change that reaches scope.approve_targets or scope.approve_bytes; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one." },
+        "approve": { "type": "boolean", "description": "Approve a critical command or a run with elevated rights; without the approval such a change is planned and not applied (E_APPROVAL_REQUIRED). False withholds the approval even when the host grants one." },
         "base": { "type": "string", "description": "Absolute directory against which relative paths are resolved." },
         "limit": { "type": "integer", "minimum": 1, "maximum": 5000, "default": 50, "description": "Records or changes per page." },
         "fields": { "type": "array", "items": { "type": "string", "minLength": 1 }, "description": "Fields of the result to keep." },
@@ -51,7 +51,8 @@
         "script": { "type": "boolean", "default": false, "description": "Script mode: several pipelines, each its own operation." },
         "trace": { "type": "boolean", "default": false, "description": "Write the trace of the execution into the member trace of the report." },
         "privilege": { "enum": ["account", "elevated", "auto"], "default": "account", "description": "Rights of the operation: the account, the administrator, or the account with one elevated repetition after E_PERMISSION or E_PRIVILEGE." },
-        "as_user": { "type": "string", "minLength": 1, "description": "Account that runs the operation (Linux and macOS); implies elevation for the switch." }
+        "as_user": { "type": "string", "minLength": 1, "description": "Account that runs the operation (Linux and macOS); implies elevation for the switch." },
+        "answer": { "type": "boolean", "description": "Open the text of the result with a short answer in sentences, in the language of the call, at most 300 characters. Default true for a command written as a sentence in natural language and false for any other program." }
       }
     },
     "format": {

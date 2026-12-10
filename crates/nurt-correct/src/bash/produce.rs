@@ -6,7 +6,7 @@
 // Responsibility:   Commands that produce or consume text and records around the table entries.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Commands that produce or consume text and records around the table
@@ -147,6 +147,7 @@ enum Redirect {
     Unsupported,
 }
 
+/// Classifies the redirection.
 fn classify(redirection: &Redirection) -> Redirect {
     let redirect = &redirection.redirect;
     let target = redirection.target.as_ref().and_then(|t| t.value.literal());
@@ -229,6 +230,7 @@ pub(crate) fn output_target(simple: &Simple) -> Option<Output> {
     })
 }
 
+/// Reports whether the command produces content.
 fn is_content(simple: &Simple) -> bool {
     simple
         .words
@@ -340,6 +342,7 @@ fn redirect_run(
     Ok(variants)
 }
 
+/// Translates a command that writes text.
 fn write_text(
     session: &Session<'_>,
     rule: &str,
@@ -364,6 +367,7 @@ fn file_output(simple: &Simple) -> Option<Output> {
     })
 }
 
+/// Translates a command that writes a file.
 fn write_file(
     session: &Session<'_>,
     rule: &str,
@@ -401,6 +405,7 @@ fn write_file(
     Ok(Variants::one(vec![stage], "effect"))
 }
 
+/// Builds the error of a command that has no file.
 fn no_file(session: &Session<'_>, simple: &Simple, text: &str) -> Error {
     let stage = Stage {
         name: "evaluate".to_owned(),
@@ -433,6 +438,7 @@ pub(crate) fn content_without_file(
     }
 }
 
+/// Returns the content that the command produces.
 fn content(session: &Session<'_>, simple: &Simple) -> Result<Variants, Error> {
     let text = text_of(session, simple)?;
     if file_output(simple).is_none() {
@@ -489,6 +495,7 @@ pub(crate) fn echo_into_tee(
     )
 }
 
+/// Returns the text that the command produces.
 fn text_of(session: &Session<'_>, simple: &Simple) -> Result<String, Error> {
     let name = simple
         .words
@@ -518,6 +525,7 @@ fn text_of(session: &Session<'_>, simple: &Simple) -> Result<String, Error> {
     }
 }
 
+/// Returns the output of the echo command.
 fn echo(words: &[(String, Span)]) -> String {
     let mut newline = true;
     let mut escapes = false;
@@ -582,6 +590,7 @@ fn unescape(text: &str, quote_escape: bool) -> String {
     out
 }
 
+/// Returns the output of the printf command.
 fn printf(
     session: &Session<'_>,
     simple: &Simple,
@@ -626,6 +635,7 @@ fn printf(
     Ok(out)
 }
 
+/// Translates a here document.
 fn here_document(
     session: &Session<'_>,
     simple: &Simple,
@@ -1198,6 +1208,7 @@ struct Batching {
 }
 
 impl Batching {
+    /// Reports whether a batch or a parallel option is set.
     fn is_set(self) -> bool {
         self.batch.is_some() || self.parallel.is_some()
     }
@@ -1477,6 +1488,7 @@ fn tee_files(
     Ok((mode, files))
 }
 
+/// Translates the output of the tee command.
 fn tee_output(
     session: &Session<'_>,
     simple: &Simple,
@@ -1575,6 +1587,7 @@ fn is_absolute_time(text: &str) -> bool {
 mod tests {
     use super::*;
 
+    /// Returns a span for the tests.
     fn span() -> Span {
         Span {
             line: 1,
@@ -1584,10 +1597,12 @@ mod tests {
         }
     }
 
+    /// Builds the words with spans for the tests.
     fn words(list: &[&str]) -> Vec<(String, Span)> {
         list.iter().map(|w| ((*w).to_owned(), span())).collect()
     }
 
+    /// Covers the case: echo flags and escapes.
     #[test]
     fn echo_flags_and_escapes() {
         assert_eq!(echo(&words(&["a", "b"])), "a b\n");
@@ -1598,6 +1613,7 @@ mod tests {
         assert_eq!(echo(&words(&["-x"])), "-x\n");
     }
 
+    /// Covers the case: echo with only flags or no words.
     #[test]
     fn echo_with_only_flags_or_no_words() {
         assert_eq!(echo(&words(&["-n"])), "");
@@ -1609,12 +1625,14 @@ mod tests {
         assert_eq!(echo(&words(&["zażółć", "gęślą"])), "zażółć gęślą\n");
     }
 
+    /// Covers the case: unescape keeps unknown escapes.
     #[test]
     fn unescape_keeps_unknown_escapes() {
         assert_eq!(unescape("a\\qb\\", true), "a\\qb\\");
         assert_eq!(unescape("\\r\\\\\\\"", true), "\r\\\"");
     }
 
+    /// Covers the case: echo keeps a backslash before a quote and printf does not.
     #[test]
     fn echo_keeps_a_backslash_before_a_quote_and_printf_does_not() {
         assert_eq!(unescape("a\\\"b", false), "a\\\"b");
@@ -1622,6 +1640,7 @@ mod tests {
         assert_eq!(echo(&words(&["-e", "a\\\"b\\n"])), "a\\\"b\n\n");
     }
 
+    /// Covers the case: absolute time shape.
     #[test]
     fn absolute_time_shape() {
         assert!(is_absolute_time("2026-11-22T10:00"));

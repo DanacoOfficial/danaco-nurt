@@ -6,7 +6,7 @@
 // Responsibility:   Control constructs of the surface tree: conditions, loops, `steps`, functions and script parameters.
 // Dependencies:     schemars, serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control constructs of the surface tree: conditions, loops, `steps`,
@@ -15,7 +15,7 @@
 //! Every construct is a statement node; a block is a list of statements.
 //! No construct holds program text: conditions and values are expressions of
 //! the tree, so a construct is checked before any effect and executed as one
-//! journal entry.
+//! log entry.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

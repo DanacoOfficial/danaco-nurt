@@ -6,7 +6,7 @@
 // Responsibility:   Control channel of the service.
 // Dependencies:     nurt_contracts, protocol, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Control channel of the service: a Unix socket `service.sock` in the
@@ -165,6 +165,7 @@ impl Server {
     }
 }
 
+/// Accepts the connections and serves each one.
 fn accept_loop(
     listener: &dyn Listener,
     hub: &Arc<Hub>,
@@ -196,6 +197,7 @@ fn accept_loop(
     }
 }
 
+/// Serves one connection until it closes.
 fn serve_connection(client: &str, accepted: Accepted, hub: &Hub, control: &dyn Control) {
     let Accepted {
         mut reader,
@@ -251,6 +253,7 @@ pub(crate) fn handle_line(client: &str, line: &[u8], hub: &Hub, control: &dyn Co
     }
 }
 
+/// Dispatches the request to the control or the hub.
 fn dispatch(
     client: &str,
     request: &Request,

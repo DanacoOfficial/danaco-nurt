@@ -11,7 +11,7 @@ commands: [find, filter, select, count, summarize, group, first, sort, run, sear
 <!-- Responsibility:   Guide: keeping large results small with paging, field selection, counting, summaries and saved output. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # large-results
@@ -52,6 +52,18 @@ find "/srv/app" |> count
 find "/srv/app" |> summarize size by: type
 search "deprecated" "/srv/app/src" |> group path
 ```
+
+Questions that are often answered with a chain of shell programs have a one-call form: the lines of the files of a tree per directory, the commits of a branch ahead of and behind another, the files of the difference of two revisions and the results of the tests in a log.
+
+```nurt
+search /^/ "/srv/app/src" glob: "**/*.rs" |> summarize by: directory
+git.log "/srv/app" revision: "origin/main..HEAD" |> count
+git.log "/srv/app" revision: "HEAD..origin/main" |> count
+git.diff "/srv/app" from: "origin/main" to: "HEAD" stat: true
+search /\.\.\. (ok|FAILED|ignored)$/ "/srv/app/test.log" |> group groups.1
+```
+
+`by: directory` groups any records that have a `path` by the directory of the path. The capture `groups.1` of a match is the text of the first group of the pattern.
 
 ## Narrowing early
 

@@ -3,14 +3,14 @@
 // https://github.com/DanacoOfficial | support@danaco-group.pl
 //
 // Module:           crates/nurt-files/tests/convert_golden.rs
-// Responsibility:   Examples of `docs/commands/convert.md`, run on the virtual file system with the recording journal.
+// Responsibility:   Examples of `docs/commands/convert.md`, run on the virtual file system with the recording log.
 // Dependencies:     nurt_contracts, nurt_testkit, nurt_text
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Examples of `docs/commands/convert.md`, run on the virtual file system
-//! with the recording journal.
+//! with the recording log.
 
 #![allow(
     clippy::indexing_slicing,
@@ -26,14 +26,14 @@ use std::sync::Arc;
 
 use nurt_contracts::error::{ErrorCode, Result};
 use nurt_contracts::fs::AbsPath;
-use nurt_contracts::journal::{JournalStore, TargetIndex, TargetPath};
+use nurt_contracts::log::{LogStore, TargetIndex, TargetPath};
 use nurt_contracts::record::{Effect, LineEnding};
 use nurt_contracts::report::Notable;
 use nurt_contracts::stage::{ArgValue, BoundArgs, RecordStream, StageData, StageImpl, StageInput};
 use nurt_contracts::value::{Record, RecordKind, Value};
 use nurt_testkit::ctx::TestContext;
 use nurt_testkit::fixtures::begin_request;
-use nurt_testkit::journal::JournalCall;
+use nurt_testkit::log::LogCall;
 use nurt_testkit::vfs::test_path;
 
 /// Windows-1250 text with Polish letters and CRLF line endings.
@@ -101,7 +101,7 @@ fn run(
     let plan = effect_stage.plan(args, input, &ctx)?;
     support_report::assert_plan_valid(args.command(), &plan.changes);
     let notable = plan.notable.iter().map(|entry| entry.code).collect();
-    let mut tx = test.journal().begin(begin_request("convert"));
+    let mut tx = test.log().begin(begin_request("convert"));
     let outcome = effect_stage.apply(args, plan, tx.as_mut(), &ctx)?;
     support_report::assert_changes_valid(args.command(), &outcome.changes);
     let StageData::Records(stream) = outcome.output.data else {
@@ -113,11 +113,11 @@ fn run(
 }
 
 fn declared(test: &TestContext) -> Vec<TargetPath> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Preserve { targets, .. } => Some(targets),
+            LogCall::Preserve { targets, .. } => Some(targets),
             _ => None,
         })
         .flatten()
@@ -125,16 +125,29 @@ fn declared(test: &TestContext) -> Vec<TargetPath> {
 }
 
 fn applied_ok(test: &TestContext) -> Vec<TargetIndex> {
-    test.journal()
+    test.log()
         .calls()
         .into_iter()
         .filter_map(|call| match call {
-            JournalCall::Apply {
+            LogCall::Apply {
                 index, ok: true, ..
             } => Some(index),
             _ => None,
         })
         .collect()
+}
+
+/// A conversion that changes the line endings shows the difference of the text
+/// in the change, as `edit` does, in the plan and in the result.
+#[test]
+fn a_conversion_of_line_endings_shows_the_difference_of_the_text() {
+    let test = with_files(&[("/srv/legacy/notes.txt", b"one\r\ntwo\r\n")]);
+    let given = args(&["/srv/legacy/notes.txt"], &[("line_ending", choice("lf"))]);
+    let (effect, _) = run(&test, &given, StageInput::none()).unwrap();
+    let change = effect.changes.unwrap().remove(0);
+    let hunks = change.diff.expect("the change carries the difference");
+    assert_eq!(hunks.len(), 1);
+    assert_eq!((change.added, change.removed), (Some(2), Some(2)));
 }
 
 /// Example `convert "/srv/legacy/notes.txt" encoding: "utf-8" line_ending: "lf"`
@@ -255,7 +268,7 @@ fn converts_dos_code_page_852_to_utf8() {
     let given = args(&["/srv/dos/menu.txt"], &[("encoding", text("utf-8"))]);
     let plan = effect_stage.plan(&given, StageInput::none(), &ctx).unwrap();
     assert_eq!(plan.changes[0].encoding_before.as_deref(), Some("ibm852"));
-    let mut tx = test.journal().begin(begin_request("convert"));
+    let mut tx = test.log().begin(begin_request("convert"));
     effect_stage.apply(&given, plan, tx.as_mut(), &ctx).unwrap();
     tx.commit().unwrap();
     assert_eq!(

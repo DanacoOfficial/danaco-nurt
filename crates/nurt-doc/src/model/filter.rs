@@ -6,7 +6,7 @@
 // Responsibility:   Evaluation of the filter expressions of key paths on the values of elements.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use std::cmp::Ordering;
@@ -39,10 +39,12 @@ pub(crate) fn matches(expr: &FilterExpr, element: &Value) -> bool {
     }
 }
 
+/// Returns the field at the path of the element.
 fn field<'v>(element: &'v Value, path: &[String]) -> Option<&'v Value> {
     path.iter().try_fold(element, |value, name| value.get(name))
 }
 
+/// Returns the value of the operand for the element.
 fn operand(expr: &FilterExpr, element: &Value) -> Option<Value> {
     match expr {
         FilterExpr::Field { path } => field(element, path).cloned(),
@@ -51,6 +53,7 @@ fn operand(expr: &FilterExpr, element: &Value) -> Option<Value> {
     }
 }
 
+/// Converts a literal of a filter to a value.
 fn literal(value: &FilterLiteral) -> Value {
     match value {
         FilterLiteral::Text(text) => Value::Text(text.clone()),
@@ -61,6 +64,7 @@ fn literal(value: &FilterLiteral) -> Value {
     }
 }
 
+/// Compares two optional values with the operator.
 fn compare(op: CompareOp, left: Option<&Value>, right: Option<&Value>) -> bool {
     match op {
         CompareOp::Eq => same(left, right),
@@ -75,6 +79,7 @@ fn compare(op: CompareOp, left: Option<&Value>, right: Option<&Value>) -> bool {
     }
 }
 
+/// Reports whether two optional values are equal.
 fn same(left: Option<&Value>, right: Option<&Value>) -> bool {
     match (left, right) {
         (None, None) => true,
@@ -83,6 +88,7 @@ fn same(left: Option<&Value>, right: Option<&Value>) -> bool {
     }
 }
 
+/// Returns the order of two optional values, if they can be compared.
 fn order(left: Option<&Value>, right: Option<&Value>) -> Option<Ordering> {
     let (left, right) = (left?, right?);
     if numeric(left) && numeric(right) {
@@ -94,6 +100,7 @@ fn order(left: Option<&Value>, right: Option<&Value>) -> Option<Ordering> {
     }
 }
 
+/// Returns the text of the value, if it has one.
 fn text_of(value: &Value) -> Option<&str> {
     match value {
         Value::Date(date) => Some(&date.text),

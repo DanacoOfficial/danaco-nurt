@@ -6,7 +6,7 @@
 // Responsibility:   The English content of the landing pages of the sections. Every statement summarises a page of the section; figures that the build counts come from website.src.data.facts.
 // Dependencies:     website.src.data.section-pages.types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 import type { SectionPagesContent } from './types';
@@ -18,10 +18,10 @@ export const sectionPagesEn: SectionPagesContent = {
     program: {
       eyebrow: 'The product',
       title: 'A command shell with program validation and change rollback',
-      lead: 'Danaco Nurt combines in a single executable 229 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
+      lead: 'Danaco Nurt combines in a single executable 230 commands for files, text, structured data, source code, Git repositories, processes and the configuration of Linux, Windows and macOS.',
       points: [
         { title: 'Validation before execution', text: 'Nurt verifies command names, parameters and value types before making any change. An error message includes a code, the location in the program and a proposed fix.' },
-        { title: 'Rollback of changes', text: 'Every file modification is recorded in a change journal. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
+        { title: 'Rollback of changes', text: 'Every file modification is recorded in a change log. The history command lists completed operations, undo restores the state before a selected operation, and redo applies it again.' },
         { title: 'A report of every change', text: 'After each run Nurt returns a change report in text, JSON or Markdown format, conforming to a published schema.' },
         { title: 'No external tools', text: 'Support for Git, archives, HTTP, documents and system administration is built into the program. Nurt does not require git, curl, unzip or any other tool.' },
       ],
@@ -37,7 +37,7 @@ export const sectionPagesEn: SectionPagesContent = {
           caption: 'If search does not find exactly 12 files, the program ends with E_ASSERT and replace makes no changes.',
         },
         {
-          title: 'nurt: review the journal and take an operation back',
+          title: 'nurt: review the log and take an operation back',
           code: 'history limit: 5\nundo 18',
           caption: 'history lists the last five operations, and undo 18 restores the files to their state before operation 18.',
         },
@@ -47,7 +47,7 @@ export const sectionPagesEn: SectionPagesContent = {
     map: {
       eyebrow: 'Commands',
       title: 'Commands by area of application',
-      lead: '229 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
+      lead: '230 commands in 11 groups. Each command has a documentation page describing its parameters, with examples.',
       action: 'All capabilities',
       cells: [
         { icon: 'folder-tree', title: 'Files and directories', code: 'list find info read lines write copy move remove rename create attributes', note: 'Every change, including the deletion of a file, is recorded in the log and can be rolled back.' },
@@ -97,7 +97,7 @@ export const sectionPagesEn: SectionPagesContent = {
     audiences: {
       eyebrow: 'Audiences',
       title: 'For AI labs and agent platform builders',
-      lead: 'Danaco Nurt replaces the set of shell tools available to a model with a single tool. Nurt validates the program, executes it, records the changes in the journal and returns a report.',
+      lead: 'Danaco Nurt replaces the set of shell tools available to a model with a single tool. Nurt validates the program, executes it, records the changes in the log and returns a report.',
       panels: [
         {
           icon: 'cpu',
@@ -190,8 +190,8 @@ export const sectionPagesEn: SectionPagesContent = {
       cells: [
         { slug: 'testing', icon: 'flask-conical', title: 'Testing', note: 'Test suites, supported platforms, and acceptance tests on clean systems and special volumes.' },
         { slug: 'conformance', icon: 'check-check', title: 'Conformance', note: 'Comparison with Git, the language specification and the conformance tests of the libraries.' },
-        { slug: 'performance', icon: 'gauge', title: 'Performance', note: 'Search and replace performance, the cost of the change journal, execution limits and scale tests.' },
-        { slug: 'reliability', icon: 'hard-drive', title: 'Reliability', note: 'Guarantees of the change journal after a crash and on a full disk, and operations marked as irreversible.' },
+        { slug: 'performance', icon: 'gauge', title: 'Performance', note: 'Search and replace performance, the cost of the change log, execution limits and scale tests.' },
+        { slug: 'reliability', icon: 'hard-drive', title: 'Reliability', note: 'Guarantees of the change log after a crash and on a full disk, and operations marked as irreversible.' },
         { slug: 'security', icon: 'shield-check', title: 'Security', note: 'The security model, protection of system paths, vulnerability reporting and checks in continuous integration.' },
         { slug: 'supply-chain', icon: 'package-check', title: 'Supply chain and releases', note: 'The dependency policy, the build and signing of releases, and the verification of checksums and signatures.' },
         { slug: 'engineering-standards', icon: 'list-checks', title: 'Engineering standards', note: 'Code standards, the commit convention, licence headers and automated compliance checks.' },
@@ -203,7 +203,7 @@ export const sectionPagesEn: SectionPagesContent = {
     flow: {
       eyebrow: 'Processing',
       title: 'Program execution in nine steps',
-      lead: 'Nurt parses the program text, verifies it against the command definitions, builds an execution plan, runs the commands, records the changes in the journal and generates a report.',
+      lead: 'Nurt parses the program text, verifies it against the command definitions, builds an execution plan, runs the commands, records the changes in the log and generates a report.',
       action: 'The engine, step by step',
       steps: [
         { index: '0', name: 'parse', text: 'Correction of minor notation errors and parsing of the program text.', effect: 'none' },
@@ -211,7 +211,7 @@ export const sectionPagesEn: SectionPagesContent = {
         { index: '2', name: 'read', text: 'Source and transform commands return records.', effect: 'reads only' },
         { index: '3', name: 'check', text: 'assert conditions checked before any change.', effect: 'none' },
         { index: '4', name: 'plan', text: 'The modifying command determines its set of changes; preview mode ends here.', effect: 'reads only' },
-        { index: '5', name: 'apply', text: 'Changes are applied in a journal transaction, after copies of the files are saved.', effect: 'change', change: true },
+        { index: '5', name: 'apply', text: 'Changes are applied in a log transaction, after copies of the files are saved.', effect: 'change', change: true },
         { index: '5a', name: 'after', text: 'Subsequent commands read the records that describe the changes.', effect: 'none' },
         { index: '6', name: 'verify', text: 'verify runs; a failure rolls the changes back automatically.', effect: 'rollback' },
         { index: '7', name: 'report', text: 'Generation of the change report.', effect: 'none' },
@@ -306,13 +306,13 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Version 0.1.9',
       version: '0.1.9',
       date: '9 December 2026',
-      text: 'The paths that run names outside watch are recorded for undo, and an irreversible effect of run needs an approval. accounts.*, groups.*, mount, unmount, modules.* and sysctl.set write journal entries on Linux. The release contains the changes of 0.1.8: the operation log nurt.log and the trash nurt.trash, git.init, named arguments in expressions and signed merge, rebase and pull.',
+      text: 'The paths that run names outside watch are recorded for undo, and an irreversible effect of run needs an approval. accounts.*, groups.*, mount, unmount, modules.* and sysctl.set write log entries on Linux. The release contains the changes of 0.1.8: the operation log nurt.log and the trash nurt.trash, git.init, named arguments in expressions and signed merge, rebase and pull.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
       timeline: [
-        { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, journal entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
+        { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
         { label: '2026-12-06', title: 'Version 0.1.8 (released with 0.1.9)', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
         { label: '2026-12-04', title: 'Version 0.1.7', text: 'The interpreters cmd, pwsh, node, npm and npx, nurt as sh and bash, and five new command groups.' },
       ],

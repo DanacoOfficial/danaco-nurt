@@ -6,7 +6,7 @@
 // Responsibility:   Deterministic mutation test of the variant C parser.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Deterministic mutation test of the variant C parser.
@@ -179,7 +179,7 @@ fn reference_texts() -> Vec<String> {
             .as_deref()
             .unwrap_or(env!("CARGO_MANIFEST_DIR")),
     )
-    .join("../../tests/d1/golden/ast/c");
+    .join("../../tests/language/golden/ast/c");
     let mut paths: Vec<_> = fs::read_dir(&directory)
         .expect("variant C golden directory exists")
         .map(|entry| entry.expect("directory entry").path())

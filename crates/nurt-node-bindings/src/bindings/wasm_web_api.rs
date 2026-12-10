@@ -6,7 +6,7 @@
 // Responsibility:   The internalBinding('wasm_web_api') binding: the hook for WebAssembly.compileStreaming.
 // Dependencies:     nurt_js, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The `wasm_web_api` binding.
@@ -52,6 +52,7 @@ pub fn register(scope: &mut dyn Scope, _environment: &Environment, exports: Valu
     Ok(())
 }
 
+/// Stores the implementation given as the first argument.
 fn set_implementation(scope: &mut dyn Scope, call: &CallInfo<'_>) -> JsResult<Value> {
     let function = call.arg(scope, 0);
     if scope.kind(function) != ValueKind::Function {

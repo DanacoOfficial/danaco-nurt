@@ -6,7 +6,7 @@
 // Responsibility:   Open files returned by the Linux back end.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Open files returned by the Linux back end.
@@ -30,6 +30,7 @@ pub(super) struct LinuxReadHandle {
 }
 
 impl LinuxReadHandle {
+    /// Creates the read handle from the descriptor and the path.
     pub(super) fn new(fd: OwnedFd, path: AbsPath) -> Self {
         Self {
             file: File::from(fd),
@@ -39,18 +40,21 @@ impl LinuxReadHandle {
 }
 
 impl Read for LinuxReadHandle {
+    /// Reads bytes into the buffer.
     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
         self.file.read(buf)
     }
 }
 
 impl Seek for LinuxReadHandle {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl ReadHandle for LinuxReadHandle {
+    /// Returns the metadata of the file.
     fn meta(&self) -> FsResult<FileMeta> {
         stat_fd(self.file.as_fd(), "meta", self.path.as_path())
     }
@@ -63,6 +67,7 @@ pub(super) struct LinuxWriteHandle {
 }
 
 impl LinuxWriteHandle {
+    /// Creates the write handle from the descriptor and the path.
     pub(super) fn new(fd: OwnedFd, path: AbsPath) -> Self {
         Self {
             file: File::from(fd),
@@ -72,26 +77,31 @@ impl LinuxWriteHandle {
 }
 
 impl Write for LinuxWriteHandle {
+    /// Writes the buffer to the file.
     fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
         self.file.write(buf)
     }
 
+    /// Flushes the file.
     fn flush(&mut self) -> io::Result<()> {
         self.file.flush()
     }
 }
 
 impl Seek for LinuxWriteHandle {
+    /// Moves the position of the file.
     fn seek(&mut self, pos: SeekFrom) -> io::Result<u64> {
         self.file.seek(pos)
     }
 }
 
 impl WriteHandle for LinuxWriteHandle {
+    /// Returns the path of the file.
     fn path(&self) -> &AbsPath {
         &self.path
     }
 
+    /// Synchronizes the file with the durability.
     fn sync(&mut self, durability: Durability) -> FsResult<()> {
         let fd = self.file.as_fd();
         let result = match durability {
@@ -101,11 +111,13 @@ impl WriteHandle for LinuxWriteHandle {
         result.map_err(|errno| sys_error(errno, "sync", self.path.as_path()))
     }
 
+    /// Sets the length of the file.
     fn set_length(&mut self, length: u64) -> FsResult<()> {
         retry(|| rustix::fs::ftruncate(self.file.as_fd(), length))
             .map_err(|errno| sys_error(errno, "set_length", self.path.as_path()))
     }
 
+    /// Applies the extended metadata to the file.
     fn apply_meta(&mut self, meta: &ExtendedMeta) -> FsResult<MetaTransferReport> {
         let fd = self.file.as_fd();
         Transfer {
@@ -126,12 +138,14 @@ pub(super) struct LinuxFileLock {
 }
 
 impl LinuxFileLock {
+    /// Creates the lock from the descriptor and the path.
     pub(super) fn new(fd: OwnedFd, path: AbsPath) -> Self {
         Self { _fd: fd, path }
     }
 }
 
 impl FileLock for LinuxFileLock {
+    /// Returns the path of the lock.
     fn path(&self) -> &AbsPath {
         &self.path
     }

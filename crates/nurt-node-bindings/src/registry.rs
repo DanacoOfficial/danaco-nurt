@@ -6,7 +6,7 @@
 // Responsibility:   Registry of internal bindings and the internalBinding lookup.
 // Dependencies:     nurt_js, crate::bindings, crate::environment, crate::errors
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Registry of internal bindings.
@@ -75,6 +75,7 @@ pub fn internal_binding(
     }
     let exports = scope.new_object()?;
     (definition.register)(scope, environment, exports)?;
+    bindings::permission_guard::guard(scope, environment, definition.name, exports)?;
     let kept = scope.persist(exports, 1)?;
     environment.cache_binding(definition.name, kept);
     Ok(exports)

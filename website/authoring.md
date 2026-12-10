@@ -6,7 +6,7 @@
 <!-- Responsibility:   Documents authoring.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Authoring the pages of the site
@@ -94,7 +94,7 @@ The Polish page is a translation, not a rewrite: the same headings in the same o
 
 - full Polish orthography with all diacritical marks; formal register, second person singular as in the product documentation only where the English text addresses the reader;
 - product names, command names, field names, code and file paths are not translated;
-- established terms: "dziennik" (journal), "cofanie" (undo), "raport skutków" (effect report), "katalog poleceń" (command catalog), "potok" (pipeline), "rekord" (record), "etap" (stage), "skrzynka" (crate), "wydanie" (release);
+- established terms: "dziennik" (log), "cofanie" (undo), "raport skutków" (effect report), "katalog poleceń" (command catalog), "potok" (pipeline), "rekord" (record), "etap" (stage), "skrzynka" (crate), "wydanie" (release);
 - the `description`, `title`, `eyebrow` and `lead` are translated; `order`, `section`, `related` and `updated` are copied.
 
 ## 7. Checks

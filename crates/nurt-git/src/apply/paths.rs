@@ -6,7 +6,7 @@
 // Responsibility:   Restoration of selected paths of the index or the working tree from the index or a tree, as `git restore` does in its default no-overlay mode.
 // Dependencies:     bstr, gix, gix_index, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Restoration of selected paths of the index or the working tree from the
@@ -97,6 +97,7 @@ pub fn plan_paths(ctx: &ApplyContext<'_>, request: &PathsRequest) -> Result<Appl
     super::layout::finish(ctx, &mut worktree, changes, true, true)
 }
 
+/// Converts the index into the tree map.
 fn index_map(index: &gix_index::State) -> TreeMap {
     index
         .entries()
@@ -106,6 +107,7 @@ fn index_map(index: &gix_index::State) -> TreeMap {
         .collect()
 }
 
+/// Selects the paths of the source that match the path specifications.
 fn select(
     ctx: &ApplyContext<'_>,
     source: &TreeMap,
@@ -169,6 +171,7 @@ fn select(
     Ok(selected)
 }
 
+/// Builds the error that reports that the specification matches no path.
 fn no_match(spec: &BStr) -> Error {
     Error::new(
         ErrorCode::NoMatch,
@@ -179,6 +182,7 @@ fn no_match(spec: &BStr) -> Error {
     .with_found(spec.to_string())
 }
 
+/// Restores the index entry of the path.
 fn restore_index(
     changes: &mut Changes,
     path: &BStr,
@@ -201,6 +205,7 @@ fn restore_index(
     changes.index.insert(path.to_owned(), change);
 }
 
+/// Restores the file of the path in the working tree.
 fn restore_file(
     ctx: &ApplyContext<'_>,
     worktree: &mut Worktree<'_>,

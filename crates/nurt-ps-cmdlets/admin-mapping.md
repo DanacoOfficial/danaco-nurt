@@ -6,7 +6,7 @@
 <!-- Responsibility:   Mapping of the administration cmdlets to the commands of the Nurt engine. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-04 -->
+<!-- Version:          0.1.10, 2026-12-04 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Mapping of the administration cmdlets to Nurt commands
@@ -183,10 +183,16 @@ The commands are those of the branch `feat/iis-config` of P9
 The provider `IIS:` itself is registered by the runtime (integration task):
 it calls `get_item` and `set_item_property`.
 
-## Remote execution over SSH (every system; P9)
+## Remote execution over SSH and WS-Management (every system; P9)
 
-PSRP over WSMan is not implemented (`E_PSRP_UNSUPPORTED`). `-HostName` and
-`-ComputerName` both reach the computer over SSH.
+`-HostName` (and `-ComputerName` with `-SSHTransport`) reach the computer over
+SSH. `-ComputerName` reaches it with the PowerShell remoting protocol over
+WS-Management (HTTPS, port 5986 unless `-Port` names another): with
+`-Credential` the account is proved with NTLM, or with a user name and password
+for `-Authentication Basic`; without `-Credential` (or with `-Authentication
+Kerberos`) the Kerberos ticket of the user is used, through the program `curl` of
+the system. The output of a script comes back as the text of its
+objects. Plain HTTP (port 5985) and CredSSP are `E_PSRP_UNSUPPORTED`.
 
 | Cmdlet | Command | State | Notes |
 |---|---|---|---|
@@ -194,6 +200,7 @@ PSRP over WSMan is not implemented (`E_PSRP_UNSUPPORTED`). `-HostName` and
 | `New-PSSession` | `remote.run <host> command: ["true"]` (connection test) | czeka na polecenie | the session object keeps the connection parameters |
 | `Enter-PSSession` | `remote.shell <host>` | czeka na polecenie | |
 | `Remove-PSSession` | none | gotowe | asks `ShouldProcess`; sessions hold no connection |
+| `Invoke-Command -ComputerName \| -Session`, `New-PSSession -ComputerName`, `Enter-PSSession -ComputerName` (WSMan) | `nurt-remote`: `Winrm::run_script` | gotowe | `-Credential`, `-Authentication` (NTLM, Basic, Kerberos), `-Port`; each command and each line of `Enter-PSSession` runs in a runspace pool of its own |
 | `Copy-Item -ToSession \| -FromSession` | `remote.copy <from> to: <to> recursive:` | czeka na polecenie | `remote::copy_item_session` is called by the `Copy-Item` of the utility crate before its local copy |
 
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->

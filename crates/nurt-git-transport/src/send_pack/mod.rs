@@ -6,7 +6,7 @@
 // Responsibility:   Client side of the send-pack protocol.
 // Dependencies:     advertisement, client, command, file_plan, objects, pack, refs, report
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Client side of the send-pack protocol.
@@ -15,7 +15,7 @@
 //! ([`discover`]), sends update commands with the selected capabilities and
 //! a pack of the missing objects ([`send`]) and reads the status report
 //! ([`PushReport`]). Protocol version 0 is used because version 2 has no
-//! push command. The module also plans journaled updates of reference files
+//! push command. The module also plans recorded updates of reference files
 //! ([`plan_ref_edits`], [`FilePlan`]), shared by the local tracking
 //! references of the pushing repository and by the in-process
 //! `receive-pack` service of [`crate::local::receive`].

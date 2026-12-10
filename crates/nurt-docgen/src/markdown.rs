@@ -6,7 +6,7 @@
 // Responsibility:   Markdown documents of `docs/` as a tree of blocks and inline elements.
 // Dependencies:     pulldown_cmark
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Markdown documents of `docs/` as a tree of blocks and inline elements.
@@ -197,10 +197,12 @@ pub fn split_cells(line: &str) -> Vec<String> {
     cells
 }
 
+/// Reports whether the text is a comment.
 fn is_comment(raw: &str) -> bool {
     raw.trim_start().starts_with("<!--")
 }
 
+/// Returns the number of the heading level.
 fn heading_level(level: HeadingLevel) -> u8 {
     match level {
         HeadingLevel::H1 => 1,
@@ -212,6 +214,7 @@ fn heading_level(level: HeadingLevel) -> u8 {
     }
 }
 
+/// Reports whether the event is an inline item.
 fn is_inline(event: &Event<'_>) -> bool {
     matches!(
         event,
@@ -230,6 +233,7 @@ fn is_inline(event: &Event<'_>) -> bool {
     )
 }
 
+/// Appends the inline item, merging adjacent texts.
 fn push_inline(out: &mut Vec<Inline>, inline: Inline) {
     match (out.last_mut(), inline) {
         (Some(Inline::Text(last)), Inline::Text(text)) => last.push_str(&text),
@@ -272,6 +276,7 @@ where
     (blocks, explicit_paragraphs)
 }
 
+/// Reads a block from the events.
 fn read_block<'a, I>(tag: Tag<'a>, events: &mut Peekable<I>, blocks: &mut Vec<Block>)
 where
     I: Iterator<Item = Event<'a>>,
@@ -348,6 +353,7 @@ where
     out
 }
 
+/// Reads an inline item from the events.
 fn read_inline<'a, I>(event: Event<'a>, events: &mut Peekable<I>, out: &mut Vec<Inline>)
 where
     I: Iterator<Item = Event<'a>>,
@@ -386,6 +392,7 @@ where
     }
 }
 
+/// Reads a list from the events.
 fn read_list<'a, I>(ordered: bool, events: &mut Peekable<I>) -> Block
 where
     I: Iterator<Item = Event<'a>>,
@@ -410,6 +417,7 @@ where
     }
 }
 
+/// Reads a table from the events.
 fn read_table<'a, I>(events: &mut Peekable<I>) -> Block
 where
     I: Iterator<Item = Event<'a>>,
@@ -427,6 +435,7 @@ where
     Block::Table { header, rows }
 }
 
+/// Reads the cells of a row.
 fn read_cells<'a, I>(events: &mut Peekable<I>, end: TagEnd) -> Vec<Vec<Inline>>
 where
     I: Iterator<Item = Event<'a>>,
@@ -446,6 +455,7 @@ where
 mod tests {
     use super::*;
 
+    /// Returns the inline items of the first block of the source.
     fn first_inlines(source: &str) -> Vec<Inline> {
         match parse(source).blocks.into_iter().next() {
             Some(Block::Paragraph(inlines)) => inlines,
@@ -453,6 +463,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: splits front matter from body.
     #[test]
     fn splits_front_matter_from_body() {
         let (front, body) = split_front_matter("---\na: 1\nb: 2\n---\n# T\n");
@@ -460,12 +471,14 @@ mod tests {
         assert_eq!(body, "# T\n");
     }
 
+    /// Covers the case: keeps text without front matter.
     #[test]
     fn keeps_text_without_front_matter() {
         assert_eq!(split_front_matter("# T\n"), (None, "# T\n"));
         assert_eq!(split_front_matter("---\nopen\n"), (None, "---\nopen\n"));
     }
 
+    /// Covers the case: parses headings with levels.
     #[test]
     fn parses_headings_with_levels() {
         let doc = parse("# One\n\n### Three ##\n");
@@ -484,6 +497,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: joins paragraph lines with soft breaks.
     #[test]
     fn joins_paragraph_lines_with_soft_breaks() {
         let inlines = first_inlines("first\nsecond\n\nthird");
@@ -497,6 +511,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps hard breaks.
     #[test]
     fn keeps_hard_breaks() {
         let inlines = first_inlines("first  \nsecond\\\nthird");
@@ -512,6 +527,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses code spans with special characters.
     #[test]
     fn parses_code_spans_with_special_characters() {
         let inlines = first_inlines("use `a | b` and ``x ` y``");
@@ -526,6 +542,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses emphasis strong and links.
     #[test]
     fn parses_emphasis_strong_and_links() {
         let inlines = first_inlines("*a* **b** [c](d.md \"t\") <https://example.com>");
@@ -549,6 +566,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: gives email autolinks the mailto scheme.
     #[test]
     fn gives_email_autolinks_the_mailto_scheme() {
         let inlines = first_inlines("<support@example.com>");
@@ -561,6 +579,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: resolves reference links.
     #[test]
     fn resolves_reference_links() {
         let inlines = first_inlines("[spec][s]\n\n[s]: ../spec/catalog.md\n");
@@ -573,6 +592,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps underscores inside words.
     #[test]
     fn keeps_underscores_inside_words() {
         let inlines = first_inlines("on_missing and case_sensitive");
@@ -582,18 +602,21 @@ mod tests {
         );
     }
 
+    /// Covers the case: unescapes backslash punctuation and entities.
     #[test]
     fn unescapes_backslash_punctuation_and_entities() {
         let inlines = first_inlines(r"a \* b \[c\] &amp; d");
         assert_eq!(inlines, vec![Inline::Text("a * b [c] & d".into())]);
     }
 
+    /// Covers the case: keeps inline html as text and drops comments.
     #[test]
     fn keeps_inline_html_as_text_and_drops_comments() {
         let inlines = first_inlines("run <program> now<!-- note -->");
         assert_eq!(inlines, vec![Inline::Text("run <program> now".into())]);
     }
 
+    /// Covers the case: parses fenced code with info string.
     #[test]
     fn parses_fenced_code_with_info_string() {
         let doc = parse("```nurt example\nfind \"/a\"\n|> count\n```\n");
@@ -606,6 +629,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses indented code without info string.
     #[test]
     fn parses_indented_code_without_info_string() {
         let doc = parse("text\n\n    code line\n");
@@ -618,6 +642,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: longer fence may contain shorter fence.
     #[test]
     fn longer_fence_may_contain_shorter_fence() {
         let doc = parse("````markdown\n```text\nx\n```\n````\n");
@@ -630,6 +655,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses tables with escaped pipes.
     #[test]
     fn parses_tables_with_escaped_pipes() {
         let doc = parse("| A | B |\n|---|:-:|\n| `x \\| y` | z |\n");
@@ -641,6 +667,7 @@ mod tests {
         assert_eq!(rows[0][0], vec![Inline::Code("x | y".into())]);
     }
 
+    /// Covers the case: parses nested tight lists.
     #[test]
     fn parses_nested_tight_lists() {
         let doc = parse("- a\n  - b\n  - c\n- d\n");
@@ -662,6 +689,7 @@ mod tests {
         assert!(matches!(items[0][1], Block::List { .. }));
     }
 
+    /// Covers the case: marks lists with blank lines as loose.
     #[test]
     fn marks_lists_with_blank_lines_as_loose() {
         let doc = parse("- a\n\n- b\n");
@@ -675,6 +703,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses numbered lists and lazy continuation.
     #[test]
     fn parses_numbered_lists_and_lazy_continuation() {
         let doc = parse("1. first\ncontinued\n2. second\n");
@@ -685,6 +714,7 @@ mod tests {
         assert_eq!(items.len(), 2);
     }
 
+    /// Covers the case: drops html comments.
     #[test]
     fn drops_html_comments() {
         let doc = parse("<!-- one\ntwo -->\ntext\n");
@@ -694,6 +724,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: keeps html blocks as text.
     #[test]
     fn keeps_html_blocks_as_text() {
         let doc = parse("<details>\n\ntext\n");
@@ -703,6 +734,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: parses quotes and rules.
     #[test]
     fn parses_quotes_and_rules() {
         let doc = parse("> quoted\n\n---\n");
@@ -710,12 +742,14 @@ mod tests {
         assert_eq!(doc.blocks[1], Block::Rule);
     }
 
+    /// Covers the case: extracts plain text of blocks.
     #[test]
     fn extracts_plain_text_of_blocks() {
         let doc = parse("# T\n\nA `b` **c**\n");
         assert_eq!(blocks_text(&doc.blocks), "T A b c");
     }
 
+    /// Covers the case: splits table cells of source lines.
     #[test]
     fn splits_table_cells_of_source_lines() {
         assert_eq!(split_cells("| a | b \\| c |"), vec!["a", "b | c"]);

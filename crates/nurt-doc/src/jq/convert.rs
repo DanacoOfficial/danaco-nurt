@@ -6,7 +6,7 @@
 // Responsibility:   Conversion between language values and `jq` values.
 // Dependencies:     jaq_json, nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion between language values and `jq` values.
@@ -38,6 +38,7 @@ pub(crate) fn to_val(value: &Value) -> Val {
     }
 }
 
+/// Converts the fields to an object value.
 fn object(fields: &Fields) -> Val {
     let mut map = Map::default();
     for (name, value) in fields {
@@ -46,11 +47,13 @@ fn object(fields: &Fields) -> Val {
     Val::obj(map)
 }
 
+/// Converts the text of a number to a value.
 fn number_from_text(text: &str) -> Val {
     jaq_json::read::parse_single_num(text.as_bytes())
         .map_or_else(|| Val::from(text.to_owned()), Val::Num)
 }
 
+/// Converts a JSON value to a value of the query engine.
 fn json_to_val(json: serde_json::Value) -> Val {
     match json {
         serde_json::Value::Null => Val::Null,
@@ -100,6 +103,7 @@ pub(crate) fn key_text(val: &Val) -> String {
     }
 }
 
+/// Converts a number of the query engine to a value.
 fn from_num(number: &Num) -> Value {
     match number {
         Num::Int(int) => {
@@ -143,6 +147,7 @@ pub fn value_type(value: &Value) -> ValueType {
     }
 }
 
+/// Reports whether the text is the text of an integer.
 fn is_integer_text(text: &str) -> bool {
     let digits = text.strip_prefix('-').unwrap_or(text);
     !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
@@ -154,10 +159,12 @@ mod tests {
     use nurt_contracts::value::Record;
     use nurt_contracts::value::RecordKind;
 
+    /// Converts the value to the query engine and back for the tests.
     fn round_trip(value: Value) -> Value {
         from_val(&to_val(&value))
     }
 
+    /// Covers the case: keeps exact numbers.
     #[test]
     fn keeps_exact_numbers() {
         assert_eq!(round_trip(Value::Int(-7)), Value::Int(-7));
@@ -170,6 +177,7 @@ mod tests {
         assert_eq!(round_trip(Value::Number(0.5)), Value::Number(0.5));
     }
 
+    /// Covers the case: converts containers in order.
     #[test]
     fn converts_containers_in_order() {
         let mut fields = Fields::new();
@@ -186,6 +194,7 @@ mod tests {
         assert_eq!(round_trip(Value::Record(record)), Value::Map(expected));
     }
 
+    /// Covers the case: writes bytes as base64 text.
     #[test]
     fn writes_bytes_as_base64_text() {
         let bytes = Value::Bytes(Bytes::new(b"hi".to_vec()));
@@ -196,12 +205,14 @@ mod tests {
         );
     }
 
+    /// Covers the case: maps non finite floats like jq.
     #[test]
     fn maps_non_finite_floats_like_jq() {
         assert_eq!(from_float(f64::NAN), Value::Null);
         assert_eq!(from_float(f64::NEG_INFINITY), Value::Number(-f64::MAX));
     }
 
+    /// Covers the case: reports value types.
     #[test]
     fn reports_value_types() {
         assert_eq!(
@@ -220,6 +231,7 @@ mod tests {
         assert_eq!(value_type(&Value::Map(Fields::new())), ValueType::Map);
     }
 
+    /// Covers the case: names non text keys by json.
     #[test]
     fn names_non_text_keys_by_json() {
         assert_eq!(key_text(&Val::from(3.5)), "3.5");

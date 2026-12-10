@@ -6,7 +6,7 @@
 // Responsibility:   Resolution of key paths to rows and cells.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Resolution of key paths to rows and cells.
@@ -100,6 +100,7 @@ pub(crate) fn resolve(
     Ok(cells)
 }
 
+/// Selects the rows addressed by the key.
 fn select_rows(
     table: &Table,
     tree: &DocTree,
@@ -124,6 +125,7 @@ fn select_rows(
     }
 }
 
+/// Returns the index of the row, resolving negative indexes.
 fn row_index(key: &KeyPath, index: i64, count: usize, access: Access) -> Result<Target, Error> {
     let resolved = absolute_index(index, count);
     match resolved {
@@ -173,6 +175,7 @@ fn filtered_rows(
         .collect())
 }
 
+/// Selects the cells of the row addressed by the key.
 fn select_cells(
     table: &Table,
     key: &KeyPath,
@@ -224,12 +227,14 @@ fn select_cells(
         .collect())
 }
 
+/// Returns the width of the header.
 fn header_width(table: &Table) -> usize {
     table
         .header_record()
         .map_or(0, |record| record.fields.len())
 }
 
+/// Returns the index of the column with the name.
 fn column_by_name(table: &Table, key: &KeyPath, name: &str) -> Result<usize, Error> {
     if !table.header {
         return Err(errors::key_not_found(
@@ -331,10 +336,12 @@ pub(crate) fn canonical_key(table: &Table, target: Target) -> KeyPath {
     KeyPath::new(None, segments).unwrap_or_else(|_| KeyPath::root())
 }
 
+/// Creates the key segment of the index.
 fn index_segment(index: usize) -> KeySegment {
     KeySegment::Index(i64::try_from(index).unwrap_or(i64::MAX))
 }
 
+/// Creates the key segment of the column.
 fn column_segment(table: &Table, column: usize) -> KeySegment {
     let names = table.column_names();
     match names.get(column) {

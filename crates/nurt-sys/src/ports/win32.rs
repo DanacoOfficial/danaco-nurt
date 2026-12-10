@@ -6,7 +6,7 @@
 // Responsibility:   Decoders of the socket tables returned by `GetExtendedTcpTable` and `GetExtendedUdpTable`.
 // Dependencies:     nurt_contracts
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Decoders of the socket tables returned by `GetExtendedTcpTable` and
@@ -58,6 +58,7 @@ pub(crate) enum TableKind {
 }
 
 impl TableKind {
+    /// Returns the protocol of the table kind.
     pub(crate) fn protocol(self) -> Protocol {
         match self {
             Self::Tcp4 | Self::Tcp6 => Protocol::Tcp,
@@ -65,6 +66,7 @@ impl TableKind {
         }
     }
 
+    /// Returns the size of a row of the table.
     fn row_size(self) -> usize {
         match self {
             Self::Tcp4 => TCP4_ROW_SIZE,
@@ -92,23 +94,27 @@ pub(crate) fn tcp_state(value: u32) -> PortState {
     }
 }
 
+/// Reads a 32-bit number at the offset.
 fn dword(row: &[u8], offset: usize) -> Option<u32> {
     Some(u32::from_le_bytes(
         row.get(offset..offset + 4)?.try_into().ok()?,
     ))
 }
 
+/// Reads a port number at the offset.
 fn port(row: &[u8], offset: usize) -> Option<u16> {
     Some(u16::from_be_bytes(
         row.get(offset..offset + 2)?.try_into().ok()?,
     ))
 }
 
+/// Reads an IPv4 address at the offset.
 fn ipv4(row: &[u8], offset: usize) -> Option<Ipv4Addr> {
     let octets: [u8; 4] = row.get(offset..offset + 4)?.try_into().ok()?;
     Some(Ipv4Addr::from(octets))
 }
 
+/// Reads an IPv6 address at the offset.
 fn ipv6(row: &[u8], offset: usize) -> Option<Ipv6Addr> {
     let octets: [u8; 16] = row.get(offset..offset + 16)?.try_into().ok()?;
     Some(Ipv6Addr::from(octets))

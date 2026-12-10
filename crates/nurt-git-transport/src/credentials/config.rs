@@ -6,7 +6,7 @@
 // Responsibility:   Credential settings of one remote address.
 // Dependencies:     nurt_testkit
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Credential settings of one remote address: `credential.helper`,
@@ -115,6 +115,7 @@ impl CredentialConfig {
     }
 }
 
+/// Returns whether the configuration value is true.
 fn is_true(value: &str) -> bool {
     matches!(
         value.trim().to_ascii_lowercase().as_str(),
@@ -230,6 +231,7 @@ pub(crate) fn split_words(text: &str) -> Option<Vec<String>> {
     Some(words)
 }
 
+/// Reads a double quoted value from the characters.
 fn read_double_quoted(chars: &mut std::str::Chars<'_>, out: &mut String) -> Option<()> {
     loop {
         match chars.next()? {
@@ -250,11 +252,13 @@ fn read_double_quoted(chars: &mut std::str::Chars<'_>, out: &mut String) -> Opti
 mod tests {
     use super::*;
 
+    /// Resolves the credential configuration of the URL from the configuration text.
     fn resolve(config: &str, url: &str) -> CredentialConfig {
         let config: gix::config::File = config.parse().expect("valid configuration");
         CredentialConfig::resolve(&config, url)
     }
 
+    /// Covers the case: classifies known helpers by name and path.
     #[test]
     fn classifies_known_helpers_by_name_and_path() {
         assert_eq!(classify("store"), HelperKind::Store { file: None });
@@ -281,6 +285,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: classifies other helpers as programs.
     #[test]
     fn classifies_other_helpers_as_programs() {
         assert_eq!(
@@ -303,6 +308,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: splits words with shell quoting.
     #[test]
     fn splits_words_with_shell_quoting() {
         assert_eq!(
@@ -336,12 +342,14 @@ mod tests {
         assert_eq!(other.username, None);
     }
 
+    /// Covers the case: reads use http path.
     #[test]
     fn reads_use_http_path() {
         let settings = resolve("[credential]\n\tuseHttpPath = true\n", "https://h/r");
         assert!(settings.use_http_path);
     }
 
+    /// Covers the case: labels helpers without arguments.
     #[test]
     fn labels_helpers_without_arguments() {
         let helper = Helper {

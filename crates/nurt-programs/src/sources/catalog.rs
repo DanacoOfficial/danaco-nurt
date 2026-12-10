@@ -6,7 +6,7 @@
 // Responsibility:   External catalogs in the format `nurt-program-catalog/1`.
 // Dependencies:     serde
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! External catalogs in the format `nurt-program-catalog/1`.
@@ -94,10 +94,12 @@ impl CatalogProvider {
         catalog::read_catalog(&env.sys_path(&self.spec.path), &ReadOptions::default())
     }
 
+    /// Returns the root of the catalog in the environment.
     fn root(&self, env: &HostEnv) -> PathBuf {
         root_of(&env.sys_path(&self.spec.path))
     }
 
+    /// Returns the root of the catalog as shown to the user.
     fn host_root(&self) -> String {
         let path = self.spec.path.to_string_lossy();
         let trimmed = path.trim_end_matches(['/', '\\']);
@@ -107,6 +109,7 @@ impl CatalogProvider {
             .to_owned()
     }
 
+    /// Locks the state of the source.
     fn state(&self) -> std::sync::MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -126,6 +129,7 @@ impl CatalogProvider {
         head
     }
 
+    /// Returns the catalog, loading it when needed.
     fn catalog(&self, env: &HostEnv) -> Result<Arc<Catalog>, SourceError> {
         let fingerprint = self.fingerprint(env)?;
         if let Some((known, catalog)) = &self.state().catalog
@@ -141,6 +145,7 @@ impl CatalogProvider {
         Ok(catalog)
     }
 
+    /// Converts the diagnostic into a warning of the source.
     fn warning(&self, diagnostic: &Diagnostic) -> Option<SourceWarning> {
         let code = match diagnostic.code {
             DiagnosticCode::CatalogInvalid => WarningCode::CatalogInvalid,
@@ -168,6 +173,7 @@ impl CatalogProvider {
         Some(warning)
     }
 
+    /// Converts the catalog error into a warning of the source.
     fn failure(&self, error: &CatalogError) -> SourceWarning {
         let code = if error.kind == CatalogErrorKind::Format {
             WarningCode::CatalogFormat
@@ -185,6 +191,7 @@ impl CatalogProvider {
         warning
     }
 
+    /// Converts the diagnostics into warnings of the source.
     fn warnings(&self, diagnostics: &[Diagnostic]) -> Vec<SourceWarning> {
         let all: Vec<SourceWarning> = diagnostics
             .iter()
@@ -204,6 +211,7 @@ impl CatalogProvider {
 }
 
 impl std::fmt::Debug for CatalogProvider {
+    /// Writes the debug description of the source.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CatalogProvider")
             .field("id", &self.id)
@@ -213,22 +221,27 @@ impl std::fmt::Debug for CatalogProvider {
 }
 
 impl ProgramSource for CatalogProvider {
+    /// Returns the identifier of the source.
     fn id(&self) -> &SourceId {
         &self.id
     }
 
+    /// Returns the kind of the source.
     fn kind(&self) -> SourceKind {
         SourceKind::Catalog
     }
 
+    /// Returns the priority of the source.
     fn priority(&self) -> i32 {
         self.spec.priority
     }
 
+    /// Reports whether the source is available in the environment.
     fn detect(&self, env: &HostEnv) -> bool {
         self.root(env).join(INDEX_FILE).is_file()
     }
 
+    /// Returns the fingerprint of the data of the source.
     fn fingerprint(&self, env: &HostEnv) -> Result<Fingerprint, SourceError> {
         let root = self.root(env);
         let head = self.head(env);
@@ -254,6 +267,7 @@ impl ProgramSource for CatalogProvider {
         Ok(builder.finish())
     }
 
+    /// Loads the data of the source before the deadline.
     fn load(&self, env: &HostEnv, deadline: &Deadline<'_>) -> Result<SourceData, SourceError> {
         deadline.check(&self.id)?;
         let fingerprint = self.fingerprint(env)?;
@@ -273,6 +287,7 @@ impl ProgramSource for CatalogProvider {
         Ok(data)
     }
 
+    /// Returns the details of the entry.
     fn detail(
         &self,
         env: &HostEnv,
@@ -323,6 +338,7 @@ enum Target<'a> {
 }
 
 impl<'a> Target<'a> {
+    /// Finds the program or the alias of the name in the catalog.
     fn find(catalog: &'a Catalog, name: &str) -> Option<Self> {
         catalog
             .program(name)
@@ -330,6 +346,7 @@ impl<'a> Target<'a> {
             .or_else(|| catalog.standalone_guide(name).map(Self::Guide))
     }
 
+    /// Returns the version of the entry.
     fn version(&self) -> Option<String> {
         match self {
             Self::Program(program) => program.version.clone(),
@@ -337,6 +354,7 @@ impl<'a> Target<'a> {
         }
     }
 
+    /// Returns the description of the entry in the languages.
     fn description(&self, catalog: &Catalog, languages: &[String]) -> Option<String> {
         let Self::Program(program) = self else {
             return None;
@@ -398,6 +416,7 @@ fn root_of(path: &Path) -> PathBuf {
     }
 }
 
+/// Reads the head of the index file.
 fn read_head(index: &Path) -> Option<Head> {
     let bytes = std::fs::read(index).ok()?;
     let bytes = bytes
@@ -462,6 +481,7 @@ struct Texts<'a> {
 }
 
 impl Texts<'_> {
+    /// Returns the text translated in the overlay, or the main text.
     fn text(
         &self,
         main: &str,
@@ -476,6 +496,7 @@ impl Texts<'_> {
         text
     }
 
+    /// Returns the optional text translated in the overlay, or the main text.
     fn optional(
         &self,
         main: Option<&str>,
@@ -484,6 +505,7 @@ impl Texts<'_> {
         main.map(|main| self.text(main, translations))
     }
 
+    /// Converts the program of the catalog into a raw program.
     fn program(&self, program: &catalog::Program, source: &SourceId) -> RawProgram {
         let name = &program.name;
         let overlay_of = |overlay: &catalog::Overlay| overlay.programs.get(name).cloned();
@@ -578,6 +600,7 @@ impl Texts<'_> {
         items
     }
 
+    /// Returns the tasks the program is not for, translated when possible.
     fn not_for(
         &self,
         main: &[NotForTask],
@@ -601,6 +624,7 @@ impl Texts<'_> {
             .collect()
     }
 
+    /// Returns the sections, translated when possible.
     fn sections(
         &self,
         main: &[Section],
@@ -638,6 +662,7 @@ impl Texts<'_> {
         sections
     }
 
+    /// Returns the reference to the guide, translated when possible.
     fn guide_ref(
         &self,
         path: &str,
@@ -668,6 +693,7 @@ impl Texts<'_> {
         })
     }
 
+    /// Converts the category of the catalog into a raw category.
     fn category(&self, category: &catalog::Category) -> RawCategory {
         let id = &category.id;
         let texts = |overlay: &catalog::Overlay| overlay.categories.get(id).cloned();
@@ -687,6 +713,7 @@ impl Texts<'_> {
         }
     }
 
+    /// Converts the standalone guide into a raw guide.
     fn guide(&self, guide: &catalog::StandaloneGuide, source: &SourceId) -> RawGuide {
         let texts = |overlay: &catalog::Overlay| overlay.guides.get(&guide.name).cloned();
         let summary = guide.summary.clone().or_else(|| {

@@ -6,7 +6,7 @@
 // Responsibility:   The environment of an add-on (napi_env), the encoding of handles, the pending exception and the entry of every exported function.
 // Dependencies:     std, nurt_js, nurt_node_bindings, crate::types
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-07
+// Version:          0.1.10, 2026-12-07
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! The environment of an add-on.
@@ -74,6 +74,7 @@ pub struct Env {
 }
 
 impl std::fmt::Debug for Env {
+    /// Writes the module version of the environment.
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("Env")
@@ -127,6 +128,7 @@ impl Env {
         clippy::mut_from_ref,
         reason = "the scope belongs to the calling frame, not to the environment"
     )]
+    /// Returns the scope of the frame that is running, if native code was entered from one.
     pub(crate) fn current_scope(&self) -> Option<&mut dyn Scope> {
         self.scope
             .get()

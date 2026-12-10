@@ -6,7 +6,7 @@
 // Responsibility:   Syntax tree of a PowerShell 7 script.
 // Dependencies:     none
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-04
+// Version:          0.1.10, 2026-12-04
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Syntax tree of a PowerShell 7 script.
@@ -303,10 +303,10 @@ pub enum StatementAst {
     Using(UsingStatementAst),
     /// `data { … }`.
     Data(DataStatementAst),
-    /// A statement block without a keyword: the body of `parallel` or
-    /// `sequence` (workflow only, rejected at run time).
+    /// `parallel`, `sequence` or `InlineScript` with its statement block
+    /// (workflow only).
     Block(BlockStatementAst),
-    /// `configuration` (desired state configuration, rejected at run time).
+    /// `configuration` (desired state configuration).
     Configuration(ConfigurationDefinitionAst),
 }
 
@@ -660,7 +660,7 @@ pub struct ForEachStatementAst {
     pub label: Option<String>,
     /// Loop variable.
     pub variable: VariableExpressionAst,
-    /// `-Parallel` (workflow only, rejected at run time).
+    /// `-Parallel` (workflow only).
     pub parallel: bool,
     /// `-ThrottleLimit` value (workflow only).
     pub throttle_limit: Option<ExpressionAst>,
@@ -798,7 +798,7 @@ pub struct FunctionDefinitionAst {
     pub name: String,
     /// Whether the keyword was `filter`.
     pub is_filter: bool,
-    /// Whether the keyword was `workflow` (rejected at run time).
+    /// Whether the keyword was `workflow`.
     pub is_workflow: bool,
     /// Parameters written in parentheses after the name.
     pub parameters: Vec<ParameterAst>,
@@ -965,9 +965,12 @@ pub enum BlockStatementKind {
     Parallel,
     /// `sequence`.
     Sequence,
+    /// `InlineScript`.
+    InlineScript,
 }
 
-/// `parallel { }` or `sequence { }`: `BlockStatementAst` (workflow only).
+/// `parallel { }`, `sequence { }` or `InlineScript { }`:
+/// `BlockStatementAst` (workflow only).
 #[derive(Clone, Debug, PartialEq)]
 pub struct BlockStatementAst {
     /// Extent of the statement.
@@ -978,8 +981,7 @@ pub struct BlockStatementAst {
     pub body: StatementBlockAst,
 }
 
-/// `configuration Name { … }`: `ConfigurationDefinitionAst` (rejected at run
-/// time).
+/// `configuration Name { … }`: `ConfigurationDefinitionAst`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ConfigurationDefinitionAst {
     /// Extent of the statement.
@@ -988,6 +990,10 @@ pub struct ConfigurationDefinitionAst {
     pub instance_name: ExpressionAst,
     /// Body as a script block.
     pub body: Arc<ScriptBlockAst>,
+    /// Whether the statement is the body of the function that the runtime
+    /// makes of a definition and runs when the configuration is called; the
+    /// parser always sets `false`.
+    pub invocation: bool,
 }
 
 /// A statement that could not be parsed: `ErrorStatementAst`. The errors
@@ -1497,6 +1503,7 @@ pub struct ErrorExpressionAst {
 mod tests {
     use super::{Span, TypeName};
 
+    /// Creates a simple type name for the tests.
     fn simple(name: &str) -> TypeName {
         TypeName::Simple {
             span: Span::default(),
@@ -1505,6 +1512,7 @@ mod tests {
         }
     }
 
+    /// Covers the case: full name of generic and array types.
     #[test]
     fn full_name_of_generic_and_array_types() {
         let list = TypeName::Generic {

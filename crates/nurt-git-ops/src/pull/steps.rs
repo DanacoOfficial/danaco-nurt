@@ -6,12 +6,12 @@
 // Responsibility:   Transfer and rebase engines that a pull composes.
 // Dependencies:     gix, nurt_contracts, nurt_git
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-05
+// Version:          0.1.10, 2026-12-05
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Transfer and rebase engines that a pull composes.
 //!
-//! A pull writes the transfer and the integration in one journal
+//! A pull writes the transfer and the integration in one log
 //! transaction, with every target preserved before the first write. The
 //! engines therefore leave the local part of their work to the pull: the
 //! transfer adds the received objects to the object store, records that
@@ -21,7 +21,7 @@
 
 use gix::ObjectId;
 use nurt_contracts::error::{Error, Result};
-use nurt_contracts::journal::{Expect, MutationTx};
+use nurt_contracts::log::{Expect, MutationTx};
 use nurt_contracts::record::{GitEffect, GitRefUpdate};
 use nurt_contracts::report::{Change, NotableEntry};
 use nurt_contracts::stage::ExecCtx;
@@ -113,6 +113,7 @@ impl FetchOutcome {
     /// assert_eq!(plan.state_files[0].path, FETCH_HEAD);
     /// assert!(plan.entries.is_empty() && plan.index.is_none());
     /// ```
+    /// The example shows the use of `local_plan`.
     #[must_use]
     pub fn local_plan(&self) -> ApplyPlan {
         ApplyPlan {

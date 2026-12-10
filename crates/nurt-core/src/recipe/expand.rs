@@ -6,7 +6,7 @@
 // Responsibility:   Replaces a call of `recipe` with `action: run` by the program of the recipe.
 // Dependencies:     nurt_contracts, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-30
+// Version:          0.1.10, 2026-11-30
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Replaces a call of `recipe` with `action: run` by the program of the
@@ -15,7 +15,7 @@
 //! The replacement happens after the call is compiled and before anything is
 //! planned. The program of the recipe is compiled again with the same
 //! configuration, corrections and call parameters, then planned, approved,
-//! journaled and limited like a program that the caller wrote, so a recipe
+//! recorded and limited like a program that the caller wrote, so a recipe
 //! never has rights or limits of its own. The values of `with` reach the
 //! program as the values of its `params { … }` declaration, bound by the
 //! binder to the declared types; the text of the program is never built from
@@ -83,6 +83,7 @@ pub(crate) struct Expanded {
     pub(crate) prepared: Prepared,
 }
 
+/// Reports whether the stage is a run call.
 fn is_run(stage: &BoundStage) -> bool {
     stage.name == COMMAND
         && stage.args.iter().any(|arg| {
@@ -99,6 +100,7 @@ fn runs_in_stage(stage: &BoundStage) -> usize {
     own + nested
 }
 
+/// Counts the run calls in the expression.
 fn runs_in_expr(expr: &BoundExpr) -> usize {
     match expr {
         BoundExpr::Sub { p } => {
@@ -146,10 +148,12 @@ pub(crate) fn find_calls(bound: &BoundDocument) -> Result<Calls, Error> {
     }
 }
 
+/// Returns the argument of the stage with the name.
 fn arg<'s>(stage: &'s BoundStage, name: &str) -> Option<&'s BoundArg> {
     stage.args.iter().find(|arg| arg.name == name)
 }
 
+/// Reads the run call of the stage.
 fn run_call(stage: &BoundStage) -> Result<RunCall, Error> {
     let name = match arg(stage, "name").map(|arg| &arg.value) {
         Some(BoundExpr::Text { v }) => v.clone(),
@@ -252,6 +256,7 @@ fn in_recipe(mut error: Error, found: &Found) -> Error {
         .with_next_step(format!("recipe show \"{}\"", found.recipe.name))
 }
 
+/// Builds the error of a recipe that calls itself.
 fn cycle(trail: &[Used], found: &Found) -> Error {
     let mut chain: Vec<&str> = trail.iter().map(|used| used.name.as_str()).collect();
     chain.push(found.recipe.name.as_str());
@@ -266,6 +271,7 @@ fn cycle(trail: &[Used], found: &Found) -> Error {
     .with_next_step(format!("recipe show \"{}\"", found.recipe.name))
 }
 
+/// Builds the error of recipes nested too deep.
 fn too_deep(trail: &[Used]) -> Error {
     let chain: Vec<&str> = trail.iter().map(|used| used.name.as_str()).collect();
     invalid(format!(

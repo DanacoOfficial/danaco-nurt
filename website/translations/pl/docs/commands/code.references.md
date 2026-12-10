@@ -1,7 +1,7 @@
 ---
 command: code.references
 group: code
-summary: Znajduje odwołania do symbolu w danym położeniu, o danej nazwie lub z wejścia.
+summary: Znajduje odwołania do symbolu w danym położeniu albo o nazwie podanej w symbol, w pliku lub katalogu projektu, albo do każdego symbolu z wejścia.
 since: 0.1.0
 ---
 <!-- Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved. -->
@@ -12,7 +12,7 @@ since: 0.1.0
 <!-- Responsibility:   Documents code.references.md. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.9, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-08 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # code.references
@@ -26,8 +26,9 @@ symbol |> code.references [name: value]...
 
 ## Opis {#description}
 
-Znajduje odwołania do identyfikatora w danym położeniu pliku `path` albo do
-definicji wskazanej przez `symbol`. W postaci etapu każdy wejściowy rekord
+Znajduje odwołania do identyfikatora w danym położeniu pliku `path` (`line`
+i `column`) albo do definicji wskazanej przez `symbol` w pliku `path` lub pod
+katalogiem `path`. W postaci etapu każdy wejściowy rekord
 `symbol` jest celem, w położeniu jego nazwy.
 
 Najpierw odpowiada serwer języka. Przy `source: auto` bez użytecznego serwera
@@ -51,7 +52,7 @@ i kolumny; liczba rekordów każdej roli jest liczbą tej roli.
 
 | Parametr | Typ | Wartość domyślna | Opis |
 |---|---|---|---|
-| `path` | `path` | wymagany | Plik źródłowy w postaci źródła. |
+| `path` | `path` | wymagany | Plik źródłowy w postaci źródła albo katalog projektu, gdy podano `symbol` i `language`: przy katalogu `symbol` i `language` są wymagane, celem jest plik poniżej katalogu, który definiuje symbol, a katalog jest korzeniem projektu, chyba że podano `root`. |
 | `line` | `int` | brak | Wiersz symbolu, liczony od 1. |
 | `column` | `int` | brak | Kolumna symbolu, liczona od 1. |
 | `symbol` | `text` | brak | Nazwa symbolu, opcjonalnie kwalifikowana jako Container.name, zamiast położenia. |
@@ -104,8 +105,8 @@ code.symbols path: ["/srv/app/src"] kind: class exported_only: true |> code.refe
 | `E_MISSING_PARAM` | W postaci źródła nie podano ani `line`, ani `symbol`. | Podaj `line` lub `symbol`. |
 | `E_INVALID_VALUE` | `scope`, `source` lub położenie jest niepoprawne. | Sprawdź parametry. |
 | `E_TYPE` | Rekord wejściowy nie jest rekordem `symbol`. | Przekaż potokiem wynik `code.symbols` lub `code.definition`. |
-| `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku. | Sprawdź nazwę za pomocą `code.symbols`. |
-| `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji. | Zakwalifikuj nazwę jako `Container.name` albo podaj `line` i `column`. |
+| `E_SYMBOL_NOT_FOUND` | `symbol` nie ma definicji w pliku ani poniżej katalogu podanego w `path`. | Sprawdź nazwę za pomocą `code.symbols`. |
+| `E_SYMBOL_AMBIGUOUS` | `symbol` ma w pliku kilka definicji albo jest zdefiniowany w kilku plikach poniżej katalogu podanego w `path`. | Zakwalifikuj nazwę jako `Container.name`, podaj `line` i `column` albo podaj ścieżkę pliku. |
 | `E_UNSUPPORTED_LANGUAGE` | Potrzebna jest analiza składniowa, a dla pliku nie ma dostępnej gramatyki. | Podaj `language`. |
 | `E_EXTERNAL_MISSING` | Przy `source: lsp` dla języka nie ma dostępnego serwera. | Zainstaluj serwer wskazany w `fix`. |
 | `E_EXTERNAL_FAILED` | Przy `source: lsp` serwer zakończył się awarią. | Zobacz komunikat serwera. |

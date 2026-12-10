@@ -6,7 +6,7 @@
 // Responsibility:   Interface between the service host and the modules it runs.
 // Dependencies:     nurt_contracts, nurt_sched, serde, serde_json
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Interface between the service host and the modules it runs.
@@ -38,7 +38,7 @@ use crate::priority::{self, PriorityMode};
 
 pub use nurt_sched::module::SCHEDULE_MODULE;
 
-/// Name of the module that keeps free space on journal volumes.
+/// Name of the module that keeps free space on log volumes.
 pub const SPACE_MODULE: &str = "space";
 
 /// A module hosted by the background service.
@@ -119,6 +119,7 @@ impl ServiceCtx {
 }
 
 impl fmt::Debug for ServiceCtx {
+    /// Writes the debug form of the service context.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ServiceCtx")
             .field("state_dir", &self.state_dir)
@@ -172,6 +173,7 @@ impl ModuleRequest {
     /// let request = ModuleRequest::new("schedule.status", serde_json::json!({})).from_client("c3");
     /// assert_eq!(request.client.as_deref(), Some("c3"));
     /// ```
+    /// The example shows the use of `new`.
     #[must_use]
     pub fn new(op: impl Into<String>, body: serde_json::Value) -> Self {
         Self {
@@ -229,6 +231,7 @@ mod tests {
         fn publish(&self, _event: ModuleEvent) {}
     }
 
+    /// Covers the case: wire forms match the schedule module.
     #[test]
     fn wire_forms_match_the_schedule_module() {
         let request = ModuleRequest::new("schedule.run", json!({"id": "s1"}));
@@ -257,6 +260,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: context changes the priority of the calling thread.
     #[test]
     fn context_changes_the_priority_of_the_calling_thread() {
         let ctx = ServiceCtx {

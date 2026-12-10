@@ -6,7 +6,7 @@
 // Responsibility:   Process trees of Windows: one job object per run.
 // Dependencies:     nurt_contracts, windows_sys
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-12-08
+// Version:          0.1.10, 2026-12-08
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Process trees of Windows: one job object per run.
@@ -144,7 +144,7 @@ impl Tree {
             return Err(fail(io::Error::new(
                 io::ErrorKind::NotFound,
                 format!(
-                    "the working directory {} does not exist",
+                    "the working directory of the program (`cwd`) {} does not exist; the console has no current directory",
                     request.cwd.display()
                 ),
             )));
@@ -535,6 +535,7 @@ impl Tree {
         })
     }
 
+    /// Terminates all processes of the job object.
     fn terminate_job(&self) -> Result<()> {
         // SAFETY: the job handle is open for the lifetime of `self`.
         if unsafe { TerminateJobObject(raw(&self.job), TERMINATED_EXIT_CODE) } == 0 {
@@ -543,10 +544,12 @@ impl Tree {
         Ok(())
     }
 
+    /// Returns whether the process shares the console with the caller.
     fn shares_console(&self) -> bool {
         console_has(self.pid)
     }
 
+    /// Returns the identifiers of the processes in the job object.
     fn process_ids(&self) -> Result<Vec<u32>> {
         let header = std::mem::offset_of!(JOBOBJECT_BASIC_PROCESS_ID_LIST, ProcessIdList);
         let entry = std::mem::size_of::<usize>();
@@ -706,6 +709,7 @@ impl Target {
         unsafe { WaitForSingleObject(raw(&self.process), 0) == WAIT_OBJECT_0 }
     }
 
+    /// Terminates the process.
     fn terminate(&self) -> Result<()> {
         // SAFETY: the process handle is open and has `PROCESS_TERMINATE`
         // access.
@@ -723,6 +727,7 @@ impl Target {
         })
     }
 
+    /// Converts the native status to a result.
     fn status(&self, status: NTSTATUS) -> Result<()> {
         if status >= 0 {
             return Ok(());
@@ -838,6 +843,7 @@ struct ChildInput {
 }
 
 impl ChildInput {
+    /// Opens the standard input from the source.
     fn open(source: &StdinSource) -> io::Result<Self> {
         match source {
             StdinSource::Null => Ok(Self {
@@ -858,10 +864,12 @@ impl ChildInput {
         }
     }
 
+    /// Returns the handle of the child end of the pipe.
     fn child_handle(&self) -> HANDLE {
         raw(&self.child)
     }
 
+    /// Returns the writer of the parent end of the pipe.
     fn writer(self) -> Option<Box<dyn Write + Send>> {
         self.writer
             .map(|handle| Box::new(File::from(handle)) as Box<dyn Write + Send>)
@@ -874,6 +882,7 @@ fn pipe() -> io::Result<(OwnedHandle, OwnedHandle)> {
     Ok((read, inheritable(write)?))
 }
 
+/// Creates an anonymous pipe and returns its read and write handles.
 fn pipe_raw() -> io::Result<(OwnedHandle, OwnedHandle)> {
     let mut read: HANDLE = ptr::null_mut();
     let mut write: HANDLE = ptr::null_mut();
@@ -903,6 +912,7 @@ fn inheritable(handle: OwnedHandle) -> io::Result<OwnedHandle> {
     Ok(handle)
 }
 
+/// Returns the raw value of the handle.
 fn raw(handle: &OwnedHandle) -> HANDLE {
     handle.as_raw_handle()
 }
@@ -943,6 +953,7 @@ fn job_limits(limits: &ProcessLimits) -> JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
     info
 }
 
+/// Creates the job object for the request.
 fn create_job(request: &SpawnRequest) -> io::Result<OwnedHandle> {
     new_job(&job_limits(&request.limits))
 }
@@ -1008,6 +1019,7 @@ pub(crate) fn run_replacement(
     Ok(status.code().unwrap_or(1))
 }
 
+/// Associates a new completion port with the job object.
 fn associate_port(job: &OwnedHandle) -> io::Result<OwnedHandle> {
     // SAFETY: a new port not bound to a file.
     let handle = unsafe { CreateIoCompletionPort(INVALID_HANDLE_VALUE, ptr::null_mut(), 0, 1) };
@@ -1029,6 +1041,7 @@ fn associate_port(job: &OwnedHandle) -> io::Result<OwnedHandle> {
     Ok(port)
 }
 
+/// Sets the information of the class on the job object.
 fn set_job<T>(job: &OwnedHandle, class: JOBOBJECTINFOCLASS, info: &T) -> io::Result<()> {
     let size = u32::try_from(std::mem::size_of::<T>()).unwrap_or(u32::MAX);
     // SAFETY: `info` is the structure of `class` and lives for the call.
@@ -1040,6 +1053,7 @@ fn set_job<T>(job: &OwnedHandle, class: JOBOBJECTINFOCLASS, info: &T) -> io::Res
     Ok(())
 }
 
+/// Queries the information of the class from the job object.
 fn query_job<T>(job: &OwnedHandle, class: JOBOBJECTINFOCLASS, info: &mut T) -> Result<()> {
     let size = u32::try_from(std::mem::size_of::<T>()).unwrap_or(u32::MAX);
     // SAFETY: `info` is the writable structure of `class`.
@@ -1101,6 +1115,7 @@ fn with_process(
     Ok(())
 }
 
+/// Creates the process in the suspended state.
 fn create_suspended(
     application: &[u16],
     mut command_line: Vec<u16>,
@@ -1259,6 +1274,7 @@ struct AttributeList<'a> {
 }
 
 impl<'a> AttributeList<'a> {
+    /// Builds the attribute list that inherits the handles.
     fn with_handles(handles: &'a [HANDLE]) -> io::Result<Self> {
         let mut size: usize = 0;
         // SAFETY: a null list queries the required size; the call reports
@@ -1333,12 +1349,14 @@ impl<'a> AttributeList<'a> {
         Ok(list)
     }
 
+    /// Returns the pointer to the buffer of the attribute list.
     fn as_ptr(&mut self) -> *mut c_void {
         self.buffer.as_mut_ptr().cast()
     }
 }
 
 impl Drop for AttributeList<'_> {
+    /// Releases the attribute list when it is dropped.
     fn drop(&mut self) {
         if !self.buffer.is_empty() {
             // SAFETY: the list was initialized by `with_handles`.
@@ -1490,6 +1508,7 @@ const FAULTS: [(NTSTATUS, Signal); 7] = [
     (STATUS_CONTROL_C_EXIT, Signal::Interrupt),
 ];
 
+/// Decodes the exit code into the exit of the process.
 fn decode_exit_code(code: u32) -> Exit {
     FAULTS
         .iter()
@@ -1500,6 +1519,7 @@ fn decode_exit_code(code: u32) -> Exit {
         })
 }
 
+/// Encodes the value as wide text and rejects embedded null characters.
 fn wide(value: &OsStr) -> Result<Vec<u16>> {
     let mut encoded: Vec<u16> = value.encode_wide().collect();
     if encoded.contains(&0) {
@@ -1509,6 +1529,7 @@ fn wide(value: &OsStr) -> Result<Vec<u16>> {
     Ok(encoded)
 }
 
+/// Builds the error for the value that contains a null character.
 fn nul_error() -> Error {
     Error::new(
         ErrorCode::Arg,
@@ -1537,6 +1558,7 @@ fn command_line(request: &SpawnRequest) -> Result<Vec<u16>> {
     Ok(line)
 }
 
+/// Appends the quoted argument to the command line.
 fn append_quoted(line: &mut Vec<u16>, argument: &OsStr, always: bool) {
     let units: Vec<u16> = argument.encode_wide().collect();
     let needs_quotes = always
@@ -1599,18 +1621,21 @@ fn environment_block(env: &[(std::ffi::OsString, std::ffi::OsString)]) -> Result
 mod tests {
     use super::*;
 
+    /// Returns the quoted form of the argument.
     fn quoted(argument: &str) -> String {
         let mut line = Vec::new();
         append_quoted(&mut line, OsStr::new(argument), false);
         String::from_utf16_lossy(&line)
     }
 
+    /// Covers the case: plain arguments are not quoted.
     #[test]
     fn plain_arguments_are_not_quoted() {
         assert_eq!(quoted("plain"), "plain");
         assert_eq!(quoted(r"C:\dir\file"), r"C:\dir\file");
     }
 
+    /// Covers the case: arguments with spaces and quotes are quoted.
     #[test]
     fn arguments_with_spaces_and_quotes_are_quoted() {
         assert_eq!(quoted("two words"), "\"two words\"");
@@ -1681,6 +1706,7 @@ mod tests {
         assert_eq!(quoted("tab\there"), "\"tab\there\"");
     }
 
+    /// Covers the case: a nul character is refused.
     #[test]
     fn a_nul_character_is_refused() {
         assert!(wide(OsStr::new("a\0b")).is_err());
@@ -1689,11 +1715,13 @@ mod tests {
         assert!(environment_block(&env).is_err());
     }
 
+    /// Covers the case: an empty environment is two terminators.
     #[test]
     fn an_empty_environment_is_two_terminators() {
         assert_eq!(environment_block(&[]).unwrap_or_default(), vec![0, 0]);
     }
 
+    /// Covers the case: a process is opened only with its own start time.
     #[test]
     fn a_process_is_opened_only_with_its_own_start_time() {
         let pid = std::process::id();
@@ -1710,6 +1738,7 @@ mod tests {
         assert_eq!(error.code(), ErrorCode::Stale);
     }
 
+    /// Covers the case: an identifier that names no process is not found.
     #[test]
     fn an_identifier_that_names_no_process_is_not_found() {
         for pid in [0, u64::from(u32::MAX), u64::MAX] {

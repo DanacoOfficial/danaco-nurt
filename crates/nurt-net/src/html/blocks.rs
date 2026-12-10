@@ -6,7 +6,7 @@
 // Responsibility:   Conversion of the element tree to blocks.
 // Dependencies:     url
 // Author:           Danaco Official
-// Version:          0.1.9, 2026-11-27
+// Version:          0.1.10, 2026-11-27
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 //! Conversion of the element tree to blocks.
@@ -132,6 +132,7 @@ const BLOCK_ELEMENTS: &[&str] = &[
 /// let markdown = render(&page.blocks, TextForm::Markdown, Default::default());
 /// assert_eq!(markdown, "# Title\n\nSee [this](https://example.test/a).");
 /// ```
+/// The example shows the use of `convert_html`.
 #[must_use]
 pub fn convert_html(source: &str, options: &ConvertOptions) -> Page {
     let root = dom::parse(source);
@@ -158,6 +159,7 @@ pub fn convert_html(source: &str, options: &ConvertOptions) -> Page {
     }
 }
 
+/// Returns the root of the content and whether the main element was found.
 fn content_root(root: &Element, main_only: bool) -> (&Element, bool) {
     let all = root.descendants();
     if main_only {
@@ -181,6 +183,7 @@ fn content_root(root: &Element, main_only: bool) -> (&Element, bool) {
     }
 }
 
+/// Reads the metadata of the document.
 fn metadata(root: &Element, base: Option<&Url>) -> Metadata {
     let all = root.descendants();
     let meta = |key: &str| {
@@ -226,6 +229,7 @@ fn metadata(root: &Element, base: Option<&Url>) -> Metadata {
     }
 }
 
+/// Resolves the link against the base address.
 fn resolve(base: Option<&Url>, href: &str) -> String {
     base.and_then(|base| base.join(href.trim()).ok())
         .map_or_else(|| href.trim().to_owned(), String::from)
@@ -253,6 +257,7 @@ struct Walker<'a> {
 }
 
 impl Walker<'_> {
+    /// Converts the children of the element.
     fn children(&mut self, element: &Element) {
         for child in &element.children {
             match child {
@@ -262,12 +267,14 @@ impl Walker<'_> {
         }
     }
 
+    /// Adds the text to the inline content.
     fn push_text(&mut self, text: &str) {
         let spaced = space_runs(text);
         self.inline.markdown.push_str(&spaced);
         self.inline.text.push_str(&spaced);
     }
 
+    /// Returns whether the element is skipped.
     fn skipped(&self, element: &Element) -> bool {
         if NEVER.contains(&element.name.as_str()) || hidden(element) {
             return true;
@@ -280,6 +287,7 @@ impl Walker<'_> {
                 || noisy(element))
     }
 
+    /// Converts the element.
     fn element(&mut self, element: &Element) {
         if self.skipped(element) {
             return;
@@ -323,18 +331,21 @@ impl Walker<'_> {
         }
     }
 
+    /// Captures the inline content of the element.
     fn capture(&mut self, element: &Element) -> Inline {
         let outer = mem::take(&mut self.inline);
         self.children(element);
         mem::replace(&mut self.inline, outer)
     }
 
+    /// Appends the inline content and its markdown.
     fn append(&mut self, inner: Inline, markdown: String) {
         self.inline.markdown.push_str(&markdown);
         self.inline.text.push_str(&inner.text);
         self.inline.links.extend(inner.links);
     }
 
+    /// Wraps the content of the element with the mark.
     fn wrapped(&mut self, element: &Element, mark: &str) {
         let inner = self.capture(element);
         let content = inner.markdown.trim().to_owned();
@@ -346,6 +357,7 @@ impl Walker<'_> {
         self.append(inner, markdown);
     }
 
+    /// Converts the heading element.
     fn heading(&mut self, element: &Element) {
         self.flush(BlockKind::Paragraph);
         let level = element.name[1..].parse::<u8>().unwrap_or(1);
@@ -354,6 +366,7 @@ impl Walker<'_> {
         self.flush(BlockKind::Heading(level));
     }
 
+    /// Converts the code element.
     fn code(&mut self, element: &Element) {
         self.flush(BlockKind::Paragraph);
         let mut raw = String::new();
@@ -365,6 +378,7 @@ impl Walker<'_> {
         }
     }
 
+    /// Converts the link element.
     fn link(&mut self, element: &Element) {
         let inner = self.capture(element);
         let label = collapse_whitespace(&inner.markdown);
@@ -394,6 +408,7 @@ impl Walker<'_> {
         self.inline.links.push(link);
     }
 
+    /// Registers the link and returns it.
     fn register(&mut self, text: &str, url: &str) -> Link {
         if let Some(existing) = self.link_index.get(url).and_then(|at| self.links.get(*at)) {
             return existing.clone();
@@ -408,6 +423,7 @@ impl Walker<'_> {
         link
     }
 
+    /// Converts the image element.
     fn image(&mut self, element: &Element) {
         if self.options.images == ImageStyle::Drop {
             return;
@@ -420,6 +436,7 @@ impl Walker<'_> {
         self.inline.text.push_str(&alt);
     }
 
+    /// Converts the table element.
     fn table(&mut self, element: &Element) {
         self.flush(BlockKind::Paragraph);
         let table = parse_table(element);
@@ -438,6 +455,7 @@ impl Walker<'_> {
         self.tables.push(table);
     }
 
+    /// Flushes the collected inline content as a block of the kind.
     fn flush(&mut self, kind: BlockKind) {
         let inline = mem::take(&mut self.inline);
         let text = collapse_whitespace(&inline.text);
@@ -455,6 +473,7 @@ impl Walker<'_> {
     }
 }
 
+/// Collapses the runs of whitespace of the text.
 fn space_runs(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     let mut space = false;
@@ -472,6 +491,7 @@ fn space_runs(text: &str) -> String {
     out
 }
 
+/// Collects the raw text of the element.
 fn raw_text(element: &Element, out: &mut String) {
     for child in &element.children {
         match child {
@@ -482,6 +502,7 @@ fn raw_text(element: &Element, out: &mut String) {
     }
 }
 
+/// Returns whether the element is hidden.
 fn hidden(element: &Element) -> bool {
     element.attr("hidden").is_some()
         || element.attr("aria-hidden") == Some("true")
@@ -491,6 +512,7 @@ fn hidden(element: &Element) -> bool {
         })
 }
 
+/// Returns whether the element is noise of the page.
 fn noisy(element: &Element) -> bool {
     if matches!(element.name.as_str(), "body" | "html" | "main" | "article") {
         return false;
@@ -503,6 +525,7 @@ fn noisy(element: &Element) -> bool {
     })
 }
 
+/// Parses the table element.
 fn parse_table(element: &Element) -> Table {
     let mut table = Table {
         caption: element.find("caption").map(Element::text),
@@ -557,6 +580,7 @@ fn parse_table(element: &Element) -> Table {
     table
 }
 
+/// Renders the table as markdown.
 fn table_markdown(table: &Table) -> String {
     let escape = |cell: &str| cell.replace('|', "\\|");
     let line = |cells: &[String]| {
@@ -577,6 +601,7 @@ fn table_markdown(table: &Table) -> String {
 mod tests {
     use super::*;
 
+    /// Builds the conversion options for the tests.
     fn options() -> ConvertOptions {
         ConvertOptions {
             base: Url::parse("https://example.test/dir/").ok(),
@@ -595,6 +620,7 @@ mod tests {
         <img alt=\"diagram\" src=\"d.png\"><table><tr><th>Name</th><th>Size</th></tr>\
         <tr><td>a</td><td>1</td></tr></table><footer>Copyright</footer></body></html>";
 
+    /// Covers the case: keeps main content and reads metadata.
     #[test]
     fn keeps_main_content_and_reads_metadata() {
         let page = convert_html(PAGE, &options());
@@ -623,6 +649,7 @@ mod tests {
         );
     }
 
+    /// Covers the case: converts lists code quotes images and tables.
     #[test]
     fn converts_lists_code_quotes_images_and_tables() {
         let page = convert_html(PAGE, &options());
@@ -640,6 +667,7 @@ mod tests {
         assert_eq!(page.tables[0].rows, vec![vec!["a", "1"]]);
     }
 
+    /// Covers the case: full page and list links and dropped images.
     #[test]
     fn full_page_and_list_links_and_dropped_images() {
         let page = convert_html(
@@ -667,6 +695,7 @@ mod tests {
         assert_eq!(page.links[0].url, "https://example.test/");
     }
 
+    /// Covers the case: repeated addresses share one numbered link.
     #[test]
     fn repeated_addresses_share_one_numbered_link() {
         let page = convert_html(
@@ -682,6 +711,7 @@ mod tests {
         assert_eq!(numbers, vec![1, 2, 1]);
     }
 
+    /// Covers the case: many distinct links are collected in order.
     #[test]
     fn many_distinct_links_are_collected_in_order() {
         let html: String = (0..20_000)
@@ -692,6 +722,7 @@ mod tests {
         assert_eq!(page.links[19_999].number, 20_000);
     }
 
+    /// Covers the case: script addresses are not links in any case.
     #[test]
     fn script_addresses_are_not_links_in_any_case() {
         let page = convert_html(
@@ -702,6 +733,7 @@ mod tests {
         assert_eq!(page.blocks[0].text, "x y");
     }
 
+    /// Covers the case: wide tables are cut to the column and cell limits.
     #[test]
     fn wide_tables_are_cut_to_the_column_and_cell_limits() {
         let wide: String = (0..600).map(|_| "<td>x</td>").collect();
@@ -713,6 +745,7 @@ mod tests {
         assert!(table.rows.iter().all(|row| row.len() <= MAX_TABLE_COLUMNS));
     }
 
+    /// Covers the case: prefers the main element.
     #[test]
     fn prefers_the_main_element() {
         let page = convert_html(
@@ -723,6 +756,7 @@ mod tests {
         assert_eq!(page.blocks[0].text, "inside");
     }
 
+    /// Covers the case: numbers tables without header.
     #[test]
     fn numbers_tables_without_header() {
         let page = convert_html("<table><tr><td>x</td><td>y|z</td></tr></table>", &options());
