@@ -56,16 +56,16 @@ pub(crate) fn maintenance_scope() -> TxScope {
 pub struct Resolved {
     /// Volume that contains the target.
     pub volume: VolumeInfo,
-    /// Log directory of the volume, or why there is none.
+    /// Trash directory of the volume, or why there is none.
     pub place: TrashPlace,
 }
 
-/// Log directory of a volume, or the reason why the volume has none.
+/// Trash directory of a volume, or the reason why the volume has none.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TrashPlace {
     /// The log is kept in `dir`.
     Active {
-        /// Log directory with its markers, format version file, volume
+        /// Trash directory with its markers, format version file, volume
         /// description and layout directories.
         dir: AbsPath,
         /// Difference from the registry found while resolving, when any.
@@ -324,7 +324,7 @@ impl TrashDirectories {
 }
 
 impl TrashDirectories {
-    /// Log directory of `volume`, searched at the mount point, along the
+    /// Trash directory of `volume`, searched at the mount point, along the
     /// configured anchor paths and then along `near` and its ancestors.
     fn locate_within(&self, volume: &VolumeInfo, near: Option<AbsPath>) -> TrashLocation {
         if self.skipped(&volume.mount) {
@@ -352,14 +352,14 @@ impl TrashDirectories {
 }
 
 impl VolumeTrashes for TrashDirectories {
-    /// Log directory of `volume`. A file system error while locating it
+    /// Trash directory of `volume`. A file system error while locating it
     /// leaves the volume without a log ([`InactiveReason::NoAnchor`]), so
     /// the operation proceeds without preservation.
     fn locate(&self, volume: &VolumeInfo) -> TrashLocation {
         self.locate_within(volume, None)
     }
 
-    /// Log directory of `volume`; the anchor search continues along the
+    /// Trash directory of `volume`; the anchor search continues along the
     /// ancestors of `path` after the mount point and the configured paths.
     fn locate_near(&self, volume: &VolumeInfo, path: &AbsPath) -> TrashLocation {
         self.locate_within(volume, path.parent())

@@ -965,7 +965,7 @@ fn put_back(
                 state.world.remove(origin);
             }
             None => {
-                return Err(Error::new(ErrorCode::LogCorrupt, "blob missing"));
+                return Err(Error::new(ErrorCode::TrashCorrupt, "blob missing"));
             }
         },
     }

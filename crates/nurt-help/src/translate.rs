@@ -263,7 +263,7 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         "w logu nie ma takiej operacji albo nie ma czego cofnąć lub ponowić",
     ),
     (
-        ErrorCode::LogExpired,
+        ErrorCode::TrashExpired,
         "wpis kosza wygasł; nic się nie zmieniło",
     ),
     (
@@ -275,7 +275,7 @@ const ERROR_TEXTS: &[(ErrorCode, &str)] = &[
         "wpis jest częściowy: część pozycji została zwolniona",
     ),
     (
-        ErrorCode::LogCorrupt,
+        ErrorCode::TrashCorrupt,
         "wpis kosza nie przeszedł kontroli integralności",
     ),
     (ErrorCode::UnknownJob, "zadanie w tle jest nieznane"),
