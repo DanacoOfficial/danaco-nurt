@@ -15,7 +15,7 @@ use std::collections::HashSet;
 use std::fmt::Write as _;
 
 use nurt_contracts::ast::{
-    BinOp, Expr, Head, KeySeg, MapEntry, Pipeline, Ref, Span, UnOp, Wildcard,
+    BinOp, Expr, Head, KeySeg, MapEntry, Pipeline, Ref, Span, UnOp, Wildcard, joined_by_hyphen,
 };
 
 use super::{MAX_LINE_WIDTH, MAX_NESTING_DEPTH, PrintError, literal};
@@ -595,9 +595,15 @@ impl Printer {
         } else {
             self.expr(left, left_min, ctx.deeper(), out);
         }
-        out.push(" ");
-        out.push(op.as_str());
-        out.push(" ");
+        // A name written with a hyphen (`content-type`) stays one word, so
+        // that a place of type `field` reads the same name again.
+        if matches!(op, BinOp::Sub) && joined_by_hyphen(left, right) {
+            out.push(op.as_str());
+        } else {
+            out.push(" ");
+            out.push(op.as_str());
+            out.push(" ");
+        }
         self.expr(right, right_min, ctx.deeper(), out);
     }
 

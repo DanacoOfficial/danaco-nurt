@@ -128,6 +128,39 @@ fn a_text_for_an_enumeration_in_a_map_offers_the_bare_word() {
     assert!(corrected(&format!("{call}{{\"1\": ours, \"2\": theirs}}")).is_ok());
 }
 
+#[test]
+fn a_field_written_with_hyphens_is_one_field() {
+    for (program, canonical) in [
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"content-type\", \"id\"] |> select content-type id",
+            "select content-type id",
+        ),
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"content-type\"] |> select cells.content-type",
+            "select cells.content-type",
+        ),
+        (
+            "lines \"/tmp/a.csv\" |> split \",\" names: [\"x-a-b\"] |> sort cells.x-a-b",
+            "sort cells.x-a-b",
+        ),
+    ] {
+        let outcome = corrected(program).unwrap_or_else(|error| panic!("{program}: {error:?}"));
+        assert!(outcome.corrections.is_empty(), "{program}");
+        assert!(
+            outcome.canonical.contains(canonical),
+            "{}",
+            outcome.canonical
+        );
+    }
+}
+
+#[test]
+fn a_hyphen_joined_to_a_word_gets_no_fix_that_cuts_the_word() {
+    let error = corrected("write \"/tmp/a.txt\" content-type").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Uncorrectable, "{error:?}");
+    assert!(error.fix.is_empty(), "{error:?}");
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
