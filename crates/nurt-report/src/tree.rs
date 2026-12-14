@@ -64,7 +64,9 @@ fn keeps_order(rows: &[Record]) -> bool {
             _ => None,
         })
         .collect();
-    listed.windows(2).all(|pair| pair[0] < pair[1])
+    listed
+        .windows(2)
+        .all(|pair| matches!(pair, [earlier, later] if earlier < later))
 }
 
 /// Returns the label of the row of the tree.
