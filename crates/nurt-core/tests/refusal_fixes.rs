@@ -291,6 +291,32 @@ fn a_range_in_the_wrong_order_is_offered_in_the_right_one() {
 }
 
 #[test]
+fn edit_with_old_and_new_offers_a_program_with_replace_and_with() {
+    let temp = tempfile::tempdir().unwrap();
+    let file = temp.path().join("a.txt");
+    std::fs::write(&file, "alpha\nbeta\n").unwrap();
+    let engine = engine(temp.path(), "");
+    let error = refusal(
+        &engine,
+        &format!(
+            "edit {} changes: [{{old: \"alpha\", new: \"gamma\"}}]",
+            quoted(&file)
+        ),
+    );
+    assert_eq!(error.code(), ErrorCode::InvalidValue, "{error:?}");
+    assert_eq!(error.fix.len(), 1, "{error:?}");
+    assert!(
+        error.fix[0].contains("{replace: \"alpha\", with: \"gamma\"}"),
+        "{}",
+        error.fix[0]
+    );
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "alpha\nbeta\n");
+    let fixed = run(&engine, &error.fix[0]);
+    assert_eq!(fixed.status, ReportStatus::Ok, "{fixed:?}");
+    assert_eq!(std::fs::read_to_string(&file).unwrap(), "gamma\nbeta\n");
+}
+
+#[test]
 fn a_directory_given_for_a_file_offers_its_listing() {
     let temp = tempfile::tempdir().unwrap();
     let engine = engine(temp.path(), "");

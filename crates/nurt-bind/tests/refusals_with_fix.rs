@@ -84,6 +84,45 @@ fn a_job_name_given_to_stop_offers_the_pipeline_that_reads_the_job() {
 }
 
 #[test]
+fn a_number_given_to_stop_offers_the_pipeline_that_reads_the_process() {
+    let error = corrected("stop 4242").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["processes pid: 4242 |> stop"], "{error:?}");
+    assert!(corrected("processes pid: 4242 |> stop").is_ok());
+}
+
+#[test]
+fn another_text_given_to_stop_offers_the_pipeline_that_reads_the_service() {
+    let error = corrected("stop \"nginx\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(error.fix, ["services \"nginx\" |> stop"], "{error:?}");
+    assert!(corrected("services \"nginx\" |> stop").is_ok());
+}
+
+#[test]
+fn a_mixed_list_given_to_stop_offers_one_pipeline_per_kind() {
+    let error = corrected("stop \"j1\" 4242 \"nginx\" \"j2\"").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert_eq!(
+        error.fix,
+        [
+            "jobs \"j1\" |> stop",
+            "processes pid: 4242 |> stop",
+            "services \"nginx\" |> stop",
+            "jobs \"j2\" |> stop",
+        ],
+        "{error:?}"
+    );
+}
+
+#[test]
+fn a_source_form_of_a_stage_that_takes_no_such_records_offers_nothing() {
+    let error = corrected("retry 4242").unwrap_err();
+    assert_eq!(error.code(), ErrorCode::Type);
+    assert!(error.fix.is_empty(), "{error:?}");
+}
+
+#[test]
 fn a_text_for_an_enumeration_offers_the_bare_word() {
     let error = corrected("write \"/home/user/a.txt\" \"x\" mode: \"overwrite\"").unwrap_err();
     assert_eq!(error.code(), ErrorCode::Type);

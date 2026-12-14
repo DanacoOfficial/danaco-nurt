@@ -35,6 +35,19 @@ procesów obsługuje ta implementacja (sygnał trafia do procesu rekordu
 `process`); rekordy usług obsługują implementacje poleceń systemowych,
 wybierane według rodzaju rekordu wejściowego.
 
+`stop` bierze rekordy z poprzedniego etapu i nie może rozpoczynać programu.
+`stop "j1"`, `stop 4242` i `stop "nginx"` są odrzucane kodem `E_TYPE`, a `fix`
+błędu zawiera program do wysłania w zamian. Rodzaj wynika z kształtu
+identyfikatora: `j` z cyframi to zadanie, liczba całkowita to proces, a każdy
+inny tekst to usługa. Lista, która miesza rodzaje, dostaje po jednym programie
+na identyfikator, ponieważ różne rodzaje czytają różne źródła.
+
+| Zapis | Program w `fix` |
+|---|---|
+| `stop "j1"` | `jobs "j1" \|> stop` |
+| `stop 4242` | `processes pid: 4242 \|> stop` |
+| `stop "nginx"` | `services "nginx" \|> stop` |
+
 `signal` jest dowolnym sygnałem systemu, podanym nazwą (`usr1`, `SIGUSR1`,
 `winch`) lub numerem (`10`); `signals` je wypisuje. `terminate`, `kill`,
 `interrupt` i `hangup` domyślnie kończą program. Każdy inny sygnał program może
