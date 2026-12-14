@@ -145,8 +145,11 @@ $withLinks = {
     New-Item -ItemType Directory -Path "$r\tree\sub" | Out-Null
     New-Item -ItemType Junction -Path "$r\tree\junction" -Target "$r\tree\sub" | Out-Null
     New-Item -ItemType SymbolicLink -Path "$r\tree\symlink" -Target "$r\tree\file" | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$r\tree\relative" -Target 'file' | Out-Null
-    New-Item -ItemType SymbolicLink -Path "$r\tree\missing" -Target 'no-such-target' | Out-Null
+    # New-Item of Windows PowerShell 5.1 resolves a relative target against the
+    # current directory and refuses a target that does not exist, so mklink
+    # creates the relative and the dangling link.
+    cmd /c mklink "$r\tree\relative" file | Out-Null
+    cmd /c mklink "$r\tree\missing" no-such-target | Out-Null
     New-Item -ItemType HardLink -Path "$r\tree\hard" -Target "$r\tree\file" | Out-Null
     New-Item -ItemType Directory -Path "$r\dest" | Out-Null
 }
