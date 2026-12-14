@@ -303,18 +303,18 @@ export const sectionPagesEn: SectionPagesContent = {
   project: {
     release: {
       eyebrow: 'Current release',
-      title: 'Version 0.1.9',
-      version: '0.1.9',
-      date: '9 December 2026',
-      text: 'The paths that run names outside watch are recorded for undo, and an irreversible effect of run needs an approval. accounts.*, groups.*, mount, unmount, modules.* and sysctl.set write log entries on Linux. The release contains the changes of 0.1.8: the operation log nurt.log and the trash nurt.trash, git.init, named arguments in expressions and signed merge, rebase and pull.',
+      title: 'Version 0.1.11',
+      version: '0.1.11',
+      date: '14 December 2026',
+      text: 'erase needs the approval of the call, archive.extract does not overwrite a file by default, each returns the record of every program its iterations ran, and validate: warn reports the syntax errors a change added. The release contains the changes of 0.1.10: PowerShell remoting, the TLS, IPC and permission layers of Node.js and Git repositories in the reftable format. It is the first release with archives for macOS.',
       actions: [
         { label: 'Releases', path: '/project/releases/' },
         { label: 'Current state', path: '/project/status/' },
       ],
-      timeline: [
-        { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
+              timeline: [
+                { label: '2026-12-14', title: 'Version 0.1.11', text: 'The approval of erase, safe extraction of archives, the record of every program of an each, the syntax errors of validate: warn, and the first archives for macOS; with the changes of 0.1.10.' },
+                { label: '2026-12-09', title: 'Version 0.1.9', text: 'Recording of the paths that run names outside watch, approval of an irreversible effect, log entries for system administration commands on Linux and the conformance of the sh and bash interpreter.' },
         { label: '2026-12-06', title: 'Version 0.1.8 (released with 0.1.9)', text: 'The operation log and the trash as two stores, nurt setup, git.init, named arguments in expressions, the params argument of the nurt tool and signed merge, rebase and pull.' },
-        { label: '2026-12-04', title: 'Version 0.1.7', text: 'The interpreters cmd, pwsh, node, npm and npx, nurt as sh and bash, and five new command groups.' },
       ],
     },
     numbers: { eyebrow: 'The repository', title: 'The project in numbers' },
@@ -323,11 +323,11 @@ export const sectionPagesEn: SectionPagesContent = {
       title: 'Linux, Windows and macOS',
       lead: 'nurt on Linux and macOS, nurt.exe on Windows. The executable requires no libraries or runtimes beyond the operating system.',
       table: {
-        columns: ['System', 'Architectures', 'Archives of release 0.1.9'],
+        columns: ['System', 'Architectures', 'Archives of release 0.1.11'],
         rows: [
           ['Linux', 'x86-64, aarch64', 'glibc and static musl'],
           ['Windows', 'x86-64, aarch64', 'MSVC, as an archive and as a setup wizard'],
-          ['macOS', 'x86-64, aarch64', 'build from source'],
+          ['macOS', 'x86-64, aarch64', 'archive, since 0.1.11'],
         ],
       },
     },
