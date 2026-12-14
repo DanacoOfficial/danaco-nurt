@@ -390,6 +390,7 @@ NotableCode = Literal[
     "alias_shared",
     "keys_created",
     "duplicate_key",
+    "syntax_errors_added",
     "semantic_fallback",
     "references_left",
     "rename_incomplete",

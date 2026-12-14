@@ -852,6 +852,7 @@ impl Applier<'_> {
     pub(super) fn apply(&self, tx: &mut dyn MutationTx) -> Result<EffectOutcome<'static>> {
         self.check_fresh()?;
         let mut contents = Vec::new();
+        let mut bases = Vec::new();
         for target in &self.state.targets {
             self.ctx.checkpoint()?;
             let content = match target.action {
@@ -859,9 +860,13 @@ impl Applier<'_> {
                     let base = base_text(self.ctx, &target.base)?;
                     let after = apply_edits(&base, &target.edits);
                     let before = self.problems(target, &base);
+                    bases.push(Some(base));
                     Some((after, before))
                 }
-                TargetKind::Delete | TargetKind::Rename { .. } => None,
+                TargetKind::Delete | TargetKind::Rename { .. } => {
+                    bases.push(None);
+                    None
+                }
             };
             contents.push(content);
         }
@@ -874,7 +879,18 @@ impl Applier<'_> {
         tx.preserve(&specs)?;
         self.mutate(tx, &contents)?;
         self.verify(&contents)?;
-        Ok(self.outcome())
+        let mut outcome = self.outcome();
+        for ((change, base), content) in outcome.changes.iter_mut().zip(&bases).zip(&contents) {
+            if let (Some(base), Some((after, _))) = (base, content)
+                && let Some((hunk, added, removed)) =
+                    crate::commands::edit::difference(change.path.as_str(), base, after)
+            {
+                change.added = Some(added);
+                change.removed = Some(removed);
+                change.diff = Some(vec![hunk]);
+            }
+        }
+        Ok(outcome)
     }
 
     /// Fails with `E_STALE` when a file read by the plan changed since.

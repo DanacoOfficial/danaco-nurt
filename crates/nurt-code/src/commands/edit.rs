@@ -1214,7 +1214,7 @@ fn reindent(text: &str, indent: &str, first_too: bool) -> String {
 /// numbers of added and removed lines; `None` when the texts are equal.
 ///
 /// A change of one region of a file, as `code.edit` makes it, is one hunk.
-fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
+pub(crate) fn difference(path: &str, old: &str, new: &str) -> Option<(Hunk, u64, u64)> {
     if old == new {
         return None;
     }

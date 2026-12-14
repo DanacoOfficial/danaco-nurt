@@ -23,7 +23,7 @@ use nurt_contracts::ast::{Arg, Expr, Stage};
 use nurt_contracts::bound::{
     BoundArg, BoundExpr, BoundMapEntry, BoundStage, Phase, STAGE_CALL_PARAMETERS,
 };
-use nurt_contracts::envelope::Privilege;
+use nurt_contracts::envelope::{OutputFormat, Privilege};
 use nurt_contracts::error::ErrorCode;
 use nurt_contracts::kinds::{Category, EffectKind, Reversibility};
 use nurt_contracts::spec::{FormSpec, IoSpec, Os, ParamSpec, ParamType, ScalarType, StageSpec};
@@ -115,6 +115,20 @@ const CALL_OPTIONS: [&str; 19] = [
 /// Largest length of a chain of parameters whose default is another
 /// parameter.
 const MAX_DERIVATION_DEPTH: usize = 4;
+
+/// Whether `format:` gives a word that names no format of the call, as
+/// `format: zstd` written for `algorithm: zstd`: such an argument is a
+/// mistaken parameter of the command and gets the programs of the other
+/// parameters, not the advice to move it to the call.
+fn not_a_call_format(name: &str, arg: &Arg) -> bool {
+    name == "format"
+        && match &arg.value {
+            Expr::Ident { v, .. } | Expr::Text { v, .. } => !OutputFormat::ALL
+                .iter()
+                .any(|format| format.as_str() == v.as_str()),
+            _ => true,
+        }
+}
 
 /// A bound stage with the facts the pipeline needs to assign its phase.
 pub(crate) struct Bound {
@@ -751,6 +765,7 @@ impl<'a> Binder<'a> {
         if error.code() != ErrorCode::UnknownParam
             || !CALL_OPTIONS.contains(&name)
             || spec.param(name).is_some()
+            || not_a_call_format(name, arg)
         {
             return error;
         }

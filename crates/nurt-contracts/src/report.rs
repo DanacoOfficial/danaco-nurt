@@ -438,6 +438,9 @@ pub enum Notable {
     KeysCreated,
     /// A document has a repeated key; the last occurrence was changed.
     DuplicateKey,
+    /// A change kept with `validate: warn` adds syntax errors to a file of a
+    /// known format; `count` gives their number and `detail` the first ones.
+    SyntaxErrorsAdded,
     /// A code operation fell back to syntax analysis; `detail` gives the cause.
     SemanticFallback,
     /// Textual references to the old name remain after a change.
@@ -629,6 +632,7 @@ impl Notable {
         Self::AliasShared,
         Self::KeysCreated,
         Self::DuplicateKey,
+        Self::SyntaxErrorsAdded,
         Self::SemanticFallback,
         Self::ReferencesLeft,
         Self::RenameIncomplete,
@@ -742,6 +746,7 @@ impl Notable {
             Self::AliasShared => "alias_shared",
             Self::KeysCreated => "keys_created",
             Self::DuplicateKey => "duplicate_key",
+            Self::SyntaxErrorsAdded => "syntax_errors_added",
             Self::SemanticFallback => "semantic_fallback",
             Self::ReferencesLeft => "references_left",
             Self::RenameIncomplete => "rename_incomplete",
@@ -837,6 +842,7 @@ impl Notable {
             | Self::PermissionDeniedSkipped
             | Self::AliasShared
             | Self::DuplicateKey
+            | Self::SyntaxErrorsAdded
             | Self::RenameIncomplete
             | Self::RollbackPartial
             | Self::SpoolLimit

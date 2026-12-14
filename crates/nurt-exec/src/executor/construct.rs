@@ -33,6 +33,7 @@ use nurt_contracts::bound::{
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::kinds::{EffectKind, Reversibility};
 use nurt_contracts::log::{BeginRequest, MutationTx, OpHandle, OpKind, RollbackReason, SessionId};
+use nurt_contracts::record::ChangeAction;
 use nurt_contracts::report::{Irreversible, IrreversibleEntry, ReportPart, ReportStatus};
 use nurt_contracts::spec::ParamType;
 use nurt_contracts::stage::{CancelReason, ExecStep, StageInput};
@@ -809,7 +810,7 @@ impl<'e> Execution<'e> {
             self.leave_path();
             self.binding.restore_scope(outer, Some(name));
             let control = control?;
-            if gather {
+            if gather || self.last_is_exec() {
                 self.gather_results(&mut gathered, &mut values);
             }
             match control {
@@ -854,7 +855,7 @@ impl<'e> Execution<'e> {
                 }
                 None => {
                     note = Some(
-                        "parallel: the targets of the iterations overlap or are unknown, ran in order"
+                        "parallel: ran in order, because an iteration runs a program or changes something irreversible, or the targets of the iterations overlap"
                             .to_owned(),
                     );
                 }
@@ -865,7 +866,21 @@ impl<'e> Execution<'e> {
         Ok((false, note))
     }
 
-    /// Keeps the results of the iterations of an `each`: a loop that only reads returns the results of all its iterations, a loop that changes returns the result of the last one.
+    /// Whether the last pipeline of an iteration ended in the records of
+    /// programs that ran (`run`): a loop keeps the record of every iteration
+    /// then, so the result shows every program and not only the last one.
+    fn last_is_exec(&self) -> bool {
+        self.with_state(|state| {
+            !state.last.records.is_empty()
+                && state
+                    .last
+                    .records
+                    .iter()
+                    .all(|record| record.kind == RecordKind::Exec)
+        })
+    }
+
+    /// Keeps the results of the iterations of an `each`: a loop that only reads returns the results of all its iterations, a loop whose iterations run programs returns the record of every program, and another loop that changes returns the result of the last one.
     fn keep_gathered(&self, gathered: Vec<Record>, values: Vec<Value>) {
         if !gathered.is_empty() {
             self.with_state(|state| state.last.records = gathered);
@@ -1801,7 +1816,21 @@ impl<'e> Execution<'e> {
         let failure = outcome.error.clone();
         self.with_state(|state| {
             if let Some(effect) = outcome.effect.as_ref().filter(|_| !planned) {
-                state.changes.extend(effect.changes.clone());
+                // A preview applies nothing, so every iteration plans again
+                // the directory that the first one would create: it is
+                // listed once.
+                let preview = self.preview;
+                for change in &effect.changes {
+                    let repeated = preview
+                        && change.change.action == ChangeAction::Create
+                        && state.changes.iter().any(|known| {
+                            known.change.action == ChangeAction::Create
+                                && known.change.path == change.change.path
+                        });
+                    if !repeated {
+                        state.changes.push(change.clone());
+                    }
+                }
                 state.irreversible.extend(effect.irreversible.clone());
                 state.notable.extend(effect.notable.clone());
             }

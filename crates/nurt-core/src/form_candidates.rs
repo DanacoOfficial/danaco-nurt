@@ -14,7 +14,9 @@
 //! An unknown value, parameter or field, or an invalid value, names the
 //! fragment it rejects (`found`, at the place `at`) and the names or values
 //! it accepts (`expected`). Each accepted one written in place of the
-//! fragment is a program; the programs that compile are offered. A syntax
+//! fragment is a program; the programs that compile are offered, the
+//! closest to the fragment first and those that remove or overwrite last,
+//! at most three. A syntax
 //! error offers the tokens of its `expected` written before `found`. One program
 //! is the `fix` of the error; several are its `candidates`, which `accept`
 //! runs. The code of the error stays as it is.
@@ -27,7 +29,24 @@ use nurt_contracts::kinds::SyntaxVariant;
 use crate::engine::{Engine, Prepared, request_config};
 
 /// Most programs offered for one error.
-const MAX_PROGRAMS: usize = 8;
+const MAX_PROGRAMS: usize = 3;
+
+/// Accepted values that remove, overwrite or stop something; they are
+/// offered after the values that only read or add.
+const DESTRUCTIVE: [&str; 12] = [
+    "remove",
+    "delete",
+    "erase",
+    "drop",
+    "clear",
+    "reset",
+    "kill",
+    "stop",
+    "overwrite",
+    "prune",
+    "purge",
+    "abort",
+];
 
 /// Form errors whose `expected` lists what replaces `found`, and the syntax
 /// error, whose `expected` lists the tokens that may stand before `found`.
@@ -63,7 +82,15 @@ impl Engine {
         let config = request_config(prepared);
         let insert = error.code() == ErrorCode::Syntax;
         let rest = if insert { range.start } else { range.end };
-        let programs: Vec<(String, String)> = accepted(error)
+        let mut values = accepted(error);
+        if !insert {
+            let found = &text[range.clone()];
+            values.sort_by_cached_key(|value| {
+                let destructive = DESTRUCTIVE.contains(&value.as_str());
+                (destructive, crate::refusal::edit_distance(found, value))
+            });
+        }
+        let programs: Vec<(String, String)> = values
             .into_iter()
             .map(|value| {
                 let program = format!("{}{value}{}", &text[..range.start], &text[rest..]);

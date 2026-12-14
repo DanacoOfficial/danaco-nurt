@@ -382,6 +382,15 @@ kind = "param"
 from = ["name"]
 to = "symbol"
 
+# `name` also names the label of a new item; a command with both `label` and
+# `symbol` (git.checkpoint) gets no correction and the caller chooses.
+[[entry]]
+rule = "L06"
+class = "C"
+kind = "param"
+from = ["name"]
+to = "label"
+
 [[entry]]
 rule = "L06"
 class = "C"

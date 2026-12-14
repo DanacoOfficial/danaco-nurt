@@ -51,7 +51,7 @@ nigdy nie pojawia się w wyjściu programu.
 | `verdict` | `OK`, `ERROR`, `DECISION` | werdykt wyniku, sekcja 4.1; ustawiany, gdy raport jest redukowany do odpowiedzi, nieobecny w raporcie takim, jaki buduje wykonawca |
 | `kind` | tekst, wymagane | polecenie zmieniające albo polecenie źródłowe programu odczytującego (`replace`, `remove`, `run`, `find`); `request` dla błędów koperty wykrytych, zanim znany jest jakikolwiek program |
 | `op` | liczba całkowita od 1 | wpis logu operacji; nieobecne dla programów odczytujących, podglądów i programów zmieniających bez celów |
-| `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki |
+| `ran` | tekst | kanoniczny tekst programu, który się wykonał; obecne tylko wtedy, gdy zastosowano poprawki albo zamiast zapisanego tekstu wykonał się inny program: odczytanie zdania, przyjęty kandydat lub uzupełniony parametr |
 | `elevated` | `true` | obecne tylko wtedy, gdy operacja wykonała się z podwyższonymi uprawnieniami |
 | `backend` | `self`, `broker`, `sudo`, `doas`, `run0` | backend podwyższania uprawnień, który wykonał operację; obecne tylko z `elevated` |
 | `as_user` | tekst | konto, jako które wykonała się operacja, gdy wywołanie podało `as_user` |
@@ -433,6 +433,7 @@ pozostałe kody są emitowane przez polecenie, które zaobserwowało warunek.
 | `alias_shared` | warning | command | zmieniono węzeł, do którego odwołują się aliasy |
 | `keys_created` | info | command | utworzono klucze pośrednie |
 | `duplicate_key` | warning | command | powtórzony klucz; zmieniono ostatnie wystąpienie |
+| `syntax_errors_added` | warning | command | zmiana zachowana przy `validate: warn` dodaje błędy składni do pliku znanego formatu; `count` podaje ich liczbę |
 | `semantic_fallback` | notice | command | operacja na kodzie przeszła na analizę składniową |
 | `references_left` | notice | command | tekstowe odwołania do starej nazwy pozostają |
 | `rename_incomplete` | warning | command | zmiana nazwy nie dotarła do każdego odwołania |

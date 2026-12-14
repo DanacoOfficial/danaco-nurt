@@ -24,7 +24,7 @@
 //! | Value | New syntax error |
 //! |---|---|
 //! | `off` | not checked |
-//! | `warn` | a warning event; the change is committed |
+//! | `warn` | the notable effect `syntax_errors_added` and a warning event; the change is committed |
 //! | `reject` | `E_ROLLED_BACK` with the new errors; the executor rolls the change back |
 //!
 //! A file of no known format, and a context without the document and code
@@ -32,6 +32,7 @@
 
 use nurt_contracts::error::{Error, ErrorCode, Location, Result};
 use nurt_contracts::fs::AbsPath;
+use nurt_contracts::report::{Notable, NotableEntry};
 use nurt_contracts::services::{IssueSeverity, SyntaxIssue};
 use nurt_contracts::stage::{BoundArgs, Event, ExecCtx, LogEvent, LogLevel};
 use nurt_contracts::value::Value;
@@ -192,13 +193,20 @@ pub(crate) fn check_change(
         .take(ISSUES_SHOWN)
         .map(|issue| issue_line(path, &found.checker, issue))
         .collect();
+    let message = format!(
+        "the change adds {} to `{path}`: {}",
+        error_count(found.issues.len()),
+        lines.join("; ")
+    );
+    ctx.note(NotableEntry {
+        path: Some(path.to_string()),
+        count: u64::try_from(found.issues.len()).ok(),
+        detail: Some(lines.join("; ")),
+        ..NotableEntry::new(Notable::SyntaxErrorsAdded)
+    });
     ctx.emit(Event::Log(LogEvent {
         level: LogLevel::Warn,
-        message: format!(
-            "the change adds {} to `{path}`: {}",
-            error_count(found.issues.len()),
-            lines.join("; ")
-        ),
+        message,
         source: Some(command.to_owned()),
     }));
     Ok(())

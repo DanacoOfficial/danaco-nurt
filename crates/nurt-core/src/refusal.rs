@@ -781,6 +781,14 @@ impl Engine {
         let Some(nearest) = self.nearest_existing(&missing) else {
             return self.entries_of_existing_parent(&missing);
         };
+        // A path that the program already names is no fix: `diff` of a
+        // missing file and its sibling would compare the sibling with itself.
+        if self
+            .print_program(document)
+            .is_some_and(|written| written.contains(&format!("\"{nearest}\"")))
+        {
+            return self.entries_of_existing_parent(&missing);
+        }
         let mut copy = document.clone();
         let mut replaced = false;
         for location in locate_all(&copy) {
@@ -1315,7 +1323,7 @@ fn own_program(name: &str) -> Option<String> {
 
 /// Edit distance of two texts: insertions, deletions and substitutions of
 /// one character.
-fn edit_distance(left: &str, right: &str) -> usize {
+pub(crate) fn edit_distance(left: &str, right: &str) -> usize {
     let right: Vec<char> = right.chars().collect();
     let mut previous: Vec<usize> = (0..=right.len()).collect();
     for (index, character) in left.chars().enumerate() {

@@ -1639,7 +1639,9 @@ impl Engine {
             Some(hash) => env.with_ast_hash(hash.clone()),
             None => env,
         };
+        let deadline = deadline::Deadline::start(cancel, prepared.timeout);
         let outcome = Executor::new().run(&plan, &env);
+        drop(deadline);
         let timing = (prepared.options.verbosity == Some(Verbosity::Detailed)).then(|| {
             let mut timing = timing_of(&outcome);
             timing.parse_ms = Some(millis(planning.saturating_sub(started)));
@@ -1791,6 +1793,7 @@ impl Engine {
         )
     }
 }
+mod deadline;
 mod finishing;
 
 mod report;
