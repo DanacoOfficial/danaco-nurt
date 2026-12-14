@@ -92,8 +92,7 @@ pub(super) fn references_of_a_symbol_are_found_from_a_directory_of_the_project()
         ],
     );
     let error = run(&CodeReferences::new(None), &without_symbol, &ctx)
-        .err()
-        .expect("a directory needs a symbol");
+        .expect_err("a directory needs a symbol");
     assert_eq!(error.code, ErrorCode::MissingParam);
 }
 
@@ -855,7 +854,11 @@ pub(super) fn actions_need_a_language_server_and_an_ordered_range() {
     assert_eq!(error.code(), ErrorCode::InvalidValue);
 }
 
-pub(super) fn diagnostic(line: u32, severity: DiagnosticSeverity, message: &str) -> SemanticDiagnostic {
+pub(super) fn diagnostic(
+    line: u32,
+    severity: DiagnosticSeverity,
+    message: &str,
+) -> SemanticDiagnostic {
     SemanticDiagnostic {
         range: Location {
             path: PathBuf::new(),

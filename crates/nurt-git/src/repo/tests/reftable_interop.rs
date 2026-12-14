@@ -23,6 +23,10 @@ use crate::repo::GitRepo;
 use crate::testutil::test_ctx;
 
 /// Runs `git` in `dir`; `None` when the program cannot be started or fails.
+#[allow(
+    clippy::disallowed_methods,
+    reason = "the interoperability test runs the git program itself"
+)]
 fn git(dir: &Path, args: &[&str]) -> Option<String> {
     let output = Command::new("git")
         .args([

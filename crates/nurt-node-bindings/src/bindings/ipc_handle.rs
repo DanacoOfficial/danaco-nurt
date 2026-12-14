@@ -194,9 +194,14 @@ pub(crate) fn receive(
     header.msg_iov = &raw mut vector;
     header.msg_iovlen = 1;
     header.msg_control = control.as_mut_ptr().cast();
-    header.msg_controllen = std::mem::size_of_val(&control)
+    #[allow(
+        clippy::useless_conversion,
+        reason = "the type of msg_controllen differs between the platforms"
+    )]
+    let control_length = std::mem::size_of_val(&control)
         .try_into()
         .unwrap_or_default();
+    header.msg_controllen = control_length;
     let count = loop {
         // SAFETY: `header` and everything it points to (`vector`, `buffer`
         // and `control`) live until the call returns and are writable.
@@ -228,6 +233,10 @@ fn descriptors(header: &libc::msghdr) -> Vec<Received> {
         while !message.is_null() {
             if (*message).cmsg_level == libc::SOL_SOCKET && (*message).cmsg_type == libc::SCM_RIGHTS
             {
+                #[allow(
+                    clippy::useless_conversion,
+                    reason = "the type of cmsg_len differs between the platforms"
+                )]
                 let length = usize::try_from((*message).cmsg_len).unwrap_or_default();
                 let head = usize::try_from(libc::CMSG_LEN(0)).unwrap_or_default();
                 let size = usize::try_from(fd_size()).unwrap_or(4);
