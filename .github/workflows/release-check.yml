@@ -1,0 +1,200 @@
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# https://github.com/DanacoOfficial | support@danaco-group.pl
+#
+# Module:           .github/workflows/release-check.yml
+# Responsibility:   Full check of a release branch on GitHub Actions: the workflows of CI and of the bindings, the steps of tests/run-all.sh outside them, the scan of secrets, and the commit status nurt/release-check.
+# Dependencies:     .github/workflows/ci.yml, .github/workflows/bindings-*.yml, tests/run-all.sh, .gitleaks.toml
+# Author:           Danaco Official
+# Version:          0.1.10, 2026-12-14
+# License:          see the LICENSE file or https://www.danaco-group.pl
+
+
+name: Release check
+
+# The full check of the head of a release branch, once per release. It starts when
+# the pull request release-X.Y.Z -> main is opened or its branch changes (the release
+# command tools/release/release.sh opens that pull request when the work of the
+# release is complete), and on request (workflow_dispatch) on a release branch. The
+# job Gate posts the commit status nurt/release-check of the head of the release
+# branch: success when every job passed, failure otherwise. The release workflow and
+# the merge of the release into main require that status with the state success.
+# Nothing of the check runs on the server of the project.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The commit whose status the check posts: the head of the release branch.
+  CHECKED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+jobs:
+  # Takes only the pull requests of a release branch and marks the head of the
+  # branch as checked, so that a release does not start while the check runs.
+  start:
+    name: Pending status
+    if: ${{ github.event_name == 'workflow_dispatch' || startsWith(github.head_ref, 'release-') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the pending status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$CHECKED_SHA" \
+            -f state=pending -f context=nurt/release-check \
+            -f description="the release check runs" -f target_url="$RUN_URL" >/dev/null
+
+  ci:
+    name: CI
+    needs: start
+    uses: ./.github/workflows/ci.yml
+    secrets: inherit
+
+  python:
+    name: Python binding
+    needs: start
+    uses: ./.github/workflows/bindings-python.yml
+    secrets: inherit
+
+  node:
+    name: Node.js binding
+    needs: start
+    uses: ./.github/workflows/bindings-node.yml
+    secrets: inherit
+
+  go:
+    name: Go binding
+    needs: start
+    uses: ./.github/workflows/bindings-go.yml
+    secrets: inherit
+
+  java:
+    name: Java binding
+    needs: start
+    uses: ./.github/workflows/bindings-java.yml
+    secrets: inherit
+
+  dotnet:
+    name: .NET binding
+    needs: start
+    uses: ./.github/workflows/bindings-dotnet.yml
+    secrets: inherit
+
+  # The steps of tests/run-all.sh that no workflow above runs: the refresh of
+  # the patterns, the budgets of the dependencies, the tests of the release
+  # scripts and the check of the generated files.
+  steps:
+    name: Patterns, dependencies and release scripts
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install the toolchain and cargo-machete
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          cargo install cargo-machete --locked
+      - name: Cache dependencies
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            target
+          key: cargo-${{ runner.os }}-release-steps-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: cargo-${{ runner.os }}-release-steps-
+      - name: Run the steps
+        run: |
+          bash tests/run-all.sh --no-cache --keep-logs --out "$RUNNER_TEMP/run-all" \
+            --only patterns,unused-dependencies,duplicate-dependencies,size-budget,release-tests,generated-files
+      - name: Keep the logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: run-all-logs
+          path: ${{ runner.temp }}/run-all
+          retention-days: 7
+          if-no-files-found: ignore
+
+  # Scans the commits of the release branch that main does not contain for
+  # secrets, with the allow list of .gitleaks.toml.
+  secrets:
+    name: Secrets
+    needs: start
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks
+        run: |
+          archive="$RUNNER_TEMP/gitleaks.tar.gz"
+          curl -fsSL --retry 5 -o "$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          echo "$GITLEAKS_SHA256  $archive" | sha256sum --check --strict
+          tar -xzf "$archive" -C "$RUNNER_TEMP" gitleaks
+      - name: Scan the commits of the release
+        run: |
+          git fetch --no-tags origin main
+          "$RUNNER_TEMP/gitleaks" git --no-banner --redact --config .gitleaks.toml \
+            --log-opts="origin/main..$CHECKED_SHA" .
+
+  # Posts the result of the check as the commit status nurt/release-check.
+  gate:
+    name: Gate
+    needs: [start, ci, python, node, go, java, dotnet, steps, secrets]
+    if: ${{ always() && needs.start.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - name: Post the result
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          failed="$(jq -r 'to_entries[] | select(.value.result != "success") | "\(.key)=\(.value.result)"' <<<"$NEEDS" | paste -sd ' ' -)"
+          if [ -z "$failed" ]; then
+            state=success
+            description="every job of the release check passed"
+          else
+            state=failure
+            description="$(printf 'failed: %s' "$failed" | cut -c 1-139)"
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$CHECKED_SHA" \
+            -f state="$state" -f context=nurt/release-check \
+            -f description="$description" -f target_url="$RUN_URL" >/dev/null
+          echo "nurt/release-check of $CHECKED_SHA: $state ($description)"
+          [ "$state" = success ]
+
+# Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
+# Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
+# Support: support@danaco-group.pl

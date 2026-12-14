@@ -6,7 +6,7 @@
 <!-- Responsibility:   Release notes of Danaco Nurt: the notable changes of every version in the Keep a Changelog format. -->
 <!-- Dependencies:     none -->
 <!-- Author:           Danaco Official -->
-<!-- Version:          0.1.10, 2026-12-08 -->
+<!-- Version:          0.1.10, 2026-12-14 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
 # Changelog
@@ -233,7 +233,12 @@ their own version numbers, described in the specification.
 
 ### Fixed
 
-- Small inconsistencies of results: `network.ping` gives the round trips
+- The README named 0.1.10 as the last release without the language front end
+  in `libnurt`; it is 0.1.9.
+- The tests of the steps `unused-dependencies` and `duplicate-dependencies` of
+  `tests/run-all.sh` read the limits from the script; the test of the unused
+      dependencies still expected the limit 11 after the limit fell to 0.
+  - Small inconsistencies of results: `network.ping` gives the round trips
   rounded to 0.1 ms and documents their unit; `git.rebase action: abort`
   returns the state `aborted` instead of `completed` (`rebased <commit>`);
   `git.stash action: pop` reports a file that it creates as `create`, not
@@ -255,7 +260,21 @@ their own version numbers, described in the specification.
 
 ### Changed
 
-- `code.rename` written with a path first (`code.rename "/src" "newName"`) is
+- Every build and every test of a release runs on GitHub Actions; the server of
+  the project builds and tests nothing. The new workflow `release-check.yml`
+  starts when the pull request `release-X.Y.Z` -> `main` is opened, calls `ci.yml`
+  and the five binding workflows (which take `workflow_call`), runs the steps of
+  `tests/run-all.sh` that they do not run and a gitleaks scan, and posts the commit
+  status `nurt/release-check`, which replaces `danaco/git-test`. The workflow
+  `release.yml` builds the six Linux and Windows targets with
+  `build-release.sh`, the two macOS targets and the setup wizards, signs them with
+  Authenticode and `checksums.txt` with the release key from the secrets of the
+  environment `release`, and uploads a draft GitHub Release; the new workflow
+  `release-prepare.yml` raises the version and regenerates the patterns.
+  `tools/release/release.sh` only starts these workflows, waits for them, signs
+  the tag and merges; `tools/release/full-check.sh` follows the release check on
+      GitHub, and `--local` keeps the earlier check on the machine that calls it.
+  - `code.rename` written with a path first (`code.rename "/src" "newName"`) is
   refused with `E_ARITY` as before, and the error now holds in `fix` the
   program with the new name first and the named `path:`, the order of `rename`.
 - `write` over the text of an existing file and `convert` show the difference
