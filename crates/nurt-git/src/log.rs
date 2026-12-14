@@ -948,6 +948,17 @@ mod tests {
             .collect()
     }
 
+    /// Returns the typed commit of a record; the record leaves out a message
+    /// that is only the subject, so the subject stands in for it.
+    fn commit_of(record: &Record) -> Commit {
+        let mut record = record.clone();
+        if record.get("message").is_none() {
+            let subject = record.get("subject").cloned().unwrap();
+            record.set("message", subject);
+        }
+        Commit::try_from(record).unwrap()
+    }
+
     /// Converts the string into a text value.
     fn text(value: &str) -> Value {
         Value::Text(value.to_owned())
@@ -1135,7 +1146,7 @@ mod tests {
             &fixture,
             &[("stat", Value::Bool(true)), ("count", Value::Int(2))],
         );
-        let commit = Commit::try_from(records[1].clone()).unwrap();
+        let commit = commit_of(&records[1]);
         let files = commit.files.unwrap();
         assert_eq!(files[0].path, "z.txt");
         assert_eq!(files[0].old_path.as_deref(), Some("a.txt"));
@@ -1160,7 +1171,7 @@ mod tests {
         let files = |values: &[(&str, Value)]| {
             let mut all = vec![("stat", Value::Bool(true)), ("count", Value::Int(1))];
             all.extend(values.iter().cloned());
-            let commit = Commit::try_from(log(&fixture, &all)[0].clone()).unwrap();
+            let commit = commit_of(&log(&fixture, &all)[0]);
             commit
                 .files
                 .unwrap()
@@ -1317,7 +1328,7 @@ mod tests {
                 ("exclude", exclude),
             ],
         );
-        let commit = Commit::try_from(records[0].clone()).unwrap();
+        let commit = commit_of(&records[0]);
         assert!(commit.files.unwrap().is_empty());
     }
 
