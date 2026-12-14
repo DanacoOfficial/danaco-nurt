@@ -367,6 +367,9 @@ class PipelineTest(unittest.TestCase):
             "NURT_RELEASE_MUSL": "0",
             "NURT_RELEASE_AARCH64": "0",
             "NURT_RELEASE_PARALLEL": "0",
+            # The stubs build nothing, so the check of free disk space must not
+            # depend on the disk of the machine that runs the tests.
+            "NURT_MIN_FREE_GIB": "0",
             "NURT_MSVC_CLANG": str(self.stubs / "clang"),
             "STUB_LOG": str(self.log),
             "STUB_DIR": str(self.stubs),
