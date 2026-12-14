@@ -895,14 +895,20 @@ fn add_effect<'c>(
     status: ReportStatus,
     is_last: bool,
 ) -> ReportBuilder<'c> {
-    let undone = status == ReportStatus::Failed && !effect.applied;
+    let undone =
+        matches!(status, ReportStatus::Failed | ReportStatus::RolledBack) && !effect.applied;
+    // The operation of an effect that a failed verification rolled back is
+    // closed: it has no number to undo.
+    let rolled_back = status == ReportStatus::RolledBack && !effect.applied;
     builder = builder
         .notes(effect.notable)
         .irreversible_entries(effect.irreversible);
     if !undone {
         builder = add_changes(builder, effect.changes);
     }
-    if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
+    if rolled_back {
+        // No operation number.
+    } else if let Some(op) = effect.handle.as_ref().and_then(|handle| handle.op) {
         builder = builder.op(op.0);
     } else if let Some(op) = recorded_op(&result.records) {
         builder = builder.op(op);

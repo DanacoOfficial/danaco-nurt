@@ -40,6 +40,9 @@ const LIMIT_CODE: &str = "E_LIMIT";
 /// and an error when it refused to start.
 const CONFLICT_CODE: &str = "E_GIT_CONFLICT";
 
+/// Code of an effect that a failed verification took back.
+const ROLLED_BACK_CODE: &str = "E_ROLLED_BACK";
+
 /// Problem of a limit that waits for an approval.
 const APPROVAL_PROBLEM: &str = "approval_required";
 
@@ -748,6 +751,19 @@ pub(crate) fn error_summary(error: &Error) -> (Vec<String>, Vec<&'static str>) {
         }
     }
     parts.push(data.message.clone());
+    if error.code().to_string() == ROLLED_BACK_CODE {
+        let restored = data
+            .details
+            .get("restored")
+            .and_then(serde_json::Value::as_array)
+            .map_or(0, Vec::len);
+        if restored > 0 {
+            parts.push(format!(
+                "restored {}",
+                plural(restored as u64, "file", "files")
+            ));
+        }
+    }
     if let Some(fix) = data.fix.first() {
         parts.push(format!("fix: {fix}"));
         used.push("fix");

@@ -1211,6 +1211,9 @@ impl<'e> Execution<'e> {
                     outcome.notable.push(partial);
                 }
                 report.add_irreversible(&undo.irreversible);
+                // The effect was taken back: the report lists no change that
+                // stays and issues no operation number to undo.
+                report.applied = false;
                 let restored: Vec<String> = undo
                     .restored
                     .iter()

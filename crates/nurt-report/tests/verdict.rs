@@ -598,6 +598,33 @@ fn the_error_of_a_run_of_an_unknown_tool_writes_the_last_five_lines() {
 }
 
 #[test]
+fn the_first_line_of_a_rolled_back_effect_says_how_many_files_were_restored() {
+    let line = |restored: serde_json::Value| {
+        let error = Error::new(
+            ErrorCode::RolledBack,
+            "the verification failed and the effect was rolled back",
+        )
+        .with_detail("restored", restored);
+        let mut report = Report::new(ReportStatus::RolledBack, "write");
+        report.error = Some(error);
+        text(&report, Verbosity::Normal)
+            .lines()
+            .next()
+            .unwrap()
+            .to_owned()
+    };
+    let one = line(json!(["/work/a.txt"]));
+    assert!(one.starts_with("ERROR write \u{b7} E_ROLLED_BACK"), "{one}");
+    assert!(one.contains("restored 1 file"), "{one}");
+    assert!(!one.contains("restored 1 files"), "{one}");
+    assert!(
+        line(json!(["/work/a.txt", "/work/b.txt"])).contains("restored 2 files"),
+        "two files"
+    );
+    assert!(!line(json!([])).contains("restored"), "no files");
+}
+
+#[test]
 fn an_error_detail_exec_that_is_not_the_evidence_of_a_run_is_written_as_json() {
     let error = Error::new(ErrorCode::Assert, "failed").with_detail("exec", json!("text"));
     let mut report = Report::new(ReportStatus::Failed, "assert");
