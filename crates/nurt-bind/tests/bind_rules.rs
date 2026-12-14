@@ -176,7 +176,7 @@ fn missing_create_type_is_reported() {
     assert!(data.fix[0].ends_with("type: file"), "{}", data.fix[0]);
     assert_eq!(
         expected_names(&error),
-        ["directory", "link", "junction", "fifo", "device"]
+        ["file", "directory", "link", "junction", "fifo", "device"]
     );
 }
 
