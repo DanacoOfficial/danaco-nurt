@@ -48,9 +48,9 @@ use nurt_contracts::bound::BoundPipeline;
 use nurt_contracts::error::{Error, ErrorCode, Result};
 use nurt_contracts::log::MutationTx;
 use nurt_contracts::stage::{
-    BoundArgs, CancelReason, CancelToken, CheckCtx, EffectOutcome, EffectPlan, EffectStage, Event, ExecCtx, InputKinds,
-    LogEvent, LogLevel, RecordStream, StageData, StageDescriptor, StageImpl, StageInput,
-    StageOutput, StaticInfo,
+    BoundArgs, CancelReason, CancelToken, CheckCtx, EffectOutcome, EffectPlan, EffectStage, Event,
+    ExecCtx, InputKinds, LogEvent, LogLevel, RecordStream, StageData, StageDescriptor, StageImpl,
+    StageInput, StageOutput, StaticInfo,
 };
 use nurt_contracts::value::{Record, RecordKind, Value};
 
