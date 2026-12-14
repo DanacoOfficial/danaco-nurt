@@ -36,8 +36,8 @@ pub enum CommandLine {
 fn version_text(dialect: Dialect) -> String {
     match dialect {
         Dialect::Bash => format!(
-            "GNU bash, version 5.3.9(1)-release ({}-pc-linux-gnu)\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n\nThis is free software; you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n",
-            std::env::consts::ARCH
+            "GNU bash, version 5.3.9(1)-release ({})\nCopyright (C) 2026 Danaco Holding Group Sp. z o.o.\n\nThis is free software; you are free to change and redistribute it.\nThere is NO WARRANTY, to the extent permitted by law.\n",
+            crate::state::machine_type()
         ),
         Dialect::Sh => "sh (Danaco Nurt)\n".to_owned(),
     }
@@ -59,8 +59,8 @@ fn help_text(dialect: Dialect, program: &str) -> String {
     };
     match dialect {
         Dialect::Bash => format!(
-            "GNU bash, version 5.3.9(1)-release-({}-pc-linux-gnu)\n{}Type `{name} -c \"help set\"' for more information about shell options.\nType `{name} -c help' for more information about shell builtin commands.\nUse the `bashbug' command to report bugs.\n\nbash home page: <http://www.gnu.org/software/bash>\nGeneral help using GNU software: <http://www.gnu.org/gethelp/>\n",
-            std::env::consts::ARCH,
+            "GNU bash, version 5.3.9(1)-release-({})\n{}Type `{name} -c \"help set\"' for more information about shell options.\nType `{name} -c help' for more information about shell builtin commands.\nUse the `bashbug' command to report bugs.\n\nbash home page: <http://www.gnu.org/software/bash>\nGeneral help using GNU software: <http://www.gnu.org/gethelp/>\n",
+            crate::state::machine_type(),
             bash_usage(name)
         ),
         Dialect::Sh => format!(
