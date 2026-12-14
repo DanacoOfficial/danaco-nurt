@@ -455,7 +455,7 @@ pub enum PathCheck {
 pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
     let normalized = normalize_path(written);
     if is_absolute(&normalized) {
-        return if collapse_parent_segments(&normalized) == bound {
+        return if same_path(&normalized, bound) {
             PathCheck::Preserved
         } else {
             PathCheck::Changed
@@ -474,7 +474,7 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
     let relative = strip_current(&normalized);
     match base {
         Some(base) => {
-            if collapse_parent_segments(&normalize_path(&format!("{base}/{relative}"))) == bound {
+            if same_path(&normalize_path(&format!("{base}/{relative}")), bound) {
                 PathCheck::Preserved
             } else {
                 PathCheck::Changed
@@ -483,6 +483,12 @@ pub fn path_check(written: &str, bound: &str, base: Option<&str>) -> PathCheck {
         None if bound.ends_with(&format!("/{relative}")) => PathCheck::BaseChosen,
         None => PathCheck::Changed,
     }
+}
+
+/// Whether the written path names the bound path, as written or with its
+/// `..` segments removed.
+fn same_path(written: &str, bound: &str) -> bool {
+    written == bound || collapse_parent_segments(written) == bound
 }
 
 /// Removes the `..` segments of a path together with the segment each one
