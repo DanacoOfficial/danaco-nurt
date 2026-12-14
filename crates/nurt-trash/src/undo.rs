@@ -1324,7 +1324,11 @@ where
                 .after
                 .as_ref()
                 .is_some_and(|after| after.exists && after.kind == Some(FileKind::Directory));
-        if !created_directory || restored_by_undo(view, planned.op) {
+        if !created_directory
+            || restored_by_undo(view, planned.op)
+            || (created_by_program(target)
+                && !changed_inside_later(view, plan, planned.op, &target.path))
+        {
             continue;
         }
         for child in store.children(&target.path)? {
@@ -1350,6 +1354,28 @@ where
 fn restored_by_undo(view: &View, op: OpId) -> bool {
     view.get(op)
         .is_some_and(|entry| !entry.undo_of.is_empty() || entry.redo_of.is_some())
+}
+
+/// Whether a launched program created the directory. The log records a new
+/// directory found after the program as one target, without the entries the
+/// program wrote into it, so those entries are the work of the same program.
+fn created_by_program(target: &TargetOutcome) -> bool {
+    target.action == TargetAction::ExternalWrite
+}
+
+/// Whether an available entry newer than `op` and outside the plan changed an
+/// address inside the directory `dir` and that change is still in effect.
+fn changed_inside_later(view: &View, plan: &Plan, op: OpId, dir: &TargetPath) -> bool {
+    let TargetPath::Fs(dir) = dir else {
+        return false;
+    };
+    view.newest_first()
+        .filter(|entry| entry.op > op && !plan.entries.contains(&entry.op) && entry.is_available())
+        .flat_map(|entry| &entry.items)
+        .filter(|item| item.is_in_effect())
+        .any(|item| {
+            matches!(&item.target.path, TargetPath::Fs(path) if path != dir && path.starts_with(dir))
+        })
 }
 
 /// Newest entry outside the plan, newer than its oldest entry, whose change
