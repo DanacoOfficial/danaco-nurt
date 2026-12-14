@@ -72,10 +72,10 @@ summary = "Number of leading path components removed from entry paths."
 [[command.param]]
 name = "on_conflict"
 type = "enum(overwrite|skip|error)"
-default = "overwrite"
+default = "error"
 report_default = true
 values = ["overwrite", "skip", "error"]
-summary = "Behaviour when a target file already exists."
+summary = "Behaviour when a target file already exists; error refuses the call, as copy and move do."
 
 [[command.param]]
 name = "preserve_permissions"
@@ -88,6 +88,12 @@ name = "allow_outside"
 type = "bool"
 default = "false"
 summary = "Extract entries whose resolved path lies outside the target directory."
+
+[[command.param]]
+name = "strict"
+type = "bool"
+default = "false"
+summary = "Fail with the problem archive_unsafe, extracting nothing, when an entry resolves outside the target directory, instead of skipping it."
 
 [[command]]
 name = "archive.create"
@@ -128,6 +134,13 @@ name = "follow_links"
 type = "bool"
 default = "false"
 summary = "Store the targets of symbolic links instead of the links."
+
+[[command.param]]
+name = "owner"
+type = "enum(preserve|root)"
+default = "preserve"
+values = ["preserve", "root"]
+summary = "Owner stored in a tar archive: preserve writes the user and group ids of the files, root writes 0/0. Other formats store no owner."
 
 [[command]]
 name = "compress"

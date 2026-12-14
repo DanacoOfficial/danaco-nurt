@@ -64,6 +64,9 @@ pub struct Input {
     /// Modification time; the earliest time of the format is used when
     /// absent.
     pub modified: Option<Instant>,
+    /// User and group ids of the owner; a tar archive stores them, other
+    /// formats store no owner. `0/0` is stored when absent.
+    pub owner: Option<(u32, u32)>,
 }
 
 impl Input {
@@ -99,6 +102,13 @@ impl Input {
         self
     }
 
+    /// Sets the user and group ids of the owner.
+    #[must_use]
+    pub fn with_owner(mut self, uid: u32, gid: u32) -> Self {
+        self.owner = Some((uid, gid));
+        self
+    }
+
     /// Creates the input for the path and kind.
     fn new(path: String, kind: InputKind) -> Self {
         Self {
@@ -106,6 +116,7 @@ impl Input {
             kind,
             mode: None,
             modified: None,
+            owner: None,
         }
     }
 }

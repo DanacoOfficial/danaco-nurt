@@ -3800,7 +3800,7 @@
       },
       "step": [
         {
-          "program": "archive.extract \"in.zip\" into: \"${base}\"",
+          "program": "archive.extract \"in.zip\" into: \"${base}\" on_conflict: overwrite",
           "expect": {
             "report": {
               "status": "ok",

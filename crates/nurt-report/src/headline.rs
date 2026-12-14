@@ -908,11 +908,39 @@ fn undoable(report: &Report) -> bool {
     (paths.len() as u64) < targets
 }
 
+/// Marker of the detail of an `archive_path_escape` entry for a member that
+/// was extracted although it left the target directory.
+const EXTRACTED_OUTSIDE: &str = "extracted with";
+
+/// The number of members that an extraction skipped because their path leaves
+/// the target directory: the entries `archive_path_escape` whose member was
+/// not extracted.
+fn skipped_unsafe_entries(report: &Report) -> u64 {
+    report
+        .notable
+        .iter()
+        .filter(|entry| entry.code == Notable::ArchivePathEscape)
+        .filter(|entry| {
+            !entry
+                .detail
+                .as_deref()
+                .is_some_and(|detail| detail.contains(EXTRACTED_OUTSIDE))
+        })
+        .count() as u64
+}
+
 /// The warnings, the irreversible effects and the operation to undo.
 fn tail_parts(report: &Report, verdict: Verdict) -> Vec<String> {
     let mut parts = Vec::new();
     let ran = run_record(report).is_some();
     let mut warnings: Vec<String> = Vec::new();
+    let skipped = skipped_unsafe_entries(report);
+    if skipped > 0 {
+        parts.push(format!(
+            "skipped {}",
+            plural(skipped, "unsafe entry", "unsafe entries")
+        ));
+    }
     for entry in &report.notable {
         let exit = entry.code == Notable::ExitNonzero && ran;
         let code = entry.code.to_string();
