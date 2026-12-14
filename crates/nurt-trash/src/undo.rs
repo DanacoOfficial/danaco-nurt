@@ -1329,7 +1329,11 @@ where
                 .after
                 .as_ref()
                 .is_some_and(|after| after.exists && after.kind == Some(FileKind::Directory));
-        if !created_directory || restored_by_undo(view, planned.op) {
+        if !created_directory
+            || restored_by_undo(view, planned.op)
+            || (created_by_program(target)
+                && !changed_inside_later(view, plan, planned.op, &target.path))
+        {
             continue;
         }
         for child in store.children(&target.path)? {
@@ -1355,6 +1359,28 @@ where
 fn restored_by_undo(view: &View, op: OpId) -> bool {
     view.get(op)
         .is_some_and(|entry| !entry.undo_of.is_empty() || entry.redo_of.is_some())
+}
+
+/// Whether a launched program created the directory. The log records a new
+/// directory found after the program as one target, without the entries the
+/// program wrote into it, so those entries are the work of the same program.
+fn created_by_program(target: &TargetOutcome) -> bool {
+    target.action == TargetAction::ExternalWrite
+}
+
+/// Whether an available entry newer than `op` and outside the plan changed an
+/// address inside the directory `dir` and that change is still in effect.
+fn changed_inside_later(view: &View, plan: &Plan, op: OpId, dir: &TargetPath) -> bool {
+    let TargetPath::Fs(dir) = dir else {
+        return false;
+    };
+    view.newest_first()
+        .filter(|entry| entry.op > op && !plan.entries.contains(&entry.op) && entry.is_available())
+        .flat_map(|entry| &entry.items)
+        .filter(|item| item.is_in_effect())
+        .any(|item| {
+            matches!(&item.target.path, TargetPath::Fs(path) if path != dir && path.starts_with(dir))
+        })
 }
 
 /// The later entries that change an address, newest per address key.
@@ -1817,6 +1843,27 @@ mod copy_children_tests {
         let pending = unflushed(&log, log.len());
         assert!(pending.is_empty(), "{pending:#?}\n{log:#?}");
         assert_eq!(std::fs::read(to.as_path().join("sub/y")).unwrap(), b"y");
+    }
+
+    /// Checks that two names of one file among the entries of a restored directory stay hard links of one file.
+    #[cfg(unix)]
+    #[test]
+    fn hard_links_among_the_entries_of_a_restored_directory_stay_one_file() {
+        use std::os::unix::fs::MetadataExt;
+
+        let fixture = Fixture::new();
+        let ctx = fixture.ctx();
+        let from = fixture.fs.path("vol-a/preserved");
+        let to = fixture.fs.path("vol-a/restored");
+        std::fs::create_dir_all(from.as_path()).unwrap();
+        std::fs::write(from.as_path().join("file"), b"payload").unwrap();
+        std::fs::hard_link(from.as_path().join("file"), from.as_path().join("hard")).unwrap();
+        std::fs::create_dir_all(to.as_path()).unwrap();
+        copy_children(&ctx, OpId(1), &from, &to).unwrap();
+        let file = std::fs::metadata(to.as_path().join("file")).unwrap();
+        let hard = std::fs::metadata(to.as_path().join("hard")).unwrap();
+        assert_eq!(file.ino(), hard.ino());
+        assert_eq!(file.nlink(), 2);
     }
 }
 

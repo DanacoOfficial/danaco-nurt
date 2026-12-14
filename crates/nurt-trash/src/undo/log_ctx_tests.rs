@@ -23,9 +23,10 @@ use nurt_contracts::fs::{
     TxScope, VolumeId, VolumeInfo, WriteHandle,
 };
 use nurt_contracts::log::{
-    BeginRequest, EntryState, Expect, ExpiryReason, FileOp, HistoryQuery, Mutation, OnConflict,
-    OpId, OpKind, OpState, PinRequest, RedoRequest, RollbackReason, TargetAction, TargetPath,
-    TargetSpec, UndoRequest, UndoScope, UndoSelector, UndoneCause, apply_ops,
+    BeginRequest, EntryState, Expect, ExpiryReason, ExternalChange, ExternalChangeKind, FileOp,
+    HistoryQuery, Mutation, OnConflict, OpId, OpKind, OpState, PinRequest, RedoRequest,
+    RollbackReason, TargetAction, TargetPath, TargetSpec, UndoRequest, UndoScope, UndoSelector,
+    UndoneCause, apply_ops,
 };
 use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::NoFailpoints;
@@ -573,6 +574,63 @@ fn undo_of_a_created_directory_removes_it_when_it_holds_only_what_the_operation_
     undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
     assert_eq!(world.read("/a/newdir/inner"), None);
     assert_eq!(world.state(op).state, EntryState::Undone);
+}
+
+/// Records a run of a program that created the directory `dir` and wrote
+/// `file` into it; the log records only the directory, as after a scan.
+fn run_creating_directory(world: &World, dir: &str, file: &str) -> OpId {
+    let mut tx = crate::tx::begin(&world.ctx, begin("run"));
+    world.fs.seed_dir(&abs(dir)).unwrap();
+    world
+        .fs
+        .seed_file(&abs(file), b"made by a program")
+        .unwrap();
+    tx.observe_external(&[ExternalChange {
+        path: abs(dir),
+        kind: ExternalChangeKind::Created,
+        declared: None,
+    }])
+    .unwrap();
+    tx.commit().unwrap().op.unwrap()
+}
+
+/// Checks that undo of a directory that a program created removes it together with what the program wrote into it.
+#[test]
+fn undo_of_a_directory_a_program_created_removes_what_the_program_wrote_into_it() {
+    let world = World::new();
+    let op = run_creating_directory(&world, "/a/modules", "/a/modules/index.js");
+    undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap();
+    assert_eq!(world.read("/a/modules/index.js"), None);
+    assert!(
+        world
+            .fs
+            .metadata(&abs("/a/modules"), Follow::NoFollow)
+            .is_err()
+    );
+    assert_eq!(world.state(op).state, EntryState::Undone);
+    redo(&world.ctx, &redo_latest()).unwrap();
+    assert_eq!(
+        world.read("/a/modules/index.js").as_deref(),
+        Some(&b"made by a program"[..])
+    );
+}
+
+/// Checks that undo of a directory that a program created is refused while a later entry keeps its change inside it.
+#[test]
+fn undo_of_a_directory_a_program_created_is_refused_while_a_later_entry_changed_it() {
+    let world = World::new();
+    let op = run_creating_directory(&world, "/a/modules", "/a/modules/index.js");
+    world.run(vec![FileOp::create(
+        abs("/a/modules/later"),
+        b"later".to_vec(),
+    )]);
+    let error = undo(&world.ctx, &select(UndoSelector::Op(op))).unwrap_err();
+    assert_eq!(error.code, ErrorCode::LogConflict);
+    assert_eq!(
+        world.read("/a/modules/later").as_deref(),
+        Some(&b"later"[..])
+    );
+    assert_eq!(world.state(op).state, EntryState::Committed);
 }
 
 /// Covers the case: undo of an entry that appends twice truncates to the oldest length.

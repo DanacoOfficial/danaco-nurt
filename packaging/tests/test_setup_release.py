@@ -58,7 +58,13 @@ case "$words" in
     exit 0 ;;
 esac
 if [ -n "${STUB_CARGO_FAIL:-}" ]; then exit 1; fi
-mkdir -p "$target_dir/$target/release"
+# The library is built with its own profile (--profile library) into
+# <target>/library; the program into <target>/release.
+library_dir="$target_dir/$target/release"
+case "$words" in
+  *" --profile library "*) library_dir="$target_dir/$target/library" ;;
+esac
+mkdir -p "$target_dir/$target/release" "$library_dir"
 if [ "$1" = xwin ]; then
   case "$words" in
     *" --manifest-path "*)
@@ -69,13 +75,13 @@ if [ "$1" = xwin ]; then
       exit 0 ;;
   esac
   printf 'program-exe %s\n' "$target" > "$target_dir/$target/release/nurt.exe"
-  printf 'library-dll' > "$target_dir/$target/release/nurt_ffi.dll"
+  printf 'library-dll' > "$library_dir/nurt_ffi.dll"
   exit 0
 fi
 printf 'program-elf' > "$target_dir/$target/release/nurt"
 case "$target" in
-  *-linux-musl) printf 'library-static' > "$target_dir/$target/release/libnurt_ffi.a" ;;
-  *) printf 'library-so' > "$target_dir/$target/release/libnurt_ffi.so" ;;
+  *-linux-musl) printf 'library-static' > "$library_dir/libnurt_ffi.a" ;;
+  *) printf 'library-so' > "$library_dir/libnurt_ffi.so" ;;
 esac
 exit 0
 """

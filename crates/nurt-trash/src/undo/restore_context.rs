@@ -843,16 +843,17 @@ pub(super) fn restore_directory_meta(
 pub(super) fn copy_children(ctx: &LogCtx, op: OpId, from: &AbsPath, to: &AbsPath) -> Result<()> {
     let fs = ctx.fs.as_ref();
     let scope = store::scope(op, ScopePurpose::Operation);
-    let mut names = Vec::new();
+    let mut pairs = Vec::new();
     for child in fs.read_dir(from)? {
-        names.push(child?.name);
-    }
-    for name in names {
+        let name = child?.name;
         let name = name
             .to_str()
             .ok_or_else(|| FsError::new(FsErrorKind::InvalidPath, "copy", Some(from.as_path())))?;
-        blob::copy_entry(fs, &scope, &from.join_name(name)?, &to.join_name(name)?)?;
+        pairs.push((from.join_name(name)?, to.join_name(name)?));
     }
+    // One copy for all the entries keeps the names of one file among them
+    // hard links of one file.
+    blob::copy_entries(fs, &scope, pairs)?;
     blob::sync_tree(fs, &scope, to)?;
     Ok(())
 }

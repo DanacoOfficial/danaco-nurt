@@ -442,17 +442,19 @@ pub fn security_differences(
 #[must_use]
 pub fn with_inheritance_requests(bytes: &[u8]) -> Vec<u8> {
     let mut out = bytes.to_vec();
-    let Some(word) = out.get_mut(2..4) else {
+    let (Some(&low), Some(&high)) = (out.get(2), out.get(3)) else {
         return out;
     };
-    let mut flags = u16::from_le_bytes([word[0], word[1]]);
+    let mut flags = u16::from_le_bytes([low, high]);
     if flags & SE_DACL_AUTO_INHERITED != 0 {
         flags |= control::SE_DACL_AUTO_INHERIT_REQ;
     }
     if flags & SE_SACL_AUTO_INHERITED != 0 {
         flags |= control::SE_SACL_AUTO_INHERIT_REQ;
     }
-    word.copy_from_slice(&flags.to_le_bytes());
+    if let Some(word) = out.get_mut(2..4) {
+        word.copy_from_slice(&flags.to_le_bytes());
+    }
     out
 }
 
@@ -525,21 +527,14 @@ mod tests {
 
     #[test]
     fn the_written_descriptor_asks_for_the_auto_inherited_flags_it_has() {
-        let both = descriptor(
-            SE_DACL_PRESENT | SE_DACL_AUTO_INHERITED | SE_DACL_PROTECTED | SE_SACL_AUTO_INHERITED,
-            None,
-            None,
-            None,
-            Some(&empty_acl(8)),
-        );
-        let written = with_inheritance_requests(&both);
-        let flags = u16::from_le_bytes([written[2], written[3]]);
-        assert_eq!(
-            flags & (control::SE_DACL_AUTO_INHERIT_REQ | control::SE_SACL_AUTO_INHERIT_REQ),
-            control::SE_DACL_AUTO_INHERIT_REQ | control::SE_SACL_AUTO_INHERIT_REQ
-        );
-        assert_eq!(written[4..], both[4..]);
-        let plain = descriptor(SE_DACL_PRESENT, None, None, None, Some(&empty_acl(8)));
+        let flags =
+            SE_DACL_PRESENT | SE_DACL_AUTO_INHERITED | SE_DACL_PROTECTED | SE_SACL_AUTO_INHERITED;
+        let requests = control::SE_DACL_AUTO_INHERIT_REQ | control::SE_SACL_AUTO_INHERIT_REQ;
+        let acl = empty_acl(8);
+        let both = descriptor(flags, None, None, None, Some(&acl));
+        let expected = descriptor(flags | requests, None, None, None, Some(&acl));
+        assert_eq!(with_inheritance_requests(&both), expected);
+        let plain = descriptor(SE_DACL_PRESENT, None, None, None, Some(&acl));
         assert_eq!(with_inheritance_requests(&plain), plain);
         assert_eq!(with_inheritance_requests(&[1]), [1]);
     }
