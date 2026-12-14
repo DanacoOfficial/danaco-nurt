@@ -48,7 +48,12 @@ impl CurlHttp {
 /// The arguments of `curl` that post a body from the standard input to `url`
 /// with the headers and the ticket of the user.
 #[must_use]
-pub fn arguments(url: &str, headers: &[(String, String)], timeout: Duration, verify: bool) -> Vec<String> {
+pub fn arguments(
+    url: &str,
+    headers: &[(String, String)],
+    timeout: Duration,
+    verify: bool,
+) -> Vec<String> {
     let mut args: Vec<String> = [
         "--silent",
         "--show-error",

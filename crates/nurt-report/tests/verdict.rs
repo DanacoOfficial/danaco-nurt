@@ -145,11 +145,23 @@ fn failed_build_with_causes() -> Report {
 fn the_verdict_names_the_distinct_causes_in_every_format() {
     let report = failed_build_with_causes();
     let shown = text(&report, Verbosity::Normal);
-    assert!(shown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{shown}");
-    assert!(shown.contains("  \u{2026} 30 more errors (2 more distinct)"), "{shown}");
+    assert!(
+        shown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{shown}"
+    );
+    assert!(
+        shown.contains("  \u{2026} 30 more errors (2 more distinct)"),
+        "{shown}"
+    );
     let markdown = render(&report, &with(Verbosity::Normal, OutputFormat::Markdown));
-    assert!(markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"), "{markdown}");
-    assert!(markdown.contains("- \u{2026} 30 more errors (2 more distinct)"), "{markdown}");
+    assert!(
+        markdown.contains("cargo: 40 errors (12 distinct), 40 warnings"),
+        "{markdown}"
+    );
+    assert!(
+        markdown.contains("- \u{2026} 30 more errors (2 more distinct)"),
+        "{markdown}"
+    );
     let compact = render(&report, &with(Verbosity::Normal, OutputFormat::Compact));
     assert!(
         compact.contains("diagnostics tool=cargo errors=40 warnings=40 more=30 distinct=12"),

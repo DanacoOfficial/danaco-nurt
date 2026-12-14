@@ -940,7 +940,12 @@ impl<'a> Scanner<'a> {
     ///
     /// Returns an error when the entry cannot be read for a reason other than a missing permission,
     /// or when it is a trash directory.
-    fn visit_entry(&mut self, path: &AbsPath, name: &std::ffi::OsStr, volume: u64) -> Result<Visited> {
+    fn visit_entry(
+        &mut self,
+        path: &AbsPath,
+        name: &std::ffi::OsStr,
+        volume: u64,
+    ) -> Result<Visited> {
         let found = child(path, name)?;
         if is_trash_name(name) && !protect::is_empty_rescue_dir(self.fs, &found) {
             return Err(protected(

@@ -14,9 +14,8 @@ use std::path::Path;
 
 use nurt_contracts::log::LogStore;
 use nurt_contracts::services::{
-    ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services,
-    SymbolInfo, SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken,
-    TextPosition, TextSpan,
+    ByteRange, ClassifiedSpan, FunctionMetrics, LanguageInfo, ReferenceRole, Services, SymbolInfo,
+    SymbolReference, SyntaxIssue, SyntaxMatch, SyntaxPattern, SyntaxToken, TextPosition, TextSpan,
 };
 use nurt_contracts::stage::ArgValue;
 use nurt_contracts::value::Record;
@@ -224,11 +223,7 @@ impl CodeService for WordCode {
     }
 
     /// Searches the bytes with the pattern for the tests.
-    fn syntax_search(
-        &self,
-        bytes: &[u8],
-        pattern: &dyn SyntaxPattern,
-    ) -> Result<Vec<SyntaxMatch>> {
+    fn syntax_search(&self, bytes: &[u8], pattern: &dyn SyntaxPattern) -> Result<Vec<SyntaxMatch>> {
         let text = std::str::from_utf8(bytes).unwrap_or_default();
         Ok(words(text, pattern.source())
             .into_iter()
@@ -247,12 +242,7 @@ impl CodeService for WordCode {
     }
 
     /// Returns the references found in the bytes for the tests.
-    fn references(
-        &self,
-        bytes: &[u8],
-        _: &LanguageId,
-        name: &str,
-    ) -> Result<Vec<SymbolReference>> {
+    fn references(&self, bytes: &[u8], _: &LanguageId, name: &str) -> Result<Vec<SymbolReference>> {
         let text = std::str::from_utf8(bytes).unwrap_or_default();
         Ok(words(text, name)
             .into_iter()
@@ -779,8 +769,7 @@ fn match_records_are_replaced_with_their_groups() {
         ),
         ..record::Match::default()
     };
-    let given =
-        BoundArgs::new(COMMAND).with(WITH, ArgValue::Value(text("$1:${value}$2")), false);
+    let given = BoundArgs::new(COMMAND).with(WITH, ArgValue::Value(text("$1:${value}$2")), false);
     let plan = plan(
         &test,
         &given,
@@ -810,8 +799,7 @@ fn match_records_are_replaced_with_their_groups() {
 #[test]
 fn records_of_other_kinds_are_rejected() {
     let (test, path) = with_file("/data/a.txt", b"a\n");
-    let entry =
-        Record::new(RecordKind::Row).with("path", Value::Path(path.to_language_string()));
+    let entry = Record::new(RecordKind::Row).with("path", Value::Path(path.to_language_string()));
     let given = args(text("a"), "b", &[]);
     let error = plan(
         &test,

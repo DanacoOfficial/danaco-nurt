@@ -438,7 +438,9 @@ impl Shell {
             libc::SIGPROF => "Profiling timer expired",
             libc::SIGSYS => "Bad system call",
             libc::SIGIO => "I/O possible",
+            #[cfg(target_os = "linux")]
             libc::SIGPWR => "Power failure",
+            #[cfg(target_os = "linux")]
             libc::SIGSTKFLT => "Stack fault",
             _ => return,
         };

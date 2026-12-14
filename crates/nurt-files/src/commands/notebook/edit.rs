@@ -404,7 +404,11 @@ impl EditParams {
                 let inserted = notebook
                     .insert(position, *cell_type, source)
                     .map_err(failed)?;
-                Ok(cell_report(CELLS_INSERTED, inserted.index, inserted.id.as_deref()))
+                Ok(cell_report(
+                    CELLS_INSERTED,
+                    inserted.index,
+                    inserted.id.as_deref(),
+                ))
             }
             Self::Replace {
                 target,
@@ -434,7 +438,11 @@ impl EditParams {
                 let inserted = notebook
                     .copy_cell(&CellRef::Index(*from), Some(*to))
                     .map_err(failed)?;
-                Ok(cell_report(CELLS_COPIED, inserted.index, inserted.id.as_deref()))
+                Ok(cell_report(
+                    CELLS_COPIED,
+                    inserted.index,
+                    inserted.id.as_deref(),
+                ))
             }
             Self::Remove(selection) => {
                 let removed = notebook.remove(selection).map_err(failed)?;

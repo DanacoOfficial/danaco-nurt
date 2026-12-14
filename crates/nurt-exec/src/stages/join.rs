@@ -134,7 +134,9 @@ fn kind_is_left(args: &BoundArgs) -> Result<bool> {
         KIND_INNER => Ok(false),
         KIND_LEFT => Ok(true),
         other => Err(invalid_value(
-            format!("`{COMMAND}` needs `{KIND_INNER}` or `{KIND_LEFT}` for `{KIND}`, found {other}"),
+            format!(
+                "`{COMMAND}` needs `{KIND_INNER}` or `{KIND_LEFT}` for `{KIND}`, found {other}"
+            ),
             other,
         )),
     }
@@ -191,7 +193,12 @@ fn right_records(args: &BoundArgs, ctx: &ExecCtx) -> Result<Vec<Record>> {
     match args.value(RIGHT) {
         Some(Value::List(items)) => items.iter().map(record_of).collect(),
         Some(Value::Record(record)) => Ok(vec![record.clone()]),
-        Some(other) => Err(type_error(args, RIGHT, &["pipeline", "records"], other.type_name())),
+        Some(other) => Err(type_error(
+            args,
+            RIGHT,
+            &["pipeline", "records"],
+            other.type_name(),
+        )),
         None => Err(missing_param(args, RIGHT)),
     }
 }

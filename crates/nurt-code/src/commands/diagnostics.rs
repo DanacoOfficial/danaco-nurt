@@ -272,7 +272,10 @@ impl CodeDiagnostics {
                     "language servers are not available in this engine; use source: syntax",
                 ));
             }
-            return Ok(Err((false, "language servers are not available".to_owned())));
+            return Ok(Err((
+                false,
+                "language servers are not available".to_owned(),
+            )));
         };
         match provider.diagnostics(ctx, scope, path, None) {
             Ok(items) => Ok(Ok(items)),

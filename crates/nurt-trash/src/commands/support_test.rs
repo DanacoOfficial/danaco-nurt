@@ -47,7 +47,7 @@ use nurt_fs::mem::{MemFs, VolumeSpec};
 
 use crate::layout::TrashLayout;
 use crate::store::test_support::TestAdmission;
-use crate::store::{TrashLocation, SpaceReporter, VolumeTrashes};
+use crate::store::{SpaceReporter, TrashLocation, VolumeTrashes};
 use crate::{ConfiguredLimits, Log, LogBuilder};
 
 const HOME: &str = "/home";
@@ -364,9 +364,7 @@ impl Env {
             .id;
         let items = self.log.held_items(&home, OpId(op)).unwrap();
         let indexes: Vec<u32> = items.iter().map(|item| item.index).collect();
-        self.log
-            .mark_released(&home, OpId(op), &indexes)
-            .unwrap();
+        self.log.mark_released(&home, OpId(op), &indexes).unwrap();
         self.log.finish_release(&home, OpId(op)).unwrap();
     }
 
@@ -487,9 +485,8 @@ pub(super) fn apply(
 ) -> Result<Done> {
     let effect = stage.as_effect().unwrap();
     let planned = effect.plan(args, StageInput::none(), ctx)?;
-    let mut tx: Box<dyn MutationTx + '_> = env
-        .log
-        .begin(begin(&ctx.frame().command, Some(SESSION)));
+    let mut tx: Box<dyn MutationTx + '_> =
+        env.log.begin(begin(&ctx.frame().command, Some(SESSION)));
     let outcome = effect.apply(args, planned, tx.as_mut(), ctx)?;
     let done = Done {
         records: collect(outcome.output)?,

@@ -34,7 +34,7 @@ use nurt_crashfs::oracle::{Expected, check_complete};
 use nurt_fs::failpoint::{FailAction, FailPlan, FailPoint, FailRule, SeededFailpoints};
 use nurt_trash::layout::TrashLayout;
 
-use crate::log::{NEW, absolute, before, trash_dir, setup};
+use crate::log::{NEW, absolute, before, setup, trash_dir};
 use crate::log_prior::{commit, instrumented, user_tree, view, write};
 use crate::support::{content, scope, volume_root};
 

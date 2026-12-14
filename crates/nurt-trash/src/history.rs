@@ -183,7 +183,9 @@ impl LogEntry {
 }
 
 /// The items and the irreversible entries of the entry, collected from its parts in order: every record of a manifest becomes an item with the state of its part, and the markers of the manifests and of the records that were not kept are listed once.
-fn collect_items(parts: &[(Manifest, StateRecord, Items)]) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
+fn collect_items(
+    parts: &[(Manifest, StateRecord, Items)],
+) -> (Vec<EntryItem>, Vec<IrreversibleEntry>) {
     let mut items = Vec::new();
     let mut irreversible: Vec<IrreversibleEntry> = Vec::new();
     for (manifest, _, states) in parts {
@@ -1031,16 +1033,13 @@ mod tests {
     #[test]
     fn history_filters_by_session() {
         let log = TestLog::new();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/a", b"x")
             .commit();
-        log
-            .op(Some("agent-b"))
+        log.op(Some("agent-b"))
             .create("/home/user/b", b"x")
             .commit();
-        log
-            .op(Some("agent-a"))
+        log.op(Some("agent-a"))
             .create("/home/user/c", b"x")
             .commit();
         let records = history(
@@ -1079,8 +1078,7 @@ mod tests {
     fn history_lists_newest_first_with_default_limit() {
         let log = TestLog::new();
         for n in 0..25 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1095,8 +1093,7 @@ mod tests {
     fn history_applies_id_before_since_and_limit() {
         let log = TestLog::new();
         for n in 0..6 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }
@@ -1213,8 +1210,7 @@ mod tests {
     #[test]
     fn history_shows_tombstones_as_expired_with_metrics() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1252,8 +1248,7 @@ mod tests {
             "a pinned entry does not expire by age"
         );
         let expected = Instant::saturating_from_wall(
-            log
-                .entry(OpId(1))
+            log.entry(OpId(1))
                 .time
                 .saturating_add(Duration::from_mins(30)),
         );
@@ -1307,8 +1302,7 @@ mod tests {
     fn history_summarizes_effects() {
         let log = TestLog::new();
         log.put("/home/user/a", b"a");
-        log
-            .op(None)
+        log.op(None)
             .write("/home/user/a", b"a2")
             .create("/home/user/b", b"b")
             .create("/home/user/c", b"c")
@@ -1323,8 +1317,7 @@ mod tests {
     #[test]
     fn details_reports_items_with_undone_and_released_markers() {
         let log = TestLog::new();
-        log
-            .op(None)
+        log.op(None)
             .create("/home/user/a", b"a")
             .create("/home/user/b", b"b")
             .commit();
@@ -1344,15 +1337,9 @@ mod tests {
         let log = TestLog::new();
         log.op(None).create("/home/user/a", b"a").commit();
         log.op(None).create("/home/user/b", b"b").commit();
-        assert_eq!(
-            details(&log, OpId(9)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(9)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(1), EntryState::RollingBack);
-        assert_eq!(
-            details(&log, OpId(1)).unwrap_err().code,
-            ErrorCode::LogNoop
-        );
+        assert_eq!(details(&log, OpId(1)).unwrap_err().code, ErrorCode::LogNoop);
         log.set_state(OpId(2), EntryState::Corrupt);
         assert_eq!(
             details(&log, OpId(2)).unwrap_err().code,
@@ -1451,12 +1438,9 @@ mod tests {
                 undone_by: Some(OpId(40)),
             }],
         };
-        let entry = LogEntry::from_parts(&[(
-            manifest,
-            StateRecord::new(EntryState::Committed),
-            states,
-        )])
-        .unwrap();
+        let entry =
+            LogEntry::from_parts(&[(manifest, StateRecord::new(EntryState::Committed), states)])
+                .unwrap();
         assert_eq!(entry.op, OpId(18));
         assert_eq!((entry.files, entry.bytes), (1, 1131));
         assert_eq!(entry.manifest_hash, digest);
@@ -1512,8 +1496,7 @@ mod tests {
     fn history_bounds_exclude_the_named_entry_and_a_zero_limit_lists_nothing() {
         let log = TestLog::new();
         for n in 0..5 {
-            log
-                .op(None)
+            log.op(None)
                 .create(&format!("/home/user/f{n}"), b"x")
                 .commit();
         }

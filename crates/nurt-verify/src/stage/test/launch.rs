@@ -46,7 +46,6 @@ const QUIET_ENV: [(&str, &str); 2] = [("CI", "1"), ("NO_COLOR", "1")];
 /// Source of log events of the test commands.
 const LOG_SOURCE: &str = "test";
 
-
 /// Chooses the framework and checks that the run can start.
 ///
 /// # Errors
@@ -173,7 +172,10 @@ pub(super) fn command_for(ctx: &ExecCtx, prepared: &Prepared, run_id: &str) -> C
             notes: Vec::new(),
         };
     }
-    let packages: &[String] = prepared.selection.as_ref().map_or(&[], Chosen::run_packages);
+    let packages: &[String] = prepared
+        .selection
+        .as_ref()
+        .map_or(&[], Chosen::run_packages);
     let plan_request = PlanRequest {
         framework,
         targets: &request.targets,

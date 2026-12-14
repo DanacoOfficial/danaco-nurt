@@ -133,9 +133,7 @@ impl StateDir {
     ///
     /// Returns [`EngineError`] when the directory is not absolute, is not a
     /// directory of the account or an area cannot be created.
-    pub fn open_for_account(
-        account: &crate::elevation::AccountLog,
-    ) -> Result<Self, EngineError> {
+    pub fn open_for_account(account: &crate::elevation::AccountLog) -> Result<Self, EngineError> {
         #[cfg(unix)]
         {
             let root = account.state_dir.clone();

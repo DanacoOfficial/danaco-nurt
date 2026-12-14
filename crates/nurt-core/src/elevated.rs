@@ -786,6 +786,12 @@ pub(crate) fn entry_id(bound: &BoundDocument) -> Option<u64> {
     None
 }
 
+/// Reads the response that a backend printed; text that is not a response is a refusal of the backend.
+fn parse_response(output: &[u8]) -> Result<Response, Refusal> {
+    serde_json::from_slice::<Response>(output)
+        .map_err(|error| Refusal::Failed(format!("the response is not valid: {error}")))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -874,12 +880,6 @@ mod tests {
         response.report.op = Some(2);
         assert!(!denied(&response));
     }
-}
-
-/// Reads the response that a backend printed; text that is not a response is a refusal of the backend.
-fn parse_response(output: &[u8]) -> Result<Response, Refusal> {
-    serde_json::from_slice::<Response>(output)
-        .map_err(|error| Refusal::Failed(format!("the response is not valid: {error}")))
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

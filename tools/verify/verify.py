@@ -110,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
     if command is not None:
         return subprocess.run([command, *arguments], check=False).returncode
     print(f"verify: brak pakietu {PACKAGE}: nie ma go w {REPOSITORY_PACKAGE} ani polecenia {COMMAND} na PATH; "
-          f"dodaj do PATH katalog /danaco-nexus/danaco-programs/bin z poleceniem {COMMAND}", file=sys.stderr)
+          f"dodaj do PATH katalog z poleceniem {COMMAND}", file=sys.stderr)
     return 2
 
 

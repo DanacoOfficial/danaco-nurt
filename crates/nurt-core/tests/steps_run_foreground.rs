@@ -190,7 +190,7 @@ fn a_script_that_ends_in_a_background_run_reports_its_job() {
     std::fs::create_dir(&work).unwrap();
     std::fs::write(work.join("f"), "x\n").unwrap();
     let engine = engine(temp.path());
-    let mut request = Request::program(&format!(
+    let mut request = Request::program(format!(
         "list {dir} |> assert count: 1\nrun [\"sh\", \"-c\", \"sleep 3\"] cwd: {dir} background: true",
         dir = quoted(&work)
     ));

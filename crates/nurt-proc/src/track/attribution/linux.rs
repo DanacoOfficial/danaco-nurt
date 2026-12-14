@@ -88,7 +88,7 @@ fn listener(roots: &[PathBuf]) -> Option<OwnedFd> {
     if raw < 0 {
         return None;
     }
-    // SAFETY: `raw` is a descriptor that the call above has just returned and
+    // SAFETY: `raw` is a descriptor that the call above returned and
     // that nothing else owns.
     let fd = unsafe { OwnedFd::from_raw_fd(raw) };
     for root in roots {
@@ -216,7 +216,10 @@ fn events_in(bytes: &[u8]) -> Vec<(u32, PathBuf)> {
 
 /// The path without the suffix that the kernel adds to a deleted file.
 fn clean(path: PathBuf) -> PathBuf {
-    match path.to_str().and_then(|text| text.strip_suffix(" (deleted)")) {
+    match path
+        .to_str()
+        .and_then(|text| text.strip_suffix(" (deleted)"))
+    {
         Some(text) => Path::new(text).to_path_buf(),
         None => path,
     }
@@ -249,7 +252,10 @@ mod tests {
             clean(PathBuf::from("/srv/a.txt (deleted)")),
             PathBuf::from("/srv/a.txt")
         );
-        assert_eq!(clean(PathBuf::from("/srv/b.txt")), PathBuf::from("/srv/b.txt"));
+        assert_eq!(
+            clean(PathBuf::from("/srv/b.txt")),
+            PathBuf::from("/srv/b.txt")
+        );
     }
 }
 

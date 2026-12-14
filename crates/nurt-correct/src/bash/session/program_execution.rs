@@ -1277,7 +1277,10 @@ impl<'a> Session<'a> {
     }
 
     /// Finishes the translation of a live command.
-    pub(super) fn finish_live(&self, statements: Vec<(Variants, Span)>) -> Result<Translation, Error> {
+    pub(super) fn finish_live(
+        &self,
+        statements: Vec<(Variants, Span)>,
+    ) -> Result<Translation, Error> {
         if statements.len() > 1 {
             return Err(self.several_programs(&statements));
         }
@@ -1298,7 +1301,10 @@ impl<'a> Session<'a> {
     }
 
     /// Finishes the translation of a script.
-    pub(super) fn finish_script(&self, statements: Vec<(Variants, Span)>) -> Result<Translation, Error> {
+    pub(super) fn finish_script(
+        &self,
+        statements: Vec<(Variants, Span)>,
+    ) -> Result<Translation, Error> {
         if statements.is_empty() {
             return self.results_only();
         }

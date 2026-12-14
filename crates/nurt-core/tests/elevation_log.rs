@@ -27,8 +27,8 @@ use std::sync::{Arc, Mutex};
 use nurt_contracts::config::Config;
 use nurt_contracts::envelope::{Language, Privilege, Request, RequestOptions, Response};
 use nurt_contracts::error::Result;
-use nurt_contracts::log::{HistoryQuery, SessionId};
 use nurt_contracts::kinds::SyntaxVariant;
+use nurt_contracts::log::{HistoryQuery, SessionId};
 use nurt_contracts::record::OperationState;
 use nurt_contracts::report::ReportStatus;
 use nurt_contracts::stage::{

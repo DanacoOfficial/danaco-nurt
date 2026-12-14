@@ -44,7 +44,7 @@ use serde_json::Value;
 
 use crate::integrity::{self, ChainEntry, ManifestStatus, RecordedLink};
 pub use crate::integrity::{ChainFork, ChainReport, LinkStatus};
-use crate::layout::{self, EntryLayout, TrashLayout, StateLayout};
+use crate::layout::{self, EntryLayout, StateLayout, TrashLayout};
 use crate::manifest::{self, Manifest};
 
 /// Name of the description written into the extraction directory.

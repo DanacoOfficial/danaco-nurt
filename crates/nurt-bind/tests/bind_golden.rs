@@ -80,7 +80,9 @@ fn spec_golden() -> PathBuf {
 }
 
 fn bound_golden(variant: &str) -> PathBuf {
-    workspace().join("tests/language/golden/bound").join(variant)
+    workspace()
+        .join("tests/language/golden/bound")
+        .join(variant)
 }
 
 fn json_files(dir: &Path) -> Vec<PathBuf> {

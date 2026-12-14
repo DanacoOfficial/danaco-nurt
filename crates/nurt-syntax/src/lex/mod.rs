@@ -42,12 +42,12 @@
 //! # Ok::<(), nurt_syntax::lex::LexError>(())
 //! ```
 
+mod bytes;
 mod cursor;
 mod error;
 mod foreign;
 mod number;
 mod regex;
-mod bytes;
 mod scan;
 mod simple;
 mod text;

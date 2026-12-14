@@ -70,7 +70,10 @@ impl NoopTx<'_> {
 
     /// Rolls the transaction back once; returns the restored and the not
     /// restored targets.
-    pub(super) fn roll_back(&mut self, reason: Option<RollbackReason>) -> (Vec<TargetPath>, Vec<TargetPath>) {
+    pub(super) fn roll_back(
+        &mut self,
+        reason: Option<RollbackReason>,
+    ) -> (Vec<TargetPath>, Vec<TargetPath>) {
         self.remove_staged();
         if self.rolled_back {
             let register = self.log.register();
@@ -286,7 +289,11 @@ impl NoopTx<'_> {
     /// # Errors
     ///
     /// Returns an error when the state of a path cannot be captured.
-    fn capture_images(&self, spec: &TargetSpec, path: &AbsPath) -> Result<Vec<(AbsPath, PreImage)>> {
+    fn capture_images(
+        &self,
+        spec: &TargetSpec,
+        path: &AbsPath,
+    ) -> Result<Vec<(AbsPath, PreImage)>> {
         let mut images = Vec::new();
         let erased = self.request.kind.is_erase() && matches!(spec.action, TargetAction::Delete);
         if self.log.keep && !erased {
@@ -347,7 +354,12 @@ impl NoopTx<'_> {
     }
 
     /// Writes the content to the path.
-    pub(super) fn write_content(&self, scope: &TxScope, path: &AbsPath, bytes: &[u8]) -> Result<()> {
+    pub(super) fn write_content(
+        &self,
+        scope: &TxScope,
+        path: &AbsPath,
+        bytes: &[u8],
+    ) -> Result<()> {
         let fs = self.fs();
         let parent = path.parent().ok_or_else(|| {
             fs_error_to_error(&FsError::new(
@@ -439,7 +451,13 @@ impl NoopTx<'_> {
     }
 
     /// Renames the path.
-    pub(super) fn rename(&self, scope: &TxScope, from: &AbsPath, to: &AbsPath, replace: bool) -> Result<()> {
+    pub(super) fn rename(
+        &self,
+        scope: &TxScope,
+        from: &AbsPath,
+        to: &AbsPath,
+        replace: bool,
+    ) -> Result<()> {
         let fs = self.fs();
         let mode = if replace {
             RenameMode::Replace
@@ -504,7 +522,12 @@ impl NoopTx<'_> {
     /// # Errors
     ///
     /// Returns an error when a clone is required and unsupported or the file system operation fails.
-    pub(super) fn copy_from(&mut self, path: &AbsPath, source: &AbsPath, clone: &CloneMode) -> Result<()> {
+    pub(super) fn copy_from(
+        &mut self,
+        path: &AbsPath,
+        source: &AbsPath,
+        clone: &CloneMode,
+    ) -> Result<()> {
         let scope = self.scope();
         let log = self.log;
         let fs = log.fs.as_ref();
@@ -626,7 +649,11 @@ impl NoopTx<'_> {
     }
 
     /// Applies the mutation to the target.
-    pub(super) fn apply_inner(&mut self, target: TargetIndex, mutation: &Mutation) -> Result<Applied> {
+    pub(super) fn apply_inner(
+        &mut self,
+        target: TargetIndex,
+        mutation: &Mutation,
+    ) -> Result<Applied> {
         let index = usize::try_from(target.0).unwrap_or(usize::MAX);
         let Some(declared) = self.targets.get(index) else {
             return Err(self.misuse("apply to an undeclared target"));

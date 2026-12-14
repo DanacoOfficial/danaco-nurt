@@ -751,8 +751,7 @@ mod tests {
 
     use super::super::conflict::ON_CONFLICT;
     use super::super::conflict::testing::{
-        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run,
-        text_arg,
+        abs, assert_logged, assert_untouched, choice_arg, dir, entry, file, path_arg, run, text_arg,
     };
     use super::*;
 

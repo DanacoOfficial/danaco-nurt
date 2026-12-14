@@ -687,8 +687,7 @@ fn the_stage_pushes_and_lists_entries() {
     let push_args = args(&fx, "push");
     let plan = command.plan(&push_args, StageInput::none(), &ctx).unwrap();
     assert_eq!(plan.changes.len(), 1);
-    log
-        .run(fx.path(), |tx| command.apply(&push_args, plan, tx, &ctx))
+    log.run(fx.path(), |tx| command.apply(&push_args, plan, tx, &ctx))
         .unwrap();
     let list_args = args(&fx, "list");
     assert!(

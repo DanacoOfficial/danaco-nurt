@@ -465,3 +465,68 @@ former-term .github/standard-exceptions.tsv
 former-term .github/verify-exceptions.tsv
 former-term tools/ci/repo-hygiene.sh
 former-term tools/ci/hygiene-allow.txt
+
+# The natural-language commands read Polish sentences, so their sources,
+# guide, tests, changelog entries and the Polish diagrams of the site quote
+# Polish words; the work-status report of the release is written in Polish.
+polish-text CHANGELOG.md
+polish-text crates/nurt-core/src/intent/*
+polish-text crates/nurt-core/src/natural_language.rs
+polish-text crates/nurt-core/src/answer.rs
+polish-text crates/nurt-correct/src/bash/session/tests.rs
+polish-text crates/nurt-trash/src/undo/tests.rs
+polish-text docs/guides/natural-language.md
+polish-text tools/release/work_status.py
+polish-text website/scripts/build-diagrams.mjs
+polish-text website/src/assets/diagrams/*.pl.svg
+
+# The examples of join and the benchmark scenarios search sample files for the
+# marker that the check work-marker names; there the marker is data of the example.
+work-marker docs/commands/join.md
+work-marker website/translations/pl/docs/commands/join.md
+work-marker conformance/log/coverage.cases.json
+work-marker conformance/exec/groups.cases.toml
+work-marker conformance/cases/stages/join/*
+work-marker bench/sessions/*
+
+# The parsers of fs_usage and the tests of the log read sample paths of other
+# users' home directories, which are data of the test, not paths of a machine.
+user-path crates/nurt-proc/src/track/attribution/fs_usage.rs
+user-path crates/nurt-trash/src/undo/log_ctx_tests.rs
+user-path crates/nurt-trash/src/recovery/pass_tests.rs
+
+# The reftable format of git names the four bytes that open a table with a word
+# that the check promotional-word lists; there the word is a term of the format.
+promotional-word crates/nurt-git/src/reftable/*
+
+# The release script writes the attribution of the commits and pull requests
+# that it creates; the guide of the natural-language form names the tools it
+# does not use; the activity benchmark and the work-status report read the
+# records of the transcripts of agents, which name their type.
+tool-mention tools/release/release.sh
+tool-mention CHANGELOG.md
+tool-mention docs/guides/natural-language.md
+tool-mention website/translations/pl/docs/guides/natural-language.md
+tool-mention bench/activity/*
+tool-mention tools/release/work_status.py
+
+# The check of the project standard lists the paths and the names of the hosts
+# that a project may not hold; the list is the subject of the check.
+external-pattern tools/standard/check-project-standard.py
+
+# The parsers of eslint and jest quote the symbols of their output; the
+# work-status report marks the states of the items with symbols.
+emoji crates/nurt-proc/src/output/formats/*
+emoji tools/release/work_status.py
+emoji tools/release/README.md
+
+# The test of the static checks holds a lint suppression without a reason as
+# the input that the check must reject.
+allow-attribute crates/nurt-sys/tests/static_checks/portability_and_headers.rs
+
+# The release script writes the required attribution lines of the commits
+# and pull requests that it creates.
+tool-mark tools/release/release.sh
+
+# The test of the activity gaps feeds a sample home directory of another user.
+user-path bench/activity/test_activity_gaps.py

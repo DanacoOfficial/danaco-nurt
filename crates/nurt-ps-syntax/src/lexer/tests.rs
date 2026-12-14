@@ -10,8 +10,7 @@
 // License:          see the LICENSE file or https://www.danaco-group.pl
 
 use super::{
-    Mode, Tokenizer, lex_number, negate_constant, number_from_word, tokenize,
-    unescape_expandable,
+    Mode, Tokenizer, lex_number, negate_constant, number_from_word, tokenize, unescape_expandable,
 };
 use crate::literal::Constant;
 use crate::token::{Redirection, RedirectionStream, Token, TokenKind, TokenValue};

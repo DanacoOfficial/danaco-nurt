@@ -169,7 +169,12 @@ impl CrashFs {
     }
 
     /// Removes the entry at the path.
-    pub(super) fn remove_entry(state: &mut State, path: &AbsPath, op: &str, directory: bool) -> FsResult<()> {
+    pub(super) fn remove_entry(
+        state: &mut State,
+        path: &AbsPath,
+        op: &str,
+        directory: bool,
+    ) -> FsResult<()> {
         let (slot, id) = state.existing_slot(path, op)?;
         let node = state
             .volume_at(slot.vol, op, path)?
@@ -400,7 +405,10 @@ impl CrashFs {
     }
 
     /// Returns the entries of the tree to remove.
-    pub(super) fn remove_tree_entries(state: &State, root: &Located) -> Vec<(Entry, NodeId, bool, u64)> {
+    pub(super) fn remove_tree_entries(
+        state: &State,
+        root: &Located,
+    ) -> Vec<(Entry, NodeId, bool, u64)> {
         let Some(volume) = state.volumes.get(root.vol) else {
             return Vec::new();
         };

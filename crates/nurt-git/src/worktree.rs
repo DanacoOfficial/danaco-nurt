@@ -1473,11 +1473,7 @@ mod tests {
         );
         let log = RecordingLog::default();
         let path = fixture.base().join("old");
-        add(
-            &fixture,
-            &log,
-            &request(&path, Some("old"), Some("HEAD~1")),
-        );
+        add(&fixture, &log, &request(&path, Some("old"), Some("HEAD~1")));
         assert_eq!(read(&path.join("a.txt")), "one\n");
         assert_eq!(fixture.rev("old"), fixture.rev("HEAD~1"));
         assert!(

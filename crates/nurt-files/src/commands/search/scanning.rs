@@ -229,7 +229,12 @@ impl<'a> Run<'a> {
     }
 
     /// Scans the haystack of the path.
-    pub(super) fn scan(&self, path: &AbsPath, haystack: &[u8], place: &mut Placement<'_>) -> Result<Scan> {
+    pub(super) fn scan(
+        &self,
+        path: &AbsPath,
+        haystack: &[u8],
+        place: &mut Placement<'_>,
+    ) -> Result<Scan> {
         match &self.matcher {
             Matcher::Text { searcher, engines } => {
                 Ok(self.scan_text(searcher, engines, path, haystack, place))
@@ -829,7 +834,11 @@ pub(super) type Groups = Option<Vec<Option<String>>>;
 pub(super) type Named = Option<Vec<(String, Option<String>)>>;
 
 /// Returns the capture groups of the hit.
-pub(super) fn captures(searcher: &Searcher, hit: &Hit<'_>, found: &text_search::Match) -> (Groups, Named) {
+pub(super) fn captures(
+    searcher: &Searcher,
+    hit: &Hit<'_>,
+    found: &text_search::Match,
+) -> (Groups, Named) {
     let Some(captures) = searcher.captures(hit, found) else {
         return (None, None);
     };
