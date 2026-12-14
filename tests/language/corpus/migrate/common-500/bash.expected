@@ -11,7 +11,7 @@ translated	rm /data/export/report.csv	remove "/data/export/report.csv" on_missin
 translated	mv /srv/app/a.txt /srv/app/b.txt	move "/srv/app/a.txt" to: "/srv/app/b.txt"
 translated	mv /tmp/report.pdf /home/dev/Documents/	move "/tmp/report.pdf" into: "/home/dev/Documents"
 translated	mv /srv/app/dist /srv/app/dist-old	move "/srv/app/dist" to: "/srv/app/dist-old"
-translated	mv -f /tmp/config.yaml /etc/app/config.yaml	move "/tmp/config.yaml" to: "/etc/app/config.yaml"
+translated	mv -f /tmp/config.yaml /etc/app/config.yaml	move "/tmp/config.yaml" to: "/etc/app/config.yaml" on_conflict: overwrite
 translated	mv /home/dev/Downloads/*.zip /home/dev/archive/	find "/home/dev/Downloads" glob: "*.zip" depth: 1 hidden: false |> move into: "/home/dev/archive"
 translated	mv -v /srv/app/build.log /srv/app/logs/	move "/srv/app/build.log" into: "/srv/app/logs"
 translated	mv /var/log/app.log /var/log/app.log.1	move "/var/log/app.log" to: "/var/log/app.log.1"
@@ -21,7 +21,7 @@ translated	cp -a /home/dev/project /backup/project	copy "/home/dev/project" to: 
 translated	cp /srv/app/config.example.yaml /srv/app/config.yaml	copy "/srv/app/config.example.yaml" to: "/srv/app/config.yaml" preserve: false
 translated	cp -R /etc/nginx /backup/nginx	copy "/etc/nginx" to: "/backup/nginx" preserve: false
 translated	cp /home/dev/.bashrc /home/dev/.bashrc.bak	copy "/home/dev/.bashrc" to: "/home/dev/.bashrc.bak" preserve: false
-translated	cp -f /opt/app/bin/app /usr/local/bin/app	copy "/opt/app/bin/app" to: "/usr/local/bin/app" preserve: false
+translated	cp -f /opt/app/bin/app /usr/local/bin/app	copy "/opt/app/bin/app" to: "/usr/local/bin/app" on_conflict: overwrite preserve: false
 translated	cp -p /etc/ssh/sshd_config /root/sshd_config.orig	copy "/etc/ssh/sshd_config" to: "/root/sshd_config.orig"
 translated	cp -rv /srv/site/assets /srv/site/dist/assets	copy "/srv/site/assets" to: "/srv/site/dist/assets" preserve: false
 translated	mkdir /srv/app/logs	create "/srv/app/logs" type: directory parents: false
