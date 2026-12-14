@@ -262,6 +262,23 @@ fn copy_refuses_directories_and_fifos_without_creating_the_destination() {
 }
 
 #[test]
+fn reading_a_fifo_is_refused_without_waiting_for_a_writer() {
+    let fs = MacosFs::new();
+    let (_dir, root) = root();
+    let fifo = root.join_name("fifo").unwrap();
+    let name = CString::new(fifo.as_path().as_os_str().as_bytes()).unwrap();
+    // SAFETY: `name` is a NUL-terminated string that outlives the call.
+    assert_eq!(unsafe { libc::mkfifo(name.as_ptr(), 0o600) }, 0);
+    let error = fs.open_read(&fifo).err().unwrap();
+    assert_eq!(error.kind, FsErrorKind::Unsupported);
+    assert_eq!(error.op, "open_read");
+    assert_eq!(
+        fs.content_hash(&fifo).unwrap_err().kind,
+        FsErrorKind::Unsupported
+    );
+}
+
+#[test]
 fn lock_with_the_longest_timeout_is_taken_when_the_file_is_free() {
     let fs = MacosFs::new();
     let (_dir, root) = root();
