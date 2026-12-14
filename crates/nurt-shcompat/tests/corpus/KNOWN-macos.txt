@@ -1,0 +1,50 @@
+# Cases skipped on macOS: their result depends on the programs and the system of
+# the host, which differ from the Linux host of the reference shell. One
+# `module/name: reason` per line.
+complete/compgen_service: the services of /etc/services differ
+complete/compgen_users_groups: the accounts and groups of the system differ
+complete/compgen_words_expansion: the home directory of root is /var/root
+control/alias_expansion_rules: macOS has a program named say
+control/env_and_special_vars_listing: OSTYPE names darwin
+control/hash_builtin: ls lies in /bin
+control/help_and_enable: echo lies in /bin
+control/pwd_cd_forms: /etc is a link to /private/etc and mkdir and ln of BSD word their errors otherwise
+control/set_C_noclobber_and_E_T_P: mkdir and ln of BSD word their errors otherwise
+control/trap_list_and_names: the numbers of the signals differ
+control/type_builtin_forms: echo and ls lie in /bin
+deep/dp_redirect_errors: macOS has no /dev/full
+deep/dp_trap_wait_interrupt: SIGUSR1 is signal 30
+deep/dp_type_variants: macOS has a program /usr/bin/cd
+deep/dp_ulimit_formats: ulimit offers the limits of the system
+edge/glob_sorted_c_locale: the file system ignores the case of names
+edge/type_variants_all: echo lies in /bin
+errors/write_error_to_full_device: macOS has no /dev/full
+expansion/glob_bracket_expressions: touch of BSD takes - as a file name
+expansion/glob_nocaseglob_and_nocasematch: the file system ignores the case of names
+expansion/glob_sorting_and_case: the file system ignores the case of names
+expansion/tilde_expansion: the home directory of root is /var/root
+expansion/tilde_unknown_user: the home directory of root is /var/root
+features/ft_compgen_and_misc_builtins: test lies in /bin
+features/ft_compound_redirection_combos: macOS has no tac
+features/ft_glob_special_chars: touch of BSD takes -dash as a file name
+features/ft_tilde_expansion_forms: the home directory of root is /var/root
+functions/function_export_f: the bash of the system is version 3.2
+help/builtin_help_disabled_and_functions: macOS has a program /usr/bin/cd
+history/hist_fc_edit_sed: sed -i of BSD takes a suffix
+invocation/inv_help: the machine type names the processor and the system
+invocation/inv_pipe_stdin_interactive_detection: macOS has no /etc/bash.bashrc
+invocation/inv_special_vars: HOSTTYPE, OSTYPE and MACHTYPE name the processor and the system
+invocation/inv_unset_path: the root directory and the place of ls differ
+invocation/inv_version: the machine type names the processor and the system
+invocation/inv_version_pretty: the machine type names the processor and the system
+posix/sh_command_exit_status_in_if: ls of BSD exits with 1 for a missing file
+posix/sh_redirections: ls of BSD exits with 1 for a missing file
+realworld/rw_redirect_forms: ls of BSD exits with 1 for a missing file
+redirects/fd_move_forms: head of BSD refuses a count of 0
+redirects/redirect_to_directory_and_readonly: cat of BSD names the standard input stdin
+redirects/stderr_redirect: ls of BSD exits with 1 for a missing file
+restricted/restricted_redirect_output: ls of BSD words its errors otherwise
+shscripts/sh_tilde_and_cd: /tmp is a link to /private/tmp
+signals/sg_exit_status_of_signal_kill: SIGUSR1 is signal 30
+signals/sg_trapped_usr1_simple: SIGUSR1 is signal 30
+signals/sg_trapped_usr1_subshell: SIGUSR1 is signal 30
