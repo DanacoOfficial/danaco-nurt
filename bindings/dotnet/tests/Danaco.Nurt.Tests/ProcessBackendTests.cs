@@ -159,6 +159,10 @@ public sealed class ProcessBackendTests
     public async Task CancellationTokenCancelsTheRequestInTheServer()
     {
         await using NurtClient client = TestSupport.ProcessClient();
+        // The server is started first, so the request reaches it before the token
+        // fires; a slow start of the server would otherwise cancel the request
+        // before it is sent, and the server would count no cancellation.
+        await client.InfoAsync();
         using var cancellation = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
 
         await TestSupport.ThrowsAsync<OperationCanceledException>(() => client.RunAsync("sleep", null, cancellation.Token));
