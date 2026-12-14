@@ -947,7 +947,7 @@ mod process_entries {
             program: std::env::current_exe().unwrap(),
             args: [
                 "--exact",
-                "jobs::tests::process_entries::supervisor_process",
+                "jobs::tests::job_control::process_entries::supervisor_process",
                 "--ignored",
                 "--test-threads=1",
             ]
@@ -1006,7 +1006,7 @@ mod jobs_supervisor_survives_cli {
         let status = Command::new(std::env::current_exe().unwrap())
             .args([
                 "--exact",
-                "jobs::tests::process_entries::command_line_process",
+                "jobs::tests::job_control::process_entries::command_line_process",
                 "--ignored",
                 "--test-threads=1",
             ])
