@@ -1493,7 +1493,7 @@ mod tests {
         };
         let source = tempfile::NamedTempFile::new().unwrap();
         let source_path = AbsPath::new(source.path()).unwrap();
-        let mut meta = crate::linux::LinuxFs::default()
+        let mut meta = crate::system_fs()
             .extended_metadata(&source_path, Follow::NoFollow)
             .unwrap();
         meta.basic.uid = Some(0);
