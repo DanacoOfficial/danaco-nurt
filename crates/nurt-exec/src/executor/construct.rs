@@ -791,7 +791,7 @@ impl<'e> Execution<'e> {
             } => self.range_items(*first, *last, step)?,
             _ => self.evaluate_sequence(source)?,
         };
-        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body)?;
+        let (ran, note) = self.each_parallel(name, &items, (parallel, atomic), body, gather)?;
         if ran {
             return Ok(Control::Next);
         }
@@ -840,10 +840,11 @@ impl<'e> Execution<'e> {
         items: &[Value],
         (parallel, atomic): (Option<u32>, bool),
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<(bool, Option<String>)> {
         let mut note = None;
         if let Some(workers) = parallel.filter(|workers| *workers > 1 && atomic) {
-            match self.try_parallel(name, items, workers, body)? {
+            match self.try_parallel(name, items, workers, body, gather)? {
                 Some(count) => {
                     let mut part = ReportPart::done(self.at("each"), "loop");
                     part.iterations = Some(count);
@@ -934,6 +935,7 @@ impl<'e> Execution<'e> {
         items: &[Value],
         workers: u32,
         body: &'e [PlanStatement],
+        gather: bool,
     ) -> Result<Option<u64>> {
         if self.preview || items.len() < 2 || contains_jump(body) {
             return Ok(None);
@@ -942,7 +944,7 @@ impl<'e> Execution<'e> {
             return Ok(None);
         }
         let (started, results) = self.run_workers(name, items, workers, body);
-        self.merge_iterations(started, results)
+        self.merge_iterations(started, results, gather)
     }
 
     /// Plans every iteration without applying it and tells whether their targets are disjoint and known: false when an iteration fails to plan, changes something irreversible, sets an exit code or claims a target that another one claims.
@@ -1034,7 +1036,7 @@ impl<'e> Execution<'e> {
         (started, results)
     }
 
-    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error.
+    /// Merges the states of the iterations that ran in parallel into the state of the loop, in the order of the items, and returns their number; the first failure, with its iteration, ends the merge in an error. A loop that only reads (`gather`) keeps the results of all its iterations in the order of the items, as a loop that runs in order does.
     ///
     /// # Errors
     ///
@@ -1043,9 +1045,12 @@ impl<'e> Execution<'e> {
         &self,
         started: Result<()>,
         results: Vec<Option<Finished>>,
+        gather: bool,
     ) -> Result<Option<u64>> {
         let mut count = 0;
         let mut failure = started.err();
+        let mut gathered: Vec<Record> = Vec::new();
+        let mut values: Vec<Value> = Vec::new();
         for (index, slot) in results.into_iter().enumerate() {
             let Some((state, outcome)) = slot else {
                 continue;
@@ -1058,11 +1063,17 @@ impl<'e> Execution<'e> {
                 mine.irreversible.extend(state.irreversible);
                 mine.last = state.last;
             });
+            if gather {
+                self.gather_results(&mut gathered, &mut values);
+            }
             if let Err(error) = outcome
                 && failure.is_none()
             {
                 failure = Some(error.with_detail("iteration", json!(index + 1)));
             }
+        }
+        if gather {
+            self.keep_gathered(gathered, values);
         }
         match failure {
             Some(error) => Err(error),

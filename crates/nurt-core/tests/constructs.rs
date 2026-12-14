@@ -335,6 +335,35 @@ fn each_in_read_mode_returns_the_records_of_all_iterations() {
 }
 
 #[test]
+fn each_in_parallel_read_mode_returns_the_records_of_all_iterations_in_order() {
+    let world = world();
+    for name in ["a", "b", "c", "d"] {
+        world.put(&format!("src/{name}.txt"), name);
+    }
+    let response = world.run(&format!(
+        "each (find \"{src}\" glob: \"*.txt\") as f parallel: 2 {{\n    info f.path\n}}\n",
+        src = world.at("src"),
+    ));
+    assert_ok(&response);
+    let note = response
+        .report
+        .parts
+        .iter()
+        .find(|part| part.kind == "loop")
+        .and_then(|part| part.note.clone())
+        .unwrap_or_default();
+    assert!(note.contains("at a time"), "{note}");
+    let page = response.report.records.as_ref().unwrap();
+    assert_eq!(page.rows.len(), 4, "{page:?}");
+    let shown = format!("{page:?}");
+    let places: Vec<usize> = ["a.txt", "b.txt", "c.txt", "d.txt"]
+        .iter()
+        .map(|name| shown.find(name).unwrap_or(usize::MAX))
+        .collect();
+    assert!(places.windows(2).all(|pair| pair[0] < pair[1]), "{shown}");
+}
+
+#[test]
 fn a_file_changed_in_two_iterations_counts_once_in_the_header_totals() {
     let world = world();
     world.put("out", "");
