@@ -399,6 +399,74 @@ fn a_call_serves_a_request_and_reports_the_irreversible_effect() {
     assert_eq!(records[0].get("requests"), Some(&Value::Int(1)));
 }
 
+/// Runner whose `on_listen` asks the server itself and returns the status of
+/// the answer; the handler answers `pong` with the status 202.
+struct SelfCall;
+
+impl PipelineRunner for SelfCall {
+    fn run<'a>(
+        &'a self,
+        _pipeline: &'a BoundPipeline,
+        input: StageInput<'a>,
+        _ctx: &'a ExecCtx,
+    ) -> Result<StageOutput<'a>> {
+        let record = input.into_records()?.next().transpose()?.unwrap();
+        if let Some(address) = record.get("address").and_then(Value::as_str) {
+            let mut stream = TcpStream::connect(address).unwrap();
+            stream
+                .set_read_timeout(Some(Duration::from_secs(10)))
+                .unwrap();
+            stream
+                .write_all(b"GET /ping HTTP/1.1\r\nHost: test\r\n\r\n")
+                .unwrap();
+            let mut answer = String::new();
+            stream.read_to_string(&mut answer).ok();
+            let status = answer.split(' ').nth(1).unwrap_or_default().to_owned();
+            let listened = Record::new(RecordKind::Map).with("status", Value::Text(status));
+            return Ok(StageOutput::records(RecordStream::once(listened)));
+        }
+        let answer = Record::new(RecordKind::Map)
+            .with("status", Value::Int(202))
+            .with("body", Value::Text("pong".to_owned()));
+        Ok(StageOutput::records(RecordStream::once(answer)))
+    }
+}
+
+#[test]
+fn on_listen_asks_the_server_itself_and_its_records_are_in_the_result() {
+    let context = TestContext::new();
+    let ctx = context.builder().pipelines(Arc::new(SelfCall)).build();
+    let bound = BoundArgs::new("http.serve")
+        .with("port", ArgValue::Value(Value::Int(0)), false)
+        .with("handler", ArgValue::Pipeline(handler()), false)
+        .with("on_listen", ArgValue::Pipeline(handler()), false)
+        .with("max_requests", ArgValue::Value(Value::Int(1)), false)
+        .with(
+            "handler_timeout",
+            ArgValue::Value(Value::Duration(ValueDuration::from_millis(5000))),
+            false,
+        );
+    let stage = HttpServe;
+    let effect = stage.as_effect().unwrap();
+    let plan = effect.plan(&bound, StageInput::none(), &ctx).unwrap();
+    let mut tx = context.log().begin(begin_request("http.serve"));
+    let outcome = effect.apply(&bound, plan, tx.as_mut(), &ctx).unwrap();
+    let records: Vec<Record> = match outcome.output.data {
+        nurt_contracts::stage::StageData::Records(stream) => {
+            stream.collect::<Result<Vec<_>>>().unwrap()
+        }
+        other => panic!("unexpected output {other:?}"),
+    };
+    assert_eq!(records[0].get("stopped"), Some(&text("max_requests")));
+    let Some(Value::List(listened)) = records[0].get("on_listen") else {
+        panic!("no on_listen in {:?}", records[0]);
+    };
+    let [Value::Record(first)] = listened.as_slice() else {
+        panic!("one record expected in {listened:?}");
+    };
+    assert_eq!(first.get("status"), Some(&text("202")));
+}
+
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl
 // Support: support@danaco-group.pl
