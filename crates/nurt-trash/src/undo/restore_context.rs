@@ -784,8 +784,10 @@ pub(super) fn meta_change(
         if kept.acl.is_some() && kept.acl != now.acl {
             change.acl.clone_from(&kept.acl);
         }
-        (change.set_windows_attributes, change.clear_windows_attributes) =
-            windows_attribute_change(kept.basic.windows_attributes, now.basic.windows_attributes);
+        (
+            change.set_windows_attributes,
+            change.clear_windows_attributes,
+        ) = windows_attribute_change(kept.basic.windows_attributes, now.basic.windows_attributes);
     }
     Ok(change)
 }
@@ -873,7 +875,10 @@ mod windows_attribute_tests {
 
     #[test]
     fn the_hidden_attribute_cleared_by_the_operation_is_set_again() {
-        assert_eq!(windows_attribute_change(HIDDEN | ARCHIVE, ARCHIVE), (HIDDEN, 0));
+        assert_eq!(
+            windows_attribute_change(HIDDEN | ARCHIVE, ARCHIVE),
+            (HIDDEN, 0)
+        );
     }
 
     #[test]
