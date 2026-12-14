@@ -510,6 +510,10 @@ tool-mention website/translations/pl/docs/guides/natural-language.md
 tool-mention bench/activity/*
 tool-mention tools/release/work_status.py
 
+# The check of the project standard lists the paths and the names of the hosts
+# that a project may not hold; the list is the subject of the check.
+external-pattern tools/standard/check-project-standard.py
+
 # The parsers of eslint and jest quote the symbols of their output; the
 # work-status report marks the states of the items with symbols.
 emoji crates/nurt-proc/src/output/formats/*
