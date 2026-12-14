@@ -154,8 +154,7 @@ impl Engine {
         ) {
             Ok(continuation) => {
                 for entry in &mut report.notable {
-                    if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached)
-                    {
+                    if matches!(entry.code, Notable::TruncatedLines | Notable::LimitReached) {
                         entry.continuation = Some(continuation.id.clone());
                     }
                 }
@@ -708,18 +707,18 @@ impl Engine {
 
 /// The response for the first page of a report, with the limit of the page kept or raised to the rows that a continuation already shows.
 fn respond_first(report: &Report, prepared: &Prepared, limit: u32, advanced: bool) -> Response {
-        if advanced {
-            let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
-            options.budget_chars = None;
-            respond_with(report, &options)
-        } else {
-            let mut options = prepared.options.clone();
-            options.limit = Some(limit);
-            options.budget_chars = None;
-            respond_with(report, &options)
-        }
+    if advanced {
+        let rows = report.records.as_ref().map_or(0, |page| page.rows.len());
+        let mut options = prepared.options.clone();
+        options.limit = Some(limit.max(u32::try_from(rows).unwrap_or(u32::MAX)));
+        options.budget_chars = None;
+        respond_with(report, &options)
+    } else {
+        let mut options = prepared.options.clone();
+        options.limit = Some(limit);
+        options.budget_chars = None;
+        respond_with(report, &options)
+    }
 }
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.

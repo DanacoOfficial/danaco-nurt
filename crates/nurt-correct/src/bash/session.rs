@@ -1339,7 +1339,6 @@ impl<'a> Session<'a> {
         };
         self.apply_run_options(translated, options, simple.span)
     }
-
 }
 mod descriptors_and_coprocesses;
 mod program_execution;

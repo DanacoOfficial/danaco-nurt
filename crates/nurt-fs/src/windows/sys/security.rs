@@ -42,6 +42,7 @@ use crate::windows::meta::{
 };
 use crate::windows::security::{
     SecurityDescriptor, SecurityElement, access, information, mark_sacl_capture, restore_plan,
+    with_inheritance_requests,
 };
 
 /// Size of a descriptor word.
@@ -150,7 +151,7 @@ pub(crate) fn apply_descriptor(
         .as_deref()
         .and_then(|bytes| SecurityDescriptor::parse(bytes).ok());
     let plan = restore_plan(&parsed, current.as_ref());
-    let words = aligned_words(desired);
+    let words = aligned_words(&with_inheritance_requests(desired));
     let refused = plan
         .apply
         .into_iter()

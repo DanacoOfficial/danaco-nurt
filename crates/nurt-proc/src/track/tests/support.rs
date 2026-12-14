@@ -30,9 +30,9 @@ use nurt_contracts::fs::{
     FsErrorKind, FsResult, Holder, PathKey, ReadHandle, SpaceInfo, VolumeId, VolumeInfo,
 };
 use nurt_contracts::log::{
-    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind,
-    LogStore, Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved,
-    RollbackReason, RollbackReport, TargetIndex, TargetPath, TargetSpec,
+    AfterState, Applied, BeforeState, ExemptWrite, ExternalChange, ExternalChangeKind, LogStore,
+    Mutation, MutationTx, OpHandle, OpId, OpKind, PreserveMode, Preserved, RollbackReason,
+    RollbackReport, TargetIndex, TargetPath, TargetSpec,
 };
 use nurt_contracts::record::Change;
 use nurt_contracts::report::{ChangeAction, IrreversibleEntry};

@@ -351,8 +351,8 @@ fn client_compat_d2_log_inactive_rules() {
         Duration::from_secs(1),
     );
     assert!(matches!(liveness, Liveness::Active { .. }));
-    let later =
-        jiff::Timestamp::now() + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
+    let later = jiff::Timestamp::now()
+        + jiff::SignedDuration::from_millis(log_liveness_client::MAX_AGE_MS + 1_500);
     assert_eq!(
         log_liveness_client::log_active(&state_dir, later),
         Verdict::Inactive("stale_heartbeat")
@@ -436,7 +436,6 @@ fn check_inactive_heartbeats(state_dir: &std::path::Path, paths: &ServicePaths) 
         }
     }
 }
-
 
 #[test]
 fn heartbeat_atomic_reader_never_sees_partial() {

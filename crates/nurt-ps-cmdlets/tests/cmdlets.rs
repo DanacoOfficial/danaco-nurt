@@ -1166,10 +1166,10 @@ fn csv_doubles_quotes_inside_fields() {
     assert_eq!(out.texts(), vec!["\"Note\"", "\"say \"\"hi\"\"\""]);
 }
 
-#[path = "cmdlets/data_conversion_and_selection.rs"]
-mod data_conversion_and_selection;
 #[path = "cmdlets/content_and_web_cmdlets.rs"]
 mod content_and_web_cmdlets;
+#[path = "cmdlets/data_conversion_and_selection.rs"]
+mod data_conversion_and_selection;
 
 // Copyright (c) 2026 Danaco Official | Danaco Holding Group Sp. z o.o. All rights reserved.
 // Use is subject to license terms: see the LICENSE file or https://www.danaco-group.pl

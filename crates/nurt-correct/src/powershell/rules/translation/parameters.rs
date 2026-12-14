@@ -815,7 +815,11 @@ impl<'a> Session<'a> {
     }
 
     /// `-Include` and `-Exclude` become `filter name ~ /…/i`.
-    pub(in super::super) fn name_filter(&self, item: &BoundParam<'_>, exclude: bool) -> Result<NurtStage, Error> {
+    pub(in super::super) fn name_filter(
+        &self,
+        item: &BoundParam<'_>,
+        exclude: bool,
+    ) -> Result<NurtStage, Error> {
         let span = self.span(item.start, item.end);
         let value = item
             .value
@@ -855,7 +859,11 @@ impl<'a> Session<'a> {
     }
 
     /// `-Name` of the registry: the value name is the last part of the path.
-    pub(in super::super) fn registry_name(&self, bound: &Bound<'_>, stages: &mut [StageArgs]) -> Result<(), Error> {
+    pub(in super::super) fn registry_name(
+        &self,
+        bound: &Bound<'_>,
+        stages: &mut [StageArgs],
+    ) -> Result<(), Error> {
         let Some(value) = bound
             .with_role(Role::RegistryName)
             .and_then(|item| item.value.as_ref())
@@ -882,7 +890,11 @@ impl<'a> Session<'a> {
     }
 
     /// `New-Item -Path D -Name F` names the entry `D/F`.
-    pub(in super::super) fn child_name(&self, bound: &Bound<'_>, stages: &mut [StageArgs]) -> Result<(), Error> {
+    pub(in super::super) fn child_name(
+        &self,
+        bound: &Bound<'_>,
+        stages: &mut [StageArgs],
+    ) -> Result<(), Error> {
         let Some(item) = bound.with_role(Role::ChildName) else {
             return Ok(());
         };
@@ -910,7 +922,10 @@ impl<'a> Session<'a> {
 
     /// `-ArgumentList`: a list is kept; one text with white space is split,
     /// which is probable, and the unsplit text is the alternative.
-    pub(in super::super) fn arguments(&self, item: &BoundParam<'_>) -> Result<(Vec<Expr>, Option<Vec<Expr>>), Error> {
+    pub(in super::super) fn arguments(
+        &self,
+        item: &BoundParam<'_>,
+    ) -> Result<(Vec<Expr>, Option<Vec<Expr>>), Error> {
         let Some(value) = &item.value else {
             return Ok((Vec::new(), None));
         };

@@ -55,8 +55,8 @@ impl Reuse {
     /// The stored run as the outcome of a call: the header and the results,
     /// without a process, a new run in the history or a change of the times.
     pub(super) fn into_outcome<'a>(self) -> EffectOutcome<'a> {
-        let output = StageOutput::records(RecordStream::from_records(self.items))
-            .with_header(self.header);
+        let output =
+            StageOutput::records(RecordStream::from_records(self.items)).with_header(self.header);
         EffectOutcome::new(output)
     }
 }

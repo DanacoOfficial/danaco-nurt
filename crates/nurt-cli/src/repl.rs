@@ -2040,7 +2040,14 @@ pub fn run_shell(login: bool, io: &mut Io<'_>, source: &dyn EngineSource) -> Res
             .with_completion(session.shell().completion.clone());
         session = interactive(session, &context);
         load_history(&context, &mut session);
-        run_startup_files(&mut session, &context, source, login, &mut **out, &mut **err)?;
+        run_startup_files(
+            &mut session,
+            &context,
+            source,
+            login,
+            &mut **out,
+            &mut **err,
+        )?;
         if session.shell_mut().take_editor_change() {
             editor.configure(&session.shell().editor_settings());
         }

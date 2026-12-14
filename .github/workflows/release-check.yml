@@ -102,6 +102,11 @@ jobs:
     needs: start
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    # A hosted runner has far less free disk than the 150 GiB that run-all.sh
+    # expects of a workstation; the checks of this job build little.
+    env:
+      NURT_MIN_FREE_GIB: "12"
+      NURT_TARGET_LIMIT_GIB: "60"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

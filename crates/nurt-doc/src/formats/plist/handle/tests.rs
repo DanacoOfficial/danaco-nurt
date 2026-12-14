@@ -32,8 +32,7 @@ fn xml_changes_pass_the_guards() {
         .unwrap();
     assert_eq!(report.replacements, 1);
     assert!(
-        String::from_utf8_lossy(handle.text())
-            .contains("\t<string>one</string>\n\t<key>b</key>")
+        String::from_utf8_lossy(handle.text()).contains("\t<string>one</string>\n\t<key>b</key>")
     );
     let report = handle
         .set(&key("c.d"), &Value::Int(4), &SetOptions { create: true })

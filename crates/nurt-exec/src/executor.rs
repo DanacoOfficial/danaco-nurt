@@ -971,7 +971,10 @@ impl<'e> Execution<'e> {
     /// # Errors
     ///
     /// Returns an error when a stage cannot be bound or the head cannot be evaluated.
-    fn bind_stages_and_head(&self, pipeline: &PipelinePlan) -> Result<(Stages, StageInput<'static>)> {
+    fn bind_stages_and_head(
+        &self,
+        pipeline: &PipelinePlan,
+    ) -> Result<(Stages, StageInput<'static>)> {
         let state = self.stages(&pipeline.stages)?;
         let input = self.head(pipeline)?;
         Ok((state, input))

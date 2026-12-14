@@ -468,7 +468,9 @@ pub(super) fn fold_programs(mut piece: Piece) -> Piece {
                     .collect(),
                 span,
             };
-            if super::super::tree::print_stage(&written).len() < super::super::tree::print_stage(&listed).len() {
+            if super::super::tree::print_stage(&written).len()
+                < super::super::tree::print_stage(&listed).len()
+            {
                 written
             } else {
                 listed

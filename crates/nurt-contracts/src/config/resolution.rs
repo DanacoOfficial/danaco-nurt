@@ -417,7 +417,10 @@ pub(super) fn renamed_key(segments: &[String]) -> Option<String> {
     }
     let fields: Vec<&str> = rest.iter().map(String::as_str).collect();
     let section = match fields.as_slice() {
-        ["max_ops" | "session_idle" | "count_undo_as_op" | "history_keep", ..]
+        [
+            "max_ops" | "session_idle" | "count_undo_as_op" | "history_keep",
+            ..,
+        ]
         | ["floor", "max_ops", ..] => "nurt-log",
         _ => "nurt-trash",
     };
@@ -513,7 +516,11 @@ pub(super) fn lowers_floor(merged: &Map<String, Json>, segments: &[String], valu
 }
 
 /// Checks the value at the path against the defaults.
-pub(super) fn probe(defaults: &Map<String, Json>, segments: &[String], value: Json) -> Result<(), String> {
+pub(super) fn probe(
+    defaults: &Map<String, Json>,
+    segments: &[String],
+    value: Json,
+) -> Result<(), String> {
     let mut candidate = defaults.clone();
     set_path(&mut candidate, segments, value);
     serde_json::from_value::<Config>(Json::Object(candidate))
@@ -739,7 +746,11 @@ pub const ENV_VARS: &[EnvVar] = &[
         EnvKind::Text,
     ),
     env("NURT_TRASH_OVERSIZE", "nurt-trash.oversize", EnvKind::Text),
-    env("NURT_TRASH_OVERWRITE", "nurt-trash.overwrite", EnvKind::Text),
+    env(
+        "NURT_TRASH_OVERWRITE",
+        "nurt-trash.overwrite",
+        EnvKind::Text,
+    ),
     env(
         "NURT_TRASH_NETWORK",
         "nurt-trash.volumes.network",

@@ -269,11 +269,23 @@ fn corrects_parameter_synonyms_to_the_names_of_the_command() {
     let options = Options::default();
     let params = ["path", "symbol", "cell_type"];
     assert_eq!(
-        corrected(resolve_in("name", NameKind::Param, &params, &tables, &options)),
+        corrected(resolve_in(
+            "name",
+            NameKind::Param,
+            &params,
+            &tables,
+            &options
+        )),
         ("symbol".into(), "L06".into(), Class::Certain)
     );
     assert_eq!(
-        corrected(resolve_in("type", NameKind::Param, &params, &tables, &options)),
+        corrected(resolve_in(
+            "type",
+            NameKind::Param,
+            &params,
+            &tables,
+            &options
+        )),
         ("cell_type".into(), "L06".into(), Class::Certain)
     );
 }

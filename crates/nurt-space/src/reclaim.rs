@@ -550,10 +550,7 @@ pub(crate) mod testing {
 
     /// Builds the error for an entry `op` that does not exist.
     fn unknown(op: OpId) -> Error {
-        Error::new(
-            ErrorCode::LogNoop,
-            format!("entry {} does not exist", op.0),
-        )
+        Error::new(ErrorCode::LogNoop, format!("entry {} does not exist", op.0))
     }
 
     impl EntryCatalog for TestCatalog {

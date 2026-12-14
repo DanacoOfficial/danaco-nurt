@@ -27,8 +27,8 @@ use nurt_crashfs::oracle::OpOutcome;
 use nurt_crashfs::points::Phase;
 
 use crate::log::{
-    Case, METADATA_ROOM, NEW, Performed, check, check_previous_content_kept, initial_bytes,
-    log, log_builder, trash_dir, perform, setup, state_dir,
+    Case, METADATA_ROOM, NEW, Performed, check, check_previous_content_kept, initial_bytes, log,
+    log_builder, perform, setup, state_dir, trash_dir,
 };
 
 const FAULT_SEED: u64 = 0x6661_756C_7473;

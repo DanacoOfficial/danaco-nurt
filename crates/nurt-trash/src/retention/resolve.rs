@@ -406,7 +406,11 @@ fn general_key(field: &str) -> String {
 /// Section of a general limit: `[nurt-log]` for the step limit, `[nurt-trash]`
 /// for the others.
 fn general_section(field: &str) -> &'static str {
-    if field == "max_ops" { "nurt-log" } else { "nurt-trash" }
+    if field == "max_ops" {
+        "nurt-log"
+    } else {
+        "nurt-trash"
+    }
 }
 
 /// Values of a configuration layer built from the limits of a test: the step
@@ -726,7 +730,10 @@ mod tests {
         ];
         for level in SOURCE_LEVELS {
             for (field, value) in &dimensions {
-                let layers = [layer(level, json!({ general_section(field): { *field: value } }))];
+                let layers = [layer(
+                    level,
+                    json!({ general_section(field): { *field: value } }),
+                )];
                 let resolved = merged(&layers, true);
                 let limits = effective(&resolved, None);
                 let sources = [
@@ -781,10 +788,7 @@ mod tests {
     #[test]
     fn environment_variables_resolve_at_their_level() {
         let environment = env_layer(
-            [
-                ("NURT_LOG_MAX_OPS", "75"),
-                ("NURT_TRASH_MAX_SIZE", "10%"),
-            ],
+            [("NURT_LOG_MAX_OPS", "75"), ("NURT_TRASH_MAX_SIZE", "10%")],
             ':',
         )
         .unwrap();

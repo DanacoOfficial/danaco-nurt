@@ -460,7 +460,12 @@ impl Snapshot {
 
     /// Seconds without an operation after which a session has ended.
     pub(crate) fn session_idle_secs(&self) -> u64 {
-        self.resolved.config.nurt_log.session_idle.as_std().as_secs()
+        self.resolved
+            .config
+            .nurt_log
+            .session_idle
+            .as_std()
+            .as_secs()
     }
 
     /// Input of the expiry plan: entries, steps, `limits` and the settings of

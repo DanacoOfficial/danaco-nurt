@@ -205,8 +205,7 @@ impl SubpipelineRunner {
             step: ExecStep::Apply,
             ..frame
         });
-        apply_effect(&effect, &args, plan, log, request, &apply_ctx)
-            .map(|applied| applied.records)
+        apply_effect(&effect, &args, plan, log, request, &apply_ctx).map(|applied| applied.records)
     }
 
     /// A head stage starts the pipeline without input when it is a source,

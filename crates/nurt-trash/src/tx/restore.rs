@@ -15,7 +15,10 @@ use super::*;
 impl Tx<'_> {
     /// Restores the targets from position `mark` on, in reverse order, and
     /// returns those that could not be restored.
-    pub(super) fn restore_from(&mut self, mark: usize) -> std::result::Result<Vec<TargetPath>, Fault> {
+    pub(super) fn restore_from(
+        &mut self,
+        mark: usize,
+    ) -> std::result::Result<Vec<TargetPath>, Fault> {
         let mut failed = Vec::new();
         for position in (mark.min(self.targets.len())..self.targets.len()).rev() {
             self.discard_staged(position);
@@ -48,7 +51,10 @@ impl Tx<'_> {
     /// # Errors
     ///
     /// Returns a halt fault when a fail point halts the run, or the fault of a table lookup.
-    pub(super) fn restore_all(&mut self, cause: UndoneCause) -> std::result::Result<RollbackReport, Fault> {
+    pub(super) fn restore_all(
+        &mut self,
+        cause: UndoneCause,
+    ) -> std::result::Result<RollbackReport, Fault> {
         self.unsynced = Unsynced::default();
         self.mark_rolling_back(cause)?;
         if let Err(Fault::Halt) = self.ctx.hit(FailPoint::RollbackStarted, None) {
@@ -85,7 +91,10 @@ impl Tx<'_> {
     /// # Errors
     ///
     /// Returns the fault of a table lookup.
-    pub(super) fn mark_rolling_back(&mut self, cause: UndoneCause) -> std::result::Result<(), Fault> {
+    pub(super) fn mark_rolling_back(
+        &mut self,
+        cause: UndoneCause,
+    ) -> std::result::Result<(), Fault> {
         let fs = self.ctx.fs.as_ref();
         let log_scope = self.log_scope();
         for part in 0..self.parts.len() {

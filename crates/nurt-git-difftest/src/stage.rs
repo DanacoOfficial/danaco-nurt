@@ -17,8 +17,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use nurt_contracts::error::{Error, ErrorCode, Result as ContractResult};
-use nurt_contracts::log::{MutationTx, OpId, OpKind, RollbackReason};
 use nurt_contracts::kinds::EffectKind;
+use nurt_contracts::log::{MutationTx, OpId, OpKind, RollbackReason};
 use nurt_contracts::spec::StageSpec;
 use nurt_contracts::stage::{
     BoundArgs, CheckCtx, EffectStage, ExecCtx, StageData, StageImpl, StageInput, StageOutput,

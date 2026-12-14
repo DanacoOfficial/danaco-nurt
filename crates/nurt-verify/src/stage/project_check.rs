@@ -162,10 +162,14 @@ fn command_of(name: &str, value: &Value) -> Result<Vec<String>> {
     Ok(argv)
 }
 
+/// Commands of a call: those of the steps of the table by step, and the steps
+/// of the call.
+type CallCommands = (BTreeMap<StepName, Vec<String>>, Vec<CustomStep>);
+
 /// Commands of the call: those of the steps of the table (`format`, `build`,
 /// `lint`, `test`) by step, and the others, the steps of the call, in the order
 /// in which the call writes them.
-fn commands(args: &BoundArgs) -> Result<(BTreeMap<StepName, Vec<String>>, Vec<CustomStep>)> {
+fn commands(args: &BoundArgs) -> Result<CallCommands> {
     let mut table = BTreeMap::new();
     let mut custom = Vec::new();
     match args.value("commands") {

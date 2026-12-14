@@ -321,12 +321,7 @@ fn operation_numbers_count_up_per_instance() {
 #[test]
 fn store_queries_return_empty_results() {
     let (_fs, log) = setup();
-    assert!(
-        log
-            .history(&HistoryQuery::default())
-            .unwrap()
-            .is_empty()
-    );
+    assert!(log.history(&HistoryQuery::default()).unwrap().is_empty());
     assert!(log.status(None).unwrap().is_empty());
     assert!(log.space(None).unwrap().is_empty());
     assert_eq!(log.recover().unwrap(), Default::default());
@@ -340,10 +335,7 @@ fn store_queries_return_empty_results() {
         })
         .unwrap_err();
     assert_eq!(error.code(), ErrorCode::LogNoop);
-    assert_eq!(
-        log.details(OpId(1)).unwrap_err().code(),
-        ErrorCode::LogNoop
-    );
+    assert_eq!(log.details(OpId(1)).unwrap_err().code(), ErrorCode::LogNoop);
 }
 
 #[test]

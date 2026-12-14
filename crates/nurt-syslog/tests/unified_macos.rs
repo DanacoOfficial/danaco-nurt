@@ -54,7 +54,9 @@ mod system {
 
     fn assert_newest_first(events: &[LogEvent]) {
         for pair in events.windows(2) {
-            assert!(pair[0].time >= pair[1].time, "{pair:?}");
+            if let [newer, older] = pair {
+                assert!(newer.time >= older.time, "{pair:?}");
+            }
         }
         assert!(
             events

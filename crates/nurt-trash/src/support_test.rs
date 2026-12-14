@@ -33,12 +33,12 @@ use nurt_fs::clock::VirtualClock;
 use nurt_fs::failpoint::NoFailpoints;
 use nurt_fs::mem::{MemFs, VolumeSpec};
 
-use crate::layout::{BlobId, BlobRole, TrashLayout, StateLayout};
+use crate::layout::{BlobId, BlobRole, StateLayout, TrashLayout};
 use crate::manifest::{
     self, FORMAT_VERSION, Integrity, Manifest, PartRef, StateRecord, TargetRecord, TargetRole,
 };
 use crate::recovery::recover;
-use crate::store::{LogCtx, TrashLocation, RetentionLimits, Settings, VolumeTrashes};
+use crate::store::{LogCtx, RetentionLimits, Settings, TrashLocation, VolumeTrashes};
 
 const OLD: &[u8] = b"previous content";
 const NEW: &[u8] = b"new content of the operation";
@@ -288,11 +288,8 @@ fn seed_prepared_entry(fs: &MemFs, log: &TrashLayout, volume: VolumeId) {
     .expect("the state is seeded");
     fs.seed_dir(&digest_dir.blobs().expect("the blobs have a path"))
         .ok();
-    fs.seed_file(
-        &log.pending(entry.op).expect("the marker has a path"),
-        b"",
-    )
-    .expect("the marker is seeded");
+    fs.seed_file(&log.pending(entry.op).expect("the marker has a path"), b"")
+        .expect("the marker is seeded");
     let target = abs("/a/f");
     let staged = target
         .parent()

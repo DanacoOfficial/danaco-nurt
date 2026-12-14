@@ -678,11 +678,7 @@ impl MutationTx for RecordingTx<'_> {
                 .into_iter()
                 .flat_map(|declared| declared.saved)
                 .collect();
-            self.log
-                .entries
-                .lock()
-                .expect("log lock")
-                .push(saved);
+            self.log.entries.lock().expect("log lock").push(saved);
         }
         Ok(OpHandle {
             op: changed.then_some(OpId(1)),

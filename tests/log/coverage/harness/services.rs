@@ -44,7 +44,7 @@ use nurt_trash::layout::TrashLayout;
 use nurt_trash::manifest::read_state;
 use nurt_trash::store::{EntryCatalog, EntrySummary, HeldItem, ReclaimPaths};
 use nurt_trash::volumes::location::TRASH_NAME;
-use nurt_trash::volumes::{TrashDirectories, Registry, evaluate_eligibility};
+use nurt_trash::volumes::{Registry, TrashDirectories, evaluate_eligibility};
 use nurt_trash::{ConfiguredLimits, Log, LogBuilder};
 use serde_json::{Map, Value};
 
