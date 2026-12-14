@@ -36,6 +36,10 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     en: 'The git.resolve command of Danaco Nurt settles the conflicts of a stopped merge or rebase in two steps, list and resolve, without editing conflict markers.',
     pl: 'Polecenie git.resolve w Danaco Nurt rozstrzyga konflikty zatrzymanego scalania lub rebase w dwóch krokach, list i resolve, bez edycji znaczników konfliktu.',
   },
+  '/docs/commands/log.status/': {
+    en: 'The log.status command of Danaco Nurt reports the entries, the space and the oldest entry of the log, and the limits in force with their sources.',
+    pl: 'Polecenie log.status w Danaco Nurt podaje liczbę wpisów, zajęte miejsce i najstarszy wpis dziennika oraz obowiązujące limity wraz z ich źródłem.',
+  },
   '/docs/commands/session.summary/': {
     en: 'The session.summary command of Danaco Nurt writes a short Markdown summary of what a session changed, built only from the log and ready for a report.',
     pl: 'Polecenie session.summary w Danaco Nurt tworzy krótkie podsumowanie w Markdown tego, co zmieniła sesja, wyłącznie z danych dziennika, gotowe do raportu.',
