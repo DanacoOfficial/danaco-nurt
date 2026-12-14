@@ -17,7 +17,7 @@
 //! or exchanged into the trash keeps its file identity, so it is recognised
 //! by the identity recorded in the manifest.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Read;
 
 use nurt_contracts::fs::{
@@ -226,7 +226,9 @@ fn refuse_special_entries(fs: &dyn FsWrite, source: &AbsPath) -> FsResult<()> {
 
 /// Copies an entry of any kind to the new path `dest`: files by
 /// [`FsWrite::copy_file`], directories recursively, links as links. Used when
-/// a rename crosses volumes or overlay layers. Returns the copied bytes.
+/// a rename crosses volumes or overlay layers. Names of one file inside the
+/// tree stay hard links of one file, as a rename keeps them. Returns the
+/// copied bytes.
 pub(crate) fn copy_entry(
     fs: &dyn FsWrite,
     scope: &TxScope,
@@ -236,6 +238,8 @@ pub(crate) fn copy_entry(
     refuse_special_entries(fs, source)?;
     let mut copied = 0;
     let mut sealed: Vec<(AbsPath, u32)> = Vec::new();
+    // The first copy of each file with more than one name, by its identity.
+    let mut linked: HashMap<FileId, AbsPath> = HashMap::new();
     let mut pending = vec![(source.clone(), dest.clone())];
     while let Some((from, to)) = pending.pop() {
         let meta = fs.extended_metadata(&from, Follow::NoFollow)?;
@@ -276,6 +280,14 @@ pub(crate) fn copy_entry(
                 }
             }
             FileKind::File | FileKind::Special | _ => {
+                let shared = meta.basic.links > 1;
+                if shared && let Some(first) = linked.get(&meta.basic.file_id) {
+                    fs.hard_link(scope, first, &to)?;
+                    continue;
+                }
+                if shared {
+                    linked.insert(meta.basic.file_id, to.clone());
+                }
                 copied += fs.copy_file(scope, &from, &to)?;
                 // The copy takes the place of a rename, so it keeps the
                 // permissions, owner and times of the entry as a rename does.
