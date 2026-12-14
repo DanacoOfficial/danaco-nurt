@@ -270,7 +270,10 @@ fn rejects_a_diff_that_does_not_match() {
 /// passes it as `from`.
 #[test]
 fn a_path_given_as_the_diff_is_reported_with_a_fix_that_uses_from() {
-    let test = with_files(&[("/srv/patches/fix-timeout.diff", FIX_TIMEOUT.as_bytes())]);
+    let test = with_files(&[
+        ("/srv/patches/fix-timeout.diff", FIX_TIMEOUT.as_bytes()),
+        ("/srv/app/README.md", "app\n".as_bytes()),
+    ]);
     let mut given = BoundArgs::new("patch");
     let path = language("/srv/patches/fix-timeout.diff");
     given.insert("diff", ArgValue::Value(Value::Text(path.clone())), false);
