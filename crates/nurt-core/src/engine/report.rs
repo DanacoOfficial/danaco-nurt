@@ -948,9 +948,10 @@ fn add_changes<'c>(
 
 /// Adds the records of the last operation that the first line of the report states: the program that ran, the job, and the effect of a repository operation (the move of the head, the conflicts left).
 fn add_effect_records<'c>(mut builder: ReportBuilder<'c>, records: &[Record]) -> ReportBuilder<'c> {
+    let one_program = !several_programs(records);
     for record in records {
         builder = match record.kind {
-            RecordKind::Exec => builder.exec(record.clone()),
+            RecordKind::Exec if one_program => builder.exec(record.clone()),
             RecordKind::Job => builder.job(record.clone()),
             RecordKind::Effect => match record.get("git") {
                 Some(Value::Record(git)) => builder.git(git.clone()),
@@ -992,10 +993,12 @@ pub(super) fn add_operation<'c>(
         builder = with_engine_edits(builder, &result.records);
     }
     let is_last = last == Some(index);
-    let skip: &[RecordKind] = if effect.is_some() {
-        &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job]
-    } else {
-        &[]
+    // The programs of the iterations of a loop are listed as rows; one
+    // program is the `exec` of the report.
+    let skip: &[RecordKind] = match (effect.is_some(), several_programs(&result.records)) {
+        (true, false) => &[RecordKind::Effect, RecordKind::Exec, RecordKind::Job],
+        (true, true) => &[RecordKind::Effect, RecordKind::Job],
+        (false, _) => &[],
     };
     if let Some(effect) = effect {
         builder = add_effect(builder, effect, &result, status, is_last);
@@ -1004,6 +1007,16 @@ pub(super) fn add_operation<'c>(
         builder = builder.records(page);
     }
     builder
+}
+
+/// Whether the records hold more than one program that ran, as the records
+/// of the iterations of an `each` whose body runs a program.
+fn several_programs(records: &[Record]) -> bool {
+    records
+        .iter()
+        .filter(|record| record.kind == RecordKind::Exec)
+        .nth(1)
+        .is_some()
 }
 
 /// Largest number of entries counted below the directory of a deletion for

@@ -871,12 +871,11 @@ impl<'e> Execution<'e> {
     /// then, so the result shows every program and not only the last one.
     fn last_is_exec(&self) -> bool {
         self.with_state(|state| {
-            !state.last.records.is_empty()
-                && state
-                    .last
-                    .records
-                    .iter()
-                    .all(|record| record.kind == RecordKind::Exec)
+            state
+                .last
+                .records
+                .iter()
+                .any(|record| record.kind == RecordKind::Exec)
         })
     }
 
@@ -1078,7 +1077,7 @@ impl<'e> Execution<'e> {
                 mine.irreversible.extend(state.irreversible);
                 mine.last = state.last;
             });
-            if gather {
+            if gather || self.last_is_exec() {
                 self.gather_results(&mut gathered, &mut values);
             }
             if let Err(error) = outcome
@@ -1087,7 +1086,7 @@ impl<'e> Execution<'e> {
                 failure = Some(error.with_detail("iteration", json!(index + 1)));
             }
         }
-        if gather {
+        if gather || !gathered.is_empty() {
             self.keep_gathered(gathered, values);
         }
         match failure {
