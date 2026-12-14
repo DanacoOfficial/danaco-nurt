@@ -88,7 +88,7 @@ fn listener(roots: &[PathBuf]) -> Option<OwnedFd> {
     if raw < 0 {
         return None;
     }
-    // SAFETY: `raw` is a descriptor that the call above has just returned and
+    // SAFETY: `raw` is a descriptor that the call above returned and
     // that nothing else owns.
     let fd = unsafe { OwnedFd::from_raw_fd(raw) };
     for root in roots {

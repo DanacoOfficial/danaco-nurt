@@ -494,3 +494,35 @@ work-marker bench/sessions/*
 user-path crates/nurt-proc/src/track/attribution/fs_usage.rs
 user-path crates/nurt-trash/src/undo/log_ctx_tests.rs
 user-path crates/nurt-trash/src/recovery/pass_tests.rs
+
+# MAGIC is the name that the reftable format of git gives to the four bytes
+# that open a table; it is a term of the format, not a promotional word.
+promotional-word crates/nurt-git/src/reftable/*
+
+# The release script writes the attribution of the commits and pull requests
+# that it creates; the natural-language guide states that no language model
+# takes part; the activity benchmark and the work-status report read the
+# records of agent transcripts, whose type is assistant.
+tool-mention tools/release/release.sh
+tool-mention CHANGELOG.md
+tool-mention docs/guides/natural-language.md
+tool-mention website/translations/pl/docs/guides/natural-language.md
+tool-mention bench/activity/*
+tool-mention tools/release/work_status.py
+
+# The parsers of eslint and jest quote the symbols of their output; the
+# work-status report marks the states of the items with symbols.
+emoji crates/nurt-proc/src/output/formats/*
+emoji tools/release/work_status.py
+emoji tools/release/README.md
+
+# The test of the static checks holds a lint suppression without a reason as
+# the input that the check must reject.
+allow-attribute crates/nurt-sys/tests/static_checks/portability_and_headers.rs
+
+# The release script writes the required attribution lines of the commits
+# and pull requests that it creates.
+tool-mark tools/release/release.sh
+
+# The test of the activity gaps feeds a sample home directory of another user.
+user-path bench/activity/test_activity_gaps.py

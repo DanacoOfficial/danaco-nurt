@@ -17,7 +17,7 @@
 //! (`file_mode: "0444"`) or of the copy of a read-only file (a git object) is
 //! opened for writing again by the commit, which its bits refuse; the owner
 //! gets the write bit for the time the handle is open and the original bits are
-//! set on the handle just before the file is switched in.
+//! set on the handle before the file is switched in.
 
 use nurt_contracts::fs::{
     AbsPath, Follow, FsError, FsErrorKind, FsResult, FsWrite, MetaChange, TxScope, WriteHandle,
