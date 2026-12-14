@@ -24,7 +24,9 @@
 //! the reading of the control messages; each one states what it relies on.
 //! Windows has no such channel: a write with a handle fails there.
 
-use nurt_js::{JsResult, PropertyKey, Scope, ScopeExt, Value};
+use nurt_js::{JsResult, Scope, Value};
+#[cfg(unix)]
+use nurt_js::{PropertyKey, ScopeExt};
 
 use crate::bindings::stream_wrap::stream_of;
 
