@@ -9,7 +9,7 @@
 <!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Modules of `libnurt` loaded on demand: evaluation
+# Modules of `libnurt` loaded on demand
 
 Item 8.6 of the list of release 0.1.10 proposes three modules, `libnurt-lang`, `libnurt-git` and `libnurt-js`, that the library loads when a call needs them and that it checks by the SHA-256 sum and the ABI version before use. The item asks for an evaluation after the cargo features of item 8.3 and the profile of item 8.5. This document is that evaluation. The result is a recommendation; no module is implemented in 0.1.10.
 

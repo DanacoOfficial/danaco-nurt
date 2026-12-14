@@ -67,6 +67,14 @@ export const docsDescriptions: Record<string, Partial<Record<Locale, string>>> =
     en: 'How hosts stay compatible with Danaco Nurt: minor and major versions of the formats, pinning the major version and testing with nurt-conformance.',
     pl: 'Jak hosty zachowują zgodność z Danaco Nurt: wersje podrzędne i główne formatów, przypięcie wersji głównej i testy zestawem nurt-conformance.',
   },
+  '/docs/architecture/library-modules/': {
+    en: 'An evaluation of three libnurt modules loaded on demand and checked by SHA-256 sum and ABI version: where the weight of the library is, and the recommendation.',
+    pl: 'Ocena trzech modułów libnurt ładowanych na żądanie i sprawdzanych sumą SHA-256 oraz wersją ABI: gdzie leży rozmiar biblioteki i jakie jest zalecenie.',
+  },
+  '/docs/integrators/library-acceptance/': {
+    en: 'The conditions under which a release offers the libnurt library backend of the bindings as equal to the process backend, and how each is checked.',
+    pl: 'Warunki, pod którymi wydanie oferuje backend biblioteki libnurt w bindingach na równi z backendem procesowym, oraz sposób sprawdzenia każdego z nich.',
+  },
   '/docs/providers/registry/': {
     en: 'The registry: provider of Danaco Nurt shows the Windows registry as a tree of paths that list, find, read, write and the other file commands accept.',
     pl: 'Dostawca registry: w Danaco Nurt pokazuje rejestr Windows jako drzewo ścieżek, które przyjmują list, find, read, write i inne polecenia plikowe.',
