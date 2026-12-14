@@ -618,16 +618,15 @@ fn same_directory(candidate: &str, actual: &str) -> bool {
 /// that the system gives them; `getgroups` answers on every Unix system, where
 /// `/proc` exists on Linux only.
 #[cfg(unix)]
+#[allow(unsafe_code, reason = "getgroups is a raw libc call")]
 fn supplementary_groups() -> std::collections::BTreeMap<i64, String> {
     // SAFETY: a size of 0 asks for the number of the groups and writes nothing.
-    #[allow(unsafe_code, reason = "getgroups has no safe wrapper on every Unix system")]
     let count = unsafe { libc::getgroups(0, std::ptr::null_mut()) };
     let Ok(size) = usize::try_from(count) else {
         return std::collections::BTreeMap::new();
     };
     let mut groups: Vec<libc::gid_t> = vec![0; size];
     // SAFETY: `groups` has room for `count` entries.
-    #[allow(unsafe_code, reason = "getgroups has no safe wrapper on every Unix system")]
     let filled = unsafe { libc::getgroups(count, groups.as_mut_ptr()) };
     let Ok(filled) = usize::try_from(filled) else {
         return std::collections::BTreeMap::new();
