@@ -96,6 +96,44 @@ pub(super) fn references_of_a_symbol_are_found_from_a_directory_of_the_project()
     assert_eq!(error.code, ErrorCode::MissingParam);
 }
 
+#[test]
+pub(super) fn references_from_a_directory_detect_the_language_of_each_file() {
+    let project = Project::new();
+    let ctx = plain_context();
+    let by_file = references(
+        run(
+            &CodeReferences::new(None),
+            &references_args(&project, &[]),
+            &ctx,
+        )
+        .unwrap(),
+    );
+    let detected_args = args(
+        "code.references",
+        &[
+            ("path", path_value(&project.path(""))),
+            ("symbol", word("scale")),
+        ],
+    );
+    let detected = references(run(&CodeReferences::new(None), &detected_args, &ctx).unwrap());
+    assert_eq!(
+        role_list(&project, &detected),
+        role_list(&project, &by_file)
+    );
+    std::fs::create_dir_all(project.path("notes")).unwrap();
+    std::fs::write(project.path("notes/scale.unknown-extension"), "scale").unwrap();
+    let unknown_args = args(
+        "code.references",
+        &[
+            ("path", path_value(&project.path("notes"))),
+            ("symbol", word("scale")),
+        ],
+    );
+    let error = run(&CodeReferences::new(None), &unknown_args, &ctx)
+        .expect_err("a directory without a known language has nothing to search");
+    assert_eq!(error.code, ErrorCode::UnsupportedLanguage);
+}
+
 pub(super) fn context_with_config(config: Config) -> ExecCtx {
     ExecCtx::builder(Arc::new(TestClock), Arc::new(TestHost::new()))
         .fs(Arc::new(StdFs))

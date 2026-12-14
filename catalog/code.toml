@@ -259,7 +259,7 @@ name = "path"
 type = "path"
 position = 1
 required = true
-summary = "Source file in the source form, or a directory of the project when symbol and language are given."
+summary = "Source file in the source form, or a directory of the project when symbol is given."
 
 [[command.param]]
 name = "line"
