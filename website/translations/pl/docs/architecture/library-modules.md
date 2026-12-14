@@ -9,7 +9,7 @@
 <!-- Version:          0.1.11, 2026-12-10 -->
 <!-- License:          see the LICENSE file or https://www.danaco-group.pl -->
 
-# Moduły `libnurt` ładowane na żądanie: ocena {#library-modules}
+# Moduły `libnurt` ładowane na żądanie {#library-modules}
 
 Pozycja 8.6 wykazu wydania 0.1.10 proponuje trzy moduły, `libnurt-lang`, `libnurt-git` i `libnurt-js`, które biblioteka ładuje, gdy wywołanie ich potrzebuje, i które przed użyciem sprawdza sumą SHA-256 oraz wersją ABI. Pozycja wymaga oceny po cechach cargo z pozycji 8.3 i profilu z pozycji 8.5. Niniejszy dokument jest tą oceną. Wynikiem jest rekomendacja; żaden moduł nie jest implementowany w wydaniu 0.1.10.
 

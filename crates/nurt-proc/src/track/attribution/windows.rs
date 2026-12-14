@@ -164,9 +164,9 @@ impl Watch {
     }
 }
 
-/// The directory in the long form of its names, `C:\Users\runneradmin` for
-/// `C:\Users\RUNNER~1`, because the trace names the files in that form; a
-/// directory that cannot be resolved stays as it is.
+/// The directory in the long form of its names, `runneradmin` for the short
+/// name `RUNNER~1`, because the trace names the files in that form; a directory
+/// that cannot be resolved stays as it is.
 fn long_path(root: &Path) -> PathBuf {
     let Ok(resolved) = std::fs::canonicalize(root) else {
         return root.to_path_buf();
