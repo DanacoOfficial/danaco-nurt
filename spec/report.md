@@ -408,7 +408,7 @@ command that observed the condition.
 | `system_path` | alert | report | target in a system directory |
 | `home_config` | warning | report | configuration in the home directory (`~/.ssh`, `~/.config`, shell profiles) |
 | `mass_delete` | warning, alert at ten times the threshold | report | deleted files from `mass_files` (100), bytes from `mass_bytes` (1 GiB) or share from `mass_ratio` (80%) |
-| `delete_tree` | notice | report | recursive deletion of a non-empty directory |
+| `delete_tree` | notice | report | recursive deletion of a non-empty directory; `count` is the number of entries deleted in the tree, the directory itself included, as the counters of the summary count them |
 | `overwrote_existing` | warning | report | existing files replaced by a write, move or copy |
 | `file_emptied` | warning | report | a file with content became empty |
 | `size_shrunk` | warning | report | size shrank by `shrink_ratio` (50%, files from 1 KiB) or more |
