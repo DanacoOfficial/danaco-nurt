@@ -127,6 +127,10 @@ $withAttributes = {
     param($r)
     New-File "$r\f" 'attributes'
     (Get-Item -LiteralPath "$r\f").Attributes = 'ReadOnly,Hidden,Archive'
+    # The read-only attribute stops a change of the content (E_PERMISSION), so
+    # the edited file has the other attributes only.
+    New-File "$r\h" 'attributes'
+    (Get-Item -LiteralPath "$r\h").Attributes = 'Hidden,Archive'
     New-File "$r\g" 'plain'
     $acl = Get-Acl "$r\g"
     $acl.SetAccessRuleProtection($true, $true)
@@ -153,7 +157,7 @@ Test-Scenario 'W3' 'remove a file with alternate data streams' $withStreams { pa
 Test-Scenario 'W4' 'overwrite a file with alternate data streams' $withStreams { param($r) "write $(Q "$r\f") `"new`"" }
 Test-Scenario 'W5' 'move a file with streams over another' $withStreams { param($r) "move $(Q "$r\f") $(Q "$r\g") on_conflict: overwrite" }
 Test-Scenario 'W6' 'remove a file with attributes and an explicit ACL' $withAttributes { param($r) "remove $(Q "$r\g")" }
-Test-Scenario 'W7' 'edit a file with attributes' $withAttributes { param($r) "replace `"attributes`" `"edited`" in: $(Q "$r\f")" }
+Test-Scenario 'W7' 'edit a file with attributes' $withAttributes { param($r) "replace `"attributes`" `"edited`" in: $(Q "$r\h")" }
 Test-Scenario 'W8' 'change the attributes of a file with an ACL' $withAttributes { param($r) "attributes $(Q "$r\g") readonly: true hidden: true" }
 Test-Scenario 'W9' 'remove a tree with links and junctions' $withLinks { param($r) "remove $(Q "$r\tree")" }
 Test-Scenario 'W10' 'copy a tree with links and junctions' $withLinks { param($r) "copy $(Q "$r\tree") $(Q "$r\dest\tree")" }
